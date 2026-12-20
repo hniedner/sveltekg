@@ -119,11 +119,14 @@ export default [
     ignores: ["**/*.test.ts"],
     rules: { complexity: ["error", 5] },
   },
-  // Browser APIs above the support floor, in TypeScript and components. The rule knows only part of them.
+  // Browser APIs above the support floor, in what runs in a browser: the library and the test site's page. The rule
+  // knows only part of them. lintAllEsApis: without it the plugin skips the language's own built-ins; those it
+  // does not know (Object.groupBy) are refused by the type check, whose lib stops at ES2023 (tsconfig.json).
   {
     ...compat.configs["flat/recommended"],
-    files: ["**/*.ts", "**/*.svelte"],
+    files: ["src/**/*.ts", "src/**/*.svelte", "site/src/**"],
     settings: {
+      lintAllEsApis: true,
       browsers: [
         "chrome >= 114",
         "edge >= 114",

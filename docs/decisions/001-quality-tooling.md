@@ -24,9 +24,13 @@ versions already in use in the owner's SvelteDT package.
 ## Browser floor
 
 - **Need:** an API above the support floor is flagged. The floor is Chrome and Edge 114, Firefox 128, Safari 17.
-- **Decision:** `eslint-plugin-compat`, recommended, with the floor in its settings. It knows only part of the
-  platform's APIs, so the floor is checked by lint only and no browser of the floor runs in CI; the tests run the
-  current Chromium, Firefox and WebKit.
+- **Decision:** two checks, one per kind of API.
+  - Browser APIs: `eslint-plugin-compat`, recommended, with the floor in its settings, on the library and the test
+    site's page. It knows only part of the platform's APIs.
+  - The language's built-ins: the type check's `lib` stops at ES2023 (`tsconfig.json`), whose built-ins every
+    browser of the floor has, so a later one (`Object.groupBy`, `Promise.withResolvers`) is a type error. The
+    plugin's data does not hold those two (measured, 7.0.2).
+  - No browser of the floor runs in CI; the tests run the current Chromium, Firefox and WebKit.
 
 ## Duplication
 

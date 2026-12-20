@@ -16,5 +16,6 @@
   "gitignore": true,
   "threshold": 0,
   "reporters": ["console"],
-  "exitCode": 1
+  "exitCode": 1,
+  "failOnEmpty": true
 }

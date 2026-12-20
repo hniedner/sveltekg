@@ -32,8 +32,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Browsers
 
-The support floor is Chrome and Edge 114, Firefox 128 and Safari 17. It is held by a lint rule only; the tests run
-the current Chromium, Firefox and WebKit.
+The support floor is Chrome and Edge 114, Firefox 128 and Safari 17. It is held by a lint rule and the type check's library level only; the
+tests run the current Chromium, Firefox and WebKit.
 
 ## Licence
 
