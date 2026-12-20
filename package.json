@@ -13,7 +13,7 @@
     "csp"
   ],
   "author": "R. Hannes Niedner",
-  "license": "Apache-2.0",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/hniedner/sveltekg.git"
@@ -41,8 +41,7 @@
   "files": [
     "dist",
     "!dist/**/*.test.*",
-    "LICENSE",
-    "NOTICE"
+    "LICENSE"
   ],
   "packageManager": "pnpm@12.19.0",
   "scripts": {

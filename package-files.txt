@@ -1,5 +1,4 @@
 package/LICENSE
-package/NOTICE
 package/README.md
 package/dist/GraphView.svelte
 package/dist/GraphView.svelte.d.ts
