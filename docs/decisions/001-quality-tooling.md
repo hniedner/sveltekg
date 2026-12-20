@@ -27,9 +27,10 @@ versions already in use in the owner's SvelteDT package.
 - **Decision:** two checks, one per kind of API.
   - Browser APIs: `eslint-plugin-compat`, recommended, with the floor in its settings, on the library and the test
     site's page. It knows only part of the platform's APIs.
-  - The language's built-ins: the type check's `lib` stops at ES2023 (`tsconfig.json`), whose built-ins every
-    browser of the floor has, so a later one (`Object.groupBy`, `Promise.withResolvers`) is a type error. The
-    plugin's data does not hold those two (measured, 7.0.2).
+  - The language's built-ins: the type check's `lib` stops at ES2023 (`tsconfig.json`), so a later one
+    (`Object.groupBy`, `Promise.withResolvers`) is a type error. The plugin's data does not hold those two (measured,
+    7.0.2). One ES2023 feature is not held: a symbol as a key of a `WeakMap`, `WeakSet` or `WeakRef`, which no
+    Firefox accepts; review reads it.
   - No browser of the floor runs in CI; the tests run the current Chromium, Firefox and WebKit.
 
 ## Duplication

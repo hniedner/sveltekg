@@ -124,7 +124,12 @@ export default [
   // does not know (Object.groupBy) are refused by the type check, whose lib stops at ES2023 (tsconfig.json).
   {
     ...compat.configs["flat/recommended"],
-    files: ["src/**/*.ts", "src/**/*.svelte", "site/src/**"],
+    files: [
+      "src/**/*.ts",
+      "src/**/*.svelte",
+      "site/src/**",
+      "site/public/**/*.js",
+    ],
     settings: {
       lintAllEsApis: true,
       browsers: [
