@@ -1,8 +1,11 @@
 // ESLint for the repository's scripts and Svelte components.
 // This file stays JavaScript: ESLint would need a further dependency (jiti) to load a TypeScript config.
 import js from "@eslint/js";
+import compat from "eslint-plugin-compat";
 import svelte from "eslint-plugin-svelte";
 import ts from "typescript-eslint";
+import vitest from "@vitest/eslint-plugin";
+import playwright from "eslint-plugin-playwright";
 
 // No inline configuration: a comment cannot switch a rule off.
 const linterOptions = {
@@ -55,6 +58,8 @@ const scriptBans = [
   ],
 ].map(([selector, message]) => ({ selector, message }));
 const shared = {
+  // ESLint's documented default; library code is held to 5 below
+  complexity: ["error", 20],
   "no-eval": "error",
   "no-implied-eval": "error",
   "no-new-func": "error",
@@ -99,12 +104,93 @@ export default [
     },
     linterOptions,
     rules: {
+      complexity: shared.complexity,
       "no-eval": "error",
       "no-new-func": "error",
       // TypeScript checks undefined names itself; typescript-eslint advises turning this rule off.
       "no-undef": "off",
       "no-restricted-syntax": ["error", ...scriptBans],
     },
+  },
+  {
+    // Library code (src/lib outside its test files) keeps cyclomatic complexity at 5 or less; scripts, the test
+    // site and tests keep the 20 above.
+    files: ["src/lib/**"],
+    ignores: ["**/*.test.ts"],
+    rules: { complexity: ["error", 5] },
+  },
+  // Browser APIs above the support floor, in TypeScript and components. The rule knows only part of them.
+  {
+    ...compat.configs["flat/recommended"],
+    files: ["**/*.ts", "**/*.svelte"],
+    settings: {
+      browsers: [
+        "chrome >= 114",
+        "edge >= 114",
+        "firefox >= 128",
+        "safari >= 17",
+      ],
+    },
+  },
+  // A test without an assertion, a skipped test or an expect without a matcher cannot fail, and a focused test
+  // stops the others in its file from running. The rules are silent where no Vitest test is.
+  {
+    files: ["**/*.ts"],
+    plugins: { vitest },
+    rules: {
+      "vitest/expect-expect": "error",
+      "vitest/no-focused-tests": "error",
+      "vitest/no-disabled-tests": "error",
+      // test.todo runs nothing and passes: no runner reports it
+      "vitest/warn-todo": "error",
+      "vitest/valid-expect": "error",
+      // A module mock replaces the module under test for the whole file, so the test proves the mock.
+      "vitest/no-restricted-vi-methods": [
+        "error",
+        {
+          mock: "vi.mock: pass the dependency in, or spy on a method with vi.spyOn",
+          doMock:
+            "vi.doMock: pass the dependency in, or spy on a method with vi.spyOn",
+        },
+      ],
+    },
+  },
+  // Playwright's own rules for the browser specs. Only site/browser/: the plugin knows test and expect by name, so
+  // it would read Vitest files too.
+  {
+    files: ["site/browser/**/*.ts"],
+    plugins: { playwright },
+    rules: Object.fromEntries(
+      [
+        "expect-expect",
+        "missing-playwright-await",
+        "no-element-handle",
+        "no-eval",
+        "no-focused-test",
+        "no-force-option",
+        "no-networkidle",
+        "no-page-pause",
+        "no-skipped-test",
+        "no-unsafe-references",
+        "no-useless-await",
+        "no-useless-not",
+        "no-wait-for-navigation",
+        "no-wait-for-selector",
+        "no-wait-for-timeout",
+        "prefer-to-have-count",
+        "prefer-web-first-assertions",
+        "valid-describe-callback",
+        "valid-expect",
+        "valid-expect-in-promise",
+        "valid-title",
+      ].map((rule) => [
+        `playwright/${rule}`,
+        // A skip, conditional or not, and a test.fixme (a skip by another name) are refused: no runner reports them
+        rule === "no-skipped-test"
+          ? ["error", { disallowFixme: true }]
+          : "error",
+      ]),
+    ),
   },
   // After the TypeScript blocks: the Svelte parser reads components and .svelte.ts runes, TypeScript inside them.
   ...svelte.configs.recommended,
