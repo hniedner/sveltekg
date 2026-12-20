@@ -30,6 +30,14 @@ jobs:
           cache: pnpm
       - name: Install the locked development dependencies
         run: pnpm install --frozen-lockfile
+      # npm trusted publishing only: no workflow reads a stored secret or an npm token (the brackets keep this line
+      # from matching itself)
+      # git grep exits 1 when it finds nothing; a match (0) and an error of git itself (128) both fail the step
+      - name: No npm token
+        run: |
+          rc=0
+          git grep -nE 'secrets([.]|[[])|_auth[T]oken|NPM_[T]OKEN' -- .github || rc=$?
+          test "${rc}" -eq 1
       - name: The gate without the browser specs
         run: pnpm run gate:push
 
@@ -72,3 +80,20 @@ jobs:
           name: browser-results-${{ matrix.engine }}-${{ github.run_attempt }}
           path: test-results/
           if-no-files-found: ignore
+
+  # One check for a ruleset to require, beside dependency-review (its own workflow, pull requests only): it passes
+  # only when every job above passed
+  gate:
+    needs: [static, browser]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every needed job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "needed jobs: ${RESULTS}"
+          test -n "${RESULTS}"
+          test "$(echo "${RESULTS}" | tr ' ' '\n' | grep -cvx success)" = 0
