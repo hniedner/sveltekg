@@ -19,7 +19,8 @@
   pnpm exec playwright test <spec> --repeat-each 10 --retries=0
   ```
 
-- One pull request, one review, merged with a merge commit when CI's `gate` check is green. A finding that is wrong
+- One pull request, one review, merged with a merge commit when CI's `gate` and `dependency-review` checks
+  are green. A finding that is wrong
   behaviour is fixed in the pull request, test first.
 - No check, script or workflow is added unless it is the smallest fix for a product defect or a security gap. A
   check is a standard tool called from a `package.json` script or a CI step.

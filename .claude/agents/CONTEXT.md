@@ -16,7 +16,7 @@ Read this first, then the brief you were given. The rules for a change are in `A
 7. Standard tools called directly from `package.json` scripts and CI steps; no gate tooling of our own.
 8. Public repository: synthetic data only; no secret, private name, host or path in any file, commit, issue or
    pull request.
-9. CI's `gate` check is the record that counts; run `pnpm gate:push` before a pull request; merge commits only.
+9. CI's `gate` check is the record that counts; run `pnpm gate` before a pull request; merge commits only.
 10. Report only what a command proved; a result is pass, fail or could not check.
 
 ## Rules for every brief
