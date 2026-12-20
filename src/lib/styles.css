@@ -1,0 +1,18 @@
+/* The stylesheet of the package: every class starts with skg, every token with --skg-. An application sets a token
+   on .skg or above it to change a value. */
+.skg {
+  --skg-text: #1f2937;
+  --skg-surface: #ffffff;
+  --skg-border: #6b7280;
+
+  position: relative;
+  color: var(--skg-text);
+  background: var(--skg-surface);
+  border: 1px solid var(--skg-border);
+}
+
+.skg-empty,
+.skg-summary {
+  margin: 0;
+  padding: 1rem;
+}

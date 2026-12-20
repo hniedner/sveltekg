@@ -1,0 +1,8 @@
+{
+  "name": "sveltekg-site",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@coding_doc/sveltekg": "workspace:*"
+  }
+}

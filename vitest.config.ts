@@ -1,0 +1,23 @@
+import { svelte } from "@sveltejs/vite-plugin-svelte";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  plugins: [svelte()],
+  // Svelte resolves to its client build under jsdom, not its server build
+  resolve: { conditions: ["browser"] },
+  test: {
+    environment: "jsdom",
+    include: ["src/**/*.test.ts", "site/**/*.test.ts"],
+    setupFiles: ["./test/vitest-setup.ts"],
+    // A test without an assertion fails
+    expect: { requireAssertions: true },
+    // The run fails below 95 % of src/'s lines; a file no test imports counts at 0 %
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,svelte}"],
+      reporter: ["text-summary", "lcov"],
+      reportsDirectory: "reports/test/coverage",
+      thresholds: { lines: 95 },
+    },
+  },
+});

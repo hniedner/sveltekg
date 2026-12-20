@@ -1,0 +1,11 @@
+package/LICENSE
+package/NOTICE
+package/README.md
+package/dist/GraphView.svelte
+package/dist/GraphView.svelte.d.ts
+package/dist/index.d.ts
+package/dist/index.js
+package/dist/styles.css
+package/dist/types.d.ts
+package/dist/types.js
+package/package.json

@@ -1,0 +1,12 @@
+/tmp/
+# What the gate steps write
+/reports/
+node_modules/
+/site/dist/
+/dist/
+.svelte-kit/
+# Playwright's output folder
+test-results/
+/.claude/settings.local.json
+.DS_Store
+.idea/

@@ -1,0 +1,6 @@
+# Written by pnpm
+pnpm-lock.yaml
+# Written by scripts/pack.sh
+package-files.txt
+# Written by Changesets
+CHANGELOG.md
