@@ -1,0 +1,21 @@
+{
+  "minTokens": 50,
+  "minLines": 5,
+  "maxSize": "1mb",
+  "format": ["javascript", "typescript"],
+  "pattern": "**/*.{ts,mjs,js}",
+  "ignore": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/*.test.ts",
+    "**/*.spec.ts",
+    "svelte.config.js",
+    "reports/**",
+    "tmp/**"
+  ],
+  "gitignore": true,
+  "threshold": 0,
+  "reporters": ["console"],
+  "exitCode": 1,
+  "failOnEmpty": true
+}

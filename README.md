@@ -30,6 +30,11 @@ pnpm gate        # format, lint, types, the site's build, unit tests, the packag
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Browsers
+
+The support floor is Chrome and Edge 114, Firefox 128 and Safari 17. It is held by a lint rule and the type check's library level only; the
+tests run the current Chromium, Firefox and WebKit.
+
 ## Licence
 
 MIT, see [LICENSE](LICENSE).
