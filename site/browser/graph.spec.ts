@@ -236,3 +236,48 @@ test("a drawing the browser takes away says so, and comes back when the browser 
   await expect(notice).toHaveCount(0);
   await expect.poll(() => look(drawing)).toMatchObject({ middle: true });
 });
+
+test("a new graph is shown whole also while the view still glides after a drag", async ({
+  page,
+}) => {
+  await page.goto("/?case=names");
+  const drawing = page.getByRole("img", { name: /^Built-in names: / });
+  await expect.poll(() => look(drawing)).toMatchObject({ anywhere: true });
+  const box = (await drawing.boundingBox())!;
+  const replace = page.getByRole("button", { name: "Replace the data" });
+  await page.mouse.move(box.x + 20, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 400, box.y + 20, { steps: 5 });
+  await page.mouse.up();
+  await replace.dispatchEvent("click");
+  // Longer than a glide lasts
+  for (let time = 0; time < 30; time += 1) await settle(page);
+  await expect.poll(() => look(drawing)).toMatchObject({ middle: true });
+});
+
+test("the notice of a drawing taken away does not outlast that drawing", async ({
+  page,
+}) => {
+  await page.goto("/?case=toggle");
+  const drawing = page.getByRole("img", { name: /^Coming and going: / });
+  await expect.poll(() => look(drawing)).toMatchObject({ middle: true });
+  await drawing
+    .locator("canvas")
+    .first()
+    .evaluate((canvas: HTMLCanvasElement) =>
+      canvas
+        .getContext("webgl2")!
+        .getExtension("WEBGL_lose_context")!
+        .loseContext(),
+    );
+  const notice = page.getByText(
+    "The browser has stopped this drawing to free memory.",
+  );
+  await expect(notice).toBeVisible();
+  const replace = page.getByRole("button", { name: "Replace the data" });
+  await replace.click();
+  await expect(page.getByText("No graph to show")).toBeVisible();
+  await replace.click();
+  await expect.poll(() => look(drawing)).toMatchObject({ middle: true });
+  await expect(notice).toHaveCount(0);
+});

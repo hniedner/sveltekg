@@ -25,11 +25,14 @@
   const data = $derived(usableData(nodes, edges));
   let container = $state<HTMLElement>();
   let drawing = $state.raw<Drawing>();
-  let notice = $state<"unsupported" | "failed" | "lost">();
+  // No drawing at all, or one the browser has taken away for now
+  let without = $state<"unsupported" | "failed">();
+  let lost = $state(false);
+  const notice = $derived(without ?? (lost ? "lost" : undefined));
   let textOpen = $state(false);
 
   function fail(error: unknown): void {
-    notice = "failed";
+    without = "failed";
     if (DEV) console.error("SvelteKG: the graph could not be drawn.", error);
   }
 
@@ -42,8 +45,8 @@
         if (ended) return;
         own = createDrawing(element, {
           onNodeClick: (node) => onNodeClick?.(node),
-          onLost: () => (notice = "lost"),
-          onRestored: () => (notice = undefined),
+          onLost: () => (lost = true),
+          onRestored: () => (lost = false),
         });
         drawing = own;
       })
@@ -53,6 +56,7 @@
     return () => {
       ended = true;
       drawing = undefined;
+      lost = false;
       own?.destroy();
     };
   }
@@ -60,7 +64,7 @@
   $effect(() => {
     if (!container) return;
     if (hasWebGL2()) return start(container);
-    notice = "unsupported";
+    without = "unsupported";
   });
 
   let shown: readonly GraphNode[] = [];
@@ -76,7 +80,7 @@
     {#if notice}
       <p class="skg-notice">{words[notice]}</p>
     {/if}
-    {#if notice === undefined || notice === "lost"}
+    {#if !without}
       <div
         class="skg-drawing"
         role="img"
