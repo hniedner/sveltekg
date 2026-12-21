@@ -10,10 +10,14 @@ package/dist/graph.d.ts
 package/dist/graph.js
 package/dist/index.d.ts
 package/dist/index.js
+package/dist/issues.d.ts
+package/dist/issues.js
 package/dist/messages.d.ts
 package/dist/messages.js
 package/dist/present.d.ts
 package/dist/present.js
+package/dist/style.d.ts
+package/dist/style.js
 package/dist/styles.css
 package/dist/text.d.ts
 package/dist/text.js

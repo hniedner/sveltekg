@@ -1,7 +1,14 @@
 // What GraphView shows without a drawing: jsdom has no WebGL2. The drawing itself is site/browser/graph.spec.ts.
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { afterEach, expect, test, vi } from "vitest";
-import { GraphView, type GraphMessages } from "./index.ts";
+import {
+  GraphView,
+  type DataIssue,
+  type GraphEdge,
+  type GraphMessages,
+  type GraphNode,
+  type GraphStyle,
+} from "./index.ts";
 
 const nodes = [
   { id: "a", label: "Heart" },
@@ -176,5 +183,137 @@ test.each([
     expect(logged).toHaveBeenCalledOnce();
     await openText("Graph as text: 3 nodes, 2 edges");
     expect(outline(textList()!)).toHaveLength(3);
+  },
+);
+
+// One of each issue: a second node with the id "a", an edge to a node that is not there, and a colour that cannot be
+// read in the graph's style, which all three nodes use
+function faulty() {
+  const duplicate = { id: "a", label: "Second heart" };
+  const dangling = { source: "a", target: "missing" };
+  const graphStyle: GraphStyle = { node: { color: "var(--brand)" } };
+  return {
+    props: {
+      nodes: [...nodes, duplicate],
+      edges: [...edges, dangling],
+      label: "Anatomy",
+      graphStyle,
+    },
+    issues: [
+      { kind: "duplicate-node", node: duplicate },
+      { kind: "dangling-edge", edge: dangling },
+      { kind: "unreadable-color", value: "var(--brand)", of: graphStyle },
+    ] satisfies DataIssue[],
+  };
+}
+
+// The notice is there once the component has run its effects
+const settled = () => screen.findByText(UNSUPPORTED);
+
+const heard = (onDataIssue: { mock: { calls: unknown[][] } }) =>
+  onDataIssue.mock.calls.map(([issue]) => issue as DataIssue);
+
+test("the application hears of each duplicate node, dangling edge and unreadable colour once, and nothing is warned", async () => {
+  const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const onDataIssue = vi.fn();
+  const { props, issues } = faulty();
+  render(GraphView, { ...props, onDataIssue });
+  await settled();
+  expect(heard(onDataIssue)).toHaveLength(3);
+  expect(heard(onDataIssue)).toEqual(expect.arrayContaining(issues));
+  expect(warned).not.toHaveBeenCalled();
+});
+
+test("a change of the data is heard anew; a change of anything else does not repeat what was heard", async () => {
+  const onDataIssue = vi.fn();
+  const { props } = faulty();
+  const { rerender } = render(GraphView, { ...props, onDataIssue });
+  await settled();
+  await rerender({ label: "Renamed", messages: { empty: "Nothing" } });
+  expect(screen.getByRole("group", { name: "Renamed" })).toBeTruthy();
+  expect(heard(onDataIssue)).toHaveLength(3);
+  await rerender({ graphStyle: { node: { color: "#111111" } } });
+  expect(heard(onDataIssue)).toHaveLength(3);
+  onDataIssue.mockClear();
+  await rerender({ nodes: [...props.nodes], edges: [...props.edges] });
+  expect(heard(onDataIssue).map((issue) => issue.kind)).toEqual(
+    expect.arrayContaining(["duplicate-node", "dangling-edge"]),
+  );
+  expect(
+    heard(onDataIssue).filter((issue) => issue.kind !== "unreadable-color"),
+  ).toHaveLength(2);
+});
+
+test("every duplicate is heard, the first node of an id kept", async () => {
+  const onDataIssue = vi.fn();
+  const second = { id: "a", label: "Second" };
+  const third = { id: "a", label: "Third" };
+  render(GraphView, {
+    nodes: [nodes[0], second, third],
+    edges: [],
+    label: "Anatomy",
+    onDataIssue,
+  });
+  await settled();
+  expect(heard(onDataIssue)).toEqual([
+    { kind: "duplicate-node", node: second },
+    { kind: "duplicate-node", node: third },
+  ]);
+});
+
+test("an unreadable colour of a callback or of the labels is heard with where it stands", async () => {
+  const onDataIssue = vi.fn();
+  const graphStyle: GraphStyle = { labelColor: "black" };
+  render(GraphView, {
+    nodes,
+    edges,
+    label: "Anatomy",
+    graphStyle,
+    nodeStyle: (node: GraphNode) =>
+      node.id === "b" ? { borderColor: "#12" } : undefined,
+    edgeStyle: (edge: GraphEdge) =>
+      edge.type === "is_a" ? { color: "red" } : undefined,
+    onDataIssue,
+  });
+  await settled();
+  expect(heard(onDataIssue)).toHaveLength(3);
+  expect(heard(onDataIssue)).toEqual(
+    expect.arrayContaining([
+      { kind: "unreadable-color", value: "black", of: graphStyle },
+      { kind: "unreadable-color", value: "#12", of: nodes[1] },
+      { kind: "unreadable-color", value: "red", of: edges[0] },
+    ]),
+  );
+});
+
+test("without a handler each issue is a warning in development", async () => {
+  const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+  render(GraphView, faulty().props);
+  await settled();
+  expect(warned).toHaveBeenCalledTimes(3);
+});
+
+test.each([
+  ["with a handler", vi.fn()],
+  ["without a handler", undefined],
+])(
+  "clean data and readable colours raise no issue and no warning, %s",
+  async (_, onDataIssue) => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const graphStyle: GraphStyle = {
+      node: { color: "#123456" },
+      edge: { color: "rgb(1, 2, 3)" },
+      labelColor: "#000",
+    };
+    render(GraphView, {
+      nodes,
+      edges,
+      label: "Anatomy",
+      graphStyle,
+      onDataIssue,
+    });
+    await settled();
+    expect(warned).not.toHaveBeenCalled();
+    if (onDataIssue) expect(onDataIssue).not.toHaveBeenCalled();
   },
 );

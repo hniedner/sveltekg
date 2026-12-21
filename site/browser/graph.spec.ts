@@ -1,63 +1,7 @@
 // The drawing in a real browser, against the site's build under its strict policy. No reference images: the
 // drawing's own screenshot is compared with its corner, where nothing is drawn.
-import { expect, test, type Locator, type Page } from "@playwright/test";
-
-// Whether the middle pixel, and whether any pixel, differs from the corner pixel. The screenshot is decoded in the
-// page from its bytes, which loads no URL, so the policy has no say in it.
-async function look(drawing: Locator) {
-  const png = await drawing.screenshot();
-  return drawing.page().evaluate(async (base64) => {
-    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-    const image = await createImageBitmap(new Blob([bytes]));
-    const { width, height } = image;
-    const context = new OffscreenCanvas(width, height).getContext("2d")!;
-    context.drawImage(image, 0, 0);
-    // Without its outermost pixels: at a fractional position the screenshot takes in the page beside the drawing
-    const edge = 3;
-    const inner = { width: width - 2 * edge, height: height - 2 * edge };
-    const { data } = context.getImageData(
-      edge,
-      edge,
-      inner.width,
-      inner.height,
-    );
-    const pixels = new Uint32Array(data.buffer);
-    const corner = pixels[0];
-    const middle =
-      pixels[Math.floor(inner.height / 2) * inner.width + (inner.width >> 1)];
-    return {
-      middle: middle !== corner,
-      anywhere: pixels.some((pixel) => pixel !== corner),
-    };
-  }, png.toString("base64"));
-}
-
-// The policy violations (public/csp-listener.js) and the errors the page logged or threw
-function watch(page: Page) {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  page.on("console", (message) => {
-    // WebKit refuses the style Playwright puts in the page for each screenshot. The policy itself is checked from
-    // the violations, before the first screenshot.
-    if (message.text().startsWith("Refused to apply a stylesheet")) return;
-    if (message.type() === "error") errors.push(message.text());
-  });
-  const violations = () =>
-    page.evaluate(() => (window as unknown as { __csp: unknown[] }).__csp);
-  return { errors, violations };
-}
-
-// Two frames: what the page had queued has run
-const settle = (page: Page) =>
-  page.evaluate(
-    () =>
-      new Promise((done) =>
-        requestAnimationFrame(() => requestAnimationFrame(done)),
-      ),
-  );
-
-const clicks = (page: Page) =>
-  page.getByRole("list", { name: "Clicks" }).getByRole("listitem");
+import { expect, test } from "@playwright/test";
+import { clicks, look, settle, watch } from "./page.ts";
 
 for (const [query, name, expected] of [
   ["", "Anatomy sample: 3 nodes, 2 edges", { anywhere: true }],

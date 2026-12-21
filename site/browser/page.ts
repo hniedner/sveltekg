@@ -1,0 +1,108 @@
+// What the browser specs share: reading the drawing's pixels, the page's errors and policy violations.
+import type { Locator, Page } from "@playwright/test";
+
+export type Rgb = readonly [number, number, number];
+
+// The drawing's screenshot as pixels, one per CSS pixel. It is decoded in the page from its bytes, which loads no URL,
+// so the policy has no say in it. The pixels come back as one string: as an array of numbers they take so long that a
+// poll runs out of time on a loaded machine.
+async function pixels(drawing: Locator) {
+  const png = await drawing.screenshot({ scale: "css" });
+  const { width, height, base64 } = await drawing
+    .page()
+    .evaluate(async (source) => {
+      const bytes = Uint8Array.from(atob(source), (c) => c.charCodeAt(0));
+      const image = await createImageBitmap(new Blob([bytes]));
+      const { width, height } = image;
+      const context = new OffscreenCanvas(width, height).getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(0, 0, width, height);
+      let binary = "";
+      for (let i = 0; i < data.length; i += 0x8000)
+        binary += String.fromCharCode(...data.subarray(i, i + 0x8000));
+      return { width, height, base64: btoa(binary) };
+    }, png.toString("base64"));
+  return { width, height, data: Buffer.from(base64, "base64") };
+}
+
+// Without its outermost pixels: at a fractional position the screenshot takes in the page beside the drawing
+const EDGE = 3;
+
+export async function picture(drawing: Locator) {
+  const { width, height, data } = await pixels(drawing);
+  const at = (x: number, y: number): Rgb => {
+    const i = (Math.round(y) * width + Math.round(x)) * 4;
+    return [data[i], data[i + 1], data[i + 2]] as Rgb;
+  };
+  // Every inner pixel that passes, and the box around them
+  const find = (passes: (colour: Rgb) => boolean) => {
+    let count = 0;
+    let left = width;
+    let top = height;
+    let right = -1;
+    let bottom = -1;
+    for (let y = EDGE; y < height - EDGE; y += 1)
+      for (let x = EDGE; x < width - EDGE; x += 1) {
+        if (!passes(at(x, y))) continue;
+        count += 1;
+        left = Math.min(left, x);
+        top = Math.min(top, y);
+        right = Math.max(right, x);
+        bottom = Math.max(bottom, y);
+      }
+    const box = {
+      left,
+      top,
+      width: right - left + 1,
+      height: bottom - top + 1,
+    };
+    return { count, ...box };
+  };
+  return { width, height, at, find };
+}
+
+export type Picture = Awaited<ReturnType<typeof picture>>;
+
+// Close enough for antialiasing and a software GL
+export const like =
+  (wanted: Rgb) =>
+  (colour: Rgb): boolean =>
+    colour.every((value, i) => Math.abs(value - wanted[i]) <= 24);
+
+// Whether the middle pixel, and whether any pixel, differs from the corner pixel
+export async function look(drawing: Locator) {
+  const { width, height, at, find } = await picture(drawing);
+  const corner = String(at(EDGE, EDGE));
+  const differs = (colour: Rgb) => String(colour) !== corner;
+  return {
+    middle: differs(at(width / 2, height / 2)),
+    anywhere: find(differs).count > 0,
+  };
+}
+
+// The policy violations (public/csp-listener.js) and the errors the page logged or threw
+export function watch(page: Page) {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    // WebKit refuses the style Playwright puts in the page for each screenshot. The policy itself is checked from
+    // the violations, before the first screenshot.
+    if (message.text().startsWith("Refused to apply a stylesheet")) return;
+    if (message.type() === "error") errors.push(message.text());
+  });
+  const violations = () =>
+    page.evaluate(() => (window as unknown as { __csp: unknown[] }).__csp);
+  return { errors, violations };
+}
+
+// Two frames: what the page had queued has run
+export const settle = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      ),
+  );
+
+export const clicks = (page: Page) =>
+  page.getByRole("list", { name: "Clicks" }).getByRole("listitem");

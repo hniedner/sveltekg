@@ -1,11 +1,22 @@
 <script lang="ts">
   import { DEV } from "esm-env";
-  import { usableData } from "./data.js";
+  import { untrack } from "svelte";
+  import { usableData, type GraphData } from "./data.js";
   import type { Drawing } from "./drawing.ts";
+  import { unheard, warn } from "./issues.js";
   import { DEFAULT_MESSAGES } from "./messages.js";
   import { present } from "./present.js";
+  import { resolveStyles } from "./style.js";
   import { graphAsText } from "./text.js";
-  import type { GraphEdge, GraphMessages, GraphNode } from "./types.ts";
+  import type {
+    DataIssue,
+    EdgeStyle,
+    GraphEdge,
+    GraphMessages,
+    GraphNode,
+    GraphStyle,
+    NodeStyle,
+  } from "./types.ts";
   import { hasWebGL2 } from "./webgl.js";
 
   interface Props {
@@ -13,16 +24,47 @@
     edges: readonly GraphEdge[];
     /** The accessible name of the graph */
     label: string;
+    /** The look of the graph, for all nodes and edges and by type */
+    graphStyle?: GraphStyle;
+    /**
+     * A node's own style, over the graph's. What it says must also be in the node's data as text: a style alone does
+     * not reach the graph as text, nor a reader who cannot tell the colours apart.
+     */
+    nodeStyle?: (node: GraphNode) => Partial<NodeStyle> | undefined;
+    /** An edge's own style, over the graph's, as `nodeStyle` */
+    edgeStyle?: (edge: GraphEdge) => Partial<EdgeStyle> | undefined;
+    /**
+     * Hears of what in the data and styles is not drawn as given, once for each data. Without it, development builds
+     * warn in the console.
+     */
+    onDataIssue?: (issue: DataIssue) => void;
     /** Called with the application's own node object when its node in the drawing is clicked */
     onNodeClick?: (node: GraphNode) => void;
     /** Replaces the component's own words, each on its own */
     messages?: Partial<GraphMessages>;
   }
 
-  const { nodes, edges, label, onNodeClick, messages }: Props = $props();
+  const {
+    nodes,
+    edges,
+    label,
+    graphStyle,
+    nodeStyle,
+    edgeStyle,
+    onDataIssue,
+    onNodeClick,
+    messages,
+  }: Props = $props();
 
   const words = $derived({ ...DEFAULT_MESSAGES, ...messages });
-  const data = $derived(usableData(nodes, edges));
+  // Each on its own first: props that are spread all count as changed when one of them is, and only a derived value
+  // that stays the same stops there
+  const sameNodes = $derived(nodes);
+  const sameEdges = $derived(edges);
+  const data = $derived(usableData(sameNodes, sameEdges));
+  const styles = $derived(
+    resolveStyles(data, { graphStyle, nodeStyle, edgeStyle }),
+  );
   let container = $state<HTMLElement>();
   let drawing = $state.raw<Drawing>();
   // No drawing at all, or one the browser has taken away for now
@@ -30,6 +72,7 @@
   let lost = $state(false);
   const notice = $derived(without ?? (lost ? "lost" : undefined));
   let textOpen = $state(false);
+  let shown: GraphData | undefined;
 
   function fail(error: unknown): void {
     without = "failed";
@@ -57,6 +100,7 @@
       ended = true;
       drawing = undefined;
       lost = false;
+      shown = undefined;
       own?.destroy();
     };
   }
@@ -67,9 +111,19 @@
     without = "unsupported";
   });
 
-  let shown: readonly GraphNode[] = [];
   $effect(() => {
-    if (drawing) shown = present(drawing, shown, data);
+    if (!drawing) return;
+    present(drawing, shown, data, styles);
+    shown = data;
+  });
+
+  // Untracked: a handler may read and change the application's state
+  let heard: { of?: GraphData; issues: readonly DataIssue[] } = { issues: [] };
+  $effect(() => {
+    const before = heard.of === data ? heard.issues : [];
+    const fresh = unheard(before, [...data.issues, ...styles.issues]);
+    heard = { of: data, issues: [...before, ...fresh] };
+    untrack(() => fresh.forEach((issue) => (onDataIssue ?? warn)(issue)));
   });
 </script>
 

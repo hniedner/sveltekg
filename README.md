@@ -3,13 +3,17 @@
 A graph view for Svelte 5 that draws any graph-shaped ontology or terminology: labelled nodes and typed edges. It
 knows no application concept; what a node or an edge means is the application's.
 
-**Status: early.** Version 0.0.0 is not published. The component draws a graph with one style and places its nodes on
-a circle. Nothing below the heading "Planned" exists yet.
+**Status: early.** Version 0.0.0 is not published. The component draws a graph in the application's styles and places
+its nodes on a circle. Nothing below the heading "Planned" exists yet.
 
 ## What exists
 
 - `GraphView` draws labelled nodes and directed edges, also parallel edges and loops, with sigma and WebGL2. A click on
   a node calls `onNodeClick`.
+- `graphStyle` sets the look of nodes (shape, colour, size, border) and edges (colour, width, curve) for all and by
+  type; `nodeStyle` and `edgeStyle` answer for a single one. Colours are hex or comma-separated `rgb()`.
+- `onDataIssue` hears of data that is not drawn as given: a repeated node id, an edge without both its nodes, a colour
+  that cannot be read.
 - "Graph as text" under the drawing lists every node with the edges that leave it. It also serves where the browser has
   no WebGL2 or takes the drawing away.
 - A server render works: the drawing library is loaded in the browser only.
@@ -20,7 +24,7 @@ a circle. Nothing below the heading "Planned" exists yet.
 
 ## Planned
 
-- Styles by node and edge type, layouts (force, hierarchy, radial, grid, concentric), selection, search, legend with
+- Layouts (force, hierarchy, radial, grid, concentric), selection, search, legend with
   filters, minimap, context menus and export.
 - Keyboard access to the nodes. Until that is built and tested, the package makes no accessibility claim for the
   drawing.
