@@ -113,11 +113,22 @@ export default [
     },
   },
   {
-    // Library code (src/lib outside its test files) keeps cyclomatic complexity at 5 or less; scripts, the test
-    // site and tests keep the 20 above.
+    // Library code (src/lib outside its test files) keeps cyclomatic complexity at 5 or less, a file at 300 lines
+    // and a function at 50, blank lines and comments not counted; scripts, the test site and tests keep the 20
+    // above and have no length limit.
     files: ["src/lib/**"],
     ignores: ["**/*.test.ts"],
-    rules: { complexity: ["error", 5] },
+    rules: {
+      complexity: ["error", 5],
+      "max-lines": [
+        "error",
+        { max: 300, skipBlankLines: true, skipComments: true },
+      ],
+      "max-lines-per-function": [
+        "error",
+        { max: 50, skipBlankLines: true, skipComments: true },
+      ],
+    },
   },
   // Browser APIs above the support floor, in what runs in a browser: the library and the test site's page. The rule
   // knows only part of them. lintAllEsApis: without it the plugin skips the language's own built-ins; those it

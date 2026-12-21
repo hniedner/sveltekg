@@ -1,0 +1,4 @@
+#!/bin/sh
+# Optional (CONTRIBUTING, "Git hooks"): no secret in the message. CI scans the pull request's messages.
+set -eu
+gitleaks stdin --ignore-gitleaks-allow --config scripts/gitleaks.toml --redact --no-banner < "$1"
