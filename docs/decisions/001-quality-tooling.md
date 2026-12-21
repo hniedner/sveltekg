@@ -1,8 +1,8 @@
 # 001: Quality tooling
 
 Evaluated 2026-12-20. Each tool is a standard one called from `package.json`'s `static` script, ESLint's config or a
-CI step. The one check script, `scripts/suppressions.sh`, is a few `git` searches. The four added dependencies are MIT, have no install script (`npm view`), and are the
-versions already in use in the owner's SvelteDT package.
+CI step. The one check script, `scripts/suppressions.sh`, is a few `git` searches. The four added dependencies are
+MIT, have no install script (`npm view`), and are the versions already in use in the owner's SvelteDT package.
 
 ## Complexity
 
@@ -31,8 +31,9 @@ versions already in use in the owner's SvelteDT package.
 
 - **Need:** a secret in a commit or its message fails the pull request.
 - **Decision:** gitleaks (MIT), the release binary pinned by version and checksum in `scripts/gitleaks.version`, with
-  its default rules (`scripts/gitleaks.toml`). CI scans the range of commits and their messages. An empty or unknown
-  range fails. Git hooks are optional.
+  its default rules (`scripts/gitleaks.toml`). CI pipes the range's commits, messages and patches, into it; an empty
+  or unknown range fails. Its own git mode is not used: it passes without scanning when a `.gitattributes` hides a
+  file or git prints a warning (measured, 8.30.1). Git hooks are optional.
 - **Limit:** it finds known token formats, not every secret. GitHub's secret scanning is separate.
 
 ## Test lint
