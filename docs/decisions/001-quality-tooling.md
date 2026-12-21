@@ -1,7 +1,7 @@
 # 001: Quality tooling
 
-Evaluated 2026-12-20. Each tool is a standard one called from `package.json`'s `static` script or ESLint's config;
-the repository keeps no check script of its own. All four are MIT, have no install script (`npm view`), and are the
+Evaluated 2026-12-20. Each tool is a standard one called from `package.json`'s `static` script, ESLint's config or a
+CI step. The one check script, `scripts/suppressions.sh`, is a few `git` searches. The four added dependencies are MIT, have no install script (`npm view`), and are the
 versions already in use in the owner's SvelteDT package.
 
 ## Complexity
@@ -11,6 +11,29 @@ versions already in use in the owner's SvelteDT package.
   default of 20 (eslint.org, rules/complexity) in scripts, the test site and tests. No dependency.
 - **Limit:** the rule scores functions, not a component's markup blocks, so logic belongs in `.ts` and `.svelte.ts`
   modules.
+
+## Length limits
+
+- **Need:** a file or function too long to review in one reading fails.
+- **Decision:** ESLint's own `max-lines` (300, its documented default) and `max-lines-per-function` (50, its
+  documented default) in `src/lib` outside its test files. Blank lines and comments do not count. No dependency.
+- **In a component:** `max-lines` counts the whole `.svelte` file, markup included. HTML comments count too.
+  `max-lines-per-function` applies to functions in its script (measured, ESLint 10.17.0).
+
+## Inline suppressions
+
+- **Need:** a comment cannot switch a check off without a visible failure.
+- **Decision:** `scripts/suppressions.sh`, `git grep` over the tracked files, taken from SvelteDT. ESLint's
+  `noInlineConfig` covers ESLint itself, but not the other tools. It fails also when git cannot run.
+- **Limit:** it is a text search, so code cannot name one of the refused comments even in a string.
+
+## Secret scan
+
+- **Need:** a secret in a commit or its message fails the pull request.
+- **Decision:** gitleaks (MIT), the release binary pinned by version and checksum in `scripts/gitleaks.version`, with
+  its default rules (`scripts/gitleaks.toml`). CI scans the range of commits and their messages. An empty or unknown
+  range fails. Git hooks are optional.
+- **Limit:** it finds known token formats, not every secret. GitHub's secret scanning is separate.
 
 ## Test lint
 

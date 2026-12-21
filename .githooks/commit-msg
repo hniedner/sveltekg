@@ -1,0 +1,5 @@
+#!/bin/sh
+# Optional (CONTRIBUTING, "Git hooks"): no secret in the message (gitleaks' git scan of a commit has missed a token in
+# a message body). CI runs the same over the pull request's commits.
+set -eu
+gitleaks stdin --ignore-gitleaks-allow --config scripts/gitleaks.toml --redact --no-banner < "$1"

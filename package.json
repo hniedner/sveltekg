@@ -47,7 +47,8 @@
   "scripts": {
     "gate": "pnpm run gate:push && pnpm run test:browser",
     "gate:push": "pnpm run static && pnpm run site:build && pnpm test && pnpm run package",
-    "static": "prettier --check . && eslint . && svelte-check --tsconfig ./tsconfig.json --config ./svelte.config.js --fail-on-warnings && jscpd .",
+    "static": "prettier --check . && eslint . && pnpm run suppressions && svelte-check --tsconfig ./tsconfig.json --config ./svelte.config.js --fail-on-warnings && jscpd .",
+    "suppressions": "sh scripts/suppressions.sh",
     "test": "vitest run --coverage",
     "test:browser": "playwright test",
     "site:build": "vite build --config site/vite.config.ts",

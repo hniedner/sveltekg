@@ -21,6 +21,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # the whole history: the secret scan reads the range of commits
+          fetch-depth: 0
           persist-credentials: false
       # pnpm first: setup-node's pnpm cache needs it. The version comes from package.json's packageManager.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -28,8 +30,32 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
+      - name: Install the pinned gitleaks
+        run: |
+          version="$(sed -n 's/^version //p' scripts/gitleaks.version)"
+          sha="$(sed -n 's/^linux_x64_sha256 //p' scripts/gitleaks.version)"
+          archive="gitleaks_${version}_linux_x64.tar.gz"
+          curl -sSfL --retry 3 -o "${RUNNER_TEMP}/${archive}" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${version}/${archive}"
+          echo "${sha}  ${RUNNER_TEMP}/${archive}" | sha256sum --check --strict
+          tar -xzf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}" gitleaks
+          echo "${RUNNER_TEMP}" >> "${GITHUB_PATH}"
       - name: Install the locked development dependencies
         run: pnpm install --frozen-lockfile
+      # A range with no commit would scan nothing and pass, and a .gitleaksignore or an allow comment would silence a
+      # finding: both fail here instead. Merge commits are scanned against their first parent (conflict resolutions).
+      - name: Secret scan of the commits and their messages
+        env:
+          # The pull request's commits, or the ones pushed to main
+          GATE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          GATE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-list --count "${GATE_BASE}..${GATE_HEAD}")" -gt 0
+          test ! -e .gitleaksignore
+          gitleaks git --log-opts="--diff-merges=first-parent ${GATE_BASE}..${GATE_HEAD}" --ignore-gitleaks-allow \
+            --config scripts/gitleaks.toml --redact --no-banner
+          git log --format=%B "${GATE_BASE}..${GATE_HEAD}" |
+            gitleaks stdin --ignore-gitleaks-allow --config scripts/gitleaks.toml --redact --no-banner
       # npm trusted publishing only: no workflow reads a stored secret or an npm token (the brackets keep this line
       # from matching itself)
       # git grep exits 1 when it finds nothing; a match (0) and an error of git itself (128) both fail the step
