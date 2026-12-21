@@ -23,6 +23,6 @@ const [dir] = process.argv.slice(1);
 const m = JSON.parse(readFileSync(`${dir}/package.json`, "utf8"));
 if (m.repository?.url !== "git+https://github.com/hniedner/sveltekg.git" || "private" in m)
   throw new Error("the packed manifest lacks the repository URL or sets private");
-const local = Object.values(m.dependencies ?? {}).filter((v) => /^(file|link|workspace|portal):|^[./~]/.test(v));
+const local = Object.values(m.dependencies ?? {}).filter((v) => /^(file|link|workspace|portal):|^(\.|~?\/)/.test(v));
 if (local.length) throw new Error(`the packed manifest depends on a local or workspace link: ${local.join(", ")}`);
 ' "$(cd "$dir/unpacked/package" && pwd)"
