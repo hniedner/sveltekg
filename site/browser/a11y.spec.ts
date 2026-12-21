@@ -33,3 +33,13 @@ test("axe finds no violation with the drawing and its text open", async ({
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations).toEqual([]);
 });
+
+test("a token set above the graph reaches it", async ({ page }) => {
+  await page.goto("/");
+  const drawing = page.getByRole("img", { name: /^Anatomy sample: / });
+  await expect(drawing).toHaveCSS("height", "384px");
+  await page.evaluate(() =>
+    document.documentElement.style.setProperty("--skg-height", "100px"),
+  );
+  await expect(drawing).toHaveCSS("height", "100px");
+});

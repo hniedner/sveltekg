@@ -1,15 +1,10 @@
 /* The stylesheet of the package: every class starts with skg, every token with --skg-. An application sets a token
    on .skg or above it to change a value. */
 .skg {
-  --skg-text: #1f2937;
-  --skg-surface: #ffffff;
-  --skg-border: #6b7280;
-  --skg-height: 24rem;
-
   position: relative;
-  color: var(--skg-text);
-  background: var(--skg-surface);
-  border: 1px solid var(--skg-border);
+  color: var(--skg-text, #1f2937);
+  background: var(--skg-surface, #ffffff);
+  border: 1px solid var(--skg-border, #6b7280);
 }
 
 .skg-notice {
@@ -20,11 +15,11 @@
 /* The drawing library places its canvases absolutely in this element */
 .skg-drawing {
   position: relative;
-  height: var(--skg-height);
+  height: var(--skg-height, 24rem);
   overflow: hidden;
 }
 
 .skg-text {
   padding: 0.5rem 1rem;
-  border-top: 1px solid var(--skg-border);
+  border-top: 1px solid var(--skg-border, #6b7280);
 }

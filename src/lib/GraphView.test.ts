@@ -84,6 +84,24 @@ test("opened, the text lists each node and under a source its edges; closed, the
   await waitFor(() => expect(textList()).toBeNull());
 });
 
+test("names and text count and list what is drawn: the first of two nodes with one id, and no edge without both its nodes", async () => {
+  render(GraphView, {
+    nodes: [
+      { id: "a", label: "First" },
+      { id: "a", label: "Second" },
+      { id: "b", label: "Organ" },
+    ],
+    edges: [
+      { source: "a", target: "b" },
+      { source: "a", target: "missing" },
+      { source: "missing", target: "b" },
+    ],
+    label: "Anatomy",
+  });
+  await openText("Graph as text: 2 nodes, 1 edge");
+  expect(outline(textList()!)).toEqual([["First", ["Organ"]], "Organ"]);
+});
+
 test("new nodes and edges replace those in the open text", async () => {
   const { rerender } = render(GraphView, { nodes, edges, label: "Anatomy" });
   await openText("Graph as text: 3 nodes, 2 edges");

@@ -1,7 +1,9 @@
 <script lang="ts">
   import { DEV } from "esm-env";
+  import { usableData } from "./data.js";
   import type { Drawing } from "./drawing.ts";
   import { DEFAULT_MESSAGES } from "./messages.js";
+  import { present } from "./present.js";
   import { graphAsText } from "./text.js";
   import type { GraphEdge, GraphMessages, GraphNode } from "./types.ts";
   import { hasWebGL2 } from "./webgl.js";
@@ -20,9 +22,10 @@
   const { nodes, edges, label, onNodeClick, messages }: Props = $props();
 
   const words = $derived({ ...DEFAULT_MESSAGES, ...messages });
+  const data = $derived(usableData(nodes, edges));
   let container = $state<HTMLElement>();
   let drawing = $state.raw<Drawing>();
-  let notice = $state<"unsupported" | "failed">();
+  let notice = $state<"unsupported" | "failed" | "lost">();
   let textOpen = $state(false);
 
   function fail(error: unknown): void {
@@ -37,7 +40,11 @@
     import("./drawing.js")
       .then(({ createDrawing }) => {
         if (ended) return;
-        own = createDrawing(element, (node) => onNodeClick?.(node));
+        own = createDrawing(element, {
+          onNodeClick: (node) => onNodeClick?.(node),
+          onLost: () => (notice = "lost"),
+          onRestored: () => (notice = undefined),
+        });
         drawing = own;
       })
       .catch((error: unknown) => {
@@ -55,28 +62,33 @@
     if (hasWebGL2()) return start(container);
     notice = "unsupported";
   });
-  $effect(() => drawing?.show(nodes, edges));
+
+  let shown: readonly GraphNode[] = [];
+  $effect(() => {
+    if (drawing) shown = present(drawing, shown, data);
+  });
 </script>
 
 <div class="skg" role="group" aria-label={label}>
-  {#if nodes.length === 0}
+  {#if data.nodes.length === 0}
     <p class="skg-notice">{words.empty}</p>
   {:else}
     {#if notice}
       <p class="skg-notice">{words[notice]}</p>
-    {:else}
+    {/if}
+    {#if notice === undefined || notice === "lost"}
       <div
         class="skg-drawing"
         role="img"
-        aria-label={words.drawing(label, nodes.length, edges.length)}
+        aria-label={words.drawing(label, data.nodes.length, data.edges.length)}
         bind:this={container}
       ></div>
     {/if}
     <details class="skg-text" bind:open={textOpen}>
-      <summary>{words.asText(nodes.length, edges.length)}</summary>
+      <summary>{words.asText(data.nodes.length, data.edges.length)}</summary>
       {#if textOpen}
         <ul>
-          {#each graphAsText(nodes, edges) as item, index (index)}
+          {#each graphAsText(data) as item, index (index)}
             <li>
               {item.text}
               {#if item.edges.length > 0}

@@ -12,11 +12,19 @@ async function look(drawing: Locator) {
     const { width, height } = image;
     const context = new OffscreenCanvas(width, height).getContext("2d")!;
     context.drawImage(image, 0, 0);
-    const { data } = context.getImageData(0, 0, width, height);
+    // Without its outermost pixels: at a fractional position the screenshot takes in the page beside the drawing
+    const edge = 3;
+    const inner = { width: width - 2 * edge, height: height - 2 * edge };
+    const { data } = context.getImageData(
+      edge,
+      edge,
+      inner.width,
+      inner.height,
+    );
     const pixels = new Uint32Array(data.buffer);
-    // Three pixels in from the corner, clear of a border
-    const corner = pixels[3 * width + 3];
-    const middle = pixels[Math.floor(height / 2) * width + (width >> 1)];
+    const corner = pixels[0];
+    const middle =
+      pixels[Math.floor(inner.height / 2) * inner.width + (inner.width >> 1)];
     return {
       middle: middle !== corner,
       anywhere: pixels.some((pixel) => pixel !== corner),
@@ -147,4 +155,84 @@ test("the drawing follows its element's size, also when the window keeps its own
   await expect.poll(() => look(drawing)).toMatchObject({ middle: true });
   await drawing.click();
   await expect(clicks(page)).toHaveText(["Heart: the application's object"]);
+});
+
+// A browser keeps only so many WebGL contexts (Chromium 16) and takes the oldest away for a new one
+test("a graph that comes and goes thirty times is still drawn", async ({
+  page,
+}) => {
+  await page.goto("/?case=toggle");
+  const replace = page.getByRole("button", { name: "Replace the data" });
+  const canvas = page.locator("canvas");
+  for (let time = 0; time < 30; time += 1) {
+    await expect(canvas.first()).toBeAttached();
+    await replace.click();
+    await expect(canvas).toHaveCount(0);
+    await replace.click();
+  }
+  const drawing = page.getByRole("img", { name: /^Coming and going: / });
+  await expect.poll(() => look(drawing)).toMatchObject({ middle: true });
+});
+
+test("ids named like an object's own properties are drawn, and so is the data after them", async ({
+  page,
+}) => {
+  const { errors } = watch(page);
+  await page.goto("/?case=names");
+  const drawing = page.getByRole("img", { name: /^Built-in names: / });
+  await expect.poll(() => look(drawing)).toMatchObject({ anywhere: true });
+  await page.getByRole("button", { name: "Replace the data" }).click();
+  await expect.poll(() => look(drawing)).toMatchObject({ middle: true });
+  await drawing.click();
+  await expect(clicks(page)).toHaveText(["Heart: the application's object"]);
+  expect(errors).toEqual([]);
+});
+
+test("the view stays where the user moved it while a node remains, and shows a new graph whole", async ({
+  page,
+}) => {
+  await page.goto("/?case=change");
+  const replace = page.getByRole("button", { name: "Replace the data" });
+  const drawing = page.getByRole("img", { name: /^Changing data: / });
+  await expect.poll(() => look(drawing)).toMatchObject({ middle: true });
+
+  // Twice across most of the width: every node leaves the view
+  const box = (await drawing.boundingBox())!;
+  for (let time = 0; time < 2; time += 1) {
+    await page.mouse.move(box.x + 20, box.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width - 20, box.y + 20, { steps: 10 });
+    await page.mouse.up();
+  }
+  await expect.poll(() => look(drawing)).toMatchObject({ anywhere: false });
+
+  await replace.click();
+  await expect(drawing).toHaveAccessibleName("Changing data: 3 nodes, 0 edges");
+  await expect.poll(() => look(drawing)).toMatchObject({ anywhere: false });
+
+  await replace.click();
+  await expect(drawing).toHaveAccessibleName("Changing data: 1 node, 0 edges");
+  await expect.poll(() => look(drawing)).toMatchObject({ middle: true });
+});
+
+test("a drawing the browser takes away says so, and comes back when the browser returns it", async ({
+  page,
+}) => {
+  await page.goto("/?case=single");
+  const drawing = page.getByRole("img", { name: /^Single node: / });
+  await expect.poll(() => look(drawing)).toMatchObject({ middle: true });
+  const extension = await drawing
+    .locator("canvas")
+    .first()
+    .evaluateHandle((canvas: HTMLCanvasElement) =>
+      canvas.getContext("webgl2")!.getExtension("WEBGL_lose_context")!,
+    );
+  await extension.evaluate((it) => it.loseContext());
+  const notice = page.getByText(
+    "The browser has stopped this drawing to free memory.",
+  );
+  await expect(notice).toBeVisible();
+  await extension.evaluate((it) => it.restoreContext());
+  await expect(notice).toHaveCount(0);
+  await expect.poll(() => look(drawing)).toMatchObject({ middle: true });
 });

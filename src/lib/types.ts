@@ -23,6 +23,8 @@ export interface GraphMessages {
   readonly unsupported: string;
   /** In place of a drawing that could not be loaded or started */
   readonly failed: string;
+  /** Over a drawing the browser has taken away, as it does when a page holds too many; it may come back */
+  readonly lost: string;
   /** The accessible name of the drawing; `label` is the graph's own */
   readonly drawing: (
     label: string,

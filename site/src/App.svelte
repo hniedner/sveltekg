@@ -50,6 +50,27 @@
         { nodes: [], edges: [] },
       ],
     },
+    // Ids that a plain object already has a value for, then ordinary data
+    names: {
+      label: "Built-in names",
+      steps: [
+        {
+          nodes: [
+            { id: "__proto__", label: "Proto" },
+            { id: "constructor", label: "Constructor" },
+          ],
+          edges: [
+            { source: "constructor", target: "__proto__" },
+            { source: "__proto__", target: "constructor" },
+          ],
+        },
+        only(heart),
+      ],
+    },
+    toggle: {
+      label: "Coming and going",
+      steps: [only(heart), { nodes: [], edges: [] }],
+    },
   };
   const page =
     pages[new URLSearchParams(location.search).get("case") ?? "sample"];
@@ -71,7 +92,12 @@
 <main>
   <h1>SvelteKG test site</h1>
   {#if page.steps.length > 1}
-    <button type="button" onclick={() => (step += 1)}>Replace the data</button>
+    <button
+      type="button"
+      onclick={() => (step = (step + 1) % page.steps.length)}
+    >
+      Replace the data
+    </button>
     <button type="button" onclick={() => (shown = false)}>
       Remove the graph
     </button>

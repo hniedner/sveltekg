@@ -10,6 +10,7 @@ export const DEFAULT_MESSAGES: GraphMessages = {
   empty: "No graph to show",
   unsupported: "This browser cannot draw the graph: WebGL2 is not available.",
   failed: "The graph could not be drawn.",
+  lost: "The browser has stopped this drawing to free memory.",
   drawing: (label, nodeCount, edgeCount) =>
     `${label}: ${counts(nodeCount, edgeCount)}`,
   asText: (nodeCount, edgeCount) =>

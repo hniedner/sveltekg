@@ -11,7 +11,7 @@ a circle. Nothing below the heading "Planned" exists yet.
 - `GraphView` draws labelled nodes and directed edges, also parallel edges and loops, with sigma and WebGL2. A click on
   a node calls `onNodeClick`.
 - "Graph as text" under the drawing lists every node with the edges that leave it. It also serves where the browser has
-  no WebGL2.
+  no WebGL2 or takes the drawing away.
 - A server render works: the drawing library is loaded in the browser only.
 - The package layout, with the exports `@coding_doc/sveltekg` and `@coding_doc/sveltekg/styles.css`.
 - One stylesheet whose classes start with `skg` and whose tokens start with `--skg-`.

@@ -23,10 +23,15 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
 - **Consequences:**
   - Sigma cannot be imported outside a browser (`WebGL2RenderingContext is not defined`), so one module imports it and
     is loaded by a dynamic import in the browser. A lint rule holds the boundary.
-  - The unit tests' simulated DOM has no WebGL, so that module is left out of their coverage and proven by the browser
-    specs. It holds only what needs sigma; the rest stays in modules the unit tests measure.
+  - The unit tests' simulated DOM has no WebGL, so that module is left out of their coverage, and mutation tests that
+    run them will not reach it either. The browser specs prove it, and ESLint holds it to a complexity of 1: it wires
+    sigma to modules the unit tests measure and decides nothing. A test with a mocked sigma would prove the mock. When
+    the rule cannot be met without contortion, Vitest's browser mode is the next step.
   - It needs WebGL 2, which every browser of the support floor has. Where it is switched off, the component shows a
     notice, and the graph as text stays.
+  - A browser keeps only so many WebGL contexts and takes the oldest away for a new one: of 21 graphs on one page,
+    Chromium and WebKit left the oldest without a drawing (measured). The component then shows a notice.
+  - graphology and sigma look keys up in plain objects, so the graph's keys are numbers of ours, never ids from data.
   - Sigma's types stay out of the package's public types.
 - **Not measured:** drawing speed of version 4 against 3.
 

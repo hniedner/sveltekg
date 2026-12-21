@@ -151,6 +151,12 @@ export default [
       ],
     },
   },
+  // drawing.ts makes no decision: the unit tests cannot measure it (vitest.config.ts, coverage.exclude), so a branch
+  // belongs in a module they do.
+  {
+    files: ["src/lib/drawing.ts"],
+    rules: { complexity: ["error", 1] },
+  },
   // Browser APIs above the support floor, in what runs in a browser: the library and the test site's page. The rule
   // knows only part of them. lintAllEsApis: without it the plugin skips the language's own built-ins; those it
   // does not know (Object.groupBy) are refused by the type check, whose lib stops at ES2023 (tsconfig.json).

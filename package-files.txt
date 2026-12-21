@@ -2,6 +2,8 @@ package/LICENSE
 package/README.md
 package/dist/GraphView.svelte
 package/dist/GraphView.svelte.d.ts
+package/dist/data.d.ts
+package/dist/data.js
 package/dist/drawing.d.ts
 package/dist/drawing.js
 package/dist/graph.d.ts
@@ -10,6 +12,8 @@ package/dist/index.d.ts
 package/dist/index.js
 package/dist/messages.d.ts
 package/dist/messages.js
+package/dist/present.d.ts
+package/dist/present.js
 package/dist/styles.css
 package/dist/text.d.ts
 package/dist/text.js
