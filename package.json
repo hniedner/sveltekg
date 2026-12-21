@@ -59,6 +59,13 @@
       "prettier-plugin-svelte"
     ]
   },
+  "dependencies": {
+    "@sigma/node-border": "~4.0.1",
+    "esm-env": "^1.2.2",
+    "graphology": "^0.26.0",
+    "graphology-types": "^0.24.8",
+    "sigma": "~4.1.2"
+  },
   "peerDependencies": {
     "svelte": "^5.59.2"
   },
