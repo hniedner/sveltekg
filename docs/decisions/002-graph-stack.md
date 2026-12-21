@@ -1,0 +1,74 @@
+# 002: Drawing, data and layout libraries
+
+Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and downloads are npm's.
+
+## Drawing: sigma 4
+
+- **Need:** draw a few thousand labelled nodes and typed, directed, possibly parallel edges, with node shapes, under
+  `default-src 'self'; script-src 'self'; style-src 'self'`.
+- **Candidates:** sigma 3.0.3 and sigma 4.1.2, both MIT, by the same three maintainers. An earlier component of the
+  owner's runs on sigma 3 with node shapes in WebGL programs of its own, so other libraries were not compared.
+- **Decision:** sigma `~4.1.2`; `@sigma/node-border` `~4.0.1` for borders joins it with the node styles.
+  - Version 4 (2026-10-08) has squares, diamonds, triangles, rounded rectangles, curved paths, self-loops, parallel
+    edges and node and edge states built in. On version 3, last published 2026-04-30, the shapes would be shader
+    programs we maintain, and curves a further package.
+  - Policy, measured with a production build in Chromium, Firefox and WebKit: six shapes with borders, arrows, parallel
+    edges and a loop are drawn without a violation. Sigma adds a `<style>` element only when its `gestureTarget`
+    setting is `"shared"`, and uses blob URLs only for SVG and HTML label attachments. The package uses neither.
+  - Range: 4.1.0 changed behaviour in a minor (styles are compiled once), so the range takes patches only. A minor is
+    raised after this repository's tests ran on it.
+- **Size:** the drawing part with sigma, graphology, borders and shapes is 113,972 bytes gzip (measured, before
+  layouts); sigma alone is about 96 KB. Sigma 3 with arrows and curves is about 30 KB without the shape programs, so
+  the two are not like for like.
+- **Consequences:**
+  - Sigma cannot be imported outside a browser (`WebGL2RenderingContext is not defined`), so one module imports it and
+    is loaded by a dynamic import in the browser. A lint rule holds the boundary.
+  - The unit tests' simulated DOM has no WebGL, so that module is left out of their coverage, and mutation tests that
+    run them will not reach it either. The browser specs prove it, and ESLint holds it to a complexity of 1: it wires
+    sigma to modules the unit tests measure and decides nothing. A test with a mocked sigma would prove the mock. When
+    the rule cannot be met without contortion, Vitest's browser mode is the next step.
+  - It needs WebGL 2, which every browser of the support floor has. Where it is switched off, the component shows a
+    notice, and the graph as text stays.
+  - A browser keeps only so many WebGL contexts and takes the oldest away for a new one: of 21 graphs on one page,
+    Chromium and WebKit left the oldest without a drawing (measured). The component then shows a notice.
+  - graphology and sigma look keys up in plain objects, so the graph's keys are numbers of ours, never ids from data.
+  - Sigma's types stay out of the package's public types.
+- **Not measured:** drawing speed of version 4 against 3.
+
+## Data: graphology
+
+- **Decision:** `graphology` `^0.26.0` (MIT, 12.8 KB gzip), the structure sigma and the layouts below read.
+- **Risk:** one maintainer, last release 2025-01-26. It is stable and small, and has no replacement sigma accepts.
+
+## Layouts
+
+- **Hierarchy:** `@dagrejs/dagre` 3.1.5 (MIT, maintained, 15.7 KB gzip) instead of `dagre` 0.8.5 (24.1 KB, last
+  release 2019-12-03). Measured on a random tree of 2,000 nodes: 177 ms against 620 ms.
+- **Force:** `graphology-layout-forceatlas2` 0.10.1 (3.3 KB) and `graphology-layout-noverlap` 0.4.2 (1.9 KB) against
+  overlap. Same maintainer and risk as graphology.
+- **No worker:** the force layout's own worker is built from a blob URL, which the policy refuses, and a worker file
+  of ours would depend on each application's bundler. The iterations run on the main thread in time slices instead.
+  Radial, concentric and grid placement are a few lines each and need no library.
+- The layout libraries are added with the layouts; until then nodes stand on a circle.
+
+Measured in Node on synthetic graphs with 1.5 edges per node:
+
+| Nodes | One force iteration | Overlap pass, 50 iterations |
+| ----- | ------------------- | --------------------------- |
+| 500   | 0.7 ms              | 47 ms                       |
+| 1,000 | 1.6 ms              | 135 ms                      |
+| 2,000 | 3.8 ms              | 472 ms                      |
+| 5,000 | 12.3 ms             | 3,778 ms                    |
+
+- **Design size:** 2,000 nodes. Up to it a force layout may settle visibly; above it the layout is computed without
+  animation and the overlap pass is capped.
+
+## Left out
+
+Sizing nodes by centrality and colouring them by community: an application can do both through its style callback, and
+two dependencies fewer remain.
+
+## Reopens when
+
+Sigma goes a quarter without a behaviour change in a minor (widen the range), a graph above the design size is a real
+use, or graphology stops working with a sigma we need.

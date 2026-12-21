@@ -34,7 +34,8 @@ MIT, have no install script (`npm view`), and are the versions already in use in
   its default rules (`scripts/gitleaks.toml`). CI pipes the range's commits, messages and patches, into it; an empty
   or unknown range fails. Its own git mode is not used: it passes without scanning when a `.gitattributes` hides a
   file or git prints a warning (measured, 8.30.1). Git hooks are optional.
-- **Limit:** it finds known token formats, not every secret. GitHub's secret scanning is separate.
+- **Limit:** it finds known token formats, not every secret, and a rule that depends on a file's path does not apply
+  to a piped patch. GitHub's secret scanning is separate.
 
 ## Test lint
 
@@ -68,7 +69,8 @@ MIT, have no install script (`npm view`), and are the versions already in use in
 ## Coverage
 
 - **Decision:** Vitest's V8 coverage, 95 % of `src/`'s lines, a file no test imports counted at 0 %
-  (`vitest.config.ts`). The browser specs are not measured.
+  (`vitest.config.ts`). The browser specs are not measured. `src/lib/drawing.ts` is left out: it needs WebGL2
+  (002-graph-stack.md).
 
 ## Not taken yet
 
