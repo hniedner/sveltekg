@@ -1,2 +1,2 @@
 export { default as GraphView } from "./GraphView.svelte";
-export type { GraphEdge, GraphNode } from "./types.ts";
+export type { GraphEdge, GraphMessages, GraphNode } from "./types.ts";

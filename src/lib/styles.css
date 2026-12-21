@@ -4,6 +4,7 @@
   --skg-text: #1f2937;
   --skg-surface: #ffffff;
   --skg-border: #6b7280;
+  --skg-height: 24rem;
 
   position: relative;
   color: var(--skg-text);
@@ -11,8 +12,19 @@
   border: 1px solid var(--skg-border);
 }
 
-.skg-empty,
-.skg-summary {
+.skg-notice {
   margin: 0;
   padding: 1rem;
+}
+
+/* The drawing library places its canvases absolutely in this element */
+.skg-drawing {
+  position: relative;
+  height: var(--skg-height);
+  overflow: hidden;
+}
+
+.skg-text {
+  padding: 0.5rem 1rem;
+  border-top: 1px solid var(--skg-border);
 }

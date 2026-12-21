@@ -130,6 +130,27 @@ export default [
       ],
     },
   },
+  // Sigma cannot be imported outside a browser: drawing.ts alone imports it, and GraphView loads that module by a
+  // dynamic import, which this rule does not read. A type import is erased.
+  {
+    files: ["src/**/*.ts", "src/**/*.svelte"],
+    ignores: ["src/lib/drawing.ts"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^sigma(/|$)|^@sigma/|/drawing\\.[jt]s$",
+              allowTypeImports: true,
+              message:
+                "the drawing library outside drawing.ts: it breaks a server render; load ./drawing.js by a dynamic import",
+            },
+          ],
+        },
+      ],
+    },
+  },
   // Browser APIs above the support floor, in what runs in a browser: the library and the test site's page. The rule
   // knows only part of them. lintAllEsApis: without it the plugin skips the language's own built-ins; those it
   // does not know (Object.groupBy) are refused by the type check, whose lib stops at ES2023 (tsconfig.json).
