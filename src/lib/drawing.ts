@@ -116,7 +116,7 @@ const STYLES = {
 } as const;
 
 // Loaded with the drawing: of no use without it
-export { Drag } from "./drag.js";
+export { dragging } from "./drag.js";
 export { Positions } from "./layout/positions.js";
 
 export interface Drawing {
@@ -136,6 +136,18 @@ export interface Drawing {
   glideTo(id: string): void;
   /** So many steps closer, or further when negative, about the middle of the view */
   zoom(steps: number, still: boolean): void;
+  /** Moves the view by a share of itself; up and right are positive */
+  pan(x: number, y: number, still: boolean): void;
+  /** Brings a node that is drawn into view, away from its edges. Moves nothing where it already is */
+  reveal(id: string, still: boolean): void;
+  /** Where a node is drawn, in pixels from the top left corner; undefined when it is not */
+  spot(id: string): Place | undefined;
+  /** As `spot`, of all nodes that are drawn */
+  spots(): Places;
+  /** How large a node is drawn: its radius in pixels */
+  radius(id: string): number;
+  /** Calls `listener` after each time the graph is drawn, until what it returns is called */
+  onDrawn(listener: () => void): () => void;
   /** Moves the nodes that are drawn. The view goes with what it was last sent to, unless the user has moved it since */
   place(places: Places): void;
   /** Puts a node elsewhere, if it is drawn */
@@ -145,7 +157,8 @@ export interface Drawing {
 }
 
 export interface DrawingEvents {
-  onPress(at: Place): void;
+  /** Without a node it is beside them */
+  onPress(at: Place, node: GraphNode | undefined): void;
   onClick(target: Target, at: Place, event: MouseEvent | TouchEvent): void;
   /** `keep` stops the zoom that sigma does */
   onDouble(
@@ -220,13 +233,15 @@ function listen(
 ): void {
   // Not stopped: sigma leaves out some of the wheel's events and lets the zoom of an earlier one go on
   sigma.getMouseCaptor().on("wheel", leave);
-  const press = ({ event }: SigmaEventPayload) => {
+  const press = ({ event }: SigmaEventPayload, node?: GraphNode) => {
     release();
-    events.onPress(event);
+    // Or the browser would take the focus away after this
+    event.original.preventDefault();
+    events.onPress(event, node);
   };
-  sigma.on("downNode", press);
-  sigma.on("downEdge", press);
-  sigma.on("downStage", press);
+  sigma.on("downNode", (payload) => press(payload, nodeAt(payload.node)));
+  sigma.on("downEdge", (payload) => press(payload));
+  sigma.on("downStage", (payload) => press(payload));
   const click =
     <Payload extends SigmaEventPayload>(target: (payload: Payload) => Target) =>
     (payload: Payload) =>
@@ -263,6 +278,13 @@ function listen(
   sigma.on("webglContextRestored", () => events.onRestored());
 }
 
+const drawn =
+  (sigma: Drawn): Drawing["onDrawn"] =>
+  (listener) => {
+    sigma.on("afterRender", listener);
+    return () => void sigma.off("afterRender", listener);
+  };
+
 /** Draws into `container`, whose size it follows. */
 export function createDrawing(
   container: HTMLElement,
@@ -296,6 +318,9 @@ export function createDrawing(
       );
     },
     ...camera,
+    radius: (id) =>
+      sigma.scaleSize(graph.getNodeAttribute(keys.of(id), "size")),
+    onDrawn: drawn(sigma),
     place(places) {
       putNodes(graph, places);
       follow(places);

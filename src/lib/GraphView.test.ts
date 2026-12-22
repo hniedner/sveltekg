@@ -449,6 +449,7 @@ test.each([
     const { component } = render(GraphView, { ...graphData, label: "Anatomy" });
     expect(await screen.findByText(shows)).toBeTruthy();
     expect(screen.queryAllByRole("button")).toEqual([]);
+    expect(screen.queryByRole("application")).toBeNull();
     const graph = component as unknown as Zoomed;
     expect(() => {
       graph.zoomIn();
@@ -466,6 +467,18 @@ test("when the drawing cannot start there are no buttons over it", async () => {
   render(GraphView, { nodes, edges, label: "Anatomy" });
   expect(await screen.findByText("The graph could not be drawn.")).toBeTruthy();
   expect(screen.queryAllByRole("button")).toEqual([]);
+  expect(screen.queryByRole("application")).toBeNull();
+});
+
+// Shown only over a drawing, which jsdom has not: site/browser/keyboard.spec.ts
+test("there are default words for the node button's name and the description of the keys", () => {
+  const { keys, node } = DEFAULT_MESSAGES;
+  expect(node("Heart", "organ")).toMatch(/Heart.*organ|organ.*Heart/);
+  expect(node("Heart", undefined)).toContain("Heart");
+  expect(node("Heart", undefined)).not.toMatch(/undefined/);
+  // A label may be empty, and a button must still have a name
+  expect(node("", undefined)).toMatch(/\S/);
+  expect(keys).toMatch(/arrow/i);
 });
 
 // Shown only over a drawing, which jsdom has not: site/browser/controls.spec.ts

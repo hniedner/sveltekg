@@ -13,9 +13,12 @@ const STEP = 1.5;
 export const CLOSEST = 1 / 20;
 export const FURTHEST = 4;
 
+// How near to the edge a node may be, in pixels: less than sigma leaves around the whole graph
+const MARGIN = 24;
+
 export interface View extends Pick<
   Drawing,
-  "fit" | "jumpTo" | "glideTo" | "zoom"
+  "fit" | "jumpTo" | "glideTo" | "zoom" | "pan" | "reveal" | "spot" | "spots"
 > {
   /** The nodes have moved: goes with what it was last sent to */
   readonly follow: (places: Places) => void;
@@ -25,16 +28,25 @@ export interface View extends Pick<
   readonly release: () => void;
 }
 
+// Asks as if the camera were there
+interface Seeing {
+  readonly cameraState: CameraState;
+}
+
 /** What of the drawing library it needs */
 interface Seen {
   getGraph(): DrawnGraph;
   graphToFramedGraph(place: Place): Place;
+  framedGraphToViewport(place: Place, seen?: Seeing): Place;
+  viewportToFramedGraph(spot: Place, seen?: Seeing): Place;
+  getDimensions(): { width: number; height: number };
   setCustomBBox(box: ReturnType<typeof boxOf>): unknown;
   refresh(): unknown;
   getCamera(): Camera;
 }
 interface Camera {
   readonly ratio: number;
+  getState(): CameraState;
   isAnimating(): boolean;
   setState(state: Partial<CameraState>): unknown;
   animate(state: Partial<CameraState>, options: typeof GLIDE): unknown;
@@ -75,26 +87,99 @@ function mover(camera: Camera) {
   return { aim, jump, glide, zoom, forget };
 }
 
+// How far the view must go along one side for a node to be well inside: then a quarter of the side from the edge, to
+// show what lies beyond it too
+function toInside(at: number, side: number): number {
+  const quarter = side / 4;
+  const margin = Math.min(MARGIN, quarter);
+  if (at >= margin && at <= side - margin) return 0;
+  return at < quarter ? at - quarter : at - side + quarter;
+}
+
+type Mover = ReturnType<typeof mover>;
+
+// Moves the view over the graph, from where its own glide goes and at that zoom
+function panner(
+  sigma: Seen,
+  keys: Keys,
+  { aim, jump, glide }: Mover,
+  leave: () => void,
+): Pick<View, "pan" | "reveal"> {
+  const camera = sigma.getCamera();
+  const goal = () => ({ cameraState: { ...camera.getState(), ...aim() } });
+  const by = (x: number, y: number, still: boolean) => {
+    const seen = goal();
+    const from = sigma.viewportToFramedGraph({ x: 0, y: 0 }, seen);
+    const to = sigma.viewportToFramedGraph({ x, y }, seen);
+    const { cameraState } = seen;
+    leave();
+    (still ? jump : glide)({
+      ...aim(),
+      x: cameraState.x + to.x - from.x,
+      y: cameraState.y + to.y - from.y,
+    });
+  };
+  return {
+    pan(x, y, still) {
+      const { width, height } = sigma.getDimensions();
+      by(x * width, -y * height, still);
+    },
+    reveal(id, still) {
+      const place = sigma.getGraph().getNodeAttributes(keys.of(id));
+      const at = sigma.framedGraphToViewport(
+        sigma.graphToFramedGraph(place),
+        goal(),
+      );
+      const { width, height } = sigma.getDimensions();
+      const [x, y] = [toInside(at.x, width), toInside(at.y, height)];
+      if (x !== 0 || y !== 0) by(x, y, still);
+    },
+  };
+}
+
+// Where the nodes are in the view
+function spotter(sigma: Seen, keys: Keys): Pick<View, "spot" | "spots"> {
+  const spotOf = (place: Place) =>
+    sigma.framedGraphToViewport(sigma.graphToFramedGraph(place));
+  return {
+    spot(id) {
+      const graph = sigma.getGraph();
+      const key = keys.of(id);
+      return graph.hasNode(key)
+        ? spotOf(graph.getNodeAttributes(key))
+        : undefined;
+    },
+    spots: () =>
+      new Map(
+        sigma
+          .getGraph()
+          .mapNodes((_, drawn) => [drawn.node.id, spotOf(drawn)] as const),
+      ),
+  };
+}
+
+// Sigma scales the graph to its box. The box is held in between, so a node that is added beyond it, or hidden, moves no
+// other on the screen
+function scaleTo(sigma: Seen, places: Places): void {
+  sigma.setCustomBBox(boxOf(places));
+  sigma.refresh();
+}
+
 /** What a drawing shows of the graph */
 export function view(sigma: Seen, keys: Keys): View {
   const camera = sigma.getCamera();
-  const { aim, jump, glide, zoom, forget } = mover(camera);
+  const moves = mover(camera);
+  const { aim, jump, glide, zoom, forget } = moves;
   const near = (place: Place) => ({
     ...sigma.graphToFramedGraph(place),
     ratio: Math.min(aim().ratio, NEAR),
   });
-  // Sigma scales the graph to its box. The box is held in between, so a node that is added beyond it, or hidden, moves no
-  // other on the screen
-  const scaleTo = (places: Places) => {
-    sigma.setCustomBBox(boxOf(places));
-    sigma.refresh();
-  };
   const whole = (places: Places) => {
-    scaleTo(places);
+    scaleTo(sigma, places);
     jump(WHOLE);
   };
   const at = (id: string) => (places: Places) => {
-    scaleTo(places);
+    scaleTo(sigma, places);
     jump(near(places.get(id)!));
   };
   const nowhere = () => undefined;
@@ -108,6 +193,8 @@ export function view(sigma: Seen, keys: Keys): View {
     follow = nowhere;
   };
   return {
+    ...spotter(sigma, keys),
+    ...panner(sigma, keys, moves, () => (follow = nowhere)),
     fit(places) {
       follow = whole;
       whole(places);

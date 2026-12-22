@@ -8,17 +8,26 @@ const data = { nodes: [{ id: "a", label: "" }], edges: [] };
 const start = new Map([["a", { x: 1, y: 2 }]]);
 const later = new Map([["a", { x: 5, y: 6 }]]);
 
+// For the fakes of the tests that move no view across the screen
+const SCREEN = {
+  getDimensions: () => ({ width: 800, height: 400 }),
+  viewportToFramedGraph: ({ x, y }: { x: number; y: number }) => ({ x, y }),
+  framedGraphToViewport: ({ x, y }: { x: number; y: number }) => ({ x, y }),
+};
+
 function viewed(ratio = 1) {
   const keys = new Keys();
   const graph = toGraph(data, resolveStyles(data, {}), start, keys);
   const heard: string[] = [];
   const seen: Parameters<typeof view>[0] = {
+    ...SCREEN,
     getGraph: () => graph,
     graphToFramedGraph: ({ x, y }) => ({ x, y }),
     setCustomBBox: (box) => heard.push(`box from ${box.x[0]}`),
     refresh: () => undefined,
     getCamera: () => ({
       ratio,
+      getState: () => ({ x: 0.5, y: 0.5, angle: 0, ratio }),
       isAnimating: () => false,
       cancelAnimation: () => heard.push("stop"),
       setState: (to) => heard.push(`jump to ${to.x} at ${to.ratio}`),
@@ -99,6 +108,7 @@ function zoomable(ratio = 1) {
     get ratio() {
       return state.ratio;
     },
+    getState: () => ({ ...state }),
     isAnimating: () => target !== undefined,
     setState: (to: Partial<typeof state>) => {
       state = { ...state, ...to };
@@ -111,6 +121,7 @@ function zoomable(ratio = 1) {
     },
   };
   const seen = {
+    ...SCREEN,
     getGraph: () => graph,
     graphToFramedGraph: ({ x, y }: { x: number; y: number }) => ({ x, y }),
     setCustomBBox: () => undefined,
@@ -230,3 +241,196 @@ test("a flight to a node during a zoom stays as close as the zoom goes", () => {
   expect(now()).toMatchObject({ x: 1, y: 2 });
   expect(now().ratio).toBeCloseTo(1 / 1.5 ** 3, 10);
 });
+
+// A view of 800 by 400 pixels over a camera that keeps a state, as sigma's does: at ratio 1 the shorter side shows one
+// unit of the graph, and `y` grows upwards there, downwards on the screen. The nodes are named by where they stand in
+// the view at the start.
+const SIZE = { width: 800, height: 400 };
+const PIXELS = {
+  inside: { x: 200, y: 100 },
+  edge: { x: 798, y: 200 },
+  right: { x: 2000, y: 200 },
+  above: { x: 400, y: -300 },
+};
+type Node = keyof typeof PIXELS;
+type At = { x: number; y: number };
+
+function placed(ratio = 1) {
+  let state = { x: 0.5, y: 0.5, angle: 0, ratio };
+  let target: typeof state | undefined;
+  const framed = ({ x, y }: At) => ({
+    x: state.x + ((x - SIZE.width / 2) * state.ratio) / SIZE.height,
+    y: state.y - ((y - SIZE.height / 2) * state.ratio) / SIZE.height,
+  });
+  const onScreen = ({ x, y }: At) => ({
+    x: SIZE.width / 2 + ((x - state.x) * SIZE.height) / state.ratio,
+    y: SIZE.height / 2 - ((y - state.y) * SIZE.height) / state.ratio,
+  });
+  const ids = Object.keys(PIXELS) as Node[];
+  // Where the nodes are in the graph, the same at every ratio
+  const places = new Map(
+    ids.map((id) => [
+      id,
+      {
+        x: 0.5 + (PIXELS[id].x - SIZE.width / 2) / SIZE.height,
+        y: 0.5 - (PIXELS[id].y - SIZE.height / 2) / SIZE.height,
+      },
+    ]),
+  );
+  const all = { nodes: ids.map((id) => ({ id, label: "" })), edges: [] };
+  const keys = new Keys();
+  const graph = toGraph(all, resolveStyles(all, {}), places, keys);
+  const camera = {
+    get x() {
+      return state.x;
+    },
+    get y() {
+      return state.y;
+    },
+    get ratio() {
+      return state.ratio;
+    },
+    getState: () => ({ ...state }),
+    isAnimating: () => target !== undefined,
+    setState: (to: Partial<typeof state>) => {
+      state = { ...state, ...to };
+    },
+    animate: (to: Partial<typeof state>) => {
+      target = { ...state, ...to };
+    },
+    cancelAnimation: () => {
+      target = undefined;
+    },
+  };
+  const seen = {
+    getGraph: () => graph,
+    graphToFramedGraph: (place: At) => place,
+    setCustomBBox: () => undefined,
+    refresh: () => undefined,
+    getCamera: () => camera,
+    getDimensions: () => SIZE,
+    getStagePadding: () => 0,
+    getNodeDisplayData: (key: string) => graph.getNodeAttributes(key),
+    viewportToFramedGraph: framed,
+    viewportToGraph: framed,
+    framedGraphToViewport: onScreen,
+    graphToViewport: onScreen,
+  };
+  return {
+    it: view(seen, keys),
+    places,
+    now: () => state,
+    gliding: camera.isAnimating,
+    /** The glide, if there still is one, ends */
+    arrive: () => {
+      state = target ?? state;
+      target = undefined;
+    },
+    /** Whether the node is in view, away from its edges */
+    within: (id: Node) => {
+      const { x, y } = onScreen(places.get(id)!);
+      return x >= 16 && x <= 784 && y >= 16 && y <= 384;
+    },
+  };
+}
+
+test.each(["edge", "right", "above"] as const)(
+  "reveal brings the node %s into view and leaves the zoom",
+  (id) => {
+    const { it, now, within } = placed();
+    it.reveal(id, true);
+    expect(within(id)).toBe(true);
+    expect(now().ratio).toBe(1);
+  },
+);
+
+test("reveal brings a node into view from a close view too, and leaves the zoom", () => {
+  const { it, now, within } = placed(0.1);
+  it.reveal("inside", true);
+  expect(within("inside")).toBe(true);
+  expect(now().ratio).toBe(0.1);
+});
+
+test("reveal does not move the view for a node that is well inside", () => {
+  const { it, now, gliding } = placed();
+  const before = now();
+  it.reveal("inside", false);
+  expect(gliding()).toBe(false);
+  expect(now()).toEqual(before);
+});
+
+test("reveal glides, unless it is to be still", () => {
+  const { it, gliding, arrive, within } = placed();
+  it.reveal("right", false);
+  expect(gliding()).toBe(true);
+  expect(within("right")).toBe(false);
+  arrive();
+  expect(within("right")).toBe(true);
+});
+
+test("reveal during a zoom stays as close as the zoom goes", () => {
+  const { it, now, arrive, within } = placed();
+  it.zoom(1, false);
+  it.reveal("right", false);
+  arrive();
+  expect(now().ratio).toBeCloseTo(1 / 1.5, 10);
+  expect(within("right")).toBe(true);
+});
+
+// How far the middle of the view has gone, in graph units: a view of ratio 1 is 2 wide and 1 high
+const gone = ({ x, y }: At) => [x - 0.5, y - 0.5];
+const near = (values: number[]) =>
+  values.map((value) => expect.closeTo(value, 10) as number);
+
+test.each([
+  ["sideways", 0.25, 0, 1, [0.5, 0]],
+  ["upwards or downwards", 0, 0.25, 1, [0, 0.25]],
+  ["by less of the graph when closer", 0.25, 0.25, 0.5, [0.25, 0.125]],
+])(
+  "pan moves the view by a share of itself, %s",
+  (_, x, y, ratio, expected) => {
+    const there = placed(ratio);
+    there.it.pan(x, y, true);
+    expect(gone(there.now()).map(Math.abs)).toEqual(near(expected));
+    expect(there.now().ratio).toBe(ratio);
+    // The other sign is the other way
+    const back = placed(ratio);
+    back.it.pan(-x, -y, true);
+    expect(gone(back.now())).toEqual(
+      near(gone(there.now()).map((value) => -value)),
+    );
+  },
+);
+
+test("pan glides, unless it is to be still, and a step during a glide counts from where it goes", () => {
+  const { it, now, gliding, arrive } = placed();
+  it.pan(0.25, 0, false);
+  expect(gliding()).toBe(true);
+  expect(now().x).toBe(0.5);
+  it.pan(0.25, 0, false);
+  arrive();
+  expect(Math.abs(gone(now())[0])).toBeCloseTo(1, 10);
+});
+
+test("pan during a zoom stays as close as the zoom goes", () => {
+  const { it, now, arrive } = placed();
+  it.zoom(1, false);
+  it.pan(0.25, 0, false);
+  arrive();
+  expect(now().ratio).toBeCloseTo(1 / 1.5, 10);
+});
+
+test.each([
+  ["pan", (it: ReturnType<typeof view>) => it.pan(0.25, 0, true)],
+  ["reveal", (it: ReturnType<typeof view>) => it.reveal("right", true)],
+])(
+  "after %s the view stays where the user has it while the nodes move",
+  (_, move) => {
+    const { it, places, now } = placed();
+    it.fit(places);
+    move(it);
+    const left = now();
+    it.follow(places);
+    expect(now()).toEqual(left);
+  },
+);

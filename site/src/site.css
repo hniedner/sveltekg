@@ -16,3 +16,7 @@ button:not([class]) {
   color: CanvasText;
   background: Canvas;
 }
+/* Narrow enough that a few steps closer take a node's neighbours out of view */
+.keys {
+  width: 600px;
+}

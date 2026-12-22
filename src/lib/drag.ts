@@ -1,3 +1,4 @@
+import type { DrawingEvents } from "./drawing.ts";
 import type { Place } from "./layout/place.ts";
 import type { Positions } from "./layout/positions.ts";
 
@@ -28,4 +29,22 @@ export class Drag {
     };
     return this.#positions.move(this.id, place) ? place : undefined;
   }
+}
+
+/** Follows the drags of a drawing, one at a time; `put` moves a node that is drawn */
+export function dragging(
+  positions: Positions,
+  put: (id: string, place: Place) => void,
+): Pick<DrawingEvents, "onDragStart" | "onDrag"> {
+  let drag: Drag | undefined;
+  return {
+    onDragStart(node, at, cancel) {
+      drag = node && new Drag(positions, node.id, at);
+      if (!drag) cancel();
+    },
+    onDrag(node, at) {
+      const place = node && drag?.to(at);
+      if (place) put(node.id, place);
+    },
+  };
 }

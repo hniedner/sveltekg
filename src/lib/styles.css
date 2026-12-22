@@ -34,6 +34,32 @@
   forced-color-adjust: none;
 }
 
+/* Clipped and no scroll container: the focus on a node at the edge must not scroll the drawing */
+.skg-keys {
+  position: relative;
+  overflow: clip;
+}
+
+/* Over the current node, whose clicks it leaves to the drawing */
+.skg-current {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  background-color: transparent;
+  border: 0;
+  border-radius: 50%;
+  outline: none;
+  pointer-events: none;
+  forced-color-adjust: none;
+}
+
+/* Dark and light, so that one of them stands out on any colour of the drawing */
+.skg-ring:focus {
+  outline: 2px solid var(--skg-focus, #000000);
+  border: 2px solid var(--skg-focus-inner, #ffffff);
+}
+
 /* Until the end of a layout, where motion is not wanted */
 .skg-arranging > * {
   visibility: hidden;

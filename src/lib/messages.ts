@@ -23,6 +23,9 @@ export const DEFAULT_MESSAGES: GraphMessages = {
   showWhole: "Show the whole graph",
   drawing: (label, nodeCount, edgeCount) =>
     `${label}: ${counts(nodeCount, edgeCount)}`,
+  keys: "Arrow keys go from node to node. Space is a click on the node, Enter a double click. Plus and minus zoom, 0 shows the whole graph. Shift with an arrow key moves the view.",
+  node: (label, type) =>
+    [label.trim() || "Node without a label", type].filter(Boolean).join(", "),
   asText: (nodeCount, edgeCount) =>
     `Graph as text: ${counts(nodeCount, edgeCount)}`,
 };

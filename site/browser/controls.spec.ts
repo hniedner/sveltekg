@@ -79,7 +79,9 @@ test("by default three buttons in a named group lie over the drawing, read after
   const buttons = group.getByRole("button");
   await expect(buttons).toHaveCount(3);
   await expect(graph).toMatchAriaSnapshot(`
-    - img /Anatomy sample/
+    - application:
+      - img /Anatomy sample/
+      - button
     - group "${DEFAULT_MESSAGES.controls}":
       - button "${DEFAULT_MESSAGES.zoomIn}"
       - button "${DEFAULT_MESSAGES.zoomOut}"
@@ -210,6 +212,9 @@ test("the keyboard reaches the buttons with Tab and presses them with Enter and 
   };
   const unfocused = await look("Closer");
   await button(page, "Fill the data").focus();
+  // The drawing's one stop comes first
+  await page.keyboard.press(tab);
+  await expect(page.getByRole("application").getByRole("button")).toBeFocused();
   await page.keyboard.press(tab);
   await expect(button(page, "Closer")).toBeFocused();
   await expect.poll(() => look("Closer")).not.toBe(unfocused);
@@ -230,13 +235,17 @@ test("the keyboard reaches the buttons with Tab and presses them with Enter and 
   );
 });
 
-test("with controls false there are no buttons, and zoomIn() and zoomOut() still work", async ({
+test("with controls false there are no buttons to zoom, and zoomIn() and zoomOut() still work", async ({
   page,
 }) => {
   const { drawing, errors, home } = await open(page, "controls-off");
   const graph = page.getByRole("group", { name: "Controls" });
   await expect(controls(page)).toHaveCount(0);
-  await expect(graph.getByRole("button")).toHaveCount(0);
+  // Only the node's, which is no control of the view
+  await expect(graph.getByRole("button")).toHaveCount(1);
+  await expect(graph.getByRole("application").getByRole("button")).toHaveCount(
+    1,
+  );
   await press(page, "Call zoomIn()");
   await zoomed(drawing, home, STEP);
   await press(page, "Call zoomOut()");
