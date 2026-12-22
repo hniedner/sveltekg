@@ -1,0 +1,154 @@
+// What the application's own layout function is asked, and what it answers.
+import type { GraphData } from "../data.ts";
+import type {
+  DataIssue,
+  GraphNode,
+  LayoutFunction,
+  LayoutOptions,
+} from "../types.ts";
+import type { Place } from "./place.ts";
+
+export type Answer =
+  { readonly places: ReadonlyMap<string, Place> } | { readonly error: unknown };
+
+export interface Request {
+  readonly data: GraphData;
+  /** The data before the graph grew or shrank; undefined when it is laid out anew */
+  readonly before: GraphData | undefined;
+  readonly options: LayoutOptions;
+}
+
+// Further out the numbers get too coarse for the distances in a graph
+const FURTHEST = 1e9;
+const isUsable = (value: unknown): value is number =>
+  typeof value === "number" && Math.abs(value) <= FURTHEST;
+
+// Each number is read once: it is the application's object, which may answer anything
+function placeOf(place: unknown): Place | undefined {
+  const { x, y } = Object(place) as Partial<Record<"x" | "y", unknown>>;
+  return isUsable(x) && isUsable(y) ? { x, y } : undefined;
+}
+
+// A copy, since the application may change its own later, and of the nodes in the graph only
+function checked(answer: unknown, nodes: readonly GraphNode[]): Answer {
+  if (!(answer instanceof Map))
+    return { error: new TypeError("The layout did not answer with a Map.") };
+  const places = new Map<string, Place>();
+  for (const { id } of nodes) {
+    const place = placeOf((answer as Map<string, unknown>).get(id));
+    if (place) places.set(id, place);
+  }
+  return { places };
+}
+
+const isPromise = (answer: unknown): answer is PromiseLike<unknown> =>
+  typeof (Object(answer) as Partial<PromiseLike<unknown>>).then === "function";
+
+function ask(
+  layout: LayoutFunction,
+  { data: { nodes, edges }, options }: Request,
+  later: (answer: Answer) => void,
+): Answer | undefined {
+  try {
+    const answer: unknown = layout({ nodes, edges }, options);
+    if (!isPromise(answer)) return checked(answer, nodes);
+    void Promise.resolve(answer)
+      .then((places) => checked(places, nodes))
+      .catch((error: unknown) => ({ error }))
+      .then(later);
+    return undefined;
+  } catch (error) {
+    return { error };
+  }
+}
+
+/** The latest request, whose answer alone counts */
+export class Requests {
+  readonly #answered: () => void;
+  readonly #numbers = new WeakMap<LayoutFunction, number>();
+  #count = 0;
+  #latest: Request | undefined;
+  #answer: Answer | undefined;
+  #taken = true;
+
+  /** `answered` hears that an answer has come that was awaited */
+  constructor(answered: () => void) {
+    this.#answered = answered;
+  }
+
+  get latest(): Request | undefined {
+    return this.#latest;
+  }
+
+  /** Its answer is not there, or not taken */
+  get awaited(): "anew" | "change" | undefined {
+    if (this.#taken) return undefined;
+    return this.#latest?.before ? "change" : "anew";
+  }
+
+  /** Tells a function with its options, by their values, from any other */
+  keyOf(
+    layout: LayoutFunction,
+    { hierarchyTypes, direction, center }: LayoutOptions,
+  ): string {
+    const number = this.#numbers.get(layout) ?? (this.#count += 1);
+    this.#numbers.set(layout, number);
+    return JSON.stringify([number, hierarchyTypes, direction, center]);
+  }
+
+  ask(layout: LayoutFunction, request: Request): void {
+    this.#latest = request;
+    this.#taken = false;
+    this.#answer = ask(layout, request, (answer) => {
+      if (this.#latest !== request) return;
+      this.#answer = answer;
+      this.#answered();
+    });
+  }
+
+  /** The answer, once; undefined while there is none */
+  take(): Answer | undefined {
+    const answer = this.#answer;
+    this.#answer = undefined;
+    this.#taken ||= answer !== undefined;
+    return answer;
+  }
+
+  /** An answer that comes yet is ignored */
+  forget(): void {
+    this.#latest = undefined;
+    this.#answer = undefined;
+    this.#taken = true;
+  }
+}
+
+/** What of the last answer could not be used */
+export class Unusable {
+  #unplaced: ReadonlySet<string> = new Set();
+  #failed: readonly DataIssue[] = [];
+
+  clear(): void {
+    this.#unplaced = new Set();
+    this.#failed = [];
+  }
+
+  /** `nodes` are those that are to have a place in it */
+  found(answer: Answer, nodes: readonly GraphNode[]): void {
+    this.clear();
+    if ("error" in answer)
+      this.#failed = [{ kind: "failed-layout", error: answer.error }];
+    else
+      this.#unplaced = new Set(
+        nodes.map(({ id }) => id).filter((id) => !answer.places.has(id)),
+      );
+  }
+
+  /** With the nodes as they are by now */
+  issues(nodes: readonly GraphNode[]): readonly DataIssue[] {
+    const unplaced = nodes.filter(({ id }) => this.#unplaced.has(id));
+    return [
+      ...this.#failed,
+      ...unplaced.map((node) => ({ kind: "unplaced-node", node }) as const),
+    ];
+  }
+}

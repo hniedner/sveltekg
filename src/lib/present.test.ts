@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { present } from "./present.ts";
+import { after, NO_WISH, present } from "./present.ts";
 import { resolveStyles } from "./style.ts";
 
 const data = { nodes: [{ id: "a", label: "a" }], edges: [] };
@@ -20,6 +20,14 @@ test.each([
     { positions: moved, fit: false },
     no,
     ["show"],
+  ],
+  [
+    "without motion the view goes with places that are there at once",
+    shown,
+    data,
+    { positions: moved, fit: false },
+    { ...no, still: true },
+    ["show", "arrived"],
   ],
   ["else only the styles change", shown, data, stay, no, ["restyle"]],
   [
@@ -102,6 +110,8 @@ test.each([
     show: call("show"),
     restyle: call("restyle"),
     fit: call("fit"),
+    place: (_: unknown, arrived: boolean) =>
+      void calls.push(arrived ? "arrived" : "place"),
     jumpTo: (id: string) => void calls.push(`jump to ${id}`),
     glideTo: (id: string) => void calls.push(`glide to ${id}`),
     zoom: (steps: number, still: boolean) =>
@@ -139,6 +149,7 @@ test.each([true, false])(
       show: call("show"),
       restyle: call("restyle"),
       fit: call("fit"),
+      place: call("place"),
       jumpTo: call("go"),
       glideTo: call("go"),
       zoom: call("zoom"),
@@ -162,3 +173,17 @@ test.each([true, false])(
     expect(calls).toEqual([["settle", still], ["stay"], ["show"], ["go"]]);
   },
 );
+
+test("what was asked for before the graph is shown whole comes after that, unless the whole was asked for since", () => {
+  const before = { ...NO_WISH, to: "a", zoom: 1 };
+  expect(after(before, NO_WISH)).toEqual(before);
+  expect(after(before, { ...NO_WISH, to: "b", zoom: 1 })).toEqual({
+    ...NO_WISH,
+    to: "b",
+    zoom: 2,
+  });
+  const whole = { ...NO_WISH, whole: true };
+  expect(after(before, whole)).toEqual(whole);
+  const anew = { ...NO_WISH, anew: true };
+  expect(after(before, anew)).toEqual(anew);
+});

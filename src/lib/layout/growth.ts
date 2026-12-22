@@ -53,6 +53,7 @@ function shifted(
 /** What was drawn before */
 interface Before {
   readonly data: GraphData;
+  /** Of nodes that came since too, where the answer of a layout was awaited */
   readonly positions: Places;
 }
 
@@ -67,7 +68,11 @@ export function around(
   dragged: Places,
 ): Map<string, Place> {
   const anchor = anchorOf(before.data, data);
-  const kept = [...places.keys()].filter((id) => before.positions.has(id));
+  const stood = [...places.keys()].filter((id) => before.positions.has(id));
+  const first = new Set(before.data.nodes.map(({ id }) => id));
+  const old = stood.filter((id) => first.has(id));
+  // All of the first may have gone while an answer was awaited
+  const kept = old.length > 0 ? old : stood;
   const free = kept.filter((id) => !dragged.has(id));
   const middle = free.length > 0 ? free : kept;
   const moved = shifted(

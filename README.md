@@ -23,6 +23,7 @@ layout. Nothing below the heading "Planned" exists yet.
   the most new neighbours, or else lost the most: it stays where it is, and the others glide to their places. `force`
   settles from where the nodes are, and most of them hardly move. Under `concentric` and `grid` the nodes stay, and new ones
   go near their neighbours. `relayout()` lays all out from the start.
+- `layout` also takes a function of the application's own that answers, or promises, where each node stands: see below.
 - The application owns the state and passes it in: `selected` (ids), `spotlight` (a node with its neighbours, the rest
   muted), `showNode` and `showEdge` (what is hidden keeps its place). `graphStyle.states` sets how hovered, selected and
   muted look. It hears of `onnodeclick`, `onnodedblclick` and `onbackgroundclick`.
@@ -78,6 +79,40 @@ stands until the graph is at its end, also when a graph of more than 1,000 nodes
 <button onclick={() => graph.fit()}>Show all</button>
 <GraphView bind:this={graph} {nodes} {edges} label="Anatomy" />
 ```
+
+### A layout of your own
+
+```svelte
+<script module>
+  import dagre from "@dagrejs/dagre";
+
+  // Any layout library, or code of your own. `y` grows upwards here, and downwards in many libraries
+  const layered = ({ nodes, edges }) => {
+    const graph = new dagre.graphlib.Graph({ multigraph: true });
+    graph.setGraph({}).setDefaultEdgeLabel(() => ({}));
+    for (const { id } of nodes) graph.setNode(id, { width: 120, height: 30 });
+    edges.forEach(({ source, target }, at) =>
+      graph.setEdge(source, target, {}, `${at}`),
+    );
+    dagre.layout(graph);
+    return new Map(
+      nodes.map(({ id }) => [
+        id,
+        { x: graph.node(id).x, y: -graph.node(id).y },
+      ]),
+    );
+  };
+</script>
+
+<GraphView {nodes} {edges} label="Anatomy" layout={layered} />
+```
+
+The function is given the nodes and edges, hidden ones too, and `layoutOptions`. It answers a `Map` from node id to
+`{ x, y }`, or a promise of one, from a worker or a server for example. It is asked again when the graph, the options or the
+function change, and by `relayout()`; so keep one function while the layout stays. Only the latest answer counts. While a
+first answer is awaited, a notice stands in place of the graph; while one for a graph that has grown is, the picture
+stays. A node without a usable place, two numbers of at most a thousand million, goes near its neighbours, and where the function fails, `force` stands in: both are
+told to `ondataissue`. The package does not test or maintain other layouts.
 
 ## Planned
 

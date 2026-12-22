@@ -3,13 +3,18 @@
 <script lang="ts">
   import {
     findNodes,
+    GraphLayoutChooser,
     GraphLegend,
     GraphSearch,
     GraphView,
     type DataIssue,
     type GraphEdge,
+    type GraphLayout,
     type GraphNode,
+    type LayoutFunction,
     type NodeClick,
+    type Place,
+    type ResolvedLayout,
   } from "../../src/lib/index.ts";
 
   // An interface has no index signature, which a type alias would have
@@ -45,6 +50,28 @@
     ({ data }) => data.code,
   );
 
+  // Layouts of its own: they read the application's fields, and answer at once or later
+  const byCode: LayoutFunction<TermNode, Relation> = (
+    { nodes, edges },
+    { direction },
+  ) => {
+    const evidence = edges.reduce((sum, edge) => sum + edge.evidence, 0);
+    const placeOf = ({ data }: TermNode): Place => ({
+      x: data.code.length * evidence,
+      y: direction === "TB" ? -data.synonyms.length : 0,
+    });
+    return new Map(nodes.map((node) => [node.id, placeOf(node)]));
+  };
+  const later: LayoutFunction<TermNode, Relation> = (data, options) =>
+    Promise.resolve(byCode(data, options));
+  // One that knows the package's types only fits any graph
+  const general: LayoutFunction = ({ nodes }) =>
+    new Map(nodes.map(({ id }, x) => [id, { x, y: 0 }]));
+  let layout = $state.raw<GraphLayout | LayoutFunction<TermNode, Relation>>(
+    "auto",
+  );
+  let resolved = $state<ResolvedLayout>();
+
   // Those of the package go on as before, and are what is meant where nothing is said
   const plain: GraphNode[] = [{ id: "a", label: "Heart", data: { any: 1 } }];
   const plainEdges: GraphEdge[] = [];
@@ -77,6 +104,24 @@
   label="Inferred"
   onnodeclick={(node) => (chosen = node)}
   showEdge={({ evidence }) => evidence > 0}
+/>
+<GraphView {nodes} {edges} label="A name or a function" {layout} />
+<GraphView
+  {nodes}
+  {edges}
+  label="A function that is written in place"
+  layout={({ nodes, edges }) => byCode({ nodes, edges }, {})}
+  onlayout={(now) => {
+    // Undefined is among what it hears
+    const heard: undefined extends typeof now ? typeof now : never = now;
+    resolved = heard;
+  }}
+/>
+<GraphLayoutChooser
+  layouts={["auto", "force"]}
+  layout="auto"
+  {resolved}
+  onchoose={() => [byCode, later, general].forEach((one) => (layout = one))}
 />
 <button onclick={() => [view, ownView].forEach((one) => one?.fit())}>
   Fit

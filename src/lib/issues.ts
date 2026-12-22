@@ -4,6 +4,7 @@ import type { DataIssue } from "./types.ts";
 // What an issue without a node or edge is about. The graph's style is no such object: an application may build it anew
 // for each change, with the same fault in it
 const GRAPH = {};
+const FAILURE = {};
 
 // An object from unchecked data may have no text form
 const inWords = (value: unknown) =>
@@ -11,23 +12,35 @@ const inWords = (value: unknown) =>
     ? `"${value}"`
     : `of the type ${typeof value}`;
 
+type Told = [about: object, fault: string];
+type Kind = DataIssue["kind"];
+
 // What an issue is about, and in words what is wrong with it: together they tell one issue from another
-function parts(issue: DataIssue): [about: object, fault: string] {
-  switch (issue.kind) {
-    case "duplicate-node":
-      return [issue.node, `the node id "${issue.node.id}" is taken`];
-    case "dangling-edge":
-      return [
-        issue.edge,
-        `the edge from "${issue.edge.source}" to "${issue.edge.target}" lacks a node`,
-      ];
-    case "unusable-style":
-      return [
-        issue.of ?? GRAPH,
-        `the style's ${issue.field} cannot be ${inWords(issue.value)}`,
-      ];
-  }
-}
+const PARTS: {
+  [K in Kind]: (issue: Extract<DataIssue, { kind: K }>) => Told;
+} = {
+  "duplicate-node": ({ node }) => [node, `the node id "${node.id}" is taken`],
+  "dangling-edge": ({ edge }) => [
+    edge,
+    `the edge from "${edge.source}" to "${edge.target}" lacks a node`,
+  ],
+  "unplaced-node": ({ node }) => [
+    node,
+    `the layout gave the node "${node.id}" no usable place`,
+  ],
+  "failed-layout": ({ error }) => [
+    // A function may throw anything
+    error instanceof Object ? error : FAILURE,
+    "the application's layout failed, and force stands in for it",
+  ],
+  "unusable-style": ({ of, field, value }) => [
+    of ?? GRAPH,
+    `the style's ${field} cannot be ${inWords(value)}`,
+  ],
+};
+
+const parts = (issue: DataIssue): Told =>
+  (PARTS[issue.kind] as (issue: DataIssue) => Told)(issue);
 
 /** The issues of `now` that are not in `before`, each once */
 export function unheard(

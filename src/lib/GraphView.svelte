@@ -2,20 +2,20 @@
   lang="ts"
   generics="Node extends GraphNode = GraphNode, Edge extends GraphEdge = GraphEdge"
 >
-  import { DEV } from "esm-env";
   import { untrack } from "svelte";
   import { usableData } from "./data.js";
   import GraphControls from "./GraphControls.svelte";
   import GraphKeys from "./GraphKeys.svelte";
   import GraphText from "./GraphText.svelte";
-  import type { Drawing, Positions } from "./drawing.ts";
+  import type { Positions } from "./drawing.ts";
   import { listener, warn } from "./issues.js";
   import { follow, FRAMES } from "./layout/settle.js";
   import { DEFAULT_MESSAGES } from "./messages.js";
   import { isStill } from "./motion.js";
   import { own } from "./own.js";
   import { Pointer, type Handlers, type NodeClick } from "./pointer.js";
-  import { NO_WISH, present, type Shown, type Wish } from "./present.js";
+  import { after, NO_WISH, present, type Shown, type Wish } from "./present.js";
+  import { start, untracked, type Stage } from "./stage.js";
   import { edgeMuted, nodeStates } from "./states.js";
   import { resolveStyles } from "./style.js";
   import type {
@@ -26,6 +26,7 @@
     GraphMessages,
     GraphNode,
     GraphStyle,
+    LayoutFunction,
     LayoutOptions,
     NodeStyle,
     ResolvedLayout,
@@ -46,15 +47,16 @@
      * changes in value, by `relayout()`, and when it is another graph: one that shares no two nodes with the last. When
      * it grows or shrinks, `hierarchy` and `radial` keep their shape around the node that got or lost the most
      * neighbours, which stays; `force` settles from where the nodes are; under `concentric` and `grid` nodes stay, and
-     * new ones go near their neighbours
+     * new ones go near their neighbours. A function is a layout of the application's own, moved as `hierarchy` is when
+     * the graph grows. While its first answer is awaited a notice stands in place of the graph
      */
-    layout?: GraphLayout | undefined;
+    layout?: GraphLayout | LayoutFunction<Node, Edge> | undefined;
     layoutOptions?: LayoutOptions | undefined;
     /**
      * Hears which layout the nodes stand in, first and whenever it changes: what `auto` stands for, or the one named.
-     * Not called where nothing is drawn
+     * Undefined for one of the application's own. Not called where nothing is drawn
      */
-    onlayout?: ((resolved: ResolvedLayout) => void) | undefined;
+    onlayout?: ((resolved: ResolvedLayout | undefined) => void) | undefined;
     /**
      * The look of the graph, for all nodes and edges and by type. As with `nodes`, another object or function is another
      * look, which costs work: keep one while it says the same. This holds for the callbacks that answer for a node or
@@ -156,10 +158,12 @@
     }),
   );
   const options = $derived(layoutOptions ?? {});
+  const givenLayout = $derived(own<GraphLayout | LayoutFunction>(layout));
+  const sameLayout = $derived(untracked(givenLayout));
   let container = $state<HTMLElement>();
   let keys = $state<{ press(node: GraphNode | undefined): void }>();
   // The drawing and where its nodes stand, once the library is loaded
-  let stage = $state.raw<{ drawing: Drawing; positions: Positions }>();
+  let stage = $state.raw<Stage>();
   // What the methods below ask for; the effect that draws does it, with the data and options as they are by then
   let asked = $state(0);
   let wish = NO_WISH;
@@ -173,15 +177,14 @@
   let shown: Shown | undefined;
   // The nodes are still on their way, which a user who prefers reduced motion is told instead of shown
   let moving = $state.raw<Positions["moving"]>();
-  const settling = $derived(moving !== undefined && !lost);
+  // A layout of the application's own has yet to answer
+  let awaited = $state<Positions["awaited"]>();
+  const settling = $derived((moving ?? awaited) !== undefined && !lost);
   let still = $state(false);
-  const arranging = $derived(settling && still);
-  let resolved = $state<ResolvedLayout>();
-
-  function fail(error: unknown): void {
-    without = "failed";
-    if (DEV) console.error("SvelteKG: the graph could not be drawn.", error);
-  }
+  const arranging = $derived(
+    settling && (awaited ? awaited === "anew" : still),
+  );
+  let resolved = $state<ResolvedLayout | "own">();
 
   // Untracked: an application may call the methods from an effect of its own
   function ask(more: Partial<Wish>): void {
@@ -191,12 +194,12 @@
 
   /** Lays the graph out anew and shows it whole */
   export function relayout(): void {
-    ask({ anew: true, zoom: 0 });
+    ask({ anew: true, zoom: 0, to: undefined });
   }
 
   /** Shows the whole graph */
   export function fit(): void {
-    ask({ whole: true, zoom: 0 });
+    ask({ whole: true, zoom: 0, to: undefined });
   }
 
   function zoomBy(steps: number): void {
@@ -231,61 +234,69 @@
   };
   const pointer = new Pointer(clicks);
 
-  // Loads the drawing library and draws into the element; returns what ends both
-  function start(element: HTMLElement): () => void {
-    let ended = false;
+  // Draws into the element; returns what ends that
+  function begin(element: HTMLElement): () => void {
     // Asked for while there was nothing to see
     wish = { ...wish, zoom: 0 };
-    let own: Drawing | undefined;
-    import("./drawing.js")
-      .then(({ createDrawing, dragging, Positions }) => {
-        if (ended) return;
-        const positions = new Positions();
-        own = createDrawing(element, {
-          onPress: (at, node) => {
-            pointer.press(at);
-            keys?.press(node);
-          },
-          onClick: (...what) => pointer.click(...what),
-          onDouble: (...what) => pointer.double(...what),
-          ...dragging(positions, (id, place) => own?.put(id, place)),
-          onLost: () => (lost = true),
-          onRestored: () => (lost = false),
-        });
-        stage = { drawing: own, positions };
-      })
-      .catch((error: unknown) => {
-        if (!ended) fail(error);
-      });
+    const end = start(element, pointer, {
+      press: (node) => keys?.press(node),
+      lost: (now) => (lost = now),
+      answered: () => (asked += 1),
+      ready: (now) => (stage = now),
+      failed: () => (without = "failed"),
+    });
     return () => {
-      ended = true;
+      end();
       stage = undefined;
       lost = false;
-      moving = undefined;
+      moving = awaited = undefined;
       shown = undefined;
-      own?.destroy();
     };
   }
 
   $effect(() => {
     if (!container) return;
-    if (hasWebGL2()) return start(container);
+    if (hasWebGL2()) return begin(container);
     without = "unsupported";
   });
+
+  // Each issue once for the same data
+  const unheard = listener();
+  function tell(issues: readonly DataIssue[]): void {
+    const fresh = unheard(data, issues);
+    untrack(() =>
+      fresh.forEach((issue) =>
+        (ondataissue ?? warn)(own<DataIssue<Node, Edge>>(issue)),
+      ),
+    );
+  }
+
+  function report({ active, issues }: Positions): void {
+    resolved = active ?? "own";
+    tell(issues);
+  }
 
   $effect(() => {
     void asked;
     // A drawing that is taken away measures nothing: what changes meanwhile is drawn when it is back
     if (!stage || lost) return;
     const { drawing, positions } = stage;
-    const view = { data, visible, layout, layoutOptions: options, styles };
+    const view = {
+      data,
+      visible,
+      layout: sameLayout,
+      layoutOptions: options,
+      styles,
+    };
     still = isStill();
     // Taken before: what is drawn may have the application ask for more, which is for the next time
     const now = { ...wish, still: untrack(() => still) };
     wish = NO_WISH;
     shown = present(drawing, positions, shown, view, now);
-    moving = positions.moving;
-    resolved = positions.active;
+    ({ moving, awaited } = positions);
+    // The answer is shown whole, and then what is asked for until it is there
+    if (awaited === "anew") wish = after(now, wish);
+    if (!awaited) report(positions);
   });
 
   // Where there is no drawing the text takes what is asked for, as soon as it is there
@@ -320,18 +331,10 @@
   // Untracked, as below: a handler may read and change the application's state
   $effect(() => {
     const now = resolved;
-    if (now) untrack(() => onlayout?.(now));
+    if (now) untrack(() => onlayout?.(now === "own" ? undefined : now));
   });
 
-  const unheard = listener();
-  $effect(() => {
-    const fresh = unheard(data, [...data.issues, ...styles.issues]);
-    untrack(() =>
-      fresh.forEach((issue) =>
-        (ondataissue ?? warn)(own<DataIssue<Node, Edge>>(issue)),
-      ),
-    );
-  });
+  $effect(() => tell([...data.issues, ...styles.issues]));
 </script>
 
 <div class="skg" role="group" aria-label={label}>

@@ -50,10 +50,14 @@ package/dist/layout/place.d.ts
 package/dist/layout/place.js
 package/dist/layout/positions.d.ts
 package/dist/layout/positions.js
+package/dist/layout/request.d.ts
+package/dist/layout/request.js
 package/dist/layout/rings.d.ts
 package/dist/layout/rings.js
 package/dist/layout/settle.d.ts
 package/dist/layout/settle.js
+package/dist/layout/wanted.d.ts
+package/dist/layout/wanted.js
 package/dist/messages.d.ts
 package/dist/messages.js
 package/dist/motion.d.ts
@@ -66,6 +70,8 @@ package/dist/pointer.d.ts
 package/dist/pointer.js
 package/dist/present.d.ts
 package/dist/present.js
+package/dist/stage.d.ts
+package/dist/stage.js
 package/dist/state-fields.d.ts
 package/dist/state-fields.js
 package/dist/states.d.ts
