@@ -5,7 +5,14 @@
   color: var(--skg-text, CanvasText);
   background-color: var(--skg-surface, Canvas);
   border: 1px solid
-    var(--skg-border, color-mix(in srgb, CanvasText 60%, Canvas));
+    var(
+      --skg-border,
+      color-mix(
+        in srgb,
+        var(--skg-text, CanvasText) 60%,
+        var(--skg-surface, Canvas)
+      )
+    );
 }
 
 .skg-notice {
@@ -50,15 +57,28 @@
   color: var(--skg-text, CanvasText);
   background-color: var(--skg-surface, Canvas);
   border: 1px solid
-    var(--skg-border, color-mix(in srgb, CanvasText 60%, Canvas));
+    var(
+      --skg-border,
+      color-mix(
+        in srgb,
+        var(--skg-text, CanvasText) 60%,
+        var(--skg-surface, Canvas)
+      )
+    );
   border-radius: 0.25rem;
   cursor: pointer;
+  /* Quick taps are steps, not the browser's zoom of the page */
+  touch-action: manipulation;
 }
 
 .skg-button:hover {
   background-color: var(
     --skg-hover,
-    color-mix(in srgb, CanvasText 12%, Canvas)
+    color-mix(
+      in srgb,
+      var(--skg-text, CanvasText) 12%,
+      var(--skg-surface, Canvas)
+    )
   );
 }
 
@@ -71,5 +91,12 @@
 .skg-text {
   padding: 0.5rem 1rem;
   border-top: 1px solid
-    var(--skg-border, color-mix(in srgb, CanvasText 60%, Canvas));
+    var(
+      --skg-border,
+      color-mix(
+        in srgb,
+        var(--skg-text, CanvasText) 60%,
+        var(--skg-surface, Canvas)
+      )
+    );
 }

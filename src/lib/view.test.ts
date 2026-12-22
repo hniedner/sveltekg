@@ -220,3 +220,13 @@ test("a zoom leaves what the view goes with", () => {
   it.follow(later);
   expect(since()).toEqual([]);
 });
+
+test("a flight to a node during a zoom stays as close as the zoom goes", () => {
+  const { it, now, half, arrive } = zoomable();
+  it.zoom(3, false);
+  half();
+  it.glideTo("a");
+  arrive();
+  expect(now()).toMatchObject({ x: 1, y: 2 });
+  expect(now().ratio).toBeCloseTo(1 / 1.5 ** 3, 10);
+});

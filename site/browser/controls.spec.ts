@@ -379,3 +379,23 @@ test("the drawing's surface is the token --skg-drawing", async ({ page }) => {
   );
   await expect.poll(async () => (await inked(drawing)).ground).toBe("dark");
 });
+
+test("under the pointer a button's icon still shows when the application sets only the text and the surface", async ({
+  page,
+}) => {
+  const { buttons } = await sample(page);
+  await page.evaluate(() => {
+    const { style } = document.documentElement;
+    style.setProperty("--skg-surface", "#111827");
+    style.setProperty("--skg-text", "#f3f4f6");
+  });
+  const whole = buttons.last();
+  await expect.poll(async () => (await inked(whole)).ground).toBe("dark");
+  await whole.hover();
+  await expect
+    .poll(async () => {
+      const { ground, standingOut } = await inked(whole);
+      return { ground, shows: standingOut > 12 };
+    })
+    .toEqual({ ground: "dark", shows: true });
+});

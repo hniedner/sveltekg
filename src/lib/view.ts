@@ -57,8 +57,13 @@ function mover(camera: Camera) {
     goal = to;
     camera.animate(to, GLIDE);
   };
+  // Where it is, or where its own glide goes
+  const aim = () => ({
+    ratio: camera.ratio,
+    ...(camera.isAnimating() && goal),
+  });
   const zoom = (steps: number, still: boolean) => {
-    const from = { ratio: camera.ratio, ...(camera.isAnimating() && goal) };
+    const from = aim();
     const ratio = from.ratio / STEP ** steps;
     const to = {
       ...from,
@@ -67,16 +72,16 @@ function mover(camera: Camera) {
     if (still) jump(to);
     else glide(to);
   };
-  return { jump, glide, zoom, forget };
+  return { aim, jump, glide, zoom, forget };
 }
 
 /** What a drawing shows of the graph */
 export function view(sigma: Seen, keys: Keys): View {
   const camera = sigma.getCamera();
-  const { jump, glide, zoom, forget } = mover(camera);
+  const { aim, jump, glide, zoom, forget } = mover(camera);
   const near = (place: Place) => ({
     ...sigma.graphToFramedGraph(place),
-    ratio: Math.min(camera.ratio, NEAR),
+    ratio: Math.min(aim().ratio, NEAR),
   });
   // Sigma scales the graph to its box. The box is held in between, so a node that is added beyond it, or hidden, moves no
   // other on the screen

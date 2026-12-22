@@ -85,8 +85,9 @@ MIT, have no install script (`npm view`), and are the versions already in use in
 
 - **Need:** a release does not rest on tests that let a fault through.
 - **Rule:** a full run on main's head comes before the release's pull request is opened. Every mutant that survives or is
-  not covered is killed by a test, or named equivalent with its reason, in a pull request merged before the release. When
-  library code merges after that run, it is repeated. The release's pull request names the run.
+  not covered is killed by a test in a pull request merged before the release, or named equivalent with its reason in the
+  release's pull request, which also names the run. The run is repeated, also after library code merges, until one of
+  main's head leaves no such mutant but those named equivalent.
 - The tool comes with the first release candidate.
 
 ## Not taken yet
