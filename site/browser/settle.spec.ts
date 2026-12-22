@@ -137,8 +137,10 @@ test("a pan while it settles stays: the view is not pulled back, and fit() shows
 }) => {
   const home = await undisturbed(await context.newPage());
   const { drawing, errors } = await settling(page, "settle-tree");
-  await drag(page, drawing, { x: 200, y: 0 });
+  await hold(page);
   await busy(drawing);
+  await drag(page, drawing, { x: 200, y: 0 });
+  await release(page);
   await settled(drawing);
   await expect
     .poll(async () => apart(await spots(drawing), home))
@@ -154,9 +156,13 @@ test("fit() while it settles follows the graph again to the end", async ({
 }) => {
   const home = await undisturbed(await context.newPage());
   const { drawing } = await settling(page, "settle-tree");
-  await drag(page, drawing, { x: 200, y: 0 });
-  await page.getByRole("button", { name: "Show it whole" }).click();
+  await hold(page);
   await busy(drawing);
+  await drag(page, drawing, { x: 200, y: 0 });
+  await page
+    .getByRole("button", { name: "Show it whole" })
+    .dispatchEvent("click");
+  await release(page);
   await settled(drawing);
   await expect.poll(async () => apart(await spots(drawing), home)).toEqual([]);
 });
