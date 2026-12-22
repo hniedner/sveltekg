@@ -180,6 +180,36 @@ test("radial: the centre stays the node it was while that is there, also when ot
   }
 });
 
+// The first is opened as in a browser of concepts; the others are larger by then
+test.each([
+  [10, 100],
+  [30, 200],
+  [100, 400],
+])(
+  "radial: while a graph of %i nodes is opened to %i, few nodes go far in any step",
+  (base, nodes) => {
+    const far: number[] = [];
+    for (let seed = 1; seed <= 5; seed += 1) {
+      const at = expansions(base, 6, nodes, seed);
+      const positions = new Positions();
+      const options = { center: ["n0"] };
+      let before = update(positions, at(base), "radial", options).places;
+      for (let size = base + 6; size <= nodes; size += 6) {
+        const { places } = update(positions, at(size), "radial", options);
+        const moved = [...before].map(([id, place]) =>
+          distance(place, spot(places)(id)),
+        );
+        // Further than from one ring to the next
+        far.push(moved.filter((by) => by > 120).length / moved.length);
+        before = places;
+      }
+    }
+    // Steps in which more than half of them do
+    const wild = far.filter((share) => share > 0.5).length;
+    expect(wild / far.length).toBeLessThan(0.05);
+  },
+);
+
 test("hierarchy: through many expansions every child stays beyond its parent, no two nodes share a place, and the expanded node stays", () => {
   const tree = expansions(40, 8, 400, 7);
   const options = { direction: "TB" as const };

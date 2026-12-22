@@ -89,15 +89,11 @@ function read({ nodes, edges }: GraphData, center: readonly string[]) {
     return { ids, radius };
   };
   const rings = groups.map(ring);
-  const share = ({ ids, radius }: Ring) =>
-    radius === 0 ? 0 : ids.length / radius;
-  const fullest = rings.reduce((best, each) =>
-    share(each) > share(best) ? each : best,
-  );
   return {
     parent,
     rings,
-    fullest: rings.indexOf(fullest),
+    // The first that goes round
+    even: center.length === 1 && rings.length > 1 ? 1 : 0,
     apart: rest.length > 0 ? ring(rest) : undefined,
   };
 }
@@ -138,7 +134,7 @@ const sameRound = (a: readonly string[], b: readonly string[]) =>
 // Where the rings are not what they were before children stood beside their parent, or a family is torn apart
 function misshapen(data: GraphData, center: readonly string[]): string[] {
   const places = lay(data, ...center);
-  const { rings, parent, fullest, apart } = read(data, center);
+  const { rings, parent, even, apart } = read(data, center);
   const at = spot(places);
   const wrong = [...rings, ...(apart ? [apart] : [])].flatMap((ring) => [
     ...ring.ids
@@ -162,53 +158,23 @@ function misshapen(data: GraphData, center: readonly string[]): string[] {
     if (!sameRound(found, parents))
       wrong.push(`the families of ring ${i + 1} do not stand as their parents`);
   });
-  wrong.push(...uneven(places, rings[fullest]));
+  wrong.push(...uneven(places, rings[even]));
   if (apart) wrong.push(...uneven(places, apart));
   return wrong;
 }
 
-// Between which angles a node wants to stand, as a middle and what is allowed to either side: at its parent, or, in the
-// rings inside the fullest, within its children
-function wish(
-  places: Places,
-  children: readonly string[],
-  outer: Ring,
-): { middle: number; half: number } | undefined {
-  const own = new Set(children);
-  const round = goingRound(places, outer);
-  const first = round.findIndex(
-    ({ id }, i) => own.has(id) && !own.has(round.at(i - 1)!.id),
-  );
-  if (first < 0) return undefined;
-  const { turn } = round[first];
-  const last = round[(first + own.size - 1) % round.length].turn;
-  const half = ((last - turn + TURN) % TURN) / 2;
-  return { middle: turn + half, half };
-}
-
-// The nodes that could stand closer to where they want: they are not there, and have room on that side
+// The nodes that could stand closer to their parent: they are not straight beyond it, and have room on that side
 function strayed(data: GraphData, center: readonly string[]): string[] {
   const places = lay(data, ...center);
-  const { rings, parent, fullest } = read(data, center);
+  const { rings, parent, even } = read(data, center);
   const at = spot(places);
-  const children = new Map<string, string[]>();
-  for (const [id, over] of parent)
-    children.set(over, [...(children.get(over) ?? []), id]);
-  const wanted = (id: string, index: number) =>
-    index > fullest
-      ? { middle: angle(at(parent.get(id)!)), half: 0 }
-      : wish(places, children.get(id) ?? [], rings[index + 1]);
-  return rings.flatMap((ring, index) => {
-    if (index === fullest || ring.radius === 0) return [];
+  return rings.slice(even + 1).flatMap((ring) => {
     const round = goingRound(places, ring);
     return round.flatMap(({ id, turn, gap }, i) => {
-      const want = wanted(id, index);
-      if (!want) return [];
-      const off = way(turn, want.middle);
+      const off = way(turn, angle(at(parent.get(id)!)));
       const free = off > 0 ? gap : round.at(i - 1)!.gap;
-      return Math.abs(off) > want.half + 1e-6 &&
-        free * ring.radius > ROOM + 1e-3
-        ? [`${id} on ring ${index} could be closer`]
+      return Math.abs(off) > 1e-6 && free * ring.radius > ROOM + 1e-3
+        ? [`${id} could be closer to its parent`]
         : [];
     });
   });
@@ -230,7 +196,7 @@ const GRAPHS: Record<string, [GraphData, string[]]> = {
   "a terminology of 2,000": [terminology(2000), ["n0"]],
   "a terminology round two centres": [terminology(300), ["n7", "n3"]],
   "a graph with cycles, loops and parts out of reach": [scattered(), ["n1"]],
-  "a crowd inside the fullest ring": [
+  "a ring with one large family": [
     tree(
       family("hub", names("p", 10)),
       ...names("p", 10).map((id, i) =>
@@ -251,20 +217,20 @@ const GRAPHS: Record<string, [GraphData, string[]]> = {
 };
 
 test.each(Object.keys(GRAPHS))(
-  "%s: the rings keep their radii and room, families stand in one run each in the order of their parents, and the fullest and the unreachable are spread evenly",
+  "%s: the rings keep their radii and room, families stand in one run each in the order of their parents, and the first and the unreachable are spread evenly",
   (name) => {
     expect(misshapen(...GRAPHS[name])).toEqual([]);
   },
 );
 
 test.each(Object.keys(GRAPHS))(
-  "%s: every node stands as close to its parent or children as the room on its ring allows",
+  "%s: every node stands as close to its parent as the room on its ring allows",
   (name) => {
     expect(strayed(...GRAPHS[name])).toEqual([]);
   },
 );
 
-test("outside the fullest ring an only child stands straight beyond its parent, and several side by side about its direction", () => {
+test("an only child stands straight beyond its parent, and several side by side about its direction", () => {
   const data = tree(
     family("hub", hubs),
     "p2: a",
@@ -283,39 +249,6 @@ test("outside the fullest ring an only child stands straight beyond its parent, 
     g: beyond("c", "g"),
     h: beyond("g", "h"),
   }).toEqual({ a: [0], bcd: [-1, 0, 1], ef: [-0.5, 0.5], g: [0], h: [0] });
-});
-
-test("inside the fullest ring every node stands at the middle of its children, each counted once and only its own", () => {
-  const leaves = { a: names("a-", 1), b: names("b-", 3), c: names("c-", 8) };
-  const { nodes, edges } = tree(
-    "hub: a b c",
-    "a: a1",
-    "b: b1",
-    "c: c1",
-    ...Object.entries(leaves).map(([id, ids]) => family(`${id}1`, ids)),
-  );
-  // A child twice, and one that another parent reached first
-  const more = [
-    { source: "b-0", target: "b1" },
-    { source: "a-0", target: "b1" },
-  ];
-  const at = spot(lay({ nodes, edges: [...edges, ...more] }, "hub"));
-  const off = Object.entries(leaves).flatMap(([id, ids]) => {
-    // Evenly spread, so the middle is where their places add up to
-    const middle = {
-      x: ids.reduce((sum, leaf) => sum + at(leaf).x, 0),
-      y: ids.reduce((sum, leaf) => sum + at(leaf).y, 0),
-    };
-    return [id, `${id}1`].map((over) => [over, rooms(middle, at(over))]);
-  });
-  expect(Object.fromEntries(off)).toEqual({
-    a: 0,
-    a1: 0,
-    b: 0,
-    b1: 0,
-    c: 0,
-    c1: 0,
-  });
 });
 
 test.each(hubs.map((one, i) => [one, hubs[(i + 1) % hubs.length]]))(
