@@ -21,6 +21,14 @@ test.each([
     no,
     ["show"],
   ],
+  [
+    "without motion the view goes with places that are there at once",
+    shown,
+    data,
+    { positions: moved, fit: false },
+    { ...no, still: true },
+    ["show", "arrived"],
+  ],
   ["else only the styles change", shown, data, stay, no, ["restyle"]],
   [
     "a graph laid out anew is shown whole",
@@ -102,6 +110,8 @@ test.each([
     show: call("show"),
     restyle: call("restyle"),
     fit: call("fit"),
+    place: (_: unknown, arrived: boolean) =>
+      void calls.push(arrived ? "arrived" : "place"),
     jumpTo: (id: string) => void calls.push(`jump to ${id}`),
     glideTo: (id: string) => void calls.push(`glide to ${id}`),
     zoom: (steps: number, still: boolean) =>
@@ -139,6 +149,7 @@ test.each([true, false])(
       show: call("show"),
       restyle: call("restyle"),
       fit: call("fit"),
+      place: call("place"),
       jumpTo: call("go"),
       glideTo: call("go"),
       zoom: call("zoom"),

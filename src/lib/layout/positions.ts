@@ -218,7 +218,7 @@ export class Positions {
     const wanted = this.#requests.keyOf(layout, options);
     const last = this.#state;
     const stays = last !== undefined && this.#stays(last, data, wanted);
-    if (stays && this.#isAsked(data)) this.#state = { ...last, data };
+    if (stays && this.#isAsked(last, data)) this.#state = { ...last, data };
     else {
       const before = this.#prepare(stays ? last : undefined, data, wanted);
       this.#requests.ask(layout, { data, before, options });
@@ -238,9 +238,10 @@ export class Positions {
     return undefined;
   }
 
-  #isAsked(data: GraphData): boolean {
+  #isAsked(last: State, data: GraphData): boolean {
     const { latest } = this.#requests;
-    return latest !== undefined && sameShape(latest.data, data, true);
+    if (!latest) return false;
+    return last.data === data || sameShape(latest.data, data, true);
   }
 
   // Nobody sees where the nodes stand until the answer is there

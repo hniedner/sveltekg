@@ -423,3 +423,50 @@ for (const comes of ["Answer 1", "Fail 1"])
     await expect(calls(page)).toHaveCount(1);
     expect(errors).toEqual([]);
   });
+
+test("options that are changed in place have the function asked again", async ({
+  page,
+}) => {
+  await open(page, "own-sync");
+  await button(page, "Other options").click();
+  await expect(calls(page)).toHaveCount(2);
+  await button(page, "Turn the options in place").click();
+  await expect(calls(page).last()).toHaveText(
+    '6 nodes, {"direction":"RL"}, read 1',
+  );
+});
+
+for (const [reducedMotion, grown] of [
+  ["no-preference", false],
+  ["reduce", false],
+  ["no-preference", true],
+  ["reduce", true],
+] as const)
+  test(`flyTo() while ${grown ? "an answer for a graph that has grown" : "the first answer"} is awaited ends at the node's place in the answer (reduced motion: ${reducedMotion})`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion });
+    const { drawing } = grown
+      ? await open(page, "own-promise")
+      : await visit(page, "own-promise");
+    if (grown) await button(page, "Grow").click();
+    await isBusy(drawing);
+    await button(page, "Fly to the parent").click();
+    await settle(page);
+    await button(page, grown ? "Answer 2" : "Answer 1").click();
+    const { width, height } = (await drawing.boundingBox())!;
+    await expect
+      .poll(() => off(drawing, { parent: { x: width / 2, y: height / 2 } }))
+      .toEqual([]);
+  });
+
+test("what was wrong with one graph's layout is not told of the next", async ({
+  page,
+}) => {
+  await open(page, "own-gaps");
+  await expect(issues(page)).toHaveCount(1);
+  await button(page, "Empty it").click();
+  await expect(page.getByText("No graph to show")).toBeVisible();
+  await settle(page);
+  await expect(issues(page)).toHaveCount(1);
+});

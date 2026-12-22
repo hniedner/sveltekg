@@ -42,6 +42,16 @@ export const NO_WISH: Omit<Wish, "still"> = {
   zoom: 0,
 };
 
+/** What is asked for by now, after `before`, which was overtaken by a graph that is yet to be shown whole */
+export const after = (
+  before: Omit<Wish, "still">,
+  now: Omit<Wish, "still">,
+): Omit<Wish, "still"> => ({
+  ...now,
+  to: now.to ?? before.to,
+  zoom: now.zoom + before.zoom,
+});
+
 function flyTo(
   drawing: Pick<Drawing, "jumpTo" | "glideTo">,
   { nodes }: GraphData,
@@ -74,11 +84,30 @@ function draw(
   else drawing.show(now.data, styles, now.positions);
 }
 
+// Where the nodes move the view goes with them later, as it does here where they are at their places at once
+function show(
+  drawing: Pick<Drawing, "fit" | "place">,
+  shown: Shown | undefined,
+  { positions }: Shown,
+  { whole, still }: Wish,
+): void {
+  if (whole) drawing.fit(positions);
+  else if (still && positions !== shown?.positions)
+    drawing.place(positions, true);
+}
+
 /** Brings the drawing to `view`. Where neither the data nor a place has changed, only the styles do. */
 export function present(
   drawing: Pick<
     Drawing,
-    "show" | "restyle" | "fit" | "jumpTo" | "glideTo" | "zoom" | "stay"
+    | "show"
+    | "restyle"
+    | "fit"
+    | "jumpTo"
+    | "glideTo"
+    | "zoom"
+    | "stay"
+    | "place"
   >,
   places: Pick<Positions, "forget" | "update" | "settle">,
   shown: Shown | undefined,
@@ -90,7 +119,7 @@ export function present(
   if (places.settle(wish.still)) drawing.stay();
   const now = { data: visible, positions };
   draw(drawing, shown, now, styles);
-  if (fit || wish.whole) drawing.fit(positions);
+  show(drawing, shown, now, { ...wish, whole: fit || wish.whole });
   move(drawing, visible, wish);
   return now;
 }

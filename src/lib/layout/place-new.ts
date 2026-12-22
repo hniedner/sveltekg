@@ -46,26 +46,59 @@ function* around(
 const mean = (values: number[]) =>
   values.reduce((a, b) => a + b, 0) / Math.max(values.length, 1);
 
-/** The places taken so far, in the order they were */
+// A square and its neighbours
+const AROUND = [-1, 0, 1].flatMap((right) =>
+  [-1, 0, 1].map((up) => [right, up] as const),
+);
+
+/** The places taken so far, in the order they were. No other place is free within `room` of one */
 class Taken {
   readonly places: Map<string, Place>;
-  readonly #list: Place[];
+  readonly #list: Place[] = [];
+  readonly #room: number;
+  // By squares as wide as the room, so that only those around a spot are looked at
+  readonly #squares = new Map<string, Place[]>();
 
-  constructor(places: Iterable<[string, Place]>) {
+  constructor(places: Iterable<[string, Place]>, room: number) {
     this.places = new Map(places);
-    this.#list = [...this.places.values()];
+    this.#room = room;
+    this.places.forEach((place) => this.#add(place));
   }
 
   put(id: string, place: Place): void {
     this.places.set(id, place);
-    this.#list.push(place);
+    this.#add(place);
   }
 
-  /** The first of the places with no other within `room` */
-  firstFree(spots: Generator<Place, never>, room: number): Place {
+  #squareOf({ x, y }: Place): [number, number] {
+    return [Math.floor(x / this.#room), Math.floor(y / this.#room)];
+  }
+
+  #add(place: Place): void {
+    this.#list.push(place);
+    const key = String(this.#squareOf(place));
+    this.#squares.set(key, [...(this.#squares.get(key) ?? []), place]);
+  }
+
+  #isFree(spot: Place): boolean {
+    const [column, row] = this.#squareOf(spot);
+    return !AROUND.some(([right, up]) =>
+      this.#squares
+        .get(String([column + right, row + up]))
+        ?.some((other) => distance(spot, other) <= this.#room),
+    );
+  }
+
+  /**
+   * The first free one. Each place takes less than eight spots, so there is one unless the numbers are too coarse to
+   * tell the spots apart: then it is the last that was tried
+   */
+  firstFree(spots: Generator<Place, never>): Place {
     let spot = spots.next().value;
-    while (this.#list.some((other) => distance(spot, other) <= room))
+    for (let left = 8 * this.#list.length; left > 0; left -= 1) {
+      if (this.#isFree(spot)) return spot;
       spot = spots.next().value;
+    }
     return spot;
   }
 
@@ -88,7 +121,7 @@ function spread(
     const spots = around(taken.places.get(id)!, middle, gap);
     for (const next of near.get(id)!)
       if (!taken.places.has(next)) {
-        taken.put(next, taken.firstFree(spots, gap / 2));
+        taken.put(next, taken.firstFree(spots));
         queue.push(next);
       }
   }
@@ -105,7 +138,10 @@ export function placeNew(
   gap = usualGap(before),
 ): Places {
   const near = neighbours(data);
-  const taken = new Taken([...before].filter(([id]) => near.has(id)));
+  const taken = new Taken(
+    [...before].filter(([id]) => near.has(id)),
+    gap / 2,
+  );
   spread(taken, near, gap);
   const rest = data.nodes.filter(({ id }) => !taken.places.has(id));
   const corner = {

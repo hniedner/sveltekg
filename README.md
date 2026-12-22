@@ -111,7 +111,7 @@ The function is given the nodes and edges, hidden ones too, and `layoutOptions`.
 `{ x, y }`, or a promise of one, from a worker or a server for example. It is asked again when the graph, the options or the
 function change, and by `relayout()`; so keep one function while the layout stays. Only the latest answer counts. While a
 first answer is awaited, a notice stands in place of the graph; while one for a graph that has grown is, the picture
-stays. A node without a finite place goes near its neighbours, and where the function fails, `force` stands in: both are
+stays. A node without a usable place, two numbers of at most a thousand million, goes near its neighbours, and where the function fails, `force` stands in: both are
 told to `ondataissue`. The package does not test or maintain other layouts.
 
 ## Planned

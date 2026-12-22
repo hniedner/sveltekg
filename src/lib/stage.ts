@@ -1,6 +1,7 @@
+import { untrack } from "svelte";
 import type { Drawing, Positions } from "./drawing.ts";
 import type { Pointer } from "./pointer.ts";
-import type { GraphNode } from "./types.ts";
+import type { GraphLayout, GraphNode, LayoutFunction } from "./types.ts";
 
 /** The drawing and where its nodes stand, once the library is loaded */
 export interface Stage {
@@ -52,3 +53,9 @@ export function start(
     own?.destroy();
   };
 }
+
+/** What a layout of the application's own reads of its state does not have the graph laid out again */
+export const untracked = (layout: GraphLayout | LayoutFunction) =>
+  typeof layout === "function"
+    ? (...asks: Parameters<LayoutFunction>) => untrack(() => layout(...asks))
+    : layout;

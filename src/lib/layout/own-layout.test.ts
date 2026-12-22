@@ -446,6 +446,7 @@ test("of two answers awaited for a graph that grows twice only the latest moves 
 const unplaced: [string, unknown][] = [
   ["not a number", { x: Number.NaN, y: 0 }],
   ["infinite", { x: 0, y: Number.POSITIVE_INFINITY }],
+  ["too far out to be told from others", { x: 0, y: -1e10 }],
   ["half a place", { x: 0 }],
   ["text", { x: "1", y: "2" }],
   ["null", null],
@@ -481,6 +482,26 @@ test("an answer without any place still has each node stand on a place of its ow
   expect(positions.issues).toEqual(
     data.nodes.map((node) => ({ kind: "unplaced-node", node })),
   );
+});
+
+test("a getter in the answer is read once", () => {
+  let reads = 0;
+  const place = {
+    get x() {
+      return (reads += 1) === 1 ? 5 : Number.NaN;
+    },
+    y: 0,
+  };
+  const { show } = component();
+  const { positions: places } = show(graph("a"), () => new Map([["a", place]]));
+  expect(places.get("a")).toEqual({ x: 5, y: 0 });
+});
+
+test("the answer for a whole ontology costs no more than the part that is shown, nor does it set its spacing", () => {
+  const answer = new Map([...curve(data)].filter(([id]) => id !== "d"));
+  const alone = component().show(data, () => new Map(answer)).positions;
+  for (let i = 0; i < 1000; i += 1) answer.set(`other ${i}`, { x: i, y: 1e6 });
+  expect(component().show(data, () => answer).positions).toEqual(alone);
 });
 
 test("ids in the answer that the graph does not have are ignored", () => {
@@ -577,4 +598,19 @@ test("the application's map and the drawing's places do not change each other", 
   answer.delete("c");
   answer.set("d", { x: 2, y: 2 });
   expect(places).toEqual(curve(data).set("a", dropped));
+});
+
+test("a graph that grows and then loses all its first nodes while an answer is awaited goes to the answer around the others", async () => {
+  const { calls, layout } = asking();
+  const { show, arrive } = component();
+  show(graph("a b", "b>a"), layout);
+  await calls[0].answer(curve(calls[0].data));
+  show(graph("a b", "b>a"), layout);
+  show(graph("a b c d e", "b>a c>b d>c e>c"), layout);
+  const left = graph("c d e", "d>c e>c");
+  show(left, layout);
+  await calls[2].answer(curve(left));
+  const { positions: places } = show(left, layout);
+  arrive();
+  expect(shape(places)).toEqual(shape(curve(left)));
 });

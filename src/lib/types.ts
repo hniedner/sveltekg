@@ -129,7 +129,7 @@ export type DataIssue<
   | { readonly kind: "duplicate-node"; readonly node: Node }
   /** One of its nodes is not in the data, as in a part of a larger graph */
   | { readonly kind: "dangling-edge"; readonly edge: Edge }
-  /** The application's own layout gave it no finite place: it stands near its neighbours */
+  /** The application's own layout gave it no usable place: it stands near its neighbours */
   | { readonly kind: "unplaced-node"; readonly node: Node }
   /** The application's own layout threw, rejected or answered no Map: the graph is laid out by `force` */
   | { readonly kind: "failed-layout"; readonly error: unknown }

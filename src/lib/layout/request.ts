@@ -18,18 +18,26 @@ export interface Request {
   readonly options: LayoutOptions;
 }
 
-const isFinitePlace = (place: unknown): place is Place => {
-  const { x, y } = Object(place) as Partial<Record<"x" | "y", unknown>>;
-  return Number.isFinite(x) && Number.isFinite(y);
-};
+// Further out the numbers get too coarse for the distances in a graph
+const FURTHEST = 1e9;
+const isUsable = (value: unknown): value is number =>
+  typeof value === "number" && Math.abs(value) <= FURTHEST;
 
-// A copy, since the application may change its own later
-function checked(answer: unknown): Answer {
+// Each number is read once: it is the application's object, which may answer anything
+function placeOf(place: unknown): Place | undefined {
+  const { x, y } = Object(place) as Partial<Record<"x" | "y", unknown>>;
+  return isUsable(x) && isUsable(y) ? { x, y } : undefined;
+}
+
+// A copy, since the application may change its own later, and of the nodes in the graph only
+function checked(answer: unknown, nodes: readonly GraphNode[]): Answer {
   if (!(answer instanceof Map))
     return { error: new TypeError("The layout did not answer with a Map.") };
   const places = new Map<string, Place>();
-  for (const [id, place] of answer as Map<string, unknown>)
-    if (isFinitePlace(place)) places.set(id, { x: place.x, y: place.y });
+  for (const { id } of nodes) {
+    const place = placeOf((answer as Map<string, unknown>).get(id));
+    if (place) places.set(id, place);
+  }
   return { places };
 }
 
@@ -43,9 +51,9 @@ function ask(
 ): Answer | undefined {
   try {
     const answer: unknown = layout({ nodes, edges }, options);
-    if (!isPromise(answer)) return checked(answer);
+    if (!isPromise(answer)) return checked(answer, nodes);
     void Promise.resolve(answer)
-      .then(checked)
+      .then((places) => checked(places, nodes))
       .catch((error: unknown) => ({ error }))
       .then(later);
     return undefined;

@@ -116,7 +116,8 @@
 
   let { nodes, edges } = $state.raw(first);
   let layout = $state.raw<LayoutFunction | "grid">(ownCalm);
-  let layoutOptions = $state.raw<LayoutOptions>();
+  // Changed in place too, as a form that is bound to it does
+  let layoutOptions = $state<{ direction?: LayoutOptions["direction"] }>();
   let hidden = $state<string>();
   let width = $state(2);
   let there = $state(true);
@@ -173,6 +174,13 @@
   </button>
   <button type="button" onclick={() => (layoutOptions = { direction: "LR" })}>
     Other options
+  </button>
+  <button type="button" onclick={() => (layoutOptions!.direction = "RL")}>
+    Turn the options in place
+  </button>
+  <button type="button" onclick={() => (nodes = edges = [])}>Empty it</button>
+  <button type="button" onclick={() => ({ nodes, edges } = first)}>
+    The first graph
   </button>
   <button type="button" onclick={() => (hidden = "top")}>Hide the top</button>
   <button type="button" onclick={() => (width = 5)}>Wider edges</button>

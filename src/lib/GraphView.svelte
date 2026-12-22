@@ -15,8 +15,8 @@
   import { isStill } from "./motion.js";
   import { own } from "./own.js";
   import { Pointer, type Handlers, type NodeClick } from "./pointer.js";
-  import { NO_WISH, present, type Shown, type Wish } from "./present.js";
-  import { start, type Stage } from "./stage.js";
+  import { after, NO_WISH, present, type Shown, type Wish } from "./present.js";
+  import { start, untracked, type Stage } from "./stage.js";
   import { edgeMuted, nodeStates } from "./states.js";
   import { resolveStyles } from "./style.js";
   import type {
@@ -159,7 +159,9 @@
     }),
   );
   const options = $derived(layoutOptions ?? {});
-  const sameLayout = $derived(own<GraphLayout | LayoutFunction>(layout));
+  const sameLayout = $derived(
+    untracked(own<GraphLayout | LayoutFunction>(layout)),
+  );
   let container = $state<HTMLElement>();
   let keys = $state<{ press(node: GraphNode | undefined): void }>();
   // The drawing and where its nodes stand, once the library is loaded
@@ -185,7 +187,6 @@
     settling && (awaited ? awaited === "anew" : still),
   );
   let resolved = $state<ResolvedLayout | "own">();
-  let unusable = $state.raw<readonly DataIssue[]>([]);
 
   function fail(error: unknown): void {
     without = "failed";
@@ -266,6 +267,22 @@
     without = "unsupported";
   });
 
+  // Each issue once for the same data
+  const unheard = listener();
+  function tell(issues: readonly DataIssue[]): void {
+    const fresh = unheard(data, issues);
+    untrack(() =>
+      fresh.forEach((issue) =>
+        (ondataissue ?? warn)(own<DataIssue<Node, Edge>>(issue)),
+      ),
+    );
+  }
+
+  function report({ active, issues }: Positions): void {
+    resolved = active ?? "own";
+    tell(issues);
+  }
+
   $effect(() => {
     void asked;
     // A drawing that is taken away measures nothing: what changes meanwhile is drawn when it is back
@@ -282,10 +299,11 @@
     // Taken before: what is drawn may have the application ask for more, which is for the next time
     const now = { ...wish, still: untrack(() => still) };
     wish = NO_WISH;
-    // Untracked: a layout of the application's own may read its state
-    shown = untrack(() => present(drawing, positions, shown, view, now));
-    ({ moving, awaited, issues: unusable } = positions);
-    if (!awaited) resolved = positions.active ?? "own";
+    shown = present(drawing, positions, shown, view, now);
+    ({ moving, awaited } = positions);
+    // The answer is shown whole, and then what is asked for until it is there
+    if (awaited === "anew") wish = after(now, wish);
+    if (!awaited) report(positions);
   });
 
   // Where there is no drawing the text takes what is asked for, as soon as it is there
@@ -323,19 +341,7 @@
     if (now) untrack(() => onlayout?.(now === "own" ? undefined : now));
   });
 
-  const unheard = listener();
-  $effect(() => {
-    const fresh = unheard(data, [
-      ...data.issues,
-      ...styles.issues,
-      ...unusable,
-    ]);
-    untrack(() =>
-      fresh.forEach((issue) =>
-        (ondataissue ?? warn)(own<DataIssue<Node, Edge>>(issue)),
-      ),
-    );
-  });
+  $effect(() => tell([...data.issues, ...styles.issues]));
 </script>
 
 <div class="skg" role="group" aria-label={label}>
