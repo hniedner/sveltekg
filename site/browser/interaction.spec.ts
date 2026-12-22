@@ -465,3 +465,27 @@ test("a node that is hidden between the press and the first movement is not drag
   expect(moved(rested, others, by)).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test("a node that is hidden while it is dragged stays where it was then", async ({
+  page,
+}) => {
+  const { drawing, errors, home } = await open(page, "act-drag");
+  const { a, ...others } = home;
+  const box = (await drawing.boundingBox())!;
+  const x = box.x + a!.x;
+  const y = box.y + a!.y;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 1, y + 1);
+  await page.mouse.move(x + 40, y + 60);
+  await page
+    .getByRole("button", { name: "Hide a", exact: true })
+    .dispatchEvent("click");
+  await expect(drawing).toHaveAccessibleName(/4 nodes/);
+  await page.mouse.move(x + 100, y + 160, { steps: 5 });
+  await page.mouse.up();
+  await press(page, "Show all");
+  const then = { a: { x: a!.x + 40, y: a!.y + 60 }, ...others };
+  await expect.poll(async () => moved(await spots(drawing), then)).toEqual([]);
+  expect(errors).toEqual([]);
+});

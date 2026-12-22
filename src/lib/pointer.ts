@@ -22,14 +22,23 @@ interface Handlers {
 // In pixels: a hand does not hold a pointer quite still
 const STILL = 5;
 
+const isAdditive = ({ ctrlKey, metaKey, shiftKey }: Click) =>
+  ctrlKey || metaKey || shiftKey;
+
+// No id is taken for an edge or the background
+const nameOf = (target: Target): string =>
+  typeof target === "string" ? target : `node ${target.id}`;
+
 /**
  * Makes the application's clicks of what the drawing library tells. The library calls any second release within its
- * time a double click, also after a drag and on another node, and zooms.
+ * time a double click, also after a drag and on another node, and zooms. A drag of a few movements it calls a click.
  */
 export class Pointer {
   readonly #handlers: Handlers;
   #pressed: Place = { x: 0, y: 0 };
-  #last: Target | undefined;
+  // What the last press has clicked, and the one before it: by id, for the data may change in between
+  #clicked: string | undefined;
+  #before: string | undefined;
 
   constructor(handlers: Handlers) {
     this.#handlers = handlers;
@@ -37,29 +46,27 @@ export class Pointer {
 
   press({ x, y }: Place): void {
     this.#pressed = { x, y };
+    this.#before = this.#clicked;
+    this.#clicked = undefined;
   }
 
-  click(target: Target, event: Click): void {
-    this.#last = target;
+  click(target: Target, at: Place, event: Click): void {
+    if (this.#dragged(at)) return;
+    this.#clicked = nameOf(target);
     if (target === "background") this.#handlers.background();
     else if (target !== "edge")
-      this.#handlers.click(target, {
-        additive: event.ctrlKey || event.metaKey || event.shiftKey,
-      });
+      this.#handlers.click(target, { additive: isAdditive(event) });
   }
 
   /** `keep` stops the zoom */
-  double(
-    target: Target,
-    { x, y }: Place,
-    event: Click,
-    keep: () => void,
-  ): void {
-    const way = Math.hypot(x - this.#pressed.x, y - this.#pressed.y);
-    if (way > STILL) return keep();
-    const again = target === this.#last;
-    this.click(target, event);
+  double(target: Target, at: Place, event: Click, keep: () => void): void {
+    this.click(target, at, event);
+    const again = this.#clicked !== undefined && this.#clicked === this.#before;
     if (!again || this.#listens(target)) keep();
+  }
+
+  #dragged({ x, y }: Place): boolean {
+    return Math.hypot(x - this.#pressed.x, y - this.#pressed.y) > STILL;
   }
 
   #listens(target: Target): boolean {

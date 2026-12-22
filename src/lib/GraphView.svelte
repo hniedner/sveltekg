@@ -183,15 +183,16 @@
         let drag: InstanceType<typeof Drag> | undefined;
         own = createDrawing(element, {
           onPress: (at) => pointer.press(at),
-          onClick: (target, event) => pointer.click(target, event),
+          onClick: (...what) => pointer.click(...what),
           onDouble: (...what) => pointer.double(...what),
           onDragStart: (node, at, cancel) => {
             drag = node && new Drag(positions, node.id, at);
             if (!drag) cancel();
           },
-          onDrag: (at) => {
+          onDrag: (node, at) => {
+            if (!node) return;
             const place = drag?.to(at);
-            if (drag && place) own?.put(drag.id, place);
+            if (place) own?.put(node.id, place);
           },
           onLost: () => (lost = true),
           onRestored: () => (lost = false),

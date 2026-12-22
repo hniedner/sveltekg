@@ -116,3 +116,12 @@ test("a label is drawn up to 200 characters, of a node and of an edge", () => {
   expect(graph.getNodeAttribute("0", "label")).toBe(cut);
   expect(graph.getEdgeAttribute("0", "label")).toBe(cut);
 });
+
+test("a node whose label is missing in unchecked data is drawn without one", () => {
+  const data = {
+    nodes: [{ id: "a", label: null as unknown as string }],
+    edges: [],
+  };
+  const graph = toGraph(data, resolveStyles(data, {}), new Map(), new Keys());
+  expect(graph.getNodeAttribute("0", "label")).toBe("");
+});

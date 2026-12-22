@@ -30,8 +30,10 @@ export type DrawnGraph = MultiDirectedGraph<DrawnNode, DrawnEdge>;
 
 // The drawing library writes every character it is given, also those far out of view
 const LONGEST = 200;
-const written = (label: string) =>
-  label.length > LONGEST ? `${label.slice(0, LONGEST - 1)}…` : label;
+const written = (label: string | null | undefined) =>
+  label && label.length > LONGEST
+    ? `${label.slice(0, LONGEST - 1)}…`
+    : (label ?? "");
 
 // What the styles may change of a node and of an edge, and an application that changes a label in place
 const nodeLook = (
@@ -50,7 +52,7 @@ const edgeLook = (
   { labelColor, states }: Styles,
 ): DrawnEdge => ({
   edge,
-  label: written(edge.label ?? edge.type ?? ""),
+  label: written(edge.label ?? edge.type),
   labelColor,
   color,
   width,

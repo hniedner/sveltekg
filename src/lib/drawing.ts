@@ -144,7 +144,7 @@ export interface Drawing {
 
 export interface DrawingEvents {
   onPress(at: Place): void;
-  onClick(target: Target, event: MouseEvent | TouchEvent): void;
+  onClick(target: Target, at: Place, event: MouseEvent | TouchEvent): void;
   /** `keep` stops the zoom that sigma does */
   onDouble(
     target: Target,
@@ -159,7 +159,8 @@ export interface DrawingEvents {
     pointer: Place,
     cancel: () => void,
   ): void;
-  onDrag(pointer: Place): void;
+  /** Without a node when it is not drawn any more */
+  onDrag(node: GraphNode | undefined, pointer: Place): void;
   /** The browser has taken the drawing's WebGL context away, as it does when a page holds too many */
   onLost(): void;
   onRestored(): void;
@@ -205,8 +206,8 @@ function listenToDrags(
       () => payload.preventSigmaDefault(),
     ),
   );
-  sigma.on("nodeDrag", ({ event }) =>
-    events.onDrag(sigma.viewportToGraph(event)),
+  sigma.on("nodeDrag", ({ node, event }) =>
+    events.onDrag(nodeAt(node), sigma.viewportToGraph(event)),
   );
 }
 
@@ -222,7 +223,7 @@ function listen(sigma: Drawn, events: DrawingEvents, nodeAt: NodeAt): void {
   const click =
     <Payload extends SigmaEventPayload>(target: (payload: Payload) => Target) =>
     (payload: Payload) =>
-      events.onClick(target(payload), payload.event.original);
+      events.onClick(target(payload), payload.event, payload.event.original);
   const double =
     <Payload extends SigmaEventPayload>(target: (payload: Payload) => Target) =>
     (payload: Payload) =>

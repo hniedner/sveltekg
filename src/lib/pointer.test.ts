@@ -19,9 +19,9 @@ function pointer(handled = true) {
     },
     background: () => heard.push("background"),
   });
-  const click = (target: Target, at = here) => {
-    it.press(at);
-    it.click(target, event);
+  const click = (target: Target, pressed = here, released = pressed) => {
+    it.press(pressed);
+    it.click(target, released, event);
   };
   const double = (target: Target, pressed = here, released = pressed) => {
     it.press(pressed);
@@ -39,7 +39,7 @@ test.each([
 ])("a click with %j is a %s", (keys, expected) => {
   const { it, heard } = pointer();
   it.press(here);
-  it.click(heart, new MouseEvent("click", keys));
+  it.click(heart, here, new MouseEvent("click", keys));
   expect(heard).toEqual([expected]);
 });
 
@@ -97,4 +97,38 @@ test.each<[Target, string[]]>([
   click(target);
   double(target, here, { x: 40, y: 10 });
   expect(heard).toEqual(expected);
+});
+
+test("a node is the same one in new data, as when the application answers the first click with a change", () => {
+  const { heard, click, double } = pointer();
+  click(heart);
+  double({ ...heart });
+  expect(heard).toEqual([
+    "click heart",
+    "click heart",
+    "double click heart",
+    "no zoom",
+  ]);
+});
+
+test.each<[Target, string]>([
+  [heart, "click heart"],
+  ["background", "background"],
+])(
+  "a click, a drag and a quick click after it are two clicks and no double click",
+  (target, clicked) => {
+    const { it: pointed, heard, click, double } = pointer();
+    click(target);
+    // The library tells of no click at the end of a drag, but counts it
+    pointed.press(here);
+    double(target);
+    expect(heard).toEqual([clicked, clicked, "no zoom"]);
+  },
+);
+
+test("a drag of so few movements that the library takes it for a click is none", () => {
+  const { heard, click } = pointer();
+  click("background", here, { x: 110, y: 10 });
+  click(heart, here, { x: 10, y: 110 });
+  expect(heard).toEqual([]);
 });
