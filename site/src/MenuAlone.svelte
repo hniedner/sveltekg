@@ -39,9 +39,14 @@
     ...Array.from({ length: more }, (_, index) => item(`Go to ${index}`)),
   ];
 
-  let items = $state.raw(asked.has("later") ? [item("Loading")] : known);
+  // Changed in place, as applications do
+  const items = $state(asked.has("later") ? [item("Loading")] : known);
   const arrive = (count: number) =>
-    (items = Array.from({ length: count }, (_, i) => item(`Go to ${i}`)));
+    items.splice(
+      0,
+      items.length,
+      ...Array.from({ length: count }, (_, i) => item(`Go to ${i}`)),
+    );
   onMount(() => void Object.assign(window, { arrive }));
 
   function open(): void {

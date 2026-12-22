@@ -73,9 +73,9 @@
     };
   });
 
-  // The items may change while it is open, and the one that had the focus be gone
+  // The items may change while it is open, also in place, and the one that had the focus be gone
   $effect(() => {
-    void items;
+    void items.map((item) => item.label);
     if (!menu || !at) return;
     place(menu, at);
     if (isLost()) enter();
