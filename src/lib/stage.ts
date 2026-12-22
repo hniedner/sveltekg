@@ -1,3 +1,4 @@
+import { DEV } from "esm-env";
 import { untrack } from "svelte";
 import type { Drawing, Positions } from "./drawing.ts";
 import type { Pointer } from "./pointer.ts";
@@ -11,7 +12,7 @@ export interface Stage {
 
 interface Hears {
   ready(stage: Stage): void;
-  failed(error: unknown): void;
+  failed(): void;
   /** Without a node it is beside them */
   press(node: GraphNode | undefined): void;
   /** The browser has taken the drawing away, or given it back */
@@ -46,7 +47,9 @@ export function start(
       hears.ready({ drawing: own, positions });
     })
     .catch((error: unknown) => {
-      if (!ended) hears.failed(error);
+      if (ended) return;
+      hears.failed();
+      if (DEV) console.error("SvelteKG: the graph could not be drawn.", error);
     });
   return () => {
     ended = true;

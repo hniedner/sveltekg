@@ -2,7 +2,6 @@
   lang="ts"
   generics="Node extends GraphNode = GraphNode, Edge extends GraphEdge = GraphEdge"
 >
-  import { DEV } from "esm-env";
   import { untrack } from "svelte";
   import { usableData } from "./data.js";
   import GraphControls from "./GraphControls.svelte";
@@ -188,11 +187,6 @@
   );
   let resolved = $state<ResolvedLayout | "own">();
 
-  function fail(error: unknown): void {
-    without = "failed";
-    if (DEV) console.error("SvelteKG: the graph could not be drawn.", error);
-  }
-
   // Untracked: an application may call the methods from an effect of its own
   function ask(more: Partial<Wish>): void {
     wish = { ...wish, ...more };
@@ -250,7 +244,7 @@
       lost: (now) => (lost = now),
       answered: () => (asked += 1),
       ready: (now) => (stage = now),
-      failed: fail,
+      failed: () => (without = "failed"),
     });
     return () => {
       end();
