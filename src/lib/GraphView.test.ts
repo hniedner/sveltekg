@@ -1,5 +1,11 @@
 // What GraphView shows without a drawing: jsdom has no WebGL2. The drawing itself is site/browser/graph.spec.ts.
-import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/svelte";
 import { afterEach, expect, test, vi } from "vitest";
 import {
   GraphView,
@@ -31,23 +37,52 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const textList = () => document.querySelector("details ul, details ol");
+// The application's words for the edges in the text: what a link says of its relation is told from other text by them
+const WORDS = {
+  leaving: (relation: string | undefined) => `to (${relation ?? "none"})`,
+  arriving: (relation: string | undefined) => `from (${relation ?? "none"})`,
+};
 
-// Each item of a list as its own text, and under it the items of its nested list
-type Item = string | [string, Item[]];
-function outline(list: Element): Item[] {
-  return [...list.children].map((item) => {
-    const own = item.cloneNode(true) as Element;
-    own.querySelectorAll("ul, ol").forEach((nested) => nested.remove());
-    const text = own.textContent.replace(/\s+/g, " ").trim();
-    const nested = item.querySelector("ul, ol");
-    return nested ? [text, outline(nested)] : text;
-  });
+const text = () => document.querySelector("details");
+const textList = () => document.querySelector("details ul, details ol");
+const entries = () => [...(textList()?.children ?? [])] as HTMLElement[];
+
+// The first words in an entry, which are its node's
+function nameOf(entry: Element): string {
+  const words = document.createTreeWalker(entry, NodeFilter.SHOW_TEXT);
+  while (words.nextNode()) {
+    const word = words.currentNode.nodeValue!.trim();
+    if (word) return word;
+  }
+  return "";
 }
 
-async function openText(summary: string): Promise<void> {
-  await fireEvent.click(screen.getByText(summary));
+// The accessible names of the buttons in an entry
+function buttonsOf(entry: HTMLElement): string[] {
+  const names: string[] = [];
+  within(entry).queryAllByRole("button", {
+    name: (name) => names.push(name) > 0,
+  });
+  return names;
+}
+
+// Each entry's name and those of its buttons
+const outline = () =>
+  entries().map((entry) => [nameOf(entry), ...buttonsOf(entry)]);
+
+const entryOf = (name: string) =>
+  entries().find((entry) => nameOf(entry) === name);
+
+// Without a drawing the text is open at first: a test of its own says so
+async function openText(summary: string | RegExp): Promise<void> {
+  if (!text()?.open) await fireEvent.click(screen.getByText(summary));
   await waitFor(() => expect(textList()).not.toBeNull());
+}
+
+async function closeText(): Promise<void> {
+  await openText(/^Graph as text/);
+  await fireEvent.click(screen.getByText(/^Graph as text/));
+  await waitFor(() => expect(textList()).toBeNull());
 }
 
 test("the graph is a group with the name the application gives it", () => {
@@ -60,7 +95,7 @@ test.each([
   [2, 1, "Graph as text: 2 nodes, 1 edge"],
   [1, 0, "Graph as text: 1 node, 0 edges"],
 ])(
-  "the text alternative of %i nodes and %i edges is a closed details named by the counts",
+  "the text alternative of %i nodes and %i edges is a details named by the counts",
   (nodeCount, edgeCount, summary) => {
     render(GraphView, {
       nodes: nodes.slice(0, nodeCount),
@@ -69,29 +104,39 @@ test.each([
     });
     const element = screen.getByText(summary);
     expect(element.tagName).toBe("SUMMARY");
-    expect(element.closest("details")?.open).toBe(false);
-    expect(textList()).toBeNull();
+    expect(element.closest("details")).not.toBeNull();
   },
 );
 
-test("opened, the text lists each node and under a source its edges; closed, the list is gone", async () => {
+test("the text lists each node, and under it the edges that leave it and those that arrive, in the application's words", async () => {
   render(GraphView, {
     nodes,
     edges: [
       { source: "a", target: "b", type: "is_a" },
       { source: "a", target: "c", type: "part_of", label: "lies in" },
       { source: "b", target: "c" },
+      { source: "a", target: "b", type: "is_a" },
+      { source: "c", target: "c", type: "is_a" },
     ],
     label: "Anatomy",
+    messages: WORDS,
   });
-  await openText("Graph as text: 3 nodes, 3 edges");
-  expect(outline(textList()!)).toEqual([
-    ["Heart", ["is_a: Organ", "lies in: Chest"]],
-    ["Organ", ["Chest"]],
-    "Chest",
+  await openText("Graph as text: 3 nodes, 5 edges");
+  expect(outline()).toEqual([
+    ["Heart", "to (is_a) Organ", "to (is_a) Organ", "to (lies in) Chest"],
+    ["Organ", "to (none) Chest", "from (is_a) Heart", "from (is_a) Heart"],
+    [
+      "Chest",
+      "to (is_a) Chest",
+      "from (lies in) Heart",
+      "from (none) Organ",
+      "from (is_a) Chest",
+    ],
   ]);
-  await fireEvent.click(screen.getByText("Graph as text: 3 nodes, 3 edges"));
-  await waitFor(() => expect(textList()).toBeNull());
+  // The heading of a group is there to read, too
+  const heart = within(entryOf("Heart")!);
+  expect(heart.getAllByText("to (is_a)").length).toBeGreaterThan(0);
+  expect(heart.getAllByText("to (lies in)").length).toBeGreaterThan(0);
 });
 
 test("names and text count and list what is drawn: the first of two nodes with one id, and no edge without both its nodes", async () => {
@@ -107,13 +152,22 @@ test("names and text count and list what is drawn: the first of two nodes with o
       { source: "missing", target: "b" },
     ],
     label: "Anatomy",
+    messages: WORDS,
   });
   await openText("Graph as text: 2 nodes, 1 edge");
-  expect(outline(textList()!)).toEqual([["First", ["Organ"]], "Organ"]);
+  expect(outline()).toEqual([
+    ["First", "to (none) Organ"],
+    ["Organ", "from (none) First"],
+  ]);
 });
 
 test("new nodes and edges replace those in the open text", async () => {
-  const { rerender } = render(GraphView, { nodes, edges, label: "Anatomy" });
+  const { rerender } = render(GraphView, {
+    nodes,
+    edges,
+    label: "Anatomy",
+    messages: WORDS,
+  });
   await openText("Graph as text: 3 nodes, 2 edges");
   await rerender({
     nodes: [
@@ -123,12 +177,112 @@ test("new nodes and edges replace those in the open text", async () => {
     edges: [{ source: "l", target: "c", type: "part_of" }],
   });
   await waitFor(() =>
-    expect(outline(textList()!)).toEqual([
-      ["Lung", ["part_of: Chest"]],
-      "Chest",
+    expect(outline()).toEqual([
+      ["Lung", "to (part_of) Chest"],
+      ["Chest", "from (part_of) Lung"],
     ]),
   );
   expect(screen.getByText("Graph as text: 2 nodes, 1 edge")).toBeTruthy();
+});
+
+test("without onnodeclick a node's own entry is plain text", async () => {
+  render(GraphView, { nodes, edges, label: "Anatomy", selected: ["a"] });
+  await openText(/^Graph as text/);
+  expect(outline().map(([name]) => name)).toEqual(["Heart", "Organ", "Chest"]);
+  for (const name of ["Heart", "Organ", "Chest"])
+    expect(screen.queryByRole("button", { name })).toBeNull();
+});
+
+test("with onnodeclick a node's entry is a button named by its label, which hands over the application's own object", async () => {
+  const onnodeclick = vi.fn();
+  render(GraphView, { nodes, edges, label: "Anatomy", onnodeclick });
+  await openText(/^Graph as text/);
+  for (const { label } of nodes)
+    expect(screen.queryByRole("button", { name: label })).not.toBeNull();
+  const organ = screen.getByRole("button", { name: "Organ" });
+  await fireEvent.click(organ);
+  for (const held of ["shiftKey", "ctrlKey", "metaKey"])
+    await fireEvent.click(organ, { [held]: true });
+  expect(onnodeclick.mock.calls).toEqual([
+    [nodes[1], { additive: false }],
+    [nodes[1], { additive: true }],
+    [nodes[1], { additive: true }],
+    [nodes[1], { additive: true }],
+  ]);
+  expect(onnodeclick.mock.calls[0][0]).toBe(nodes[1]);
+});
+
+test("a node's button says whether the node is selected, only where the application passes a selection", async () => {
+  const props = { nodes, edges, label: "Anatomy", onnodeclick: () => {} };
+  const { rerender } = render(GraphView, props);
+  await openText(/^Graph as text/);
+  const pressed = () =>
+    nodes.map(({ label }) =>
+      screen
+        .queryByRole("button", { name: label })
+        ?.getAttribute("aria-pressed"),
+    );
+  expect(pressed()).toEqual([null, null, null]);
+  await rerender({ ...props, selected: ["a", "c"] });
+  expect(pressed()).toEqual(["true", "false", "true"]);
+  await rerender({ ...props, selected: [] });
+  expect(pressed()).toEqual(["false", "false", "false"]);
+});
+
+test.each([
+  ["plain text", undefined, 0],
+  ["a button", () => {}, 1],
+])(
+  "a node whose label is empty, blank or missing still has a name, in its entry as %s and in the links to it",
+  async (_, onnodeclick, own) => {
+    render(GraphView, {
+      nodes: [
+        { id: "x0", label: "" },
+        { id: "x1", label: "  " },
+        // As an application without types may pass it
+        { id: "x2" } as GraphNode,
+      ],
+      edges: [
+        { source: "x0", target: "x1", type: "is_a" },
+        { source: "x1", target: "x2", type: "is_a" },
+      ],
+      label: "Anatomy",
+      messages: WORDS,
+      onnodeclick,
+    });
+    await openText(/^Graph as text/);
+    // By messages.node, or by the id
+    const name = (id: string) => `(Node without a label|${id})`;
+    const is = (words: string) =>
+      expect.stringMatching(new RegExp(`^${words}$`)) as string;
+    const button = (id: string) => (own ? [is(name(id))] : []);
+    expect(outline()).toEqual([
+      [is(name("x0")), ...button("x0"), is(`to \\(is_a\\) ${name("x1")}`)],
+      [
+        is(name("x1")),
+        ...button("x1"),
+        is(`to \\(is_a\\) ${name("x2")}`),
+        is(`from \\(is_a\\) ${name("x0")}`),
+      ],
+      [is(name("x2")), ...button("x2"), is(`from \\(is_a\\) ${name("x1")}`)],
+    ]);
+  },
+);
+
+test("there are default words for the edges that leave and those that arrive, also without a relation", () => {
+  expect(DEFAULT_MESSAGES).toMatchObject({
+    leaving: expect.any(Function) as unknown,
+    arriving: expect.any(Function) as unknown,
+  });
+  const { leaving, arriving } = DEFAULT_MESSAGES;
+  expect(leaving("part of")).toContain("part of");
+  expect(arriving("part of")).toContain("part of");
+  expect(arriving("part of")).not.toBe(leaving("part of"));
+  for (const words of [leaving(undefined), arriving(undefined)]) {
+    expect(words).toMatch(/\S/);
+    expect(words).not.toMatch(/undefined/);
+  }
+  expect(arriving(undefined)).not.toBe(leaving(undefined));
 });
 
 test("the application words the summary of the text alternative", () => {
@@ -157,14 +311,14 @@ test.each([
   ["the default", undefined, UNSUPPORTED],
   ["the application's", { unsupported: "No drawing here" }, "No drawing here"],
 ])(
-  "without WebGL2, %s notice stands in place of the drawing and the text stays usable",
-  async (_, messages, text) => {
+  "without WebGL2, %s notice stands in place of the drawing, over the open text",
+  async (_, messages, says) => {
     render(GraphView, { nodes, edges, label: "Anatomy", messages });
-    expect(await screen.findByText(text)).toBeTruthy();
+    expect(await screen.findByText(says)).toBeTruthy();
     expect(screen.queryByRole("img")).toBeNull();
     expect(document.querySelector("canvas")).toBeNull();
-    await openText("Graph as text: 3 nodes, 2 edges");
-    expect(outline(textList()!)).toHaveLength(3);
+    await waitFor(() => expect(text()?.open).toBe(true));
+    expect(entries()).toHaveLength(3);
   },
 );
 
@@ -172,8 +326,8 @@ test.each([
   ["the default", undefined, "The graph could not be drawn."],
   ["the application's", { failed: "Try again later" }, "Try again later"],
 ])(
-  "when the drawing cannot start, %s notice stands in its place and the text stays usable",
-  async (_, messages, text) => {
+  "when the drawing cannot start, %s notice stands in its place, over the open text",
+  async (_, messages, says) => {
     // A browser that says it has WebGL2, whose context then does nothing the drawing library needs
     vi.stubGlobal("WebGL2RenderingContext", class {});
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
@@ -181,11 +335,11 @@ test.each([
     } as unknown as WebGL2RenderingContext);
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     render(GraphView, { nodes, edges, label: "Anatomy", messages });
-    expect(await screen.findByText(text)).toBeTruthy();
+    expect(await screen.findByText(says)).toBeTruthy();
     expect(screen.queryByRole("img")).toBeNull();
     expect(logged).toHaveBeenCalledOnce();
-    await openText("Graph as text: 3 nodes, 2 edges");
-    expect(outline(textList()!)).toHaveLength(3);
+    await waitFor(() => expect(text()?.open).toBe(true));
+    expect(entries()).toHaveLength(3);
   },
 );
 
@@ -355,9 +509,16 @@ test("relayout() and fit() do nothing while there is no drawing", () => {
 });
 
 test("an application's effect that calls the view's methods runs once", async () => {
-  render(EffectHost);
+  const { rerender } = render(EffectHost, { nodes: nodes.slice(0, 1) });
   await settled();
   expect(document.title).toBe("effect ran 1");
+  // Nor again when the data change, by which flyTo() finds the entry
+  await waitFor(() => expect(document.activeElement?.tagName).toBe("LI"));
+  (document.activeElement as HTMLElement).blur();
+  await rerender({ nodes });
+  await settled();
+  expect(document.title).toBe("effect ran 1");
+  expect(document.activeElement).toBe(document.body);
 });
 
 test.each([
@@ -365,33 +526,46 @@ test.each([
     "showNode leaves out a node and its edges",
     { showNode: (node: GraphNode) => node.id !== "b" },
     "Graph as text: 2 nodes, 1 edge",
-    [["Heart", ["part_of: Chest"]], "Chest"],
+    [
+      ["Heart", "to (part_of) Chest"],
+      ["Chest", "from (part_of) Heart"],
+    ],
   ],
   [
     "showEdge leaves out an edge and no node",
     { showEdge: (edge: GraphEdge) => edge.type !== "is_a" },
     "Graph as text: 3 nodes, 1 edge",
-    [["Heart", ["part_of: Chest"]], "Organ", "Chest"],
+    [
+      ["Heart", "to (part_of) Chest"],
+      ["Organ"],
+      ["Chest", "from (part_of) Heart"],
+    ],
   ],
 ])("%s, in the text and the counts", async (_, shows, summary, list) => {
-  render(GraphView, { nodes, edges, label: "Anatomy", ...shows });
+  render(GraphView, {
+    nodes,
+    edges,
+    label: "Anatomy",
+    messages: WORDS,
+    ...shows,
+  });
   await openText(summary);
-  expect(outline(textList()!)).toEqual(list);
+  expect(outline()).toEqual(list);
 });
 
 test("the text follows the state a predicate reads", async () => {
-  render(HidingHost);
+  render(HidingHost, { messages: WORDS });
   await openText("Graph as text: 3 nodes, 2 edges");
   await fireEvent.click(screen.getByText("Hide the organ"));
   await waitFor(() =>
-    expect(outline(textList()!)).toEqual([
-      ["Heart", ["part_of: Chest"]],
-      "Chest",
+    expect(outline()).toEqual([
+      ["Heart", "to (part_of) Chest"],
+      ["Chest", "from (part_of) Heart"],
     ]),
   );
   expect(screen.getByText("Graph as text: 2 nodes, 1 edge")).toBeTruthy();
   await fireEvent.click(screen.getByText("Show all"));
-  await waitFor(() => expect(outline(textList()!)).toHaveLength(3));
+  await waitFor(() => expect(entries()).toHaveLength(3));
   expect(screen.getByText("Graph as text: 3 nodes, 2 edges")).toBeTruthy();
 });
 
@@ -420,14 +594,118 @@ test("an unreadable colour of a state is heard once, as one of the graph's style
   );
 });
 
-test("flyTo() does nothing while there is no drawing", async () => {
-  const { component } = render(GraphView, { nodes, edges, label: "Anatomy" });
-  await settled();
-  const graph = component as unknown as { flyTo(id: string): void };
-  expect(() => {
-    graph.flyTo("a");
-    graph.flyTo("nobody");
-  }).not.toThrow();
+interface Flying {
+  readonly flyTo: (id: string) => void;
+}
+
+test.each([
+  ["the entry itself", undefined, "LI"],
+  ["the entry's button", () => {}, "BUTTON"],
+])(
+  "without a drawing flyTo() moves the focus to %s, opening the text if it is closed, as often as it is called",
+  async (_, onnodeclick, element) => {
+    const { component } = render(GraphView, {
+      nodes,
+      edges,
+      label: "Anatomy",
+      onnodeclick,
+    });
+    const { flyTo } = component as unknown as Flying;
+    const arrived = () =>
+      waitFor(() => {
+        const { activeElement } = document;
+        expect(activeElement?.tagName).toBe(element);
+        expect(nameOf(activeElement!)).toBe("Chest");
+      });
+    await closeText();
+    flyTo("c");
+    await arrived();
+    expect(text()?.open).toBe(true);
+    (document.activeElement as HTMLElement).blur();
+    flyTo("c");
+    await arrived();
+  },
+);
+
+test.each([
+  ["unknown", "nobody"],
+  ["hidden", "b"],
+])(
+  "without a drawing flyTo() with an id that is %s neither opens the text nor moves the focus",
+  async (_, id) => {
+    const { component } = render(GraphView, {
+      nodes,
+      edges,
+      label: "Anatomy",
+      showNode: (node: GraphNode) => node.id !== "b",
+    });
+    const { flyTo } = component as unknown as Flying;
+    await closeText();
+    const summary = screen.getByText(/^Graph as text/);
+    summary.tabIndex = 0;
+    summary.focus();
+    flyTo(id);
+    // What it may have queued has run
+    await new Promise((done) => setTimeout(done));
+    expect(textList()).toBeNull();
+    expect(document.activeElement).toBe(summary);
+    flyTo("a");
+    await waitFor(() => expect(nameOf(document.activeElement!)).toBe("Heart"));
+    flyTo(id);
+    await new Promise((done) => setTimeout(done));
+    expect(nameOf(document.activeElement!)).toBe("Heart");
+  },
+);
+
+test.each([
+  ["whose place in the list changes", ["b", "c"], "Chest"],
+  ["that goes", ["a", "b"], undefined],
+])(
+  "without a drawing flyTo() to a node %s with the same update goes to that node or to none",
+  async (_, stay, arrived) => {
+    const { component, rerender } = render(GraphView, {
+      nodes,
+      edges: [],
+      label: "Anatomy",
+    });
+    await openText(/^Graph as text/);
+    (component as unknown as Flying).flyTo("c");
+    await rerender({ nodes: nodes.filter(({ id }) => stay.includes(id)) });
+    await new Promise((done) => setTimeout(done));
+    const { activeElement } = document;
+    expect(
+      activeElement === document.body ? undefined : nameOf(activeElement!),
+    ).toBe(arrived);
+  },
+);
+
+test("flyTo() called before it is known that there is no drawing goes to the entry then", async () => {
+  // Without data nothing has been tried yet
+  const { component, rerender } = render(GraphView, {
+    nodes: [],
+    edges: [],
+    label: "Anatomy",
+  });
+  (component as unknown as Flying).flyTo("c");
+  await rerender({ nodes });
+  await waitFor(() => expect(nameOf(document.activeElement!)).toBe("Chest"));
+});
+
+test("without a drawing the text of a very large graph opens only when it is asked for", async () => {
+  const many = Array.from({ length: 10_001 }, (_, i) => ({
+    id: `n${i}`,
+    label: `n${i}`,
+  }));
+  const { rerender } = render(GraphView, { nodes, edges, label: "Anatomy" });
+  await waitFor(() => expect(text()?.open).toBe(true));
+  await rerender({ nodes: many, edges: [] });
+  expect(text()?.open).toBe(false);
+  expect(textList()).toBeNull();
+  await rerender({ nodes, edges });
+  expect(text()?.open).toBe(true);
+  await closeText();
+  await rerender({ nodes: many.slice(0, 5), edges: [] });
+  expect(text()?.open).toBe(false);
 });
 
 // Shown only over a drawing, which jsdom has not: site/browser/settle.spec.ts
@@ -444,11 +722,11 @@ test.each([
   ["without WebGL2", { nodes, edges }, UNSUPPORTED],
   ["without data", { nodes: [], edges: [] }, "No graph to show"],
 ])(
-  "%s there are no buttons over a drawing, and zoomIn() and zoomOut() do nothing",
+  "%s there are no controls of a drawing, and zoomIn() and zoomOut() do nothing",
   async (_, graphData, shows) => {
     const { component } = render(GraphView, { ...graphData, label: "Anatomy" });
     expect(await screen.findByText(shows)).toBeTruthy();
-    expect(screen.queryAllByRole("button")).toEqual([]);
+    expect(screen.queryByRole("group", { name: "View" })).toBeNull();
     expect(screen.queryByRole("application")).toBeNull();
     const graph = component as unknown as Zoomed;
     expect(() => {
@@ -458,7 +736,7 @@ test.each([
   },
 );
 
-test("when the drawing cannot start there are no buttons over it", async () => {
+test("when the drawing cannot start there are no controls of it", async () => {
   vi.stubGlobal("WebGL2RenderingContext", class {});
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
     getExtension: () => null,
@@ -466,7 +744,7 @@ test("when the drawing cannot start there are no buttons over it", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   render(GraphView, { nodes, edges, label: "Anatomy" });
   expect(await screen.findByText("The graph could not be drawn.")).toBeTruthy();
-  expect(screen.queryAllByRole("button")).toEqual([]);
+  expect(screen.queryByRole("group", { name: "View" })).toBeNull();
   expect(screen.queryByRole("application")).toBeNull();
 });
 
@@ -499,15 +777,22 @@ test("where nothing is drawn, no layout is reported", async () => {
   expect(onlayout).not.toHaveBeenCalled();
 });
 
-test("a graph as text that is open is open again after the data were gone for a moment", async () => {
-  const props = { nodes, edges, label: "Anatomy" };
-  const { container, rerender } = render(GraphView, props);
-  const details = () => container.querySelector("details");
-  await fireEvent.click(screen.getByText(/^Graph as text/));
-  await waitFor(() => expect(details()?.open).toBe(true));
-  await rerender({ ...props, nodes: [], edges: [] });
-  expect(details()).toBeNull();
-  await rerender(props);
-  await waitFor(() => expect(details()?.open).toBe(true));
-  expect(screen.getAllByRole("listitem").length).toBeGreaterThan(0);
-});
+test.each([
+  ["open", true],
+  ["closed by the user", false],
+])(
+  "a graph as text that is %s is so again after the data have changed or were gone for a moment",
+  async (_, open) => {
+    const props = { nodes, edges, label: "Anatomy" };
+    const { rerender } = render(GraphView, props);
+    await (open ? openText(/^Graph as text/) : closeText());
+    await rerender({ ...props, nodes: nodes.slice(0, 2) });
+    expect(screen.getByText("Graph as text: 2 nodes, 1 edge")).toBeTruthy();
+    expect(text()?.open).toBe(open);
+    await rerender({ ...props, nodes: [], edges: [] });
+    expect(text()).toBeNull();
+    await rerender(props);
+    await waitFor(() => expect(text()?.open).toBe(open));
+    expect(entries()).toHaveLength(open ? 3 : 0);
+  },
+);

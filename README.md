@@ -39,8 +39,12 @@ layout. Nothing below the heading "Planned" exists yet.
   not lead back), Space is a click, Enter a double click; `+`, `-` and `0` zoom, and Shift with an arrow key moves the view.
   The focus is on a button over the current node, named by `messages.node`; `oncurrent` hears which node it is, and
   `messages.keys` describes the keys to assistive technology.
-- "Graph as text" under the drawing lists every node with the edges that leave it. It also serves where the browser has
-  no WebGL2 or takes the drawing away.
+- "Graph as text" under the drawing lists every node with the edges that leave it and those that arrive, grouped by relation
+  (`messages.leaving`, `messages.arriving`). The node at the other end is a button that goes to its entry. With
+  `onnodeclick` a node's name is a button too, which is a click on the node. A double click has no counterpart there, so
+  offer what it does in another way as well.
+- Where the browser has no WebGL2 there is no drawing. That includes Chrome on a machine without a graphics card. The text
+  is then open from the start, up to 10,000 nodes and edges together, and `flyTo(id)` goes to the node's entry, so the search and the legend work with it.
 - A server render works: the drawing library is loaded in the browser only.
 - The package layout, with the exports `@coding_doc/sveltekg` and `@coding_doc/sveltekg/styles.css`.
 - One stylesheet whose classes start with `skg` and whose tokens start with `--skg-`. The parts follow the page's
@@ -53,7 +57,7 @@ layout. Nothing below the heading "Planned" exists yet.
 
 The component has methods, reached through `bind:this`: `relayout()`, `fit()`, which shows the graph whole, `zoomIn()` and
 `zoomOut()`, and `flyTo(id)`, which moves the view to a node. While the drawing is loading or taken away they
-wait for it; where there is none they do nothing. With `prefers-reduced-motion` the view
+wait for it; where there is none, `flyTo(id)` goes to the node's entry in the text and the others do nothing. With `prefers-reduced-motion` the view
 jumps.
 
 The `force` layout settles before the user's eyes, in slices that leave the page responsive: about two seconds for

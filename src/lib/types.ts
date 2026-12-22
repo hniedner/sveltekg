@@ -47,6 +47,10 @@ export interface GraphMessages {
   readonly node: (label: string, type: string | undefined) => string;
   /** The summary of the graph as text */
   readonly asText: (nodeCount: number, edgeCount: number) => string;
+  /** In the text, before the nodes to which edges with this relation lead: their label or type, if they have one */
+  readonly leaving: (relation: string | undefined) => string;
+  /** As `leaving`, before the nodes from which such edges come */
+  readonly arriving: (relation: string | undefined) => string;
 }
 
 export type NodeShape =

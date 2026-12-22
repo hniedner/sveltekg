@@ -28,6 +28,8 @@ export const DEFAULT_MESSAGES: GraphMessages = {
     [label.trim() || "Node without a label", type].filter(Boolean).join(", "),
   asText: (nodeCount, edgeCount) =>
     `Graph as text: ${counts(nodeCount, edgeCount)}`,
+  leaving: (relation) => `${relation ?? "to"}:`,
+  arriving: (relation) => (relation ? `${relation}, from:` : "from:"),
 };
 
 export const DEFAULT_LAYOUT_MESSAGES = {

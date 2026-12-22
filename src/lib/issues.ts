@@ -49,3 +49,18 @@ export function unheard(
 export function warn(issue: DataIssue): void {
   if (DEV) console.warn(`SvelteKG: ${parts(issue)[1]}.`, issue);
 }
+
+/** Answers with the issues it has not been told of yet for the same data */
+export function listener(): (
+  data: object,
+  now: readonly DataIssue[],
+) => DataIssue[] {
+  let of: object | undefined;
+  let heard: readonly DataIssue[] = [];
+  return (data, now) => {
+    const fresh = unheard(of === data ? heard : [], now);
+    heard = of === data ? [...heard, ...fresh] : fresh;
+    of = data;
+    return fresh;
+  };
+}
