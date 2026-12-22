@@ -9,6 +9,7 @@ import Layouts from "./Layouts.svelte";
 import Legend from "./Legend.svelte";
 import LegendPale from "./LegendPale.svelte";
 import Restyle from "./Restyle.svelte";
+import Search from "./Search.svelte";
 import Settle from "./Settle.svelte";
 import Styles from "./Styles.svelte";
 
@@ -17,6 +18,8 @@ if (page === "restyle") mount(Restyle, { target: document.body });
 else if (page === "legend") mount(Legend, { target: document.body });
 else if (page === "legend-pale") mount(LegendPale, { target: document.body });
 else if (page === "chooser") mount(Chooser, { target: document.body });
+else if (page.startsWith("search"))
+  mount(Search, { target: document.body, props: { page } });
 else if (page.startsWith("controls"))
   mount(Controls, { target: document.body, props: { page } });
 else if (page.startsWith("act-"))

@@ -27,6 +27,8 @@ layout. Nothing below the heading "Planned" exists yet.
 - `GraphLegend` lists the types of nodes and edges with samples from the same `graphStyle`, with the application's labels.
   With `ontoggle` its entries are buttons; the application holds what is hidden and passes it on by `showNode` and
   `showEdge`.
+- `GraphSearch` finds nodes by label or id as the user types and hands the chosen one to `onchoose`, where an application
+  selects it and calls `flyTo(id)`. `findNodes(nodes, query, limit)` is the search alone.
 - Buttons over the drawing zoom and show the whole graph; `controls={false}` removes them.
 - "Graph as text" under the drawing lists every node with the edges that leave it. It also serves where the browser has
   no WebGL2 or takes the drawing away.
@@ -66,7 +68,7 @@ stands until the graph is at its end.
 
 ## Planned
 
-- Search, minimap, context menus and export.
+- Minimap, context menus and export.
 - Keyboard access to the nodes. Until that is built and tested, the package makes no accessibility claim for the
   drawing.
 

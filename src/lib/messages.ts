@@ -1,4 +1,9 @@
-import type { GraphMessages, LayoutMessages, LegendMessages } from "./types.ts";
+import type {
+  GraphMessages,
+  LayoutMessages,
+  LegendMessages,
+  SearchMessages,
+} from "./types.ts";
 
 function counts(nodeCount: number, edgeCount: number): string {
   const nodes = nodeCount === 1 ? "node" : "nodes";
@@ -39,4 +44,13 @@ export const DEFAULT_LEGEND_MESSAGES: LegendMessages = {
   label: "Legend",
   nodes: "Nodes",
   edges: "Edges",
+};
+
+export const DEFAULT_SEARCH_MESSAGES: SearchMessages = {
+  label: "Find a node",
+  count: (shown, total) =>
+    shown < total
+      ? `${shown} of ${total} nodes shown`
+      : `${total} ${total === 1 ? "node" : "nodes"} found`,
+  none: "No node found",
 };

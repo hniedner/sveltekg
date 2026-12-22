@@ -168,3 +168,11 @@ export interface LegendMessages {
   readonly nodes: string;
   readonly edges: string;
 }
+
+/** The words of the search */
+export interface SearchMessages {
+  readonly label: string;
+  /** Announced: how many matches are shown, of how many */
+  readonly count: (shown: number, total: number) => string;
+  readonly none: string;
+}
