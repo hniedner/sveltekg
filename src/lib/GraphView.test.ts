@@ -356,6 +356,28 @@ test("words that can be used are taken beside those that cannot, and a function'
   });
 });
 
+// As a translation may be: its texts read others of its own
+class Translation {
+  readonly unit = "Knoten";
+  asText(nodes: number): string {
+    return `${nodes} ${this.unit}`;
+  }
+}
+test.each([
+  [
+    "an object",
+    {
+      unit: "Knoten",
+      asText(nodes: number): string {
+        return `${nodes} ${this.unit}`;
+      },
+    },
+  ],
+  ["a class", new Translation()],
+])("words that are methods of %s find their own object", (_, messages) => {
+  expect(inWords(messages).summary).toBe("2 Knoten");
+});
+
 test.each([
   ["the default", undefined, "No graph to show"],
   ["the application's", { empty: "Nothing found" }, "Nothing found"],
