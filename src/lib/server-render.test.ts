@@ -20,8 +20,8 @@ test("a server render names the group and draws nothing", async () => {
   expect(body).toContain('role="group"');
   expect(body).toContain('aria-label="Anatomy"');
   expect(body).not.toContain("<canvas");
-  // The server cannot know whether the browser has WebGL2
-  expect(body).not.toContain("WebGL2");
+  // The server cannot know whether the browser has WebGL2, nor whether only in software
+  expect(body).not.toContain("skg-notice");
 });
 
 test("a server render of the chooser has its label, its names and the current layout", async () => {

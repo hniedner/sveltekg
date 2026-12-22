@@ -7,8 +7,7 @@ import { watch, withoutWebGL2 } from "./page.ts";
 // Low, so that an entry further down is out of view
 test.use({ viewport: { width: 640, height: 480 } });
 
-const UNSUPPORTED =
-  "This browser cannot draw the graph: WebGL2 is not available.";
+const UNSUPPORTED = /cannot draw the graph/;
 
 function parts(page: Page, label = "Text") {
   const graph = page.getByRole("group", { name: label, exact: true });

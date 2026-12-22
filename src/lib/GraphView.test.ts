@@ -29,8 +29,7 @@ const edges = [
   { source: "a", target: "c", type: "part_of" },
 ];
 
-const UNSUPPORTED =
-  "This browser cannot draw the graph: WebGL2 is not available.";
+const UNSUPPORTED = /cannot draw the graph/;
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -319,6 +318,46 @@ test.each([
     expect(document.querySelector("canvas")).toBeNull();
     await waitFor(() => expect(text()?.open).toBe(true));
     expect(entries()).toHaveLength(3);
+  },
+);
+
+test("without WebGL2 the default notice says in one sentence that the graph cannot be drawn and is shown as text", async () => {
+  render(GraphView, { nodes, edges, label: "Anatomy" });
+  const { textContent } = await screen.findByText(UNSUPPORTED);
+  expect(textContent).toMatch(
+    /^[^.]*cannot draw the graph[^.]*as text[^.]*\.$/,
+  );
+});
+
+// With a drawing: site/browser/software.spec.ts
+const useless = { getExtension: () => null };
+test.each([
+  ["WebGL2 is not given at all", nodes, null, UNSUPPORTED],
+  [
+    "the drawing cannot start",
+    nodes,
+    useless,
+    /^The graph could not be drawn\.$/,
+  ],
+  ["there is no node", [], useless, /^No graph to show$/],
+])(
+  "where %s, that is the one notice, also when the browser refuses WebGL2 without a graphics card",
+  async (_, given, context, says) => {
+    vi.stubGlobal("WebGL2RenderingContext", class {});
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(((
+      _type: string,
+      attributes?: WebGLContextAttributes,
+    ) =>
+      attributes?.failIfMajorPerformanceCaveat
+        ? null
+        : context) as unknown as HTMLCanvasElement["getContext"]);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    render(GraphView, { nodes: given, edges: [], label: "Anatomy" });
+    await screen.findByText(says);
+    const notices = [...document.querySelectorAll(".skg-notice")];
+    expect(notices.map(({ textContent }) => textContent)).toEqual([
+      expect.stringMatching(says),
+    ]);
   },
 );
 

@@ -2,6 +2,7 @@
 // page's time stands still once paused, so a glide goes only as far as a test lets it.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
+  STILL,
   atRest,
   spots as spotsOf,
   watch,
@@ -129,26 +130,27 @@ test("what an expansion moves glides there within about half a second, the new n
   expect(errors).toEqual([]);
 });
 
-test("with reduced motion everything is at its new place at once", async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  const { drawing, errors, before } = await open(page);
-  await press(page, "Expand", 9);
-  // Three frames
-  await page.clock.runFor(50);
-  await expect
-    .poll(async () => before.parent.x - (await drawn(drawing)).parent.x)
-    .toBeGreaterThan(20);
-  await expect(page.getByText(/arrang/i)).toHaveCount(0);
-  await expect
-    .poll(async () => Object.keys(await spots(drawing, ALL)))
-    .toEqual(ALL);
-  const early = await drawn(drawing, ALL);
-  await page.clock.runFor(2000);
-  await expect.poll(() => offNow(drawing, early)).toEqual([]);
-  expect(errors).toEqual([]);
-});
+for (const [why, prepare] of STILL)
+  test(`with ${why} everything is at its new place at once`, async ({
+    page,
+  }) => {
+    await prepare(page);
+    const { drawing, errors, before } = await open(page);
+    await press(page, "Expand", 9);
+    // Three frames
+    await page.clock.runFor(50);
+    await expect
+      .poll(async () => before.parent.x - (await drawn(drawing)).parent.x)
+      .toBeGreaterThan(20);
+    await expect(page.getByText(/arrang/i)).toHaveCount(0);
+    await expect
+      .poll(async () => Object.keys(await spots(drawing, ALL)))
+      .toEqual(ALL);
+    const early = await drawn(drawing, ALL);
+    await page.clock.runFor(2000);
+    await expect.poll(() => offNow(drawing, early)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
 
 test("a change during a glide goes on from where the nodes are", async ({
   page,

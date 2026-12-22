@@ -3,6 +3,7 @@
 // the page's frames back, so that nothing moves while they look and point.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
+  STILL,
   drag,
   frames,
   hold,
@@ -28,6 +29,8 @@ type Spots = Partial<Record<Id, Spot>>;
 
 const ALL: Id[] = ["n0", "n150", "n220", "n299"];
 const END = { timeout: 60_000 };
+// How many frames may be drawn behind the notice: those of the first drawing, and of the end
+const HIDDEN = 5;
 
 const spots = (drawing: Locator, ids: Id[] = ALL) =>
   spotsOf(drawing, COLOURS, ids);
@@ -55,6 +58,18 @@ async function settling(page: Page, query: string) {
   await busy(drawing);
   await expect.poll(() => inView(drawing), END).toEqual(ALL);
   return { drawing, errors };
+}
+
+// The notice stands in place of the graph. The page's frames are held from the start, so it does until they are released
+async function behindNotice(page: Page, query = "settle-tree") {
+  const { errors } = watch(page);
+  await page.addInitScript(slowClockAndFrames, true);
+  await page.goto(`/?case=${query}`);
+  const drawing = page.getByRole("img", { name: /^Settling: / });
+  const notice = page.getByText(/arrang/i);
+  await expect(notice).toBeVisible();
+  await busy(drawing);
+  return { drawing, errors, notice };
 }
 
 // The nodes that are not within 3 px of where they are expected
@@ -211,55 +226,180 @@ test("data that grow while it settles end as the layout of all of them loaded at
   expect(errors).toEqual([]);
 });
 
-test("with reduced motion data that grow a settled graph are at their places at once, without a notice", async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  const { drawing, errors } = await visit(page, "settle-grow");
-  await settled(drawing);
-  await expect.poll(() => inView(drawing)).toEqual(ALL);
-  const before = await spots(drawing);
-  await hold(page);
-  await page.getByRole("button", { name: "Add nodes" }).dispatchEvent("click");
-  await expect(drawing).toHaveAccessibleName(/^Settling: 341 nodes/);
-  // Enough to draw, too few to settle in
-  await frames(page, 3);
-  await expect(page.getByText(/arrang/i)).toHaveCount(0);
-  const ids: Id[] = [...ALL, "added"];
-  await expect.poll(() => inView(drawing, ids)).toEqual(ids);
-  const early = await spots(drawing, ids);
-  await release(page);
-  await settled(drawing);
-  await expect
-    .poll(async () => apart(await spots(drawing, ids), early))
-    .toEqual([]);
-  // The new nodes did move earlier ones, also where none of them is drawn over
-  const unhidden = Object.fromEntries(
-    Object.entries(before).filter(([id]) => id !== "n220"),
-  );
-  await expect
-    .poll(async () => apart(await spots(drawing), unhidden))
-    .not.toEqual([]);
-  expect(errors).toEqual([]);
-});
+for (const [why, prepare] of STILL)
+  test(`with ${why} data that grow a settled graph are at their places at once, without a notice`, async ({
+    page,
+  }) => {
+    await prepare(page);
+    const { drawing, errors } = await visit(page, "settle-grow");
+    await settled(drawing);
+    await expect.poll(() => inView(drawing)).toEqual(ALL);
+    const before = await spots(drawing);
+    await hold(page);
+    await page
+      .getByRole("button", { name: "Add nodes" })
+      .dispatchEvent("click");
+    await expect(drawing).toHaveAccessibleName(/^Settling: 341 nodes/);
+    // Enough to draw, too few to settle in
+    await frames(page, 3);
+    await expect(page.getByText(/arrang/i)).toHaveCount(0);
+    const ids: Id[] = [...ALL, "added"];
+    await expect.poll(() => inView(drawing, ids)).toEqual(ids);
+    const early = await spots(drawing, ids);
+    await release(page);
+    await settled(drawing);
+    await expect
+      .poll(async () => apart(await spots(drawing, ids), early))
+      .toEqual([]);
+    // The new nodes did move earlier ones, also where none of them is drawn over
+    const unhidden = Object.fromEntries(
+      Object.entries(before).filter(([id]) => id !== "n220"),
+    );
+    await expect
+      .poll(async () => apart(await spots(drawing), unhidden))
+      .not.toEqual([]);
+    expect(errors).toEqual([]);
+  });
 
-test("with reduced motion a notice stands until the graph is arranged, and only the end is drawn", async ({
-  page,
-  context,
-}) => {
-  const home = await undisturbed(await context.newPage());
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  const { drawing, errors } = await visit(page, "settle-tree");
-  const notice = page.getByText(/arrang/i);
-  await expect(notice).toBeVisible();
-  await hold(page);
-  await expect.poll(() => inView(drawing)).toEqual([]);
-  await expect(notice).toBeVisible();
-  await release(page);
-  await expect(notice).toHaveCount(0, END);
-  await expect.poll(async () => apart(await spots(drawing), home)).toEqual([]);
-  expect(errors).toEqual([]);
-});
+for (const [why, prepare] of STILL)
+  test(`with ${why} a notice stands until the graph is arranged, and only the end is shown`, async ({
+    page,
+    context,
+  }) => {
+    const home = await undisturbed(await context.newPage());
+    await prepare(page);
+    const { drawing, errors, notice } = await behindNotice(page);
+    await expect.poll(() => inView(drawing)).toEqual([]);
+    await expect(notice).toBeVisible();
+    await release(page);
+    await expect(notice).toHaveCount(0, END);
+    await expect
+      .poll(async () => apart(await spots(drawing), home))
+      .toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+// Run in the page before it opens. Counts the frames in which anything is drawn with WebGL while the notice stands
+function countHiddenFrames() {
+  const counted = { frames: 0 };
+  Object.assign(window, { hidden: counted });
+  const request = window.requestAnimationFrame.bind(window);
+  let inFrame = false;
+  const count = () => {
+    const notice = document.querySelector('[role="status"]')?.textContent;
+    if (inFrame || !notice?.trim()) return;
+    inFrame = true;
+    counted.frames += 1;
+    request(() => (inFrame = false));
+  };
+  const { prototype } = WebGL2RenderingContext;
+  for (const name of [
+    "drawArrays",
+    "drawArraysInstanced",
+    "drawElements",
+    "drawElementsInstanced",
+  ] as const) {
+    const draw = Reflect.get(prototype, name) as (...of: unknown[]) => void;
+    Object.assign(prototype, {
+      [name](this: WebGL2RenderingContext, ...of: unknown[]) {
+        count();
+        Reflect.apply(draw, this, of);
+      },
+    });
+  }
+}
+
+const hiddenFrames = (page: Page) =>
+  page.evaluate(
+    () => (window as unknown as { hidden: { frames: number } }).hidden.frames,
+  );
+
+for (const [why, prepare] of STILL)
+  test(`with ${why} the frames of a layout behind the notice are not drawn, only its start and its end`, async ({
+    page,
+  }) => {
+    await prepare(page);
+    await page.addInitScript(countHiddenFrames);
+    const { drawing, notice } = await behindNotice(page);
+    await release(page);
+    await expect(notice).toHaveCount(0, END);
+    await expect.poll(() => inView(drawing)).toEqual(ALL);
+    // A settle takes more than a hundred frames
+    await expect.poll(() => hiddenFrames(page)).toBeLessThanOrEqual(HIDDEN);
+  });
+
+for (const [why, prepare] of STILL) {
+  test(`with ${why} flyTo() behind the notice ends with the node in the middle`, async ({
+    page,
+  }) => {
+    await prepare(page);
+    const { drawing, notice } = await behindNotice(page);
+    await page
+      .getByRole("button", { name: "Fly to n220" })
+      .dispatchEvent("click");
+    await release(page);
+    await expect(notice).toHaveCount(0, END);
+    const { width, height } = (await drawing.boundingBox())!;
+    const middle = { n220: { x: width / 2, y: height / 2 } };
+    await expect
+      .poll(async () => apart(await spots(drawing, ["n220"]), middle))
+      .toEqual([]);
+  });
+
+  test(`with ${why} fit() behind the notice, after a zoom, ends with the whole graph`, async ({
+    page,
+    context,
+  }) => {
+    const home = await undisturbed(await context.newPage());
+    await prepare(page);
+    const { drawing, notice } = await behindNotice(page);
+    await page.getByRole("button", { name: "Closer" }).dispatchEvent("click");
+    await page
+      .getByRole("button", { name: "Show it whole" })
+      .dispatchEvent("click");
+    await release(page);
+    await expect(notice).toHaveCount(0, END);
+    await expect
+      .poll(async () => apart(await spots(drawing), home))
+      .toEqual([]);
+  });
+
+  // More than a thousand nodes settle behind the notice also when they grow, and then the view stays
+  test(`with ${why} a node that is held when the notice comes is where it was dropped when it goes`, async ({
+    page,
+  }) => {
+    await prepare(page);
+    const { drawing, errors, notice } = await behindNotice(page, "settle-many");
+    await release(page);
+    await expect(notice).toHaveCount(0, END);
+    await expect.poll(() => inView(drawing, ["n299"])).toEqual(["n299"]);
+    await hold(page);
+    const from = (await spots(drawing, ["n299"])).n299!;
+    const { x, y, width, height } = (await drawing.boundingBox())!;
+    const to = {
+      x: from.x + (from.x < width / 2 ? 120 : -120),
+      y: from.y + (from.y < height / 2 ? 80 : -80),
+    };
+    await page.mouse.move(x + from.x, y + from.y);
+    await page.mouse.down();
+    // The drawing library starts a drag where the first movement ends
+    await page.mouse.move(x + from.x + 1, y + from.y + 1);
+    await page
+      .getByRole("button", { name: "Add nodes" })
+      .dispatchEvent("click");
+    await expect(notice).toBeVisible();
+    // The notice has moved the drawing down, under the pointer
+    const now = (await drawing.boundingBox())!;
+    await page.mouse.move(now.x + to.x, now.y + to.y, { steps: 5 });
+    await page.mouse.up();
+    await release(page);
+    await expect(notice).toHaveCount(0, END);
+    await expect
+      .poll(async () => apart(await spots(drawing, ["n299"]), { n299: to }))
+      .toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}
 
 test("a style that changes with every frame does not hold the graph up", async ({
   page,
@@ -328,32 +468,31 @@ test("the button of the current node goes with it while the graph settles, and a
   expect(errors).toEqual([]);
 });
 
-test("with reduced motion the button of the current node does not go through the settling either, and is on its node at the end", async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  const { drawing } = await visit(page, "settle-keys");
-  const button = page.getByRole("application").getByRole("button");
-  await busy(drawing);
-  await hold(page);
-  await button.focus();
-  await button.evaluate((it: HTMLElement) => {
-    const places = new Set<string>();
-    Object.assign(window, { places });
-    new MutationObserver(() =>
-      places.add(`${it.style.left} ${it.style.top}`),
-    ).observe(it, { attributeFilter: ["style"] });
+for (const [why, prepare] of STILL)
+  test(`with ${why} the button of the current node does not go through the settling either, and is on its node at the end`, async ({
+    page,
+  }) => {
+    await prepare(page);
+    const { drawing } = await behindNotice(page, "settle-keys");
+    const button = page.getByRole("application").getByRole("button");
+    await button.focus();
+    await button.evaluate((it: HTMLElement) => {
+      const places = new Set<string>();
+      Object.assign(window, { places });
+      new MutationObserver(() =>
+        places.add(`${it.style.left} ${it.style.top}`),
+      ).observe(it, { attributeFilter: ["style"] });
+    });
+    await release(page);
+    await settled(drawing);
+    await settle(page);
+    // At most where it stood, and the end: the last frame draws the nodes, then the view
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { places: Set<string> }).places.size,
+      ),
+    ).toBeLessThanOrEqual(2);
+    await expect
+      .poll(() => buttonOff(page, drawing))
+      .toEqual({ x: false, y: false });
   });
-  await release(page);
-  await settled(drawing);
-  await settle(page);
-  // At most where it stood, and the end: the last frame draws the nodes, then the view
-  expect(
-    await page.evaluate(
-      () => (window as unknown as { places: Set<string> }).places.size,
-    ),
-  ).toBeLessThanOrEqual(2);
-  await expect
-    .poll(() => buttonOff(page, drawing))
-    .toEqual({ x: false, y: false });
-});
