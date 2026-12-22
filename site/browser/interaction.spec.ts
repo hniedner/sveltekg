@@ -29,13 +29,15 @@ type Spots = Partial<Record<Id, Spot>>;
 
 const ALL: Id[] = ["a", "b", "c", "d", "e"];
 
-// The default colours of the states, and the page's label colour
+// The default colours of the states
 const SELECTED: Rgb = [245, 158, 11];
 const HOVERED: Rgb = [17, 24, 39];
 const MUTED: Rgb = [229, 231, 235];
 const OLIVE: Rgb = [128, 128, 0];
 const EDGE: Rgb = [153, 153, 153];
-const LABEL: Rgb = [255, 102, 0];
+
+// The label colour, #ff6600, also where a font's thin strokes mix it with white; nothing else on the page is orange
+const orange = ([r, g, b]: Rgb) => r > 200 && g - b > 40;
 
 const spots = (drawing: Locator, ids: Id[] = ALL) =>
   spotsOf(drawing, COLOURS, ids);
@@ -149,7 +151,7 @@ test("the node under the pointer has a border and its label, and loses both when
     const shown = await picture(drawing);
     return {
       border: around(shown, home.a!, HOVERED, 8) > 10,
-      label: shown.find(like(LABEL)).count > 20,
+      label: shown.find(orange).count > 20,
     };
   };
   await expect.poll(marks).toEqual({ border: false, label: false });
