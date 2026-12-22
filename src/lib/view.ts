@@ -185,6 +185,7 @@ function sender(sigma: Seen, keys: Keys, { aim, jump, glide }: Mover) {
   const nowhere = () => undefined;
   let follow: (places: Places) => void = nowhere;
   let target: string | undefined;
+  let move = jump;
   // The graph has been changed since it was shown whole: its box stays as it is, or all would move on the screen
   let held = false;
   const near = (place: Place) => ({
@@ -208,7 +209,8 @@ function sender(sigma: Seen, keys: Keys, { aim, jump, glide }: Mover) {
     follow = nowhere;
     target = undefined;
   };
-  const goTo = (move: typeof jump) => (id: string) => {
+  const goTo = (by: typeof jump) => (id: string) => {
+    move = by;
     follow = held ? nowhere : at(id);
     target = id;
     move(nearNode(id));
@@ -225,7 +227,7 @@ function sender(sigma: Seen, keys: Keys, { aim, jump, glide }: Mover) {
     glideTo: goTo(glide),
     follow(places: Places, arrived = false) {
       follow(places);
-      if (arrived && held && isDrawn(target)) glide(nearNode(target));
+      if (arrived && held && isDrawn(target)) move(nearNode(target));
     },
     stay() {
       stop();

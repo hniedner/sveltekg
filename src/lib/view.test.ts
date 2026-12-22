@@ -490,3 +490,12 @@ test("a node that is hidden before it has arrived is not gone to", () => {
   it.follow(later, true);
   expect(since()).toEqual([]);
 });
+
+test("a view that was to jump to a node also jumps when that has arrived", () => {
+  const { it, since } = viewed();
+  it.stay();
+  it.jumpTo("a");
+  since();
+  it.follow(later, true);
+  expect(since()).toEqual(["stop", "jump to 1 at 0.5"]);
+});
