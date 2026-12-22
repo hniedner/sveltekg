@@ -73,14 +73,21 @@ function move(
 const isShown = (shown: Shown | undefined, now: Shown) =>
   shown?.data === now.data && shown.positions === now.positions;
 
+type Moving = Partial<Pick<Positions, "run" | "moving">>;
+
 function draw(
   drawing: Pick<Drawing, "show" | "restyle">,
   shown: Shown | undefined,
   now: Shown,
   styles: Styles,
+  { run, moving }: Moving,
 ): void {
   if (isShown(shown, now)) drawing.restyle(styles);
-  else drawing.show(now.data, styles, now.positions);
+  else
+    drawing.show(now.data, styles, now.positions, {
+      arrived: moving === undefined,
+      settling: run !== undefined,
+    });
 }
 
 // Where the nodes move the view goes with them later, as it does here where they are at their places at once
@@ -108,7 +115,7 @@ export function present(
     | "stay"
     | "place"
   >,
-  places: Pick<Positions, "forget" | "update" | "settle">,
+  places: Pick<Positions, "forget" | "update" | "settle"> & Moving,
   shown: Shown | undefined,
   { data, visible, layout, layoutOptions, styles }: View,
   wish: Wish,
@@ -117,7 +124,7 @@ export function present(
   const { positions, fit } = places.update(data, layout, layoutOptions);
   if (places.settle(wish.still)) drawing.stay();
   const now = { data: visible, positions };
-  draw(drawing, shown, now, styles);
+  draw(drawing, shown, now, styles, places);
   show(drawing, shown, now, { ...wish, whole: fit || wish.whole });
   move(drawing, visible, wish);
   return now;

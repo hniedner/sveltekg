@@ -1,5 +1,6 @@
 import { MultiDirectedGraph } from "graphology";
 import type { GraphData } from "./data.ts";
+import { reachOf } from "./edge-line.js";
 import type { Place, Places } from "./layout/place.ts";
 import type { StateStyles, Styles } from "./style.ts";
 import type { EdgeStyle, GraphEdge, GraphNode, NodeStyle } from "./types.ts";
@@ -8,7 +9,6 @@ import type { EdgeStyle, GraphEdge, GraphNode, NodeStyle } from "./types.ts";
 export interface DrawnNode extends NodeStyle {
   readonly node: GraphNode;
   readonly label: string;
-  readonly labelColor: string;
   readonly x: number;
   readonly y: number;
   readonly states: StateStyles["node"];
@@ -18,42 +18,38 @@ export interface DrawnNode extends NodeStyle {
 export interface DrawnEdge {
   readonly edge: GraphEdge;
   readonly label: string;
-  readonly labelColor: string;
   readonly color: string;
   readonly width: number;
   readonly path: "line" | "curved";
   readonly curvature?: number;
+  /** Of a loop, in radii of its node. The drawing library takes it for the diameter */
+  readonly loopRadius?: number;
   readonly states: StateStyles["edge"];
 }
 
 export type DrawnGraph = MultiDirectedGraph<DrawnNode, DrawnEdge>;
 
-// The drawing library writes every character it is given, also those far out of view
+// A label can be a whole text by mistake, and each is measured. Not half of a character of two code units
 const LONGEST = 200;
+const HALF = /[\uD800-\uDBFF]$/;
 const written = (label: string | null | undefined) =>
   label && label.length > LONGEST
-    ? `${label.slice(0, LONGEST - 1)}…`
+    ? `${label.slice(0, LONGEST - 1).replace(HALF, "")}…`
     : (label ?? "");
 
 // What the styles may change of a node and of an edge, and an application that changes a label in place
-const nodeLook = (
-  node: GraphNode,
-  style: NodeStyle,
-  { labelColor, states }: Styles,
-) => ({
+const nodeLook = (node: GraphNode, style: NodeStyle, { states }: Styles) => ({
   ...style,
   label: written(node.label),
-  labelColor,
   states: states.node,
 });
 const edgeLook = (
   edge: GraphEdge,
   { color, width, curved }: EdgeStyle,
-  { labelColor, states }: Styles,
+  { states }: Styles,
 ): DrawnEdge => ({
   edge,
   label: written(edge.label ?? edge.type),
-  labelColor,
   color,
   width,
   ...(curved ? { path: "curved", curvature: 0.25 } : { path: "line" }),
@@ -73,6 +69,22 @@ export class Keys {
     this.#byId.set(id, key);
     return key;
   }
+}
+
+/** The key of a node, if there is one to look for */
+export const keyOf = (keys: Keys, id: string | undefined) =>
+  id === undefined ? undefined : keys.of(id);
+
+// Gives the loops of each node their size, the first in the data the least
+function sizeLoops(graph: DrawnGraph): void {
+  const before = new Map<string, number>();
+  graph.forEachEdge((key, { width }, source, target, { size }) => {
+    if (source !== target) return;
+    const index = before.get(source) ?? 0;
+    before.set(source, index + 1);
+    const loopRadius = 2 * reachOf(size, width, index);
+    graph.setEdgeAttribute(key, "loopRadius", loopRadius);
+  });
 }
 
 /** The data as the graph the drawing reads. The key of an edge is its place in the data. */
@@ -98,6 +110,7 @@ export function toGraph(
       edgeLook(edge, styles.edges[index], styles),
     ),
   );
+  sizeLoops(graph);
   return graph;
 }
 
@@ -134,4 +147,5 @@ export function restyle(graph: DrawnGraph, styles: Styles): void {
     // The hint has sigma index the edges anew, as it does the nodes: else it throws where it has not yet drawn them
     { attributes: ["zIndex" as never] },
   );
+  sizeLoops(graph);
 }

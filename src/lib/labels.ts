@@ -1,0 +1,243 @@
+// The labels of the drawing, on a canvas of the package's own: the drawing library writes each character by itself, which
+// is wrong in many scripts, and lets labels lie over each other.
+import { middleOf, tipOf, type Line } from "./edge-line.js";
+import type { DrawnGraph, DrawnNode } from "./graph.ts";
+import { ladderOf, zoomsOf } from "./label-choice.js";
+import { Pen } from "./label-pen.js";
+import { WIDEST } from "./label-text.js";
+import type { Place } from "./layout/place.ts";
+import { radiusAt } from "./legible.js";
+import { ofNode, type EdgeState, type NodeState } from "./state-fields.js";
+import { FURTHEST } from "./view.js";
+
+// Between a node at its full size and its label, in pixels
+const GAP = 4;
+// The labels are chosen anew where the whole graph is drawn so many times larger or smaller, as in another window
+const OTHER = 1.25;
+// A step of the ladder may be the zoom itself, but for the last digits
+const NEARLY = 1 + 1e-6;
+
+/** What of the drawing library it needs */
+interface Seen {
+  getGraph(): DrawnGraph;
+  getDimensions(): { width: number; height: number };
+  getCamera(): { readonly ratio: number };
+  graphToViewport(place: Place): Place;
+  getNodeState(key: string): NodeState;
+  /** `parallelCount`: how many edges are between the same nodes */
+  getEdgeState(key: string): EdgeState & { readonly parallelCount?: number };
+  getEdgeDisplayData(key: string): Line | undefined;
+}
+
+interface Parts {
+  /** Has the font and the colours */
+  readonly element: HTMLElement;
+  readonly sigma: Seen;
+  /** The camera's ratio at the closest view */
+  readonly closest: () => number;
+  /** The share of their size that nodes are drawn at */
+  readonly share: () => number;
+  /** Has the graph drawn again, after which `draw` is to be called */
+  readonly redraw: () => void;
+}
+
+export interface Movement {
+  readonly arrived: boolean;
+  /** To places nobody knows yet, unlike in a glide */
+  readonly settling?: boolean;
+}
+
+const size = ofNode("size");
+
+// The states of a node whose label shows in any case, from the lowest to the highest, which is drawn last
+const NONE = -1;
+const rankOf = (
+  { isHovered, spotlit, selected }: NodeState,
+  isCurrent: boolean,
+): number => [selected, spotlit, isCurrent, isHovered].lastIndexOf(true);
+const isWhole = (
+  { isHovered, selected }: NodeState,
+  isCurrent: boolean,
+): boolean => isHovered || isCurrent || selected;
+
+// Pixels to one unit of the graph
+function zoomOf(sigma: Seen): number {
+  const [from, to] = [0, 1].map((x) => sigma.graphToViewport({ x, y: 0 }));
+  return Math.hypot(to.x - from.x, to.y - from.y);
+}
+
+// From which zoom the label of each node shows, by its key
+function chooser(sigma: Seen, pen: Pen, closest: () => number) {
+  let from = new Map<string, number>();
+  // The zoom at which the graph was whole then
+  let whole = 0;
+  let isStale = true;
+  let movement: Movement = { arrived: true };
+  const choose = () => {
+    const graph = sigma.getGraph();
+    const nodes = graph.mapNodes((key, { x, y, label, size }) => ({
+      x,
+      y,
+      label: pen.short(label),
+      size,
+      edges: graph.degree(key),
+    }));
+    const zooms = zoomsOf(
+      nodes,
+      ladderOf(whole / FURTHEST, whole / closest()),
+      { width: pen.width, height: pen.height },
+    );
+    from = new Map(
+      graph.mapNodes((key) => key).map((key, i) => [key, zooms[i]]),
+    );
+    isStale = false;
+  };
+  const isOther = (now: number) => now > whole * OTHER || now * OTHER < whole;
+  return {
+    stale() {
+      isStale = true;
+    },
+    moved(now: Movement) {
+      movement = now;
+      isStale = true;
+      if (now.settling) from = new Map();
+    },
+    /** Those chosen before go along while the nodes move */
+    refresh(zoom: number): void {
+      const now = zoom * sigma.getCamera().ratio;
+      if (!movement.arrived || !(isStale || isOther(now))) return;
+      whole = now;
+      choose();
+    },
+    shows: (key: string, zoom: number) =>
+      (from.get(key) ?? Infinity) <= zoom * NEARLY,
+  };
+}
+
+// Whether a label that begins there is in view, at least in part
+const isSeen = (
+  { x, y }: Place,
+  { width, height }: { width: number; height: number },
+  line: number,
+): boolean => x > -WIDEST && x < width && y > -line && y < height + line;
+
+// The labels of nodes: first those that have room, then those of nodes that are singled out
+function nodeWriter(sigma: Seen, pen: Pen) {
+  const at = (node: DrawnNode, state: NodeState) => {
+    const { x, y } = sigma.graphToViewport(node);
+    return { x: x + size(node, state) + GAP, y };
+  };
+  return (shows: (key: string) => boolean, current: string | undefined) => {
+    const view = sigma.getDimensions();
+    const singled: { rank: number; write: () => void }[] = [];
+    const single = (node: DrawnNode, state: NodeState, isCurrent: boolean) => {
+      const text = isWhole(state, isCurrent)
+        ? node.label
+        : pen.short(node.label);
+      singled.push({
+        rank: rankOf(state, isCurrent),
+        write: () => pen.write(text, at(node, state), true),
+      });
+    };
+    const plain = (node: DrawnNode, state: NodeState) => {
+      const place = at(node, state);
+      if (isSeen(place, view, pen.height))
+        pen.write(pen.short(node.label), place, false);
+    };
+    sigma.getGraph().forEachNode((key, node) => {
+      if (node.label === "") return;
+      const state = sigma.getNodeState(key);
+      if (rankOf(state, key === current) !== NONE)
+        single(node, state, key === current);
+      else if (!state.muted && shows(key)) plain(node, state);
+    });
+    singled.sort((a, b) => a.rank - b.rank).forEach(({ write }) => write());
+  };
+}
+
+// Where the middle of an edge is on the screen
+function middleIn(sigma: Seen, key: string, share: number): Place {
+  const graph = sigma.getGraph();
+  const [from, to] = graph
+    .extremities(key)
+    .map((node) => sigma.graphToViewport(graph.getNodeAttributes(node)));
+  if (graph.isSelfLoop(key)) {
+    const { size } = graph.getNodeAttributes(graph.source(key));
+    const { loopRadius = 0 } = graph.getEdgeAttributes(key);
+    return tipOf(from, (loopRadius / 2) * radiusAt(size, share, false));
+  }
+  const { parallelCount = 1 } = sigma.getEdgeState(key);
+  const line = sigma.getEdgeDisplayData(key) ?? {};
+  return middleOf(from, to, line, parallelCount > 1);
+}
+
+// The label of the hovered edge, over its middle: all of them would cover the graph
+function writeEdge(sigma: Seen, pen: Pen, share: number): void {
+  const graph = sigma.getGraph();
+  const key = graph.findEdge((edge) => sigma.getEdgeState(edge).isHovered);
+  const label = key && graph.getEdgeAttribute(key, "label");
+  if (!label) return;
+  const { x, y } = middleIn(sigma, key, share);
+  pen.write(label, { x: x - pen.width(label) / 2, y }, true);
+}
+
+// Is as large as a text in the element's font
+function sampleIn(element: HTMLElement): HTMLElement {
+  const sample = document.createElement("span");
+  sample.className = "skg-font";
+  sample.setAttribute("aria-hidden", "true");
+  sample.textContent = "Mgi";
+  element.append(sample);
+  return sample;
+}
+
+/** Writes the labels of what the drawing library has drawn on a canvas over it */
+export function labels(
+  canvas: HTMLCanvasElement,
+  { element, sigma, closest, share, redraw }: Parts,
+) {
+  canvas.classList.add("skg-labels");
+  // The graph as text has them, and the drawing a name
+  canvas.setAttribute("aria-hidden", "true");
+  const pen = new Pen(canvas, element);
+  const choice = chooser(sigma, pen, closest);
+  const writeNodes = nodeWriter(sigma, pen);
+  const sample = sampleIn(element);
+  let current: string | undefined;
+  const loaded = () => {
+    pen.forget();
+    choice.stale();
+    redraw();
+  };
+  document.fonts.addEventListener("loadingdone", loaded);
+  return {
+    /** Its size changes with the element's font: `redraw` then */
+    sample,
+    /** To be called after each time the graph is drawn */
+    draw(): void {
+      if (pen.begin(sigma.getDimensions())) choice.stale();
+      const zoom = zoomOf(sigma);
+      choice.refresh(zoom);
+      writeNodes((key) => choice.shows(key, zoom), current);
+      writeEdge(sigma, pen, share());
+    },
+    clear: () => pen.clear(),
+    /** The graph, its labels or where a node stands are others */
+    changed: () => choice.stale(),
+    /** The nodes begin to move, or have arrived */
+    moved: (movement: Movement) => choice.moved(movement),
+    /** They have moved; at the end the labels are chosen anew */
+    arrive(arrived: boolean): void {
+      if (arrived) choice.moved({ arrived });
+    },
+    /** The node the keyboard is on, by its key */
+    current(key?: string): void {
+      current = key;
+      redraw();
+    },
+    destroy(): void {
+      document.fonts.removeEventListener("loadingdone", loaded);
+      sample.remove();
+    },
+  };
+}

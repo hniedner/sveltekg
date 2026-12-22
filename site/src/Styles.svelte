@@ -86,7 +86,6 @@
     },
     "label-colour": {
       nodes: [{ id: "heart", label: "MMMMMMMM" }],
-      graphStyle: { labelColor: red },
     },
   };
   const shape = $derived(page.replace("style-shape-", ""));
@@ -102,13 +101,15 @@
 
 <main>
   <h1>SvelteKG test site: styles</h1>
-  <GraphView
-    nodes={shown.nodes}
-    edges={shown.edges ?? []}
-    label="Styles"
-    controls={false}
-    graphStyle={shown.graphStyle}
-    nodeStyle={shown.nodeStyle}
-    edgeStyle={shown.edgeStyle}
-  />
+  <div class="red-labels">
+    <GraphView
+      nodes={shown.nodes}
+      edges={shown.edges ?? []}
+      label="Styles"
+      controls={false}
+      graphStyle={shown.graphStyle}
+      nodeStyle={shown.nodeStyle}
+      edgeStyle={shown.edgeStyle}
+    />
+  </div>
 </main>

@@ -20,3 +20,13 @@ button:not([class]) {
 .keys {
   width: 600px;
 }
+/* Labels in a colour that nothing else on a page has, by which the browser specs find them */
+.orange-labels {
+  --skg-label: #ff6600;
+}
+.red-labels {
+  --skg-label: #d00000;
+}
+.large {
+  font-size: 32px;
+}

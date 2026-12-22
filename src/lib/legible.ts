@@ -1,5 +1,5 @@
 // How large nodes are drawn, and how close the view comes, by how far apart they are on the screen.
-import type { DrawnNode } from "./graph.ts";
+import type { DrawnGraph, DrawnNode } from "./graph.ts";
 import { ofNode, type NodeState } from "./state-fields.js";
 
 // Between two nodes that are drawn at their size: so many of their diameters, and in pixels at the closest view
@@ -42,6 +42,21 @@ export const radiusOf = (
   state: NodeState,
   share: number,
 ): number => radiusAt(size(node, state), share, isSingle(state));
+
+/** The same of a node that is drawn, by its key */
+export const radiusIn = (
+  sigma: {
+    getGraph(): DrawnGraph;
+    getNodeState(key: string): NodeState;
+  },
+  key: string,
+  share: number,
+): number =>
+  radiusOf(
+    sigma.getGraph().getNodeAttributes(key),
+    sigma.getNodeState(key),
+    share,
+  );
 
 /**
  * The sizes that the drawing library is told: it multiplies them by the share, and has the least radius as a setting. It

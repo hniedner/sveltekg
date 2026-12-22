@@ -436,9 +436,11 @@ test("every duplicate is heard, the first node of an id kept", async () => {
   ]);
 });
 
-test("an unreadable colour of a callback or of the labels is heard with where it stands", async () => {
+test("an unreadable colour of a callback or of the graph's style is heard with where it stands", async () => {
   const ondataissue = vi.fn();
-  const graphStyle: GraphStyle = { labelColor: "black" };
+  const graphStyle: GraphStyle = {
+    edgeTypes: { part_of: { color: "black" } },
+  };
   render(GraphView, {
     nodes,
     edges,
@@ -454,7 +456,11 @@ test("an unreadable colour of a callback or of the labels is heard with where it
   expect(heard(ondataissue)).toHaveLength(3);
   expect(heard(ondataissue)).toEqual(
     expect.arrayContaining([
-      { kind: "unusable-style", field: "labelColor", value: "black" },
+      {
+        kind: "unusable-style",
+        field: "color",
+        value: "black",
+      },
       {
         kind: "unusable-style",
         field: "borderColor",
@@ -483,7 +489,6 @@ test.each([
     const graphStyle: GraphStyle = {
       node: { color: "#123456" },
       edge: { color: "rgb(1, 2, 3)" },
-      labelColor: "#000",
     };
     render(GraphView, {
       nodes,

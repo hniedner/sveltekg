@@ -30,8 +30,21 @@
   position: relative;
   height: var(--skg-height, 24rem);
   overflow: hidden;
+  /* Of the labels, whose font is the element's too */
+  color: var(--skg-label, #1f2937);
   background-color: var(--skg-drawing, #ffffff);
   forced-color-adjust: none;
+}
+
+.skg-labels {
+  pointer-events: none;
+}
+
+/* Not seen: its size tells of another font */
+.skg-font {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 /* Clipped and no scroll container: the focus on a node at the edge must not scroll the drawing */

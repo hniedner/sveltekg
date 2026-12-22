@@ -24,11 +24,13 @@
     e: "#00a0a0",
     added: "#806040",
   };
-  // Small nodes are below the size at which the drawing library writes a label, so a label is there only by a state
+  // Two small nodes with labels that are cut, but for the one of a node under the pointer
   const small = page === "act-hover";
   const node = (id: string): GraphNode => ({
     id,
-    label: small ? `Node ${id}` : "",
+    label: small
+      ? `Node ${id}, whose label is far longer than two hundred pixels are`
+      : "",
   });
   const link = (source: string, target: string): GraphEdge => ({
     source,
@@ -50,7 +52,6 @@
   const graphStyle = $derived<GraphStyle>({
     node: { size: small ? 4 : 20 },
     edge: { color: "#999999", width: small ? 2 : 6 },
-    labelColor: "#ff6600",
     ...(mutedColor && {
       states: { node: { muted: { color: mutedColor } } },
     }),
@@ -111,23 +112,25 @@
     <button type="button" onclick={act}>{name}</button>
   {/each}
   <p>Style calls: <output aria-label="Style calls">{since}</output></p>
-  <GraphView
-    bind:this={graph}
-    {nodes}
-    {edges}
-    label="Interaction"
-    layout="grid"
-    {graphStyle}
-    {nodeStyle}
-    {edgeStyle}
-    {selected}
-    {spotlight}
-    {showNode}
-    draggable={page !== "act-pan"}
-    {onnodeclick}
-    {onnodedblclick}
-    {onbackgroundclick}
-  />
+  <div class="orange-labels">
+    <GraphView
+      bind:this={graph}
+      {nodes}
+      {edges}
+      label="Interaction"
+      layout="grid"
+      {graphStyle}
+      {nodeStyle}
+      {edgeStyle}
+      {selected}
+      {spotlight}
+      {showNode}
+      draggable={page !== "act-pan"}
+      {onnodeclick}
+      {onnodedblclick}
+      {onbackgroundclick}
+    />
+  </div>
   <ul aria-label="Events">
     {#each events as event, index (index)}
       <li>{event}</li>
