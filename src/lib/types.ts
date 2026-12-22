@@ -225,6 +225,16 @@ export interface GraphSearchMessages {
   readonly none: string;
 }
 
+/** What `toPng` is asked for */
+export interface PictureOptions {
+  /** The whole graph, as `fit` would show it, instead of what is in view */
+  readonly whole?: boolean | undefined;
+  /** The picture's pixels to one of the page; 2 if it is not given */
+  readonly scale?: number | undefined;
+  /** On the drawing's surface, or with `false` on nothing */
+  readonly surface?: boolean | undefined;
+}
+
 /** Where a menu opens, in the window's pixels, as `clientX` and `clientY` of an event */
 export interface MenuPoint {
   readonly x: number;

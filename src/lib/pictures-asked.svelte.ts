@@ -1,0 +1,75 @@
+import { untrack } from "svelte";
+import type { Drawing } from "./drawing-types.ts";
+import type { Places } from "./layout/place.ts";
+import type { PictureOptions } from "./types.ts";
+
+const REASONS = {
+  empty: "The graph has no nodes, so there is no picture of it.",
+  unsupported:
+    "There is no drawing without WebGL2, so there is no picture of it.",
+  failed: "The drawing could not be loaded, so there is no picture of it.",
+  lost: "The browser has taken the drawing away for now, so there is no picture of it.",
+  gone: "The graph is no longer on the page, so there is no picture of it.",
+};
+
+interface Now {
+  /** Why there can be none for now */
+  readonly no: keyof typeof REASONS | undefined;
+  /** Undefined until it shows what is to be seen */
+  readonly drawing: Pick<Drawing, "picture"> | undefined;
+  /** Of the whole graph */
+  readonly places: () => Places;
+}
+
+interface Asked {
+  readonly options: PictureOptions;
+  readonly done: (picture: Blob | Promise<Blob>) => void;
+  readonly fail: (reason: Error) => void;
+}
+
+/** The pictures that wait until there is a drawing to take them of */
+export class PicturesAsked {
+  #waiting = $state.raw<readonly Asked[]>([]);
+  #isGone = false;
+
+  /** To be made in a component after the effects that draw: a picture is of what they have drawn */
+  constructor(now: () => Now) {
+    $effect(() => {
+      if (this.#waiting.length > 0) this.#answer(now());
+    });
+    $effect(() => () => {
+      this.#isGone = true;
+      this.#refuse("gone");
+    });
+  }
+
+  // Untracked: an application may ask from an effect of its own
+  ask(options: PictureOptions = {}): Promise<Blob> {
+    return new Promise((done, fail) => {
+      untrack(() => {
+        this.#waiting = [...this.#waiting, { options, done, fail }];
+      });
+      if (this.#isGone) this.#refuse("gone");
+    });
+  }
+
+  #answer({ no, drawing, places }: Now): void {
+    if (no) this.#refuse(no);
+    else if (drawing)
+      this.#each(({ options, done }) =>
+        done(drawing.picture(places(), options)),
+      );
+  }
+
+  #refuse(why: keyof typeof REASONS): void {
+    this.#each(({ fail }) => fail(new Error(REASONS[why])));
+  }
+
+  #each(act: (asked: Asked) => void): void {
+    untrack(() => {
+      const all = this.#waiting;
+      this.#waiting = [];
+      all.forEach(act);
+    });
+  }
+}

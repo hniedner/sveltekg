@@ -30,6 +30,7 @@ import { labels } from "./labels.js";
 import { CLOSEST, DOT, FURTHEST, keepSingles, radiusIn } from "./legible.js";
 import { borderShare, depth, doubled, ofEdge, ofNode } from "./state-fields.js";
 import { OCTAGON } from "./octagon.js";
+import { pictures } from "./picture.js";
 import { singlesOf } from "./states.js";
 import { resolveStyles } from "./style.js";
 import { view } from "./view.js";
@@ -202,6 +203,17 @@ function write(
   return written;
 }
 
+// Its pictures, for which the view and the labels are put back as they were
+const picturing = (
+  sigma: Drawn,
+  { glimpse }: Pick<ReturnType<typeof view>, "glimpse">,
+  { keep }: Pick<ReturnType<typeof labels>, "keep">,
+) =>
+  pictures(sigma, (places) => {
+    const back = [glimpse(places), keep()];
+    return () => back.forEach((put) => put());
+  });
+
 // Sigma itself follows only the window. The sample tells of another font, for which there is no event
 function followSize(sigma: Drawn, ...elements: HTMLElement[]): ResizeObserver {
   const observer = new ResizeObserver(() => sigma.resize().scheduleRefresh());
@@ -223,6 +235,7 @@ export function createDrawing(
   listen(sigma, events, nodeAt, { leave, release, pinch });
   listenToDrags(sigma, events, nodeAt);
   const written = write(sigma, container, () => camera.share());
+  const { quiet, take } = picturing(sigma, seen, written);
   const observer = followSize(sigma, container, written.sample);
   return {
     show(data, styles, places, movement) {
@@ -238,7 +251,8 @@ export function createDrawing(
     mark: marker(sigma, keys, singles),
     ...camera,
     radius: (id) => radiusIn(sigma, keys.of(id), camera.share()),
-    onDrawn: drawn(sigma),
+    onDrawn: (listener) => drawn(sigma)(quiet(listener)),
+    picture: take,
     place(places, arrived) {
       putNodes(graph, places);
       written.arrive(arrived);

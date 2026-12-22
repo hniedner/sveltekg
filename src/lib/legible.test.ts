@@ -107,6 +107,7 @@ function staged(data: GraphData, places: Places, size = 10) {
       };
     },
     getDimensions: () => SCREEN,
+    getCustomBBox: () => box ?? null,
     setCustomBBox: (to: typeof box) => {
       box = to;
     },
@@ -121,6 +122,7 @@ function staged(data: GraphData, places: Places, size = 10) {
         return state.ratio;
       },
       getState: () => ({ ...state }),
+      getPreviousState: () => ({ ...state }),
       isAnimating: () => false,
       setState,
       animate: setState,

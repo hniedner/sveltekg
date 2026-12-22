@@ -48,6 +48,8 @@ export interface Measured {
   readonly measure: (this: void, size?: number, graph?: DrawnGraph) => void;
   /** The view may from now on come as close as the graph allows, or as it is already */
   readonly limit: (this: void) => void;
+  /** Answers with what brings back what is measured now */
+  readonly keep: (this: void) => () => void;
   readonly closest: (this: void) => number;
   /** The share of their size that things are drawn at, now or at another ratio of the camera */
   readonly share: (this: void, ratio?: number) => number;
@@ -55,29 +57,46 @@ export interface Measured {
   readonly near: (this: void) => number;
 }
 
+// How far neighbours are from each other in pixels, where the whole graph is seen
+function ruler(sigma: Seen) {
+  // In the graph's units, of which the box that sigma scales it to is so many long
+  let distance = 0;
+  let longest: number | undefined;
+  // In pixels, in a view of these sides
+  let apart = Infinity;
+  let sides = "";
+  return {
+    measure(this: void, places: Places, box?: Box) {
+      if (box) longest = longestOf(box);
+      longest ??= longestOf(boxOf(places));
+      distance = usualDistance(places);
+      // Measured anew when it is next asked for
+      sides = "";
+    },
+    room(this: void) {
+      const { width, height } = sigma.getDimensions();
+      const now = `${width} ${height}`;
+      if (now === sides) return apart;
+      sides = now;
+      const part = distance / (longest ?? 1);
+      apart = part > SAME ? onScreen(sigma, part) : Infinity;
+      return apart;
+    },
+    keep: (): (() => void) => {
+      const before = [distance, longest, apart, sides] as const;
+      return () => {
+        [distance, longest, apart, sides] = before;
+      };
+    },
+  };
+}
+
 /** How much room there is between the nodes, by which things are drawn smaller and the view comes closer */
 export function measurer(sigma: Seen): Measured {
   const camera = sigma.getCamera();
-  // Between neighbours, in the graph's units, and in pixels where the whole graph is seen in a view of these sides
-  let distance = 0;
-  let apart = Infinity;
-  let sides = "";
-  let longest: number | undefined;
+  const { measure, room, keep } = ruler(sigma);
   let size = 1;
   let limited = 0;
-  // Measured anew when it is next asked for
-  const forget = () => {
-    sides = "";
-  };
-  const room = () => {
-    const { width, height } = sigma.getDimensions();
-    const now = `${width} ${height}`;
-    if (now === sides) return apart;
-    sides = now;
-    const part = distance / (longest ?? 1);
-    apart = part > SAME ? onScreen(sigma, part) : Infinity;
-    return apart;
-  };
   // A view that is closer already stays, until the user has left it
   const closest = () => Math.min(closestAt(room(), size), camera.ratio);
   const limit = () => {
@@ -86,20 +105,14 @@ export function measurer(sigma: Seen): Measured {
     limited = now;
   };
   return {
-    scale(box) {
-      longest = longestOf(box);
-      distance = usualDistance(placesIn(sigma.getGraph()));
-      forget();
-    },
+    scale: (box) => measure(placesIn(sigma.getGraph()), box),
     measure(now = size, graph = sigma.getGraph()) {
-      const places = placesIn(graph);
       size = now;
-      longest ??= longestOf(boxOf(places));
-      distance = usualDistance(places);
-      forget();
+      measure(placesIn(graph));
       limit();
     },
     limit,
+    keep,
     closest,
     share: (ratio = camera.ratio) => shareAt(room() / ratio, size),
     near() {

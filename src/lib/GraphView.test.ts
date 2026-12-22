@@ -1029,3 +1029,18 @@ test.each([
     expect(entries()).toHaveLength(open ? 3 : 0);
   },
 );
+
+// With a drawing: site/browser/png.spec.ts
+test.each([
+  ["without WebGL2", { nodes, edges }, /WebGL ?2/],
+  ["of no nodes", { nodes: [], edges: [] }, /empty|no node|no graph|nothing/i],
+])(
+  "a picture of a graph %s is refused with an Error that says why",
+  async (_, data, why) => {
+    const { component } = render(GraphView, { ...data, label: "Anatomy" });
+    const { toPng } = component as { toPng?: () => Promise<Blob> };
+    const answer = await toPng?.().catch((error: unknown) => error);
+    expect(answer).toBeInstanceOf(Error);
+    expect((answer as Error).message).toMatch(why);
+  },
+);

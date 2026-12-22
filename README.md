@@ -75,7 +75,7 @@ layout. Nothing below the heading "Planned" exists yet.
 ### Methods
 
 The component has methods, reached through `bind:this`: `relayout()`, `fit()`, which shows the graph whole, `zoomIn()` and
-`zoomOut()`, and `flyTo(id)`, which moves the view to a node. While the drawing is loading or taken away they
+`zoomOut()`, `flyTo(id)`, which moves the view to a node, and `toPng()` (below). While the drawing is loading or taken away they
 wait for it; where there is none, `flyTo(id)` goes to the node's entry in the text and the others do nothing. With `prefers-reduced-motion`, and
 without a graphics card, the view jumps.
 
@@ -97,6 +97,21 @@ done at the end.
 <button onclick={() => graph.relayout()}>Lay out again</button>
 <button onclick={() => graph.fit()}>Show all</button>
 <GraphView bind:this={graph} {nodes} {edges} label="Anatomy" />
+```
+
+`toPng({ whole, scale, surface })` promises a `Blob`, a PNG picture of the drawing with its labels: of what is in view, or
+with `whole: true` of the whole graph. `scale` is the picture's pixels to one of the page, 2 if it is not given, and
+`surface: false` leaves the background out. Asked for while the drawing is loading or the notice `messages.arranging`
+stands, the picture comes with the end of that. Where there can be none, as without WebGL2, without nodes or in a size
+that the browser cannot make, the promise is rejected with an `Error` that says why. Saving the picture is yours:
+
+```js
+const picture = await graph.toPng({ whole: true });
+const link = document.createElement("a");
+link.href = URL.createObjectURL(picture);
+link.download = "graph.png";
+link.click();
+URL.revokeObjectURL(link.href);
 ```
 
 ### A layout of your own

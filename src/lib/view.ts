@@ -36,6 +36,11 @@ export interface View extends Pick<
   readonly measure: (this: void, size: number, graph?: DrawnGraph) => void;
   /** The share of their size that things are drawn at, now or at another ratio of the camera */
   readonly share: (this: void, ratio?: number) => number;
+  /**
+   * Shows the whole of these places, once the graph is drawn again, until what it returns is called: then all is as it
+   * was, also a glide that goes on
+   */
+  readonly glimpse: (this: void, places: Places) => () => void;
   /** The user moves it: it goes with nothing, until it is sent somewhere again */
   readonly leave: () => void;
   /** Two fingers move and zoom it, or one that is left alone */
@@ -56,7 +61,8 @@ interface Seen {
   framedGraphToViewport(place: Place, seen?: Seeing): Place;
   viewportToFramedGraph(spot: Place, seen?: Seeing): Place;
   getDimensions(): { width: number; height: number };
-  setCustomBBox(box: ReturnType<typeof boxOf>): unknown;
+  getCustomBBox(): ReturnType<typeof boxOf> | null;
+  setCustomBBox(box: ReturnType<typeof boxOf> | null): unknown;
   refresh(): unknown;
   setSetting(key: "minCameraRatio", ratio: number): unknown;
   getCamera(): Camera;
@@ -64,6 +70,7 @@ interface Seen {
 interface Camera {
   readonly ratio: number;
   getState(): CameraState;
+  getPreviousState(): CameraState;
   isAnimating(): boolean;
   setState(state: Partial<CameraState>): unknown;
   animate(state: Partial<CameraState>, options: typeof GLIDE): unknown;
@@ -253,6 +260,25 @@ function sender(sigma: Seen, keys: Keys, moves: Mover, measured: Measured) {
   };
 }
 
+const glimpser =
+  (sigma: Seen, measured: Measured): View["glimpse"] =>
+  (places) => {
+    const camera = sigma.getCamera();
+    const states = [camera.getPreviousState(), camera.getState()];
+    const before = sigma.getCustomBBox();
+    const back = measured.keep();
+    const box = boxOf(places);
+    camera.setState(WHOLE);
+    sigma.setCustomBBox(box);
+    measured.scale(box);
+    return () => {
+      sigma.setCustomBBox(before);
+      back();
+      // Sigma lets a view that is let go move on by how it moved last
+      states.forEach((state) => camera.setState(state));
+    };
+  };
+
 /** What a drawing shows of the graph */
 export function view(sigma: Seen, keys: Keys): View {
   const camera = sigma.getCamera();
@@ -270,6 +296,7 @@ export function view(sigma: Seen, keys: Keys): View {
     ...panner(sigma, keys, moves, stop),
     ...sent,
     pinch: pincher(sigma, closest),
+    glimpse: glimpser(sigma, measured),
     measure,
     share,
     zoom(steps, still) {
