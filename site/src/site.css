@@ -11,3 +11,8 @@ body {
 .narrow {
   width: 300px;
 }
+/* The page's own buttons: WebKit on Linux gives them white on light grey in the dark scheme. The package's have a class */
+button:not([class]) {
+  color: CanvasText;
+  background: Canvas;
+}
