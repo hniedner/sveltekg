@@ -48,6 +48,8 @@ export interface GraphViewMessages {
   ) => string;
   /** Describes the keys that work on the drawing, for assistive technology */
   readonly keys: string;
+  /** Follows `keys` where the application listens to `onnodecontextmenu` */
+  readonly menuKeys: string;
   /** The name of the button over the current node. Never answer an empty text: a node's label may be empty */
   readonly node: (label: string, type: string | undefined) => string;
   /** In the text, the name of the button for a node's menu, which `onnodecontextmenu` opens */

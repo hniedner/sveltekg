@@ -38,7 +38,7 @@ const pressing = (
   pointer: Pointer,
   hears: Pick<Hears, "press" | "menu">,
   press: MenuPress,
-  { onDragStart, onDrag }: Pick<Presses, "onDragStart" | "onDrag">,
+  drags: Pick<Presses, "onDragStart" | "onDrag">,
 ): Presses => ({
   onPress(at, under, event) {
     pointer.press(at);
@@ -47,6 +47,9 @@ const pressing = (
   },
   onFingers(at, keep) {
     if (press.move(at)) keep();
+  },
+  onPointer(keep) {
+    if (press.isOther) keep();
   },
   onLift: () => press.end(),
   onMenu: (under, event) => press.menu(event, hears.menu(under)),
@@ -58,9 +61,11 @@ const pressing = (
     else pointer.double(target, at, event, keep);
   },
   onDragStart(node, at, cancel) {
-    onDragStart(press.isOther ? undefined : node, at, cancel);
+    drags.onDragStart(press.isOther ? undefined : node, at, cancel);
   },
-  onDrag,
+  onDrag(...what) {
+    if (!press.isStill) drags.onDrag(...what);
+  },
 });
 
 /** Loads the drawing library and draws into the element; returns what ends both */

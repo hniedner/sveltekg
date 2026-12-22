@@ -62,7 +62,7 @@
   let due = $state(false);
   // Enter or Space is down, for which the browser clicks the button: no click of assistive technology
   let keyed = false;
-  // The node the button was over when the window lost the focus, which the button gets back with the window
+  // The node the button was over when the focus left with the window or for a menu, after which the button gets it back
   let left: string | undefined;
   // Until when the page scrolls to the button, in the time of `performance.now()`: a glide of the view takes 500 ms
   let until = 0;
@@ -150,8 +150,8 @@
     focused = true;
     const before = left;
     left = undefined;
-    // With the window
-    if (before !== undefined && !relatedTarget) back(before);
+    if (before !== undefined && (!relatedTarget || isMenu(relatedTarget)))
+      back(before);
     else {
       // From another element, by the keyboard: a press has forgotten what was left
       ring ||= before !== undefined;
@@ -294,11 +294,19 @@
     if (event.key === " ") event.preventDefault();
   }
 
-  function onblur(): void {
+  const isMenu = (target: EventTarget | null) =>
+    (target as Element | null)?.closest("[role=menu]") != null;
+
+  // The focus that goes there will be back
+  function isBack(to: EventTarget | null): boolean {
     const { activeElement } = button!.getRootNode() as Document;
+    return activeElement === button || isMenu(to);
+  }
+
+  function onblur({ relatedTarget }: FocusEvent): void {
     // Where it has yet to arrive it has left no node
-    left = activeElement === button && !due ? current?.id : undefined;
-    keyed = focused = due = false;
+    left = !due && isBack(relatedTarget) ? current?.id : undefined;
+    keyed = focused = due = told = false;
     if (left !== undefined) return;
     ring = true;
   }
@@ -313,7 +321,7 @@
 >
   {@render children()}
   {#if nodes.length > 0}
-    <p id={uid} hidden>{words.keys}</p>
+    <p id={uid} hidden>{words.keys} {onmenu && words.menuKeys}</p>
     {#if current}
       <button
         type="button"

@@ -164,6 +164,6 @@ export interface GraphMenuProps {
   items: readonly GraphMenuItem[];
   /** The accessible name of the menu, as the node's it is for */
   label: string;
-  /** It is to be closed: by Escape, a press elsewhere, a scroll, or because an item was chosen. The application holds `at` */
+  /** It is to be closed: by Escape or Tab, a press elsewhere, a scroll, another size of the window, or because an item was chosen. The application holds `at` */
   onclose: () => void;
 }

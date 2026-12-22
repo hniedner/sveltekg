@@ -49,6 +49,11 @@ export class MenuPress {
     return this.#asked || this.#secondary;
   }
 
+  /** It moves nothing, or not yet: a finger trembles while it stays */
+  get isStill(): boolean {
+    return this.isOther || this.#waiting !== undefined;
+  }
+
   down(event: Press, at: Place, tell: Tell): void {
     this.end();
     this.#asked = false;
@@ -63,11 +68,12 @@ export class MenuPress {
   move([first, second]: readonly Place[]): boolean {
     const { x, y } = this.#from;
     if (second || Math.hypot(first.x - x, first.y - y) > STILL) this.end();
-    return this.#asked;
+    return this.isStill;
   }
 
-  /** The browser is about to open its own menu */
+  /** The browser is about to open its own menu, also for a primary press, as a Mac does with Ctrl */
   menu(event: Press, tell: Tell): void {
+    this.#secondary = true;
     if (!tell) return;
     event.preventDefault();
     if (!this.#asked) this.#ask(tell, pointOf(event));
@@ -82,5 +88,6 @@ export class MenuPress {
   /** The finger is lifted, or the drawing goes */
   end(): void {
     clearTimeout(this.#waiting);
+    this.#waiting = undefined;
   }
 }

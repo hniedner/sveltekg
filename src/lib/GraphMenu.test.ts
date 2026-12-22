@@ -217,3 +217,75 @@ test("without an item it has the focus itself, and closes by Escape", async () =
   await press("Escape");
   expect(onclose).toHaveBeenCalledTimes(1);
 });
+
+test("a key that is held chooses nothing in the menu that it has opened, and does not press the button that gets the focus back", async () => {
+  const { opener, chosen, onclose } = await open();
+  for (const key of ["Enter", " "])
+    expect(await press(key, { repeat: true })).toBe(false);
+  expect([chosen, onclose.mock.calls]).toEqual([[], []]);
+  await press("Enter");
+  expect(chosen).toEqual(["Expand 0"]);
+  expect(document.activeElement).toBe(opener);
+  expect(await press("Enter", { repeat: true })).toBe(false);
+  expect(await press("Enter", { repeat: true })).toBe(false);
+  // The next time it is pressed it is the button's
+  expect(await press("Enter")).toBe(true);
+  expect(await press("Enter", { repeat: true })).toBe(true);
+});
+
+test("in a shadow root it works as elsewhere", async () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = host.attachShadow({ mode: "open" });
+  const opener = root.appendChild(document.createElement("button"));
+  opener.focus();
+  const chosen: string[] = [];
+  const onclose = vi.fn(() => void view.rerender({ at: undefined }));
+  const items = ["Expand", "Copy"].map((label) => ({
+    label,
+    onselect: () => chosen.push(label),
+  }));
+  const view = render(
+    GraphMenu,
+    { at: AT, items, label: "Heart", onclose },
+    { baseElement: root as unknown as HTMLElement },
+  );
+  const found = () =>
+    [...root.querySelectorAll("[role=menuitem]")] as HTMLElement[];
+  await fireEvent.pointerDown(found()[1], { composed: true });
+  expect(onclose).not.toHaveBeenCalled();
+  expect(root.activeElement).toBe(found()[0]);
+  await fireEvent.keyDown(found()[0], { key: "ArrowDown" });
+  expect(root.activeElement).toBe(found()[1]);
+  await fireEvent.keyDown(found()[1], { key: "Enter" });
+  expect(chosen).toEqual(["Copy"]);
+  expect(root.activeElement).toBe(opener);
+  host.remove();
+});
+
+test("an item may be an object that has its state in itself", async () => {
+  class Item {
+    label = "Expand";
+    count = 0;
+    onselect() {
+      this.count += 1;
+    }
+  }
+  const item = new Item();
+  render(GraphMenu, {
+    at: AT,
+    label: "Heart",
+    items: [item],
+    onclose: () => undefined,
+  });
+  await fireEvent.click(screen.getByRole("menuitem"));
+  expect(item.count).toBe(1);
+});
+
+test("where the application has put the focus elsewhere before it closes the menu, the focus stays there", async () => {
+  const { rerender } = await open();
+  const elsewhere = document.body.appendChild(document.createElement("input"));
+  elsewhere.focus();
+  await rerender({ at: undefined });
+  await new Promise((done) => setTimeout(done, 5));
+  expect(document.activeElement).toBe(elsewhere);
+});

@@ -220,6 +220,17 @@ test("the menu key and Shift+F10 ask for the node's menu once, at the middle of 
   expect(heard).toHaveLength(3);
 });
 
+test("the description names the keys for a menu only where the application listens to them", () => {
+  shown();
+  const words = () =>
+    screen.getByRole("application").getAttribute("aria-describedby")!;
+  const text = () => document.getElementById(words())!.textContent;
+  expect(text()).toContain(DEFAULT_MESSAGES.menuKeys);
+  cleanup();
+  shown({ menu: false });
+  expect(text()).not.toContain(DEFAULT_MESSAGES.menuKeys);
+});
+
 test("without a listener for menus, and while the graph is out of sight, no key asks for one", async () => {
   const none = shown({ menu: false });
   none.button().focus();

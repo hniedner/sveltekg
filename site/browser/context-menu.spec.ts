@@ -3,6 +3,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
+  atRest,
   settle,
   spots as spotsOf,
   watch,
@@ -153,6 +154,44 @@ test("a primary press by which the browser asks for a menu is no click, and the 
   await expect.poll(() => told(page)).toEqual(["node a", "click a"]);
 });
 
+for (const [query, kind] of [
+  ["menu-heard", "node"],
+  ["menu-heard", "background"],
+  ["menu-none", "node"],
+  ["menu-none", "background"],
+] as const) {
+  test(`on ${query}, a primary press on the ${kind} by which the browser asks for a menu moves nothing, nor does the pointer after it`, async ({
+    page,
+  }) => {
+    const { drawing, home, places } = await open(page, query);
+    await drawing.evaluate((element, { x, y }) => {
+      const { left, top } = element.getBoundingClientRect();
+      const target = document.elementFromPoint(left + x, top + y)!;
+      const init = (far: number) => ({
+        clientX: left + x + far,
+        clientY: top + y + far,
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+        pointerId: 1,
+        pointerType: "mouse",
+      });
+      target.dispatchEvent(new PointerEvent("pointerdown", init(0)));
+      target.dispatchEvent(new MouseEvent("mousedown", init(0)));
+      target.dispatchEvent(new MouseEvent("contextmenu", init(0)));
+      // The browser's own menu may take the pointer's end
+      for (const far of [1, 15, 30, 40])
+        target.dispatchEvent(new PointerEvent("pointermove", init(far)));
+    }, places[kind]);
+    await expect(menus(page)).toHaveText([
+      query === "menu-none" ? "browser" : "kept",
+    ]);
+    await page.mouse.move(1, 1);
+    await settle(page);
+    await expect.poll(() => spots(drawing)).toEqual(home);
+  });
+}
+
 // Fingers on the drawing. Not every engine has touch events to make on a desktop, so they are plain ones with the fields
 // of those, beside the pointer events a browser sends with them. The page's time stands still but for `runFor`
 async function fingers(page: Page, query = "menu-heard") {
@@ -283,6 +322,53 @@ for (const kind of ["node", "background"] as const) {
       .poll(async () => ((await spots(drawing)).a?.x ?? 0) - home.a.x)
       .toBeGreaterThan(40);
     await expect.poll(() => told(page)).toEqual([NAMES[kind]]);
+  });
+}
+
+for (const kind of ["node", "background"] as const) {
+  test(`a finger that trembles on the ${kind} before its long press, and goes on after it, moves nothing`, async ({
+    page,
+  }) => {
+    const { drawing, home, places, down, move, up, wait } = await fingers(page);
+    const at = places[kind];
+    await down(at);
+    for (const [dx, dy] of [
+      [2, 1],
+      [5, 3],
+      [6, 4],
+    ]) {
+      await wait(50);
+      await move(by(at, dx, dy));
+    }
+    await wait(600);
+    await expect.poll(() => told(page)).toEqual([NAMES[kind]]);
+    await expect.poll(() => spots(drawing)).toEqual(home);
+    for (const far of [20, 40, 60]) {
+      await move(by(at, far, far / 2));
+      await wait(20);
+    }
+    await up(by(at, 60, 30));
+    await wait(1000);
+    await expect.poll(() => spots(drawing)).toEqual(home);
+    await expect.poll(() => told(page)).toEqual([NAMES[kind]]);
+  });
+
+  test(`a finger that goes further than one that trembles takes the ${kind} along before the half second is over`, async ({
+    page,
+  }) => {
+    const { drawing, home, places, down, move, up, wait } = await fingers(page);
+    const at = places[kind];
+    await down(at);
+    await wait(50);
+    await move(by(at, 30, 15));
+    await wait(20);
+    await move(by(at, 60, 30));
+    await wait(20);
+    await up(by(at, 60, 30));
+    await wait(1000);
+    await expect
+      .poll(async () => ((await spots(drawing)).a?.x ?? 0) - home.a.x)
+      .toBeGreaterThan(20);
   });
 }
 
@@ -499,6 +585,72 @@ test("with the package's menu a secondary click opens it at the pointer, letting
     .poll(() => told(page))
     .toEqual(["node a", "background", "Copy background"]);
   expect(errors).toEqual([]);
+});
+
+test("the view that a menu was opened over stays when it closes, also where the last node is out of it", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { drawing, places } = await open(page, "menu");
+  await drawing.click({ position: places.node });
+  await expect.poll(() => told(page)).toEqual(["click a"]);
+  const box = (await drawing.boundingBox())!;
+  // Towards the corner that is furthest from the node
+  await page.mouse.move(box.x + box.width - 5, box.y + box.height - 5);
+  for (let i = 0; i < 6; i += 1) await page.mouse.wheel(0, -400);
+  await expect
+    .poll(async () => Object.keys(await spots(drawing)))
+    .not.toContain("a");
+  await settle(page);
+  const before = await atRest(page, () => spots(drawing));
+  await drawing.click({ button: "right", position: places.background });
+  await expect(menuOf(page, "background")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(page.getByRole("application").getByRole("button")).toBeFocused();
+  await settle(page);
+  expect(await atRest(page, () => spots(drawing))).toEqual(before);
+});
+
+test("a scroll of the page closes the menu of a node and goes on", async ({
+  page,
+}) => {
+  const { drawing, places } = await open(page, "menu");
+  await drawing.click({ button: "right", position: places.node });
+  await expect(menuOf(page, "node a")).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 500));
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await settle(page);
+  // Longer than the page would scroll to a node the keyboard goes to
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 700)));
+  expect(await page.evaluate(() => window.scrollY)).toBe(500);
+});
+
+test("a key that is held on a node's button in the text opens its menu and chooses nothing", async ({
+  page,
+}) => {
+  await withoutWebGL2(page);
+  await page.goto("/?case=menu");
+  const own = page
+    .getByRole("button", { name: "Node b" })
+    .and(page.locator("[aria-haspopup=menu]"));
+  await own.focus();
+  for (let i = 0; i < 6; i += 1) await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(menuOf(page, "node b")).toBeVisible();
+  await expect.poll(() => told(page)).toEqual(["node b"]);
+  // Held in the menu it chooses once, and does not press the button that has the focus then
+  for (const key of ["Enter", "Space"]) {
+    if ((await page.getByRole("menu").count()) === 0) await own.press("Enter");
+    await expect(menuOf(page, "node b")).toBeVisible();
+    for (let i = 0; i < 6; i += 1) await page.keyboard.down(key);
+    await page.keyboard.up(key);
+    await settle(page);
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  }
+  await expect
+    .poll(() => told(page))
+    .toEqual(["node b", "Expand node b", "node b", "Expand node b"]);
 });
 
 for (const key of ["Enter", "Space"]) {

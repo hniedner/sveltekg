@@ -24,7 +24,9 @@ test("a finger that stays asks after half a second, where it is in the window, a
   const press = new MenuPress();
   const tell = vi.fn();
   press.down(touch([50, 60]), at, tell);
-  expect(press.move([{ x: 8, y: 6 }])).toBe(false);
+  // Trembling moves nothing, as nobody knows yet what it will be
+  expect(press.move([{ x: 8, y: 6 }])).toBe(true);
+  expect(press.isStill).toBe(true);
   vi.advanceTimersByTime(499);
   expect(tell).not.toHaveBeenCalled();
   expect(press.isOther).toBe(false);
@@ -56,6 +58,14 @@ test.each<[string, (press: MenuPress) => void]>([
   act(press);
   vi.advanceTimersByTime(1000);
   expect(tell).not.toHaveBeenCalled();
+  expect(press.isStill).toBe(false);
+});
+
+test("without a listener a finger moves things at once", () => {
+  const press = new MenuPress();
+  press.down(touch([50, 60]), at, undefined);
+  expect(press.move([{ x: 6, y: 6 }])).toBe(false);
+  expect(press.isStill).toBe(false);
 });
 
 test("the browser's menu opens where the application listens to none; else the application is told instead", () => {
@@ -65,6 +75,10 @@ test("the browser's menu opens where the application listens to none; else the a
   const left = mouse(2);
   press.menu(left, undefined);
   expect(left.defaultPrevented).toBe(false);
+  // As a Mac does with Ctrl
+  press.down(mouse(0), at, undefined);
+  press.menu(mouse(0), undefined);
+  expect(press.isOther).toBe(true);
   const tell = vi.fn();
   const kept = mouse(2);
   press.menu(kept, tell);

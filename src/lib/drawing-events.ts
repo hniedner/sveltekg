@@ -35,12 +35,21 @@ const keepFocus = (container: HTMLElement) =>
 function listenToPresses(
   sigma: Drawn,
   nodeAt: NodeAt,
-  events: Pick<DrawingEvents, "onPress" | "onFingers" | "onLift" | "onMenu">,
+  events: Pick<
+    DrawingEvents,
+    "onPress" | "onFingers" | "onPointer" | "onLift" | "onMenu"
+  >,
 ): void {
   const fingers = sigma.getTouchCaptor();
-  fingers.on("touchmove", (event) =>
+  // Before sigma, which drags a node with the same event
+  fingers.prependListener("touchmove", (event) =>
     events.onFingers(event.touches, () => event.preventSigmaDefault()),
   );
+  sigma
+    .getMouseCaptor()
+    .on("mousemovebody", (event) =>
+      events.onPointer(() => event.preventSigmaDefault()),
+    );
   fingers.on("touchup", () => events.onLift());
   const edgeOf = (key: string) =>
     sigma.getGraph().getEdgeAttribute(key, "edge");

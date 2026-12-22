@@ -128,6 +128,34 @@ test("larger than the window, it is inside and scrolls to the item that has the 
   await closed(page, "chose Go to 39");
 });
 
+test("items that change while it is open are inside the window too, and one of them has the focus", async ({
+  page,
+}) => {
+  const at = { x: width - 30, y: height - 40 };
+  const { menu, items } = await open(page, `&x=${at.x}&y=${at.y}&later`);
+  const arrive = (count: number) =>
+    page.evaluate(
+      (count) =>
+        void (window as unknown as { arrive(count: number): void }).arrive(
+          count,
+        ),
+      count,
+    );
+  await arrive(8);
+  await expect(items).toHaveCount(8);
+  await expect.poll(async () => (await standing(page, at))?.out).toBe(0);
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press("End");
+  await arrive(3);
+  await expect(items).toHaveCount(3);
+  await expect(menu.locator(":focus")).toHaveCount(1);
+  await expect.poll(async () => (await standing(page, at))?.out).toBe(0);
+  // At the point again, not where the longer one had to begin
+  await expect
+    .poll(async () => (await standing(page, at))?.away)
+    .toBeLessThanOrEqual(8);
+});
+
 test("in an element that clips and moves what is in it, it stands in the window all the same, and a press reaches it", async ({
   page,
 }) => {

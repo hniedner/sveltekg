@@ -66,6 +66,8 @@ export interface DrawingEvents {
   onPress(at: Place, under: Under, event: MouseEvent | TouchEvent): void;
   /** Fingers move. `keep` has them move nothing */
   onFingers(at: readonly Place[], keep: () => void): void;
+  /** As `onFingers`, of the mouse or a pen */
+  onPointer(keep: () => void): void;
   onLift(): void;
   /** The browser is about to open its own menu there */
   onMenu(under: Under, event: MouseEvent | TouchEvent): void;
