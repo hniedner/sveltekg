@@ -34,7 +34,8 @@ test("a server render of the chooser has its label, its names and the current la
       onchoose: () => {},
     },
   });
-  expect(body).toMatch(/<label[^>]*>(<!--.*?-->)*Layout/);
+  // Svelte's own comments, which hold no letters, may stand before a text
+  expect(body).toMatch(/<label[^>]*>[^a-zA-Z]*Layout/);
   expect(body).toContain("Automatic");
-  expect(body).toMatch(/<option[^>]* selected[^>]*>(<!--.*?-->)*Grid/);
+  expect(body).toMatch(/<option[^>]* selected[^>]*>[^a-zA-Z]*Grid/);
 });
