@@ -135,6 +135,10 @@
   $effect(() => {
     if (button && !arranging) untrack(put);
   });
+  // The focus has come while nothing was to be seen
+  $effect(() => {
+    if (focused && !arranging) untrack(() => visited || arrive());
+  });
 
   // Where the ring is, its node has its label
   $effect(() => drawing?.current(focused && ring ? current?.id : undefined));
@@ -148,7 +152,7 @@
     else {
       // From another element, by the keyboard: a press has forgotten what was left
       ring ||= before !== undefined;
-      arrive();
+      if (!arranging) arrive();
     }
   }
 
@@ -229,13 +233,21 @@
     },
   };
 
+  // What is done while the graph is out of sight too: the others act on a node or from where the view is
+  const UNSEEN: ReadonlySet<Meant["act"]> = new Set(["zoom", "whole"]);
+
+  function act(node: GraphNode, what: Meant, held: boolean): void {
+    if (!arranging || UNSEEN.has(what.act))
+      ACTS[what.act](node, what as never, held);
+  }
+
   function onkeydown(event: KeyboardEvent): void {
     keyed ||= event.key === "Enter" || event.key === " ";
     const what = meant(event);
     if (!what || !current) return;
     event.preventDefault();
     ring = true;
-    ACTS[what.act](current, what as never, event.repeat);
+    act(current, what, event.repeat);
   }
 
   function onkeyup(event: KeyboardEvent): void {

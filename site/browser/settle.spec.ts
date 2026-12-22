@@ -4,6 +4,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   STILL,
+  atRest,
   drag,
   frames,
   hold,
@@ -362,6 +363,27 @@ for (const [why, prepare] of STILL) {
     await expect
       .poll(async () => apart(await spots(drawing), home))
       .toEqual([]);
+  });
+
+  test(`with ${why} a zoom behind the notice counts from the whole graph at its end`, async ({
+    page,
+  }) => {
+    await prepare(page);
+    const { drawing, notice } = await behindNotice(page);
+    await page.getByRole("button", { name: "Zoom out" }).dispatchEvent("click");
+    await frames(page, 20);
+    await expect(notice).toBeVisible();
+    await page.getByRole("button", { name: "Zoom out" }).dispatchEvent("click");
+    await release(page);
+    await expect(notice).toHaveCount(0, END);
+    await expect.poll(() => inView(drawing)).toEqual(ALL);
+    const further = await atRest(page, () => spots(drawing));
+    await page.getByRole("button", { name: "Show it whole" }).click();
+    const wide = (at: Spots) => Math.abs(at.n0!.x - at.n299!.x);
+    // Two steps of a half more
+    await expect
+      .poll(async () => wide(await spots(drawing)) / wide(further))
+      .toBeCloseTo(2.25, 1);
   });
 
   // More than a thousand nodes settle behind the notice also when they grow, and then the view stays

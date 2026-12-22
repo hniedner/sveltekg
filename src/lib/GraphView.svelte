@@ -7,6 +7,7 @@
   import GraphControls from "./GraphControls.svelte";
   import GraphKeys from "./GraphKeys.svelte";
   import GraphText from "./GraphText.svelte";
+  import type { Drawing } from "./drawing-types.ts";
   import type { Positions } from "./layout/positions.ts";
   import { listener, warn } from "./issues.js";
   import { follow, FRAMES } from "./layout/settle.js";
@@ -206,6 +207,18 @@
     tell(issues);
   }
 
+  // Out of sight a zoom waits for the end, whose whole graph it counts from
+  function zoomOrWait(drawing: Drawing, { zoom, still }: Wish): void {
+    if (zoom === 0) return;
+    if (still && untrack(() => moving)) wish = { ...wish, zoom };
+    else drawing.zoom(zoom, still);
+  }
+
+  function arrived(): void {
+    moving = undefined;
+    if (wish.zoom !== 0) asked += 1;
+  }
+
   $effect(() => {
     void asked;
     // A drawing that is taken away measures nothing: what changes meanwhile is drawn when it is back
@@ -222,8 +235,9 @@
     // Taken before: what is drawn may have the application ask for more, which is for the next time
     const now = { ...wish, still: untrack(() => still) };
     wish = NO_WISH;
-    shown = present(drawing, positions, shown, view, now);
+    shown = present(drawing, positions, shown, view, { ...now, zoom: 0 });
     ({ moving, awaited } = positions);
+    zoomOrWait(drawing, now);
     // The answer is shown whole, and then what is asked for until it is there
     if (awaited === "anew") wish = after(now, wish);
     if (!awaited) report(positions);
@@ -245,7 +259,7 @@
     return follow(positions, FRAMES, (places, done) => {
       // Behind the notice only the end is to be seen
       if (done || !still) drawing.place(places, done);
-      if (done) moving = undefined;
+      if (done) arrived();
     });
   });
 

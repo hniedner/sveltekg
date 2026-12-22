@@ -71,15 +71,16 @@ layout. Nothing below the heading "Planned" exists yet.
 
 The component has methods, reached through `bind:this`: `relayout()`, `fit()`, which shows the graph whole, `zoomIn()` and
 `zoomOut()`, and `flyTo(id)`, which moves the view to a node. While the drawing is loading or taken away they
-wait for it; where there is none, `flyTo(id)` goes to the node's entry in the text and the others do nothing. With `prefers-reduced-motion` the view
-jumps.
+wait for it; where there is none, `flyTo(id)` goes to the node's entry in the text and the others do nothing. With `prefers-reduced-motion`, and
+without a graphics card, the view jumps.
 
 The `force` layout settles before the user's eyes, in slices that leave the page responsive: about two seconds for
-2,000 nodes on a fast computer, and several times that where the browser draws without a graphics card. The view goes
+2,000 nodes on a fast computer. The view goes
 with the graph, or with the node of `flyTo(id)`, until the user presses the drawing or zooms, and again after `fit()`. After a graph has grown or shrunk the view stays where it is.
 A node that is dragged meanwhile stays where it is dropped. Nodes and edges that come during the first settling start the layout again,
-so pass a graph that arrives in parts in few steps. With `prefers-reduced-motion` a notice (`messages.arranging`)
-stands until the graph is at its end, also when a graph of more than 1,000 nodes grows.
+so pass a graph that arrives in parts in few steps. With `prefers-reduced-motion`, and without a graphics card, a notice
+(`messages.arranging`) stands until the graph is at its end, also when a graph of more than 1,000 nodes grows. A zoom that is
+asked for behind it counts from the whole graph at the end.
 
 ```svelte
 <script>

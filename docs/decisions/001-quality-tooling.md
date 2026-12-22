@@ -15,8 +15,9 @@ MIT, have no install script (`npm view`), and are the versions already in use in
 ## Length limits
 
 - **Need:** a file or function too long to review in one reading fails.
-- **Decision:** ESLint's own `max-lines` (300, its documented default) and `max-lines-per-function` (50, its
-  documented default) in `src/lib` outside its test files. Blank lines and comments do not count. No dependency.
+- **Decision:** ESLint's own rules `max-lines` at 300 and `max-lines-per-function` at 50 in `src/lib` outside its test
+  files. The limits are ours, chosen because new code met them at no cost: they are the rules' default values and no
+  recognised standard. Blank lines and comments do not count. No dependency.
 - **In a component:** `max-lines` counts the whole `.svelte` file, markup included. HTML comments count too.
   `max-lines-per-function` applies to functions in its script (measured, ESLint 10.17.0).
 

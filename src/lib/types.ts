@@ -24,7 +24,10 @@ export interface GraphViewMessages {
   readonly empty: string;
   /** In place of the drawing in a browser without WebGL2 */
   readonly unsupported: string;
-  /** Over the drawing in a browser that has WebGL2 only without a graphics card: nothing glides or settles in view */
+  /**
+   * Over the drawing in a browser that has WebGL2 only without a graphics card: no layout settles in view, and buttons,
+   * keys and methods move the view at once
+   */
   readonly slow: string;
   /** In place of a drawing that could not be loaded or started */
   readonly failed: string;
