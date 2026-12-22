@@ -261,13 +261,14 @@ for (const [name, act] of Object.entries(ways))
     const { drawing, errors, home } = await open(page, "legible-large");
     // Closer than a twentieth of the whole
     expect(home * 20).toBeLessThan(0.9 * CLOSE);
+    // Several at a time: a look at the drawing takes most of a second where it is drawn in software
     const again = async () => {
-      await act(page, drawing);
+      for (let times = 0; times < 4; times += 1) await act(page, drawing);
       return atRest(page, () => apart(drawing));
     };
     await lies(again, [CLOSE - 3, CLOSE + 3], 15_000);
     // And no closer
-    for (let more = 0; more < 3; more += 1) await again();
+    await again();
     await isApart(drawing, CLOSE);
     expect(errors).toEqual([]);
   });

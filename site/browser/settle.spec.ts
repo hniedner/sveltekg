@@ -317,11 +317,9 @@ test("the button of the current node goes with it while the graph settles, and a
   await button.focus();
   await expect.poll(() => buttonOff(page, drawing)).toEqual(on);
   const first = await spots(drawing, ["n220"]);
-  await release(page);
-  await expect
-    .poll(async () => apart(await spots(drawing, ["n220"]), first))
-    .not.toEqual([]);
-  await hold(page);
+  // Not a look at frames that run: one of those alone took over 5 s on a loaded machine
+  await frames(page, 20);
+  expect(apart(await spots(drawing, ["n220"]), first)).not.toEqual([]);
   await expect.poll(() => buttonOff(page, drawing)).toEqual(on);
   await release(page);
   await settled(drawing);
