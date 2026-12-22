@@ -63,6 +63,30 @@ test.each([
     ["show", "jump to b"],
   ],
   [
+    "asked for, the view zooms by the steps, in a glide",
+    shown,
+    data,
+    stay,
+    { ...no, zoom: 2 },
+    ["restyle", "zoom 2"],
+  ],
+  [
+    "or zooms out and jumps",
+    shown,
+    data,
+    stay,
+    { ...no, zoom: -1, still: true },
+    ["restyle", "zoom -1 still"],
+  ],
+  [
+    "a zoom asked for with the graph whole counts from the whole",
+    shown,
+    data,
+    stay,
+    { ...no, whole: true, zoom: 1 },
+    ["restyle", "fit", "zoom 1"],
+  ],
+  [
     "an unknown node moves nothing",
     shown,
     data,
@@ -79,6 +103,8 @@ test.each([
     fit: call("fit"),
     jumpTo: (id: string) => void calls.push(`jump to ${id}`),
     glideTo: (id: string) => void calls.push(`glide to ${id}`),
+    zoom: (steps: number, still: boolean) =>
+      void calls.push(`zoom ${steps}${still ? " still" : ""}`),
   };
   const places = { forget: call("forget"), update: () => arrangement };
   const view = {

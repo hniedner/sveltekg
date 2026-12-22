@@ -354,7 +354,7 @@ test("relayout() and fit() do nothing while there is no drawing", () => {
   }).not.toThrow();
 });
 
-test("an application's effect that calls relayout() and fit() runs once", async () => {
+test("an application's effect that calls the view's methods runs once", async () => {
   render(EffectHost);
   await settled();
   expect(document.title).toBe("effect ran 1");
@@ -433,4 +433,48 @@ test("flyTo() does nothing while there is no drawing", async () => {
 // Shown only over a drawing, which jsdom has not: site/browser/settle.spec.ts
 test("there is a default text for the notice that the graph is being arranged", () => {
   expect(DEFAULT_MESSAGES.arranging).toMatch(/arrang/i);
+});
+
+interface Zoomed {
+  zoomIn(): void;
+  zoomOut(): void;
+}
+
+test.each([
+  ["without WebGL2", { nodes, edges }, UNSUPPORTED],
+  ["without data", { nodes: [], edges: [] }, "No graph to show"],
+])(
+  "%s there are no buttons over a drawing, and zoomIn() and zoomOut() do nothing",
+  async (_, graphData, shows) => {
+    const { component } = render(GraphView, { ...graphData, label: "Anatomy" });
+    expect(await screen.findByText(shows)).toBeTruthy();
+    expect(screen.queryAllByRole("button")).toEqual([]);
+    const graph = component as unknown as Zoomed;
+    expect(() => {
+      graph.zoomIn();
+      graph.zoomOut();
+    }).not.toThrow();
+  },
+);
+
+test("when the drawing cannot start there are no buttons over it", async () => {
+  vi.stubGlobal("WebGL2RenderingContext", class {});
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+    getExtension: () => null,
+  } as unknown as WebGL2RenderingContext);
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  render(GraphView, { nodes, edges, label: "Anatomy" });
+  expect(await screen.findByText("The graph could not be drawn.")).toBeTruthy();
+  expect(screen.queryAllByRole("button")).toEqual([]);
+});
+
+// Shown only over a drawing, which jsdom has not: site/browser/controls.spec.ts
+test("there are default names for the buttons and their group", () => {
+  const { controls, zoomIn, zoomOut, showWhole } = DEFAULT_MESSAGES;
+  expect([controls, zoomIn, zoomOut, showWhole]).toEqual([
+    expect.stringMatching(/\S/),
+    expect.stringMatching(/in/i),
+    expect.stringMatching(/out/i),
+    expect.stringMatching(/whole/i),
+  ]);
 });

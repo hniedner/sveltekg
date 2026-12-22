@@ -22,18 +22,21 @@ layout. Nothing below the heading "Planned" exists yet.
   muted), `showNode` and `showEdge` (what is hidden keeps its place). `graphStyle.states` sets how hovered, selected and
   muted look. It hears of `onnodeclick`, `onnodedblclick` and `onbackgroundclick`.
 - A node can be dragged and stays there until the next layout; `draggable={false}` turns that off.
+- Buttons over the drawing zoom and show the whole graph; `controls={false}` removes them.
 - "Graph as text" under the drawing lists every node with the edges that leave it. It also serves where the browser has
   no WebGL2 or takes the drawing away.
 - A server render works: the drawing library is loaded in the browser only.
 - The package layout, with the exports `@coding_doc/sveltekg` and `@coding_doc/sveltekg/styles.css`.
-- One stylesheet whose classes start with `skg` and whose tokens start with `--skg-`.
+- One stylesheet whose classes start with `skg` and whose tokens start with `--skg-`. The parts follow the page's
+  `color-scheme`; a page that sets none is light. The drawing stays light, because its colours come from `graphStyle`: for
+  a dark one set `--skg-drawing` and the styles together.
 - A test site served under the policy `default-src 'self'; script-src 'self'; style-src 'self'`, and browser tests
   in Chromium, Firefox and WebKit that fail when the page breaks that policy or when axe finds a violation.
 
 ### Methods
 
-The component has three methods, reached through `bind:this`: `relayout()`, `fit()`, which shows the graph whole, and
-`flyTo(id)`, which moves the view to a node. While the drawing is loading or taken away they
+The component has methods, reached through `bind:this`: `relayout()`, `fit()`, which shows the graph whole, `zoomIn()` and
+`zoomOut()`, and `flyTo(id)`, which moves the view to a node. While the drawing is loading or taken away they
 wait for it; where there is none they do nothing. With `prefers-reduced-motion` the view
 jumps.
 

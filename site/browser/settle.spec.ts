@@ -169,6 +169,39 @@ test("fit() while it settles follows the graph again to the end", async ({
   await expect.poll(async () => apart(await spots(drawing), home)).toEqual([]);
 });
 
+test("a zoom while it settles leaves the view to the user", async ({
+  page,
+  context,
+}) => {
+  const home = await undisturbed(await context.newPage());
+  const { drawing, errors } = await settling(page, "settle-tree");
+  await hold(page);
+  await busy(drawing);
+  // Without the pointer: a click waits for frames, which are held
+  await page.getByRole("button", { name: "Closer" }).dispatchEvent("click");
+  await release(page);
+  await settled(drawing);
+  await expect
+    .poll(async () => apart(await spots(drawing), home))
+    .not.toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("the button for the whole graph follows it again to the end", async ({
+  page,
+  context,
+}) => {
+  const home = await undisturbed(await context.newPage());
+  const { drawing } = await settling(page, "settle-tree");
+  await hold(page);
+  await busy(drawing);
+  await page.getByRole("button", { name: "Closer" }).dispatchEvent("click");
+  await page.getByRole("button", { name: "All of it" }).dispatchEvent("click");
+  await release(page);
+  await settled(drawing);
+  await expect.poll(async () => apart(await spots(drawing), home)).toEqual([]);
+});
+
 test("a node that is dragged while the graph settles is where it was dropped at the end", async ({
   page,
 }) => {

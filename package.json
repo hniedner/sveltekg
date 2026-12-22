@@ -47,7 +47,7 @@
   "scripts": {
     "gate": "pnpm run gate:push && pnpm run test:browser",
     "gate:push": "pnpm run static && pnpm run site:build && pnpm test && pnpm run package",
-    "static": "prettier --check . && eslint . && pnpm run suppressions && svelte-check --tsconfig ./tsconfig.json --config ./svelte.config.js --fail-on-warnings && jscpd .",
+    "static": "prettier --check . && eslint . && stylelint src/lib/styles.css && pnpm run suppressions && svelte-check --tsconfig ./tsconfig.json --config ./svelte.config.js --fail-on-warnings && jscpd .",
     "suppressions": "sh scripts/suppressions.sh",
     "test": "vitest run --coverage",
     "test:browser": "playwright test",
@@ -92,6 +92,7 @@
     "prettier": "3.10.3",
     "prettier-plugin-svelte": "4.2.0",
     "publint": "0.3.25",
+    "stylelint": "18.2.0",
     "svelte": "5.61.0",
     "svelte-check": "4.8.0",
     "typescript": "6.0.3",

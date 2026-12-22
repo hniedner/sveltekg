@@ -1,4 +1,13 @@
 /* The test site only */
+/* The page takes the colour scheme the reader asks for */
+:root {
+  color-scheme: light dark;
+}
+/* Said, so that axe reads the dark page's ground too */
+body {
+  color: CanvasText;
+  background: Canvas;
+}
 .narrow {
   width: 300px;
 }

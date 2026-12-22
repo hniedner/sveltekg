@@ -1,10 +1,11 @@
 /* The stylesheet of the package: every class starts with skg, every token with --skg-. An application sets a token
-   on .skg or above it to change a value. */
+   on .skg or above it to change a value. The colours are the system's, so they follow the page's color-scheme. */
 .skg {
   position: relative;
-  color: var(--skg-text, #1f2937);
-  background: var(--skg-surface, #ffffff);
-  border: 1px solid var(--skg-border, #6b7280);
+  color: var(--skg-text, CanvasText);
+  background-color: var(--skg-surface, Canvas);
+  border: 1px solid
+    var(--skg-border, color-mix(in srgb, CanvasText 60%, Canvas));
 }
 
 .skg-notice {
@@ -12,11 +13,18 @@
   padding: 1rem;
 }
 
-/* The drawing library places its canvases absolutely in this element */
+.skg-stage {
+  position: relative;
+}
+
+/* The drawing library places its canvases absolutely in this element. Its surface stays light in every scheme and in
+   forced colours, because the colours in the drawing are the application's and do not change with them */
 .skg-drawing {
   position: relative;
   height: var(--skg-height, 24rem);
   overflow: hidden;
+  background-color: var(--skg-drawing, #ffffff);
+  forced-color-adjust: none;
 }
 
 /* Until the end of a layout, where motion is not wanted */
@@ -24,7 +32,44 @@
   visibility: hidden;
 }
 
+.skg-controls {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: flex;
+  gap: 0.25rem;
+}
+
+.skg-button {
+  display: grid;
+  place-items: center;
+  min-width: 2rem;
+  min-height: 2rem;
+  margin: 0;
+  padding: 0.25rem;
+  color: var(--skg-text, CanvasText);
+  background-color: var(--skg-surface, Canvas);
+  border: 1px solid
+    var(--skg-border, color-mix(in srgb, CanvasText 60%, Canvas));
+  border-radius: 0.25rem;
+  cursor: pointer;
+}
+
+.skg-button:hover {
+  background-color: var(
+    --skg-hover,
+    color-mix(in srgb, CanvasText 12%, Canvas)
+  );
+}
+
+/* Inside the button, so that it stands out whatever the drawing shows */
+.skg-button:focus-visible {
+  outline: 2px solid var(--skg-text, CanvasText);
+  outline-offset: -4px;
+}
+
 .skg-text {
   padding: 0.5rem 1rem;
-  border-top: 1px solid var(--skg-border, #6b7280);
+  border-top: 1px solid
+    var(--skg-border, color-mix(in srgb, CanvasText 60%, Canvas));
 }

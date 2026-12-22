@@ -38,7 +38,7 @@ import type { Target } from "./pointer.ts";
 import type { nodeStates } from "./states.ts";
 import { resolveStyles, type Styles } from "./style.js";
 import type { GraphNode } from "./types.ts";
-import { view, type View } from "./view.js";
+import { CLOSEST, FURTHEST, view, type View } from "./view.js";
 
 // A regular octagon, flat side up. 0.92388 is the cosine of 22.5 degrees: its sides' distance from the centre for
 // corners at `size`
@@ -134,6 +134,8 @@ export interface Drawing {
   /** Moves the view to a node that is drawn, at once or in a glide */
   jumpTo(id: string): void;
   glideTo(id: string): void;
+  /** So many steps closer, or further when negative, about the middle of the view */
+  zoom(steps: number, still: boolean): void;
   /** Moves the nodes that are drawn. The view goes with what it was last sent to, unless the user has moved it since */
   place(places: Places): void;
   /** Puts a node elsewhere, if it is drawn */
@@ -175,6 +177,9 @@ const newSigma = (graph: DrawnGraph, container: HTMLElement) =>
       itemSizesReference: "screen",
       enableEdgeEvents: true,
       renderEdgeLabels: true,
+      // For the wheel and fingers too
+      minCameraRatio: CLOSEST,
+      maxCameraRatio: FURTHEST,
       // Dragged nodes are moved in `put`
       getNodeDragPosition: () => ({ x: 0, y: 0 }),
       setNodeDragPosition: () => undefined,

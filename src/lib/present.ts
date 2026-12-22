@@ -28,6 +28,8 @@ export interface Wish {
   readonly anew: boolean;
   /** The graph whole */
   readonly whole: boolean;
+  /** So many steps closer, or further when negative */
+  readonly zoom?: number | undefined;
   /** The view at the node with this id */
   readonly to?: string | undefined;
   /** Without a glide */
@@ -44,12 +46,24 @@ function flyTo(
   else drawing.glideTo(to);
 }
 
+function move(
+  drawing: Pick<Drawing, "jumpTo" | "glideTo" | "zoom">,
+  visible: GraphData,
+  wish: Wish,
+): void {
+  flyTo(drawing, visible, wish);
+  if (wish.zoom) drawing.zoom(wish.zoom, wish.still);
+}
+
 const isShown = (shown: Shown | undefined, now: Shown) =>
   shown?.data === now.data && shown.positions === now.positions;
 
 /** Brings the drawing to `view`. Where neither the data nor a place has changed, only the styles do. */
 export function present(
-  drawing: Pick<Drawing, "show" | "restyle" | "fit" | "jumpTo" | "glideTo">,
+  drawing: Pick<
+    Drawing,
+    "show" | "restyle" | "fit" | "jumpTo" | "glideTo" | "zoom"
+  >,
   places: Pick<Positions, "forget" | "update">,
   shown: Shown | undefined,
   { data, visible, layout, layoutOptions, styles }: View,
@@ -61,6 +75,6 @@ export function present(
   if (isShown(shown, now)) drawing.restyle(styles);
   else drawing.show(visible, styles, positions);
   if (fit || wish.whole) drawing.fit(positions);
-  flyTo(drawing, visible, wish);
+  move(drawing, visible, wish);
   return now;
 }
