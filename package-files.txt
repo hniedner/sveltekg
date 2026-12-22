@@ -84,6 +84,8 @@ package/dist/outline.d.ts
 package/dist/outline.js
 package/dist/own.d.ts
 package/dist/own.js
+package/dist/pinch.d.ts
+package/dist/pinch.js
 package/dist/pointer.d.ts
 package/dist/pointer.js
 package/dist/present.d.ts
