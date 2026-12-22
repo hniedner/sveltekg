@@ -175,6 +175,21 @@ test("the focus that comes back while the graph is arranged out of sight arrives
   expect(heard).toEqual(["current b", "current b"]);
 });
 
+test.each(["before", "after"])(
+  "the focus that came while the graph is arranged out of sight arrives also where the window loses it and has it back %s the graph is there",
+  async (when) => {
+    const { heard, button, arranged } = shown({ arranging: true });
+    button().focus();
+    // As a browser does for the window: the button is still the page's active element
+    await fireEvent.blur(button());
+    if (when === "after") await arranged(Object.fromEntries(SPOTS));
+    expect(heard).toEqual([]);
+    await fireEvent.focus(button());
+    if (when === "before") await arranged(Object.fromEntries(SPOTS));
+    expect(heard).toEqual(["current a"]);
+  },
+);
+
 test("Space and Enter that are held act once, an arrow with each repeat", async () => {
   const { heard, button } = shown();
   button().focus();

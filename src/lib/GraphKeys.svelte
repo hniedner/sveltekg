@@ -117,7 +117,7 @@
   function follow(): void {
     if (byId.size === 0) {
       current = undefined;
-      visited = focused = false;
+      visited = focused = due = false;
     } else if (!current) current = arrival();
     else if (byId.has(current.id)) current = byId.get(current.id);
     else replace();
@@ -264,9 +264,10 @@
   }
 
   function onblur(): void {
-    keyed = focused = due = false;
     const { activeElement } = button!.getRootNode() as Document;
-    left = activeElement === button ? current?.id : undefined;
+    // Where it has yet to arrive it has left no node
+    left = activeElement === button && !due ? current?.id : undefined;
+    keyed = focused = due = false;
     if (left !== undefined) return;
     ring = true;
   }
