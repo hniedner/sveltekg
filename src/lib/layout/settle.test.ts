@@ -124,6 +124,28 @@ test.each([
   },
 );
 
+test.each([
+  ["an earlier", "n5", "n40"],
+  ["a later", "n40", "n5"],
+])(
+  "a node dropped on %s one after the forces have acted has room at the end",
+  (_which, dropped, on) => {
+    const run = new ForceRun(tree);
+    for (let step = 0; step < 252; step += 1) run.step();
+    const { x, y } = run.places().get(on)!;
+    const place = { x: x + 3, y: y + 3 };
+    run.hold(dropped, place);
+    toEnd(run);
+    const places = run.places();
+    expect(places.get(dropped)).toEqual(place);
+    const others = ids.filter((id) => id !== dropped);
+    // Two nodes of size 10 and their margins of 4
+    expect(
+      Math.min(...others.map((id) => distance(places.get(id)!, place))),
+    ).toBeGreaterThan(27);
+  },
+);
+
 // The library's pass compares nearly every pair of nodes when one of them stretches its grid
 test("a node held far out does not make the parting of the others slow", () => {
   const ids = Array.from({ length: 700 }, (_, i) => `n${i}`);

@@ -29,9 +29,12 @@ export const forceStep = {
   },
 };
 
+/** Around each node, when overlaps are parted */
+export const MARGIN = 4;
+
 const APART = {
   ...noverlapDefaults,
-  margin: 4,
+  margin: MARGIN,
   ratio: 1,
   expansion: 1.1,
 };

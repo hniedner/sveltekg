@@ -1,13 +1,15 @@
 import { UndirectedGraph } from "graphology";
 import type { GraphData } from "../data.ts";
-import { forceAtlas2, forceStep, noverlapStep } from "./libraries.js";
-import { onCircle, type Place, type Places } from "./place.js";
+import { forceAtlas2, forceStep, MARGIN, noverlapStep } from "./libraries.js";
+import { boxOf, onCircle, type Place, type Places } from "./place.js";
 
 // Beyond these a layout would take many seconds (docs/decisions/002-graph-stack.md)
 const iterations = (order: number) => (order > 2000 ? 120 : 250);
 const overlapPasses = (order: number) => Math.min(50, Math.ceil(1e5 / order));
 
 const SIZE = 10;
+// Where two nodes no longer overlap, with the passes' margin around each
+const REACH = 2 * (SIZE + MARGIN);
 // The fields of a node in the array of ForceAtlas2: x and y come first, as in that of the passes, which has a size after
 const FIELDS = 10;
 const FIXED = 9;
@@ -71,19 +73,39 @@ export class ForceRun {
     this.#iterations -= 1;
   }
 
-  // Without the nodes that are held: the library would move them, and one far out makes a pass many times slower
+  // The library moves the later of two nodes that overlap, so the held ones come first; they stay where they are
   #part(): void {
     const free = [...this.#index.values()].filter(
       (node) => !this.#held.has(node),
     );
+    const held = this.#heldAmong(free);
     const places = new Float32Array(
-      free.flatMap((node) => [...this.#place(node), SIZE]),
+      [...held, ...free].flatMap((node) => [...this.#place(node), SIZE]),
     );
     const parted = noverlapStep(places);
-    free.forEach((node, at) =>
-      this.#nodes.set(places.subarray(at * 3, at * 3 + 2), node * FIELDS),
-    );
+    free.forEach((node, index) => {
+      const at = (held.length + index) * 3;
+      this.#nodes.set(places.subarray(at, at + 2), node * FIELDS);
+    });
     this.#passes = parted ? 0 : this.#passes - 1;
+  }
+
+  // The held nodes that can overlap a free one. One far out would make a pass many times slower
+  #heldAmong(free: number[]): number[] {
+    const { x, y } = boxOf(
+      new Map(
+        free.map((node) => {
+          const [x, y] = this.#place(node);
+          return [String(node), { x, y }];
+        }),
+      ),
+    );
+    const within = ([low, high]: [number, number], value: number) =>
+      value > low - REACH && value < high + REACH;
+    return [...this.#held.keys()].filter((node) => {
+      const [atX, atY] = this.#place(node);
+      return within(x, atX) && within(y, atY);
+    });
   }
 
   #place(node: number): Float32Array {
