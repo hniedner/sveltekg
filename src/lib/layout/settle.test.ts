@@ -151,11 +151,15 @@ test("a node held far out does not make the parting of the others slow", () => {
   const ids = Array.from({ length: 700 }, (_, i) => `n${i}`);
   const run = new ForceRun(graph(ids.join(" ")));
   for (let step = 0; step < 250; step += 1) run.step();
-  const parting = () => {
-    const start = performance.now();
-    for (let pass = 0; pass < 5; pass += 1) run.step();
-    return performance.now() - start;
-  };
+  // The quickest of several, which other work on the machine does not make slower
+  const parting = () =>
+    Math.min(
+      ...Array.from({ length: 4 }, () => {
+        const start = performance.now();
+        for (let pass = 0; pass < 5; pass += 1) run.step();
+        return performance.now() - start;
+      }),
+    );
   const before = parting();
   run.hold("n5", { x: 1e5, y: 1e5 });
   expect(parting()).toBeLessThan(3 * before + 5);

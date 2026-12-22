@@ -158,9 +158,8 @@
     }),
   );
   const options = $derived(layoutOptions ?? {});
-  const sameLayout = $derived(
-    untracked(own<GraphLayout | LayoutFunction>(layout)),
-  );
+  const givenLayout = $derived(own<GraphLayout | LayoutFunction>(layout));
+  const sameLayout = $derived(untracked(givenLayout));
   let container = $state<HTMLElement>();
   let keys = $state<{ press(node: GraphNode | undefined): void }>();
   // The drawing and where its nodes stand, once the library is loaded

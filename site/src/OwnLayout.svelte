@@ -121,7 +121,11 @@
   let hidden = $state<string>();
   let width = $state(2);
   let there = $state(true);
-  let graph = $state<{ relayout(): void; flyTo(id: string): void }>();
+  let graph = $state<{
+    relayout(): void;
+    fit(): void;
+    flyTo(id: string): void;
+  }>();
 
   let heard = $state.raw<string[]>([]);
   let issues = $state.raw<string[]>([]);
@@ -139,6 +143,21 @@
     nodes = [...nodes, ...ids.map(node)];
     edges = [...edges, ...ids.map((id) => link(id, "child"))];
   }
+
+  // Handed over as one object, all of whose props count as changed when one is
+  const given = $derived({
+    nodes,
+    edges,
+    label: "Own layout",
+    layout,
+    layoutOptions,
+    onlayout: (now: ResolvedLayout | undefined) =>
+      (heard = [...heard, now ?? "none of the package's"]),
+    ondataissue: (issue: DataIssue) => (issues = [...issues, inWords(issue)]),
+    showNode: ({ id }: GraphNode) => id !== hidden,
+    graphStyle: { node: { size: 15 }, edge: { color: "#999999", width } },
+    nodeStyle: ({ id }: GraphNode) => ({ color: COLOURS[id] }),
+  });
 
   // What has been heard by the time each change is through, with nothing awaited in between
   function switchAtOnce(): void {
@@ -188,6 +207,7 @@
     Change what the function reads
   </button>
   <button type="button" onclick={() => graph?.relayout()}>Lay out again</button>
+  <button type="button" onclick={() => graph?.fit()}>Show it whole</button>
   <button type="button" onclick={() => graph?.flyTo("parent")}>
     Fly to the parent
   </button>
@@ -199,20 +219,7 @@
     <button type="button" onclick={fail}>Fail {index + 1}</button>
   {/each}
   {#if there}
-    <GraphView
-      bind:this={graph}
-      {nodes}
-      {edges}
-      label="Own layout"
-      {layout}
-      {layoutOptions}
-      onlayout={(now: ResolvedLayout | undefined) =>
-        (heard = [...heard, now ?? "none of the package's"])}
-      ondataissue={(issue: DataIssue) => (issues = [...issues, inWords(issue)])}
-      showNode={({ id }: GraphNode) => id !== hidden}
-      graphStyle={{ node: { size: 15 }, edge: { color: "#999999", width } }}
-      nodeStyle={({ id }: GraphNode) => ({ color: COLOURS[id] })}
-    />
+    <GraphView bind:this={graph} {...given} />
   {/if}
   <p>State: {read}</p>
   <p>At once: {atOnce}</p>

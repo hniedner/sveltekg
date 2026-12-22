@@ -26,7 +26,7 @@ const PARTS: {
   ],
   "unplaced-node": ({ node }) => [
     node,
-    `the layout gave the node "${node.id}" no finite place`,
+    `the layout gave the node "${node.id}" no usable place`,
   ],
   "failed-layout": ({ error }) => [
     // A function may throw anything
