@@ -379,11 +379,12 @@ for (const [why, prepare] of STILL) {
     await expect.poll(() => inView(drawing)).toEqual(ALL);
     const further = await atRest(page, () => spots(drawing));
     await page.getByRole("button", { name: "Show it whole" }).click();
-    const wide = (at: Spots) => Math.abs(at.n0!.x - at.n299!.x);
-    // Two steps of a half more
-    await expect
-      .poll(async () => wide(await spots(drawing)) / wide(further))
-      .toBeCloseTo(2.25, 1);
+    const wide = (at: Spots) =>
+      Math.hypot(at.n0!.x - at.n299!.x, at.n0!.y - at.n299!.y);
+    // Two steps of a half more; one is 1.5. Some dozen pixels apart, each found to half a pixel
+    const times = async () => wide(await spots(drawing)) / wide(further);
+    await expect.poll(times).toBeGreaterThan(2);
+    expect(await times()).toBeLessThan(2.5);
   });
 
   // More than a thousand nodes settle behind the notice also when they grow, and then the view stays
