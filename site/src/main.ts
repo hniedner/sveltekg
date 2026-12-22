@@ -9,6 +9,7 @@ import Keyboard from "./Keyboard.svelte";
 import Layouts from "./Layouts.svelte";
 import Legend from "./Legend.svelte";
 import LegendPale from "./LegendPale.svelte";
+import OwnLayout from "./OwnLayout.svelte";
 import Restyle from "./Restyle.svelte";
 import Search from "./Search.svelte";
 import Settle from "./Settle.svelte";
@@ -30,6 +31,8 @@ else if (page.startsWith("act-"))
   mount(Interaction, { target: document.body, props: { page } });
 else if (page.startsWith("layout-"))
   mount(Layouts, { target: document.body, props: { page } });
+else if (page.startsWith("own-"))
+  mount(OwnLayout, { target: document.body, props: { page } });
 else if (page.startsWith("settle-"))
   mount(Settle, { target: document.body, props: { page } });
 else if (page.startsWith("style-"))

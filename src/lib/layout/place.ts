@@ -1,10 +1,8 @@
 import type { GraphData } from "../data.ts";
+import type { Place } from "../types.ts";
 
-/** Where a node stands; `y` grows upwards */
-export interface Place {
-  readonly x: number;
-  readonly y: number;
-}
+export type { Place };
+
 /** By node id */
 export type Places = ReadonlyMap<string, Place>;
 

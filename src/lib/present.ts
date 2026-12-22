@@ -3,7 +3,7 @@ import type { Drawing } from "./drawing.ts";
 import type { Places } from "./layout/place.ts";
 import type { Positions } from "./layout/positions.ts";
 import type { Styles } from "./style.ts";
-import type { GraphLayout, LayoutOptions } from "./types.ts";
+import type { GraphLayout, LayoutFunction, LayoutOptions } from "./types.ts";
 
 /** What a drawing shows */
 export interface Shown {
@@ -17,7 +17,7 @@ export interface View {
   readonly data: GraphData;
   /** What of it is not hidden, which the styles are for */
   readonly visible: GraphData;
-  readonly layout: GraphLayout;
+  readonly layout: GraphLayout | LayoutFunction;
   readonly layoutOptions: LayoutOptions;
   readonly styles: Styles;
 }

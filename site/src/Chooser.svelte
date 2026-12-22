@@ -28,7 +28,7 @@
   let hierarchyTypes = $state.raw(["is_a"]);
   let layout = $state<GraphLayout>("auto");
   let resolved = $state<ResolvedLayout>();
-  const reports = $state<ResolvedLayout[]>([]);
+  const reports = $state<(ResolvedLayout | undefined)[]>([]);
   let graph = $state<{ relayout(): void }>();
 </script>
 
@@ -56,7 +56,7 @@
     layoutOptions={{ hierarchyTypes }}
     graphStyle={{ node: { size: 15 }, edge: { color: "#999999", width: 2 } }}
     nodeStyle={({ id }: GraphNode) => ({ color: COLOURS[id] })}
-    onlayout={(inForce: ResolvedLayout) => {
+    onlayout={(inForce: ResolvedLayout | undefined) => {
       resolved = inForce;
       reports.push(inForce);
     }}

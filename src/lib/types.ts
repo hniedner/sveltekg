@@ -129,6 +129,10 @@ export type DataIssue<
   | { readonly kind: "duplicate-node"; readonly node: Node }
   /** One of its nodes is not in the data, as in a part of a larger graph */
   | { readonly kind: "dangling-edge"; readonly edge: Edge }
+  /** The application's own layout gave it no finite place: it stands near its neighbours */
+  | { readonly kind: "unplaced-node"; readonly node: Node }
+  /** The application's own layout threw, rejected or answered no Map: the graph is laid out by `force` */
+  | { readonly kind: "failed-layout"; readonly error: unknown }
   /** A colour that cannot be read, a size of 0, an unknown shape: the next lower style's value is used */
   | {
       readonly kind: "unusable-style";
@@ -157,6 +161,24 @@ export interface LayoutOptions {
    */
   readonly center?: readonly string[] | undefined;
 }
+
+/** Where a node stands, in units of the layout's own; `y` grows upwards */
+export interface Place {
+  readonly x: number;
+  readonly y: number;
+}
+
+/**
+ * A layout of the application's own: answers, or promises, where each node stands. It is given the application's own
+ * objects, hidden ones too, and `layoutOptions`. Keep one function while the layout stays: another one is another layout
+ */
+export type LayoutFunction<
+  Node extends GraphNode = GraphNode,
+  Edge extends GraphEdge = GraphEdge,
+> = (
+  data: { readonly nodes: readonly Node[]; readonly edges: readonly Edge[] },
+  options: LayoutOptions,
+) => ReadonlyMap<string, Place> | PromiseLike<ReadonlyMap<string, Place>>;
 
 /** A layout of its own, which `auto` is not */
 export type ResolvedLayout = Exclude<GraphLayout, "auto">;

@@ -67,7 +67,9 @@ export function around(
   dragged: Places,
 ): Map<string, Place> {
   const anchor = anchorOf(before.data, data);
-  const kept = [...places.keys()].filter((id) => before.positions.has(id));
+  const kept = before.data.nodes
+    .map(({ id }) => id)
+    .filter((id) => places.has(id) && before.positions.has(id));
   const free = kept.filter((id) => !dragged.has(id));
   const middle = free.length > 0 ? free : kept;
   const moved = shifted(
