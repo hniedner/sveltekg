@@ -10,6 +10,8 @@ layout. Nothing below the heading "Planned" exists yet.
 
 - `GraphView` draws labelled nodes and directed edges, also parallel edges and loops, with sigma and WebGL2. A click on
   a node calls `onnodeclick`.
+- An application may pass nodes and edges of its own types: they need the fields `id` and `label`, or `source` and `target`,
+  and every callback hands them back as they are.
 - `graphStyle` sets the look of nodes (shape, colour, size, border) and edges (colour, width, curve) for all and by
   type; `nodeStyle` and `edgeStyle` answer for a single one. Colours are hex or comma-separated `rgb()`.
 - `ondataissue` hears of data that is not drawn as given: a repeated node id, an edge without both its nodes, a style

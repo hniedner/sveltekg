@@ -1,9 +1,12 @@
-/** A node of the graph. `type` selects its style and its legend entry; `data` is the application's own. */
+/**
+ * A node of the graph. `type` selects its style and its legend entry; `data` is the application's own. An application may
+ * pass nodes of a type of its own that has these fields: every callback hands them back as that type.
+ */
 export interface GraphNode {
   readonly id: string;
   readonly label: string;
   readonly type?: string | undefined;
-  readonly data?: Readonly<Record<string, unknown>> | undefined;
+  readonly data?: unknown;
 }
 
 /** A directed edge between two nodes, named by their ids. `type` selects its style. */
@@ -12,7 +15,7 @@ export interface GraphEdge {
   readonly target: string;
   readonly label?: string | undefined;
   readonly type?: string | undefined;
-  readonly data?: Readonly<Record<string, unknown>> | undefined;
+  readonly data?: unknown;
 }
 
 /** The component's own words. An application replaces any of them, for example to translate them. */
@@ -110,18 +113,21 @@ export interface GraphStyle {
 }
 
 /** Something in the application's data or styles that is not drawn as given */
-export type DataIssue =
+export type DataIssue<
+  Node extends GraphNode = GraphNode,
+  Edge extends GraphEdge = GraphEdge,
+> =
   /** Its id is taken: the first node with an id is drawn */
-  | { readonly kind: "duplicate-node"; readonly node: GraphNode }
+  | { readonly kind: "duplicate-node"; readonly node: Node }
   /** One of its nodes is not in the data, as in a part of a larger graph */
-  | { readonly kind: "dangling-edge"; readonly edge: GraphEdge }
+  | { readonly kind: "dangling-edge"; readonly edge: Edge }
   /** A colour that cannot be read, a size of 0, an unknown shape: the next lower style's value is used */
   | {
       readonly kind: "unusable-style";
       readonly field: string;
       readonly value: unknown;
       /** The node or edge whose callback answered it; without one it is the graph's style */
-      readonly of?: GraphNode | GraphEdge | undefined;
+      readonly of?: Node | Edge | undefined;
     };
 
 /** `auto` is `hierarchy` when `hierarchyTypes` names types of the data's edges, otherwise `force` */

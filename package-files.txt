@@ -48,6 +48,8 @@ package/dist/messages.d.ts
 package/dist/messages.js
 package/dist/outline.d.ts
 package/dist/outline.js
+package/dist/own.d.ts
+package/dist/own.js
 package/dist/pointer.d.ts
 package/dist/pointer.js
 package/dist/present.d.ts

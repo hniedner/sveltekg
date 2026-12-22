@@ -44,9 +44,9 @@ function rankOf({ label, id }: GraphNode, query: string): number | undefined {
 }
 
 /** What a search has found */
-export interface Found {
+export interface Found<Node extends GraphNode = GraphNode> {
   /** The application's own nodes, the best first */
-  readonly matches: GraphNode[];
+  readonly matches: Node[];
   /** How many there are, also beyond the limit */
   readonly total: number;
 }
@@ -55,14 +55,14 @@ export interface Found {
  * The nodes whose label or id contains the query in its first 1,000 characters, whatever the case and accents. A label that starts with it comes
  * first, then one with a word that does, then one that contains it, then the ids; else they keep the data's order.
  */
-export function findNodes(
-  nodes: readonly GraphNode[],
+export function findNodes<Node extends GraphNode>(
+  nodes: readonly Node[],
   query: string,
   limit = 10,
-): Found {
+): Found<Node> {
   const wanted = fold(query);
   if (wanted === "") return { matches: [], total: 0 };
-  const ranks: GraphNode[][] = [[], [], [], []];
+  const ranks: Node[][] = [[], [], [], []];
   for (const node of nodes) {
     const rank = rankOf(node, wanted);
     if (rank !== undefined) ranks[rank].push(node);

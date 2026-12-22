@@ -1,4 +1,4 @@
-<script lang="ts">
+<script lang="ts" generics="Node extends GraphNode, Edge extends GraphEdge">
   import { DEV } from "esm-env";
   import { untrack } from "svelte";
   import { usableData, type GraphData } from "./data.js";
@@ -7,6 +7,7 @@
   import { unheard, warn } from "./issues.js";
   import { FRAMES, settle } from "./layout/settle.js";
   import { DEFAULT_MESSAGES } from "./messages.js";
+  import { own } from "./own.js";
   import { Pointer, type NodeClick } from "./pointer.js";
   import { present, type Shown } from "./present.js";
   import { edgeMuted, nodeStates } from "./states.js";
@@ -30,9 +31,9 @@
 
   interface Props {
     /** Another array is other data. Keep one while the data stays: an inline `[]` is another on every update */
-    nodes: readonly GraphNode[];
+    nodes: readonly Node[];
     /** As `nodes`. An edge needs both its nodes */
-    edges: readonly GraphEdge[];
+    edges: readonly Edge[];
     /** The accessible name of the graph */
     label: string;
     /**
@@ -47,22 +48,24 @@
      * Not called where nothing is drawn
      */
     onlayout?: ((resolved: ResolvedLayout) => void) | undefined;
-    /** The look of the graph, for all nodes and edges and by type */
+    /**
+     * The look of the graph, for all nodes and edges and by type. As with `nodes`, another object or function is another
+     * look, which costs work: keep one while it says the same. This holds for the callbacks that answer for a node or
+     * an edge too
+     */
     graphStyle?: GraphStyle | undefined;
     /**
      * A node's own style, over the graph's. What it says must also be in the node's data as text: a style alone does
      * not reach the graph as text, nor a reader who cannot tell the colours apart.
      */
-    nodeStyle?:
-      ((node: GraphNode) => SomeOf<NodeStyle> | undefined) | undefined;
+    nodeStyle?: ((node: Node) => SomeOf<NodeStyle> | undefined) | undefined;
     /** An edge's own style, over the graph's, as `nodeStyle` */
-    edgeStyle?:
-      ((edge: GraphEdge) => SomeOf<EdgeStyle> | undefined) | undefined;
+    edgeStyle?: ((edge: Edge) => SomeOf<EdgeStyle> | undefined) | undefined;
     /**
      * Hears of what in the data and styles is not drawn as given, once for each data. Without it, development builds
      * warn in the console.
      */
-    ondataissue?: ((issue: DataIssue) => void) | undefined;
+    ondataissue?: ((issue: DataIssue<Node, Edge>) => void) | undefined;
     /** The ids of the nodes drawn as selected. The application owns the selection: a click changes nothing by itself */
     selected?: readonly string[] | undefined;
     /** The id of a node: all but it, its neighbours and the edges among them is muted */
@@ -71,9 +74,9 @@
      * Hides the nodes it answers false for, with their edges, from the drawing, the text and the counts. A hidden node
      * keeps its place, so hiding moves nothing.
      */
-    showNode?: ((node: GraphNode) => boolean) | undefined;
+    showNode?: ((node: Node) => boolean) | undefined;
     /** Hides edges, as `showNode` does nodes */
-    showEdge?: ((edge: GraphEdge) => boolean) | undefined;
+    showEdge?: ((edge: Edge) => boolean) | undefined;
     /** Whether a node can be dragged; it then stays there until the next layout. True by default */
     draggable?: boolean | undefined;
     /** Whether the buttons to zoom and to show the whole graph are over the drawing. True by default */
@@ -82,9 +85,9 @@
      * Called with the application's own node object when its node in the drawing is clicked, for both clicks of a
      * double click too
      */
-    onnodeclick?: ((node: GraphNode, click: NodeClick) => void) | undefined;
+    onnodeclick?: ((node: Node, click: NodeClick) => void) | undefined;
     /** With it a double click on a node does not zoom */
-    onnodedblclick?: ((node: GraphNode) => void) | undefined;
+    onnodedblclick?: ((node: Node) => void) | undefined;
     /** A click beside the nodes and edges */
     onbackgroundclick?: (() => void) | undefined;
     /** Replaces the component's own words, each on its own */
@@ -114,18 +117,24 @@
     messages,
   }: Props = $props();
 
+  type Asks<Of, Answer> = ((of: Of) => Answer) | undefined;
+
   const words = $derived({ ...DEFAULT_MESSAGES, ...messages });
   // Each on its own first: props that are spread all count as changed when one of them is, and only a derived value
   // that stays the same stops there
   const sameNodes = $derived(nodes);
   const sameEdges = $derived(edges);
   const data = $derived(usableData(sameNodes, sameEdges));
-  const sameShowNode = $derived(showNode);
-  const sameShowEdge = $derived(showEdge);
+  const sameShowNode = $derived(own<Asks<GraphNode, boolean>>(showNode));
+  const sameShowEdge = $derived(own<Asks<GraphEdge, boolean>>(showEdge));
   const visible = $derived(visibleData(data, sameShowNode, sameShowEdge));
   const sameGraphStyle = $derived(graphStyle);
-  const sameNodeStyle = $derived(nodeStyle);
-  const sameEdgeStyle = $derived(edgeStyle);
+  const sameNodeStyle = $derived(
+    own<Asks<GraphNode, SomeOf<NodeStyle> | undefined>>(nodeStyle),
+  );
+  const sameEdgeStyle = $derived(
+    own<Asks<GraphEdge, SomeOf<EdgeStyle> | undefined>>(edgeStyle),
+  );
   const styles = $derived(
     resolveStyles(visible, {
       graphStyle: sameGraphStyle,
@@ -200,9 +209,9 @@
   }
 
   const pointer = new Pointer({
-    click: (node, click) => onnodeclick?.(node, click),
+    click: (node, click) => onnodeclick?.(own<Node>(node), click),
     dblclick: (node) => {
-      onnodedblclick?.(node);
+      onnodedblclick?.(own<Node>(node));
       return onnodedblclick !== undefined;
     },
     background: () => onbackgroundclick?.(),
@@ -308,7 +317,11 @@
     const before = heard.of === data ? heard.issues : [];
     const fresh = unheard(before, [...data.issues, ...styles.issues]);
     heard = { of: data, issues: [...before, ...fresh] };
-    untrack(() => fresh.forEach((issue) => (ondataissue ?? warn)(issue)));
+    untrack(() =>
+      fresh.forEach((issue) =>
+        (ondataissue ?? warn)(own<DataIssue<Node, Edge>>(issue)),
+      ),
+    );
   });
 </script>
 
