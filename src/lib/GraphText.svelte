@@ -6,11 +6,10 @@
   interface Props {
     data: GraphData;
     words: GraphMessages;
+    /** Its entries are made only while it is open */
+    open: boolean;
   }
-  const { data, words }: Props = $props();
-
-  // Its entries are made only while it is open
-  let open = $state(false);
+  let { data, words, open = $bindable() }: Props = $props();
 </script>
 
 <details class="skg-text" bind:open>

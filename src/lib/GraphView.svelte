@@ -159,6 +159,8 @@
   let without = $state<"unsupported" | "failed">();
   let lost = $state(false);
   const notice = $derived(without ?? (lost ? "lost" : undefined));
+  // Kept here, where it outlasts data that are gone for a moment
+  let textOpen = $state(false);
   let shown: Shown | undefined;
   // The nodes are still on their way, which a user who prefers reduced motion is told instead of shown
   let run = $state.raw<Positions["run"]>();
@@ -357,6 +359,6 @@
         {/if}
       </div>
     {/if}
-    <GraphText data={visible} {words} />
+    <GraphText data={visible} {words} bind:open={textOpen} />
   {/if}
 </div>
