@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { DEFAULT_MESSAGES } from "../../src/lib/messages.ts";
 import {
+  MOTION,
   atRest,
   drag,
   inked,
@@ -152,14 +153,11 @@ test("three quick presses are three steps: a step during a glide counts from whe
   await zoomed(drawing, home, STEP ** 3);
 });
 
-for (const [motion, onTheNextFrames] of [
-  ["reduce", true],
-  ["no-preference", false],
-] as const) {
-  test(`with prefers-reduced-motion ${motion}, a zoom ${onTheNextFrames ? "jumps" : "glides"}`, async ({
+for (const [why, prepare, onTheNextFrames] of MOTION) {
+  test(`with ${why}, a zoom ${onTheNextFrames ? "jumps" : "glides"}`, async ({
     page,
   }) => {
-    await page.emulateMedia({ reducedMotion: motion });
+    await prepare(page);
     await page.clock.install();
     const { drawing, home } = await open(page);
     await page.clock.pauseAt(Date.now() + 60_000);

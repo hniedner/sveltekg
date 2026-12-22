@@ -4,7 +4,6 @@
   import { meant, type Meant } from "./keys.js";
   import { nearest, nextNode, type Direction } from "./layout/direction.js";
   import type { Place } from "./layout/place.ts";
-  import { isStill } from "./motion.js";
   import type { Handlers } from "./pointer.ts";
   import type { GraphViewMessages, GraphNode } from "./types.ts";
 
@@ -17,6 +16,8 @@
     selected: readonly string[] | undefined;
     /** The nodes are not shown while they are on their way, nor does the button go with them */
     arranging: boolean;
+    /** Whether the view jumps, by now */
+    isStill: () => boolean;
     clicks: Pick<Handlers, "click" | "dblclick">;
     onzoom: (steps: number) => void;
     onwhole: () => void;
@@ -31,6 +32,7 @@
     nodes,
     selected,
     arranging,
+    isStill,
     clicks,
     onzoom,
     onwhole,
@@ -54,6 +56,8 @@
   // The keyboard moves the focus, not the pointer
   let ring = $state(true);
   let focused = $state(false);
+  // It has come while nothing was to be seen, and arrives when the graph is there
+  let due = $state(false);
   // Enter or Space is down, for which the browser clicks the button: no click of assistive technology
   let keyed = false;
   // The node the button was over when the window lost the focus, which the button gets back with the window
@@ -113,7 +117,7 @@
   function follow(): void {
     if (byId.size === 0) {
       current = undefined;
-      visited = focused = false;
+      visited = focused = due = false;
     } else if (!current) current = arrival();
     else if (byId.has(current.id)) current = byId.get(current.id);
     else replace();
@@ -133,6 +137,9 @@
   $effect(() => {
     if (button && !arranging) untrack(put);
   });
+  $effect(() => {
+    if (due && !arranging) untrack(arrive);
+  });
 
   // Where the ring is, its node has its label
   $effect(() => drawing?.current(focused && ring ? current?.id : undefined));
@@ -146,16 +153,22 @@
     else {
       // From another element, by the keyboard: a press has forgotten what was left
       ring ||= before !== undefined;
-      arrive();
+      arriveOrWait();
     }
   }
 
   // The node may have given way meanwhile
   function back(before: string): void {
-    if (before !== current?.id) arrive();
+    if (before !== current?.id) arriveOrWait();
+  }
+
+  function arriveOrWait(): void {
+    if (arranging) due = true;
+    else arrive();
   }
 
   function arrive(): void {
+    due = false;
     if (!visited) current = arrival() ?? current;
     visited = true;
     if (!current) return;
@@ -227,13 +240,21 @@
     },
   };
 
+  // What is done while the graph is out of sight too: the others act on a node or from where the view is
+  const UNSEEN: ReadonlySet<Meant["act"]> = new Set(["zoom", "whole"]);
+
+  function act(node: GraphNode, what: Meant, held: boolean): void {
+    if (!arranging || UNSEEN.has(what.act))
+      ACTS[what.act](node, what as never, held);
+  }
+
   function onkeydown(event: KeyboardEvent): void {
     keyed ||= event.key === "Enter" || event.key === " ";
     const what = meant(event);
     if (!what || !current) return;
     event.preventDefault();
     ring = true;
-    ACTS[what.act](current, what as never, event.repeat);
+    act(current, what, event.repeat);
   }
 
   function onkeyup(event: KeyboardEvent): void {
@@ -243,9 +264,10 @@
   }
 
   function onblur(): void {
-    keyed = focused = false;
     const { activeElement } = button!.getRootNode() as Document;
-    left = activeElement === button ? current?.id : undefined;
+    // Where it has yet to arrive it has left no node
+    left = activeElement === button && !due ? current?.id : undefined;
+    keyed = focused = due = false;
     if (left !== undefined) return;
     ring = true;
   }

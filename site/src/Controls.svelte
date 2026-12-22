@@ -5,7 +5,7 @@
   // The pages about the buttons over the drawing and the zoom, synthetic data: a grid of five by five, whose middle
   // node and the one to its right have a colour of their own, by which the browser specs find them. The buttons have
   // the application's words. ?case=controls shows them, controls-off does without, controls-early calls zoomIn()
-  // before the drawing is there.
+  // before the drawing is there. Where WebGL2 is there only in software the page says so in its own words.
   interface Props {
     page: string;
   }
@@ -19,6 +19,7 @@
     zoomIn: "Closer",
     zoomOut: "Further",
     fit: "All of it",
+    slow: "Drawn plainly here",
   };
   const all: GraphNode[] = Array.from({ length: 25 }, (_, i) => ({
     id: `n${i}`,

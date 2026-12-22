@@ -22,8 +22,8 @@ test("a server render names the group and draws nothing", async () => {
   expect(body).toContain('role="group"');
   expect(body).toContain('aria-label="Anatomy"');
   expect(body).not.toContain("<canvas");
-  // The server cannot know whether the browser has WebGL2
-  expect(body).not.toContain("WebGL2");
+  // The server cannot know whether the browser has WebGL2, nor whether only in software
+  expect(body).not.toContain("skg-notice");
 });
 
 // The drawing and its buttons are in the server's markup, which jsdom's page has not without WebGL2

@@ -13,7 +13,9 @@ function counts(nodeCount: number, edgeCount: number): string {
 
 export const DEFAULT_MESSAGES: GraphViewMessages = {
   empty: "No graph to show",
-  unsupported: "This browser cannot draw the graph: WebGL2 is not available.",
+  unsupported:
+    "This browser cannot draw the graph, which is shown as text below.",
+  slow: "This browser draws without a graphics card, so the graph is shown without animation.",
   failed: "The graph could not be drawn.",
   lost: "The browser has stopped this drawing to free memory.",
   arranging: "The graph is being arranged.",

@@ -5,6 +5,7 @@ import { createRawSnippet, flushSync } from "svelte";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Drawing } from "./drawing.ts";
 import GraphKeys from "./GraphKeys.svelte";
+import type { Place } from "./layout/place.ts";
 import { DEFAULT_MESSAGES } from "./messages.ts";
 import type { GraphNode } from "./types.ts";
 
@@ -19,18 +20,21 @@ beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
 });
 
-function shown(props: { nodes?: GraphNode[]; selected?: string[] } = {}) {
+function shown(
+  props: { nodes?: GraphNode[]; selected?: string[]; arranging?: boolean } = {},
+) {
   const heard: string[] = [];
   // What is handed over with each double click
   const doubled: unknown[][] = [];
   let labelled: string | undefined;
   let drawn = () => {};
   let nodes = props.nodes ?? NODES;
+  let moved: Map<string, Place> = SPOTS;
   const spot = (id: string) =>
-    nodes.some((node) => node.id === id) ? SPOTS.get(id) : undefined;
+    nodes.some((node) => node.id === id) ? moved.get(id) : undefined;
   const drawing = {
     spot,
-    spots: () => new Map(nodes.map(({ id }) => [id, SPOTS.get(id)!])),
+    spots: () => new Map(nodes.map(({ id }) => [id, moved.get(id)!])),
     radius: () => 10,
     current: (id?: string) => (labelled = id),
     reveal: () => undefined,
@@ -46,7 +50,7 @@ function shown(props: { nodes?: GraphNode[]; selected?: string[] } = {}) {
     drawing,
     nodes,
     selected: props.selected,
-    arranging: false,
+    arranging: props.arranging ?? false,
     clicks: {
       click: ({ id }, { additive }) =>
         void heard.push(`click ${id}${additive ? " additive" : ""}`),
@@ -56,6 +60,7 @@ function shown(props: { nodes?: GraphNode[]; selected?: string[] } = {}) {
       },
     },
     onzoom: (steps) => heard.push(`zoom ${steps}`),
+    isStill: () => false,
     onwhole: () => heard.push("whole"),
     oncurrent: ({ id }) => heard.push(`current ${id}`),
     children: createRawSnippet(() => ({ render: () => "<i></i>" })),
@@ -75,6 +80,14 @@ function shown(props: { nodes?: GraphNode[]; selected?: string[] } = {}) {
     press: (node?: GraphNode) => {
       (view.component as { press(node?: GraphNode): void }).press(node);
       flushSync();
+    },
+    /** The notice comes */
+    arrange: () => view.rerender({ arranging: true }),
+    /** The notice goes: the graph is at its places by now */
+    arranged: async (at: Record<string, Place>) => {
+      moved = new Map(Object.entries(at));
+      await view.rerender({ arranging: false });
+      draw();
     },
     /** The application's data have changed, and nothing is drawn yet */
     pass: (now: GraphNode[]) => view.rerender({ nodes: now }),
@@ -125,6 +138,57 @@ test("the drawing keeps the label of the node the keyboard is on, until the focu
   flushSync();
   expect(labelled()).toBeUndefined();
 });
+
+test("while the graph is arranged out of sight the keys zoom and show it whole, and act on no node; the focus arrives when it is there", async () => {
+  const { heard, button, arranged } = shown({ arranging: true });
+  button().focus();
+  for (const key of ["ArrowRight", " ", "Enter", "+", "0"])
+    await fireEvent.keyDown(button(), { key });
+  await fireEvent.keyDown(button(), { key: "ArrowUp", shiftKey: true });
+  expect(heard).toEqual(["zoom 1", "whole"]);
+  // By now the last node is in the middle, where the first was
+  const last = NODES.at(-1)!.id;
+  await arranged({
+    ...Object.fromEntries(
+      NODES.map(({ id }, i) => [id, { x: 900 + 50 * i, y: 900 }]),
+    ),
+    [last]: { x: 0, y: 0 },
+  });
+  expect(heard).toEqual(["zoom 1", "whole", `current ${last}`]);
+});
+
+test("the focus that comes back while the graph is arranged out of sight arrives when it is there, once, unless it has left again", async () => {
+  const { heard, button, arrange, arranged } = shown({ selected: ["b"] });
+  button().focus();
+  button().blur();
+  expect(heard).toEqual(["current b"]);
+  await arrange();
+  button().focus();
+  expect(heard).toEqual(["current b"]);
+  await arranged(Object.fromEntries(SPOTS));
+  expect(heard).toEqual(["current b", "current b"]);
+  button().blur();
+  await arrange();
+  button().focus();
+  button().blur();
+  await arranged(Object.fromEntries(SPOTS));
+  expect(heard).toEqual(["current b", "current b"]);
+});
+
+test.each(["before", "after"])(
+  "the focus that came while the graph is arranged out of sight arrives also where the window loses it and has it back %s the graph is there",
+  async (when) => {
+    const { heard, button, arranged } = shown({ arranging: true });
+    button().focus();
+    // As a browser does for the window: the button is still the page's active element
+    await fireEvent.blur(button());
+    if (when === "after") await arranged(Object.fromEntries(SPOTS));
+    expect(heard).toEqual([]);
+    await fireEvent.focus(button());
+    if (when === "before") await arranged(Object.fromEntries(SPOTS));
+    expect(heard).toEqual(["current a"]);
+  },
+);
 
 test("Space and Enter that are held act once, an arrow with each repeat", async () => {
   const { heard, button } = shown();

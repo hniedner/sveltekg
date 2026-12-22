@@ -54,7 +54,10 @@ layout. Nothing below the heading "Planned" exists yet.
   (`messages.leaving`, `messages.arriving`). The node at the other end is a button that goes to its entry. With
   `onnodeclick` a node's name is a button too, which is a click on the node. A double click has no counterpart there, so
   offer what it does in another way as well.
-- Where the browser has no WebGL2 there is no drawing. That includes Chrome on a machine without a graphics card. The text
+- Without a graphics card some browsers draw WebGL2 in software. The graph is then drawn without animation, as with
+  `prefers-reduced-motion`, and a sentence says so (`messages.slow`). Moving the view of a large graph is slow there: a
+  picture of 300 nodes takes about 50 ms, one of 2,000 about 150.
+- Where the browser has no WebGL2, as Chrome on some machines without a graphics card, there is no drawing. The text
   is then open from the start, up to 10,000 nodes and edges together, and `flyTo(id)` goes to the node's entry, so the search and the legend work with it.
 - A server render works: the drawing library is loaded in the browser only.
 - The package layout, with the exports `@coding_doc/sveltekg` and `@coding_doc/sveltekg/styles.css`.
@@ -68,15 +71,16 @@ layout. Nothing below the heading "Planned" exists yet.
 
 The component has methods, reached through `bind:this`: `relayout()`, `fit()`, which shows the graph whole, `zoomIn()` and
 `zoomOut()`, and `flyTo(id)`, which moves the view to a node. While the drawing is loading or taken away they
-wait for it; where there is none, `flyTo(id)` goes to the node's entry in the text and the others do nothing. With `prefers-reduced-motion` the view
-jumps.
+wait for it; where there is none, `flyTo(id)` goes to the node's entry in the text and the others do nothing. With `prefers-reduced-motion`, and
+without a graphics card, the view jumps.
 
 The `force` layout settles before the user's eyes, in slices that leave the page responsive: about two seconds for
-2,000 nodes on a fast computer, and several times that where the browser draws without a graphics card. The view goes
+2,000 nodes on a fast computer. The view goes
 with the graph, or with the node of `flyTo(id)`, until the user presses the drawing or zooms, and again after `fit()`. After a graph has grown or shrunk the view stays where it is.
 A node that is dragged meanwhile stays where it is dropped. Nodes and edges that come during the first settling start the layout again,
-so pass a graph that arrives in parts in few steps. With `prefers-reduced-motion` a notice (`messages.arranging`)
-stands until the graph is at its end, also when a graph of more than 1,000 nodes grows.
+so pass a graph that arrives in parts in few steps. With `prefers-reduced-motion`, and without a graphics card, a notice
+(`messages.arranging`) stands until the graph is at its end, also when a graph of more than 1,000 nodes grows. A zoom that is asked for behind it is
+done at the end.
 
 ```svelte
 <script>

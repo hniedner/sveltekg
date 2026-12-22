@@ -2,6 +2,7 @@
 // colour of its own, and its box is where it stands.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
+  MOTION,
   atRest,
   drag,
   like,
@@ -371,14 +372,11 @@ test("flyTo() does nothing for an unknown or a hidden node", async ({
   expect(errors).toEqual([]);
 });
 
-for (const [motion, onTheNextFrames] of [
-  ["reduce", true],
-  ["no-preference", false],
-] as const) {
-  test(`with prefers-reduced-motion ${motion}, flyTo() ${onTheNextFrames ? "jumps" : "passes between"}`, async ({
+for (const [why, prepare, onTheNextFrames] of MOTION) {
+  test(`with ${why}, flyTo() ${onTheNextFrames ? "jumps" : "passes between"}`, async ({
     page,
   }) => {
-    await page.emulateMedia({ reducedMotion: motion });
+    await prepare(page);
     // The page's time stands still once paused, so a flight goes only as far as the test lets it
     await page.clock.install();
     const { drawing, errors } = await open(page, "act-fly");

@@ -8,7 +8,7 @@
 
   // The pages about a layout that settles before the eyes, synthetic data: a tree large enough to take many frames.
   // ?case=settle-tree shows it, settle-pulse changes a style with every frame, settle-grow can add to it, settle-grown has the added nodes from the start,
-  // settle-keys selects one node, which the focus then arrives at. A few
+  // settle-keys selects one node, which the focus then arrives at, settle-many has more than a thousand. A few
   // nodes have a colour and a size of their own, by which the browser specs find them; no node has a label.
   interface Props {
     page: string;
@@ -30,7 +30,8 @@
     target,
   });
   // Each node but the first under one of an earlier third
-  const tree = Array.from({ length: 300 }, (_, i) => `n${i}`);
+  const size = page === "settle-many" ? 1001 : 300;
+  const tree = Array.from({ length: size }, (_, i) => `n${i}`);
   const first = {
     nodes: tree.map(node),
     edges: tree.slice(1).map((id, i) => link(id, `n${Math.floor(i / 3)}`)),
@@ -42,7 +43,7 @@
   };
 
   let data = $state.raw(page === "settle-grown" ? grown : first);
-  let graph = $state<{ fit(): void }>();
+  let graph = $state<{ fit(): void; flyTo(id: string): void }>();
   // The buttons over the drawing have words of this page, none like its own button's
   const words = { zoomIn: "Closer", fit: "All of it" };
 
@@ -60,6 +61,9 @@
   <h1>SvelteKG test site: settling</h1>
   <button type="button" onclick={() => (data = grown)}>Add nodes</button>
   <button type="button" onclick={() => graph?.fit()}>Show it whole</button>
+  <button type="button" onclick={() => graph?.flyTo("n220")}>
+    Fly to n220
+  </button>
   <GraphView
     bind:this={graph}
     nodes={data.nodes}

@@ -3,6 +3,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
+  MOTION,
   atRest,
   contrast,
   drag,
@@ -529,15 +530,12 @@ test("an arrow to a node out of view brings it into view without a change of the
     .toBe(true);
 });
 
-for (const [motion, onTheNextFrames] of [
-  ["reduce", true],
-  ["no-preference", false],
-] as const) {
-  test(`with prefers-reduced-motion ${motion}, a node out of view ${onTheNextFrames ? "is there at once" : "glides into view"}`, async ({
+for (const [why, prepare, onTheNextFrames] of MOTION) {
+  test(`with ${why}, a node out of view ${onTheNextFrames ? "is there at once" : "glides into view"}`, async ({
     page,
     browserName,
   }) => {
-    await page.emulateMedia({ reducedMotion: motion });
+    await prepare(page);
     // The page's time stands still once paused, so a glide goes only as far as the test lets it
     await page.clock.install();
     const { drawing } = await open(page);
@@ -558,6 +556,32 @@ for (const [motion, onTheNextFrames] of [
     await expect
       .poll(async () => (await inside(drawing, "f")) !== undefined)
       .toBe(true);
+  });
+}
+
+for (const [why, prepare, onTheNextFrames] of MOTION) {
+  test(`with ${why}, the view that Shift and an arrow move ${onTheNextFrames ? "is there at once" : "glides"}`, async ({
+    page,
+    browserName,
+  }) => {
+    await prepare(page);
+    // The page's time stands still once paused, so a glide goes only as far as the test lets it
+    await page.clock.install();
+    const { drawing, home } = await open(page);
+    await page.clock.pauseAt(Date.now() + 60_000);
+    await enter(page, browserName);
+    const { width } = (await drawing.boundingBox())!;
+    // A quarter of the view, against which the picture goes
+    const isThere = async () => {
+      const at = (await spots(drawing, ["e"])).e;
+      return !!at && Math.abs(at.x - home.e!.x + width / 4) <= 3;
+    };
+    await press(page, "Shift+ArrowRight");
+    // Three frames
+    await page.clock.runFor(50);
+    await expect.poll(isThere).toBe(onTheNextFrames);
+    await page.clock.runFor(5000);
+    await expect.poll(isThere).toBe(true);
   });
 }
 
