@@ -88,7 +88,7 @@ function sameCore(
     const near = neighbours(each);
     return center.flatMap((id) => near.get(id) ?? []);
   });
-  return String(then) === String(now) ? [...center, ...now] : [];
+  return String(then) === String(now) ? [...new Set([...center, ...now])] : [];
 }
 
 /**

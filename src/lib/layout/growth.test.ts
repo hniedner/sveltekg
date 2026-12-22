@@ -318,6 +318,23 @@ test.each([
   },
 );
 
+test("radial: two edges to the only neighbour of a dragged centre count as one", () => {
+  const family = "a>c a>c a1>a a2>a a3>a a4>a";
+  const positions = new Positions();
+  const look = (ids: string, edges: string) =>
+    update(positions, graph(ids, edges), "radial", { center: ["c"] }).places;
+  look("c b d e a a1 a2 a3 a4", `b>c d>c e>c ${family}`);
+  // By now the picture is turned against a new layout
+  const before = look("c a a1 a2 a3 a4", family);
+  const { x, y } = spot(before)("c");
+  positions.move("c", { x: x + 300, y: y + 300 });
+  const after = look("c a a1 a2 a3 a4 z", `${family} z>a4`);
+  const far = ["a", "a1", "a2", "a3", "a4"].map((id) =>
+    distance(spot(before)(id), spot(after)(id)),
+  );
+  expect(Math.max(...far)).toBeLessThan(1);
+});
+
 test("radial: nodes opened away from the centre leave the first ring exactly where it is, also after the centre was opened", () => {
   const positions = new Positions();
   const options = { center: ["n0"] };
