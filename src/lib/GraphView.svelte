@@ -51,9 +51,9 @@
      * Hears of what in the data and styles is not drawn as given, once for each data. Without it, development builds
      * warn in the console.
      */
-    onDataIssue?: ((issue: DataIssue) => void) | undefined;
+    ondataissue?: ((issue: DataIssue) => void) | undefined;
     /** Called with the application's own node object when its node in the drawing is clicked */
-    onNodeClick?: ((node: GraphNode) => void) | undefined;
+    onnodeclick?: ((node: GraphNode) => void) | undefined;
     /** Replaces the component's own words, each on its own */
     messages?: Partial<GraphMessages> | undefined;
   }
@@ -67,8 +67,8 @@
     graphStyle,
     nodeStyle,
     edgeStyle,
-    onDataIssue,
-    onNodeClick,
+    ondataissue,
+    onnodeclick,
     messages,
   }: Props = $props();
 
@@ -131,7 +131,7 @@
       .then(({ createDrawing, Positions }) => {
         if (ended) return;
         own = createDrawing(element, {
-          onNodeClick: (node) => onNodeClick?.(node),
+          onnodeclick: (node) => onnodeclick?.(node),
           onLost: () => (lost = true),
           onRestored: () => (lost = false),
         });
@@ -171,7 +171,7 @@
     const before = heard.of === data ? heard.issues : [];
     const fresh = unheard(before, [...data.issues, ...styles.issues]);
     heard = { of: data, issues: [...before, ...fresh] };
-    untrack(() => fresh.forEach((issue) => (onDataIssue ?? warn)(issue)));
+    untrack(() => fresh.forEach((issue) => (ondataissue ?? warn)(issue)));
   });
 </script>
 

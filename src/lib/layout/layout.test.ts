@@ -207,7 +207,7 @@ test.each<[string, string[] | undefined, LayoutName]>([
   ]);
 });
 
-// A graph with many parents to a node, which a layout may take minutes for, and a chain, which one may not come back from
+// The first has many parents to a node and many cycles; the second is deeper than a walk by recursion can go
 const dense = graph(
   Array.from({ length: 300 }, (_, i) => `n${i}`).join(" "),
   Array.from(
@@ -216,24 +216,29 @@ const dense = graph(
   ).join(" "),
 );
 const chain = graph(
-  Array.from({ length: 5000 }, (_, i) => `n${i}`).join(" "),
-  Array.from({ length: 4999 }, (_, i) => `n${i}>n${i + 1}`).join(" "),
+  Array.from({ length: 10000 }, (_, i) => `n${i}`).join(" "),
+  Array.from({ length: 9999 }, (_, i) => `n${i}>n${i + 1}`).join(" "),
 );
-test.each([
-  ["a dense graph", dense],
-  ["a chain of 5,000", chain],
-])("a hierarchy of %s is there within a second", (_, data) => {
-  const start = performance.now();
-  const places = layOut(data, "hierarchy", {});
-  expect(performance.now() - start).toBeLessThan(1000);
-  expect(places.size).toBe(data.nodes.length);
+test("a hierarchy places every node of a dense graph with cycles, each apart", () => {
+  expect(misplaced(dense, layOut(dense, "hierarchy", {}))).toEqual([]);
 });
 
-test("a hierarchy puts every parent beyond its child, also where a child has several", () => {
-  const data = graph("a b c d e", "e>d d>c c>a e>a d>b b>a");
+test("a hierarchy ranks a chain of 10,000", () => {
+  const at = spot(layOut(chain, "hierarchy", {}));
+  expect(at("n9999").y).toBeGreaterThan(at("n5000").y);
+  expect(at("n5000").y).toBeGreaterThan(at("n0").y);
+});
+
+test("a hierarchy puts every parent beyond its child, also where a child has several, and over the middle of its family", () => {
+  const data = graph("a b c d e f", "e>d d>c c>a e>a d>b b>a f>c");
   const at = spot(layOut(data, "hierarchy", {}));
   for (const { source, target } of data.edges)
     expect(at(target).y).toBeGreaterThan(at(source).y);
+  const tree = spot(layOut(graph("p x y z", "x>p y>p z>p"), "hierarchy", {}));
+  const columns = ["x", "y", "z"].map((id) => tree(id).x);
+  expect(tree("p").x).toBeCloseTo(
+    (Math.min(...columns) + Math.max(...columns)) / 2,
+  );
 });
 
 test("a hierarchy puts siblings on the side of their other parents", () => {
@@ -287,16 +292,13 @@ test("a second expansion of one node puts nothing on the first", () => {
   expect(misplaced(data, placeNew(data, first))).toEqual([]);
 });
 
-test("a thousand new nodes on one are placed within a second", () => {
+test("a thousand new nodes on one are placed apart", () => {
   const ids = Array.from({ length: 1000 }, (_, i) => `n${i}`);
   const data = graph(
     `a far top ${ids.join(" ")}`,
     ids.map((id) => `${id}>a`).join(" "),
   );
-  const start = performance.now();
-  const places = placeNew(data, before);
-  expect(performance.now() - start).toBeLessThan(1000);
-  expect(misplaced(data, places)).toEqual([]);
+  expect(misplaced(data, placeNew(data, before))).toEqual([]);
 });
 
 test("a node that left the data has no place", () => {

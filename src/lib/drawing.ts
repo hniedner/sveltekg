@@ -103,7 +103,7 @@ export interface Drawing {
 }
 
 export interface DrawingEvents {
-  onNodeClick(node: GraphNode): void;
+  onnodeclick(node: GraphNode): void;
   /** The browser has taken the drawing's WebGL context away, as it does when a page holds too many */
   onLost(): void;
   onRestored(): void;
@@ -127,7 +127,7 @@ export function createDrawing(
     styles: STYLES,
   });
   sigma.on("clickNode", ({ node }) =>
-    events.onNodeClick(graph.getNodeAttribute(node, "node")),
+    events.onnodeclick(graph.getNodeAttribute(node, "node")),
   );
   sigma.on("webglContextLost", () => events.onLost());
   sigma.on("webglContextRestored", () => events.onRestored());

@@ -64,7 +64,7 @@
       counted();
       return { color: picked };
     }}
-    onDataIssue={(issue: DataIssue) => issues.push(issue.kind)}
+    ondataissue={(issue: DataIssue) => issues.push(issue.kind)}
   />
   <ul aria-label="Data issues">
     {#each issues as issue, index (index)}

@@ -9,13 +9,14 @@ layout. Nothing below the heading "Planned" exists yet.
 ## What exists
 
 - `GraphView` draws labelled nodes and directed edges, also parallel edges and loops, with sigma and WebGL2. A click on
-  a node calls `onNodeClick`.
+  a node calls `onnodeclick`.
 - `graphStyle` sets the look of nodes (shape, colour, size, border) and edges (colour, width, curve) for all and by
   type; `nodeStyle` and `edgeStyle` answer for a single one. Colours are hex or comma-separated `rgb()`.
-- `onDataIssue` hears of data that is not drawn as given: a repeated node id, an edge without both its nodes, a style
+- `ondataissue` hears of data that is not drawn as given: a repeated node id, an edge without both its nodes, a style
   value that cannot be used.
 - `layout` arranges the nodes: `auto`, `force`, `hierarchy`, `radial`, `concentric` or `grid`, with `layoutOptions`
-  (`hierarchyTypes`, `direction`, `center`). The same data give the same picture. When the data grow, the nodes that
+  (`hierarchyTypes`, `direction`, `center`). `hierarchy` ranks the nodes and draws them as a tidy tree; it
+  routes no edge around a node. The same data give the same picture. When the data grow, the nodes that
   are there stay, and new ones go near their neighbours.
 - "Graph as text" under the drawing lists every node with the edges that leave it. It also serves where the browser has
   no WebGL2 or takes the drawing away.
