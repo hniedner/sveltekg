@@ -44,9 +44,9 @@ function rankOf({ label, id }: GraphNode, query: string): number | undefined {
 }
 
 /** What a search has found */
-export interface Found<Node extends GraphNode = GraphNode> {
+export interface FoundNodes<Node extends GraphNode = GraphNode> {
   /** The application's own nodes, the best first */
-  readonly matches: Node[];
+  readonly matches: readonly Node[];
   /** How many there are, also beyond the limit */
   readonly total: number;
 }
@@ -59,7 +59,7 @@ export function findNodes<Node extends GraphNode>(
   nodes: readonly Node[],
   query: string,
   limit = 10,
-): Found<Node> {
+): FoundNodes<Node> {
   const wanted = fold(query);
   if (wanted === "") return { matches: [], total: 0 };
   const ranks: Node[][] = [[], [], [], []];

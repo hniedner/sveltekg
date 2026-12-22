@@ -1,6 +1,6 @@
 // What the clicks the drawing library tells of are to the application. It calls any second release within its time a
 // double click, also after a drag and on another node.
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { Pointer, type Target } from "./pointer.ts";
 
 const heart = { id: "heart", label: "Heart" };
@@ -60,6 +60,24 @@ test.each([
     click(heart);
     double(heart);
     expect(heard).toEqual(expected);
+  },
+);
+
+test.each([
+  [{}, false],
+  [{ ctrlKey: true }, true],
+  [{ metaKey: true }, true],
+  [{ shiftKey: true }, true],
+])(
+  "a double click whose second click has %j is told with additive %s",
+  (keys, additive) => {
+    const dblclick = vi.fn(() => true);
+    const it = new Pointer({ click: vi.fn(), dblclick, background: vi.fn() });
+    it.press(here);
+    it.click(heart, here, event);
+    it.press(here);
+    it.double(heart, here, new MouseEvent("click", keys), vi.fn());
+    expect(dblclick.mock.calls).toEqual([[heart, { additive }]]);
   },
 );
 

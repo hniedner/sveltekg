@@ -85,7 +85,7 @@ test("by default three buttons in a named group lie over the drawing, read after
     - group "${DEFAULT_MESSAGES.controls}":
       - button "${DEFAULT_MESSAGES.zoomIn}"
       - button "${DEFAULT_MESSAGES.zoomOut}"
-      - button "${DEFAULT_MESSAGES.showWhole}"
+      - button "${DEFAULT_MESSAGES.fit}"
   `);
   // Those that are smaller than 24 px or not within the drawing
   await expect

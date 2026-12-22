@@ -1,0 +1,148 @@
+// What each component takes.
+import type { NodeClick } from "./pointer.ts";
+import type {
+  DataIssue,
+  EdgeStyle,
+  GraphEdge,
+  GraphLayout,
+  GraphLayoutChooserMessages,
+  GraphLegendEntry,
+  GraphLegendMessages,
+  GraphNode,
+  GraphSearchMessages,
+  GraphStyle,
+  GraphViewMessages,
+  LayoutFunction,
+  LayoutOptions,
+  NodeStyle,
+  ResolvedLayout,
+  SomeOf,
+} from "./types.ts";
+
+/** What `GraphView` takes. `Node` and `Edge` are the application's own types */
+export interface GraphViewProps<
+  Node extends GraphNode = GraphNode,
+  Edge extends GraphEdge = GraphEdge,
+> {
+  /** Another array is other data. Keep one while the data stays: an inline `[]` is another on every update */
+  nodes: readonly Node[];
+  /** As `nodes`. An edge needs both its nodes */
+  edges: readonly Edge[];
+  /** The accessible name of the graph */
+  label: string;
+  /**
+   * How the nodes are arranged, `auto` by default. The graph is laid out when the layout or an option it reads
+   * changes in value, by `relayout()`, and when it is another graph: one that shares no two nodes with the last. When
+   * it grows or shrinks, `hierarchy` and `radial` keep their shape around the node that got or lost the most
+   * neighbours, which stays; `force` settles from where the nodes are; under `concentric` and `grid` nodes stay, and
+   * new ones go near their neighbours. A function is a layout of the application's own, moved as `hierarchy` is when
+   * the graph grows. While its first answer is awaited a notice stands in place of the graph
+   */
+  layout?: GraphLayout | LayoutFunction<Node, Edge> | undefined;
+  layoutOptions?: LayoutOptions | undefined;
+  /**
+   * Hears which layout the nodes stand in, first and whenever it changes: what `auto` stands for, or the one named.
+   * Undefined for one of the application's own. Not called where nothing is drawn
+   */
+  onlayout?: ((resolved: ResolvedLayout | undefined) => void) | undefined;
+  /**
+   * The look of the graph, for all nodes and edges and by type. As with `nodes`, another object or function is another
+   * look, which costs work: keep one while it says the same. This holds for the callbacks that answer for a node or
+   * an edge too
+   */
+  graphStyle?: GraphStyle | undefined;
+  /**
+   * A node's own style, over the graph's. What it says must also be in the node's data as text: a style alone does
+   * not reach the graph as text, nor a reader who cannot tell the colours apart.
+   */
+  nodeStyle?: ((node: Node) => SomeOf<NodeStyle> | undefined) | undefined;
+  /** An edge's own style, over the graph's, as `nodeStyle` */
+  edgeStyle?: ((edge: Edge) => SomeOf<EdgeStyle> | undefined) | undefined;
+  /**
+   * Hears of what in the data and styles is not drawn as given, once for each data. Without it, development builds
+   * warn in the console.
+   */
+  ondataissue?: ((issue: DataIssue<Node, Edge>) => void) | undefined;
+  /** The ids of the nodes drawn as selected. The application owns the selection: a click changes nothing by itself */
+  selected?: readonly string[] | undefined;
+  /** The id of a node: all but it, its neighbours and the edges among them is muted */
+  spotlight?: string | undefined;
+  /**
+   * Hides the nodes it answers false for, with their edges, from the drawing, the text and the counts. A hidden node
+   * keeps its place, so hiding moves nothing.
+   */
+  showNode?: ((node: Node) => boolean) | undefined;
+  /** Hides edges, as `showNode` does nodes */
+  showEdge?: ((edge: Edge) => boolean) | undefined;
+  /** Whether a node can be dragged; it then stays there until the next layout. True by default */
+  draggable?: boolean | undefined;
+  /** Whether the buttons to zoom and to show the whole graph are over the drawing. True by default */
+  controls?: boolean | undefined;
+  /**
+   * Called with the application's own node object when its node in the drawing is clicked, for both clicks of a
+   * double click too, or its name in the graph as text, which this makes a button
+   */
+  onnodeclick?: ((node: Node, click: NodeClick) => void) | undefined;
+  /** With it a double click on a node does not zoom */
+  onnodedblclick?: ((node: Node, click: NodeClick) => void) | undefined;
+  /** A click beside the nodes and edges */
+  onbackgroundclick?: (() => void) | undefined;
+  /**
+   * Hears which node the keys act on: when the focus arrives in the drawing and when it goes to another node, by the
+   * keyboard or a press
+   */
+  oncurrent?: ((node: Node) => void) | undefined;
+  /** Replaces the component's own words, each on its own */
+  messages?: Partial<GraphViewMessages> | undefined;
+}
+
+export interface GraphLegendProps {
+  /** The same as `GraphView` has */
+  graphStyle?: GraphStyle | undefined;
+  /** What is listed, in this order. By default the types that `graphStyle` has a style for */
+  nodeTypes?: readonly string[] | undefined;
+  edgeTypes?: readonly string[] | undefined;
+  /** The text of a type, which is the type itself where there is none */
+  labels?:
+    | {
+        readonly node?: Readonly<Record<string, string>> | undefined;
+        readonly edge?: Readonly<Record<string, string>> | undefined;
+      }
+    | undefined;
+  /** The types that are not shown. The application holds them, and hides them by `showNode` and `showEdge` */
+  hidden?:
+    | {
+        readonly node?: readonly string[] | undefined;
+        readonly edge?: readonly string[] | undefined;
+      }
+    | undefined;
+  /** With it each entry is a button that shows and hides its type; it changes nothing by itself */
+  ontoggle?: ((entry: GraphLegendEntry) => void) | undefined;
+  /** Replaces the component's own words, each on its own */
+  messages?: Partial<GraphLegendMessages> | undefined;
+}
+
+export interface GraphLayoutChooserProps {
+  /** What is offered, in this order; the current layout belongs to it */
+  layouts: readonly GraphLayout[];
+  /**
+   * The current layout. The application holds it: a choice changes nothing by itself. Undefined where it is none of
+   * those that are offered, as one of the application's own
+   */
+  layout: GraphLayout | undefined;
+  /** What `auto` stands for, as `GraphView` reports it by `onlayout` */
+  resolved?: ResolvedLayout | undefined;
+  onchoose: (layout: GraphLayout) => void;
+  /** Replaces the component's own words, each on its own */
+  messages?: Partial<GraphLayoutChooserMessages> | undefined;
+}
+
+export interface GraphSearchProps<Node extends GraphNode = GraphNode> {
+  nodes: readonly Node[];
+  /** Hears of the application's own node. What follows, as to select it and to fly to it, is the application's */
+  onchoose: (node: Node) => void;
+  /** How many matches are shown at most, 10 by default */
+  limit?: number | undefined;
+  /** Replaces the component's own words, each on its own */
+  messages?: Partial<GraphSearchMessages> | undefined;
+}

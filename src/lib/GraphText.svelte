@@ -3,11 +3,11 @@
   import type { GraphData } from "./data.ts";
   import { isAdditive, type NodeClick } from "./pointer.js";
   import { graphAsText } from "./text.js";
-  import type { GraphMessages, GraphNode } from "./types.ts";
+  import type { GraphViewMessages, GraphNode } from "./types.ts";
 
   interface Props {
     data: GraphData;
-    words: GraphMessages;
+    words: GraphViewMessages;
     selected: readonly string[] | undefined;
     /** Without it a node's name is plain text */
     onclick: ((node: GraphNode, click: NodeClick) => void) | undefined;

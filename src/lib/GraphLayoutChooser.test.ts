@@ -1,7 +1,9 @@
 // The chooser on its own. With a graph it is site/browser/chooser.spec.ts.
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { expect, test, vi } from "vitest";
+import { unusable } from "../../test/unusable-words.ts";
 import { GraphLayoutChooser, type GraphLayout } from "./index.ts";
+import { DEFAULT_LAYOUT_MESSAGES } from "./messages.ts";
 
 const layouts: GraphLayout[] = [
   "grid",
@@ -19,9 +21,12 @@ const options = () =>
 const current = () =>
   [...select().selectedOptions].map((option) => option.textContent.trim());
 
-// As a user's choice does: the option is selected, then the select says so
+// As a user's choice does: the option is selected, then the select says so. To pick the one that is selected already
+// is no change, of which a browser says nothing
 async function choose(name: string): Promise<void> {
-  screen.getByRole<HTMLOptionElement>("option", { name }).selected = true;
+  const option = screen.getByRole<HTMLOptionElement>("option", { name });
+  if (option.selected) return;
+  option.selected = true;
   await fireEvent.input(select());
   await fireEvent.change(select());
 }
@@ -121,6 +126,80 @@ test.each([
   expect(options()).toEqual(expected);
 });
 
+test.each([
+  ...unusable(DEFAULT_LAYOUT_MESSAGES),
+  ...unusable(DEFAULT_LAYOUT_MESSAGES.names).map(
+    ([name, names]) => [`names of layouts: ${name}`, { names }] as const,
+  ),
+])("%s leave the chooser its own", (_, messages) => {
+  const props = { layouts, layout: "auto", resolved: "force" } as const;
+  expect(() =>
+    render(GraphLayoutChooser, { ...props, onchoose: vi.fn(), messages }),
+  ).not.toThrow();
+  expect(
+    screen.getByRole<HTMLSelectElement>("combobox").labels[0].firstChild
+      ?.textContent,
+  ).toMatch(/^\s*Layout\s*$/);
+  expect(options()).toEqual([
+    "Grid",
+    "Automatic (Force)",
+    "Force",
+    "Radial",
+    "Concentric",
+    "Hierarchy",
+  ]);
+});
+
+test("a name that can be used is taken beside those that cannot, also where auto names it", () => {
+  render(GraphLayoutChooser, {
+    layouts: ["auto", "force", "grid"],
+    layout: "auto",
+    resolved: "force",
+    onchoose: vi.fn(),
+    messages: { names: { auto: " ", force: "Kräfte", grid: "" } },
+  });
+  expect(options()).toEqual(["Automatic (Kräfte)", "Kräfte", "Grid"]);
+});
+
+// Of those that are offered
+const chosen = () =>
+  screen
+    .queryAllByRole("option", { selected: true })
+    .map((option) => option.textContent.trim());
+
+test("without a layout none of the options is chosen, and auto names none", () => {
+  render(GraphLayoutChooser, {
+    layouts: ["auto", "force"],
+    layout: undefined,
+    resolved: "force",
+    onchoose: vi.fn(),
+  });
+  expect(options()).toEqual(["Automatic", "Force"]);
+  expect(chosen()).toEqual([]);
+});
+
+test("without a layout every choice is heard, the first option's too, and none is chosen until the application takes it up", async () => {
+  const onchoose = vi.fn();
+  const props = { layouts, layout: undefined, onchoose };
+  const { rerender } = render(GraphLayoutChooser, props);
+  await choose("Grid");
+  expect(onchoose.mock.calls).toEqual([["grid"]]);
+  expect(chosen()).toEqual([]);
+  await choose("Grid");
+  await choose("Force");
+  expect(onchoose.mock.calls).toEqual([["grid"], ["grid"], ["force"]]);
+  await rerender({ layout: "grid" });
+  expect(chosen()).toEqual(["Grid"]);
+});
+
+test("a layout that the application takes back leaves none chosen", async () => {
+  const props = { layouts, onchoose: vi.fn() };
+  const { rerender } = render(GraphLayoutChooser, { ...props, layout: "grid" });
+  expect(chosen()).toEqual(["Grid"]);
+  await rerender({ layout: undefined });
+  expect(chosen()).toEqual([]);
+});
+
 test("every class of the chooser is the package's", () => {
   const { container } = render(GraphLayoutChooser, {
     layouts,
@@ -143,6 +222,19 @@ test("when a form around it is reset, the application's layout is still the one 
   });
   form.reset();
   expect(current()).toEqual(["Radial"]);
+});
+
+test("when a form around it is reset, a chooser without a layout has still none chosen", async () => {
+  const form = document.body.appendChild(document.createElement("form"));
+  const onchoose = vi.fn();
+  render(GraphLayoutChooser, {
+    target: form,
+    props: { layouts, layout: undefined, onchoose },
+  });
+  form.reset();
+  expect(chosen()).toEqual([]);
+  await choose("Grid");
+  expect(onchoose.mock.calls).toEqual([["grid"]]);
 });
 
 test("an application's own name for auto stays when it is known which layout that is", () => {

@@ -2,25 +2,31 @@ export { default as GraphLegend } from "./GraphLegend.svelte";
 export { default as GraphSearch } from "./GraphSearch.svelte";
 export { default as GraphView } from "./GraphView.svelte";
 export { default as GraphLayoutChooser } from "./GraphLayoutChooser.svelte";
-export { findNodes, type Found } from "./find.js";
+export { findNodes, type FoundNodes } from "./find.js";
 export type { NodeClick } from "./pointer.ts";
+export type {
+  GraphLayoutChooserProps,
+  GraphLegendProps,
+  GraphSearchProps,
+  GraphViewProps,
+} from "./props.ts";
 export type {
   DataIssue,
   EdgeStyle,
   GraphEdge,
   GraphLayout,
-  GraphMessages,
+  GraphViewMessages,
   GraphNode,
   GraphStyle,
   LayoutFunction,
-  LayoutMessages,
+  GraphLayoutChooserMessages,
   LayoutOptions,
-  LegendEntry,
-  LegendMessages,
+  GraphLegendEntry,
+  GraphLegendMessages,
   NodeShape,
   NodeStyle,
-  Place,
   ResolvedLayout,
-  SearchMessages,
+  GraphSearchMessages,
   SomeOf,
+  Place as GraphPlace,
 } from "./types.ts";

@@ -65,7 +65,7 @@
   const words = {
     zoomIn: "Closer",
     zoomOut: "Further",
-    showWhole: "All of it",
+    fit: "All of it",
   };
 
   const buttons: [string, () => void][] = [

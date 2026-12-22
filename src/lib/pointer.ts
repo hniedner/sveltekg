@@ -16,7 +16,7 @@ type Click = MouseEvent | TouchEvent;
 export interface Handlers {
   readonly click: (node: GraphNode, click: NodeClick) => void;
   /** Answers whether anyone listens */
-  readonly dblclick: (node: GraphNode) => boolean;
+  readonly dblclick: (node: GraphNode, click: NodeClick) => boolean;
   readonly background: () => void;
 }
 
@@ -63,14 +63,17 @@ export class Pointer {
   double(target: Target, at: Place, event: Click, keep: () => void): void {
     this.click(target, at, event);
     const again = this.#clicked !== undefined && this.#clicked === this.#before;
-    if (!again || this.#listens(target)) keep();
+    if (!again || this.#listens(target, event)) keep();
   }
 
   #dragged({ x, y }: Place): boolean {
     return Math.hypot(x - this.#pressed.x, y - this.#pressed.y) > STILL;
   }
 
-  #listens(target: Target): boolean {
-    return typeof target !== "string" && this.#handlers.dblclick(target);
+  #listens(target: Target, event: Click): boolean {
+    return (
+      typeof target !== "string" &&
+      this.#handlers.dblclick(target, { additive: isAdditive(event) })
+    );
   }
 }

@@ -7,7 +7,7 @@
     type GraphNode,
     type LayoutFunction,
     type LayoutOptions,
-    type Place,
+    type GraphPlace,
     type ResolvedLayout,
   } from "@coding_doc/sveltekg";
 
@@ -42,7 +42,7 @@
   };
 
   // Each larger graph has its nodes further apart
-  function calm(count: number): Record<string, Place> {
+  function calm(count: number): Record<string, GraphPlace> {
     const more = count - first.nodes.length;
     return {
       corner: { x: 0, y: 0 },
@@ -57,7 +57,7 @@
       latest: { x: 610, y: 30 },
     };
   }
-  const turned = (count: number): Record<string, Place> => ({
+  const turned = (count: number): Record<string, GraphPlace> => ({
     ...calm(count),
     child: { x: 400, y: 250 },
     parent: { x: 400, y: 120 },
@@ -71,7 +71,7 @@
     const { length } = nodes;
     const places = shape(length);
     // Each larger graph also stands elsewhere as a whole
-    const placeOf = (id: string): Place => ({
+    const placeOf = (id: string): GraphPlace => ({
       x: places[id].x + 5000 * length,
       y: places[id].y + 700 * length,
     });

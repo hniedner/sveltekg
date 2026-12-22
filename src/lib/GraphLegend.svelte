@@ -1,35 +1,10 @@
 <script lang="ts">
   import { tick } from "svelte";
   import GraphSample from "./GraphSample.svelte";
-  import { DEFAULT_LEGEND_MESSAGES } from "./messages.js";
+  import { DEFAULT_LEGEND_MESSAGES, mergeMessages } from "./messages.js";
   import { resolveStyles } from "./style.js";
-  import type { GraphStyle, LegendEntry, LegendMessages } from "./types.ts";
+  import type { GraphLegendProps } from "./props.ts";
 
-  interface Props {
-    /** The same as `GraphView` has */
-    graphStyle?: GraphStyle | undefined;
-    /** What is listed, in this order. By default the types that `graphStyle` has a style for */
-    nodeTypes?: readonly string[] | undefined;
-    edgeTypes?: readonly string[] | undefined;
-    /** The text of a type, which is the type itself where there is none */
-    labels?:
-      | {
-          readonly nodes?: Readonly<Record<string, string>> | undefined;
-          readonly edges?: Readonly<Record<string, string>> | undefined;
-        }
-      | undefined;
-    /** The types that are not shown. The application holds them, and hides them by `showNode` and `showEdge` */
-    hidden?:
-      | {
-          readonly nodes?: readonly string[] | undefined;
-          readonly edges?: readonly string[] | undefined;
-        }
-      | undefined;
-    /** With it each entry is a button that shows and hides its type; it changes nothing by itself */
-    ontoggle?: ((entry: LegendEntry) => void) | undefined;
-    /** Replaces the component's own words, each on its own */
-    messages?: Partial<LegendMessages> | undefined;
-  }
   const {
     graphStyle,
     nodeTypes,
@@ -38,9 +13,9 @@
     hidden,
     ontoggle,
     messages,
-  }: Props = $props();
+  }: GraphLegendProps = $props();
 
-  const words = $derived({ ...DEFAULT_LEGEND_MESSAGES, ...messages });
+  const words = $derived(mergeMessages(DEFAULT_LEGEND_MESSAGES, messages));
   const id = $props.id();
 
   // A type's own style is the one a node or edge of it has that says nothing itself
@@ -73,8 +48,8 @@
         entries: nodes.map((type, index) => ({
           key: keyOf(nodes, index),
           type,
-          text: textOf(labels?.nodes, type),
-          off: hidden?.nodes?.includes(type) ?? false,
+          text: textOf(labels?.node, type),
+          off: hidden?.node?.includes(type) ?? false,
           sample: { node: styles.nodes[index] },
         })),
       },
@@ -84,8 +59,8 @@
         entries: edges.map((type, index) => ({
           key: keyOf(edges, index),
           type,
-          text: textOf(labels?.edges, type),
-          off: hidden?.edges?.includes(type) ?? false,
+          text: textOf(labels?.edge, type),
+          off: hidden?.edge?.includes(type) ?? false,
           sample: { edge: styles.edges[index] },
         })),
       },

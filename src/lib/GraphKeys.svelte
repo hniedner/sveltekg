@@ -6,11 +6,11 @@
   import type { Place } from "./layout/place.ts";
   import { isStill } from "./motion.js";
   import type { Handlers } from "./pointer.ts";
-  import type { GraphMessages, GraphNode } from "./types.ts";
+  import type { GraphViewMessages, GraphNode } from "./types.ts";
 
   interface Props {
     label: string;
-    words: GraphMessages;
+    words: GraphViewMessages;
     drawing: Drawing | undefined;
     /** Those that are drawn */
     nodes: readonly GraphNode[];
@@ -218,7 +218,12 @@
       if (!held) click(node, additive);
     },
     enter: (node, _, held) => {
-      if (!held && byId.has(node.id) && !clicks.dblclick(node)) click(node);
+      if (
+        !held &&
+        byId.has(node.id) &&
+        !clicks.dblclick(node, { additive: false })
+      )
+        click(node);
     },
   };
 

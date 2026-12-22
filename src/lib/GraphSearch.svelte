@@ -1,21 +1,13 @@
 <script lang="ts" generics="Node extends GraphNode = GraphNode">
   import { on } from "svelte/events";
   import { findNodes } from "./find.js";
-  import { DEFAULT_SEARCH_MESSAGES } from "./messages.js";
-  import type { GraphNode, SearchMessages } from "./types.ts";
+  import { DEFAULT_SEARCH_MESSAGES, mergeMessages } from "./messages.js";
+  import type { GraphSearchProps } from "./props.ts";
+  import type { GraphNode } from "./types.ts";
 
-  interface Props {
-    nodes: readonly Node[];
-    /** Hears of the application's own node. What follows, as to select it and to fly to it, is the application's */
-    onchoose: (node: Node) => void;
-    /** How many matches are shown at most, 10 by default */
-    limit?: number | undefined;
-    /** Replaces the component's own words, each on its own */
-    messages?: Partial<SearchMessages> | undefined;
-  }
-  const { nodes, onchoose, limit, messages }: Props = $props();
+  const { nodes, onchoose, limit, messages }: GraphSearchProps<Node> = $props();
 
-  const words = $derived({ ...DEFAULT_SEARCH_MESSAGES, ...messages });
+  const words = $derived(mergeMessages(DEFAULT_SEARCH_MESSAGES, messages));
   const id = $props.id();
 
   let query = $state("");

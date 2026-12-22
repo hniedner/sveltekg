@@ -92,6 +92,8 @@ package/dist/pointer.d.ts
 package/dist/pointer.js
 package/dist/present.d.ts
 package/dist/present.js
+package/dist/props.d.ts
+package/dist/props.js
 package/dist/stage.d.ts
 package/dist/stage.js
 package/dist/state-fields.d.ts

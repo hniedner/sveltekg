@@ -11,12 +11,13 @@ import {
   GraphView,
   type DataIssue,
   type GraphEdge,
-  type GraphMessages,
+  type GraphViewMessages,
   type GraphNode,
   type GraphStyle,
 } from "./index.ts";
 import EffectHost from "../../test/EffectHost.svelte";
 import HidingHost from "../../test/HidingHost.svelte";
+import { unusable } from "../../test/unusable-words.ts";
 import { DEFAULT_MESSAGES } from "./messages.ts";
 
 const nodes = [
@@ -286,13 +287,96 @@ test("there are default words for the edges that leave and those that arrive, al
 });
 
 test("the application words the summary of the text alternative", () => {
-  const messages: Partial<GraphMessages> = {
+  const messages: Partial<GraphViewMessages> = {
     asText: (n, e) => `Als Text: ${n} Knoten, ${e} Kanten`,
   };
   render(GraphView, { nodes, edges, label: "Anatomie", messages });
   expect(screen.getByText("Als Text: 3 Knoten, 2 Kanten").tagName).toBe(
     "SUMMARY",
   );
+});
+
+// A node whose label is empty, so that the text needs every word: its name, the relations and the summary
+function inWords(messages: Partial<GraphViewMessages>) {
+  const graph = {
+    nodes: [
+      { id: "a", label: "Heart" },
+      { id: "b", label: "", type: "organ" },
+    ],
+    edges: [{ source: "a", target: "b", type: "is_a" }],
+    label: "Anatomy",
+  };
+  expect(() => render(GraphView, { ...graph, messages })).not.toThrow();
+  return {
+    notice: document.querySelector(".skg-notice")?.textContent,
+    summary: document.querySelector("summary")?.textContent,
+    outline: outline(),
+  };
+}
+
+test.each(unusable(DEFAULT_MESSAGES))(
+  "%s leave the view's own in the notice and the text",
+  (_, messages) => {
+    expect(inWords(messages)).toEqual({
+      notice: UNSUPPORTED,
+      summary: "Graph as text: 2 nodes, 1 edge",
+      outline: [
+        ["Heart", "is_a: Node without a label, organ"],
+        ["Node without a label, organ", "is_a, from: Heart"],
+      ],
+    });
+  },
+);
+
+test.each(unusable(DEFAULT_MESSAGES))(
+  "%s leave the view's own for a graph without nodes",
+  (_, messages) => {
+    render(GraphView, { nodes: [], edges: [], label: "A", messages });
+    expect(screen.getByRole("group").textContent.trim()).toBe(
+      "No graph to show",
+    );
+  },
+);
+
+test("words that can be used are taken beside those that cannot, and a function's answers each on its own", () => {
+  expect(
+    inWords({
+      unsupported: "",
+      asText: (n, e) => `${n} Knoten, ${e} Kante`,
+      node: (_, type) => (type === "organ" ? "Ein Organ" : ""),
+      leaving: () => "",
+      arriving: (relation) => (relation === "is_a" ? "umfasst" : ""),
+    }),
+  ).toEqual({
+    notice: UNSUPPORTED,
+    summary: "2 Knoten, 1 Kante",
+    outline: [
+      ["Heart", "is_a: Ein Organ"],
+      ["Ein Organ", "umfasst Heart"],
+    ],
+  });
+});
+
+// As a translation may be: its texts read others of its own
+class Translation {
+  readonly unit = "Knoten";
+  asText(nodes: number): string {
+    return `${nodes} ${this.unit}`;
+  }
+}
+test.each([
+  [
+    "an object",
+    {
+      unit: "Knoten",
+      asText(nodes: number): string {
+        return `${nodes} ${this.unit}`;
+      },
+    },
+  ],
+  ["a class", new Translation()],
+])("words that are methods of %s find their own object", (_, messages) => {
+  expect(inWords(messages).summary).toBe("2 Knoten");
 });
 
 test.each([
@@ -766,8 +850,8 @@ test("there are default words for the node button's name and the description of 
 
 // Shown only over a drawing, which jsdom has not: site/browser/controls.spec.ts
 test("there are default names for the buttons and their group", () => {
-  const { controls, zoomIn, zoomOut, showWhole } = DEFAULT_MESSAGES;
-  expect([controls, zoomIn, zoomOut, showWhole]).toEqual([
+  const { controls, zoomIn, zoomOut, fit } = DEFAULT_MESSAGES;
+  expect([controls, zoomIn, zoomOut, fit]).toEqual([
     expect.stringMatching(/\S/),
     expect.stringMatching(/in/i),
     expect.stringMatching(/out/i),
