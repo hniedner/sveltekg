@@ -1,6 +1,16 @@
 import { DEV } from "esm-env";
 import type { DataIssue } from "./types.ts";
 
+// What an issue without a node or edge is about. The graph's style is no such object: an application may build it anew
+// for each change, with the same fault in it
+const GRAPH = {};
+
+// An object from unchecked data may have no text form
+const inWords = (value: unknown) =>
+  typeof value === "string" || typeof value === "number"
+    ? `"${value}"`
+    : `of the type ${typeof value}`;
+
 // What an issue is about, and in words what is wrong with it: together they tell one issue from another
 function parts(issue: DataIssue): [about: object, fault: string] {
   switch (issue.kind) {
@@ -11,8 +21,11 @@ function parts(issue: DataIssue): [about: object, fault: string] {
         issue.edge,
         `the edge from "${issue.edge.source}" to "${issue.edge.target}" lacks a node`,
       ];
-    case "unreadable-color":
-      return [issue.of, `the colour "${issue.value}" cannot be read`];
+    case "unusable-style":
+      return [
+        issue.of ?? GRAPH,
+        `the style's ${issue.field} cannot be ${inWords(issue.value)}`,
+      ];
   }
 }
 

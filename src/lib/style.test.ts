@@ -115,6 +115,9 @@ test.each([
   "RGB(255, 0, 128)",
   "rgba(1, 2, 3, 0.5)",
   "Rgba(1,2,3,0)",
+  "rgba(0, 10, 255, 1)",
+  "rgba(0, 0, 0, 1.0)",
+  "rgba(1, 2, 3, .25)",
 ])("the colour %s is read", (color) => {
   const report = vi.fn();
   const rules = {
@@ -143,7 +146,15 @@ test.each([
   "hsl(0, 100%, 50%)",
   "rgb(1 2 3)",
   "rgb(1, 2)",
-])(
+  "rgb(256, 0, 0)",
+  "rgba(1, 2, 3, 1.5)",
+  "rgba(1, 2, 3, 0.1.2)",
+  "rgb(1, 2, 3) ",
+  // As an application may read them from data it did not check
+  0xff0000,
+  null,
+  [["#fff"]],
+] as unknown as string[])(
   "the colour %j is reported with its node or edge, and the next lower one is used",
   (value) => {
     const report = vi.fn();
@@ -159,14 +170,17 @@ test.each([
       color: "#111111",
       borderColor: "#222222",
     });
-    expect(report).toHaveBeenCalledWith(value, node);
+    expect(report.mock.calls).toEqual([
+      ["color", value, node],
+      ["borderColor", value, node],
+    ]);
     report.mockClear();
     expect(resolveEdgeStyle(edge, rules, report).color).toBe("#333333");
-    expect(report.mock.calls).toEqual([[value, edge]]);
+    expect(report.mock.calls).toEqual([["color", value, edge]]);
   },
 );
 
-test("an unreadable colour of the graph's style is reported with that style", () => {
+test("an unreadable colour of the graph's style is reported without a node or edge", () => {
   const graphStyle: GraphStyle = {
     node: { color: "#111111" },
     nodeTypes: { organ: { color: "var(--organ)" } },
@@ -176,8 +190,8 @@ test("an unreadable colour of the graph's style is reported with that style", ()
   expect(resolveNodeStyle(node, { graphStyle }, report).color).toBe("#111111");
   expect(resolveEdgeStyle(edge, { graphStyle }, report).color).toBe(EDGE.color);
   expect(report.mock.calls).toEqual([
-    ["var(--organ)", graphStyle],
-    ["gray", graphStyle],
+    ["color", "var(--organ)", undefined],
+    ["color", "gray", undefined],
   ]);
 });
 
@@ -189,5 +203,39 @@ test("with no readable colour on the way down, the default is used", () => {
   const report = vi.fn();
   const rules = { graphStyle, nodeStyle: () => ({ color: "#12" }) };
   expect(resolveNodeStyle(node, rules, report).color).toBe(NODE.color);
-  expect(report).toHaveBeenCalledWith("#12", node);
+  expect(report).toHaveBeenCalledWith("color", "#12", node);
 });
+
+test.each([
+  ["shape", "hexagon"],
+  ["shape", "toString"],
+  ["size", 0],
+  ["size", NaN],
+  ["size", "12"],
+  ["borderWidth", -1],
+  ["borderWidth", Infinity],
+])(
+  "a node's %s of %j is reported, and the next lower is used",
+  (field, value) => {
+    const report = vi.fn();
+    const answer = { [field]: value };
+    const rules = { nodeStyle: () => answer };
+    expect(resolveNodeStyle(node, rules, report)).toEqual(NODE);
+    expect(report.mock.calls).toEqual([[field, value, node]]);
+  },
+);
+
+test.each([
+  ["width", -1],
+  ["width", NaN],
+  ["curved", "yes"],
+])(
+  "an edge's %s of %j is reported, and the next lower is used",
+  (field, value) => {
+    const report = vi.fn();
+    const answer = { [field]: value };
+    const rules = { edgeStyle: () => answer };
+    expect(resolveEdgeStyle(edge, rules, report)).toEqual(EDGE);
+    expect(report.mock.calls).toEqual([[field, value, edge]]);
+  },
+);

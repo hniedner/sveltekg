@@ -2,17 +2,17 @@
 export interface GraphNode {
   readonly id: string;
   readonly label: string;
-  readonly type?: string;
-  readonly data?: Readonly<Record<string, unknown>>;
+  readonly type?: string | undefined;
+  readonly data?: Readonly<Record<string, unknown>> | undefined;
 }
 
 /** A directed edge between two nodes, named by their ids. `type` selects its style. */
 export interface GraphEdge {
   readonly source: string;
   readonly target: string;
-  readonly label?: string;
-  readonly type?: string;
-  readonly data?: Readonly<Record<string, unknown>>;
+  readonly label?: string | undefined;
+  readonly type?: string | undefined;
+  readonly data?: Readonly<Record<string, unknown>> | undefined;
 }
 
 /** The component's own words. An application replaces any of them, for example to translate them. */
@@ -51,7 +51,7 @@ export type NodeShape =
 export interface NodeStyle {
   readonly shape: NodeShape;
   readonly color: string;
-  /** The radius in pixels */
+  /** The radius in pixels, more than 0 */
   readonly size: number;
   readonly borderColor: string;
   /** In pixels, inside the shape; 0 is no border */
@@ -67,18 +67,23 @@ export interface EdgeStyle {
   readonly curved: boolean;
 }
 
+/** Some of a style's fields. One that is missing or undefined leaves what the next lower style says. */
+export type SomeOf<Style> = {
+  readonly [Field in keyof Style]?: Style[Field] | undefined;
+};
+
 /**
  * The look of a graph. A type's style goes over the one for all, field by field. Another look, for a dark page say, is
  * another object.
  */
 export interface GraphStyle {
-  readonly node?: Partial<NodeStyle>;
+  readonly node?: SomeOf<NodeStyle> | undefined;
   /** By the `type` of a node */
-  readonly nodeTypes?: Readonly<Record<string, Partial<NodeStyle>>>;
-  readonly edge?: Partial<EdgeStyle>;
+  readonly nodeTypes?: Readonly<Record<string, SomeOf<NodeStyle>>> | undefined;
+  readonly edge?: SomeOf<EdgeStyle> | undefined;
   /** By the `type` of an edge */
-  readonly edgeTypes?: Readonly<Record<string, Partial<EdgeStyle>>>;
-  readonly labelColor?: string;
+  readonly edgeTypes?: Readonly<Record<string, SomeOf<EdgeStyle>>> | undefined;
+  readonly labelColor?: string | undefined;
 }
 
 /** Something in the application's data or styles that is not drawn as given */
@@ -87,10 +92,11 @@ export type DataIssue =
   | { readonly kind: "duplicate-node"; readonly node: GraphNode }
   /** One of its nodes is not in the data, as in a part of a larger graph */
   | { readonly kind: "dangling-edge"; readonly edge: GraphEdge }
-  /** The next lower style's colour is used */
+  /** A colour that cannot be read, a size of 0, an unknown shape: the next lower style's value is used */
   | {
-      readonly kind: "unreadable-color";
-      readonly value: string;
-      /** What it was given for: the node or edge of a callback's answer, else the graph's style */
-      readonly of: GraphNode | GraphEdge | GraphStyle;
+      readonly kind: "unusable-style";
+      readonly field: string;
+      readonly value: unknown;
+      /** The node or edge whose callback answered it; without one it is the graph's style */
+      readonly of?: GraphNode | GraphEdge | undefined;
     };

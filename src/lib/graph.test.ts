@@ -68,6 +68,7 @@ test("a graph takes other styles where it stands", () => {
   };
   const graph = drawn(data);
   graph.setNodeAttribute("0", "x", 5);
+  data.nodes[0].label = "Renamed in place";
   const graphStyle = {
     node: { color: "#111111" },
     edge: { color: "#222222", curved: true },
@@ -77,6 +78,7 @@ test("a graph takes other styles where it stands", () => {
   expect(graph.getNodeAttributes("0")).toMatchObject({
     x: 5,
     node: data.nodes[0],
+    label: "Renamed in place",
     color: "#111111",
     labelColor: "#333333",
   });

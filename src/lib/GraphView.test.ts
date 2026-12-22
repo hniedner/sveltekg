@@ -202,7 +202,7 @@ function faulty() {
     issues: [
       { kind: "duplicate-node", node: duplicate },
       { kind: "dangling-edge", edge: dangling },
-      { kind: "unreadable-color", value: "var(--brand)", of: graphStyle },
+      { kind: "unusable-style", field: "color", value: "var(--brand)" },
     ] satisfies DataIssue[],
   };
 }
@@ -232,6 +232,8 @@ test("a change of the data is heard anew; a change of anything else does not rep
   await rerender({ label: "Renamed", messages: { empty: "Nothing" } });
   expect(screen.getByRole("group", { name: "Renamed" })).toBeTruthy();
   expect(heard(onDataIssue)).toHaveLength(3);
+  await rerender({ graphStyle: { node: { color: "var(--brand)", size: 9 } } });
+  expect(heard(onDataIssue)).toHaveLength(3);
   await rerender({ graphStyle: { node: { color: "#111111" } } });
   expect(heard(onDataIssue)).toHaveLength(3);
   onDataIssue.mockClear();
@@ -240,8 +242,24 @@ test("a change of the data is heard anew; a change of anything else does not rep
     expect.arrayContaining(["duplicate-node", "dangling-edge"]),
   );
   expect(
-    heard(onDataIssue).filter((issue) => issue.kind !== "unreadable-color"),
+    heard(onDataIssue).filter((issue) => issue.kind !== "unusable-style"),
   ).toHaveLength(2);
+});
+
+test("the style callbacks are not called again when something else changes", async () => {
+  const nodeStyle = vi.fn();
+  const edgeStyle = vi.fn();
+  const props = { nodes, edges, label: "Anatomy", nodeStyle, edgeStyle };
+  const { rerender } = render(GraphView, props);
+  await settled();
+  expect([nodeStyle, edgeStyle].map((it) => it.mock.calls.length)).toEqual([
+    3, 2,
+  ]);
+  await rerender({ label: "Renamed" });
+  expect(screen.getByRole("group", { name: "Renamed" })).toBeTruthy();
+  expect([nodeStyle, edgeStyle].map((it) => it.mock.calls.length)).toEqual([
+    3, 2,
+  ]);
 });
 
 test("every duplicate is heard, the first node of an id kept", async () => {
@@ -279,9 +297,14 @@ test("an unreadable colour of a callback or of the labels is heard with where it
   expect(heard(onDataIssue)).toHaveLength(3);
   expect(heard(onDataIssue)).toEqual(
     expect.arrayContaining([
-      { kind: "unreadable-color", value: "black", of: graphStyle },
-      { kind: "unreadable-color", value: "#12", of: nodes[1] },
-      { kind: "unreadable-color", value: "red", of: edges[0] },
+      { kind: "unusable-style", field: "labelColor", value: "black" },
+      {
+        kind: "unusable-style",
+        field: "borderColor",
+        value: "#12",
+        of: nodes[1],
+      },
+      { kind: "unusable-style", field: "color", value: "red", of: edges[0] },
     ]),
   );
 });

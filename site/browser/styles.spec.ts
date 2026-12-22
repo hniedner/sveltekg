@@ -241,7 +241,7 @@ test("an inline style callback is followed, and not called again when other stat
   const calls = page.getByRole("status", { name: "Style calls" });
   const mark = page.getByRole("button", { name: "Mark the style calls" });
   const count = page.getByRole("button", { name: "Count the style calls" });
-  const heard = ["dangling-edge", "duplicate-node", "unreadable-color"];
+  const heard = ["dangling-edge", "duplicate-node", "unusable-style"];
   await expect.poll(() => boxOf(page, RED)).not.toBe("not drawn");
   await expect
     .poll(async () => (await issues.allTextContents()).sort())
@@ -263,4 +263,14 @@ test("an inline style callback is followed, and not called again when other stat
   await expect(calls).toHaveText(/^[1-9]/);
   await expect(issues).toHaveCount(3);
   expect(errors).toEqual([]);
+});
+
+test("a label the application changes in place is drawn", async ({ page }) => {
+  const { drawing } = await open(page, "restyle");
+  const inked = async () =>
+    (await picture(drawing)).find((colour) => !like(WHITE)(colour)).width;
+  await expect.poll(() => boxOf(page, RED)).not.toBe("not drawn");
+  const before = await inked();
+  await page.getByRole("button", { name: "Change a label in place" }).click();
+  await expect.poll(inked).toBeGreaterThan(before + 50);
 });

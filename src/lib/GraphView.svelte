@@ -16,6 +16,7 @@
     GraphNode,
     GraphStyle,
     NodeStyle,
+    SomeOf,
   } from "./types.ts";
   import { hasWebGL2 } from "./webgl.js";
 
@@ -25,23 +26,25 @@
     /** The accessible name of the graph */
     label: string;
     /** The look of the graph, for all nodes and edges and by type */
-    graphStyle?: GraphStyle;
+    graphStyle?: GraphStyle | undefined;
     /**
      * A node's own style, over the graph's. What it says must also be in the node's data as text: a style alone does
      * not reach the graph as text, nor a reader who cannot tell the colours apart.
      */
-    nodeStyle?: (node: GraphNode) => Partial<NodeStyle> | undefined;
+    nodeStyle?:
+      ((node: GraphNode) => SomeOf<NodeStyle> | undefined) | undefined;
     /** An edge's own style, over the graph's, as `nodeStyle` */
-    edgeStyle?: (edge: GraphEdge) => Partial<EdgeStyle> | undefined;
+    edgeStyle?:
+      ((edge: GraphEdge) => SomeOf<EdgeStyle> | undefined) | undefined;
     /**
      * Hears of what in the data and styles is not drawn as given, once for each data. Without it, development builds
      * warn in the console.
      */
-    onDataIssue?: (issue: DataIssue) => void;
+    onDataIssue?: ((issue: DataIssue) => void) | undefined;
     /** Called with the application's own node object when its node in the drawing is clicked */
-    onNodeClick?: (node: GraphNode) => void;
+    onNodeClick?: ((node: GraphNode) => void) | undefined;
     /** Replaces the component's own words, each on its own */
-    messages?: Partial<GraphMessages>;
+    messages?: Partial<GraphMessages> | undefined;
   }
 
   const {
@@ -62,8 +65,15 @@
   const sameNodes = $derived(nodes);
   const sameEdges = $derived(edges);
   const data = $derived(usableData(sameNodes, sameEdges));
+  const sameGraphStyle = $derived(graphStyle);
+  const sameNodeStyle = $derived(nodeStyle);
+  const sameEdgeStyle = $derived(edgeStyle);
   const styles = $derived(
-    resolveStyles(data, { graphStyle, nodeStyle, edgeStyle }),
+    resolveStyles(data, {
+      graphStyle: sameGraphStyle,
+      nodeStyle: sameNodeStyle,
+      edgeStyle: sameEdgeStyle,
+    }),
   );
   let container = $state<HTMLElement>();
   let drawing = $state.raw<Drawing>();

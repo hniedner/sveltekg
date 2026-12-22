@@ -8,4 +8,5 @@ export type {
   GraphStyle,
   NodeShape,
   NodeStyle,
+  SomeOf,
 } from "./types.ts";

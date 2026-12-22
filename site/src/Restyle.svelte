@@ -7,10 +7,8 @@
   } from "@coding_doc/sveltekg";
 
   // A graph whose styles the application changes, with data that has one of each issue. Synthetic data.
-  const nodes: GraphNode[] = [
-    { id: "heart", label: "" },
-    { id: "heart", label: "Second heart" },
-  ];
+  const heart = $state({ id: "heart", label: "" });
+  const nodes: GraphNode[] = [heart, { id: "heart", label: "Second heart" }];
   const edges = [{ source: "heart", target: "missing" }];
 
   let graphStyle = $state<GraphStyle>({
@@ -44,6 +42,9 @@
   </button>
   <button type="button" onclick={() => (elsewhere += 1)}>
     Change something else
+  </button>
+  <button type="button" onclick={() => (heart.label = "A longer name")}>
+    Change a label in place
   </button>
   <button type="button" onclick={() => (marked = calls)}>
     Mark the style calls

@@ -68,12 +68,16 @@ export function toGraph(
   return graph;
 }
 
-/** Gives the nodes and edges of a graph other styles, where they are */
+/**
+ * Gives the nodes and edges of a graph other styles, where they are, and the labels their nodes have now: an
+ * application may change one in place
+ */
 export function restyle(graph: DrawnGraph, styles: Styles): void {
   const { labelColor } = styles;
   graph.updateEachNodeAttributes((key, node) => ({
     ...node,
     ...drawnNode(styles.nodes[Number(key)]),
+    label: node.node.label,
     labelColor,
   }));
   graph.updateEachEdgeAttributes((key) => drawnEdge(styles.edges[Number(key)]));

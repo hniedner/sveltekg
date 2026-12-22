@@ -12,8 +12,8 @@ its nodes on a circle. Nothing below the heading "Planned" exists yet.
   a node calls `onNodeClick`.
 - `graphStyle` sets the look of nodes (shape, colour, size, border) and edges (colour, width, curve) for all and by
   type; `nodeStyle` and `edgeStyle` answer for a single one. Colours are hex or comma-separated `rgb()`.
-- `onDataIssue` hears of data that is not drawn as given: a repeated node id, an edge without both its nodes, a colour
-  that cannot be read.
+- `onDataIssue` hears of data that is not drawn as given: a repeated node id, an edge without both its nodes, a style
+  value that cannot be used.
 - "Graph as text" under the drawing lists every node with the edges that leave it. It also serves where the browser has
   no WebGL2 or takes the drawing away.
 - A server render works: the drawing library is loaded in the browser only.
