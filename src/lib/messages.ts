@@ -65,12 +65,12 @@ type Call = (...args: unknown[]) => unknown;
 const isSaid = (word: unknown): boolean =>
   typeof word === "string" && word.trim() !== "";
 
-// A word of the application's where it can be used, else the package's own
-function wordOf(own: unknown, given: unknown): unknown {
+// A word of the application's where it can be used, else the package's own. A function may be a method of `words`
+function wordOf(own: unknown, given: unknown, words: unknown): unknown {
   if (typeof own === "string") return isSaid(given) ? given : own;
   if (typeof own !== "function" || typeof given !== "function") return own;
   return (...args: unknown[]) => {
-    const said = (given as Call)(...args);
+    const said = (given as Call).apply(words, args);
     return isSaid(said) ? said : (own as Call)(...args);
   };
 }
@@ -86,6 +86,6 @@ export const mergeMessages = <Words extends object>(
   Object.fromEntries(
     Object.entries(own).map(([key, word]) => [
       key,
-      wordOf(word, given?.[key as keyof Words]),
+      wordOf(word, given?.[key as keyof Words], given),
     ]),
   ) as Words;
