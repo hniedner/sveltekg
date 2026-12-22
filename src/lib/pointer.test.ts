@@ -132,3 +132,9 @@ test("a drag of so few movements that the library takes it for a click is none",
   click(heart, here, { x: 10, y: 110 });
   expect(heard).toEqual([]);
 });
+
+test("a finger that rolls by 9 pixels still taps", () => {
+  const { heard, click } = pointer();
+  click(heart, here, { x: 19, y: 10 });
+  expect(heard).toEqual(["click heart"]);
+});
