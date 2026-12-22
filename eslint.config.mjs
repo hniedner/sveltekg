@@ -162,10 +162,10 @@ export default [
       ],
     },
   },
-  // drawing.ts makes no decision: the unit tests cannot measure it (vitest.config.ts, coverage.exclude), so a branch
+  // drawing.ts and what it hears make no decision: the unit tests cannot measure them (vitest.config.ts, coverage.exclude), so a branch
   // belongs in a module they do.
   {
-    files: ["src/lib/drawing.ts"],
+    files: ["src/lib/drawing.ts", "src/lib/drawing-events.ts"],
     rules: { complexity: ["error", 1] },
   },
   // Browser APIs above the support floor, in what runs in a browser: the library and the test site's page. The rule

@@ -45,6 +45,11 @@ layout. Nothing below the heading "Planned" exists yet.
   `showEdge`.
 - `GraphSearch` finds nodes by label or id as the user types and hands the chosen one to `onchoose`, where an application
   selects it and calls `flyTo(id)`. `findNodes(nodes, query, limit)` is the search alone.
+- `onnodecontextmenu`, `onedgecontextmenu` and `onbackgroundcontextmenu` ask for a menu: by a secondary click or a long press,
+  and on a node also by the menu key, Shift+F10 or its button in the graph as text. They hand over the application's object
+  and the point in the window, and the browser's own menu then stays away. `GraphMenu` is a menu for them, with the keys that
+  assistive technology expects: the application gives it `at`, `items`, `label` and `onclose`. Offer there too what a double
+  click does.
 - Buttons over the drawing zoom and show the whole graph; `controls={false}` removes them.
 - The drawing works by keyboard and is one Tab stop. Arrow keys go to the nearest node that way (right followed by left need
   not lead back), Space is a click, Enter a double click; `+`, `-` and `0` zoom, and Shift with an arrow key moves the view.

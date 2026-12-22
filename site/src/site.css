@@ -30,3 +30,13 @@ button:not([class]) {
 .large {
   font-size: 32px;
 }
+/* The page scrolls in any window */
+.tall {
+  height: 200vh;
+}
+/* Clips what is in it, and a fixed place in it is counted from its corner */
+.cut {
+  height: 1px;
+  overflow: hidden;
+  transform: translateX(1px);
+}

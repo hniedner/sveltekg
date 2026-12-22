@@ -17,7 +17,7 @@ export default defineConfig({
       include: ["src/**/*.{ts,svelte}"],
       // The one module that needs WebGL2, which jsdom has not: the browser specs prove it (site/browser/graph.spec.ts),
       // and ESLint refuses a branch in it (eslint.config.mjs)
-      exclude: ["src/lib/drawing.ts"],
+      exclude: ["src/lib/drawing.ts", "src/lib/drawing-events.ts"],
       reporter: ["text-summary", "lcov"],
       reportsDirectory: "reports/test/coverage",
       thresholds: { lines: 95 },

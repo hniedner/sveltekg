@@ -6,6 +6,7 @@
     findNodes,
     GraphLayoutChooser,
     GraphLegend,
+    GraphMenu,
     GraphSearch,
     GraphView,
     type DataIssue,
@@ -17,7 +18,10 @@
     type GraphLegendEntry,
     type GraphLegendMessages,
     type GraphLegendProps,
+    type GraphMenuItem,
+    type GraphMenuProps,
     type GraphNode,
+    type MenuPoint,
     type LayoutFunction,
     type NodeClick,
     type GraphPlace,
@@ -148,11 +152,21 @@
     Same<GraphViewProps, ComponentProps<typeof GraphView>>,
     Same<GraphSearchProps, ComponentProps<typeof GraphSearch>>,
     Same<GraphLegendProps, ComponentProps<typeof GraphLegend>>,
+    Same<GraphMenuProps, ComponentProps<typeof GraphMenu>>,
     Same<GraphLayoutChooserProps, ComponentProps<typeof GraphLayoutChooser>>,
-  ] = [true, true, true, true];
+  ] = [true, true, true, true, true];
+  const entries: GraphMenuItem[] = [{ label: "Expand", onselect: () => {} }];
+  let point = $state.raw<MenuPoint>();
+  const menuProps: GraphMenuProps = {
+    at: undefined,
+    items: entries,
+    label: "Heart",
+    onclose: () => (point = undefined),
+  };
 </script>
 
 <p>{chosen?.data.synonyms.join()} {codes.join()} {changeable} {same}</p>
+<GraphMenu {...menuProps} at={point} />
 <GraphView {...viewProps} />
 <GraphView {...plainProps} />
 <GraphSearch {...searchProps} />
@@ -172,6 +186,12 @@
   edgeStyle={({ evidence }) => ({ width: evidence })}
   showNode={({ data }: TermNode) => data.synonyms.length > 0}
   showEdge={({ type }: Relation) => type === "is_a"}
+  onnodecontextmenu={({ data }, at) => {
+    point = at;
+    return data.code;
+  }}
+  onedgecontextmenu={({ evidence }, { x }) => evidence + x}
+  onbackgroundcontextmenu={({ y }) => y}
 />
 <!-- The types come from the data alone -->
 <GraphView

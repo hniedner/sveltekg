@@ -14,7 +14,6 @@ import {
   sdfSquare,
   sdfTriangle,
 } from "sigma/rendering";
-import type { SigmaEventPayload, SigmaNodeEventPayload } from "sigma/types";
 import {
   Keys,
   keyOf,
@@ -25,16 +24,15 @@ import {
   toGraph,
   type DrawnGraph,
 } from "./graph.js";
+import { drawn, listen, listenToDrags } from "./drawing-events.js";
 import type { Drawing, DrawingEvents } from "./drawing-types.ts";
 import { labels } from "./labels.js";
 import { CLOSEST, DOT, FURTHEST, keepSingles, radiusIn } from "./legible.js";
 import { borderShare, depth, doubled, ofEdge, ofNode } from "./state-fields.js";
-import type { Target } from "./pointer.ts";
 import { OCTAGON } from "./octagon.js";
 import { singlesOf } from "./states.js";
 import { resolveStyles } from "./style.js";
-import type { GraphNode } from "./types.ts";
-import { view, type View } from "./view.js";
+import { view } from "./view.js";
 
 const PRIMITIVES = {
   nodes: {
@@ -119,6 +117,8 @@ const newSigma = (
       enableEdgeEvents: true,
       // Two fingers never move without turning, and labels that have room side by side have none when the graph is turned
       enableCameraRotation: false,
+      // With the secondary button, which would also keep the browser's menu away
+      enableCameraMouseRotation: false,
       // The package writes them itself (labels.ts)
       renderLabels: false,
       renderEdgeLabels: false,
@@ -134,82 +134,7 @@ const newSigma = (
     customNodeState: { selected: false, spotlit: false, muted: false },
     customEdgeState: { muted: false },
   });
-type Drawn = ReturnType<typeof newSigma>;
-
-type NodeAt = (key: string) => GraphNode | undefined;
-
-function listenToDrags(
-  sigma: Drawn,
-  events: DrawingEvents,
-  nodeAt: NodeAt,
-): void {
-  // Sigma would move a dragged node in the graph it was made with, not in the one it shows since (4.1.2). It is told to
-  // leave the node alone (newSigma), and the node is moved by its id
-  sigma.on("nodeDragStart", (payload) =>
-    events.onDragStart(
-      nodeAt(payload.node),
-      sigma.viewportToGraph(payload.event),
-      () => payload.preventSigmaDefault(),
-    ),
-  );
-  sigma.on("nodeDrag", ({ node, event }) =>
-    events.onDrag(nodeAt(node), sigma.viewportToGraph(event)),
-  );
-}
-
-// Or the browser would take the focus away after a press has given it
-const keepFocus = (container: HTMLElement) =>
-  container.addEventListener("mousedown", (event) => event.preventDefault());
-
-function listen(
-  sigma: Drawn,
-  events: DrawingEvents,
-  nodeAt: NodeAt,
-  { leave, release, pinch }: Pick<View, "leave" | "release" | "pinch">,
-): void {
-  // Not stopped: sigma leaves out some of the wheel's events and lets the zoom of an earlier one go on
-  sigma.getMouseCaptor().on("wheel", leave);
-  sigma.getTouchCaptor().on("touchmove", pinch);
-  keepFocus(sigma.getContainer());
-  const press = ({ event }: SigmaEventPayload, node?: GraphNode) => {
-    release();
-    events.onPress(event, node);
-  };
-  sigma.on("downNode", (payload) => press(payload, nodeAt(payload.node)));
-  sigma.on("downEdge", (payload) => press(payload));
-  sigma.on("downStage", (payload) => press(payload));
-  const click =
-    <Payload extends SigmaEventPayload>(target: (payload: Payload) => Target) =>
-    (payload: Payload) =>
-      events.onClick(target(payload), payload.event, payload.event.original);
-  const double =
-    <Payload extends SigmaEventPayload>(target: (payload: Payload) => Target) =>
-    (payload: Payload) =>
-      events.onDouble(
-        target(payload),
-        payload.event,
-        payload.event.original,
-        () => payload.preventSigmaDefault(),
-      );
-  const node = (payload: SigmaNodeEventPayload) => nodeAt(payload.node)!;
-  const onEdge = () => "edge" as const;
-  const beside = () => "background" as const;
-  sigma.on("clickNode", click(node));
-  sigma.on("clickEdge", click(onEdge));
-  sigma.on("clickStage", click(beside));
-  sigma.on("doubleClickNode", double(node));
-  sigma.on("doubleClickEdge", double(onEdge));
-  sigma.on("doubleClickStage", double(beside));
-  sigma.on("webglContextLost", () => events.onLost());
-  sigma.on("webglContextRestored", () => events.onRestored());
-}
-
-const drawn =
-  (sigma: Drawn): Drawing["onDrawn"] =>
-  (listener) => {
-    sigma.on("afterRender", listener);
-    return () => void sigma.off("afterRender", listener);
-  };
+export type Drawn = ReturnType<typeof newSigma>;
 
 function listenForSingles(sigma: Drawn, singles: Singles): void {
   sigma.on("enterNode", ({ node }) => singles.hover(node));

@@ -1,4 +1,5 @@
 export { default as GraphLegend } from "./GraphLegend.svelte";
+export { default as GraphMenu } from "./GraphMenu.svelte";
 export { default as GraphSearch } from "./GraphSearch.svelte";
 export { default as GraphView } from "./GraphView.svelte";
 export { default as GraphLayoutChooser } from "./GraphLayoutChooser.svelte";
@@ -7,6 +8,7 @@ export type { NodeClick } from "./pointer.ts";
 export type {
   GraphLayoutChooserProps,
   GraphLegendProps,
+  GraphMenuProps,
   GraphSearchProps,
   GraphViewProps,
 } from "./props.ts";
@@ -23,6 +25,8 @@ export type {
   LayoutOptions,
   GraphLegendEntry,
   GraphLegendMessages,
+  GraphMenuItem,
+  MenuPoint,
   NodeShape,
   NodeStyle,
   ResolvedLayout,

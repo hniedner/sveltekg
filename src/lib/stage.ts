@@ -1,8 +1,9 @@
 import { DEV } from "esm-env";
 import { untrack } from "svelte";
 import { dragging } from "./drag.js";
-import type { Drawing } from "./drawing-types.ts";
+import type { Drawing, DrawingEvents, Under } from "./drawing-types.ts";
 import type { Positions } from "./layout/positions.ts";
+import { MenuPress, type Tell } from "./menu-press.js";
 import type { Pointer } from "./pointer.ts";
 import type { GraphLayout, GraphNode, LayoutFunction } from "./types.ts";
 
@@ -17,6 +18,8 @@ interface Hears {
   failed(): void;
   /** Without a node it is beside them */
   press(node: GraphNode | undefined): void;
+  /** What tells the application that a menu is asked for there, if it listens to that */
+  menu(under: Under): Tell;
   /** The browser has taken the drawing away, or given it back */
   lost(now: boolean): void;
   /** A layout of the application's own has answered */
@@ -28,6 +31,38 @@ interface Hears {
 const load = () =>
   Promise.all([import("./drawing.js"), import("./layout/positions.js")]);
 
+type Presses = Omit<DrawingEvents, "onLost" | "onRestored">;
+
+// Clicks, drags and what asks for a menu: a press is one of them
+const pressing = (
+  pointer: Pointer,
+  hears: Pick<Hears, "press" | "menu">,
+  press: MenuPress,
+  { onDragStart, onDrag }: Pick<Presses, "onDragStart" | "onDrag">,
+): Presses => ({
+  onPress(at, under, event) {
+    pointer.press(at);
+    press.down(event, at, hears.menu(under));
+    hears.press(under.node);
+  },
+  onFingers(at, keep) {
+    if (press.move(at)) keep();
+  },
+  onLift: () => press.end(),
+  onMenu: (under, event) => press.menu(event, hears.menu(under)),
+  onClick(...what) {
+    if (!press.isOther) pointer.click(...what);
+  },
+  onDouble(target, at, event, keep) {
+    if (press.isOther) keep();
+    else pointer.double(target, at, event, keep);
+  },
+  onDragStart(node, at, cancel) {
+    onDragStart(press.isOther ? undefined : node, at, cancel);
+  },
+  onDrag,
+});
+
 /** Loads the drawing library and draws into the element; returns what ends both */
 export function start(
   element: HTMLElement,
@@ -36,18 +71,18 @@ export function start(
 ): () => void {
   let ended = false;
   let own: Drawing | undefined;
+  const press = new MenuPress();
   load()
     .then(([{ createDrawing }, { Positions }]) => {
       if (ended) return;
       const positions = new Positions(() => hears.answered());
       own = createDrawing(element, {
-        onPress: (at, node) => {
-          pointer.press(at);
-          hears.press(node);
-        },
-        onClick: (...what) => pointer.click(...what),
-        onDouble: (...what) => pointer.double(...what),
-        ...dragging(positions, (id, place) => own?.put(id, place)),
+        ...pressing(
+          pointer,
+          hears,
+          press,
+          dragging(positions, (id, place) => own?.put(id, place)),
+        ),
         onLost: () => hears.lost(true),
         onRestored: () => hears.lost(false),
       });
@@ -60,6 +95,7 @@ export function start(
     });
   return () => {
     ended = true;
+    press.end();
     own?.destroy();
   };
 }

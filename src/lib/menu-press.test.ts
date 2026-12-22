@@ -1,0 +1,104 @@
+// What on the drawing asks for a menu. With a real pointer: site/browser/context-menu.spec.ts
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { MenuPress, menuOf } from "./menu-press.ts";
+import { placeIn } from "./menu-place.ts";
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+const at = { x: 5, y: 6 };
+const touch = (...fingers: [number, number][]) =>
+  ({
+    touches: fingers.map(([clientX, clientY]) => ({ clientX, clientY })),
+    preventDefault: vi.fn(),
+  }) as unknown as TouchEvent;
+const mouse = (button: number) =>
+  new MouseEvent("mousedown", {
+    button,
+    clientX: 50,
+    clientY: 60,
+    cancelable: true,
+  });
+
+test("a finger that stays asks after half a second, where it is in the window, and then clicks and moves nothing until the next press", () => {
+  const press = new MenuPress();
+  const tell = vi.fn();
+  press.down(touch([50, 60]), at, tell);
+  expect(press.move([{ x: 8, y: 6 }])).toBe(false);
+  vi.advanceTimersByTime(499);
+  expect(tell).not.toHaveBeenCalled();
+  expect(press.isOther).toBe(false);
+  vi.advanceTimersByTime(1);
+  expect(tell.mock.calls).toEqual([[{ x: 50, y: 60 }]]);
+  expect(press.isOther).toBe(true);
+  expect(press.move([{ x: 90, y: 6 }])).toBe(true);
+  // The browser would open its own by now
+  const own = touch([50, 60]);
+  press.menu(own, tell);
+  expect(vi.mocked(own).preventDefault.mock.calls).toHaveLength(1);
+  expect(tell).toHaveBeenCalledTimes(1);
+  press.down(touch([50, 60]), at, undefined);
+  expect(press.isOther).toBe(false);
+});
+
+test.each<[string, (press: MenuPress) => void]>([
+  ["moves", (press) => press.move([{ x: 30, y: 6 }])],
+  ["is lifted", (press) => press.end()],
+  ["has a second one beside it", (press) => press.move([at, { x: 9, y: 9 }])],
+  [
+    "is followed by a second one",
+    (press) => press.down(touch([1, 2], [3, 4]), at, vi.fn()),
+  ],
+])("a finger that %s asks for nothing", (_, act) => {
+  const press = new MenuPress();
+  const tell = vi.fn();
+  press.down(touch([50, 60]), at, tell);
+  act(press);
+  vi.advanceTimersByTime(1000);
+  expect(tell).not.toHaveBeenCalled();
+});
+
+test("the browser's menu opens where the application listens to none; else the application is told instead", () => {
+  const press = new MenuPress();
+  press.down(mouse(2), at, undefined);
+  expect(press.isOther).toBe(true);
+  const left = mouse(2);
+  press.menu(left, undefined);
+  expect(left.defaultPrevented).toBe(false);
+  const tell = vi.fn();
+  const kept = mouse(2);
+  press.menu(kept, tell);
+  expect(kept.defaultPrevented).toBe(true);
+  expect(tell.mock.calls).toEqual([[{ x: 50, y: 60 }]]);
+  press.down(mouse(0), at, tell);
+  expect(press.isOther).toBe(false);
+});
+
+test("a node, an edge and the rest each have what the application listens to for them", () => {
+  const node = { id: "a", label: "a" };
+  const edge = { source: "a", target: "a" };
+  const tells = { node: vi.fn(), edge: vi.fn(), background: vi.fn() };
+  menuOf({ node }, tells)!(at);
+  menuOf({ edge }, tells)!(at);
+  menuOf({}, tells)!(at);
+  expect(tells.node.mock.calls).toEqual([[node, at]]);
+  expect(tells.edge.mock.calls).toEqual([[edge, at]]);
+  expect(tells.background.mock.calls).toEqual([[at]]);
+  const none = { node: undefined, edge: undefined, background: undefined };
+  expect([{ node }, { edge }, {}].map((on) => menuOf(on, none))).toEqual([
+    undefined,
+    undefined,
+    undefined,
+  ]);
+});
+
+test.each([
+  ["after the point", 100, 50, 400, 100],
+  ["before it at the end", 380, 50, 400, 330],
+  ["where it fits, larger than either side", 200, 300, 400, 100],
+  ["from the start, larger than all", 200, 500, 400, 0],
+  ["inside for a point beyond", 450, 50, 400, 350],
+  ["inside for a point before", -20, 50, 400, 0],
+])("a menu begins %s", (_, point, size, side, expected) => {
+  expect(placeIn(point, size, side)).toBe(expected);
+});

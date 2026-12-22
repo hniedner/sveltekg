@@ -1,0 +1,86 @@
+import type { Place } from "./layout/place.ts";
+import type { Under } from "./drawing-types.ts";
+import type { GraphEdge, GraphNode, MenuPoint } from "./types.ts";
+
+type Press = MouseEvent | TouchEvent;
+
+// How long a finger stays for a menu, in milliseconds, and how far it may tremble, in pixels
+const LONG = 500;
+const STILL = 10;
+
+const pointOf = (event: Press): MenuPoint => {
+  const { clientX: x, clientY: y } =
+    "touches" in event ? event.touches[0] : event;
+  return { x, y };
+};
+
+const isFinger = (event: Press) =>
+  "touches" in event && event.touches.length === 1;
+
+/** Tells the application of a menu, if it listens to one for what is there */
+export type Tell = ((at: MenuPoint) => void) | undefined;
+
+/** What the application listens to */
+export interface Menus {
+  readonly node: ((node: GraphNode, at: MenuPoint) => void) | undefined;
+  readonly edge: ((edge: GraphEdge, at: MenuPoint) => void) | undefined;
+  readonly background: Tell;
+}
+
+const about = <Thing>(
+  tell: ((thing: Thing, at: MenuPoint) => void) | undefined,
+  thing: Thing,
+): Tell => tell && ((at) => tell(thing, at));
+
+export function menuOf({ node, edge }: Under, menus: Menus): Tell {
+  if (node) return about(menus.node, node);
+  return edge ? about(menus.edge, edge) : menus.background;
+}
+
+/** A press on the drawing that asks for a menu: with the secondary button, as the browser says, or with a finger that stays */
+export class MenuPress {
+  #from: Place = { x: 0, y: 0 };
+  #waiting: ReturnType<typeof setTimeout> | undefined;
+  #asked = false;
+  #secondary = false;
+
+  /** The press is not one that clicks or drags */
+  get isOther(): boolean {
+    return this.#asked || this.#secondary;
+  }
+
+  down(event: Press, at: Place, tell: Tell): void {
+    this.end();
+    this.#asked = false;
+    this.#secondary = "button" in event && event.button !== 0;
+    if (!tell || !isFinger(event)) return;
+    this.#from = { x: at.x, y: at.y };
+    const point = pointOf(event);
+    this.#waiting = setTimeout(() => this.#ask(tell, point), LONG);
+  }
+
+  /** The fingers are here by now. Answers whether they are to move nothing */
+  move([first, second]: readonly Place[]): boolean {
+    const { x, y } = this.#from;
+    if (second || Math.hypot(first.x - x, first.y - y) > STILL) this.end();
+    return this.#asked;
+  }
+
+  /** The browser is about to open its own menu */
+  menu(event: Press, tell: Tell): void {
+    if (!tell) return;
+    event.preventDefault();
+    if (!this.#asked) this.#ask(tell, pointOf(event));
+  }
+
+  #ask(tell: NonNullable<Tell>, at: MenuPoint): void {
+    this.end();
+    this.#asked = true;
+    tell(at);
+  }
+
+  /** The finger is lifted, or the drawing goes */
+  end(): void {
+    clearTimeout(this.#waiting);
+  }
+}
