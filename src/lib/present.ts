@@ -58,22 +58,32 @@ function move(
 const isShown = (shown: Shown | undefined, now: Shown) =>
   shown?.data === now.data && shown.positions === now.positions;
 
+function draw(
+  drawing: Pick<Drawing, "show" | "restyle">,
+  shown: Shown | undefined,
+  now: Shown,
+  styles: Styles,
+): void {
+  if (isShown(shown, now)) drawing.restyle(styles);
+  else drawing.show(now.data, styles, now.positions);
+}
+
 /** Brings the drawing to `view`. Where neither the data nor a place has changed, only the styles do. */
 export function present(
   drawing: Pick<
     Drawing,
-    "show" | "restyle" | "fit" | "jumpTo" | "glideTo" | "zoom"
+    "show" | "restyle" | "fit" | "jumpTo" | "glideTo" | "zoom" | "stay"
   >,
-  places: Pick<Positions, "forget" | "update">,
+  places: Pick<Positions, "forget" | "update" | "settle">,
   shown: Shown | undefined,
   { data, visible, layout, layoutOptions, styles }: View,
   wish: Wish,
 ): Shown {
   if (wish.anew) places.forget();
   const { positions, fit } = places.update(data, layout, layoutOptions);
+  if (places.settle(wish.still)) drawing.stay();
   const now = { data: visible, positions };
-  if (isShown(shown, now)) drawing.restyle(styles);
-  else drawing.show(visible, styles, positions);
+  draw(drawing, shown, now, styles);
   if (fit || wish.whole) drawing.fit(positions);
   move(drawing, visible, wish);
   return now;

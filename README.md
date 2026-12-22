@@ -18,8 +18,11 @@ layout. Nothing below the heading "Planned" exists yet.
   value that cannot be used.
 - `layout` arranges the nodes: `auto`, `force`, `hierarchy`, `radial`, `concentric` or `grid`, with `layoutOptions`
   (`hierarchyTypes`, `direction`, `center`). `hierarchy` ranks the nodes and draws them as a tidy tree; it
-  routes no edge around a node. The same data give the same picture. When the data grow, the nodes that
-  are there stay, and new ones go near their neighbours.
+  routes no edge around a node. The same data give the same picture.
+- A graph that grows or shrinks keeps its picture. `hierarchy` and `radial` are laid out again around the node that got
+  the most new neighbours, or else lost the most: it stays where it is, and the others glide to their places. `force`
+  settles from where the nodes are, and most of them hardly move. Under `concentric` and `grid` the nodes stay, and new ones
+  go near their neighbours. `relayout()` lays all out from the start.
 - The application owns the state and passes it in: `selected` (ids), `spotlight` (a node with its neighbours, the rest
   muted), `showNode` and `showEdge` (what is hidden keeps its place). `graphStyle.states` sets how hovered, selected and
   muted look. It hears of `onnodeclick`, `onnodedblclick` and `onbackgroundclick`.
@@ -55,10 +58,10 @@ jumps.
 
 The `force` layout settles before the user's eyes, in slices that leave the page responsive: about two seconds for
 2,000 nodes on a fast computer, and several times that where the browser draws without a graphics card. The view goes
-with the graph, or with the node of `flyTo(id)`, until the user presses the drawing or zooms, and again after `fit()`.
-A node that is dragged meanwhile stays where it is dropped. Nodes and edges that come meanwhile start the layout again,
+with the graph, or with the node of `flyTo(id)`, until the user presses the drawing or zooms, and again after `fit()`. After a graph has grown or shrunk the view stays where it is.
+A node that is dragged meanwhile stays where it is dropped. Nodes and edges that come during the first settling start the layout again,
 so pass a graph that arrives in parts in few steps. With `prefers-reduced-motion` a notice (`messages.arranging`)
-stands until the graph is at its end.
+stands until the graph is at its end, also when a graph of more than 1,000 nodes grows.
 
 ```svelte
 <script>

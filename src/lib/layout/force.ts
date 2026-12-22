@@ -5,6 +5,8 @@ import { boxOf, onCircle, type Place, type Places } from "./place.js";
 
 // Beyond these a layout would take many seconds (docs/decisions/002-graph-stack.md)
 const iterations = (order: number) => (order > 2000 ? 120 : 250);
+// To settle what has changed in a graph that stood already (docs/decisions/002-graph-stack.md)
+const AGAIN = 30;
 const overlapPasses = (order: number) => Math.min(50, Math.ceil(1e5 / order));
 
 const SIZE = 10;
@@ -16,11 +18,17 @@ const FIXED = 9;
 
 // The nodes on a circle in the order of the data, so the same data give the same places; nodes that start on one point
 // would never part
-function startOf({ nodes, edges }: GraphData, index: Map<string, number>) {
-  const { length } = nodes;
+const inCircle = ({ nodes: { length } }: GraphData) =>
+  onCircle({ x: 0, y: 0 }, 10 * Math.sqrt(length), length);
+
+function startOf(
+  { edges }: GraphData,
+  places: readonly Place[],
+  index: Map<string, number>,
+) {
   const graph = new UndirectedGraph<{ x: number; y: number; size: number }>();
-  onCircle({ x: 0, y: 0 }, 10 * Math.sqrt(length), length).forEach(
-    (place, at) => graph.addNode(String(at), { ...place, size: SIZE }),
+  places.forEach((place, at) =>
+    graph.addNode(String(at), { ...place, size: SIZE }),
   );
   for (const { source, target } of edges)
     if (source !== target)
@@ -41,10 +49,15 @@ export class ForceRun {
   #passes = 0;
   readonly #held = new Map<number, Place>();
 
-  constructor(data: GraphData) {
+  /** From `before` it is a short run, which moves nodes that stand well only a little */
+  constructor(data: GraphData, before?: Places) {
     const { length } = data.nodes;
     this.#index = new Map(data.nodes.map(({ id }, at) => [id, at]));
-    const graph = startOf(data, this.#index);
+    const graph = startOf(
+      data,
+      before ? data.nodes.map(({ id }) => before.get(id)!) : inCircle(data),
+      this.#index,
+    );
     this.#settings = {
       ...forceAtlas2.inferSettings(graph),
       barnesHutOptimize: length > 500,
@@ -54,7 +67,7 @@ export class ForceRun {
     };
     ({ nodes: this.#nodes, edges: this.#edges } = forceStep.arrays(graph));
     if (length === 0) return;
-    this.#iterations = iterations(length);
+    this.#iterations = before ? AGAIN : iterations(length);
     this.#passes = overlapPasses(length);
   }
 

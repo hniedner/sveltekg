@@ -98,6 +98,7 @@ test.each([
   const calls: string[] = [];
   const call = (name: string) => () => void calls.push(name);
   const drawing = {
+    stay: call("stay"),
     show: call("show"),
     restyle: call("restyle"),
     fit: call("fit"),
@@ -106,7 +107,11 @@ test.each([
     zoom: (steps: number, still: boolean) =>
       void calls.push(`zoom ${steps}${still ? " still" : ""}`),
   };
-  const places = { forget: call("forget"), update: () => arrangement };
+  const places = {
+    forget: call("forget"),
+    update: () => arrangement,
+    settle: () => false,
+  };
   const view = {
     data: now,
     visible: now,
@@ -120,3 +125,40 @@ test.each([
   });
   expect(calls).toEqual(expected);
 });
+
+test.each([true, false])(
+  "for a graph that has grown the view stays before the nodes are drawn, and only then goes to a node (still: %s)",
+  (still) => {
+    const calls: unknown[] = [];
+    const call =
+      (name: string) =>
+      (...of: unknown[]) =>
+        void calls.push([name, ...(name === "settle" ? of : [])]);
+    const drawing = {
+      stay: call("stay"),
+      show: call("show"),
+      restyle: call("restyle"),
+      fit: call("fit"),
+      jumpTo: call("go"),
+      glideTo: call("go"),
+      zoom: call("zoom"),
+    };
+    const places = {
+      forget: call("forget"),
+      update: () => stay,
+      settle(at: boolean) {
+        call("settle")(at);
+        return true;
+      },
+    };
+    const view = {
+      data: more,
+      visible: more,
+      layout: "grid" as const,
+      layoutOptions: {},
+      styles: resolveStyles(more, {}),
+    };
+    present(drawing, places, shown, view, { ...no, to: "b", still });
+    expect(calls).toEqual([["settle", still], ["stay"], ["show"], ["go"]]);
+  },
+);

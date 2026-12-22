@@ -31,7 +31,35 @@
   });
   const chain = [link("child", "parent"), link("parent", "top")];
 
+  // A hierarchy with room below and beside, so that what an expansion adds and moves stays in view
+  const tree = {
+    nodes: ["top", "parent", "child", "fourth", "beside", "deep"].map(node),
+    edges: [
+      link("parent", "top"),
+      link("child", "top"),
+      link("fourth", "parent"),
+      link("beside", "parent"),
+      link("deep", "fourth"),
+    ],
+  };
+
+  // A star with a long tail for the force layout: without the tail it takes a small part of the room
+  const star = {
+    nodes: ["top", "parent", "child", "fourth"].map(node),
+    edges: ["parent", "child", "fourth"].map((id) => link(id, "top")),
+  };
+  const tail = Array.from({ length: 40 }, (_, i) => `tail${i}`);
+  const tailed = {
+    nodes: [...star.nodes, ...tail.map(node)],
+    edges: [
+      ...star.edges,
+      ...tail.map((id, i) => link(id, tail[i - 1] ?? "fourth")),
+    ],
+  };
+
   const start = {
+    "layout-expand": tree,
+    "layout-force": tailed,
     "layout-hierarchy": {
       nodes: ["child", "parent"].map(node),
       edges: [link("child", "parent")],
@@ -47,10 +75,19 @@
   }[page]!;
 
   let { nodes, edges } = $state.raw(start);
-  let layout = $state<"grid" | "hierarchy">(
-    page === "layout-hierarchy" ? "hierarchy" : "grid",
-  );
+  const layouts: Record<string, "force" | "hierarchy"> = {
+    "layout-hierarchy": "hierarchy",
+    "layout-expand": "hierarchy",
+    "layout-force": "force",
+  };
+  let layout = $state<"force" | "grid" | "hierarchy">(layouts[page] ?? "grid");
   let graph = $state<{ relayout(): void; fit(): void }>();
+
+  // New children of one node, and nodes without an edge, which go below the hierarchy and so make it lopsided
+  function expand(ids: string[], loose: string[] = []): void {
+    nodes = [...nodes, ...[...ids, ...loose].map(node)];
+    edges = [...edges, ...ids.map((id) => link(id, "child"))];
+  }
 
   function add(): void {
     // One on a neighbour and one without, which goes beside the graph and so widens it
@@ -76,6 +113,19 @@
   </button>
   <button type="button" onclick={() => graph?.relayout()}>Lay out again</button>
   <button type="button" onclick={() => graph?.fit()}>Show it whole</button>
+  {#if page === "layout-force"}
+    <button type="button" onclick={() => ({ nodes, edges } = star)}>
+      Cut the tail
+    </button>
+  {/if}
+  {#if page === "layout-expand"}
+    <button type="button" onclick={() => expand(["added", "lone"], ["stray"])}>
+      Expand
+    </button>
+    <button type="button" onclick={() => expand(["more", "most"])}>
+      Expand further
+    </button>
+  {/if}
   <GraphView
     bind:this={graph}
     {nodes}

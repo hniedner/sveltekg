@@ -104,6 +104,18 @@ Measured in Node on synthetic graphs with 1.5 edges per node:
   their modules `iterate.js`, `helpers.js` and `defaults.js`, which are no documented interface. A test holds the
   stepped result equal to the documented one, and fails when an update changes them.
 
+- **A graph that grows or shrinks** (2026-12-22): hierarchy and radial are laid out again and moved as a whole so that
+  the expanded node stays; force runs 30 iterations and the overlap passes from where the nodes are. Measured on trees
+  grown from 100 to 400 nodes in steps of 20, three seeds, "move" being the worst step's median over earlier nodes in
+  usual edge lengths:
+
+| Iterations           | Edge crossings at 400 nodes | Move        |
+| -------------------- | --------------------------- | ----------- |
+| 30                   | 10, 8, 5                    | 0.68 – 0.76 |
+| 60                   | 12, 3, 10                   | 0.95 – 1.04 |
+| 120                  | 5, 8, 13                    | 1.15 – 1.23 |
+| laid out in one step | 37, 35, 31                  | all         |
+
 ## Left out
 
 Sizing nodes by centrality and colouring them by community: an application can do both through its style callback, and

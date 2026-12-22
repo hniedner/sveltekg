@@ -148,8 +148,13 @@ export interface Drawing {
   radius(id: string): number;
   /** Calls `listener` after each time the graph is drawn, until what it returns is called */
   onDrawn(listener: () => void): () => void;
-  /** Moves the nodes that are drawn. The view goes with what it was last sent to, unless the user has moved it since */
-  place(places: Places): void;
+  /**
+   * Moves the nodes that are drawn. The view goes with what it was last sent to, unless the user has moved it since; after
+   * `stay` only once they have arrived
+   */
+  place(places: Places, arrived: boolean): void;
+  /** The nodes will move by a change of the graph: the view stays, and goes with nothing it was sent to before */
+  stay(): void;
   /** Puts a node elsewhere, if it is drawn */
   put(id: string, place: Place): void;
   setDraggable(draggable: boolean): void;
@@ -324,9 +329,9 @@ export function createDrawing(
     radius: (id) =>
       sigma.scaleSize(graph.getNodeAttribute(keys.of(id), "size")),
     onDrawn: drawn(sigma),
-    place(places) {
+    place(places, arrived) {
       putNodes(graph, places);
-      follow(places);
+      follow(places, arrived);
     },
     put(id, place) {
       putNode(graph, keys.of(id), place);

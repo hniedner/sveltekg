@@ -37,7 +37,8 @@ function viewed(ratio = 1) {
   const it = view(seen, keys);
   /** What was heard since the last look */
   const since = () => heard.splice(0);
-  return { it, since };
+  const hide = () => graph.dropNode(keys.of("a"));
+  return { it, since, hide };
 }
 
 test("at first it goes with nothing", () => {
@@ -435,9 +436,66 @@ test.each([
   },
 );
 
+test("after stay the view goes with nothing, not even its scale, and to a node it is sent to once that has arrived", () => {
+  const { it, since } = viewed();
+  it.fit(start);
+  it.stay();
+  since();
+  it.follow(later);
+  it.follow(later, true);
+  expect(since()).toEqual([]);
+  it.glideTo("a");
+  since();
+  it.follow(later);
+  expect(since()).toEqual([]);
+  it.follow(later, true);
+  expect(since()).toEqual(["glide to 1 at 0.5"]);
+});
+
+test.each([
+  ["moves the view", (it: ReturnType<typeof view>) => it.leave()],
+  ["zooms", (it: ReturnType<typeof view>) => it.zoom(1, true)],
+])("a user who %s before the node has arrived keeps the view", (_, act) => {
+  const { it, since } = viewed();
+  it.stay();
+  it.glideTo("a");
+  act(it);
+  since();
+  it.follow(later, true);
+  expect(since()).toEqual([]);
+});
+
+test("shown whole after stay, the view goes with the nodes again", () => {
+  const { it, since } = viewed();
+  it.stay();
+  it.fit(start);
+  since();
+  it.follow(later);
+  expect(since()).toEqual(["box from 5", "stop", "jump to 0.5 at 1"]);
+});
+
 test("a node that is not drawn, as while the browser has taken the drawing away, is not revealed", () => {
   const { it, now } = placed();
   const before = now();
   it.reveal("unknown", true);
   expect(now()).toEqual(before);
+});
+
+test("a node that is hidden before it has arrived is not gone to", () => {
+  const { it, since, hide } = viewed();
+  it.stay();
+  it.glideTo("a");
+  since();
+  hide();
+  it.follow(later, true);
+  expect(since()).toEqual([]);
+});
+
+test("a view that was to jump to a node also jumps when that has arrived", () => {
+  const { it, since } = viewed();
+  it.stay();
+  it.jumpTo("a");
+  since();
+  it.follow(later, true);
+  expect(since()).toEqual(["stop", "jump to 1 at 0.5"]);
 });

@@ -10,7 +10,7 @@
   import GraphText from "./GraphText.svelte";
   import type { Drawing, Positions } from "./drawing.ts";
   import { unheard, warn } from "./issues.js";
-  import { FRAMES, settle } from "./layout/settle.js";
+  import { follow, FRAMES } from "./layout/settle.js";
   import { DEFAULT_MESSAGES } from "./messages.js";
   import { isStill } from "./motion.js";
   import { own } from "./own.js";
@@ -43,8 +43,10 @@
     label: string;
     /**
      * How the nodes are arranged, `auto` by default. The graph is laid out when the layout or an option it reads
-     * changes in value, by `relayout()`, and when it is another graph: one that shares no two nodes with the last. Else
-     * nodes stay, and new ones go near their neighbours.
+     * changes in value, by `relayout()`, and when it is another graph: one that shares no two nodes with the last. When
+     * it grows or shrinks, `hierarchy` and `radial` keep their shape around the node that got or lost the most
+     * neighbours, which stays; `force` settles from where the nodes are; under `concentric` and `grid` nodes stay, and
+     * new ones go near their neighbours
      */
     layout?: GraphLayout | undefined;
     layoutOptions?: LayoutOptions | undefined;
@@ -172,8 +174,8 @@
   let textOpen = $state(false);
   let shown: Shown | undefined;
   // The nodes are still on their way, which a user who prefers reduced motion is told instead of shown
-  let run = $state.raw<Positions["run"]>();
-  const settling = $derived(run !== undefined && !lost);
+  let moving = $state.raw<Positions["moving"]>();
+  const settling = $derived(moving !== undefined && !lost);
   let still = $state(false);
   const arranging = $derived(settling && still);
   let resolved = $state<ResolvedLayout>();
@@ -261,7 +263,7 @@
       ended = true;
       stage = undefined;
       lost = false;
-      run = undefined;
+      moving = undefined;
       shown = undefined;
       own?.destroy();
     };
@@ -286,17 +288,17 @@
     to = undefined;
     zoom = 0;
     shown = present(drawing, positions, shown, view, wish);
-    run = positions.run;
+    moving = positions.moving;
     resolved = positions.active;
   });
 
   // On its own: a style that changes with every frame would take each frame back
   $effect(() => {
-    if (!stage || lost || !run) return;
+    if (!stage || lost || !moving) return;
     const { drawing, positions } = stage;
-    return settle(run, FRAMES, (done) => {
-      drawing.place(positions.follow()!);
-      if (done) run = undefined;
+    return follow(positions, FRAMES, (places, done) => {
+      drawing.place(places, done);
+      if (done) moving = undefined;
     });
   });
 
