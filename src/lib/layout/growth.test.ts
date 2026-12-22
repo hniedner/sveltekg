@@ -13,6 +13,7 @@ import {
   graph,
   median,
   spot,
+  terminology,
 } from "../../../test/graphs.ts";
 
 // Runs what is still computed to its end; answers how many steps that took
@@ -68,6 +69,31 @@ function around(
   );
 }
 
+// The same picture turned about one node so that another stands in the direction it has in `places`: the radial layout
+// says how the nodes stand to each other, not which way is up
+function facing(
+  picture: Places,
+  places: Places,
+  about: string,
+  other: string,
+): Places {
+  const [from, to] = [spot(picture)(about), spot(picture)(other)];
+  const [now, then] = [spot(places)(about), spot(places)(other)];
+  const angle =
+    Math.atan2(then.y - now.y, then.x - now.x) -
+    Math.atan2(to.y - from.y, to.x - from.x);
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  return new Map(
+    [...picture].map(([id, place]) => {
+      const [x, y] = [place.x - from.x, place.y - from.y];
+      return [
+        id,
+        { x: from.x + x * cos - y * sin, y: from.y + x * sin + y * cos },
+      ];
+    }),
+  );
+}
+
 const ids = "r a b c";
 const edges = "a>r b>r c>r";
 const small = graph(ids, edges);
@@ -114,8 +140,11 @@ test.each([
     const before = update(positions, from, name).places;
     const after = update(positions, to, name);
     expect(after.fit).toBe(false);
+    const wanted = around(to, name, anchor, spot(before)(anchor));
     expect(rounded(after.places)).toEqual(
-      rounded(around(to, name, anchor, spot(before)(anchor))),
+      rounded(
+        name === "radial" ? facing(wanted, after.places, anchor, "r") : wanted,
+      ),
     );
   },
 );
@@ -173,11 +202,172 @@ test("radial: the centre stays the node it was while that is there, also when ot
     [gone, "b", {}],
   ] as const) {
     const after = update(positions, data, "radial").places;
-    expect(rounded(after)).toEqual(
-      rounded(around(data, "radial", anchor, spot(before)(anchor), options)),
+    const wanted = around(
+      data,
+      "radial",
+      anchor,
+      spot(before)(anchor),
+      options,
     );
+    expect(rounded(after)).toEqual(rounded(facing(wanted, after, anchor, "d")));
     before = after;
   }
+});
+
+// The first is opened as in a browser of concepts; the others are larger by then
+test.each([
+  [10, 100],
+  [30, 200],
+  [100, 400],
+])(
+  "radial: while a graph of %i nodes is opened to %i, few nodes go far in any step",
+  (base, nodes) => {
+    const far: number[] = [];
+    for (let seed = 1; seed <= 5; seed += 1) {
+      const at = expansions(base, 6, nodes, seed);
+      const positions = new Positions();
+      const options = { center: ["n0"] };
+      let before = update(positions, at(base), "radial", options).places;
+      for (let size = base + 6; size <= nodes; size += 6) {
+        const { places } = update(positions, at(size), "radial", options);
+        const moved = [...before].map(([id, place]) =>
+          distance(place, spot(places)(id)),
+        );
+        // Further than from one ring to the next
+        far.push(moved.filter((by) => by > 120).length / moved.length);
+        before = places;
+      }
+    }
+    // Steps in which more than half of them do
+    const wild = far.filter((share) => share > 0.5).length;
+    expect(wild / far.length).toBeLessThan(0.05);
+  },
+);
+
+test.each([
+  ["before", ["n0"]],
+  ["after", ["n0"]],
+  ["before", ["n0", "n7"]],
+])(
+  "radial: new neighbours of a centre, %s the others in the data, do not swing the picture (centre %j)",
+  (where, center) => {
+    const { nodes, edges } = terminology(300);
+    const positions = new Positions();
+    const options = { center };
+    const { places } = update(positions, { nodes, edges }, "radial", options);
+    const added = Array.from({ length: 6 }, (_, i) => `new${i}`);
+    const more = added.map((source) => ({ source, target: "n0" }));
+    const next = update(
+      positions,
+      {
+        nodes: [...nodes, ...added.map((id) => ({ id, label: id }))],
+        edges: where === "before" ? [...more, ...edges] : [...edges, ...more],
+      },
+      "radial",
+      options,
+    );
+    const far = nodes.filter(
+      ({ id }) => distance(spot(places)(id), spot(next.places)(id)) > 120,
+    );
+    expect(far.length / nodes.length).toBeLessThan(0.5);
+  },
+);
+
+test("radial: a dragged node does not have the others turn with it", () => {
+  const positions = new Positions();
+  const options = { center: ["r"] };
+  const before = update(positions, small, "radial", options).places;
+  // Far off, across the centre from where it stood
+  const { x, y } = spot(before)("b");
+  positions.move("b", { x: -30 * x, y: -30 * y });
+  const { places } = update(positions, opened, "radial", options);
+  const direction = (all: Places, id: string) => {
+    const [from, to] = [spot(all)("r"), spot(all)(id)];
+    return Math.atan2(to.y - from.y, to.x - from.x);
+  };
+  const turn = direction(places, "a") - direction(before, "a");
+  expect(Math.cos(turn)).toBeGreaterThan(0.7);
+});
+
+test.each([
+  ["with one neighbour", graph("r a a1 a2 a3", "a>r a1>a a2>a a3>a"), []],
+  ["with a neighbour that was dragged too", small, ["b"]],
+] as const)(
+  "radial: a centre %s that was dragged does not turn the others when a node is opened",
+  (_, data, others) => {
+    const positions = new Positions();
+    const options = { center: ["r"] };
+    const before = update(positions, data, "radial", options).places;
+    const { x, y } = spot(before)("r");
+    ["r", ...others].forEach((id, i) =>
+      positions.move(id, { x: x + 40 - 700 * i, y: y + 900 }),
+    );
+    const last = data.nodes.at(-1)!.id;
+    const more = graph(
+      `${data.nodes.map(({ id }) => id).join(" ")} z1 z2 z3 z4 z5`,
+      `${data.edges.map(({ source, target }) => `${source}>${target}`).join(" ")} z1>${last} z2>${last} z3>${last} z4>${last} z5>${last}`,
+    );
+    const { places } = update(positions, more, "radial", options);
+    const free = data.nodes
+      .map(({ id }) => id)
+      .filter(
+        (id) => id !== "r" && !(others as readonly string[]).includes(id),
+      );
+    const far = free.map((id) => distance(spot(before)(id), spot(places)(id)));
+    expect(Math.max(...far)).toBeLessThan(120);
+  },
+);
+
+test("radial: two edges to the only neighbour of a dragged centre count as one", () => {
+  const family = "a>c a>c a1>a a2>a a3>a a4>a";
+  const positions = new Positions();
+  const look = (ids: string, edges: string) =>
+    update(positions, graph(ids, edges), "radial", { center: ["c"] }).places;
+  look("c b d e a a1 a2 a3 a4", `b>c d>c e>c ${family}`);
+  // By now the picture is turned against a new layout
+  const before = look("c a a1 a2 a3 a4", family);
+  const { x, y } = spot(before)("c");
+  positions.move("c", { x: x + 300, y: y + 300 });
+  const after = look("c a a1 a2 a3 a4 z", `${family} z>a4`);
+  const far = ["a", "a1", "a2", "a3", "a4"].map((id) =>
+    distance(spot(before)(id), spot(after)(id)),
+  );
+  expect(Math.max(...far)).toBeLessThan(1);
+});
+
+test("radial: nodes opened away from the centre leave the first ring exactly where it is, also after the centre was opened", () => {
+  const positions = new Positions();
+  const options = { center: ["n0"] };
+  const { nodes, edges } = expansions(30, 6, 36, 1)(30);
+  const added = (parent: string, count: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      source: `${parent}-${i}`,
+      target: parent,
+    }));
+  const grown = (...more: GraphData["edges"][number][]) => ({
+    nodes: [
+      ...nodes,
+      ...more.map(({ source }) => ({ id: source, label: source })),
+    ],
+    edges: [...more, ...edges],
+  });
+  const ring = (all: Places) => {
+    const middle = spot(all)("n0");
+    return ["n1", "n2", "n3"].map((id) => {
+      const { x, y } = spot(all)(id);
+      return [x - middle.x, y - middle.y].map(
+        (value) => Math.round(value * 1e6) / 1e6 + 0,
+      );
+    });
+  };
+  const look = (data: GraphData) =>
+    ring(update(positions, data, "radial", options).places);
+  const first = look({ nodes, edges });
+  expect(look(grown(...added("n9", 7)))).toEqual(first);
+  const opened = look(grown(...added("n0", 2), ...added("n9", 7)));
+  expect(opened).not.toEqual(first);
+  const further = [...added("n0", 2), ...added("n9", 7), ...added("n12", 5)];
+  expect(look(grown(...further))).toEqual(opened);
 });
 
 test("hierarchy: through many expansions every child stays beyond its parent, no two nodes share a place, and the expanded node stays", () => {
@@ -314,7 +504,8 @@ test.each(["hierarchy", "radial"] as const)(
       const { places } = update(positions, data, name);
       // The radial layout keeps the centre it started with, r
       const whole = around(data, name, "c", stood, { center: ["r"] });
-      const wanted = new Map(whole).set("b", dragged);
+      const level = name === "radial" ? facing(whole, places, "c", "r") : whole;
+      const wanted = new Map(level).set("b", dragged);
       expect(rounded(places)).toEqual(rounded(wanted));
       stood = spot(places)("c");
     }
@@ -327,8 +518,10 @@ test.each(["hierarchy", "radial"] as const)(
     const positions = new Positions();
     update(positions, small, name);
     positions.move("c", dragged);
-    expect(rounded(update(positions, opened, name).places)).toEqual(
-      rounded(around(opened, name, "c", dragged)),
+    const { places } = update(positions, opened, name);
+    const wanted = around(opened, name, "c", dragged);
+    expect(rounded(places)).toEqual(
+      rounded(name === "radial" ? facing(wanted, places, "c", "r") : wanted),
     );
   },
 );

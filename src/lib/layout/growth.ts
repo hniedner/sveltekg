@@ -57,6 +57,68 @@ interface Before {
   readonly positions: Places;
 }
 
+// By how much the nodes `ids` are to be turned about their middle to stand as close as they can to how they stood about
+// it before (least squares)
+function turnTo(
+  ids: readonly string[],
+  places: Places,
+  before: Places,
+): number {
+  const [now, then] = [places, before].map((all) => {
+    const own = ids.map((id) => all.get(id)!);
+    const middle = middleOf(own);
+    return own.map(({ x, y }) => ({ x: x - middle.x, y: y - middle.y }));
+  });
+  let along = 0;
+  let across = 0;
+  now.forEach(({ x, y }, i) => {
+    along += x * then[i].x + y * then[i].y;
+    across += x * then[i].y - y * then[i].x;
+  });
+  return Math.atan2(across, along);
+}
+
+// The centre and its neighbours where those are the same as before: that much of the picture can stay exactly
+function sameCore(
+  before: GraphData,
+  data: GraphData,
+  center: readonly string[],
+): string[] {
+  const [then, now] = [before, data].map((each) => {
+    const near = neighbours(each);
+    return center.flatMap((id) => near.get(id) ?? []);
+  });
+  return String(then) === String(now) ? [...new Set([...center, ...now])] : [];
+}
+
+/**
+ * The places of a new radial layout turned to stand as before: the layout says how the nodes stand to each other, not
+ * which way is up. The places are yet to be moved as a whole. Dragged nodes do not count
+ */
+export function turned(
+  places: Places,
+  { data: old, positions }: Before,
+  data: GraphData,
+  center: readonly string[],
+  dragged: Places,
+): Places {
+  const isFree = (id: string) => positions.has(id) && !dragged.has(id);
+  const core = sameCore(old, data, center).filter(isFree);
+  // One node alone does not say how it is turned
+  const angle = turnTo(
+    core.length > 1 ? core : [...places.keys()].filter(isFree),
+    places,
+    positions,
+  );
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  return new Map(
+    [...places].map(([id, { x, y }]) => [
+      id,
+      { x: x * cos - y * sin, y: x * sin + y * cos },
+    ]),
+  );
+}
+
 /**
  * The places of a new layout, moved so that the node that was expanded or collapsed stays, or else the middle of the
  * nodes that were there. Dragged nodes stay in any case, and count for the middle only where there is no other.

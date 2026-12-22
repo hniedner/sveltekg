@@ -46,6 +46,8 @@ package/dist/labels.d.ts
 package/dist/labels.js
 package/dist/layout/direction.d.ts
 package/dist/layout/direction.js
+package/dist/layout/families.d.ts
+package/dist/layout/families.js
 package/dist/layout/force.d.ts
 package/dist/layout/force.js
 package/dist/layout/growth.d.ts
