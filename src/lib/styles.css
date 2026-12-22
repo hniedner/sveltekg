@@ -332,14 +332,6 @@
     );
 }
 
-/* An entry out of view is not drawn, but is found and focused as any other. Its height is a guess until then */
-.skg-item {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 4rem;
-  /* What lies beside the entry is cut off: its bullet, and the ring of the focus below */
-  list-style-position: inside;
-}
-
 .skg-item:focus {
   outline: 2px solid var(--skg-text, CanvasText);
   outline-offset: -2px;
