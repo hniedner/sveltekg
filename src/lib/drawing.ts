@@ -98,10 +98,6 @@ const stylesWith = (size: Singles["size"]) =>
     },
   }) as const;
 
-// Loaded with the drawing: of no use without it
-export { dragging } from "./drag.js";
-export { Positions } from "./layout/positions.js";
-
 export type { Drawing, DrawingEvents };
 
 const newSigma = (
