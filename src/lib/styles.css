@@ -387,8 +387,9 @@
 /* To another entry */
 .skg-link {
   min-height: 1.5rem;
-  margin: 0 0.5rem 0 0;
-  padding: 0;
+  margin: 0 0.25rem 0 0;
+  /* Room for the ring of the focus beside the words */
+  padding: 0 0.25rem;
   font: inherit;
   text-align: start;
   text-decoration-line: underline;
