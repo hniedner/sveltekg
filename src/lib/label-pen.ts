@@ -7,6 +7,10 @@ const LINE = 1.2;
 const OUTLINE = 3;
 const BEYOND = 3;
 
+// Apart from what is around it, a text has the direction of its own letters: else the page's puts the full stop or the
+// ellipsis of an Arabic label where it begins
+const apart = (text: string) => `\u2068${text}\u2069`;
+
 interface Sides {
   readonly width: number;
   readonly height: number;
@@ -44,7 +48,8 @@ export class Pen {
   readonly #context: CanvasRenderingContext2D;
   /** It follows the element */
   readonly #style: CSSStyleDeclaration;
-  readonly #measure = (text: string) => this.#context.measureText(text).width;
+  readonly #measure = (text: string) =>
+    this.#context.measureText(apart(text)).width;
   readonly #widths = remembered(this.#measure);
   // What is tried on the way to them is not remembered
   readonly #shorts = remembered((text) => shorten(text, this.#measure));
@@ -121,7 +126,7 @@ export class Pen {
       );
     }
     context.fillStyle = color;
-    context.strokeText(text, x, y);
-    context.fillText(text, x, y);
+    context.strokeText(apart(text), x, y);
+    context.fillText(apart(text), x, y);
   }
 }

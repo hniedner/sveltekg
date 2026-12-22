@@ -6,7 +6,7 @@ import { ladderOf, zoomsOf } from "./label-choice.js";
 import { Pen } from "./label-pen.js";
 import { WIDEST } from "./label-text.js";
 import type { Place } from "./layout/place.ts";
-import { radiusAt } from "./legible.js";
+import { radiusIn } from "./legible.js";
 import { ofNode, type EdgeState, type NodeState } from "./state-fields.js";
 import { FURTHEST } from "./view.js";
 
@@ -71,10 +71,13 @@ function chooser(sigma: Seen, pen: Pen, closest: () => number) {
   let from = new Map<string, number>();
   // The zoom at which the graph was whole then
   let whole = 0;
+  // How close the view could come then
+  let nearest = 0;
   let isStale = true;
   let movement: Movement = { arrived: true };
   const choose = (now: number) => {
     whole = now;
+    nearest = closest();
     const graph = sigma.getGraph();
     const nodes = graph.mapNodes((key, { x, y, label, size }) => ({
       x,
@@ -83,17 +86,17 @@ function chooser(sigma: Seen, pen: Pen, closest: () => number) {
       size,
       edges: graph.degree(key),
     }));
-    const zooms = zoomsOf(
-      nodes,
-      ladderOf(whole / FURTHEST, whole / closest()),
-      { width: pen.width, height: pen.height },
-    );
+    const zooms = zoomsOf(nodes, ladderOf(whole / FURTHEST, whole / nearest), {
+      width: pen.width,
+      height: pen.height,
+    });
     from = new Map(
       graph.mapNodes((key) => key).map((key, i) => [key, zooms[i]]),
     );
     isStale = false;
   };
-  const isOther = (now: number) => now > whole * OTHER || now * OTHER < whole;
+  const isOther = (now: number) =>
+    now > whole * OTHER || now * OTHER < whole || closest() < nearest;
   return {
     stale() {
       isStale = true;
@@ -162,9 +165,9 @@ function middleIn(sigma: Seen, key: string, share: number): Place {
     .extremities(key)
     .map((node) => sigma.graphToViewport(graph.getNodeAttributes(node)));
   if (graph.isSelfLoop(key)) {
-    const { size } = graph.getNodeAttributes(graph.source(key));
     const { loopRadius = 0 } = graph.getEdgeAttributes(key);
-    return tipOf(from, (loopRadius / 2) * radiusAt(size, share, false));
+    const radius = radiusIn(sigma, graph.source(key), share);
+    return tipOf(from, (loopRadius / 2) * radius);
   }
   const { parallelCount = 1 } = sigma.getEdgeState(key);
   const line = sigma.getEdgeDisplayData(key) ?? {};
@@ -222,8 +225,12 @@ export function labels(
       writeEdge(sigma, pen, share());
     },
     clear: () => pen.clear(),
-    /** The graph, its labels or where a node stands are others */
+    /** A node stands elsewhere */
     changed: () => choice.stale(),
+    /** Other styles: `isOther` if a label or the size of a node is another one */
+    restyled(isOther: boolean): void {
+      if (isOther) choice.stale();
+    },
     /** Another graph, whose nodes begin to move or are where they belong */
     moved(movement: Movement): void {
       // Those of the graph before

@@ -180,3 +180,16 @@ test("a label that is cut at 200 characters is not cut within one of two code un
   const graph = drawn({ nodes: [{ id: "a", label }], edges: [] });
   expect(graph.getNodeAttribute("0", "label")).toBe(`${"x".repeat(198)}…`);
 });
+
+test("other styles tell whether a label or a size is another one", () => {
+  const nodes = [{ id: "a", label: "a" }];
+  const data = { nodes, edges: [] };
+  const styled = (node: object) =>
+    resolveStyles(data, { graphStyle: { node } });
+  const graph = drawn(data);
+  expect(restyle(graph, styled({ color: "#ff0000" }))).toBe(false);
+  expect(restyle(graph, styled({ size: 20 }))).toBe(true);
+  nodes[0].label = "b";
+  expect(restyle(graph, styled({ size: 20 }))).toBe(true);
+  expect(restyle(graph, styled({ size: 20 }))).toBe(false);
+});

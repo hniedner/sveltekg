@@ -12,6 +12,8 @@ import type { GraphNode } from "./types.ts";
 const INK = "rgb(1, 2, 3)";
 const SURFACE = "rgb(250, 251, 252)";
 const SIZE = 10;
+// A label stands apart from the direction of the page, by two characters that are not seen
+const seen = (text: string) => text.replace(/[\u2068\u2069]/g, "");
 
 interface Ink {
   readonly does: "outline" | "fill" | "plate";
@@ -95,7 +97,7 @@ function recorder(canvas: HTMLCanvasElement) {
     canvas,
     measureText: (text: string) => {
       measured += 1;
-      return sizeOf(text);
+      return sizeOf(seen(text));
     },
     clearRect: clear,
     save: () => {
@@ -137,9 +139,19 @@ function recorder(canvas: HTMLCanvasElement) {
     fillRect: (...box: number[]) =>
       put("plate", "", String(context.fillStyle), box),
     strokeText: (text: string, x: number, y: number) =>
-      put("outline", text, String(context.strokeStyle), written(text, x, y)),
+      put(
+        "outline",
+        seen(text),
+        String(context.strokeStyle),
+        written(seen(text), x, y),
+      ),
     fillText: (text: string, x: number, y: number) =>
-      put("fill", text, String(context.fillStyle), written(text, x, y)),
+      put(
+        "fill",
+        seen(text),
+        String(context.fillStyle),
+        written(seen(text), x, y),
+      ),
   };
   // Setting a canvas's side clears it and forgets the context's state
   for (const side of ["width", "height"] as const)
@@ -222,6 +234,7 @@ function stage(data = COLUMN, places: Places = PLACES) {
   const redraw = vi.fn();
   // Asked for with each choice
   const closest = vi.fn(() => 1 / 20);
+  let share = 1;
   const it = labels(canvas, {
     element,
     sigma: {
@@ -240,7 +253,7 @@ function stage(data = COLUMN, places: Places = PLACES) {
       getEdgeDisplayData: () => ({ path: "line", curvature: 0 }),
     },
     closest,
-    share: () => 1,
+    share: () => share,
     redraw,
   });
   const look = () => {
@@ -262,6 +275,9 @@ function stage(data = COLUMN, places: Places = PLACES) {
     canvas,
     redraw,
     closest,
+    setShare: (now: number) => {
+      share = now;
+    },
     setRoom: (now: number) => {
       room = now;
     },
@@ -691,4 +707,43 @@ test("the widths of an earlier graph's labels are not kept", () => {
   it.moved({ arrived: true });
   look();
   expect(measured()).toBeGreaterThan(0);
+});
+
+test("where the view may come closer than when the labels were chosen, the rest is chosen anew", () => {
+  const { texts, zoomTo, closest } = stage();
+  // At which three of the column have no room yet
+  closest.mockReturnValue(1);
+  expect(texts()).toHaveLength(2);
+  zoomTo(NEAR);
+  expect(texts()).toHaveLength(2);
+  closest.mockReturnValue(1 / 20);
+  expect(texts()).toHaveLength(4);
+  // Not where it may come less close
+  closest.mockReturnValue(1);
+  expect(texts()).toHaveLength(4);
+});
+
+test("the label of a loop goes with the size its node is drawn at in its state", () => {
+  const data = {
+    nodes: COLUMN.nodes,
+    edges: [{ source: "a", target: "a", type: "loop" }],
+  };
+  const { text, spot, hoverEdge, setShare, mark } = stage(data);
+  setShare(0.3);
+  hoverEdge(0);
+  const above = () => spot("a").y - text("loop")!.y;
+  const small = above();
+  mark("a", "selected");
+  expect(above()).toBeGreaterThan(2 * small);
+});
+
+test("other colours alone leave the choice as it is; other sizes or labels do not", () => {
+  const { it, texts, move } = stage();
+  expect(texts()).not.toContain("Label a");
+  // Would give the first of the column room if the labels were chosen now
+  move("b", { x: 0, y: 500 });
+  it.restyled(false);
+  expect(texts()).not.toContain("Label a");
+  it.restyled(true);
+  expect(texts()).toContain("Label a");
 });

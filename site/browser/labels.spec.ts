@@ -68,6 +68,8 @@ const act = (page: Page, name: string) =>
 // scaled to one pixel for each of the page's
 async function unlike(canvas: Locator, text: string) {
   return canvas.evaluate((labels: HTMLCanvasElement, text) => {
+    // On a page from left to right a label has the direction of its own letters
+    const direction = /^[\u0590-\u06ff]/.test(text) ? "rtl" : "ltr";
     const element = labels.parentElement!;
     const { fontStyle, fontWeight, fontSize, fontFamily, color } =
       getComputedStyle(element);
@@ -118,6 +120,7 @@ async function unlike(canvas: Locator, text: string) {
       own.font = `${fontStyle} ${fontWeight} ${fontSize} ${fontFamily}`;
       own.fillStyle = color;
       own.textAlign = "left";
+      own.direction = direction;
       own.textBaseline = "middle";
       own.fillText(text, 50 + x, 50 + y);
       const wanted = shade(own.getImageData(0, 0, wide, high));
@@ -150,6 +153,8 @@ const TEXTS = {
   arabic: "القلب البشري",
   "arabic-number": "القلب (12)",
   hebrew: "לב האדם",
+  // The full stop is at the left end
+  "hebrew-stop": "לב האדם.",
   devanagari: "हृदय और क्षेत्र",
   thai: "หัวใจที่นี่",
   japanese: "心臓の働き",
@@ -348,6 +353,50 @@ test("a label lies over the nodes and leaves the pointer to them, and assistive 
   await expect(canvas).toHaveCount(1);
   await expect(canvas).toHaveAttribute("aria-hidden", "true");
   await expect(canvas).toHaveCSS("pointer-events", "none");
+  expect(errors).toEqual([]);
+});
+
+test("two fingers that turn and close move the graph away but do not turn the graph, whose labels would then meet", async ({
+  page,
+}) => {
+  const { drawing, errors } = await open(page, "curve");
+  await expect
+    .poll(async () => Object.keys(await spots(drawing, ["n0", "n1"])))
+    .toEqual(["n0", "n1"]);
+  // From the one node to the other
+  const between = async () => {
+    const { n0, n1 } = await spots(drawing, ["n0", "n1"]);
+    return { x: n1!.x - n0!.x, y: Math.abs(n1!.y - n0!.y) };
+  };
+  const before = await between();
+  expect(before.y).toBeLessThan(2);
+  // Not every engine has touch events to make on a desktop, so they are plain ones with the fields of those
+  await drawing.evaluate(async (element) => {
+    const { left, top, width, height } = element.getBoundingClientRect();
+    const target = element.querySelector(".sigma-mouse") ?? element;
+    const fire = (type: string, angle?: number, apart = 80) => {
+      const touches = (angle === undefined ? [] : [0, Math.PI]).map(
+        (half, identifier) => ({
+          identifier,
+          clientX: left + width / 2 + apart * Math.cos(half + angle!),
+          clientY: top + height / 2 + apart * Math.sin(half + angle!),
+        }),
+      );
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.assign(event, { touches, targetTouches: touches });
+      target.dispatchEvent(event);
+    };
+    fire("touchstart", 0);
+    for (let step = 1; step <= 10; step += 1) {
+      fire("touchmove", step * 0.05, 80 - 3 * step);
+      await new Promise(requestAnimationFrame);
+    }
+    fire("touchend");
+  });
+  await atRest(page, () => spots(drawing, ["n0", "n1"]));
+  const after = await between();
+  expect(after.x).toBeLessThan(before.x - 50);
+  expect(after.y).toBeLessThan(2);
   expect(errors).toEqual([]);
 });
 

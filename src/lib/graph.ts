@@ -134,18 +134,24 @@ export function putNode(graph: DrawnGraph, key: string, place: Place): void {
   if (graph.hasNode(key)) graph.mergeNodeAttributes(key, place);
 }
 
-/** Gives the nodes and edges of a graph other styles, where they are, and the labels they have now */
-export function restyle(graph: DrawnGraph, styles: Styles): void {
+/**
+ * Gives the nodes and edges of a graph other styles, where they are, and the labels they have now. Answers whether a
+ * label or the size of a node is another one
+ */
+export function restyle(graph: DrawnGraph, styles: Styles): boolean {
   // The graph holds its nodes in the order of the data
   let index = 0;
-  graph.updateEachNodeAttributes((_, drawn) => ({
-    ...drawn,
-    ...nodeLook(drawn.node, styles.nodes[index++], styles),
-  }));
+  let isOther = false;
+  graph.updateEachNodeAttributes((_, drawn) => {
+    const look = nodeLook(drawn.node, styles.nodes[index++], styles);
+    isOther ||= look.label !== drawn.label || look.size !== drawn.size;
+    return { ...drawn, ...look };
+  });
   graph.updateEachEdgeAttributes(
     (key, { edge }) => edgeLook(edge, styles.edges[Number(key)], styles),
     // The hint has sigma index the edges anew, as it does the nodes: else it throws where it has not yet drawn them
     { attributes: ["zIndex" as never] },
   );
   sizeLoops(graph);
+  return isOther;
 }

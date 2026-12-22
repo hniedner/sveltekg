@@ -121,6 +121,8 @@ const newSigma = (
       // Of which sigma draws half
       minEdgeThickness: 1,
       enableEdgeEvents: true,
+      // Two fingers never move without turning, and labels that have room side by side have none when the graph is turned
+      enableCameraRotation: false,
       // The package writes them itself (labels.ts)
       renderLabels: false,
       renderEdgeLabels: false,
@@ -309,8 +311,7 @@ export function createDrawing(
     },
     restyle(styles) {
       measure(styles.size);
-      written.changed();
-      restyle(graph, styles);
+      written.restyled(restyle(graph, styles));
     },
     mark: marker(sigma, keys, singles),
     ...camera,

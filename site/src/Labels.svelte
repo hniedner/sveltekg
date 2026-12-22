@@ -24,6 +24,7 @@
     arabic: "القلب البشري",
     "arabic-number": "القلب (12)",
     hebrew: "לב האדם",
+    "hebrew-stop": "לב האדם.",
     devanagari: "हृदय और क्षेत्र",
     thai: "หัวใจที่นี่",
     japanese: "心臓の働き",
