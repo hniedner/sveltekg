@@ -1,4 +1,4 @@
-<script lang="ts" generics="Node extends GraphNode">
+<script lang="ts" generics="Node extends GraphNode = GraphNode">
   import { on } from "svelte/events";
   import { findNodes } from "./find.js";
   import { DEFAULT_SEARCH_MESSAGES } from "./messages.js";

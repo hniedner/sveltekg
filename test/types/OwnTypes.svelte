@@ -48,6 +48,8 @@
   // Those of the package go on as before, and are what is meant where nothing is said
   const plain: GraphNode[] = [{ id: "a", label: "Heart", data: { any: 1 } }];
   const plainEdges: GraphEdge[] = [];
+  let view = $state<GraphView>();
+  let ownView = $state<GraphView<TermNode, Relation>>();
   const clicked = (node: GraphNode) => node.label;
 </script>
 
@@ -67,7 +69,20 @@
   showNode={({ data }: TermNode) => data.synonyms.length > 0}
   showEdge={({ type }: Relation) => type === "is_a"}
 />
+<!-- The types come from the data alone -->
 <GraphView
+  bind:this={ownView}
+  {nodes}
+  {edges}
+  label="Inferred"
+  onnodeclick={(node) => (chosen = node)}
+  showEdge={({ evidence }) => evidence > 0}
+/>
+<button onclick={() => [view, ownView].forEach((one) => one?.fit())}>
+  Fit
+</button>
+<GraphView
+  bind:this={view}
   nodes={plain}
   edges={plainEdges}
   label="The package's types"

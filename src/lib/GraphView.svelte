@@ -1,4 +1,7 @@
-<script lang="ts" generics="Node extends GraphNode, Edge extends GraphEdge">
+<script
+  lang="ts"
+  generics="Node extends GraphNode = GraphNode, Edge extends GraphEdge = GraphEdge"
+>
   import { DEV } from "esm-env";
   import { untrack } from "svelte";
   import { usableData, type GraphData } from "./data.js";
