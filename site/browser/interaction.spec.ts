@@ -377,6 +377,27 @@ for (const [motion, onTheNextFrames] of [
   });
 }
 
+test("a press on the drawing stops a flight", async ({ page }) => {
+  await page.clock.install();
+  const { drawing, errors } = await open(page, "act-fly");
+  await panAway(page, drawing, () => spots(drawing));
+  await atRest(page, () => spots(drawing));
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await press(page, "Fly to a");
+  await page.clock.runFor(50);
+  const box = (await drawing.boundingBox())!;
+  await page.mouse.move(box.x + 20, box.y + 20);
+  await page.mouse.down();
+  await page.clock.runFor(5000);
+  expect(await centred(drawing, "a")).toBe(false);
+  await page.mouse.up();
+  // It can still be sent there
+  await press(page, "Fly to a");
+  await page.clock.runFor(5000);
+  await expect.poll(() => centred(drawing, "a")).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test("data that arrive during a drag do not take the node from the pointer", async ({
   page,
 }) => {
@@ -412,8 +433,10 @@ test("quick clicks on two nodes, and quick pans, are no double click", async ({
   await drawing.click({ position: home.a! });
   await drawing.click({ position: home.b! });
   await expect(events(page)).toHaveText(["click a", "click b"]);
-  await drag(page, drawing, { x: 30, y: 0 });
-  await drag(page, drawing, { x: -30, y: 0 });
+  // Within the page: beyond its edge Firefox tells no true position
+  const from = { x: 100, y: 20 };
+  await drag(page, drawing, { x: 30, y: 0 }, from);
+  await drag(page, drawing, { x: -30, y: 0 }, from);
   const rested = await atRest(page, () => spots(drawing));
   // Moved by the glide at most, but not zoomed
   expect(rested.b!.x - rested.a!.x).toBeCloseTo(home.b!.x - home.a!.x, -1);

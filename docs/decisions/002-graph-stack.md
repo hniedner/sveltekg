@@ -41,6 +41,8 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
     package moves dragged nodes itself.
   - Sigma calls any second release within 300 ms a double click, also after a drag and on another node, and zooms. The
     package tells them apart itself (`src/lib/pointer.ts`).
+  - Sigma lets a view that still moves go on while the pointer drags it, which undoes most of a quick second pan (read
+    in 4.1.2). The package stops the view at each press.
   - Sigma's types stay out of the package's public types.
 - **Not measured:** drawing speed of version 4 against 3.
 

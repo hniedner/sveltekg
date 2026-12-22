@@ -211,7 +211,11 @@ function listenToDrags(
 }
 
 function listen(sigma: Drawn, events: DrawingEvents, nodeAt: NodeAt): void {
-  const press = ({ event }: SigmaEventPayload) => events.onPress(event);
+  const press = ({ event }: SigmaEventPayload) => {
+    // Sigma lets a view that still moves go on, against the pointer that now holds it
+    sigma.getCamera().cancelAnimation();
+    events.onPress(event);
+  };
   sigma.on("downNode", press);
   sigma.on("downEdge", press);
   sigma.on("downStage", press);
