@@ -13,12 +13,15 @@ layout. Nothing below the heading "Planned" exists yet.
 - An application may pass nodes and edges of its own types: they need the fields `id` and `label`, or `source` and `target`,
   and every callback hands them back as they are.
 - `graphStyle` sets the look of nodes (shape, colour, size, border) and edges (colour, width, curve) for all and by
-  type; `nodeStyle` and `edgeStyle` answer for a single one. Colours are hex or comma-separated `rgb()`.
+  type; `nodeStyle` and `edgeStyle` answer for a single one. Sizes are pixels wherever there is room: in a crowd all things
+  are drawn smaller together, down to dots, and grow to their size as the view comes closer. Selected and hovered nodes, and
+  the one in the spotlight, stay large. Colours are hex or comma-separated `rgb()`.
 - `ondataissue` hears of data that is not drawn as given: a repeated node id, an edge without both its nodes, a style
   value that cannot be used.
 - `layout` arranges the nodes: `auto`, `force`, `hierarchy`, `radial`, `concentric` or `grid`, with `layoutOptions`
-  (`hierarchyTypes`, `direction`, `center`). `hierarchy` ranks the nodes and draws them as a tidy tree; it
-  routes no edge around a node. The same data give the same picture.
+  (`hierarchyTypes`, `direction`, `center`). `hierarchy` ranks the nodes and draws them as a tidy tree, with more than six
+  leaves of one parent in a block; it routes no edge around a node. A hierarchy of 2,000 nodes is a long strip when it is
+  whole, and is read by coming closer; `radial` shows the outline of one in a square. The same data give the same picture.
 - A graph that grows or shrinks keeps its picture. `hierarchy` and `radial` are laid out again around the node that got
   the most new neighbours, or else lost the most: it stays where it is, and the others glide to their places. `force`
   settles from where the nodes are, and most of them hardly move. Under `concentric` and `grid` the nodes stay, and new ones

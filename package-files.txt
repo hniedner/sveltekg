@@ -20,6 +20,8 @@ package/dist/data.d.ts
 package/dist/data.js
 package/dist/drag.d.ts
 package/dist/drag.js
+package/dist/drawing-types.d.ts
+package/dist/drawing-types.js
 package/dist/drawing.d.ts
 package/dist/drawing.js
 package/dist/find.d.ts
@@ -58,6 +60,10 @@ package/dist/layout/settle.d.ts
 package/dist/layout/settle.js
 package/dist/layout/wanted.d.ts
 package/dist/layout/wanted.js
+package/dist/legible.d.ts
+package/dist/legible.js
+package/dist/measure.d.ts
+package/dist/measure.js
 package/dist/messages.d.ts
 package/dist/messages.js
 package/dist/motion.d.ts

@@ -34,7 +34,12 @@ const drawn = toGraph(data, resolveStyles(data, { graphStyle }), places);
 const node = drawn.getNodeAttributes("0");
 const edge = drawn.getEdgeAttributes("0");
 
-const rest = { isHovered: false, selected: false, muted: false };
+const rest = {
+  isHovered: false,
+  selected: false,
+  spotlit: false,
+  muted: false,
+};
 
 test.each([
   ["at rest", rest, ["#000001", 11, 1], "auto", "nodes"],
@@ -48,7 +53,7 @@ test.each([
   ],
   [
     "selected, over both",
-    { muted: true, isHovered: true, selected: true },
+    { ...rest, muted: true, isHovered: true, selected: true },
     ["#cccccc", 5, 7],
     "visible",
     "topNodes",

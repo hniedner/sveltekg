@@ -13,6 +13,7 @@ const SCREEN = {
   getDimensions: () => ({ width: 800, height: 400 }),
   viewportToFramedGraph: ({ x, y }: { x: number; y: number }) => ({ x, y }),
   framedGraphToViewport: ({ x, y }: { x: number; y: number }) => ({ x, y }),
+  setSetting: () => undefined,
 };
 
 function viewed(ratio = 1) {
@@ -259,14 +260,22 @@ type At = { x: number; y: number };
 function placed(ratio = 1) {
   let state = { x: 0.5, y: 0.5, angle: 0, ratio };
   let target: typeof state | undefined;
-  const framed = ({ x, y }: At) => ({
-    x: state.x + ((x - SIZE.width / 2) * state.ratio) / SIZE.height,
-    y: state.y - ((y - SIZE.height / 2) * state.ratio) / SIZE.height,
-  });
-  const onScreen = ({ x, y }: At) => ({
-    x: SIZE.width / 2 + ((x - state.x) * SIZE.height) / state.ratio,
-    y: SIZE.height / 2 - ((y - state.y) * SIZE.height) / state.ratio,
-  });
+  // As if the camera were at `seen`, where that is given
+  type Seen = { cameraState: typeof state };
+  const framed = ({ x, y }: At, seen?: Seen) => {
+    const from = seen?.cameraState ?? state;
+    return {
+      x: from.x + ((x - SIZE.width / 2) * from.ratio) / SIZE.height,
+      y: from.y - ((y - SIZE.height / 2) * from.ratio) / SIZE.height,
+    };
+  };
+  const onScreen = ({ x, y }: At, seen?: Seen) => {
+    const from = seen?.cameraState ?? state;
+    return {
+      x: SIZE.width / 2 + ((x - from.x) * SIZE.height) / from.ratio,
+      y: SIZE.height / 2 - ((y - from.y) * SIZE.height) / from.ratio,
+    };
+  };
   const ids = Object.keys(PIXELS) as Node[];
   // Where the nodes are in the graph, the same at every ratio
   const places = new Map(
@@ -316,6 +325,7 @@ function placed(ratio = 1) {
     viewportToGraph: framed,
     framedGraphToViewport: onScreen,
     graphToViewport: onScreen,
+    setSetting: () => undefined,
   };
   return {
     it: view(seen, keys),
@@ -498,4 +508,44 @@ test("a view that was to jump to a node also jumps when that has arrived", () =>
   since();
   it.follow(later, true);
   expect(since()).toEqual(["stop", "jump to 1 at 0.5"]);
+});
+
+test("in a large graph the view comes as close to a node as the nodes need to be drawn at their size", () => {
+  const ids = Array.from({ length: 900 }, (_, i) => `n${i}`);
+  const all = { nodes: ids.map((id) => ({ id, label: "" })), edges: [] };
+  const places = new Map(
+    ids.map((id, i) => [id, { x: i % 30, y: Math.floor(i / 30) }]),
+  );
+  const keys = new Keys();
+  const graph = toGraph(all, resolveStyles(all, {}), places, keys);
+  let ratio = 1;
+  const it = view(
+    {
+      getGraph: () => graph,
+      // The whole graph is 29 across, in 580 pixels
+      graphToFramedGraph: ({ x, y }) => ({ x: x / 29, y: y / 29 }),
+      framedGraphToViewport: ({ x, y }) => ({ x: 580 * x, y: 580 * y }),
+      viewportToFramedGraph: ({ x, y }) => ({ x: x / 580, y: y / 580 }),
+      getDimensions: () => ({ width: 600, height: 600 }),
+      setCustomBBox: () => undefined,
+      refresh: () => undefined,
+      setSetting: () => undefined,
+      getCamera: () => ({
+        get ratio() {
+          return ratio;
+        },
+        getState: () => ({ x: 0.5, y: 0.5, angle: 0, ratio }),
+        isAnimating: () => false,
+        cancelAnimation: () => undefined,
+        setState: (to) => (ratio = to.ratio ?? ratio),
+        animate: () => undefined,
+      }),
+    },
+    keys,
+  );
+  it.measure(10);
+  expect(it.share()).toBeCloseTo(20 / 50, 10);
+  it.jumpTo("n5");
+  expect(it.share()).toBeCloseTo(1, 10);
+  expect(ratio).toBeCloseTo(20 / 50, 10);
 });

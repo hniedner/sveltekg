@@ -2,15 +2,11 @@ import type { CameraState } from "sigma/types";
 import type { Drawing } from "./drawing.ts";
 import type { DrawnGraph, Keys } from "./graph.ts";
 import { boxOf, type Place, type Places } from "./layout/place.js";
+import { measurer, WHOLE, type Measured } from "./measure.js";
 
-// Sigma's own state for the whole of its box
-const WHOLE: CameraState = { x: 0.5, y: 0.5, angle: 0, ratio: 1 };
-// Close enough to tell a node from its neighbours, unless the view is closer already
-const NEAR = 0.5;
 const GLIDE = { duration: 500 };
 const STEP = 1.5;
-/** The limits of the camera's ratio, which is 1 for the whole graph and less when closer */
-export const CLOSEST = 1 / 20;
+/** The camera's ratio is 1 for the whole graph and less when closer */
 export const FURTHEST = 4;
 
 // How near to the edge a node may be, in pixels: less than sigma leaves around the whole graph
@@ -33,6 +29,13 @@ export interface View extends Pick<
    * arrived
    */
   readonly follow: (places: Places, arrived?: boolean) => void;
+  /**
+   * The graph or its styles have changed: from now on things are drawn as large, and the view comes as close, as the room
+   * between its nodes allows. `size` is their usual radius. To be called before another `graph` is drawn
+   */
+  readonly measure: (this: void, size: number, graph?: DrawnGraph) => void;
+  /** The share of their size that things are drawn at, now or at another ratio of the camera */
+  readonly share: (this: void, ratio?: number) => number;
   /** The user moves it: it goes with nothing, until it is sent somewhere again */
   readonly leave: () => void;
   /** The user takes hold of it: it also stops */
@@ -53,6 +56,7 @@ interface Seen {
   getDimensions(): { width: number; height: number };
   setCustomBBox(box: ReturnType<typeof boxOf>): unknown;
   refresh(): unknown;
+  setSetting(key: "minCameraRatio", ratio: number): unknown;
   getCamera(): Camera;
 }
 interface Camera {
@@ -65,7 +69,7 @@ interface Camera {
 }
 
 // Moves the camera and knows where a glide of its own goes
-function mover(camera: Camera) {
+function mover(camera: Camera, closest: () => number) {
   let goal: Partial<CameraState> | undefined;
   const forget = () => {
     goal = undefined;
@@ -90,7 +94,7 @@ function mover(camera: Camera) {
     const ratio = from.ratio / STEP ** steps;
     const to = {
       ...from,
-      ratio: Math.min(FURTHEST, Math.max(CLOSEST, ratio)),
+      ratio: Math.min(FURTHEST, Math.max(closest(), ratio)),
     };
     if (still) jump(to);
     else glide(to);
@@ -175,31 +179,41 @@ function spotter(sigma: Seen, keys: Keys): Pick<View, "spot" | "spots"> {
 
 // Sigma scales the graph to its box. The box is held in between, so a node that is added beyond it, or hidden, moves no
 // other on the screen
-function scaleTo(sigma: Seen, places: Places): void {
-  sigma.setCustomBBox(boxOf(places));
+function scaleTo(sigma: Seen, { scale }: Measured, places: Places): void {
+  const box = boxOf(places);
+  sigma.setCustomBBox(box);
+  scale(box);
   sigma.refresh();
 }
 
+// The camera close to a node, by its place or its key
+function approach(sigma: Seen, { aim }: Mover, { near }: Measured) {
+  const to = (place: Place) => ({
+    ...sigma.graphToFramedGraph(place),
+    ratio: Math.min(aim().ratio, near()),
+  });
+  return {
+    to,
+    toNode: (key: string) => to(sigma.getGraph().getNodeAttributes(key)),
+  };
+}
+
 // Sends the view somewhere and has it go along while the nodes move
-function sender(sigma: Seen, keys: Keys, { aim, jump, glide }: Mover) {
+function sender(sigma: Seen, keys: Keys, moves: Mover, measured: Measured) {
+  const { jump, glide } = moves;
+  const { to, toNode } = approach(sigma, moves, measured);
   const nowhere = () => undefined;
   let follow: (places: Places) => void = nowhere;
   let arrive: () => void = nowhere;
   // The graph has been changed since it was shown whole: its box stays as it is, or all would move on the screen
   let held = false;
-  const near = (place: Place) => ({
-    ...sigma.graphToFramedGraph(place),
-    ratio: Math.min(aim().ratio, NEAR),
-  });
-  const nearNode = (id: string) =>
-    near(sigma.getGraph().getNodeAttributes(keys.of(id)));
   const whole = (places: Places) => {
-    scaleTo(sigma, places);
+    scaleTo(sigma, measured, places);
     jump(WHOLE);
   };
   const at = (id: string) => (places: Places) => {
-    scaleTo(sigma, places);
-    jump(near(places.get(id)!));
+    scaleTo(sigma, measured, places);
+    jump(to(places.get(id)!));
   };
   const stop = () => {
     follow = nowhere;
@@ -209,9 +223,9 @@ function sender(sigma: Seen, keys: Keys, { aim, jump, glide }: Mover) {
     follow = held ? nowhere : at(id);
     arrive = () => {
       // Hidden meanwhile, it is not in the graph
-      if (sigma.getGraph().hasNode(keys.of(id))) move(nearNode(id));
+      if (sigma.getGraph().hasNode(keys.of(id))) move(toNode(keys.of(id)));
     };
-    move(nearNode(id));
+    move(toNode(keys.of(id)));
   };
   return {
     stop,
@@ -220,11 +234,14 @@ function sender(sigma: Seen, keys: Keys, { aim, jump, glide }: Mover) {
       held = false;
       follow = whole;
       whole(places);
+      measured.limit();
     },
     jumpTo: goTo(jump),
     glideTo: goTo(glide),
     follow(places: Places, arrived = false) {
       follow(places);
+      // Not in each frame: another limit of the view has all drawn once more
+      if (arrived) measured.measure();
       if (arrived && held) arrive();
     },
     stay() {
@@ -237,18 +254,24 @@ function sender(sigma: Seen, keys: Keys, { aim, jump, glide }: Mover) {
 /** What a drawing shows of the graph */
 export function view(sigma: Seen, keys: Keys): View {
   const camera = sigma.getCamera();
-  const moves = mover(camera);
-  const { stop, ...sent } = sender(sigma, keys, moves);
+  const measured = measurer(sigma);
+  const { measure, share, limit, closest } = measured;
+  const moves = mover(camera, closest);
+  const { stop, ...sent } = sender(sigma, keys, moves, measured);
   const leave = () => {
     moves.forget();
     stop();
+    limit();
   };
   return {
     ...spotter(sigma, keys),
     ...panner(sigma, keys, moves, stop),
     ...sent,
+    measure,
+    share,
     zoom(steps, still) {
       stop();
+      limit();
       moves.zoom(steps, still);
     },
     leave,

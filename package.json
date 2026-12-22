@@ -1,16 +1,25 @@
 {
   "name": "@coding_doc/sveltekg",
   "version": "0.0.0",
-  "description": "A graph view for Svelte 5 that draws any graph-shaped ontology or terminology: labelled nodes, typed edges",
+  "description": "Graph view for Svelte 5 and SvelteKit: draws knowledge graphs, ontologies and terminologies (labelled nodes, typed edges) with WebGL. Layouts, keyboard access and a text alternative. CSP-safe, plain CSS.",
   "keywords": [
     "svelte",
     "svelte5",
+    "sveltekit",
+    "svelte-component",
     "graph",
+    "graph-visualization",
+    "network",
+    "visualization",
     "knowledge-graph",
     "ontology",
     "terminology",
     "accessibility",
-    "csp"
+    "csp",
+    "webgl",
+    "sigma",
+    "graphology",
+    "typescript"
   ],
   "author": "R. Hannes Niedner",
   "license": "MIT",
@@ -18,6 +27,7 @@
     "type": "git",
     "url": "git+https://github.com/hniedner/sveltekg.git"
   },
+  "bugs": "https://github.com/hniedner/sveltekg/issues",
   "type": "module",
   "exports": {
     ".": {

@@ -1,0 +1,76 @@
+// What the module that draws offers and tells, for those that must not import the drawing library.
+import type { GraphData } from "./data.ts";
+import type { Place, Places } from "./layout/place.ts";
+import type { Target } from "./pointer.ts";
+import type { nodeStates } from "./states.ts";
+import type { Styles } from "./style.ts";
+import type { GraphNode } from "./types.ts";
+
+export interface Drawing {
+  /** Replaces what is drawn; the view stays where it is */
+  show(data: GraphData, styles: Styles, places: Places): void;
+  /** Other styles for what is drawn, which stays where it is */
+  restyle(styles: Styles): void;
+  /** Marks what is selected and what is muted, by node id and by the edges' order */
+  mark(
+    nodes: ReturnType<typeof nodeStates>,
+    edgeMuted: readonly boolean[],
+  ): void;
+  /** Shows the whole of these places, at once */
+  fit(places: Places): void;
+  /** Moves the view to a node that is drawn, at once or in a glide */
+  jumpTo(id: string): void;
+  glideTo(id: string): void;
+  /** So many steps closer, or further when negative, about the middle of the view */
+  zoom(steps: number, still: boolean): void;
+  /** Moves the view by a share of itself; up and right are positive */
+  pan(x: number, y: number, still: boolean): void;
+  /** Brings a node that is drawn into view, away from its edges. Moves nothing where it already is */
+  reveal(id: string, still: boolean): void;
+  /** Where a node is drawn, in pixels from the top left corner; undefined when it is not */
+  spot(id: string): Place | undefined;
+  /** As `spot`, of all nodes that are drawn */
+  spots(): Places;
+  /** How large a node is drawn: its radius in pixels */
+  radius(id: string): number;
+  /** Calls `listener` after each time the graph is drawn, until what it returns is called */
+  onDrawn(listener: () => void): () => void;
+  /**
+   * Moves the nodes that are drawn. The view goes with what it was last sent to, unless the user has moved it since; after
+   * `stay` only once they have arrived
+   */
+  place(places: Places, arrived: boolean): void;
+  /** The nodes will move by a change of the graph: the view stays, and goes with nothing it was sent to before */
+  stay(): void;
+  /** Puts a node elsewhere, if it is drawn */
+  put(id: string, place: Place): void;
+  setDraggable(draggable: boolean): void;
+  destroy(): void;
+}
+
+export interface DrawingEvents {
+  /** Without a node it is beside them */
+  onPress(at: Place, node: GraphNode | undefined): void;
+  onClick(target: Target, at: Place, event: MouseEvent | TouchEvent): void;
+  /** `keep` stops the zoom that sigma does */
+  onDouble(
+    target: Target,
+    at: Place,
+    event: MouseEvent | TouchEvent,
+    keep: () => void,
+  ): void;
+  /**
+   * A drag of a node, with the pointer among the places of the graph. Without a node it is gone from under the pointer, and `cancel` is to be
+   * called: sigma would ask for it
+   */
+  onDragStart(
+    node: GraphNode | undefined,
+    pointer: Place,
+    cancel: () => void,
+  ): void;
+  /** Without a node when it is not drawn any more */
+  onDrag(node: GraphNode | undefined, pointer: Place): void;
+  /** The browser has taken the drawing's WebGL context away, as it does when a page holds too many */
+  onLost(): void;
+  onRestored(): void;
+}

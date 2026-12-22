@@ -6,9 +6,11 @@ import type { EdgeStyle, NodeStyle } from "./types.ts";
 export interface NodeState {
   readonly isHovered: boolean;
   readonly selected: boolean;
+  /** The node of the spotlight itself */
+  readonly spotlit: boolean;
   readonly muted: boolean;
 }
-export type EdgeState = Omit<NodeState, "selected">;
+export type EdgeState = Omit<NodeState, "selected" | "spotlit">;
 
 // From the highest to the lowest
 const EDGE_STATES = [
@@ -40,11 +42,17 @@ export const ofEdge =
     return found ? edge.states[found[1]][field]! : edge[field];
   };
 
-// Sigma draws an edge half as wide as its size, and a border half as wide as it is told (measured, 4.1.2)
+// Sigma draws an edge half as wide as its size, and a border half as wide as it is told (measured, 4.1.2). A border is
+// told as a share of the node's radius, with which it then goes
 export const doubled =
   <Drawn, State>(width: (drawn: Drawn, state: State) => number) =>
   (drawn: Drawn, state: State): number =>
     2 * width(drawn, state);
+
+export const borderShare = doubled(
+  (node: DrawnNode, state: NodeState) =>
+    ofNode("borderWidth")(node, state) / ofNode("size")(node, state),
+);
 
 /** The hovered node's label is always there, a muted one's never, any other's where there is room */
 export const nodeLabel = (_: DrawnNode, { isHovered, muted }: NodeState) =>

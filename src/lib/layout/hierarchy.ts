@@ -3,9 +3,14 @@ import type { GraphEdge, LayoutOptions } from "../types.ts";
 import { placeNew } from "./place-new.js";
 import type { Place, Places } from "./place.ts";
 
-// Between neighbours of one rank, and between two ranks
-const ASIDE = 130;
-const APART = 140;
+// Between neighbours of one rank, and between two ranks. A label is wide and low, so it depends on which way they lie
+const UPRIGHT = { aside: 130, apart: 140 };
+const LYING = { aside: 35, apart: 220 };
+// More leaves of one parent than this stand in a block when the ranks lie one above the other: a row of them would be
+// very wide. So far apart are its rows, and it is about so many times as wide as high
+const MOST = 6;
+const ROW = 50;
+const WIDE = 1.6;
 // How often the families are put in order again; more changes little
 const ROUNDS = 4;
 
@@ -18,6 +23,8 @@ interface Member {
   readonly family: Member[];
   rank: number;
   column: number;
+  /** In a block, from 0 */
+  row: number;
 }
 
 // Whether an edge ranks its nodes: every edge does when no types are named; a loop never does
@@ -49,7 +56,15 @@ function join(leads: ReadonlyMap<string, ReadonlySet<string>>): Member[] {
   const open = new Set<string>();
   const path: { member: Member; left: Iterator<string, undefined> }[] = [];
   const enter = (id: string): Member => {
-    const member = { id, up: [], down: [], family: [], rank: 0, column: 0 };
+    const member = {
+      id,
+      up: [],
+      down: [],
+      family: [],
+      rank: 0,
+      column: 0,
+      row: 0,
+    };
     members.set(id, member);
     open.add(id);
     path.push({ member, left: leads.get(id)!.values() });
@@ -96,24 +111,79 @@ function group(sorted: readonly Member[]): void {
       ?.family.push(member);
 }
 
-// Gives each member that has no family a column of its own, and any other the middle of its family's
-function columns(roots: readonly Member[]): void {
+// A leaf with a second parent has an edge that would cross the block
+const isPlain = ({ up, down }: Member) =>
+  down.length === 0 && new Set(up).size === 1;
+
+// Puts the leaves of a family in rows from a column on, every other row half a column aside: so the edges to the rows
+// below pass between the nodes above. Answers with the column after the block
+function block(leaves: readonly Member[], from: number): number {
+  const across = Math.ceil(
+    Math.sqrt((WIDE * ROW * leaves.length) / UPRIGHT.aside),
+  );
+  leaves.forEach((leaf, index) => {
+    leaf.row = Math.floor(index / across);
+    leaf.column = from + (index % across) + (leaf.row % 2) / 2;
+  });
+  return from + across + 0.5;
+}
+
+// The leaves of a family that stand in a block
+function blocked({ family }: Member, blocks: boolean): readonly Member[] {
+  const plain = blocks ? family.filter(isPlain) : [];
+  return plain.length > MOST ? plain : [];
+}
+
+const middleOf = (family: readonly Member[]): number => {
+  const [first, last] = family.reduce(
+    ([least, most], { column }) => [
+      Math.min(least, column),
+      Math.max(most, column),
+    ],
+    [Infinity, -Infinity],
+  );
+  return (first + last) / 2;
+};
+
+// Gives each member that has no family a column of its own or a place in a block, and any other the middle of its
+// family's
+function columns(roots: readonly Member[], blocks: boolean): void {
   let next = 0;
-  const path = [...roots].reverse().map((member) => ({ member, seen: 0 }));
-  while (path.length > 0) {
-    const top = path[path.length - 1];
-    const { family } = top.member;
-    if (top.seen < family.length) {
-      path.push({ member: family[top.seen], seen: 0 });
-      top.seen += 1;
-    } else {
-      top.member.column =
-        family.length > 0
-          ? (family[0].column + family[family.length - 1].column) / 2
-          : next++;
-      path.pop();
+  const path: { member: Member; left: Member[] }[] = [];
+  const enter = (member: Member) => {
+    const leaves = blocked(member, blocks);
+    if (leaves.length > 0) next = block(leaves, next);
+    const inBlock = new Set(leaves);
+    const left = member.family.filter((child) => !inBlock.has(child));
+    path.push({ member, left: left.reverse() });
+  };
+  const leave = ({ family }: Member) =>
+    family.length > 0 ? middleOf(family) : next++;
+  for (const root of roots) {
+    enter(root);
+    while (path.length > 0) {
+      const { member, left } = path[path.length - 1];
+      const child = left.pop();
+      if (child) enter(child);
+      else {
+        member.column = leave(member);
+        path.pop();
+      }
     }
   }
+}
+
+// How far down each rank begins, below all rows of the one before it
+function depths(members: readonly Member[], apart: number): number[] {
+  const rows: number[] = [];
+  for (const { rank, row } of members)
+    rows[rank] = Math.max(rows[rank] ?? 0, row);
+  let at = 0;
+  return rows.map((last) => {
+    const from = at;
+    at += apart + ROW * last;
+    return from;
+  });
 }
 
 // Puts each family in the order of where its members' own neighbours and those of all below them stand, so that edges
@@ -148,7 +218,7 @@ const TURNED: Record<
 
 /**
  * Ranks along the edges, every parent beyond all its children, and draws each node under one of its parents as a tree
- * is drawn. A node without a ranking edge goes near a neighbour, or in rows below the ranks.
+ * is drawn, many leaves of one parent in a block. A node without a ranking edge goes near a neighbour, or in rows below the ranks.
  */
 export function hierarchy(
   data: GraphData,
@@ -157,18 +227,21 @@ export function hierarchy(
   const sorted = rank(join(targets(data.edges.filter(ranks(hierarchyTypes)))));
   group(sorted);
   const roots = sorted.filter(({ rank }) => rank === 0);
-  columns(roots);
+  const isUpright = direction === "BT" || direction === "TB";
+  const { aside, apart } = isUpright ? UPRIGHT : LYING;
+  columns(roots, isUpright);
   for (let round = 0; round < ROUNDS; round += 1) {
     order(sorted);
-    columns(roots);
+    columns(roots, isUpright);
   }
   const turned = TURNED[direction];
+  const from = depths(sorted, apart);
   return placeNew(
     data,
     new Map(
-      sorted.map(({ id, column, rank }) => [
+      sorted.map(({ id, column, rank, row }) => [
         id,
-        turned(ASIDE * column, -APART * rank),
+        turned(aside * column, -from[rank] - ROW * row),
       ]),
     ),
   );

@@ -206,7 +206,7 @@
     ask({ zoom: wish.zoom + steps });
   }
 
-  /** Moves the view one step closer, down to a twentieth of the graph */
+  /** Moves the view one step closer, down to a twentieth of the graph, or in a large one until neighbours are far apart */
   export function zoomIn(): void {
     zoomBy(1);
   }

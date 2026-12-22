@@ -46,6 +46,10 @@ export const SHAPES: Record<string, GraphData> = {
     "__proto__ constructor",
     "__proto__>constructor",
   ),
+  "a family of nine": graph(
+    "top a b c d e f g h i",
+    "a>top b>top c>top d>top e>top f>top g>top h>top i>top",
+  ),
 };
 // Numbers from 0 to below 1, the same for the same seed (mulberry32)
 function random(seed: number): () => number {
@@ -89,6 +93,32 @@ export function expansions(
       type: "is_a",
     })),
   });
+}
+
+/**
+ * A tree like a terminology's: a few families are very wide, and one node in ten has a second parent. A parent comes
+ * before its children in the data
+ */
+export function terminology(size: number): GraphData {
+  const next = random(size);
+  // A parent is here twice more for each child it has, so the wide families grow wider
+  const drawn = [0];
+  const edges: GraphData["edges"][number][] = [];
+  for (let i = 1; i < size; i += 1) {
+    const parent =
+      next() < 0.6
+        ? drawn[Math.floor(next() * drawn.length)]
+        : Math.floor(next() * i * 0.3);
+    drawn.push(parent, parent);
+    edges.push({ source: `n${i}`, target: `n${parent}` });
+    const second = Math.floor(next() * i);
+    if (next() < 0.1 && second !== parent)
+      edges.push({ source: `n${i}`, target: `n${second}` });
+  }
+  return {
+    nodes: Array.from({ length: size }, (_, i) => ({ id: `n${i}`, label: "" })),
+    edges,
+  };
 }
 
 // Which side of the line through a and b a point lies on
