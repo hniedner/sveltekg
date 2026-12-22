@@ -27,6 +27,11 @@ export interface GraphMessages {
   readonly lost: string;
   /** In place of a graph whose layout takes a while, for users who prefer reduced motion */
   readonly arranging: string;
+  /** The name of the group of buttons over the drawing, and theirs */
+  readonly controls: string;
+  readonly zoomIn: string;
+  readonly zoomOut: string;
+  readonly showWhole: string;
   /** The accessible name of the drawing; `label` is the graph's own */
   readonly drawing: (
     label: string,

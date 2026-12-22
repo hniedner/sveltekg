@@ -72,8 +72,10 @@
       steps: [only(heart), { nodes: [], edges: [] }],
     },
   };
-  const page =
-    pages[new URLSearchParams(location.search).get("case") ?? "sample"];
+  const chosen = new URLSearchParams(location.search).get("case");
+  const page = pages[chosen ?? "sample"];
+  // Only the page without a case has the buttons over its drawing, which the specs that look for any pixel would find
+  const controls = chosen === null;
 
   let step = $state(0);
   let shown = $state(true);
@@ -112,6 +114,7 @@
         edges={data.edges}
         label={page.label}
         {onnodeclick}
+        {controls}
       />
     </div>
   {/if}

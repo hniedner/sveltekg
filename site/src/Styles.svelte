@@ -106,6 +106,7 @@
     nodes={shown.nodes}
     edges={shown.edges ?? []}
     label="Styles"
+    controls={false}
     graphStyle={shown.graphStyle}
     nodeStyle={shown.nodeStyle}
     edgeStyle={shown.edgeStyle}

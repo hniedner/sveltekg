@@ -12,6 +12,10 @@ export const DEFAULT_MESSAGES: GraphMessages = {
   failed: "The graph could not be drawn.",
   lost: "The browser has stopped this drawing to free memory.",
   arranging: "The graph is being arranged.",
+  controls: "View",
+  zoomIn: "Zoom in",
+  zoomOut: "Zoom out",
+  showWhole: "Show the whole graph",
   drawing: (label, nodeCount, edgeCount) =>
     `${label}: ${counts(nodeCount, edgeCount)}`,
   asText: (nodeCount, edgeCount) =>

@@ -42,6 +42,8 @@
 
   let data = $state.raw(page === "settle-grown" ? grown : first);
   let graph = $state<{ fit(): void }>();
+  // The buttons over the drawing have words of this page, none like its own button's
+  const words = { zoomIn: "Closer", showWhole: "All of it" };
 
   let width = $state(1);
   if (page === "settle-pulse") {
@@ -62,6 +64,7 @@
     nodes={data.nodes}
     edges={data.edges}
     label="Settling"
+    messages={words}
     layout="force"
     graphStyle={{ node: { size: 2 }, edge: { color: "#cccccc", width } }}
     nodeStyle={({ id }: GraphNode) =>

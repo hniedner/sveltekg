@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import { clicks, look, picture, settle, watch } from "./page.ts";
 
 for (const [query, name, expected] of [
-  ["", "Anatomy sample: 3 nodes, 2 edges", { anywhere: true }],
+  ["?case=sample", "Anatomy sample: 3 nodes, 2 edges", { anywhere: true }],
   ["?case=single", "Single node: 1 node, 0 edges", { middle: true }],
   ["?case=long", "Long label: 1 node, 0 edges", { middle: true }],
   ["?case=cjk", "Non-Latin label: 1 node, 0 edges", { middle: true }],

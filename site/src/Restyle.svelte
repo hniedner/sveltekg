@@ -59,6 +59,7 @@
     {nodes}
     {edges}
     label="Restyled"
+    controls={false}
     {graphStyle}
     nodeStyle={() => {
       counted();

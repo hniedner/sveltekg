@@ -2,6 +2,7 @@
   import { DEV } from "esm-env";
   import { untrack } from "svelte";
   import { usableData, type GraphData } from "./data.js";
+  import GraphControls from "./GraphControls.svelte";
   import type { Drawing, Positions } from "./drawing.ts";
   import { unheard, warn } from "./issues.js";
   import { FRAMES, settle } from "./layout/settle.js";
@@ -69,6 +70,8 @@
     showEdge?: ((edge: GraphEdge) => boolean) | undefined;
     /** Whether a node can be dragged; it then stays there until the next layout. True by default */
     draggable?: boolean | undefined;
+    /** Whether the buttons to zoom and to show the whole graph are over the drawing. True by default */
+    controls?: boolean | undefined;
     /**
      * Called with the application's own node object when its node in the drawing is clicked, for both clicks of a
      * double click too
@@ -97,6 +100,7 @@
     showNode,
     showEdge,
     draggable = true,
+    controls = true,
     onnodeclick,
     onnodedblclick,
     onbackgroundclick,
@@ -131,6 +135,7 @@
   let anew = false;
   let whole = false;
   let to: string | undefined;
+  let zoom = 0;
   // No drawing at all, or one the browser has taken away for now
   let without = $state<"unsupported" | "failed">();
   let lost = $state(false);
@@ -154,13 +159,30 @@
   /** Lays the graph out anew and shows it whole */
   export function relayout(): void {
     anew = true;
+    zoom = 0;
     ask();
   }
 
   /** Shows the whole graph */
   export function fit(): void {
     whole = true;
+    zoom = 0;
     ask();
+  }
+
+  function zoomBy(steps: number): void {
+    zoom += steps;
+    ask();
+  }
+
+  /** Moves the view one step closer, down to a twentieth of the graph */
+  export function zoomIn(): void {
+    zoomBy(1);
+  }
+
+  /** Moves the view one step further away, until the graph takes a quarter of it */
+  export function zoomOut(): void {
+    zoomBy(-1);
   }
 
   /** Moves the view to a node. An id that is unknown or hidden moves nothing */
@@ -181,6 +203,8 @@
   // Loads the drawing library and draws into the element; returns what ends both
   function start(element: HTMLElement): () => void {
     let ended = false;
+    // Asked for while there was nothing to see
+    zoom = 0;
     let own: Drawing | undefined;
     import("./drawing.js")
       .then(({ createDrawing, Drag, Positions }) => {
@@ -234,11 +258,13 @@
     shown = present(drawing, positions, shown, view, {
       anew,
       whole,
+      zoom,
       to,
       still: untrack(() => still),
     });
     anew = whole = false;
     to = undefined;
+    zoom = 0;
     run = positions.run;
   });
 
@@ -285,17 +311,22 @@
       {/if}
     </div>
     {#if !without}
-      <div
-        class={["skg-drawing", arranging && "skg-arranging"]}
-        role="img"
-        aria-busy={settling}
-        aria-label={words.drawing(
-          label,
-          visible.nodes.length,
-          visible.edges.length,
-        )}
-        bind:this={container}
-      ></div>
+      <div class="skg-stage">
+        <div
+          class={["skg-drawing", arranging && "skg-arranging"]}
+          role="img"
+          aria-busy={settling}
+          aria-label={words.drawing(
+            label,
+            visible.nodes.length,
+            visible.edges.length,
+          )}
+          bind:this={container}
+        ></div>
+        {#if controls}
+          <GraphControls {words} onzoom={zoomBy} onwhole={fit} />
+        {/if}
+      </div>
     {/if}
     <details class="skg-text" bind:open={textOpen}>
       <summary>

@@ -72,7 +72,32 @@ MIT, have no install script (`npm view`), and are the versions already in use in
   (`vitest.config.ts`). The browser specs are not measured. `src/lib/drawing.ts` is left out: it needs WebGL2
   (002-graph-stack.md).
 
+## Stylesheet
+
+- **Need:** an application can theme the parts with `--skg-*` tokens and override any rule with one class of its own, and
+  the stylesheet loads nothing.
+- **Decision:** stylelint 18.2.0 (MIT) with stock rules only (`stylelint.config.mjs`): one class of the `skg-` family to a
+  selector, every colour read from a token with a default, no `!important`, layer, import or `url()`.
+- **Colours:** the defaults are the system's (`Canvas`, `CanvasText`), so the parts follow the page's `color-scheme`. The
+  drawing keeps a light surface, since the colours in it are the application's.
+
+## Licences
+
+- **Rule:** a dependency's licence is on the list in `.github/workflows/dependency-review.yml`, for development
+  dependencies too. A new licence is the owner's decision.
+- **PSF-2.0** joined by the owner's decision, 2026-12-22, for argparse 3.0.5 (through js-yaml under stylelint;
+  development only). It is the licence the list already had as Python-2.0, under the SPDX id that argparse declares.
+
+## Mutation testing
+
+- **Need:** a release does not rest on tests that let a fault through.
+- **Rule:** a full run on main's head comes before the release's pull request is opened. Every mutant that survives or is
+  not covered is killed by a test in a pull request merged before the release, or named equivalent with its reason in the
+  release's pull request, which also names the run. The run is repeated, also after library code merges, until one of
+  main's head leaves no such mutant but those named equivalent.
+- The tool comes with the first release candidate.
+
 ## Not taken yet
 
-Stylelint (with the stylesheet's first real rules), a size budget, a consumer install test, an API reference and
-mutation testing (with the first release candidate). Each is added when the code it protects exists.
+A size budget, a consumer install test and an API reference (with the first release candidate). Each is added when the
+code it protects exists.
