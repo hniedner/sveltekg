@@ -11,6 +11,8 @@ export const DOT = 2.5;
 const SINGLE = 0.8;
 /** The closest view of a graph that has room, as the camera's ratio: 1 for the whole graph and less when closer */
 export const CLOSEST = 1 / 20;
+/** The furthest view */
+export const FURTHEST = 4;
 
 /**
  * The share of their size that all nodes, borders and edges are drawn at, where neighbours are usually `apart` pixels

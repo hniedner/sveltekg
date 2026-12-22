@@ -27,14 +27,14 @@ import {
 } from "./graph.js";
 import type { Drawing, DrawingEvents } from "./drawing-types.ts";
 import { labels } from "./labels.js";
-import { CLOSEST, DOT, keepSingles, radiusIn } from "./legible.js";
+import { CLOSEST, DOT, FURTHEST, keepSingles, radiusIn } from "./legible.js";
 import { borderShare, depth, doubled, ofEdge, ofNode } from "./state-fields.js";
 import type { Target } from "./pointer.ts";
 import { OCTAGON } from "./octagon.js";
 import { singlesOf } from "./states.js";
 import { resolveStyles } from "./style.js";
 import type { GraphNode } from "./types.ts";
-import { FURTHEST, view, type View } from "./view.js";
+import { view, type View } from "./view.js";
 
 const PRIMITIVES = {
   nodes: {
@@ -169,10 +169,11 @@ function listen(
   sigma: Drawn,
   events: DrawingEvents,
   nodeAt: NodeAt,
-  { leave, release }: Pick<View, "leave" | "release">,
+  { leave, release, pinch }: Pick<View, "leave" | "release" | "pinch">,
 ): void {
   // Not stopped: sigma leaves out some of the wheel's events and lets the zoom of an earlier one go on
   sigma.getMouseCaptor().on("wheel", leave);
+  sigma.getTouchCaptor().on("touchmove", pinch);
   keepFocus(sigma.getContainer());
   const press = ({ event }: SigmaEventPayload, node?: GraphNode) => {
     release();
@@ -297,8 +298,8 @@ export function createDrawing(
   let graph = toGraph(empty, resolveStyles(empty, {}), new Map());
   const { sigma, singles, seen } = make(graph, container, keys);
   const nodeAt = (key: string) => nodeOf(graph, key);
-  const { follow, leave, release, measure, ...camera } = seen;
-  listen(sigma, events, nodeAt, { leave, release });
+  const { follow, leave, release, pinch, measure, ...camera } = seen;
+  listen(sigma, events, nodeAt, { leave, release, pinch });
   listenToDrags(sigma, events, nodeAt);
   const written = write(sigma, container, () => camera.share());
   const observer = followSize(sigma, container, written.sample);

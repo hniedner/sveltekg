@@ -356,47 +356,45 @@ test("a label lies over the nodes and leaves the pointer to them, and assistive 
   expect(errors).toEqual([]);
 });
 
-test("two fingers that turn and close move the graph away but do not turn the graph, whose labels would then meet", async ({
+test("what is under two fingers stays there while they turn and close, and the graph does not turn", async ({
   page,
 }) => {
   const { drawing, errors } = await open(page, "curve");
   await expect
     .poll(async () => Object.keys(await spots(drawing, ["n0", "n1"])))
     .toEqual(["n0", "n1"]);
-  // From the one node to the other
-  const between = async () => {
-    const { n0, n1 } = await spots(drawing, ["n0", "n1"]);
-    return { x: n1!.x - n0!.x, y: Math.abs(n1!.y - n0!.y) };
-  };
-  const before = await between();
-  expect(before.y).toBeLessThan(2);
+  // The fingers are around the node on the left, far from the middle of the drawing
+  const before = await spots(drawing, ["n0", "n1"]);
   // Not every engine has touch events to make on a desktop, so they are plain ones with the fields of those
-  await drawing.evaluate(async (element) => {
-    const { left, top, width, height } = element.getBoundingClientRect();
-    const target = element.querySelector(".sigma-mouse") ?? element;
-    const fire = (type: string, angle?: number, apart = 80) => {
-      const touches = (angle === undefined ? [] : [0, Math.PI]).map(
-        (half, identifier) => ({
-          identifier,
-          clientX: left + width / 2 + apart * Math.cos(half + angle!),
-          clientY: top + height / 2 + apart * Math.sin(half + angle!),
-        }),
-      );
+  await drawing.evaluate(async (element, { x, y }) => {
+    const { left, top } = element.getBoundingClientRect();
+    const target = element.querySelector(".sigma-mouse")!;
+    const fire = (type: string, touches: object[]) => {
       const event = new Event(type, { bubbles: true, cancelable: true });
       Object.assign(event, { touches, targetTouches: touches });
       target.dispatchEvent(event);
     };
-    fire("touchstart", 0);
+    const pair = (angle: number, apart: number) =>
+      [0, Math.PI].map((half, identifier) => ({
+        identifier,
+        clientX: left + x + apart * Math.cos(half + angle),
+        clientY: top + y + apart * Math.sin(half + angle),
+      }));
+    fire("touchstart", pair(0, 50));
     for (let step = 1; step <= 10; step += 1) {
-      fire("touchmove", step * 0.05, 80 - 3 * step);
+      fire("touchmove", pair(step * 0.05, 50 - 2 * step));
       await new Promise(requestAnimationFrame);
     }
-    fire("touchend");
-  });
+    fire("touchend", []);
+  }, before.n0);
   await atRest(page, () => spots(drawing, ["n0", "n1"]));
-  const after = await between();
-  expect(after.x).toBeLessThan(before.x - 50);
-  expect(after.y).toBeLessThan(2);
+  const { n0, n1 } = await spots(drawing, ["n0", "n1"]);
+  expect(Math.hypot(n0!.x - before.n0!.x, n0!.y - before.n0!.y)).toBeLessThan(
+    3,
+  );
+  // It is further away, and level as before
+  expect(n1!.x - n0!.x).toBeLessThan(0.8 * (before.n1!.x - before.n0!.x));
+  expect(Math.abs(n1!.y - n0!.y)).toBeLessThan(3);
   expect(errors).toEqual([]);
 });
 

@@ -6,9 +6,8 @@ import { ladderOf, zoomsOf } from "./label-choice.js";
 import { Pen } from "./label-pen.js";
 import { WIDEST } from "./label-text.js";
 import type { Place } from "./layout/place.ts";
-import { radiusIn } from "./legible.js";
+import { FURTHEST, radiusIn } from "./legible.js";
 import { ofNode, type EdgeState, type NodeState } from "./state-fields.js";
-import { FURTHEST } from "./view.js";
 
 // Between a node at its full size and its label, in pixels
 const GAP = 4;

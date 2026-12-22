@@ -57,8 +57,9 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
     layout, 9 to 36 ms and 17 to 70 ms (measured in three engines on a busy machine). Firefox and WebKit keep the screen's
     rate at both sizes. Chromium, which draws in software here, does not, but its frames are a third shorter than with
     sigma's labels.
-  - Sigma turns the view with two fingers unless told not to. The package does not let it: labels chosen for a level graph
-    would lie over each other.
+  - Sigma turns the view with two fingers, and where it is told not to, it still moves the view as if it had turned: by 100
+    pixels for 20 degrees near the edge (measured, 4.1.2). Labels chosen for a level graph would lie over each other in a
+    turned one, so the package handles two fingers itself (`src/lib/pinch.ts`).
   - Sigma's types stay out of the package's public types.
 - **Not measured:** drawing speed of version 4 against 3.
 
