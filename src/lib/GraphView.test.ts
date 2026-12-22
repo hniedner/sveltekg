@@ -650,6 +650,45 @@ test.each([
   },
 );
 
+test.each([
+  ["whose place in the list changes", ["b", "c"], "Chest"],
+  ["that goes", ["a", "b"], undefined],
+])(
+  "without a drawing flyTo() to a node %s with the same update goes to that node or to none",
+  async (_, stay, arrived) => {
+    const { component, rerender } = render(GraphView, {
+      nodes,
+      edges: [],
+      label: "Anatomy",
+    });
+    await openText(/^Graph as text/);
+    (component as unknown as Flying).flyTo("c");
+    await rerender({ nodes: nodes.filter(({ id }) => stay.includes(id)) });
+    await new Promise((done) => setTimeout(done));
+    const { activeElement } = document;
+    expect(
+      activeElement === document.body ? undefined : nameOf(activeElement!),
+    ).toBe(arrived);
+  },
+);
+
+test("without a drawing the text of a very large graph opens only when it is asked for", async () => {
+  const many = Array.from({ length: 10_001 }, (_, i) => ({
+    id: `n${i}`,
+    label: `n${i}`,
+  }));
+  const { rerender } = render(GraphView, { nodes, edges, label: "Anatomy" });
+  await waitFor(() => expect(text()?.open).toBe(true));
+  await rerender({ nodes: many, edges: [] });
+  expect(text()?.open).toBe(false);
+  expect(textList()).toBeNull();
+  await rerender({ nodes, edges });
+  expect(text()?.open).toBe(true);
+  await closeText();
+  await rerender({ nodes: many.slice(0, 5), edges: [] });
+  expect(text()?.open).toBe(false);
+});
+
 // Shown only over a drawing, which jsdom has not: site/browser/settle.spec.ts
 test("there is a default text for the notice that the graph is being arranged", () => {
   expect(DEFAULT_MESSAGES.arranging).toMatch(/arrang/i);

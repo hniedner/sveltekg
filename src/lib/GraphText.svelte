@@ -25,17 +25,25 @@
   const nameOf = ({ label, type }: GraphNode) =>
     String(label ?? "").trim() || words.node("", type);
 
-  // The entry's button where it has one
-  const reached = (entry: Element) =>
-    (entry.querySelector(":scope > button") ?? entry) as HTMLElement;
+  const indexOf = (id: string) =>
+    data.nodes.findIndex((node) => node.id === id);
 
-  /** Moves the focus to a node's entry */
+  const entryOf = (id: string) =>
+    list?.children[indexOf(id)] as HTMLElement | undefined;
+
+  function focus(entry: HTMLElement): void {
+    const button = entry.querySelector<HTMLElement>(":scope > button");
+    (button ?? entry).focus();
+  }
+
+  /** Moves the focus to a node's entry, to its button where it has one */
   export async function goTo(id: string): Promise<void> {
-    const at = data.nodes.findIndex((node) => node.id === id);
-    if (at < 0) return;
+    if (indexOf(id) < 0) return;
     onopen(true);
     await tick();
-    if (list) reached(list.children[at]).focus();
+    // Looked up only now: the data may have changed with the same update
+    const entry = entryOf(id);
+    if (entry) focus(entry);
   }
 </script>
 
@@ -59,7 +67,10 @@
 <details
   class="skg-text"
   {open}
-  ontoggle={({ currentTarget }) => onopen(currentTarget.open)}
+  ontoggle={({ currentTarget: { open: now } }) => {
+    // Told too when it opens or closes by itself
+    if (now !== open) onopen(now);
+  }}
 >
   <summary>{words.asText(data.nodes.length, data.edges.length)}</summary>
   {#if open}

@@ -167,8 +167,14 @@
   let without = $state<"unsupported" | "failed">();
   let lost = $state(false);
   const notice = $derived(without ?? (lost ? "lost" : undefined));
-  // Kept here, where it outlasts data that are gone for a moment
-  let textOpen = $state(false);
+  // What the user or `flyTo` has asked for. Kept here, where it outlasts data that are gone for a moment
+  let textAsked = $state<boolean>();
+  // Without a drawing it is all there is to see, but making very many entries stops the page
+  const textOpen = $derived(
+    textAsked ??
+      (without !== undefined &&
+        visible.nodes.length + visible.edges.length <= 10_000),
+  );
   let text = $state<{ goTo(id: string): Promise<void> }>();
   let shown: Shown | undefined;
   // The nodes are still on their way, which a user who prefers reduced motion is told instead of shown
@@ -178,14 +184,8 @@
   const arranging = $derived(settling && still);
   let resolved = $state<ResolvedLayout>();
 
-  // The text is then all there is to see
-  function doWithout(why: "unsupported" | "failed"): void {
-    without = why;
-    textOpen = true;
-  }
-
   function fail(error: unknown): void {
-    doWithout("failed");
+    without = "failed";
     if (DEV) console.error("SvelteKG: the graph could not be drawn.", error);
   }
 
@@ -277,7 +277,7 @@
   $effect(() => {
     if (!container) return;
     if (hasWebGL2()) return start(container);
-    doWithout("unsupported");
+    without = "unsupported";
   });
 
   $effect(() => {
@@ -383,7 +383,7 @@
       {selected}
       onclick={onnodeclick && clicks.click}
       open={textOpen}
-      onopen={(now: boolean) => (textOpen = now)}
+      onopen={(now: boolean) => (textAsked = now)}
     />
   {/if}
 </div>
