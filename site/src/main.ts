@@ -5,6 +5,7 @@ import App from "./App.svelte";
 import Chooser from "./Chooser.svelte";
 import Controls from "./Controls.svelte";
 import Interaction from "./Interaction.svelte";
+import Keyboard from "./Keyboard.svelte";
 import Layouts from "./Layouts.svelte";
 import Legend from "./Legend.svelte";
 import LegendPale from "./LegendPale.svelte";
@@ -22,6 +23,8 @@ else if (page.startsWith("search"))
   mount(Search, { target: document.body, props: { page } });
 else if (page.startsWith("controls"))
   mount(Controls, { target: document.body, props: { page } });
+else if (page.startsWith("keys"))
+  mount(Keyboard, { target: document.body, props: { page } });
 else if (page.startsWith("act-"))
   mount(Interaction, { target: document.body, props: { page } });
 else if (page.startsWith("layout-"))

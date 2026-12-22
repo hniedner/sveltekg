@@ -1,6 +1,6 @@
 // A node goes with the pointer through whatever happens to the graph meanwhile.
 import { expect, test } from "vitest";
-import { Drag } from "./drag.ts";
+import { Drag, dragging } from "./drag.ts";
 import { Positions } from "./layout/positions.ts";
 import { graph } from "../../test/graphs.ts";
 
@@ -52,4 +52,26 @@ test.each<[string, (positions: Positions) => void]>([
   const before = [...positions.update(data, "radial", {}).positions];
   expect(drag.to({ x: 500, y: 500 })).toBeUndefined();
   expect([...positions.update(data, "radial", {}).positions]).toEqual(before);
+});
+
+test("what the drawing tells of a drag puts the node under the pointer", () => {
+  const { positions, start } = dragged();
+  const put: unknown[] = [];
+  const { onDragStart, onDrag } = dragging(positions, (...what) =>
+    put.push(what),
+  );
+  const [node] = data.nodes.filter(({ id }) => id === "b");
+  onDragStart(node, start, () => put.push("cancelled"));
+  onDrag(node, { x: start.x + 3, y: start.y });
+  // Gone from under the pointer
+  onDrag(undefined, { x: start.x + 9, y: start.y });
+  expect(put).toEqual([["b", { x: start.x + 3, y: start.y }]]);
+});
+
+test("a press on a node that is gone cancels the drag", () => {
+  const { positions } = dragged();
+  let cancelled = 0;
+  const { onDragStart } = dragging(positions, () => undefined);
+  onDragStart(undefined, { x: 0, y: 0 }, () => (cancelled += 1));
+  expect(cancelled).toBe(1);
 });

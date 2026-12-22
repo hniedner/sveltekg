@@ -174,6 +174,19 @@ export async function panAway(
   await expect.poll(inView).toEqual({});
 }
 
+// WCAG's relative luminance, with the 0.05 its contrast ratio adds
+function luminance(colour: Rgb) {
+  const [r, g, b] = colour.map((value) =>
+    value / 255 <= 0.04045
+      ? value / 255 / 12.92
+      : ((value / 255 + 0.055) / 1.055) ** 2.4,
+  );
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+}
+
+export const contrast = (a: Rgb, b: Rgb) =>
+  Math.max(luminance(a), luminance(b)) / Math.min(luminance(a), luminance(b));
+
 // Of an element's picture: whether most of it is light or dark, and how many pixels stand out against that with the
 // contrast WCAG asks of what is not text (3:1)
 export async function inked(element: Locator) {
@@ -187,20 +200,9 @@ export async function inked(element: Locator) {
       seen.set(String(colour), (seen.get(String(colour)) ?? 0) + 1);
     }
   const [ground] = [...seen].sort((a, b) => b[1] - a[1])[0];
-  const light = (colour: Rgb) => {
-    const [r, g, b] = colour.map((value) =>
-      value / 255 <= 0.04045
-        ? value / 255 / 12.92
-        : ((value / 255 + 0.055) / 1.055) ** 2.4,
-    );
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
-  };
-  const under = light(ground.split(",").map(Number) as unknown as Rgb);
+  const under = ground.split(",").map(Number) as unknown as Rgb;
   return {
-    ground: under > 0.4 ? "light" : "dark",
-    standingOut: all.filter(
-      (colour) =>
-        Math.max(light(colour), under) / Math.min(light(colour), under) >= 3,
-    ).length,
+    ground: luminance(under) > 0.4 ? "light" : "dark",
+    standingOut: all.filter((colour) => contrast(colour, under) >= 3).length,
   };
 }

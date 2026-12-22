@@ -4,7 +4,13 @@ import type { GraphData } from "../data.ts";
 import { layOut, type LayoutName } from "./layout.ts";
 import { placeNew } from "./place-new.ts";
 import { boxOf } from "./place.ts";
-import { distance, graph, spot } from "../../../test/graphs.ts";
+import {
+  distance,
+  graph,
+  numbered,
+  SHAPES,
+  spot,
+} from "../../../test/graphs.ts";
 
 const LAYOUTS = [
   "force",
@@ -14,22 +20,6 @@ const LAYOUTS = [
   "grid",
   "auto",
 ] as const;
-
-const numbered = Array.from({ length: 30 }, (_, i) => `n${i}`);
-
-const SHAPES: Record<string, GraphData> = {
-  "one node": graph("a"),
-  "two nodes without edges": graph("a b"),
-  "a tree": graph("a b c d e", "b>a c>a d>b e>b"),
-  "a cycle": graph("a b c", "a>b b>c c>a"),
-  "a loop and parallel edges": graph("a b", "a>a a>b a>b b>a"),
-  "two components": graph("a b c d e", "a>b c>d d>e"),
-  "30 isolated nodes": graph(numbered.join(" ")),
-  "ids named like built-ins": graph(
-    "__proto__ constructor",
-    "__proto__>constructor",
-  ),
-};
 
 // The ids that have no finite place of their own, and the places of no node
 function misplaced(

@@ -41,6 +41,10 @@ export interface GraphMessages {
     nodeCount: number,
     edgeCount: number,
   ) => string;
+  /** Describes the keys that work on the drawing, for assistive technology */
+  readonly keys: string;
+  /** The name of the button over the current node. Never answer an empty text: a node's label may be empty */
+  readonly node: (label: string, type: string | undefined) => string;
   /** The summary of the graph as text */
   readonly asText: (nodeCount: number, edgeCount: number) => string;
 }

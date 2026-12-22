@@ -6,13 +6,15 @@
   import { untrack } from "svelte";
   import { usableData, type GraphData } from "./data.js";
   import GraphControls from "./GraphControls.svelte";
+  import GraphKeys from "./GraphKeys.svelte";
   import GraphText from "./GraphText.svelte";
   import type { Drawing, Positions } from "./drawing.ts";
   import { unheard, warn } from "./issues.js";
   import { FRAMES, settle } from "./layout/settle.js";
   import { DEFAULT_MESSAGES } from "./messages.js";
+  import { isStill } from "./motion.js";
   import { own } from "./own.js";
-  import { Pointer, type NodeClick } from "./pointer.js";
+  import { Pointer, type Handlers, type NodeClick } from "./pointer.js";
   import { present, type Shown } from "./present.js";
   import { edgeMuted, nodeStates } from "./states.js";
   import { resolveStyles } from "./style.js";
@@ -93,6 +95,11 @@
     onnodedblclick?: ((node: Node) => void) | undefined;
     /** A click beside the nodes and edges */
     onbackgroundclick?: (() => void) | undefined;
+    /**
+     * Hears which node the keys act on: when the focus arrives in the drawing and when it goes to another node, by the
+     * keyboard or a press
+     */
+    oncurrent?: ((node: Node) => void) | undefined;
     /** Replaces the component's own words, each on its own */
     messages?: Partial<GraphMessages> | undefined;
   }
@@ -117,6 +124,7 @@
     onnodeclick,
     onnodedblclick,
     onbackgroundclick,
+    oncurrent,
     messages,
   }: Props = $props();
 
@@ -147,6 +155,7 @@
   );
   const options = $derived(layoutOptions ?? {});
   let container = $state<HTMLElement>();
+  let keys = $state<{ press(node: GraphNode | undefined): void }>();
   // The drawing and where its nodes stand, once the library is loaded
   let stage = $state.raw<{ drawing: Drawing; positions: Positions }>();
   // What the methods below ask for; the effect that draws does it, with the data and options as they are by then
@@ -212,14 +221,15 @@
     ask();
   }
 
-  const pointer = new Pointer({
+  const clicks: Handlers = {
     click: (node, click) => onnodeclick?.(own<Node>(node), click),
     dblclick: (node) => {
       onnodedblclick?.(own<Node>(node));
       return onnodedblclick !== undefined;
     },
     background: () => onbackgroundclick?.(),
-  });
+  };
+  const pointer = new Pointer(clicks);
 
   // Loads the drawing library and draws into the element; returns what ends both
   function start(element: HTMLElement): () => void {
@@ -228,23 +238,17 @@
     zoom = 0;
     let own: Drawing | undefined;
     import("./drawing.js")
-      .then(({ createDrawing, Drag, Positions }) => {
+      .then(({ createDrawing, dragging, Positions }) => {
         if (ended) return;
         const positions = new Positions();
-        let drag: InstanceType<typeof Drag> | undefined;
         own = createDrawing(element, {
-          onPress: (at) => pointer.press(at),
+          onPress: (at, node) => {
+            pointer.press(at);
+            keys?.press(node);
+          },
           onClick: (...what) => pointer.click(...what),
           onDouble: (...what) => pointer.double(...what),
-          onDragStart: (node, at, cancel) => {
-            drag = node && new Drag(positions, node.id, at);
-            if (!drag) cancel();
-          },
-          onDrag: (node, at) => {
-            if (!node) return;
-            const place = drag?.to(at);
-            if (place) own?.put(node.id, place);
-          },
+          ...dragging(positions, (id, place) => own?.put(id, place)),
           onLost: () => (lost = true),
           onRestored: () => (lost = false),
         });
@@ -275,17 +279,13 @@
     if (!stage || lost) return;
     const { drawing, positions } = stage;
     const view = { data, visible, layout, layoutOptions: options, styles };
-    still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    shown = present(drawing, positions, shown, view, {
-      anew,
-      whole,
-      zoom,
-      to,
-      still: untrack(() => still),
-    });
+    still = isStill();
+    // Taken before: what is drawn may have the application ask for more, which is for the next time
+    const wish = { anew, whole, zoom, to, still: untrack(() => still) };
     anew = whole = false;
     to = undefined;
     zoom = 0;
+    shown = present(drawing, positions, shown, view, wish);
     run = positions.run;
     resolved = positions.active;
   });
@@ -343,17 +343,31 @@
     </div>
     {#if !without}
       <div class="skg-stage">
-        <div
-          class={["skg-drawing", arranging && "skg-arranging"]}
-          role="img"
-          aria-busy={settling}
-          aria-label={words.drawing(
-            label,
-            visible.nodes.length,
-            visible.edges.length,
-          )}
-          bind:this={container}
-        ></div>
+        <GraphKeys
+          bind:this={keys}
+          {label}
+          {words}
+          drawing={stage?.drawing}
+          nodes={visible.nodes}
+          {selected}
+          {arranging}
+          {clicks}
+          onzoom={zoomBy}
+          onwhole={fit}
+          oncurrent={(node: GraphNode) => oncurrent?.(own<Node>(node))}
+        >
+          <div
+            class={["skg-drawing", arranging && "skg-arranging"]}
+            role="img"
+            aria-busy={settling}
+            aria-label={words.drawing(
+              label,
+              visible.nodes.length,
+              visible.edges.length,
+            )}
+            bind:this={container}
+          ></div>
+        </GraphKeys>
         {#if controls}
           <GraphControls {words} onzoom={zoomBy} onwhole={fit} />
         {/if}

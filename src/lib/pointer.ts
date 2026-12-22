@@ -12,7 +12,8 @@ export type Target = GraphNode | "edge" | "background";
 
 type Click = MouseEvent | TouchEvent;
 
-interface Handlers {
+/** What the application hears */
+export interface Handlers {
   click(node: GraphNode, click: NodeClick): void;
   /** Answers whether anyone listens */
   dblclick(node: GraphNode): boolean;

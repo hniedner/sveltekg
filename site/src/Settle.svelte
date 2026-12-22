@@ -7,7 +7,8 @@
   } from "@coding_doc/sveltekg";
 
   // The pages about a layout that settles before the eyes, synthetic data: a tree large enough to take many frames.
-  // ?case=settle-tree shows it, settle-pulse changes a style with every frame, settle-grow can add to it, settle-grown has the added nodes from the start. A few
+  // ?case=settle-tree shows it, settle-pulse changes a style with every frame, settle-grow can add to it, settle-grown has the added nodes from the start,
+  // settle-keys selects one node, which the focus then arrives at. A few
   // nodes have a colour and a size of their own, by which the browser specs find them; no node has a label.
   interface Props {
     page: string;
@@ -65,6 +66,7 @@
     edges={data.edges}
     label="Settling"
     messages={words}
+    selected={page === "settle-keys" ? ["n220"] : undefined}
     layout="force"
     graphStyle={{ node: { size: 2 }, edge: { color: "#cccccc", width } }}
     nodeStyle={({ id }: GraphNode) =>
