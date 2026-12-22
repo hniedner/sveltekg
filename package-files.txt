@@ -8,6 +8,8 @@ package/dist/GraphLayoutChooser.svelte
 package/dist/GraphLayoutChooser.svelte.d.ts
 package/dist/GraphLegend.svelte
 package/dist/GraphLegend.svelte.d.ts
+package/dist/GraphMenu.svelte
+package/dist/GraphMenu.svelte.d.ts
 package/dist/GraphSample.svelte
 package/dist/GraphSample.svelte.d.ts
 package/dist/GraphSearch.svelte
@@ -20,6 +22,8 @@ package/dist/data.d.ts
 package/dist/data.js
 package/dist/drag.d.ts
 package/dist/drag.js
+package/dist/drawing-events.d.ts
+package/dist/drawing-events.js
 package/dist/drawing-types.d.ts
 package/dist/drawing-types.js
 package/dist/drawing.d.ts
@@ -76,6 +80,10 @@ package/dist/legible.d.ts
 package/dist/legible.js
 package/dist/measure.d.ts
 package/dist/measure.js
+package/dist/menu-place.d.ts
+package/dist/menu-place.js
+package/dist/menu-press.d.ts
+package/dist/menu-press.js
 package/dist/messages.d.ts
 package/dist/messages.js
 package/dist/motion.d.ts
