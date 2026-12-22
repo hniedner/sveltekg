@@ -104,3 +104,15 @@ test("a node is put elsewhere, one that is not drawn nowhere", () => {
   putNode(graph, "1", { x: 1, y: 1 });
   expect(graph.mapNodes((_, { x, y }) => [x, y])).toEqual([[7, 8]]);
 });
+
+test("a label is drawn up to 200 characters, of a node and of an edge", () => {
+  const long = "x".repeat(300);
+  const data = {
+    nodes: [{ id: "a", label: long }],
+    edges: [{ source: "a", target: "a", label: long }],
+  };
+  const graph = drawn(data);
+  const cut = `${"x".repeat(199)}…`;
+  expect(graph.getNodeAttribute("0", "label")).toBe(cut);
+  expect(graph.getEdgeAttribute("0", "label")).toBe(cut);
+});

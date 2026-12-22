@@ -185,7 +185,10 @@
           onPress: (at) => pointer.press(at),
           onClick: (target, event) => pointer.click(target, event),
           onDouble: (...what) => pointer.double(...what),
-          onDragStart: ({ id }, at) => (drag = new Drag(positions, id, at)),
+          onDragStart: (node, at, cancel) => {
+            drag = node && new Drag(positions, node.id, at);
+            if (!drag) cancel();
+          },
           onDrag: (at) => {
             const place = drag?.to(at);
             if (drag && place) own?.put(drag.id, place);

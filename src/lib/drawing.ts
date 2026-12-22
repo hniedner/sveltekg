@@ -22,11 +22,11 @@ import type {
 import type { GraphData } from "./data.ts";
 import {
   Keys,
+  nodeOf,
   putNode,
   restyle,
   toGraph,
   type DrawnGraph,
-  type DrawnNode,
 } from "./graph.js";
 import { boxOf, type Place, type Places } from "./layout/place.js";
 import {
@@ -153,7 +153,12 @@ export interface DrawingEvents {
     keep: () => void,
   ): void;
   /** A drag of a node, with the pointer among the places of the graph */
-  onDragStart(node: GraphNode, pointer: Place): void;
+  /** Without a node it is gone from under the pointer, and `cancel` is to be called: sigma would ask for it */
+  onDragStart(
+    node: GraphNode | undefined,
+    pointer: Place,
+    cancel: () => void,
+  ): void;
   onDrag(pointer: Place): void;
   /** The browser has taken the drawing's WebGL context away, as it does when a page holds too many */
   onLost(): void;
@@ -184,11 +189,28 @@ const newSigma = (graph: DrawnGraph, container: HTMLElement) =>
   });
 type Drawn = ReturnType<typeof newSigma>;
 
-function listen(
+type NodeAt = (key: string) => GraphNode | undefined;
+
+function listenToDrags(
   sigma: Drawn,
   events: DrawingEvents,
-  drawn: (key: string) => DrawnNode,
+  nodeAt: NodeAt,
 ): void {
+  // Sigma would move a dragged node in the graph it was made with, not in the one it shows since (4.1.2). It is told to
+  // leave the node alone (newSigma), and the node is moved by its id
+  sigma.on("nodeDragStart", (payload) =>
+    events.onDragStart(
+      nodeAt(payload.node),
+      sigma.viewportToGraph(payload.event),
+      () => payload.preventSigmaDefault(),
+    ),
+  );
+  sigma.on("nodeDrag", ({ event }) =>
+    events.onDrag(sigma.viewportToGraph(event)),
+  );
+}
+
+function listen(sigma: Drawn, events: DrawingEvents, nodeAt: NodeAt): void {
   const press = ({ event }: SigmaEventPayload) => events.onPress(event);
   sigma.on("downNode", press);
   sigma.on("downEdge", press);
@@ -206,7 +228,7 @@ function listen(
         payload.event.original,
         () => payload.preventSigmaDefault(),
       );
-  const node = (payload: SigmaNodeEventPayload) => drawn(payload.node).node;
+  const node = (payload: SigmaNodeEventPayload) => nodeAt(payload.node)!;
   sigma.on("clickNode", click(node));
   sigma.on(
     "clickEdge",
@@ -224,14 +246,6 @@ function listen(
   sigma.on(
     "doubleClickStage",
     double(() => "background"),
-  );
-  // Sigma would move a dragged node in the graph it was made with, not in the one it shows since (4.1.2). It is told to
-  // leave the node alone (newSigma), and the node is moved by its id
-  sigma.on("nodeDragStart", ({ node, event }) =>
-    events.onDragStart(drawn(node).node, sigma.viewportToGraph(event)),
-  );
-  sigma.on("nodeDrag", ({ event }) =>
-    events.onDrag(sigma.viewportToGraph(event)),
   );
   sigma.on("webglContextLost", () => events.onLost());
   sigma.on("webglContextRestored", () => events.onRestored());
@@ -279,7 +293,9 @@ export function createDrawing(
   const empty = { nodes: [], edges: [] };
   let graph = toGraph(empty, resolveStyles(empty, {}), new Map());
   const sigma = newSigma(graph, container);
-  listen(sigma, events, (key) => graph.getNodeAttributes(key));
+  const nodeAt = (key: string) => nodeOf(graph, key);
+  listen(sigma, events, nodeAt);
+  listenToDrags(sigma, events, nodeAt);
   // Sigma itself follows only the window
   const observer = new ResizeObserver(() => sigma.resize().scheduleRefresh());
   observer.observe(container);

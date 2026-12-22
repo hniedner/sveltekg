@@ -28,19 +28,29 @@ export interface DrawnEdge {
 
 export type DrawnGraph = MultiDirectedGraph<DrawnNode, DrawnEdge>;
 
+// The drawing library writes every character it is given, also those far out of view
+const LONGEST = 200;
+const written = (label: string) =>
+  label.length > LONGEST ? `${label.slice(0, LONGEST - 1)}…` : label;
+
 // What the styles may change of a node and of an edge, and an application that changes a label in place
 const nodeLook = (
   node: GraphNode,
   style: NodeStyle,
   { labelColor, states }: Styles,
-) => ({ ...style, label: node.label, labelColor, states: states.node });
+) => ({
+  ...style,
+  label: written(node.label),
+  labelColor,
+  states: states.node,
+});
 const edgeLook = (
   edge: GraphEdge,
   { color, width, curved }: EdgeStyle,
   { labelColor, states }: Styles,
 ): DrawnEdge => ({
   edge,
-  label: edge.label ?? edge.type ?? "",
+  label: written(edge.label ?? edge.type ?? ""),
   labelColor,
   color,
   width,
@@ -88,6 +98,13 @@ export function toGraph(
   );
   return graph;
 }
+
+/** The application's node with a key; undefined for one that is gone, as from under a pressed pointer */
+export const nodeOf = (
+  graph: DrawnGraph,
+  key: string,
+): GraphNode | undefined =>
+  graph.hasNode(key) ? graph.getNodeAttribute(key, "node") : undefined;
 
 /** Puts a node elsewhere; one that is hidden meanwhile is not in the graph */
 export function putNode(graph: DrawnGraph, key: string, place: Place): void {

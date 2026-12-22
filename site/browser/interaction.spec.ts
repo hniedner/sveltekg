@@ -420,3 +420,25 @@ test("quick clicks on two nodes, and quick pans, are no double click", async ({
   await expect(events(page)).toHaveCount(2);
   expect(errors).toEqual([]);
 });
+
+test("a node that is hidden between the press and the first movement is not dragged, nor is another", async ({
+  page,
+}) => {
+  const { drawing, errors, home } = await open(page, "act-drag");
+  const { a, ...others } = home;
+  const box = (await drawing.boundingBox())!;
+  await page.mouse.move(box.x + a!.x, box.y + a!.y);
+  await page.mouse.down();
+  await page
+    .getByRole("button", { name: "Hide a", exact: true })
+    .dispatchEvent("click");
+  await expect(drawing).toHaveAccessibleName(/4 nodes/);
+  await page.mouse.move(box.x + a!.x + 40, box.y + a!.y, { steps: 5 });
+  await page.mouse.up();
+  await settle(page);
+  // The view may have gone with the pointer (sideways: below, nodes would be cut off), no node on its own
+  const rested = await atRest(page, () => spots(drawing));
+  const by = { x: rested.b!.x - home.b!.x, y: rested.b!.y - home.b!.y };
+  expect(moved(rested, others, by)).toEqual([]);
+  expect(errors).toEqual([]);
+});
