@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { GraphData } from "./data.ts";
-import { Keys, putNode, restyle, toGraph } from "./graph.ts";
+import { Keys, putNode, putNodes, restyle, toGraph } from "./graph.ts";
 import { layOut } from "./layout/layout.ts";
 import { resolveStyles } from "./style.ts";
 
@@ -124,4 +124,26 @@ test("a node whose label is missing in unchecked data is drawn without one", () 
   };
   const graph = toGraph(data, resolveStyles(data, {}), new Map(), new Keys());
   expect(graph.getNodeAttribute("0", "label")).toBe("");
+});
+
+test("nodes are put elsewhere, one or all, and nothing else of them changes", () => {
+  const data = { nodes: [node("a"), node("b")], edges: [] };
+  const styles = resolveStyles(data, {});
+  const at = (x: number) =>
+    new Map([
+      ["a", { x, y: 0 }],
+      ["b", { x, y: 1 }],
+      ["not drawn", { x, y: 2 }],
+    ]);
+  const graph = toGraph(data, styles, at(1), new Keys());
+  putNodes(graph, at(5));
+  expect(graph.export()).toEqual(
+    toGraph(data, styles, at(5), new Keys()).export(),
+  );
+  putNode(graph, "1", { x: 8, y: 9 });
+  putNode(graph, "2", { x: 8, y: 9 });
+  expect(graph.mapNodes((_, { x, y }) => [x, y])).toEqual([
+    [5, 0],
+    [8, 9],
+  ]);
 });

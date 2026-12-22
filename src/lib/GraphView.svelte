@@ -4,6 +4,7 @@
   import { usableData, type GraphData } from "./data.js";
   import type { Drawing, Positions } from "./drawing.ts";
   import { unheard, warn } from "./issues.js";
+  import { FRAMES, settle } from "./layout/settle.js";
   import { DEFAULT_MESSAGES } from "./messages.js";
   import { Pointer, type NodeClick } from "./pointer.js";
   import { present, type Shown } from "./present.js";
@@ -136,6 +137,11 @@
   const notice = $derived(without ?? (lost ? "lost" : undefined));
   let textOpen = $state(false);
   let shown: Shown | undefined;
+  // The nodes are still on their way, which a user who prefers reduced motion is told instead of shown
+  let run = $state.raw<Positions["run"]>();
+  const settling = $derived(run !== undefined && !lost);
+  let still = $state(false);
+  const arranging = $derived(settling && still);
 
   function fail(error: unknown): void {
     without = "failed";
@@ -206,6 +212,7 @@
       ended = true;
       stage = undefined;
       lost = false;
+      run = undefined;
       shown = undefined;
       own?.destroy();
     };
@@ -223,15 +230,26 @@
     if (!stage || lost) return;
     const { drawing, positions } = stage;
     const view = { data, visible, layout, layoutOptions: options, styles };
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     shown = present(drawing, positions, shown, view, {
       anew,
       whole,
       to,
-      still,
+      still: untrack(() => still),
     });
     anew = whole = false;
     to = undefined;
+    run = positions.run;
+  });
+
+  // On its own: a style that changes with every frame would take each frame back
+  $effect(() => {
+    if (!stage || lost || !run) return;
+    const { drawing, positions } = stage;
+    return settle(run, FRAMES, (done) => {
+      drawing.place(positions.follow()!);
+      if (done) run = undefined;
+    });
   });
 
   // After the effect above: it marks what that has drawn
@@ -261,10 +279,16 @@
     {#if notice}
       <p class="skg-notice">{words[notice]}</p>
     {/if}
+    <div role="status">
+      {#if arranging}
+        <p class="skg-notice">{words.arranging}</p>
+      {/if}
+    </div>
     {#if !without}
       <div
-        class="skg-drawing"
+        class={["skg-drawing", arranging && "skg-arranging"]}
         role="img"
+        aria-busy={settling}
         aria-label={words.drawing(
           label,
           visible.nodes.length,

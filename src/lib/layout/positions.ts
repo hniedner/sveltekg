@@ -1,5 +1,6 @@
 import type { GraphData } from "../data.ts";
 import type { GraphLayout, LayoutOptions } from "../types.ts";
+import { ForceRun } from "./force.js";
 import { layOut, resolve, type LayoutName } from "./layout.js";
 import { placeNew, usualGap } from "./place-new.js";
 import type { Place, Places } from "./place.ts";
@@ -36,14 +37,47 @@ function asked(
   return JSON.stringify([name, name === "auto" && hierarchyTypes, read]);
 }
 
+// Whether both have the same nodes and edges, in the same order
+function sameShape(a: GraphData, b: GraphData): boolean {
+  const shape = ({ nodes, edges }: GraphData) =>
+    JSON.stringify([
+      nodes.map(({ id }) => id),
+      edges.map(({ source, target }) => [source, target]),
+    ]);
+  return shape(a) === shape(b);
+}
+
 /** Where the nodes stand, through changes of the data, the layout and its options */
 export class Positions {
   #state: State | undefined;
   #layout = 0;
+  #run: ForceRun | undefined;
 
   /** Counts the full layouts */
   get layout(): number {
     return this.#layout;
+  }
+
+  /** The layout that is still being computed; `follow` takes the places over from it */
+  get run(): ForceRun | undefined {
+    return this.#run;
+  }
+
+  /** Puts the nodes where the run has them by now, in the same map, and answers with it */
+  follow(): Places | undefined {
+    const { positions } = this.#state ?? {};
+    this.#run?.places().forEach((place, id) => positions?.set(id, place));
+    if (this.#run?.done) this.#end();
+    return positions;
+  }
+
+  #end(): void {
+    this.#run = undefined;
+    if (this.#state)
+      this.#state = {
+        ...this.#state,
+        gap: usualGap(this.#state.positions),
+      };
   }
 
   of(id: string): Place | undefined {
@@ -57,6 +91,7 @@ export class Positions {
   move(id: string, place: Place): boolean {
     if (!this.#state?.positions.has(id)) return false;
     this.#state.positions.set(id, place);
+    this.#run?.hold(id, place);
     return true;
   }
 
@@ -83,6 +118,8 @@ export class Positions {
   // neighbour, is another graph
   #stays(last: State, data: GraphData, wanted: string): boolean {
     if (last.wanted !== wanted) return false;
+    // While it is computed there are no places yet to keep
+    if (this.#run) return sameShape(last.data, data);
     const kept = data.nodes.filter(({ id }) => last.positions.has(id)).length;
     return kept > 1 || kept === data.nodes.length;
   }
@@ -94,7 +131,10 @@ export class Positions {
   ): Arrangement {
     this.#layout += 1;
     const active = resolve(data, name, options);
-    const positions = new Map(layOut(data, active, options));
+    this.#run = active === "force" ? new ForceRun(data) : undefined;
+    const positions = new Map(
+      this.#run?.places() ?? layOut(data, active, options),
+    );
     const wanted = asked(name, active, options);
     const gap = usualGap(positions);
     this.#state = { data, active, wanted, positions, gap };

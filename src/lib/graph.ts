@@ -109,6 +109,14 @@ export const nodeOf = (
   graph.hasNode(key) ? graph.getNodeAttribute(key, "node") : undefined;
 
 /** Puts a node elsewhere; one that is hidden meanwhile is not in the graph */
+export function putNodes(graph: DrawnGraph, places: Places): void {
+  graph.updateEachNodeAttributes(
+    (_, drawn) => ({ ...drawn, ...places.get(drawn.node.id) }),
+    // By which sigma does no more than it must
+    { attributes: ["x", "y"] },
+  );
+}
+
 export function putNode(graph: DrawnGraph, key: string, place: Place): void {
   if (graph.hasNode(key)) graph.mergeNodeAttributes(key, place);
 }
@@ -121,7 +129,9 @@ export function restyle(graph: DrawnGraph, styles: Styles): void {
     ...drawn,
     ...nodeLook(drawn.node, styles.nodes[index++], styles),
   }));
-  graph.updateEachEdgeAttributes((key, { edge }) =>
-    edgeLook(edge, styles.edges[Number(key)], styles),
+  graph.updateEachEdgeAttributes(
+    (key, { edge }) => edgeLook(edge, styles.edges[Number(key)], styles),
+    // The hint has sigma index the edges anew, as it does the nodes: else it throws where it has not yet drawn them
+    { attributes: ["zIndex" as never] },
   );
 }

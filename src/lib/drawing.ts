@@ -1,7 +1,7 @@
 // The one module that imports the drawing library. Sigma cannot be imported outside a browser, so GraphView loads this
 // module when it is in one (docs/decisions/002-graph-stack.md).
 import { layerBorder } from "@sigma/node-border";
-import Sigma, { DEFAULT_CAMERA_STATE } from "sigma";
+import Sigma from "sigma";
 import {
   extremityArrow,
   layerFill,
@@ -14,21 +14,18 @@ import {
   sdfSquare,
   sdfTriangle,
 } from "sigma/rendering";
-import type {
-  CameraState,
-  SigmaEventPayload,
-  SigmaNodeEventPayload,
-} from "sigma/types";
+import type { SigmaEventPayload, SigmaNodeEventPayload } from "sigma/types";
 import type { GraphData } from "./data.ts";
 import {
   Keys,
   nodeOf,
   putNode,
+  putNodes,
   restyle,
   toGraph,
   type DrawnGraph,
 } from "./graph.js";
-import { boxOf, type Place, type Places } from "./layout/place.js";
+import type { Place, Places } from "./layout/place.ts";
 import {
   depth,
   doubled,
@@ -41,6 +38,7 @@ import type { Target } from "./pointer.ts";
 import type { nodeStates } from "./states.ts";
 import { resolveStyles, type Styles } from "./style.js";
 import type { GraphNode } from "./types.ts";
+import { view, type View } from "./view.js";
 
 // A regular octagon, flat side up. 0.92388 is the cosine of 22.5 degrees: its sides' distance from the centre for
 // corners at `size`
@@ -136,6 +134,8 @@ export interface Drawing {
   /** Moves the view to a node that is drawn, at once or in a glide */
   jumpTo(id: string): void;
   glideTo(id: string): void;
+  /** Moves the nodes that are drawn. The view goes with what it was last sent to, unless the user has moved it since */
+  place(places: Places): void;
   /** Puts a node elsewhere, if it is drawn */
   put(id: string, place: Place): void;
   setDraggable(draggable: boolean): void;
@@ -165,10 +165,6 @@ export interface DrawingEvents {
   onLost(): void;
   onRestored(): void;
 }
-
-// Close enough to tell a node from its neighbours, unless the view is closer already
-const NEAR = 0.5;
-const GLIDE = { duration: 500 };
 
 const newSigma = (graph: DrawnGraph, container: HTMLElement) =>
   new Sigma(graph, container, {
@@ -211,10 +207,16 @@ function listenToDrags(
   );
 }
 
-function listen(sigma: Drawn, events: DrawingEvents, nodeAt: NodeAt): void {
+function listen(
+  sigma: Drawn,
+  events: DrawingEvents,
+  nodeAt: NodeAt,
+  { leave, release }: Pick<View, "leave" | "release">,
+): void {
+  // Not stopped: sigma leaves out some of the wheel's events and lets the zoom of an earlier one go on
+  sigma.getMouseCaptor().on("wheel", leave);
   const press = ({ event }: SigmaEventPayload) => {
-    // Sigma lets a view that still moves go on, against the pointer that now holds it
-    sigma.getCamera().cancelAnimation();
+    release();
     events.onPress(event);
   };
   sigma.on("downNode", press);
@@ -256,39 +258,6 @@ function listen(sigma: Drawn, events: DrawingEvents, nodeAt: NodeAt): void {
   sigma.on("webglContextRestored", () => events.onRestored());
 }
 
-// The camera's part of a drawing
-function view(
-  sigma: Drawn,
-  keys: Keys,
-): Pick<Drawing, "fit" | "jumpTo" | "glideTo"> {
-  const camera = sigma.getCamera();
-  const near = (id: string) => ({
-    ...sigma.graphToFramedGraph(
-      sigma.getGraph().getNodeAttributes(keys.of(id)),
-    ),
-    ratio: Math.min(camera.ratio, NEAR),
-  });
-  // A view still gliding after a drag would move on from here
-  const jump = (to: Partial<CameraState>) => {
-    camera.cancelAnimation();
-    camera.setState(to);
-  };
-  return {
-    fit(places) {
-      // Sigma scales the graph to its box. The box is held until the next fit, so a node that is added beyond it, or
-      // hidden, moves no other on the screen
-      sigma.setCustomBBox(boxOf(places)).refresh();
-      jump(DEFAULT_CAMERA_STATE);
-    },
-    jumpTo(id) {
-      jump(near(id));
-    },
-    glideTo(id) {
-      void camera.animate(near(id), GLIDE);
-    },
-  };
-}
-
 /** Draws into `container`, whose size it follows. */
 export function createDrawing(
   container: HTMLElement,
@@ -299,7 +268,8 @@ export function createDrawing(
   let graph = toGraph(empty, resolveStyles(empty, {}), new Map());
   const sigma = newSigma(graph, container);
   const nodeAt = (key: string) => nodeOf(graph, key);
-  listen(sigma, events, nodeAt);
+  const { follow, leave, release, ...camera } = view(sigma, keys);
+  listen(sigma, events, nodeAt, { leave, release });
   listenToDrags(sigma, events, nodeAt);
   // Sigma itself follows only the window
   const observer = new ResizeObserver(() => sigma.resize().scheduleRefresh());
@@ -320,7 +290,11 @@ export function createDrawing(
         sigma.setEdgeState(String(index), { muted }),
       );
     },
-    ...view(sigma, keys),
+    ...camera,
+    place(places) {
+      putNodes(graph, places);
+      follow(places);
+    },
     put(id, place) {
       putNode(graph, keys.of(id), place);
     },

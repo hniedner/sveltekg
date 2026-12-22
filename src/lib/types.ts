@@ -25,6 +25,8 @@ export interface GraphMessages {
   readonly failed: string;
   /** Over a drawing the browser has taken away, as it does when a page holds too many; it may come back */
   readonly lost: string;
+  /** In place of a graph whose layout takes a while, for users who prefer reduced motion */
+  readonly arranging: string;
   /** The accessible name of the drawing; `label` is the graph's own */
   readonly drawing: (
     label: string,

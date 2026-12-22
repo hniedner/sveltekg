@@ -19,6 +19,11 @@
   overflow: hidden;
 }
 
+/* Until the end of a layout, where motion is not wanted */
+.skg-arranging > * {
+  visibility: hidden;
+}
+
 .skg-text {
   padding: 0.5rem 1rem;
   border-top: 1px solid var(--skg-border, #6b7280);
