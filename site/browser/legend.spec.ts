@@ -144,11 +144,20 @@ async function form(element: Locator, ...colours: Rgb[]) {
   };
 }
 
+// Four times as large, as a reader's zoom makes it: at its own size a part of a pixel, by which the text before it ends
+// elsewhere in each browser, would decide what is in the shape
+const enlarge = (sample: Locator) =>
+  sample.evaluate(({ style }: SVGElement) => {
+    style.width = "96px";
+    style.height = "96px";
+  });
+
 for (const [name, colour] of Object.entries(NODES)) {
   test(`the sample of ${name} has the colour and shape its node is drawn in`, async ({
     page,
   }) => {
     const { drawing, entry, sample } = await open(page);
+    await enlarge(sample(name));
     // Without the edges, which end at the nodes and mix their colours into their outlines
     for (const edge of Object.keys(EDGES)) await entry(edge).click();
     await expect
@@ -179,6 +188,7 @@ test("the sample of a node with a border has it around its colour", async ({
   page,
 }) => {
   const { sample } = await open(page);
+  await enlarge(sample("Organ"));
   await expect
     .poll(async () => {
       const shown = await picture(sample("Organ"), 0);
@@ -187,7 +197,7 @@ test("the sample of a node with a border has it around its colour", async ({
       );
       const middle = top + height / 2;
       return {
-        rim: covered(RIM)(shown.at(left + 1, middle)),
+        rim: covered(RIM)(shown.at(left + 4, middle)),
         inside: covered(NODES.Organ)(shown.at(left + width / 2, middle)),
       };
     })
