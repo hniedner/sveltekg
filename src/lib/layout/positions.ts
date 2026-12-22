@@ -57,17 +57,26 @@ const middle = (
   wanted: readonly string[] | undefined,
 ) => (active === "radial" ? centre(data, wanted) : []);
 
-// Whether both have the same nodes and edges, in whatever order they came
-function sameShape(a: GraphData, b: GraphData): boolean {
+// Whether both have the same nodes and edges, in whatever order they came. The types count where they rank
+function sameShape(a: GraphData, b: GraphData, active: LayoutName): boolean {
   const shape = ({ nodes, edges }: GraphData) =>
     JSON.stringify([
       nodes.map(({ id }) => id).sort(),
       edges
-        .map(({ source, target }) => JSON.stringify([source, target]))
+        .map(({ source, target, type }) =>
+          JSON.stringify([source, target, active === "hierarchy" && type]),
+        )
         .sort(),
     ]);
   return shape(a) === shape(b);
 }
+
+// The center that is asked for, or while none of it is in the data the one there was
+const centerOf = (
+  { nodes }: GraphData,
+  wanted: readonly string[] = [],
+  last: readonly string[],
+) => (nodes.some(({ id }) => wanted.includes(id)) ? wanted : last);
 
 /** Where the nodes stand, through changes of the data, the layout and its options */
 export class Positions {
@@ -184,7 +193,7 @@ export class Positions {
     const last = this.#state;
     if (!last || !this.#stays(last, data, asked(name, last.active, options)))
       return this.#layOut(data, name, options);
-    if (last.data !== data && !sameShape(last.data, data))
+    if (last.data !== data && !sameShape(last.data, data, last.active))
       return { positions: this.#layOutAgain(last, data, options), fit: false };
     // Other objects for the same graph move nothing, nor end what moves
     this.#state = { ...last, data };
@@ -196,7 +205,11 @@ export class Positions {
   #layOutAgain(last: State, data: GraphData, options: LayoutOptions): Places {
     const { active } = last;
     this.#dropDragged(data);
-    const center = middle(active, data, options.center ?? last.center);
+    const center = middle(
+      active,
+      data,
+      centerOf(data, options.center, last.center),
+    );
     const positions = RANKED.has(active)
       ? this.#glideTo(last, data, { ...options, center })
       : new Map(placeNew(data, last.positions, last.gap));
@@ -235,7 +248,8 @@ export class Positions {
   #stays(last: State, data: GraphData, wanted: string): boolean {
     if (last.wanted !== wanted) return false;
     // While it is computed there are no places yet to keep
-    if (this.#run && !this.#again) return sameShape(last.data, data);
+    if (this.#run && !this.#again)
+      return sameShape(last.data, data, last.active);
     const kept = data.nodes.filter(({ id }) => last.positions.has(id)).length;
     return kept > 1 || kept === data.nodes.length;
   }

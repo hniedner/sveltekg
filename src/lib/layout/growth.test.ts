@@ -448,9 +448,13 @@ test.each(["hierarchy", "radial", "force"] as const)(
     positions.update(opened, name, {});
     expect(positions.settle(true)).toBe(true);
     expect(positions.moving).toBeUndefined();
-    const end = all(positions, opened);
-    finish(positions);
-    expect(all(positions, opened)).toEqual(end);
+    const moved = new Positions();
+    update(moved, small, name);
+    moved.update(opened, name, {});
+    moved.settle(false);
+    finish(moved);
+    moved.glide(1);
+    expect(all(positions, opened)).toEqual(all(moved, opened));
   },
 );
 
@@ -483,4 +487,34 @@ test("a node that was dragged and is gone is placed as a new one when it comes b
   expect(update(positions, opened, "hierarchy").places.get("w")).not.toEqual(
     dragged,
   );
+});
+
+test.each([[[]], [["unknown"]]])(
+  "radial: with the center %j, which names no node, the centre stays the node it was",
+  (center) => {
+    const hub = "a b c d";
+    const spokes = "b>a c>a d>a";
+    const grown = graph(`${hub} b1 b2 b3 b4`, `${spokes} b1>b b2>b b3>b b4>b`);
+    const positions = new Positions();
+    update(positions, graph(hub, spokes), "radial", { center });
+    const at = spot(update(positions, grown, "radial", { center }).places);
+    const away = ["b", "c", "d"].map((id) => distance(at(id), at("a")));
+    for (const each of away) expect(each).toBeCloseTo(away[0], 6);
+  },
+);
+
+test("hierarchy: an edge that gets another type ranks by that, and under force it moves nothing", () => {
+  const options = { hierarchyTypes: ["is_a"] };
+  const first = graph("a b c", "a>b:is_a b>c:is_a c>b:other a>c:other");
+  const second = graph("a b c", "a>b:other b>c:other c>b:is_a a>c:is_a");
+  const positions = new Positions();
+  update(positions, first, "hierarchy", options);
+  const at = spot(update(positions, second, "hierarchy", options).places);
+  expect(at("b").y).toBeGreaterThan(at("c").y);
+  expect(at("c").y).toBeGreaterThan(at("a").y);
+
+  const other = new Positions();
+  update(other, first, "force", options);
+  other.update(second, "force", options);
+  expect(other.moving).toBeUndefined();
 });

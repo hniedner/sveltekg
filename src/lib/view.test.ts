@@ -37,7 +37,8 @@ function viewed(ratio = 1) {
   const it = view(seen, keys);
   /** What was heard since the last look */
   const since = () => heard.splice(0);
-  return { it, since };
+  const hide = () => graph.dropNode(keys.of("a"));
+  return { it, since, hide };
 }
 
 test("at first it goes with nothing", () => {
@@ -478,4 +479,14 @@ test("a node that is not drawn, as while the browser has taken the drawing away,
   const before = now();
   it.reveal("unknown", true);
   expect(now()).toEqual(before);
+});
+
+test("a node that is hidden before it has arrived is not gone to", () => {
+  const { it, since, hide } = viewed();
+  it.stay();
+  it.glideTo("a");
+  since();
+  hide();
+  it.follow(later, true);
+  expect(since()).toEqual([]);
 });

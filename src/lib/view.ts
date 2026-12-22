@@ -191,6 +191,9 @@ function sender(sigma: Seen, keys: Keys, { aim, jump, glide }: Mover) {
     ...sigma.graphToFramedGraph(place),
     ratio: Math.min(aim().ratio, NEAR),
   });
+  // Hidden meanwhile, it is not in the graph
+  const isDrawn = (id: string | undefined): id is string =>
+    id !== undefined && sigma.getGraph().hasNode(keys.of(id));
   const nearNode = (id: string) =>
     near(sigma.getGraph().getNodeAttributes(keys.of(id)));
   const whole = (places: Places) => {
@@ -222,7 +225,7 @@ function sender(sigma: Seen, keys: Keys, { aim, jump, glide }: Mover) {
     glideTo: goTo(glide),
     follow(places: Places, arrived = false) {
       follow(places);
-      if (arrived && held && target !== undefined) glide(nearNode(target));
+      if (arrived && held && isDrawn(target)) glide(nearNode(target));
     },
     stay() {
       stop();

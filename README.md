@@ -58,7 +58,7 @@ jumps.
 
 The `force` layout settles before the user's eyes, in slices that leave the page responsive: about two seconds for
 2,000 nodes on a fast computer, and several times that where the browser draws without a graphics card. The view goes
-with the graph, or with the node of `flyTo(id)`, until the user presses the drawing or zooms, and again after `fit()`.
+with the graph, or with the node of `flyTo(id)`, until the user presses the drawing or zooms, and again after `fit()`. After a graph has grown or shrunk the view stays where it is.
 A node that is dragged meanwhile stays where it is dropped. Nodes and edges that come during the first settling start the layout again,
 so pass a graph that arrives in parts in few steps. With `prefers-reduced-motion` a notice (`messages.arranging`)
 stands until the graph is at its end.
