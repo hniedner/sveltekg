@@ -1,13 +1,13 @@
-<script lang="ts">
+<script lang="ts" generics="Node extends GraphNode = GraphNode">
   import { on } from "svelte/events";
   import { findNodes } from "./find.js";
   import { DEFAULT_SEARCH_MESSAGES } from "./messages.js";
   import type { GraphNode, SearchMessages } from "./types.ts";
 
   interface Props {
-    nodes: readonly GraphNode[];
+    nodes: readonly Node[];
     /** Hears of the application's own node. What follows, as to select it and to fly to it, is the application's */
-    onchoose: (node: GraphNode) => void;
+    onchoose: (node: Node) => void;
     /** How many matches are shown at most, 10 by default */
     limit?: number | undefined;
     /** Replaces the component's own words, each on its own */
@@ -31,11 +31,11 @@
   });
 
   // The node itself, so that other matches leave none active
-  let active = $state.raw<GraphNode>();
+  let active = $state.raw<Node>();
   const at = $derived(active ? found.matches.indexOf(active) : -1);
   const idOf = (index: number) => `${id}-${index}`;
 
-  const ambiguous = ({ label }: GraphNode) =>
+  const ambiguous = ({ label }: Node) =>
     found.matches.filter((one) => one.label === label).length > 1;
 
   let list = $state<HTMLElement>();
@@ -47,7 +47,7 @@
     active = undefined;
   }
 
-  function choose(node: GraphNode | undefined): void {
+  function choose(node: Node | undefined): void {
     if (!node) return;
     query = String(node.label || node.id);
     asking = false;

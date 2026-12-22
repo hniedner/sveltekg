@@ -485,3 +485,16 @@ test("where nothing is drawn, no layout is reported", async () => {
   await screen.findByText(UNSUPPORTED);
   expect(onlayout).not.toHaveBeenCalled();
 });
+
+test("a graph as text that is open is open again after the data were gone for a moment", async () => {
+  const props = { nodes, edges, label: "Anatomy" };
+  const { container, rerender } = render(GraphView, props);
+  const details = () => container.querySelector("details");
+  await fireEvent.click(screen.getByText(/^Graph as text/));
+  await waitFor(() => expect(details()?.open).toBe(true));
+  await rerender({ ...props, nodes: [], edges: [] });
+  expect(details()).toBeNull();
+  await rerender(props);
+  await waitFor(() => expect(details()?.open).toBe(true));
+  expect(screen.getAllByRole("listitem").length).toBeGreaterThan(0);
+});

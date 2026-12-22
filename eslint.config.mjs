@@ -130,6 +130,17 @@ export default [
       ],
     },
   },
+  // The proof that an application's own types fit is svelte-check's. ESLint's parser reads what a generic component hands
+  // to a callback as any
+  {
+    files: ["test/types/**"],
+    rules: {
+      "@typescript-eslint/no-unsafe-call": "off",
+      "@typescript-eslint/no-unsafe-return": "off",
+      "@typescript-eslint/no-unsafe-assignment": "off",
+      "@typescript-eslint/no-unsafe-member-access": "off",
+    },
+  },
   // Sigma cannot be imported outside a browser: drawing.ts alone imports it, and GraphView loads that module by a
   // dynamic import, which this rule does not read. A type import is erased.
   {
