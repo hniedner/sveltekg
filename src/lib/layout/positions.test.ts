@@ -171,3 +171,21 @@ test("a graph that grows step by step keeps its scale", () => {
   }
   expect(Math.min(...lengths)).toBeGreaterThan(Math.max(...lengths) / 5);
 });
+
+test.each(["hierarchy", "force", "radial"] as const)(
+  "%s: a child added below one of a hundred siblings stands nearest to its parent",
+  (name) => {
+    const siblings = Array.from({ length: 100 }, (_, i) => `n${i}`);
+    const ids = `hub ${siblings.join(" ")}`;
+    const links = siblings.map((id) => `${id}>hub`).join(" ");
+    const { positions } = shown(graph(ids, links), name);
+    const at = spot(
+      positions.update(graph(`${ids} new`, `${links} new>n50`), name, {})
+        .positions,
+    );
+    const nearest = [...siblings, "hub"].reduce((best, id) =>
+      distance(at(id), at("new")) < distance(at(best), at("new")) ? id : best,
+    );
+    expect(nearest).toBe("n50");
+  },
+);

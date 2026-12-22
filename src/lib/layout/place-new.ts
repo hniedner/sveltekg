@@ -10,30 +10,27 @@ import {
 const distance = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.y - b.y);
 const lowest = (values: number[]) =>
   values.reduce((a, b) => Math.min(a, b), values[0] ?? 0);
-const span = (values: number[]) =>
-  -lowest(values.map((value) => -value)) - lowest(values);
 
-// The scale of what is placed: the median length of its edges; without edges the usual distance in a square of its
-// size; for a single node 1
-function scale({ edges }: GraphData, placed: Places): number {
-  const lengths = edges
-    .flatMap(({ source, target }) => {
-      const [from, to] = [placed.get(source), placed.get(target)];
-      return from && to && source !== target ? [distance(from, to)] : [];
-    })
+// Enough nodes to tell a graph's spacing by
+const SAMPLE = 200;
+
+/**
+ * The distance for new nodes around one that is there: somewhat less than half of what usually lies between a node and
+ * the one nearest to it. The length of an edge would not do: the edges of a node with many children are long.
+ */
+export function usualGap(places: Places): number {
+  const all = [...places.values()];
+  const step = Math.ceil(all.length / SAMPLE);
+  const nearest = all
+    .filter((_, index) => index % step === 0)
+    .map((place) =>
+      lowest(
+        all.filter((other) => other !== place).map((o) => distance(place, o)),
+      ),
+    )
     .sort((a, b) => a - b);
-  const all = [...placed.values()];
-  const side = Math.max(span(all.map((p) => p.x)), span(all.map((p) => p.y)));
-  return (
-    lengths[Math.floor(lengths.length / 2)] ||
-    side / Math.sqrt(placed.size) ||
-    1
-  );
+  return 0.45 * (nearest[Math.floor(nearest.length / 2)] || 1);
 }
-
-/** The distance for new nodes around one that is there */
-export const usualGap = (data: GraphData, places: Places): number =>
-  0.35 * scale(data, places);
 
 // Places around `anchor`, on circles of 6, 12, 18… places, looking first away from the middle
 function* around(
@@ -105,7 +102,7 @@ function spread(
 export function placeNew(
   data: GraphData,
   before: Places,
-  gap = usualGap(data, before),
+  gap = usualGap(before),
 ): Places {
   const near = neighbours(data);
   const taken = new Taken([...before].filter(([id]) => near.has(id)));

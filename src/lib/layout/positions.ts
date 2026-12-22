@@ -75,7 +75,7 @@ export class Positions {
     const active = resolve(data, name, options);
     const positions = layOut(data, active, options);
     const wanted = asked(name, active, options);
-    const gap = usualGap(data, positions);
+    const gap = usualGap(positions);
     this.#state = { data, active, wanted, positions, gap };
     return { positions, fit: true };
   }
