@@ -4,7 +4,6 @@
   import { meant, type Meant } from "./keys.js";
   import { nearest, nextNode, type Direction } from "./layout/direction.js";
   import type { Place } from "./layout/place.ts";
-  import { isStill } from "./motion.js";
   import type { Handlers } from "./pointer.ts";
   import type { GraphViewMessages, GraphNode } from "./types.ts";
 
@@ -17,6 +16,8 @@
     selected: readonly string[] | undefined;
     /** The nodes are not shown while they are on their way, nor does the button go with them */
     arranging: boolean;
+    /** Whether the view jumps, by now */
+    isStill: () => boolean;
     clicks: Pick<Handlers, "click" | "dblclick">;
     onzoom: (steps: number) => void;
     onwhole: () => void;
@@ -31,6 +32,7 @@
     nodes,
     selected,
     arranging,
+    isStill,
     clicks,
     onzoom,
     onwhole,

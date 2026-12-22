@@ -11,7 +11,7 @@
   import { listener, warn } from "./issues.js";
   import { follow, FRAMES } from "./layout/settle.js";
   import { DEFAULT_MESSAGES, mergeMessages } from "./messages.js";
-  import { isStill } from "./motion.js";
+  import { prefersStill } from "./motion.js";
   import { own } from "./own.js";
   import { Pointer, type Handlers } from "./pointer.js";
   import { after, NO_WISH, present, type Shown, type Wish } from "./present.js";
@@ -31,7 +31,7 @@
     SomeOf,
   } from "./types.ts";
   import { visibleData } from "./visible.js";
-  import { hasWebGL2 } from "./webgl.js";
+  import { webGL2 } from "./webgl.js";
 
   const {
     nodes,
@@ -94,6 +94,9 @@
   let wish = NO_WISH;
   // No drawing at all, or one the browser has taken away for now
   let without = $state<"unsupported" | "failed">();
+  // The browser draws without a graphics card: each picture takes long
+  let slow = $state(false);
+  const isStill = () => slow || prefersStill();
   let lost = $state(false);
   const notice = $derived(without ?? (lost ? "lost" : undefined));
   // What the user or `flyTo` has asked for. Kept here, where it outlasts data that are gone for a moment
@@ -181,7 +184,9 @@
 
   $effect(() => {
     if (!container) return;
-    if (hasWebGL2()) return begin(container);
+    const given = webGL2();
+    slow = given === "slow";
+    if (given !== "none") return begin(container);
     without = "unsupported";
   });
 
@@ -238,7 +243,8 @@
     if (!stage || lost || !moving) return;
     const { drawing, positions } = stage;
     return follow(positions, FRAMES, (places, done) => {
-      drawing.place(places, done);
+      // Behind the notice only the end is to be seen
+      if (done || !still) drawing.place(places, done);
       if (done) moving = undefined;
     });
   });
@@ -268,6 +274,8 @@
   {:else}
     {#if notice}
       <p class="skg-notice">{words[notice]}</p>
+    {:else if slow}
+      <p class="skg-notice">{words.slow}</p>
     {/if}
     <div role="status">
       {#if arranging}
@@ -284,6 +292,7 @@
           nodes={visible.nodes}
           {selected}
           {arranging}
+          {isStill}
           {clicks}
           onzoom={zoomBy}
           onwhole={fit}

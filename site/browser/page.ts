@@ -102,6 +102,44 @@ export const withoutWebGL2 = (page: Page) =>
     Reflect.deleteProperty(window, "WebGL2RenderingContext");
   });
 
+// The page's browser draws WebGL only in software, and says so to who asks: called before the page is opened.
+// Playwright's Chromium does not say it by itself
+export const withSoftwareWebGL2 = (page: Page) =>
+  page.addInitScript(() => {
+    const { prototype } = HTMLCanvasElement;
+    const given = Reflect.get(prototype, "getContext");
+    prototype.getContext = function (
+      this: HTMLCanvasElement,
+      type: string,
+      attributes?: WebGLContextAttributes,
+    ) {
+      return attributes?.failIfMajorPerformanceCaveat
+        ? null
+        : Reflect.apply(given, this, [type, attributes]);
+    } as typeof prototype.getContext;
+  });
+
+type Prepare = (page: Page) => Promise<unknown>;
+
+// Why the graph is drawn without animation, and what makes a page so before it is opened
+export const STILL: readonly (readonly [string, Prepare])[] = [
+  [
+    "prefers-reduced-motion reduce",
+    (page) => page.emulateMedia({ reducedMotion: "reduce" }),
+  ],
+  ["WebGL2 in software only", withSoftwareWebGL2],
+];
+
+// As well as where it is animated; whether what moves is at its end on the next frames
+export const MOTION: readonly (readonly [string, Prepare, boolean])[] = [
+  ...STILL.map(([why, prepare]) => [why, prepare, true] as const),
+  [
+    "prefers-reduced-motion no-preference",
+    (page) => page.emulateMedia({ reducedMotion: "no-preference" }),
+    false,
+  ],
+];
+
 // Two frames: what the page had queued has run
 export const settle = (page: Page) =>
   page.evaluate(
@@ -220,14 +258,16 @@ interface Frames {
 }
 
 // Run in the page before it opens. Its clock gains some milliseconds at every look at it, so that a frame takes two
-// steps of a layout, and its frames can be held back
-export function slowClockAndFrames() {
+// steps of a layout, and its frames can be held back, from the start if `hold`
+export function slowClockAndFrames(hold = false) {
   const now = performance.now.bind(performance);
   let gained = 0;
   performance.now = () => now() + (gained += 4);
   const request = window.requestAnimationFrame.bind(window);
   const cancel = window.cancelAnimationFrame.bind(window);
-  let held: Map<number, FrameRequestCallback> | undefined;
+  let held: Map<number, FrameRequestCallback> | undefined = hold
+    ? new Map()
+    : undefined;
   let last = 0;
   window.requestAnimationFrame = (callback) => {
     if (!held) return request(callback);

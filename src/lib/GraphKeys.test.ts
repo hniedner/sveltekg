@@ -56,6 +56,7 @@ function shown(props: { nodes?: GraphNode[]; selected?: string[] } = {}) {
       },
     },
     onzoom: (steps) => heard.push(`zoom ${steps}`),
+    isStill: () => false,
     onwhole: () => heard.push("whole"),
     oncurrent: ({ id }) => heard.push(`current ${id}`),
     children: createRawSnippet(() => ({ render: () => "<i></i>" })),

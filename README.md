@@ -54,7 +54,10 @@ layout. Nothing below the heading "Planned" exists yet.
   (`messages.leaving`, `messages.arriving`). The node at the other end is a button that goes to its entry. With
   `onnodeclick` a node's name is a button too, which is a click on the node. A double click has no counterpart there, so
   offer what it does in another way as well.
-- Where the browser has no WebGL2 there is no drawing. That includes Chrome on a machine without a graphics card. The text
+- Without a graphics card some browsers draw WebGL2 in software. The graph is then drawn without animation, as with
+  `prefers-reduced-motion`, and a sentence says so (`messages.slow`). Moving the view of a large graph is slow there: a
+  picture of 300 nodes takes about 50 ms, one of 2,000 about 150.
+- Where the browser has no WebGL2, as Chrome on some machines without a graphics card, there is no drawing. The text
   is then open from the start, up to 10,000 nodes and edges together, and `flyTo(id)` goes to the node's entry, so the search and the legend work with it.
 - A server render works: the drawing library is loaded in the browser only.
 - The package layout, with the exports `@coding_doc/sveltekg` and `@coding_doc/sveltekg/styles.css`.
