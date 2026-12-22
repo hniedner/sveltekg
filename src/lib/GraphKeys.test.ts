@@ -21,6 +21,8 @@ beforeEach(() => {
 
 function shown(props: { nodes?: GraphNode[]; selected?: string[] } = {}) {
   const heard: string[] = [];
+  // What is handed over with each double click
+  const doubled: unknown[][] = [];
   let labelled: string | undefined;
   let drawn = () => {};
   let nodes = props.nodes ?? NODES;
@@ -48,7 +50,10 @@ function shown(props: { nodes?: GraphNode[]; selected?: string[] } = {}) {
     clicks: {
       click: ({ id }, { additive }) =>
         void heard.push(`click ${id}${additive ? " additive" : ""}`),
-      dblclick: ({ id }) => heard.push(`double ${id}`) > 0,
+      dblclick: (node: GraphNode, ...how: unknown[]) => {
+        doubled.push([node, ...how]);
+        return heard.push(`double ${node.id}`) > 0;
+      },
     },
     onzoom: (steps) => heard.push(`zoom ${steps}`),
     onwhole: () => heard.push("whole"),
@@ -62,6 +67,7 @@ function shown(props: { nodes?: GraphNode[]; selected?: string[] } = {}) {
   draw();
   return {
     heard,
+    doubled,
     /** The node whose label the drawing is told to keep */
     labelled: () => labelled,
     draw,
@@ -97,6 +103,13 @@ test("each key does what it means, on the current node", async () => {
     "pan 0 0.25",
     "click c additive",
   ]);
+});
+
+test("Enter tells of the double click as of a click without a key that adds", async () => {
+  const { doubled, button } = shown();
+  button().focus();
+  await fireEvent.keyDown(button(), { key: "Enter" });
+  expect(doubled).toEqual([[NODES[0], { additive: false }]]);
 });
 
 test("the drawing keeps the label of the node the keyboard is on, until the focus leaves", async () => {

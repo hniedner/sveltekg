@@ -271,6 +271,15 @@ test("a double click on a node is reported with its two clicks and does not zoom
   // Longer than a zoom lasts
   for (let time = 0; time < 30; time += 1) await settle(page);
   await expect.poll(() => spots(drawing)).toEqual(home);
+  await drawing.dblclick({ position: home.a!, modifiers: ["Shift"] });
+  await expect(events(page)).toHaveText([
+    "click a",
+    "click a",
+    "double click a",
+    "click a additive",
+    "click a additive",
+    "double click a additive",
+  ]);
   await drawing.dblclick({ position: { x: 20, y: 20 } });
   await expect.poll(() => spots(drawing)).not.toEqual(home);
   expect(errors).toEqual([]);

@@ -1,8 +1,8 @@
 import type {
-  GraphMessages,
-  LayoutMessages,
-  LegendMessages,
-  SearchMessages,
+  GraphViewMessages,
+  GraphLayoutChooserMessages,
+  GraphLegendMessages,
+  GraphSearchMessages,
 } from "./types.ts";
 
 function counts(nodeCount: number, edgeCount: number): string {
@@ -11,7 +11,7 @@ function counts(nodeCount: number, edgeCount: number): string {
   return `${nodeCount} ${nodes}, ${edgeCount} ${edges}`;
 }
 
-export const DEFAULT_MESSAGES: GraphMessages = {
+export const DEFAULT_MESSAGES: GraphViewMessages = {
   empty: "No graph to show",
   unsupported: "This browser cannot draw the graph: WebGL2 is not available.",
   failed: "The graph could not be drawn.",
@@ -20,7 +20,7 @@ export const DEFAULT_MESSAGES: GraphMessages = {
   controls: "View",
   zoomIn: "Zoom in",
   zoomOut: "Zoom out",
-  showWhole: "Show the whole graph",
+  fit: "Show the whole graph",
   drawing: (label, nodeCount, edgeCount) =>
     `${label}: ${counts(nodeCount, edgeCount)}`,
   keys: "Arrow keys go from node to node. Space is a click on the node, Enter a double click. Plus and minus zoom, 0 shows the whole graph. Shift with an arrow key moves the view.",
@@ -43,15 +43,15 @@ export const DEFAULT_LAYOUT_MESSAGES = {
     grid: "Grid",
   },
   automatic: (name, auto) => `${auto} (${name})`,
-} satisfies LayoutMessages;
+} satisfies GraphLayoutChooserMessages;
 
-export const DEFAULT_LEGEND_MESSAGES: LegendMessages = {
+export const DEFAULT_LEGEND_MESSAGES: GraphLegendMessages = {
   label: "Legend",
   nodes: "Nodes",
   edges: "Edges",
 };
 
-export const DEFAULT_SEARCH_MESSAGES: SearchMessages = {
+export const DEFAULT_SEARCH_MESSAGES: GraphSearchMessages = {
   label: "Find a node",
   count: (shown, total) =>
     shown < total
@@ -59,3 +59,33 @@ export const DEFAULT_SEARCH_MESSAGES: SearchMessages = {
       : `${total} ${total === 1 ? "node" : "nodes"} found`,
   none: "No node found",
 };
+
+type Call = (...args: unknown[]) => unknown;
+
+const isSaid = (word: unknown): boolean =>
+  typeof word === "string" && word.trim() !== "";
+
+// A word of the application's where it can be used, else the package's own
+function wordOf(own: unknown, given: unknown): unknown {
+  if (typeof own === "string") return isSaid(given) ? given : own;
+  if (typeof own !== "function" || typeof given !== "function") return own;
+  return (...args: unknown[]) => {
+    const said = (given as Call)(...args);
+    return isSaid(said) ? said : (own as Call)(...args);
+  };
+}
+
+/**
+ * The words of a component with those that the application gives. One that is missing, blank or of another type leaves the
+ * component its own, as does a function that answers so: a button is never without its name
+ */
+export const mergeMessages = <Words extends object>(
+  own: Words,
+  given: Partial<Words> | undefined,
+): Words =>
+  Object.fromEntries(
+    Object.entries(own).map(([key, word]) => [
+      key,
+      wordOf(word, given?.[key as keyof Words]),
+    ]),
+  ) as Words;

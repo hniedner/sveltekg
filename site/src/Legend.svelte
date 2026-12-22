@@ -3,6 +3,7 @@
     GraphLegend,
     GraphView,
     type GraphEdge,
+    type GraphLegendEntry,
     type GraphNode,
     type GraphStyle,
   } from "@coding_doc/sveltekg";
@@ -31,7 +32,7 @@
     },
   };
   const labels = {
-    nodes: {
+    node: {
       organ: "Organ",
       region: "Region",
       vessel: "Vessel",
@@ -39,7 +40,7 @@
       tissue: "Tissue",
       space: "Space",
     },
-    edges: { is_a: "is a", part_of: "part of" },
+    edge: { is_a: "is a", part_of: "part of" },
   };
   const node = (id: string, type: string): GraphNode => ({
     id,
@@ -64,7 +65,7 @@
   const showNode = ({ type = "" }: GraphNode) => !hidden.node.includes(type);
   const showEdge = ({ type = "" }: GraphEdge) => !hidden.edge.includes(type);
 
-  function ontoggle({ kind, type }: { kind: "node" | "edge"; type: string }) {
+  function ontoggle({ kind, type }: GraphLegendEntry) {
     hidden[kind] = hidden[kind].includes(type)
       ? hidden[kind].filter((one) => one !== type)
       : [...hidden[kind], type];
@@ -73,12 +74,7 @@
 
 <main>
   <h1>SvelteKG test site: legend</h1>
-  <GraphLegend
-    {graphStyle}
-    {labels}
-    hidden={{ nodes: hidden.node, edges: hidden.edge }}
-    {ontoggle}
-  />
+  <GraphLegend {graphStyle} {labels} {hidden} {ontoggle} />
   <GraphView
     {nodes}
     {edges}

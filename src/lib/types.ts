@@ -19,7 +19,7 @@ export interface GraphEdge {
 }
 
 /** The component's own words. An application replaces any of them, for example to translate them. */
-export interface GraphMessages {
+export interface GraphViewMessages {
   /** In place of a graph without nodes */
   readonly empty: string;
   /** In place of the drawing in a browser without WebGL2 */
@@ -34,7 +34,7 @@ export interface GraphMessages {
   readonly controls: string;
   readonly zoomIn: string;
   readonly zoomOut: string;
-  readonly showWhole: string;
+  readonly fit: string;
   /** The accessible name of the drawing; `label` is the graph's own */
   readonly drawing: (
     label: string,
@@ -187,7 +187,7 @@ export type LayoutFunction<
 export type ResolvedLayout = Exclude<GraphLayout, "auto">;
 
 /** The words of the part that chooses the layout */
-export interface LayoutMessages {
+export interface GraphLayoutChooserMessages {
   readonly label: string;
   /** Those that are missing keep their own */
   readonly names: Readonly<Partial<Record<GraphLayout, string>>>;
@@ -196,20 +196,20 @@ export interface LayoutMessages {
 }
 
 /** A type in the legend */
-export interface LegendEntry {
+export interface GraphLegendEntry {
   readonly kind: "node" | "edge";
   readonly type: string;
 }
 
 /** The words of the legend: its name, and that of each list */
-export interface LegendMessages {
+export interface GraphLegendMessages {
   readonly label: string;
   readonly nodes: string;
   readonly edges: string;
 }
 
 /** The words of the search */
-export interface SearchMessages {
+export interface GraphSearchMessages {
   readonly label: string;
   /** Announced: how many matches are shown, of how many */
   readonly count: (shown: number, total: number) => string;

@@ -5,6 +5,7 @@
     type GraphEdge,
     type GraphNode,
     type GraphStyle,
+    type NodeClick,
   } from "@coding_doc/sveltekg";
 
   // The pages about the pointer, the states and the view, synthetic data. ?case=act-… chooses one. Each node has a
@@ -78,12 +79,13 @@
   }
 
   const showNode = ({ id }: GraphNode) => id !== hidden;
-  const onnodeclick = (of: GraphNode, how: { additive: boolean }) =>
-    events.push(`click ${of.id}${how?.additive ? " additive" : ""}`);
+  const onnodeclick = (of: GraphNode, how: NodeClick) =>
+    events.push(`click ${of.id}${how.additive ? " additive" : ""}`);
   const onbackgroundclick = () => events.push("background");
   const onnodedblclick =
     page === "act-dblclick"
-      ? (of: GraphNode) => events.push(`double click ${of.id}`)
+      ? (of: GraphNode, how: NodeClick) =>
+          events.push(`double click ${of.id}${how.additive ? " additive" : ""}`)
       : undefined;
 
   const buttons: [string, () => void][] = [

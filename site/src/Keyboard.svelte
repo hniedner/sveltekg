@@ -60,7 +60,7 @@
     controls: "Look around",
     zoomIn: "Closer",
     zoomOut: "Further",
-    showWhole: "All of it",
+    fit: "All of it",
     keys: "The keys of this page",
     node: (label: string, type: string | undefined) =>
       `${label}, ${type ?? "no type"}`,
@@ -133,7 +133,10 @@
         events.push(`click ${of.id}${additive ? " additive" : ""}${own(of)}`)}
       onnodedblclick={plain
         ? undefined
-        : (of: GraphNode) => events.push(`double ${of.id}${own(of)}`)}
+        : (of: GraphNode, { additive }: NodeClick) =>
+            events.push(
+              `double ${of.id}${additive ? " additive" : ""}${own(of)}`,
+            )}
       oncurrent={(of: GraphNode) => {
         events.push(`current ${of.id}${own(of)}`);
         if (page === "keys-fly") graph?.flyTo(of.id);

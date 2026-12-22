@@ -10,103 +10,28 @@
   import type { Positions } from "./layout/positions.ts";
   import { listener, warn } from "./issues.js";
   import { follow, FRAMES } from "./layout/settle.js";
-  import { DEFAULT_MESSAGES } from "./messages.js";
+  import { DEFAULT_MESSAGES, mergeMessages } from "./messages.js";
   import { isStill } from "./motion.js";
   import { own } from "./own.js";
-  import { Pointer, type Handlers, type NodeClick } from "./pointer.js";
+  import { Pointer, type Handlers } from "./pointer.js";
   import { after, NO_WISH, present, type Shown, type Wish } from "./present.js";
   import { start, untracked, type Stage } from "./stage.js";
   import { edgeMuted, nodeStates } from "./states.js";
   import { resolveStyles } from "./style.js";
+  import type { GraphViewProps } from "./props.ts";
   import type {
     DataIssue,
     EdgeStyle,
     GraphEdge,
     GraphLayout,
-    GraphMessages,
     GraphNode,
-    GraphStyle,
     LayoutFunction,
-    LayoutOptions,
     NodeStyle,
     ResolvedLayout,
     SomeOf,
   } from "./types.ts";
   import { visibleData } from "./visible.js";
   import { hasWebGL2 } from "./webgl.js";
-
-  interface Props {
-    /** Another array is other data. Keep one while the data stays: an inline `[]` is another on every update */
-    nodes: readonly Node[];
-    /** As `nodes`. An edge needs both its nodes */
-    edges: readonly Edge[];
-    /** The accessible name of the graph */
-    label: string;
-    /**
-     * How the nodes are arranged, `auto` by default. The graph is laid out when the layout or an option it reads
-     * changes in value, by `relayout()`, and when it is another graph: one that shares no two nodes with the last. When
-     * it grows or shrinks, `hierarchy` and `radial` keep their shape around the node that got or lost the most
-     * neighbours, which stays; `force` settles from where the nodes are; under `concentric` and `grid` nodes stay, and
-     * new ones go near their neighbours. A function is a layout of the application's own, moved as `hierarchy` is when
-     * the graph grows. While its first answer is awaited a notice stands in place of the graph
-     */
-    layout?: GraphLayout | LayoutFunction<Node, Edge> | undefined;
-    layoutOptions?: LayoutOptions | undefined;
-    /**
-     * Hears which layout the nodes stand in, first and whenever it changes: what `auto` stands for, or the one named.
-     * Undefined for one of the application's own. Not called where nothing is drawn
-     */
-    onlayout?: ((resolved: ResolvedLayout | undefined) => void) | undefined;
-    /**
-     * The look of the graph, for all nodes and edges and by type. As with `nodes`, another object or function is another
-     * look, which costs work: keep one while it says the same. This holds for the callbacks that answer for a node or
-     * an edge too
-     */
-    graphStyle?: GraphStyle | undefined;
-    /**
-     * A node's own style, over the graph's. What it says must also be in the node's data as text: a style alone does
-     * not reach the graph as text, nor a reader who cannot tell the colours apart.
-     */
-    nodeStyle?: ((node: Node) => SomeOf<NodeStyle> | undefined) | undefined;
-    /** An edge's own style, over the graph's, as `nodeStyle` */
-    edgeStyle?: ((edge: Edge) => SomeOf<EdgeStyle> | undefined) | undefined;
-    /**
-     * Hears of what in the data and styles is not drawn as given, once for each data. Without it, development builds
-     * warn in the console.
-     */
-    ondataissue?: ((issue: DataIssue<Node, Edge>) => void) | undefined;
-    /** The ids of the nodes drawn as selected. The application owns the selection: a click changes nothing by itself */
-    selected?: readonly string[] | undefined;
-    /** The id of a node: all but it, its neighbours and the edges among them is muted */
-    spotlight?: string | undefined;
-    /**
-     * Hides the nodes it answers false for, with their edges, from the drawing, the text and the counts. A hidden node
-     * keeps its place, so hiding moves nothing.
-     */
-    showNode?: ((node: Node) => boolean) | undefined;
-    /** Hides edges, as `showNode` does nodes */
-    showEdge?: ((edge: Edge) => boolean) | undefined;
-    /** Whether a node can be dragged; it then stays there until the next layout. True by default */
-    draggable?: boolean | undefined;
-    /** Whether the buttons to zoom and to show the whole graph are over the drawing. True by default */
-    controls?: boolean | undefined;
-    /**
-     * Called with the application's own node object when its node in the drawing is clicked, for both clicks of a
-     * double click too, or its name in the graph as text, which this makes a button
-     */
-    onnodeclick?: ((node: Node, click: NodeClick) => void) | undefined;
-    /** With it a double click on a node does not zoom */
-    onnodedblclick?: ((node: Node) => void) | undefined;
-    /** A click beside the nodes and edges */
-    onbackgroundclick?: (() => void) | undefined;
-    /**
-     * Hears which node the keys act on: when the focus arrives in the drawing and when it goes to another node, by the
-     * keyboard or a press
-     */
-    oncurrent?: ((node: Node) => void) | undefined;
-    /** Replaces the component's own words, each on its own */
-    messages?: Partial<GraphMessages> | undefined;
-  }
 
   const {
     nodes,
@@ -130,11 +55,11 @@
     onbackgroundclick,
     oncurrent,
     messages,
-  }: Props = $props();
+  }: GraphViewProps<Node, Edge> = $props();
 
   type Asks<Of, Answer> = ((of: Of) => Answer) | undefined;
 
-  const words = $derived({ ...DEFAULT_MESSAGES, ...messages });
+  const words = $derived(mergeMessages(DEFAULT_MESSAGES, messages));
   // Each on its own first: props that are spread all count as changed when one of them is, and only a derived value
   // that stays the same stops there
   const sameNodes = $derived(nodes);
@@ -226,8 +151,8 @@
 
   const clicks: Handlers = {
     click: (node, click) => onnodeclick?.(own<Node>(node), click),
-    dblclick: (node) => {
-      onnodedblclick?.(own<Node>(node));
+    dblclick: (node, click) => {
+      onnodedblclick?.(own<Node>(node), click);
       return onnodedblclick !== undefined;
     },
     background: () => onbackgroundclick?.(),

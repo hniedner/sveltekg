@@ -44,7 +44,7 @@
   let data = $state.raw(page === "settle-grown" ? grown : first);
   let graph = $state<{ fit(): void }>();
   // The buttons over the drawing have words of this page, none like its own button's
-  const words = { zoomIn: "Closer", showWhole: "All of it" };
+  const words = { zoomIn: "Closer", fit: "All of it" };
 
   let width = $state(1);
   if (page === "settle-pulse") {

@@ -2,7 +2,13 @@
 // site/browser/legend.spec.ts.
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { expect, test, vi } from "vitest";
-import { GraphLegend, type GraphStyle } from "./index.ts";
+import { unusable } from "../../test/unusable-words.ts";
+import {
+  GraphLegend,
+  type GraphLegendEntry,
+  type GraphStyle,
+} from "./index.ts";
+import { DEFAULT_LEGEND_MESSAGES } from "./messages.ts";
 
 const graphStyle: GraphStyle = {
   nodeTypes: { organ: { color: "#d00000" }, region: { shape: "diamond" } },
@@ -39,7 +45,7 @@ test("the application chooses the types, their order and their texts", () => {
     graphStyle,
     nodeTypes: ["vessel", "organ"],
     edgeTypes: ["is_a"],
-    labels: { nodes: { organ: "Organ" }, edges: { is_a: "is a" } },
+    labels: { node: { organ: "Organ" }, edge: { is_a: "is a" } },
   });
   // vessel has no style and no label: it is listed, by its name
   expect(entries("Nodes")).toEqual(["vessel", "Organ"]);
@@ -77,11 +83,24 @@ test.each([
   expect(within(legend(whole)).getByRole("list", { name: edges })).toBeTruthy();
 });
 
+test.each(unusable(DEFAULT_LEGEND_MESSAGES))(
+  "%s leave the legend and its lists their own names",
+  (_, messages) => {
+    render(GraphLegend, { graphStyle, messages });
+    const names = (role: string) =>
+      ["Legend", "Nodes", "Edges"].filter((name) =>
+        screen.queryByRole(role, { name }),
+      );
+    expect(names("group")).toEqual(["Legend"]);
+    expect(names("list")).toEqual(["Nodes", "Edges"]);
+  },
+);
+
 test("with ontoggle each entry is a button, pressed while its type is shown, each kind on its own", () => {
   render(GraphLegend, {
     nodeTypes: ["organ", "part"],
     edgeTypes: ["part", "is_a"],
-    hidden: { nodes: ["part"], edges: ["is_a"] },
+    hidden: { node: ["part"], edge: ["is_a"] },
     ontoggle: vi.fn(),
   });
   expect(pressed("Nodes")).toEqual([
@@ -107,9 +126,32 @@ test("a press tells the application the kind and the type; what it holds hidden 
   // The application has not taken them up
   expect(button("Nodes", "organ").getAttribute("aria-pressed")).toBe("true");
   expect(button("Edges", "is_a").getAttribute("aria-pressed")).toBe("true");
-  await rerender({ ...props, hidden: { nodes: ["organ"] } });
+  await rerender({ ...props, hidden: { node: ["organ"] } });
   expect(button("Nodes", "organ").getAttribute("aria-pressed")).toBe("false");
   expect(button("Edges", "is_a").getAttribute("aria-pressed")).toBe("true");
+});
+
+test("an entry's kind is where the application holds what is hidden, and finds a type's text", async () => {
+  const hidden = { node: [] as string[], edge: [] as string[] };
+  const labels = { node: { part: "Part" }, edge: { part: "part of" } };
+  const said: string[] = [];
+  const ontoggle = ({ kind, type }: GraphLegendEntry) => {
+    hidden[kind].push(type);
+    said.push((labels[kind] as Record<string, string>)[type]);
+  };
+  const props = { nodeTypes: ["part"], edgeTypes: ["part"], ontoggle };
+  const { rerender } = render(GraphLegend, { ...props, labels });
+  expect([pressed("Nodes"), pressed("Edges")]).toEqual([
+    [["Part", "true"]],
+    [["part of", "true"]],
+  ]);
+  await fireEvent.click(button("Edges", "part of"));
+  await rerender({ hidden: { ...hidden } });
+  expect([pressed("Nodes"), pressed("Edges")]).toEqual([
+    [["Part", "true"]],
+    [["part of", "false"]],
+  ]);
+  expect(said).toEqual(["part of"]);
 });
 
 test("a press on an entry sends no form around the legend", async () => {
@@ -137,8 +179,8 @@ test("types named as something every object has are listed, hidden and reported 
       ) as NonNullable<GraphStyle["nodeTypes"]>,
     },
     edgeTypes: ["constructor", "__proto__"],
-    labels: { nodes: {}, edges: {} },
-    hidden: { nodes: ["constructor"] },
+    labels: { node: {}, edge: {} },
+    hidden: { node: ["constructor"] },
     ontoggle,
   });
   expect(pressed("Nodes")).toEqual([
@@ -196,7 +238,7 @@ test("each shape has a sample of its own", () => {
 test("every class of the legend is the package's, and no element has a style attribute", () => {
   const { container } = render(GraphLegend, {
     graphStyle,
-    hidden: { nodes: ["organ"] },
+    hidden: { node: ["organ"] },
     ontoggle: vi.fn(),
   });
   const classes = [...container.querySelectorAll("[class]")].flatMap(
@@ -211,7 +253,7 @@ test.each([
   ["empty", ""],
   ["missing", undefined as unknown as string],
 ])("a type whose label is %s goes by its name", (_, organ) => {
-  render(GraphLegend, { graphStyle, labels: { nodes: { organ } } });
+  render(GraphLegend, { graphStyle, labels: { node: { organ } } });
   expect(entries("Nodes")).toEqual(["organ", "region"]);
 });
 
@@ -222,7 +264,7 @@ test("an entry that has the focus keeps it when the application puts it elsewher
   await rerender({
     ...props,
     nodeTypes: ["b", "c", "a"],
-    hidden: { nodes: ["a"] },
+    hidden: { node: ["a"] },
   });
   expect(entries("Nodes")).toEqual(["b", "c", "a"]);
   expect(document.activeElement).toBe(button("Nodes", "a"));

@@ -2,6 +2,8 @@
 // Plain Node, as a server render runs: no DOM and no WebGL.
 import { render } from "svelte/server";
 import { expect, test } from "vitest";
+import { unusable } from "../../test/unusable-words.ts";
+import { DEFAULT_MESSAGES } from "./messages.ts";
 
 test("importing the package does not touch the drawing library", async () => {
   // Importing sigma here throws "WebGL2RenderingContext is not defined"
@@ -24,6 +26,26 @@ test("a server render names the group and draws nothing", async () => {
   expect(body).not.toContain("WebGL2");
 });
 
+// The drawing and its buttons are in the server's markup, which jsdom's page has not without WebGL2
+test.each(unusable(DEFAULT_MESSAGES))(
+  "%s leave the drawing, its buttons and its keys their own names",
+  async (_, messages) => {
+    const { GraphView } = await import("./index.ts");
+    const props = {
+      nodes: [{ id: "a", label: "Heart" }],
+      edges: [],
+      label: "Anatomy",
+    };
+    const markup = (more: object) =>
+      render(GraphView, { props: { ...props, ...more } }).body;
+    const own = markup({});
+    for (const name of ["Anatomy: 1 node, 0 edges", "View", "Zoom in"])
+      expect(own).toContain(`aria-label="${name}"`);
+    expect(() => markup({ messages })).not.toThrow();
+    expect(markup({ messages })).toBe(own);
+  },
+);
+
 test("a server render of the chooser has its label, its names and the current layout", async () => {
   const { GraphLayoutChooser } = await import("./index.ts");
   const { body } = render(GraphLayoutChooser, {
@@ -40,6 +62,20 @@ test("a server render of the chooser has its label, its names and the current la
   expect(body).toMatch(/<option[^>]* selected[^>]*>[^a-zA-Z]*Grid/);
 });
 
+test("a server render of the chooser without a layout has none of its layouts chosen", async () => {
+  const { GraphLayoutChooser } = await import("./index.ts");
+  const { body } = render(GraphLayoutChooser, {
+    props: {
+      layouts: ["auto", "grid"],
+      layout: undefined,
+      onchoose: () => {},
+    },
+  });
+  const chosen = body.match(/<option[^>]* selected[^>]*>[^<]*/g);
+  expect(chosen).toHaveLength(1);
+  expect(chosen![0]).not.toMatch(/Automatic|Grid/);
+});
+
 test("a server render of the legend has its names, entries and samples, and no style attribute", async () => {
   const { GraphLegend } = await import("./index.ts");
   const { body } = render(GraphLegend, {
@@ -48,8 +84,8 @@ test("a server render of the legend has its names, entries and samples, and no s
         nodeTypes: { organ: { shape: "square", color: "#d00000" } },
         edgeTypes: { is_a: { width: 4 } },
       },
-      labels: { nodes: { organ: "Organ" }, edges: { is_a: "is a" } },
-      hidden: { edges: ["is_a"] },
+      labels: { node: { organ: "Organ" }, edge: { is_a: "is a" } },
+      hidden: { edge: ["is_a"] },
       ontoggle: () => {},
     },
   });

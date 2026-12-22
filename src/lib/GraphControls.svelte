@@ -1,8 +1,8 @@
 <script lang="ts">
-  import type { GraphMessages } from "./types.ts";
+  import type { GraphViewMessages } from "./types.ts";
 
   interface Props {
-    words: GraphMessages;
+    words: GraphViewMessages;
     onzoom: (steps: number) => void;
     onwhole: () => void;
   }
@@ -13,7 +13,7 @@
     { name: words.zoomIn, icon: "M8 3v10M3 8h10", act: () => onzoom(1) },
     { name: words.zoomOut, icon: "M3 8h10", act: () => onzoom(-1) },
     {
-      name: words.showWhole,
+      name: words.fit,
       icon: "M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4",
       act: onwhole,
     },

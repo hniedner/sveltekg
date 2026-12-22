@@ -18,7 +18,7 @@
     controls: "Look around",
     zoomIn: "Closer",
     zoomOut: "Further",
-    showWhole: "All of it",
+    fit: "All of it",
   };
   const all: GraphNode[] = Array.from({ length: 25 }, (_, i) => ({
     id: `n${i}`,

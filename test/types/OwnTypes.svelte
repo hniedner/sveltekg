@@ -1,6 +1,7 @@
 <!-- An application with node and edge types of its own. It is never run: svelte-check proves by it that they fit, under
      this repository's strict options. -->
 <script lang="ts">
+  import type { ComponentProps } from "svelte";
   import {
     findNodes,
     GraphLayoutChooser,
@@ -8,12 +9,22 @@
     GraphSearch,
     GraphView,
     type DataIssue,
+    type FoundNodes,
     type GraphEdge,
     type GraphLayout,
+    type GraphLayoutChooserMessages,
+    type GraphLayoutChooserProps,
+    type GraphLegendEntry,
+    type GraphLegendMessages,
+    type GraphLegendProps,
     type GraphNode,
     type LayoutFunction,
     type NodeClick,
-    type Place,
+    type GraphPlace,
+    type GraphSearchMessages,
+    type GraphSearchProps,
+    type GraphViewMessages,
+    type GraphViewProps,
     type ResolvedLayout,
   } from "../../src/lib/index.ts";
 
@@ -46,9 +57,11 @@
   };
   const hear = (issue: DataIssue<TermNode, Relation>) =>
     issue.kind === "dangling-edge" ? issue.edge.evidence : issue.kind;
-  const codes: string[] = findNodes(nodes, "h").matches.map(
-    ({ data }) => data.code,
-  );
+  const found: FoundNodes<TermNode> = findNodes(nodes, "h");
+  const codes: string[] = found.matches.map(({ data }) => data.code);
+  // What was found is not the application's to change
+  const changeable: FoundNodes["matches"] extends unknown[] ? true : false =
+    false;
 
   // Layouts of its own: they read the application's fields, and answer at once or later
   const byCode: LayoutFunction<TermNode, Relation> = (
@@ -56,7 +69,7 @@
     { direction },
   ) => {
     const evidence = edges.reduce((sum, edge) => sum + edge.evidence, 0);
-    const placeOf = ({ data }: TermNode): Place => ({
+    const placeOf = ({ data }: TermNode): GraphPlace => ({
       x: data.code.length * evidence,
       y: direction === "TB" ? -data.synonyms.length : 0,
     });
@@ -78,9 +91,73 @@
   let view = $state<GraphView>();
   let ownView = $state<GraphView<TermNode, Relation>>();
   const clicked = (node: GraphNode) => node.label;
+
+  // The props of each component by their name, as an application hands them on from a component of its own
+  const words: Partial<GraphViewMessages> = { fit: "All of it" };
+  const viewProps: GraphViewProps<TermNode, Relation> = {
+    nodes,
+    edges,
+    label: "Handed on",
+    layout: byCode,
+    onnodeclick: choose,
+    onnodedblclick: choose,
+    oncurrent: ({ data }) => data.code,
+    ondataissue: hear,
+    showEdge: ({ evidence }) => evidence > 0,
+    messages: words,
+  };
+  const plainProps: GraphViewProps = {
+    nodes: plain,
+    edges: plainEdges,
+    label: "Handed on, of the package's types",
+  };
+  const searchWords: Partial<GraphSearchMessages> = { none: "Nothing" };
+  const searchProps: GraphSearchProps<TermNode> = {
+    nodes,
+    onchoose: ({ data }) => data.code,
+    messages: searchWords,
+  };
+  const hidden: Record<GraphLegendEntry["kind"], string[]> = {
+    node: [],
+    edge: ["is_a"],
+  };
+  const legendWords: Partial<GraphLegendMessages> = { nodes: "Terms" };
+  const legendProps: GraphLegendProps = {
+    labels: { node: { organ: "Organ" }, edge: { is_a: "is a" } },
+    hidden,
+    ontoggle: ({ kind, type }) => hidden[kind].push(type),
+    messages: legendWords,
+  };
+  const chooserWords: Partial<GraphLayoutChooserMessages> = {
+    names: { auto: "By itself" },
+  };
+  const chooserProps: GraphLayoutChooserProps = {
+    layouts: ["auto", "force"],
+    layout: undefined,
+    onchoose: (one) => (layout = one),
+    messages: chooserWords,
+  };
+  // And all of a component's props are in its type: one that the type lacks would be a key too many
+  type Same<One, Other> = [keyof One, keyof Other] extends [
+    keyof Other,
+    keyof One,
+  ]
+    ? true
+    : false;
+  const same: [
+    Same<GraphViewProps, ComponentProps<typeof GraphView>>,
+    Same<GraphSearchProps, ComponentProps<typeof GraphSearch>>,
+    Same<GraphLegendProps, ComponentProps<typeof GraphLegend>>,
+    Same<GraphLayoutChooserProps, ComponentProps<typeof GraphLayoutChooser>>,
+  ] = [true, true, true, true];
 </script>
 
-<p>{chosen?.data.synonyms.join()} {codes.join()}</p>
+<p>{chosen?.data.synonyms.join()} {codes.join()} {changeable} {same}</p>
+<GraphView {...viewProps} />
+<GraphView {...plainProps} />
+<GraphSearch {...searchProps} />
+<GraphLegend {...legendProps} />
+<GraphLayoutChooser {...chooserProps} />
 <GraphSearch {nodes} onchoose={(node) => (chosen = node)} />
 <GraphSearch {nodes} onchoose={(node: TermNode) => (chosen = node)} />
 <GraphLegend nodeTypes={["organ"]} />
@@ -89,7 +166,7 @@
   {edges}
   label="Own types"
   onnodeclick={choose}
-  onnodedblclick={(node) => node.data.code}
+  onnodedblclick={(node, { additive }) => additive && node.data.code}
   ondataissue={hear}
   nodeStyle={({ data }) => (data.code === "H" ? { size: 12 } : undefined)}
   edgeStyle={({ evidence }) => ({ width: evidence })}

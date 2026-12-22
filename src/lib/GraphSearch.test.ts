@@ -1,7 +1,9 @@
 // The search on its own. With a graph, a real pointer and a real form it is site/browser/search.spec.ts.
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { expect, test, vi } from "vitest";
+import { unusable } from "../../test/unusable-words.ts";
 import { GraphSearch, type GraphNode } from "./index.ts";
+import { DEFAULT_SEARCH_MESSAGES } from "./messages.ts";
 
 const node = (label: string, id = label.toLowerCase()): GraphNode => ({
   id,
@@ -240,6 +242,22 @@ test.each<[string, Words]>([
   await type("spleen", input);
   expect(said()).toBe(messages.none ?? "No node found");
 });
+
+test.each(unusable(DEFAULT_SEARCH_MESSAGES))(
+  "%s leave the search its own name and what it announces",
+  async (_, messages) => {
+    render(GraphSearch, { nodes, onchoose: vi.fn(), limit: 2, messages });
+    const input = screen.getByRole<HTMLInputElement>("combobox");
+    expect(input.labels?.[0].textContent).toBe("Find a node");
+    await type("aor", input);
+    expect(screen.getByRole("listbox").getAttribute("aria-label")).toBe(
+      "Find a node",
+    );
+    expect(said()).toBe("2 of 3 nodes shown");
+    await type("spleen", input);
+    expect(said()).toBe("No node found");
+  },
+);
 
 test("two searches on a page each have their own list and options", async () => {
   render(GraphSearch, {

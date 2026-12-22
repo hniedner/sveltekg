@@ -1,12 +1,12 @@
 <script lang="ts">
   import {
     GraphView,
-    type GraphMessages,
+    type GraphViewMessages,
     type GraphNode,
   } from "../src/lib/index.ts";
 
   // An application whose predicate reads its own state
-  const { messages }: { messages?: Partial<GraphMessages> } = $props();
+  const { messages }: { messages?: Partial<GraphViewMessages> } = $props();
   let hidden = $state<string>();
   const showNode = (node: GraphNode) => node.id !== hidden;
 </script>
