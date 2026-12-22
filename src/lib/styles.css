@@ -114,6 +114,85 @@
   border-radius: 0.25rem;
 }
 
+.skg-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+}
+
+.skg-legend-part {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.skg-legend-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.skg-entry {
+  overflow-wrap: anywhere;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+  padding: 0 0.5rem;
+}
+
+.skg-toggle {
+  margin: 0;
+  font: inherit;
+  color: var(--skg-text, CanvasText);
+  background-color: var(--skg-surface, Canvas);
+  border: 1px solid
+    var(
+      --skg-border,
+      color-mix(
+        in srgb,
+        var(--skg-text, CanvasText) 60%,
+        var(--skg-surface, Canvas)
+      )
+    );
+  border-radius: 0.25rem;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.skg-toggle:hover {
+  background-color: var(
+    --skg-hover,
+    color-mix(
+      in srgb,
+      var(--skg-text, CanvasText) 12%,
+      var(--skg-surface, Canvas)
+    )
+  );
+}
+
+.skg-toggle:focus-visible {
+  outline: 2px solid var(--skg-text, CanvasText);
+  outline-offset: -4px;
+}
+
+/* A type that is hidden: told by a line, not by a colour */
+.skg-off {
+  text-decoration-line: line-through;
+  text-decoration-thickness: 2px;
+}
+
+/* On the drawing's surface, since its colours are the drawing's */
+.skg-sample {
+  flex: none;
+  background-color: var(--skg-drawing, #ffffff);
+  forced-color-adjust: none;
+}
+
 .skg-text {
   padding: 0.5rem 1rem;
   border-top: 1px solid

@@ -1,4 +1,4 @@
-import type { GraphMessages, LayoutMessages } from "./types.ts";
+import type { GraphMessages, LayoutMessages, LegendMessages } from "./types.ts";
 
 function counts(nodeCount: number, edgeCount: number): string {
   const nodes = nodeCount === 1 ? "node" : "nodes";
@@ -34,3 +34,9 @@ export const DEFAULT_LAYOUT_MESSAGES = {
   },
   automatic: (name, auto) => `${auto} (${name})`,
 } satisfies LayoutMessages;
+
+export const DEFAULT_LEGEND_MESSAGES: LegendMessages = {
+  label: "Legend",
+  nodes: "Nodes",
+  edges: "Edges",
+};

@@ -24,6 +24,9 @@ layout. Nothing below the heading "Planned" exists yet.
 - A node can be dragged and stays there until the next layout; `draggable={false}` turns that off.
 - `GraphLayoutChooser` is a labelled select of the layouts the application offers, placed anywhere on the page. `GraphView`
   tells by `onlayout` which layout `auto` stands for, and the chooser names it.
+- `GraphLegend` lists the types of nodes and edges with samples from the same `graphStyle`, with the application's labels.
+  With `ontoggle` its entries are buttons; the application holds what is hidden and passes it on by `showNode` and
+  `showEdge`.
 - Buttons over the drawing zoom and show the whole graph; `controls={false}` removes them.
 - "Graph as text" under the drawing lists every node with the edges that leave it. It also serves where the browser has
   no WebGL2 or takes the drawing away.
@@ -63,7 +66,7 @@ stands until the graph is at its end.
 
 ## Planned
 
-- Search, legend with filters, minimap, context menus and export.
+- Search, minimap, context menus and export.
 - Keyboard access to the nodes. Until that is built and tested, the package makes no accessibility claim for the
   drawing.
 

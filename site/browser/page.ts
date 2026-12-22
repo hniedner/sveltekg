@@ -28,7 +28,8 @@ async function pixels(drawing: Locator) {
 // Without its outermost pixels: at a fractional position the screenshot takes in the page beside the drawing
 const EDGE = 3;
 
-export async function picture(drawing: Locator) {
+// `edge`: how many of the outermost pixels are left out of a search
+export async function picture(drawing: Locator, edge = EDGE) {
   const { width, height, data } = await pixels(drawing);
   const at = (x: number, y: number): Rgb => {
     const i = (Math.round(y) * width + Math.round(x)) * 4;
@@ -41,8 +42,8 @@ export async function picture(drawing: Locator) {
     let top = height;
     let right = -1;
     let bottom = -1;
-    for (let y = EDGE; y < height - EDGE; y += 1)
-      for (let x = EDGE; x < width - EDGE; x += 1) {
+    for (let y = edge; y < height - edge; y += 1)
+      for (let x = edge; x < width - edge; x += 1) {
         if (!passes(at(x, y))) continue;
         count += 1;
         left = Math.min(left, x);
@@ -171,4 +172,35 @@ export async function panAway(
   await drag(page, drawing, { x: width - 40, y: 0 });
   await drag(page, drawing, { x: width - 40, y: 0 });
   await expect.poll(inView).toEqual({});
+}
+
+// Of an element's picture: whether most of it is light or dark, and how many pixels stand out against that with the
+// contrast WCAG asks of what is not text (3:1)
+export async function inked(element: Locator) {
+  const shown = await picture(element);
+  const seen = new Map<string, number>();
+  const all: Rgb[] = [];
+  for (let y = 3; y < shown.height - 3; y += 1)
+    for (let x = 3; x < shown.width - 3; x += 1) {
+      const colour = shown.at(x, y);
+      all.push(colour);
+      seen.set(String(colour), (seen.get(String(colour)) ?? 0) + 1);
+    }
+  const [ground] = [...seen].sort((a, b) => b[1] - a[1])[0];
+  const light = (colour: Rgb) => {
+    const [r, g, b] = colour.map((value) =>
+      value / 255 <= 0.04045
+        ? value / 255 / 12.92
+        : ((value / 255 + 0.055) / 1.055) ** 2.4,
+    );
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+  };
+  const under = light(ground.split(",").map(Number) as unknown as Rgb);
+  return {
+    ground: under > 0.4 ? "light" : "dark",
+    standingOut: all.filter(
+      (colour) =>
+        Math.max(light(colour), under) / Math.min(light(colour), under) >= 3,
+    ).length,
+  };
 }

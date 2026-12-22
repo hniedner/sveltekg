@@ -155,3 +155,16 @@ export interface LayoutMessages {
   /** The option for `auto` once it is known which layout that is, of that one's name and its own */
   readonly automatic: (name: string, auto: string) => string;
 }
+
+/** A type in the legend */
+export interface LegendEntry {
+  readonly kind: "node" | "edge";
+  readonly type: string;
+}
+
+/** The words of the legend: its name, and that of each list */
+export interface LegendMessages {
+  readonly label: string;
+  readonly nodes: string;
+  readonly edges: string;
+}

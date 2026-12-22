@@ -39,3 +39,22 @@ test("a server render of the chooser has its label, its names and the current la
   expect(body).toContain("Automatic");
   expect(body).toMatch(/<option[^>]* selected[^>]*>[^a-zA-Z]*Grid/);
 });
+
+test("a server render of the legend has its names, entries and samples, and no style attribute", async () => {
+  const { GraphLegend } = await import("./index.ts");
+  const { body } = render(GraphLegend, {
+    props: {
+      graphStyle: {
+        nodeTypes: { organ: { shape: "square", color: "#d00000" } },
+        edgeTypes: { is_a: { width: 4 } },
+      },
+      labels: { nodes: { organ: "Organ" }, edges: { is_a: "is a" } },
+      hidden: { edges: ["is_a"] },
+      ontoggle: () => {},
+    },
+  });
+  for (const text of ["Legend", "Nodes", "Edges", "Organ", "is a"])
+    expect(body).toContain(text);
+  expect(body.match(/<svg/g)).toHaveLength(2);
+  expect(body).not.toMatch(/\sstyle=/);
+});
