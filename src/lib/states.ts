@@ -16,17 +16,24 @@ function lit(data: GraphData, spotlight: string | undefined) {
   return near && new Set([spotlight, ...near]);
 }
 
-/** By id, whether each node is selected and whether a spotlight on another mutes it */
+/** By id, whether each node is selected, is the one in the spotlight, or is muted by it */
 export function nodeStates(
   data: GraphData,
   { selected = [], spotlight }: Marks,
-): ReadonlyMap<string, { selected: boolean; muted: boolean }> {
+): ReadonlyMap<
+  string,
+  { selected: boolean; spotlit: boolean; muted: boolean }
+> {
   const chosen = new Set(selected);
   const kept = lit(data, spotlight);
   return new Map(
     data.nodes.map(({ id }) => [
       id,
-      { selected: chosen.has(id), muted: kept !== undefined && !kept.has(id) },
+      {
+        selected: chosen.has(id),
+        spotlit: id === spotlight,
+        muted: kept !== undefined && !kept.has(id),
+      },
     ]),
   );
 }
@@ -38,3 +45,9 @@ export function edgeMuted(data: GraphData, spotlight?: string): boolean[] {
     kept !== undefined && !(kept.has(source) && kept.has(target));
   return data.edges.map(isMuted);
 }
+
+/** The ids of the nodes that are to be told from a crowd */
+export const singlesOf = (states: ReturnType<typeof nodeStates>): string[] =>
+  [...states]
+    .filter(([, { selected, spotlit }]) => selected || spotlit)
+    .map(([id]) => id);

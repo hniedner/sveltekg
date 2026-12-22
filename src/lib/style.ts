@@ -205,6 +205,8 @@ export interface Styles {
   readonly nodes: readonly NodeStyle[];
   readonly edges: readonly EdgeStyle[];
   readonly labelColor: string;
+  /** The radius of a node without a style by its type or of its own */
+  readonly size: number;
   readonly states: StateStyles;
   readonly issues: readonly DataIssue[];
 }
@@ -220,6 +222,8 @@ export function resolveStyles(
     nodes: nodes.map((node) => resolveNodeStyle(node, rules, report)),
     edges: edges.map((edge) => resolveEdgeStyle(edge, rules, report)),
     ...merge(LABEL, [[rules.graphStyle]], report),
+    // What cannot be used in it is told for each node already
+    size: merge(NODE, [[rules.graphStyle?.node]], () => undefined).size,
     states: resolveStates(rules.graphStyle?.states ?? {}, report),
     issues,
   };

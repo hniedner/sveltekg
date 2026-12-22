@@ -208,12 +208,23 @@ function grandchild(name: LayoutName) {
   return { at, byNearness };
 }
 
-test.each(["hierarchy", "concentric", "grid"] as const)(
+test.each(["concentric", "grid"] as const)(
   "%s: a child added below one of a hundred siblings stands nearest to its parent",
   (name) => {
     expect(grandchild(name).byNearness[0]).toBe("n50");
   },
 );
+
+// The other siblings stand in a block, and the child's rank lies beyond the whole of it
+test("hierarchy: a child added below one of a hundred siblings stands straight beyond its parent and beyond them all", () => {
+  const { at } = grandchild("hierarchy");
+  expect(at("new").x).toBeCloseTo(at("n50").x);
+  for (const id of siblings) {
+    expect(at("new").y).toBeLessThan(at(id).y);
+    if (id !== "n50")
+      expect(Math.abs(at(id).x - at("n50").x)).toBeGreaterThan(60);
+  }
+});
 
 // The siblings crowd around the hub, and the run that settles the new child moves them all a little
 test("force: a child added below one of a hundred siblings stands by its parent", () => {

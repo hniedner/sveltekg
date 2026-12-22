@@ -69,7 +69,11 @@ export type NodeShape =
 export interface NodeStyle {
   readonly shape: NodeShape;
   readonly color: string;
-  /** The radius in pixels, more than 0 */
+  /**
+   * The radius in pixels, more than 0. Where neighbours usually stand closer than 2.5 times the graph's own node style is
+   * wide, all nodes, borders and edges are drawn smaller by one factor, down to dots of 2.5 pixels; nodes that are selected,
+   * hovered or in the spotlight stay near their size
+   */
   readonly size: number;
   readonly borderColor: string;
   /** In pixels, inside the shape; 0 is no border */
@@ -79,7 +83,7 @@ export interface NodeStyle {
 /** How an edge is drawn. Its colour is written as a node's. */
 export interface EdgeStyle {
   readonly color: string;
-  /** In pixels */
+  /** In pixels, where there is room, as the `size` of a node */
   readonly width: number;
   /** Parallel edges are always curved apart */
   readonly curved: boolean;

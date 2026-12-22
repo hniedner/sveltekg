@@ -35,6 +35,10 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
   - graphology and sigma look keys up in plain objects, so the graph's keys are numbers of ours, never ids from data.
   - Colours are parsed by sigma, not by the browser's CSS, and what it cannot read becomes black without a word. The
     package therefore reads hex and comma-separated `rgb()` only, checks every style value itself, and reports the rest.
+  - Sigma grows sizes with the square root of the zoom. The package sets its own rule (`src/lib/legible.ts`): full size
+    where neighbours have 2.5 diameters of room, else in step with their distance. Sigma asks for no size again when the
+    view moves, so the package has the few nodes that are singled out drawn anew. The closest view is where neighbours
+    are 160 pixels apart, at least a twentieth of the graph.
   - Sigma draws edges and borders at half the width it is given (measured at pixel ratios 1, 2 and 3, 4.1.2). The
     package doubles both; the browser specs read the widths from the drawing.
   - Sigma moves a dragged node in the graph it was made with, not in one given to it later (read in 4.1.2), so the
@@ -60,7 +64,10 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
     edge passes, so it stops the page at the design size, and it overflows the stack on a long chain.
   - `d3-dag` 2.0.0 (MIT, 40 KB gzip with its fast operators, one maintainer) is the library to take if one is: narrower
     and with fewer crossings. It too needs a limit and a second layout beyond it, which would be the one we have.
-  - **Known weakness:** every leaf has a column of its own, so a wide hierarchy is wide.
+  - **Leaf blocks** (2026-12-22): more than six leaves of one parent stand in rows, every other one shifted by half a
+    column. Measured on made-up terminologies with 10 % second parents and straight edges, see the table below.
+  - **Known weakness:** a wide hierarchy is still a strip when it is whole. Packing whole subtrees into shelves would
+    give up aligned ranks. That reopens when an adopter has to print or show one whole.
   - **Reopens when** an adopter needs fewer crossings or a narrower picture at a few hundred nodes, or edges routed
     around nodes.
 
@@ -74,6 +81,13 @@ second parent.
 | 5,000 nodes, 30 % extra | 25 ms                   | not done in 60 s         | 1,198 ms                 |
 | 300 nodes, 3,000 edges  | 6 ms                    | 4,456 ms                 | 5,295 ms                 |
 | chain of 5,000          | 19 ms                   | stack overflow           | 87 ms                    |
+
+| 2,000 nodes                   | Width to height | Edges beside a foreign node | Labels crossed by an edge |
+| ----------------------------- | --------------- | --------------------------- | ------------------------- |
+| one row to a rank             | 248             | 31 %                        | 83 %                      |
+| square block                  | 51              | 28 %                        | 57 %                      |
+| rows shifted by half a column | 52              | 27 %                        | 57 %                      |
+| few columns, low rows         | 34              | 32 %                        | 56 %                      |
 
 - **Force:** `graphology-layout-forceatlas2` 0.10.1 (3.3 KB) and `graphology-layout-noverlap` 0.4.2 (1.9 KB) against
   overlap. Same maintainer and risk as graphology.

@@ -14,23 +14,34 @@ const lowest = (values: number[]) =>
 // Enough nodes to tell a graph's spacing by
 const SAMPLE = 200;
 
-/**
- * The distance for new nodes around one that is there: somewhat less than half of what usually lies between a node and
- * the one nearest to it. The length of an edge would not do: the edges of a node with many children are long.
- */
-export function usualGap(places: Places): number {
+// Squared, and by a plain loop: it is measured in each frame while a graph settles
+function toNearest(place: Place, all: readonly Place[]): number {
+  let least = Infinity;
+  for (const other of all) {
+    const away = (other.x - place.x) ** 2 + (other.y - place.y) ** 2;
+    if (away < least && other !== place) least = away;
+  }
+  return least;
+}
+
+/** What usually lies between a node and the one nearest to it; 0 where no two nodes stand apart */
+export function usualDistance(places: Places): number {
   const all = [...places.values()];
+  if (all.length < 2) return 0;
   const step = Math.ceil(all.length / SAMPLE);
   const nearest = all
     .filter((_, index) => index % step === 0)
-    .map((place) =>
-      lowest(
-        all.filter((other) => other !== place).map((o) => distance(place, o)),
-      ),
-    )
+    .map((place) => toNearest(place, all))
     .sort((a, b) => a - b);
-  return 0.45 * (nearest[Math.floor(nearest.length / 2)] || 1);
+  return Math.sqrt(nearest[Math.floor(nearest.length / 2)]);
 }
+
+/**
+ * The distance for new nodes around one that is there: somewhat less than half of the usual one. The length of an edge
+ * would not do: the edges of a node with many children are long.
+ */
+export const usualGap = (places: Places): number =>
+  0.45 * (usualDistance(places) || 1);
 
 // Places around `anchor`, on circles of 6, 12, 18… places, looking first away from the middle
 function* around(

@@ -506,22 +506,27 @@ test("an arrow to a node out of view brings it into view without a change of the
   browserName,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const { drawing } = await open(page);
+  const { drawing, home } = await open(page);
   await enter(page, browserName);
   await press(page, "+", "+", "+");
   await expect.poll(() => inside(drawing, "f")).toBeUndefined();
-  // How large a node is drawn goes with the zoom
-  const size = (await atRest(page, () => inside(drawing, "e")))!;
   for (const [key, id] of [
     ["ArrowRight", "f"],
     ["ArrowDown", "i"],
   ] as const) {
     await press(page, key);
-    await expect
-      .poll(async () => Math.abs(((await inside(drawing, id)) ?? 0) - size))
-      .toBeLessThanOrEqual(2);
+    await expect.poll(() => inside(drawing, id)).toBeDefined();
     await current(page, id);
   }
+  // A node is as large at every zoom. As many steps back, two of them are as far apart as at first
+  await press(page, "-", "-", "-");
+  await expect
+    .poll(async () => {
+      const { f, i } = await spots(drawing, ["f", "i"]);
+      const change = f && i && i.y - f.y - (home.i!.y - home.f!.y);
+      return change !== undefined && Math.abs(change) <= 3;
+    })
+    .toBe(true);
 });
 
 for (const [motion, onTheNextFrames] of [
