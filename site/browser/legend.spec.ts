@@ -377,3 +377,70 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect.poll(() => ground(sample("Region"))).toBe("255,255,255");
   });
 }
+
+test("a long type name breaks and does not widen a narrow page", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/?case=legend-pale");
+  await expect(page.getByText(/^https:/)).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(320);
+});
+
+test("with colours that let the ground through, a sample is mixed as its node is drawn", async ({
+  page,
+}) => {
+  await page.goto("/?case=legend-pale");
+  const legend = page.getByRole("group", { name: "Legend", exact: true });
+  const drawing = page.getByRole("img", { name: /^Types: / });
+  await expect(drawing).toHaveAttribute("aria-busy", "false");
+  // The middle of the one shape in a picture, and its rim on the left
+  const mix = async (element: Locator, edge?: number) => {
+    const shown = await picture(element, edge);
+    const { left, top, width, height, count } = shown.find(
+      (colour) => Math.min(...colour) < 235,
+    );
+    if (count < 20) return undefined;
+    const middle = top + height / 2;
+    return {
+      fill: shown.at(left + width / 2, middle),
+      rim: shown.at(left + width * 0.08, middle),
+    };
+  };
+  for (const [index, name] of ["Pale fill", "Pale rim"].entries()) {
+    await page
+      .getByRole("button", { name: "Show", exact: true })
+      .nth(index)
+      .click();
+    const sample = legend.getByRole("listitem").nth(index).locator("svg");
+    await expect(legend.getByText(name)).toBeVisible();
+    await expect
+      .poll(async () => {
+        const [node, shown] = [await mix(drawing), await mix(sample, 0)];
+        if (!node || !shown) return "not drawn";
+        return {
+          fill: like(node.fill)(shown.fill),
+          rim: like(node.rim)(shown.rim),
+        };
+      })
+      .toEqual({ fill: true, rim: true });
+  }
+});
+
+test("the sample of an edge without a width has a line, as in the drawing", async ({
+  page,
+}) => {
+  await page.goto("/?case=legend-pale");
+  const sample = page
+    .getByRole("list", { name: "Edges" })
+    .getByRole("listitem")
+    .locator("svg");
+  await expect
+    .poll(async () => {
+      const shown = await picture(sample, 0);
+      return shown.find((colour) => Math.min(...colour) < 200).width;
+    })
+    .toBeGreaterThan(30);
+});

@@ -8,12 +8,12 @@
   }
   const { node, edge }: Props = $props();
 
-  // A wider line would hide its own arrow head
-  const LINE = 12;
+  // A wider line would hide its own arrow head, and the drawing has none thinner
+  const lineOf = ({ width }: EdgeStyle) => Math.min(12, Math.max(1, width));
 </script>
 
 {#if node}
-  {@const { path, within } = outlineOf(node)}
+  {@const { whole, border } = outlineOf(node)}
   <svg
     class="skg-sample"
     width="24"
@@ -21,13 +21,14 @@
     viewBox="-12 -12 24 24"
     aria-hidden="true"
   >
+    <!-- The border over the fill, as in the drawing: either may let through what is under it -->
+    <path d={whole} fill={node.color} />
     {#if node.borderWidth > 0}
-      <path d={path} fill={node.borderColor} />
+      <path d={border} fill={node.borderColor} fill-rule="evenodd" />
     {/if}
-    <path d={path} transform={within} fill={node.color} />
   </svg>
 {:else if edge}
-  {@const width = Math.min(edge.width, LINE)}
+  {@const width = lineOf(edge)}
   {@const half = width / 2 + 3}
   <svg
     class="skg-sample"
@@ -36,7 +37,7 @@
     viewBox="0 -12 40 24"
     aria-hidden="true"
   >
-    <path d="M2 0H28" stroke={edge.color} stroke-width={width} />
+    <path d="M2 0H27" stroke={edge.color} stroke-width={width} />
     <path d="M27 {-half}L38 0L27 {half}Z" fill={edge.color} />
   </svg>
 {/if}

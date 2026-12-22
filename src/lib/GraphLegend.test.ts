@@ -206,3 +206,29 @@ test("every class of the legend is the package's, and no element has a style att
   expect(classes.filter((name) => !/^skg(-|$)/.test(name))).toEqual([]);
   expect(container.querySelectorAll("[style]")).toHaveLength(0);
 });
+
+test.each([
+  ["empty", ""],
+  ["missing", undefined as unknown as string],
+])("a type whose label is %s goes by its name", (_, organ) => {
+  render(GraphLegend, { graphStyle, labels: { nodes: { organ } } });
+  expect(entries("Nodes")).toEqual(["organ", "region"]);
+});
+
+test("an entry that has the focus keeps it when the application puts it elsewhere in the list", async () => {
+  const props = { nodeTypes: ["a", "b", "c"], ontoggle: vi.fn() };
+  const { rerender } = render(GraphLegend, props);
+  button("Nodes", "a").focus();
+  await rerender({
+    ...props,
+    nodeTypes: ["b", "c", "a"],
+    hidden: { nodes: ["a"] },
+  });
+  expect(entries("Nodes")).toEqual(["b", "c", "a"]);
+  expect(document.activeElement).toBe(button("Nodes", "a"));
+});
+
+test("a type that is listed twice is there twice", () => {
+  render(GraphLegend, { nodeTypes: ["a", "b", "a"] });
+  expect(entries("Nodes")).toEqual(["a", "b", "a"]);
+});
