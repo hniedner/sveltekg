@@ -81,6 +81,13 @@ MIT, have no install script (`npm view`), and are the versions already in use in
 - **Colours:** the defaults are the system's (`Canvas`, `CanvasText`), so the parts follow the page's `color-scheme`. The
   drawing keeps a light surface, since the colours in it are the application's.
 
+## Licences
+
+- **Rule:** a dependency's licence is on the list in `.github/workflows/dependency-review.yml`, for development
+  dependencies too. A new licence is the owner's decision.
+- **PSF-2.0** joined by the owner's decision, 2026-12-22, for argparse 3.0.5 (through js-yaml under stylelint;
+  development only). It is the licence the list already had as Python-2.0, under the SPDX id that argparse declares.
+
 ## Mutation testing
 
 - **Need:** a release does not rest on tests that let a fault through.
