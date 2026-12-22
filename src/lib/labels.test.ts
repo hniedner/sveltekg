@@ -212,12 +212,16 @@ function stage(data = COLUMN, places: Places = PLACES) {
   let graph = toGraph(data, styled(data), places, keys);
   let screen = { width: 800, height: 1600 };
   let zoom = FAR;
+  // Without room all nodes are drawn at one spot
+  let room = 1;
   // Pixels to a unit where the whole graph is seen
   let whole = 1;
   let from: Place = { x: 100, y: 600 };
   const marks = new Map<string, Partial<Record<Mark, boolean>>>();
   let hoveredEdge: string | undefined;
   const redraw = vi.fn();
+  // Asked for with each choice
+  const closest = vi.fn(() => 1 / 20);
   const it = labels(canvas, {
     element,
     sigma: {
@@ -225,8 +229,8 @@ function stage(data = COLUMN, places: Places = PLACES) {
       getDimensions: () => screen,
       getCamera: () => ({ ratio: whole / zoom }),
       graphToViewport: ({ x, y }: Place) => ({
-        x: from.x + x * zoom,
-        y: from.y - y * zoom,
+        x: from.x + x * zoom * room,
+        y: from.y - y * zoom * room,
       }),
       getNodeState: (key: string) => ({ ...REST, ...marks.get(key) }),
       getEdgeState: (key: string) => ({
@@ -235,7 +239,7 @@ function stage(data = COLUMN, places: Places = PLACES) {
       }),
       getEdgeDisplayData: () => ({ path: "line", curvature: 0 }),
     },
-    closest: () => 1 / 20,
+    closest,
     share: () => 1,
     redraw,
   });
@@ -257,6 +261,10 @@ function stage(data = COLUMN, places: Places = PLACES) {
     element,
     canvas,
     redraw,
+    closest,
+    setRoom: (now: number) => {
+      room = now;
+    },
     measured,
     look,
     /** The texts, in the order they are drawn */
@@ -662,4 +670,25 @@ test("the end takes away what tells of another font", () => {
   expect(element.contains(it.sample)).toBe(true);
   it.destroy();
   expect(it.sample.isConnected).toBe(false);
+});
+
+test("a drawing without any room chooses nothing, and has its labels when there is room again", () => {
+  const { texts, closest, setRoom } = stage();
+  texts();
+  closest.mockClear();
+  // As the drawing library has it where a side is as long as the margins around the graph
+  setRoom(0);
+  texts();
+  expect(closest).not.toHaveBeenCalled();
+  setRoom(1);
+  expect(texts().sort()).toEqual(["Label b", "Label far"]);
+});
+
+test("the widths of an earlier graph's labels are not kept", () => {
+  const { it, look, measured } = stage();
+  look();
+  measured();
+  it.moved({ arrived: true });
+  look();
+  expect(measured()).toBeGreaterThan(0);
 });

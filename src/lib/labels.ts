@@ -73,7 +73,8 @@ function chooser(sigma: Seen, pen: Pen, closest: () => number) {
   let whole = 0;
   let isStale = true;
   let movement: Movement = { arrived: true };
-  const choose = () => {
+  const choose = (now: number) => {
+    whole = now;
     const graph = sigma.getGraph();
     const nodes = graph.mapNodes((key, { x, y, label, size }) => ({
       x,
@@ -105,9 +106,8 @@ function chooser(sigma: Seen, pen: Pen, closest: () => number) {
     /** Those chosen before go along while the nodes move */
     refresh(zoom: number): void {
       const now = zoom * sigma.getCamera().ratio;
-      if (!movement.arrived || !(isStale || isOther(now))) return;
-      whole = now;
-      choose();
+      // It is 0 where a side is as long as the margins around the graph: no label has room, and to find that out takes long
+      if (now > 0 && movement.arrived && (isStale || isOther(now))) choose(now);
     },
     shows: (key: string, zoom: number) =>
       (from.get(key) ?? Infinity) <= zoom * NEARLY,
@@ -224,8 +224,12 @@ export function labels(
     clear: () => pen.clear(),
     /** The graph, its labels or where a node stands are others */
     changed: () => choice.stale(),
-    /** The nodes begin to move, or have arrived */
-    moved: (movement: Movement) => choice.moved(movement),
+    /** Another graph, whose nodes begin to move or are where they belong */
+    moved(movement: Movement): void {
+      // Those of the graph before
+      pen.forget();
+      choice.moved(movement);
+    },
     /** They have moved; at the end the labels are chosen anew */
     arrive(arrived: boolean): void {
       if (arrived) choice.moved({ arrived });

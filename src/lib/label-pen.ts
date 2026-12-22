@@ -44,10 +44,10 @@ export class Pen {
   readonly #context: CanvasRenderingContext2D;
   /** It follows the element */
   readonly #style: CSSStyleDeclaration;
-  readonly #widths = remembered(
-    (text) => this.#context.measureText(text).width,
-  );
-  readonly #shorts = remembered((text) => shorten(text, this.width));
+  readonly #measure = (text: string) => this.#context.measureText(text).width;
+  readonly #widths = remembered(this.#measure);
+  // What is tried on the way to them is not remembered
+  readonly #shorts = remembered((text) => shorten(text, this.#measure));
   #font = "";
   #height = 0;
 
