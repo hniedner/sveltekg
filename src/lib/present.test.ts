@@ -2,34 +2,37 @@ import { expect, test } from "vitest";
 import { present } from "./present.ts";
 import { resolveStyles } from "./style.ts";
 
-const of = (...names: string[]) => ({
-  nodes: names.map((id) => ({ id, label: id })),
-  edges: [],
-});
-const same = of("a");
+const data = { nodes: [{ id: "a", label: "a" }], edges: [] };
+const more = { nodes: [...data.nodes, { id: "b", label: "b" }], edges: [] };
+const positions = new Map([["a", { x: 0, y: 0 }]]);
+const moved = new Map([["a", { x: 1, y: 0 }]]);
+const shown = { data, positions };
 
 test.each([
-  ["the first data is shown whole", undefined, of("a"), ["show", "fit"]],
+  ["the first data is shown", undefined, data, positions, false, ["show"]],
+  ["other data are shown", shown, more, positions, false, ["show"]],
+  ["other places are shown", shown, data, moved, false, ["show"]],
+  ["else only the styles change", shown, data, positions, false, ["restyle"]],
   [
-    "data with a node of the earlier data leaves the view",
-    of("a", "b"),
-    of("b", "c"),
-    ["show"],
-  ],
-  [
-    "data without one is another graph, shown whole",
-    of("a", "b"),
-    of("c"),
+    "a graph laid out anew is shown whole",
+    shown,
+    data,
+    moved,
+    true,
     ["show", "fit"],
   ],
-  ["the same data only takes the styles", same, same, ["restyle"]],
-])("%s", (_, shown, data, expected) => {
+])("%s", (_, before, now, places, fit, expected) => {
   const calls: string[] = [];
   const drawing = {
     show: () => void calls.push("show"),
     restyle: () => void calls.push("restyle"),
     fit: () => void calls.push("fit"),
   };
-  present(drawing, shown, data, resolveStyles(data, {}));
+  const arrangement = { positions: places, fit };
+  const styles = resolveStyles(now, {});
+  expect(present(drawing, before, now, arrangement, styles)).toEqual({
+    data: now,
+    positions: places,
+  });
   expect(calls).toEqual(expected);
 });

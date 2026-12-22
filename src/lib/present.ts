@@ -1,20 +1,28 @@
 import type { GraphData } from "./data.ts";
 import type { Drawing } from "./drawing.ts";
+import type { Arrangement } from "./layout/positions.ts";
 import type { Styles } from "./style.ts";
 
+/** What a drawing shows */
+export interface Shown {
+  readonly data: GraphData;
+  readonly positions: Arrangement["positions"];
+}
+
 /**
- * Brings the drawing from the data it shows, if any, to `data` with `styles`. For the same data only the styles change.
- * The view stays where the user moved it while a node of the earlier data is left; otherwise this is another graph,
- * and it is shown whole.
+ * Brings the drawing from what it shows, if anything, to `data` as it is arranged and styled. Where neither the data
+ * nor a place has changed, only the styles do.
  */
 export function present(
   drawing: Pick<Drawing, "show" | "restyle" | "fit">,
-  shown: GraphData | undefined,
+  shown: Shown | undefined,
   data: GraphData,
+  { positions, fit }: Arrangement,
   styles: Styles,
-): void {
-  if (shown === data) return drawing.restyle(styles);
-  const ids = new Set(shown?.nodes.map((node) => node.id));
-  drawing.show(data, styles);
-  if (!data.nodes.some((node) => ids.has(node.id))) drawing.fit();
+): Shown {
+  if (shown?.data === data && shown.positions === positions)
+    drawing.restyle(styles);
+  else drawing.show(data, styles, positions);
+  if (fit) drawing.fit();
+  return { data, positions };
 }

@@ -2,6 +2,7 @@
 // node in the middle, two nodes left and right of it with their edge through it.
 import { expect, test, type Page } from "@playwright/test";
 import {
+  atRest,
   like,
   picture,
   settle,
@@ -214,16 +215,7 @@ for (const [button, colour] of [
     await page.mouse.move(box.x + 170, box.y + 80, { steps: 10 });
     await page.mouse.up();
     // The view glides on after a drag: wait until it rests
-    let before = home;
-    await expect
-      .poll(async () => {
-        await settle(page);
-        const now = await boxOf(page, RED);
-        const rests = JSON.stringify(now) === JSON.stringify(before);
-        before = now;
-        return rests;
-      })
-      .toBe(true);
+    const before = await atRest(page, () => boxOf(page, RED));
     expect(before).not.toEqual(home);
     await page.getByRole("button", { name: button }).click();
     await expect.poll(() => boxOf(page, colour)).toEqual(before);

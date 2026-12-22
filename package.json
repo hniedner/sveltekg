@@ -61,9 +61,12 @@
     ]
   },
   "dependencies": {
+    "@dagrejs/dagre": "^3.1.5",
     "@sigma/node-border": "~4.0.1",
     "esm-env": "^1.2.2",
     "graphology": "^0.26.0",
+    "graphology-layout-forceatlas2": "^0.10.1",
+    "graphology-layout-noverlap": "^0.4.2",
     "graphology-types": "^0.24.8",
     "sigma": "~4.1.2"
   },

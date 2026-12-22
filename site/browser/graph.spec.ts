@@ -1,7 +1,7 @@
 // The drawing in a real browser, against the site's build under its strict policy. No reference images: the
 // drawing's own screenshot is compared with its corner, where nothing is drawn.
 import { expect, test } from "@playwright/test";
-import { clicks, look, settle, watch } from "./page.ts";
+import { clicks, look, picture, settle, watch } from "./page.ts";
 
 for (const [query, name, expected] of [
   ["", "Anatomy sample: 3 nodes, 2 edges", { anywhere: true }],
@@ -51,12 +51,15 @@ test("new data replaces the drawing and the text, and no data removes both", asy
   await expect(drawing).toBeVisible();
   await expect.poll(() => look(drawing)).toMatchObject({ middle: true });
 
-  // Three nodes on a circle leave the middle empty
+  // Three nodes take up more of the height than one
   await replace.click();
   await expect(drawing).toHaveAccessibleName("Changing data: 3 nodes, 0 edges");
   await expect
-    .poll(() => look(drawing))
-    .toEqual({ middle: false, anywhere: true });
+    .poll(async () => {
+      const shown = await picture(drawing);
+      return shown.find(([r, g, b]) => r + g + b < 700).height;
+    })
+    .toBeGreaterThan(100);
   await expect(page.getByText("Graph as text: 3 nodes, 0 edges")).toBeVisible();
 
   await replace.click();
@@ -130,33 +133,6 @@ test("ids named like an object's own properties are drawn, and so is the data af
   await drawing.click();
   await expect(clicks(page)).toHaveText(["Heart: the application's object"]);
   expect(errors).toEqual([]);
-});
-
-test("the view stays where the user moved it while a node remains, and shows a new graph whole", async ({
-  page,
-}) => {
-  await page.goto("/?case=change");
-  const replace = page.getByRole("button", { name: "Replace the data" });
-  const drawing = page.getByRole("img", { name: /^Changing data: / });
-  await expect.poll(() => look(drawing)).toMatchObject({ middle: true });
-
-  // Twice across most of the width: every node leaves the view
-  const box = (await drawing.boundingBox())!;
-  for (let time = 0; time < 2; time += 1) {
-    await page.mouse.move(box.x + 20, box.y + 20);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width - 20, box.y + 20, { steps: 10 });
-    await page.mouse.up();
-  }
-  await expect.poll(() => look(drawing)).toMatchObject({ anywhere: false });
-
-  await replace.click();
-  await expect(drawing).toHaveAccessibleName("Changing data: 3 nodes, 0 edges");
-  await expect.poll(() => look(drawing)).toMatchObject({ anywhere: false });
-
-  await replace.click();
-  await expect(drawing).toHaveAccessibleName("Changing data: 1 node, 0 edges");
-  await expect.poll(() => look(drawing)).toMatchObject({ middle: true });
 });
 
 test("a drawing the browser takes away says so, and comes back when the browser returns it", async ({

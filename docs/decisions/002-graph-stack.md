@@ -54,7 +54,7 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
 - **No worker:** the force layout's own worker is built from a blob URL, which the policy refuses, and a worker file
   of ours would depend on each application's bundler. The iterations run on the main thread in time slices instead.
   Radial, concentric and grid placement are a few lines each and need no library.
-- The layout libraries are added with the layouts; until then nodes stand on a circle.
+- They are loaded with the drawing: together they add 21 KB gzip to it. The whole is 136 KB (measured, 2026-12-21).
 
 Measured in Node on synthetic graphs with 1.5 edges per node:
 
@@ -65,8 +65,10 @@ Measured in Node on synthetic graphs with 1.5 edges per node:
 | 2,000 | 3.8 ms              | 472 ms                      |
 | 5,000 | 12.3 ms             | 3,778 ms                    |
 
-- **Design size:** 2,000 nodes. Up to it a force layout may settle visibly; above it the layout is computed without
-  animation and the overlap pass is capped.
+- **Settings:** ForceAtlas2 with its inferred settings, `adjustSizes` off and Barnes-Hut on above 500 nodes. With
+  `adjustSizes` on, a tree of 200 nodes kept 8,744 edge crossings instead of 2.
+- **Design size:** 2,000 nodes. Up to it a force layout runs 250 iterations and the full overlap pass, above it 120
+  and a shorter one. It runs at once for now, about one to two seconds at the design size.
 
 ## Left out
 

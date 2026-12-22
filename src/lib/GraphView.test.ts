@@ -340,3 +340,13 @@ test.each([
     if (onDataIssue) expect(onDataIssue).not.toHaveBeenCalled();
   },
 );
+
+test("relayout() and fit() do nothing while there is no drawing", () => {
+  const { component } = render(GraphView, { nodes, edges, label: "Anatomy" });
+  expect(screen.getByText(UNSUPPORTED)).toBeTruthy();
+  const graph = component as { relayout(): void; fit(): void };
+  expect(() => {
+    graph.relayout();
+    graph.fit();
+  }).not.toThrow();
+});

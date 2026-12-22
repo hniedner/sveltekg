@@ -1,0 +1,158 @@
+// What happens to the nodes' places when the data, the layout or its options change.
+import { expect, test } from "vitest";
+import type { GraphData } from "../data.ts";
+import type { LayoutOptions } from "../types.ts";
+import { layOut, type LayoutName } from "./layout.ts";
+import { Positions } from "./positions.ts";
+import { graph } from "../../../test/graphs.ts";
+
+const ids = "a b c d";
+const edges = "b>a:is_a c>a:is_a d>c:part_of";
+const data = graph(ids, edges);
+const more = graph(`${ids} e f`, `${edges} e>a:is_a f>e:part_of`);
+
+function shown(
+  first: GraphData,
+  name: LayoutName | "auto",
+  options: LayoutOptions = {},
+) {
+  const positions = new Positions();
+  const start = positions.update(first, name, options);
+  return { positions, start };
+}
+
+const full = (
+  of: GraphData,
+  name: LayoutName | "auto",
+  options: LayoutOptions = {},
+) => ({ positions: layOut(of, name, options), fit: true });
+
+test.each([
+  "force",
+  "hierarchy",
+  "radial",
+  "concentric",
+  "grid",
+  "auto",
+] as const)("%s: the first data is laid out and shown whole", (name) => {
+  expect(shown(data, name).start).toEqual(full(data, name));
+});
+
+test("new data with nodes in common keeps the earlier places and the view", () => {
+  const { positions, start } = shown(data, "grid");
+  const next = positions.update(more, "grid", {});
+  expect(next.fit).toBe(false);
+  expect(next.positions.size).toBe(6);
+  for (const [id, place] of start.positions)
+    expect(next.positions.get(id)).toEqual(place);
+});
+
+test("another graph is laid out and shown whole", () => {
+  const { positions } = shown(data, "grid");
+  const other = graph("x y z", "x>y");
+  expect(positions.update(other, "grid", {})).toEqual(full(other, "grid"));
+});
+
+test.each([
+  ["a single node that grows", graph("a"), graph("a b c", "b>a c>a")],
+  ["a step to a graph that shares one node", data, graph("a x y", "x>a y>a")],
+])("%s is another graph: one node is no arrangement to keep", (_, was, is) => {
+  const { positions } = shown(was, "force");
+  expect(positions.update(is, "force", {})).toEqual(full(is, "force"));
+});
+
+test("the same single node in another array stays, and so does the view", () => {
+  const { positions, start } = shown(graph("a"), "grid");
+  expect(positions.update(graph("a"), "grid", {})).toEqual({
+    ...start,
+    fit: false,
+  });
+});
+
+test("another layout name lays out again", () => {
+  const { positions } = shown(data, "grid");
+  expect(positions.update(data, "radial", {})).toEqual(full(data, "radial"));
+});
+
+test.each<[LayoutName | "auto", string, LayoutOptions, LayoutOptions]>([
+  ["hierarchy", "direction", {}, { direction: "LR" }],
+  ["hierarchy", "hierarchyTypes", {}, { hierarchyTypes: ["is_a"] }],
+  ["radial", "center", { center: ["a"] }, { center: ["d"] }],
+  ["auto", "hierarchyTypes", {}, { hierarchyTypes: ["is_a"] }],
+  [
+    "auto",
+    "direction of its hierarchy",
+    { hierarchyTypes: ["is_a"] },
+    { hierarchyTypes: ["is_a"], direction: "TB" },
+  ],
+])("%s: another %s lays out again", (name, _, options, changed) => {
+  const { positions } = shown(data, name, options);
+  expect(positions.update(data, name, changed)).toEqual(
+    full(data, name, changed),
+  );
+});
+
+const unread: LayoutOptions = {
+  direction: "LR",
+  hierarchyTypes: ["is_a"],
+  center: ["d"],
+};
+
+test.each<[LayoutName | "auto", LayoutOptions]>([
+  ["force", unread],
+  ["grid", unread],
+  ["concentric", unread],
+  ["radial", { direction: "LR", hierarchyTypes: ["is_a"] }],
+  ["hierarchy", { center: ["d"] }],
+  // Without hierarchy edges auto is force
+  ["auto", { direction: "LR", center: ["d"] }],
+])("%s: options it does not read change nothing", (name, changed) => {
+  const { positions, start } = shown(data, name);
+  expect(positions.update(data, name, changed)).toEqual({
+    ...start,
+    fit: false,
+  });
+});
+
+test.each(["hierarchy", "radial", "auto"] as const)(
+  "%s: equal options in another object change nothing",
+  (name) => {
+    const options = (): LayoutOptions => ({
+      direction: "TB",
+      hierarchyTypes: ["is_a"],
+      center: ["d"],
+    });
+    const { positions, start } = shown(data, name, options());
+    expect(positions.update(data, name, options())).toEqual({
+      ...start,
+      fit: false,
+    });
+  },
+);
+
+test("auto stays the force layout when an expansion brings the first hierarchy edge, until it is laid out anew", () => {
+  const options = { hierarchyTypes: ["is_a"] };
+  const flat = graph("a b c", "b>a c>a");
+  const { positions, start } = shown(flat, "auto", options);
+  const expanded = graph("a b c d", "b>a c>a d>a:is_a");
+  const next = positions.update(expanded, "auto", options);
+  expect(next.fit).toBe(false);
+  for (const [id, place] of start.positions)
+    expect(next.positions.get(id)).toEqual(place);
+  // Force is still active, which reads no direction
+  expect(
+    positions.update(expanded, "auto", { ...options, direction: "TB" }),
+  ).toEqual({ positions: next.positions, fit: false });
+  positions.forget();
+  const turned = { ...options, direction: "TB" as const };
+  expect(positions.update(expanded, "auto", turned)).toEqual(
+    full(expanded, "hierarchy", turned),
+  );
+});
+
+test("once forgotten, what is shown is laid out as if it were new", () => {
+  const { positions } = shown(data, "grid");
+  positions.update(more, "grid", {});
+  positions.forget();
+  expect(positions.update(more, "grid", {})).toEqual(full(more, "grid"));
+});
