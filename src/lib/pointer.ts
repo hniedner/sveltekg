@@ -19,8 +19,8 @@ interface Handlers {
   background(): void;
 }
 
-// In pixels: a hand does not hold a pointer quite still
-const STILL = 5;
+// In pixels, as far as the library lets a finger roll in a tap: a hand does not hold a pointer quite still
+const STILL = 10;
 
 const isAdditive = ({ ctrlKey, metaKey, shiftKey }: Click) =>
   ctrlKey || metaKey || shiftKey;
