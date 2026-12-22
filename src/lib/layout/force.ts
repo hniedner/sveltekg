@@ -6,7 +6,7 @@ import { boxOf, onCircle, type Place, type Places } from "./place.js";
 // Beyond these a layout would take many seconds (docs/decisions/002-graph-stack.md)
 const iterations = (order: number) => (order > 2000 ? 120 : 250);
 // To settle what has changed in a graph that stood already (docs/decisions/002-graph-stack.md)
-const AGAIN = 60;
+const AGAIN = 30;
 const overlapPasses = (order: number) => Math.min(50, Math.ceil(1e5 / order));
 
 const SIZE = 10;
