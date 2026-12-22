@@ -24,6 +24,7 @@ const spots = (drawing: Locator, ids: Id[] = ALL) =>
 interface Frames {
   holdFrames(): Promise<void>;
   releaseFrames(): void;
+  stepFrames(count: number): Promise<void>;
 }
 
 function slowClockAndFrames() {
@@ -50,6 +51,15 @@ function slowClockAndFrames() {
         // Those asked for before still run
         request(() => request(() => done()));
       }),
+    // Lets the frames that are held run, so many rounds of them, and holds on
+    stepFrames: async (count: number) => {
+      for (let round = 0; round < count; round += 1) {
+        const waiting = [...(held?.values() ?? [])];
+        held?.clear();
+        waiting.forEach((callback) => request(callback));
+        await new Promise((done) => request(() => request(done)));
+      }
+    },
     releaseFrames: () => {
       const waiting = held;
       held = undefined;
@@ -62,6 +72,8 @@ const hold = (page: Page) =>
   page.evaluate(() => (window as unknown as Frames).holdFrames());
 const release = (page: Page) =>
   page.evaluate(() => (window as unknown as Frames).releaseFrames());
+const frames = (page: Page, count: number) =>
+  page.evaluate((n) => (window as unknown as Frames).stepFrames(n), count);
 
 async function visit(page: Page, query: string) {
   const { errors } = watch(page);
@@ -239,6 +251,38 @@ test("data that grow while it settles end as the layout of all of them loaded at
   await expect
     .poll(async () => apart(await spots(drawing, ids), whole))
     .toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("with reduced motion data that grow a settled graph are at their places at once, without a notice", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { drawing, errors } = await visit(page, "settle-grow");
+  await settled(drawing);
+  await expect.poll(() => inView(drawing)).toEqual(ALL);
+  const before = await spots(drawing);
+  await hold(page);
+  await page.getByRole("button", { name: "Add nodes" }).dispatchEvent("click");
+  await expect(drawing).toHaveAccessibleName(/^Settling: 341 nodes/);
+  // Enough to draw, too few to settle in
+  await frames(page, 3);
+  await expect(page.getByText(/arrang/i)).toHaveCount(0);
+  const ids: Id[] = [...ALL, "added"];
+  await expect.poll(() => inView(drawing, ids)).toEqual(ids);
+  const early = await spots(drawing, ids);
+  await release(page);
+  await settled(drawing);
+  await expect
+    .poll(async () => apart(await spots(drawing, ids), early))
+    .toEqual([]);
+  // The new nodes did move earlier ones, also where none of them is drawn over
+  const unhidden = Object.fromEntries(
+    Object.entries(before).filter(([id]) => id !== "n220"),
+  );
+  await expect
+    .poll(async () => apart(await spots(drawing), unhidden))
+    .not.toEqual([]);
   expect(errors).toEqual([]);
 });
 

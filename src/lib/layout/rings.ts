@@ -20,16 +20,16 @@ function onRings(groups: readonly (readonly string[])[]): Places {
   return places;
 }
 
-// The nodes in the middle of `radial`
-function centre(
-  { nodes }: GraphData,
-  near: ReadonlyMap<string, readonly string[]>,
+/** The nodes in the middle of `radial` */
+export function centre(
+  data: GraphData,
   wanted: readonly string[] = [],
+  near: ReadonlyMap<string, readonly string[]> = neighbours(data),
 ): string[] {
   const known = [...new Set(wanted)].filter((id) => near.has(id));
-  if (known.length > 0 || nodes.length === 0) return known;
+  if (known.length > 0 || data.nodes.length === 0) return known;
   const count = (id: string) => near.get(id)!.length;
-  const ids = nodes.map(({ id }) => id);
+  const ids = data.nodes.map(({ id }) => id);
   return [ids.reduce((best, id) => (count(id) > count(best) ? id : best))];
 }
 
@@ -38,7 +38,7 @@ export function radial(data: GraphData, { center }: LayoutOptions): Places {
   const near = neighbours(data);
   const reached = new Set<string>();
   const groups: string[][] = [];
-  let ring = centre(data, near, center);
+  let ring = centre(data, center, near);
   while (ring.length > 0) {
     ring.forEach((id) => reached.add(id));
     groups.push(ring);

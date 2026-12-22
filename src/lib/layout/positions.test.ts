@@ -51,14 +51,17 @@ test.each([
   expect(shown(data, name).start).toEqual(full(data, name));
 });
 
-test("new data with nodes in common keeps the earlier places and the view", () => {
-  const { positions, start } = shown(data, "grid");
-  const next = update(positions, more, "grid", {});
-  expect(next.fit).toBe(false);
-  expect(next.positions.size).toBe(6);
-  for (const [id, place] of start.positions)
-    expect(next.positions.get(id)).toEqual(place);
-});
+test.each(["grid", "concentric"] as const)(
+  "%s: new data with nodes in common keeps the earlier places and the view",
+  (name) => {
+    const { positions, start } = shown(data, name);
+    const next = update(positions, more, name, {});
+    expect(next.fit).toBe(false);
+    expect(next.positions.size).toBe(6);
+    for (const [id, place] of start.positions)
+      expect(next.positions.get(id)).toEqual(place);
+  },
+);
 
 test("another graph is laid out and shown whole", () => {
   const { positions } = shown(data, "grid");
@@ -148,10 +151,13 @@ test("auto stays the force layout when an expansion brings the first hierarchy e
   const flat = graph("a b c", "b>a c>a");
   const { positions, start } = shown(flat, "auto", options);
   const expanded = graph("a b c d", "b>a c>a d>a:is_a");
+  const before = new Map(start.positions);
   const next = update(positions, expanded, "auto", options);
   expect(next.fit).toBe(false);
-  for (const [id, place] of start.positions)
-    expect(next.positions.get(id)).toEqual(place);
+  // The force layout settles them again, from where they stood
+  const edge = distance(spot(before)("a"), spot(before)("b"));
+  for (const [id, place] of before)
+    expect(distance(spot(next.positions)(id), place)).toBeLessThan(edge);
   // Force is still active, which reads no direction
   expect(
     update(positions, expanded, "auto", { ...options, direction: "TB" }),
@@ -187,23 +193,36 @@ test("a graph that grows step by step keeps its scale", () => {
   expect(Math.min(...lengths)).toBeGreaterThan(Math.max(...lengths) / 5);
 });
 
-test.each(["hierarchy", "force", "radial"] as const)(
+// A hub with a hundred children, one of which gets a child
+const siblings = Array.from({ length: 100 }, (_, i) => `n${i}`);
+const family = `hub ${siblings.join(" ")}`;
+const spokes = siblings.map((id) => `${id}>hub`).join(" ");
+
+function grandchild(name: LayoutName) {
+  const { positions } = shown(graph(family, spokes), name);
+  const data = graph(`${family} new`, `${spokes} new>n50`);
+  const at = spot(update(positions, data, name, {}).positions);
+  const byNearness = [...siblings, "hub"].sort(
+    (a, b) => distance(at(a), at("new")) - distance(at(b), at("new")),
+  );
+  return { at, byNearness };
+}
+
+test.each(["hierarchy", "concentric", "grid"] as const)(
   "%s: a child added below one of a hundred siblings stands nearest to its parent",
   (name) => {
-    const siblings = Array.from({ length: 100 }, (_, i) => `n${i}`);
-    const ids = `hub ${siblings.join(" ")}`;
-    const links = siblings.map((id) => `${id}>hub`).join(" ");
-    const { positions } = shown(graph(ids, links), name);
-    const at = spot(
-      update(positions, graph(`${ids} new`, `${links} new>n50`), name, {})
-        .positions,
-    );
-    const nearest = [...siblings, "hub"].reduce((best, id) =>
-      distance(at(id), at("new")) < distance(at(best), at("new")) ? id : best,
-    );
-    expect(nearest).toBe("n50");
+    expect(grandchild(name).byNearness[0]).toBe("n50");
   },
 );
+
+// The siblings crowd around the hub, and the run that settles the new child moves them all a little
+test("force: a child added below one of a hundred siblings stands by its parent", () => {
+  const { at, byNearness } = grandchild("force");
+  expect(byNearness.slice(0, 5)).toContain("n50");
+  expect(distance(at("new"), at("n50"))).toBeLessThan(
+    distance(at("hub"), at("n50")) / 2,
+  );
+});
 
 const dragged = { x: 1234, y: -567 };
 

@@ -6,7 +6,7 @@ import { ForceRun } from "./force.ts";
 import { layOut } from "./layout.ts";
 import { forceAtlas2, noverlap } from "./libraries.js";
 import { onCircle, type Place } from "./place.ts";
-import { FRAMES, settle } from "./settle.ts";
+import { FRAMES, glide, settle } from "./settle.ts";
 import { distance, graph } from "../../../test/graphs.ts";
 
 // A tree of 60 nodes
@@ -292,4 +292,16 @@ test("the browser's frames drive a run to its end, and a frame can be taken back
   expect(called).toContain("frame");
   expect(called).not.toContain("taken back");
   expect(FRAMES.now()).toBeLessThanOrEqual(performance.now());
+});
+
+test("a glide tells the share of half a second that has gone by, up to the whole, and then ends", () => {
+  let time = 1000;
+  const queue = frames();
+  const seen: number[] = [];
+  glide({ now: () => time, frame: queue.frame }, (share) => seen.push(share));
+  for (const at of [1000, 1100, 1250, 1700, 1800]) {
+    time = at;
+    queue.run();
+  }
+  expect(seen).toEqual([0, 0.2, 0.5, 1]);
 });

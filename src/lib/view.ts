@@ -18,10 +18,21 @@ const MARGIN = 24;
 
 export interface View extends Pick<
   Drawing,
-  "fit" | "jumpTo" | "glideTo" | "zoom" | "pan" | "reveal" | "spot" | "spots"
+  | "fit"
+  | "jumpTo"
+  | "glideTo"
+  | "zoom"
+  | "pan"
+  | "reveal"
+  | "stay"
+  | "spot"
+  | "spots"
 > {
-  /** The nodes have moved: goes with what it was last sent to */
-  readonly follow: (places: Places) => void;
+  /**
+   * The nodes have moved: goes with what it was last sent to, or after a change of the graph goes there once they have
+   * arrived
+   */
+  readonly follow: (places: Places, arrived?: boolean) => void;
   /** The user moves it: it goes with nothing, until it is sent somewhere again */
   readonly leave: () => void;
   /** The user takes hold of it: it also stops */
@@ -165,15 +176,19 @@ function scaleTo(sigma: Seen, places: Places): void {
   sigma.refresh();
 }
 
-/** What a drawing shows of the graph */
-export function view(sigma: Seen, keys: Keys): View {
-  const camera = sigma.getCamera();
-  const moves = mover(camera);
-  const { aim, jump, glide, zoom, forget } = moves;
+// Sends the view somewhere and has it go along while the nodes move
+function sender(sigma: Seen, keys: Keys, { aim, jump, glide }: Mover) {
+  const nowhere = () => undefined;
+  let follow: (places: Places) => void = nowhere;
+  let target: string | undefined;
+  // The graph has been changed since it was shown whole: its box stays as it is, or all would move on the screen
+  let held = false;
   const near = (place: Place) => ({
     ...sigma.graphToFramedGraph(place),
     ratio: Math.min(aim().ratio, NEAR),
   });
+  const nearNode = (id: string) =>
+    near(sigma.getGraph().getNodeAttributes(keys.of(id)));
   const whole = (places: Places) => {
     scaleTo(sigma, places);
     jump(WHOLE);
@@ -182,30 +197,53 @@ export function view(sigma: Seen, keys: Keys): View {
     scaleTo(sigma, places);
     jump(near(places.get(id)!));
   };
-  const nowhere = () => undefined;
-  let follow: (places: Places) => void = nowhere;
-  const goTo = (move: typeof jump) => (id: string) => {
-    follow = at(id);
-    move(near(sigma.getGraph().getNodeAttributes(keys.of(id))));
-  };
-  const leave = () => {
-    forget();
+  const stop = () => {
     follow = nowhere;
+    target = undefined;
+  };
+  const goTo = (move: typeof jump) => (id: string) => {
+    follow = held ? nowhere : at(id);
+    target = id;
+    move(nearNode(id));
   };
   return {
-    ...spotter(sigma, keys),
-    ...panner(sigma, keys, moves, () => (follow = nowhere)),
-    fit(places) {
+    stop,
+    fit(places: Places) {
+      stop();
+      held = false;
       follow = whole;
       whole(places);
     },
     jumpTo: goTo(jump),
     glideTo: goTo(glide),
-    zoom(steps, still) {
-      follow = nowhere;
-      zoom(steps, still);
+    follow(places: Places, arrived = false) {
+      follow(places);
+      if (arrived && held && target !== undefined) glide(nearNode(target));
     },
-    follow: (places) => follow(places),
+    stay() {
+      stop();
+      held = true;
+    },
+  };
+}
+
+/** What a drawing shows of the graph */
+export function view(sigma: Seen, keys: Keys): View {
+  const camera = sigma.getCamera();
+  const moves = mover(camera);
+  const { stop, ...sent } = sender(sigma, keys, moves);
+  const leave = () => {
+    moves.forget();
+    stop();
+  };
+  return {
+    ...spotter(sigma, keys),
+    ...panner(sigma, keys, moves, stop),
+    ...sent,
+    zoom(steps, still) {
+      stop();
+      moves.zoom(steps, still);
+    },
     leave,
     release: () => {
       leave();
