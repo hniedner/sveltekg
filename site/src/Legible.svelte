@@ -9,19 +9,20 @@
 
   // The pages about how large things are drawn, synthetic data: a grid whose middle node has a border and an edge
   // upwards. ?case=legible-small has three rows of three, legible-large 41 of 41 in a narrow drawing, about 6 px apart
-  // when shown whole. The nodes in between are transparent, so that the browser specs can measure the others. No colour
+  // when shown whole, and legible-middle 25 of 25, about 10 px apart. The nodes in between are transparent, so that the browser specs can measure the others. No colour
   // here has any blue, by which the specs tell what is drawn from the white.
   interface Props {
     page: string;
   }
   const props: Props = $props();
   // The page is chosen once, by its address
-  const small = untrack(() => props.page) === "legible-small";
+  const page = untrack(() => props.page);
+  const small = page === "legible-small";
 
-  const side = small ? 3 : 41;
+  const side = small ? 3 : page === "legible-middle" ? 25 : 41;
   const middle = (side - 1) / 2;
   // How many rows above the middle: far enough that the edge between them shows, and one of every fourth
-  const above = small ? 1 : 12;
+  const above = small ? 1 : side === 25 ? 8 : 12;
   const NAMES: Record<string, string> = {
     [`${middle} ${middle}`]: "middle",
     [`${middle + 1} ${middle}`]: "below",
@@ -74,6 +75,13 @@
     ["No spotlight", () => (spotlight = undefined)],
     ["Thin out", () => (nodes = thin)],
     ["Fill", () => (nodes = all)],
+    [
+      "Another graph",
+      () =>
+        (nodes = all
+          .slice(0, 9)
+          .map(({ id }) => ({ id: `other ${id}`, label: "" }))),
+    ],
     ["Call zoomIn()", () => graph?.zoomIn()],
   ];
 </script>

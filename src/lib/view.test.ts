@@ -522,10 +522,10 @@ test("in a large graph the view comes as close to a node as the nodes need to be
   const it = view(
     {
       getGraph: () => graph,
-      // The whole graph is 30 across, in 600 pixels
-      graphToFramedGraph: ({ x, y }) => ({ x: x / 30, y: y / 30 }),
-      framedGraphToViewport: ({ x, y }) => ({ x: 600 * x, y: 600 * y }),
-      viewportToFramedGraph: ({ x, y }) => ({ x: x / 600, y: y / 600 }),
+      // The whole graph is 29 across, in 580 pixels
+      graphToFramedGraph: ({ x, y }) => ({ x: x / 29, y: y / 29 }),
+      framedGraphToViewport: ({ x, y }) => ({ x: 580 * x, y: 580 * y }),
+      viewportToFramedGraph: ({ x, y }) => ({ x: x / 580, y: y / 580 }),
       getDimensions: () => ({ width: 600, height: 600 }),
       setCustomBBox: () => undefined,
       refresh: () => undefined,

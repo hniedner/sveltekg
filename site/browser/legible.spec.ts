@@ -99,7 +99,7 @@ async function open(page: Page, query: string) {
     })
     .toEqual(["below", "far"]);
   const { far } = await spots(drawing, ["far"]);
-  const rows = query === "legible-small" ? 1 : 12;
+  const rows = { "legible-small": 1, "legible-middle": 8 }[query] ?? 12;
   return { drawing, errors, home: ((await middleOf(drawing)) - far!.y) / rows };
 }
 
@@ -301,17 +301,38 @@ test("a graph that thins out does not move a view that is closer than it now all
   expect(errors).toEqual([]);
 });
 
-test("nodes are drawn larger when their neighbours go, and as dots when those come back", async ({
+for (const query of ["legible-large", "legible-middle"])
+  test(`nodes are drawn larger when their neighbours go, and as dots when those come back (?case=${query})`, async ({
+    page,
+  }) => {
+    const { drawing, errors, home } = await open(page, query);
+    await drawnAs(drawing, "far", DOT);
+    await press(page, "Thin out");
+    // Every fourth is left
+    await settle(page);
+    const across = (DIAMETER * 4 * home) / ROOM - SOFT;
+    await drawnAs(drawing, "far", [across - 1, across + 1]);
+    await press(page, "Fill");
+    await drawnAs(drawing, "far", DOT);
+    expect(errors).toEqual([]);
+  });
+
+test("the graph can be another one, without the selected or the hovered node, and be zoomed after that", async ({
   page,
 }) => {
-  const { drawing, errors, home } = await open(page, "legible-large");
-  await drawnAs(drawing, "far", DOT);
-  await press(page, "Thin out");
-  // Every fourth is left
-  const across = (DIAMETER * 4 * home) / ROOM - SOFT;
-  await drawnAs(drawing, "far", [across - 1, across + 1]);
-  await press(page, "Fill");
-  await drawnAs(drawing, "far", DOT);
+  const { drawing, errors } = await open(page, "legible-large");
+  await press(page, "Select below");
+  const { far } = await spots(drawing, ["far"]);
+  await drawing.hover({ position: far! });
+  await drawnAs(drawing, "far", LARGE);
+  // By script, so that the pointer stays where it is
+  await page
+    .getByRole("button", { name: "Another graph" })
+    .dispatchEvent("click");
+  await expect(drawing).toHaveAccessibleName(/^Sizes: 9 nodes/);
+  for (const name of ["Closer", "Further"])
+    await page.getByRole("button", { name }).dispatchEvent("click");
+  await settle(page);
   expect(errors).toEqual([]);
 });
 

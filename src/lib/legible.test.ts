@@ -19,6 +19,7 @@ test.each([
   ["close together", 1, 10, 0.02],
   ["larger nodes need more room", 100, 40, 0.5],
   ["smaller ones less", 20, 4, 1],
+  ["one node, of whatever size", Infinity, 1e308, 1],
 ])(
   "the share of their size that all is drawn at, %s",
   (_, apart, size, share) => {
@@ -82,8 +83,10 @@ function staged(data: GraphData, places: Places, size = 10) {
       (SCREEN.height - 2 * PADDING) / height,
     );
   };
+  const shares: number[] = [];
+  const settings: number[] = [];
   type Seen = { cameraState: State };
-  const sigma = {
+  const sigma: Parameters<typeof view>[0] = {
     getGraph: () => shown,
     graphToFramedGraph: ({ x, y }: Place) => ({
       x: 0.5 + (x - (box.x[0] + box.x[1]) / 2) / longest(),
@@ -107,8 +110,9 @@ function staged(data: GraphData, places: Places, size = 10) {
     setCustomBBox: (to: typeof box) => {
       box = to;
     },
-    refresh: () => undefined,
+    refresh: () => shares.push(it.share(1)),
     setSetting: (key: keyof typeof limits, value: number) => {
+      settings.push(value);
       limits[key] = value;
       setState(state);
     },
@@ -128,6 +132,14 @@ function staged(data: GraphData, places: Places, size = 10) {
   it.fit(places);
   return {
     it,
+    /** The share of the whole graph each time it was drawn, and what the camera was limited to */
+    drawn: shares,
+    limits: settings,
+    /** The nodes have moved, and are still on their way */
+    move: (to: Places) => {
+      putNodes(shown, to);
+      it.follow(to);
+    },
     now: () => state,
     /** The user's wheel, which the drawing library turns within its limits */
     wheel: (times: number) => setState({ ratio: state.ratio / times }),
@@ -225,6 +237,20 @@ test.each<[string, GraphData, Places]>([
   for (const ratio of [1 / 20, 1, 4]) expect(it.share(ratio)).toBe(1);
   it.zoom(100, true);
   expect(now()).toMatchObject({ x: 0.5, y: 0.5 });
+  expect(now().ratio).toBeCloseTo(1 / 20, 10);
+});
+
+test("nodes that stand on one another but for the last digits have all the room", () => {
+  const { data, places } = rows(400);
+  const twins = new Map(
+    [...places].map(([id, { x, y }], i) => [
+      id,
+      i % 2 === 0 ? { x, y } : { x: x - 80 + 1e-10, y },
+    ]),
+  );
+  const { it, now } = staged(data, twins);
+  expect(it.share(1)).toBe(1);
+  it.zoom(100, true);
   expect(now().ratio).toBeCloseTo(1 / 20, 10);
 });
 
@@ -339,11 +365,81 @@ test.each<[string, number, (data: GraphData) => Places]>([
   },
 );
 
+test("the closest view leaves room for nodes that are large by the graph's own style", () => {
+  expect(closestAt(4, 10)).toBeCloseTo(1 / 40, 10);
+  expect(closestAt(4, 40)).toBeCloseTo(4 / 200, 10);
+  const { data, places } = rows(10_000);
+  const { it, now } = staged(data, places, 40);
+  it.zoom(100, true);
+  expect(it.share(now().ratio)).toBeCloseTo(1, 10);
+});
+
+test("each time the graph is scaled it is drawn with the share it has then, and settling moves no limit on its way", () => {
+  const { data, places } = rows(2500);
+  const { it, drawn, limits, move } = staged(data, places);
+  const larger = (by: number) =>
+    new Map(
+      [...places].map(([id, { x, y }], i) => [
+        id,
+        i % 2 ? { x, y } : { x: x + by, y },
+      ]),
+    );
+  drawn.length = 0;
+  limits.length = 0;
+  for (const by of [10, 20, 30]) move(larger(by));
+  expect(drawn).toHaveLength(3);
+  expect(limits).toEqual([]);
+  move(larger(40));
+  expect(drawn[3]).toBeCloseTo(it.share(1), 10);
+  expect(drawn[3]).not.toBeCloseTo(drawn[0], 3);
+});
+
+test("nodes that are gone are not drawn anew, and one that was told its size at another share is", () => {
+  let share = 1;
+  const there = new Set(["1", "2"]);
+  const drawn: string[][] = [];
+  const it = keepSingles(
+    () => share,
+    (key) => there.has(key),
+    (keys) => drawn.push(keys),
+  );
+  it.mark(["1", "gone"]);
+  it.hover("gone too");
+  share = 0.5;
+  it.drawn();
+  expect(drawn).toEqual([["1"]]);
+  it.mark(["gone"]);
+  share = 0.6;
+  it.drawn();
+  expect(drawn).toHaveLength(1);
+  // Told its size on the way of the camera, which is back by the time it is drawn
+  it.mark(["2"]);
+  share = 0.2;
+  const [node] = toGraph(
+    graph("n0"),
+    resolveStyles(graph("n0"), {}),
+    new Map([["n0", { x: 0, y: 0 }]]),
+  ).mapNodes((_, drawnNode) => drawnNode);
+  const state = {
+    isHovered: false,
+    selected: true,
+    spotlit: false,
+    muted: false,
+  };
+  expect(it.size(node, state)).toBeCloseTo(8 / 0.2, 10);
+  share = 0.6;
+  it.drawn();
+  expect(drawn).toEqual([["1"], ["2"]]);
+  it.drawn();
+  expect(drawn).toHaveLength(2);
+});
+
 test("the nodes that are singled out are drawn anew when the share has changed, and only then", () => {
   let share = 1;
   const drawn: string[][] = [];
   const it = keepSingles(
     () => share,
+    () => true,
     (keys) => drawn.push(keys),
   );
   share = 0.5;

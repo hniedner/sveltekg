@@ -25,7 +25,7 @@ import {
   type DrawnGraph,
 } from "./graph.js";
 import type { Drawing, DrawingEvents } from "./drawing-types.ts";
-import { CLOSEST, DOT, keepSingles, radiusOf, sizeAt } from "./legible.js";
+import { CLOSEST, DOT, keepSingles, radiusOf } from "./legible.js";
 import {
   borderShare,
   depth,
@@ -87,7 +87,9 @@ const PRIMITIVES = {
   },
 } as const;
 
-const stylesAt = (share: () => number) =>
+type Singles = ReturnType<typeof keepSingles>;
+
+const stylesWith = (size: Singles["size"]) =>
   ({
     nodes: {
       x: { attribute: "x" },
@@ -97,7 +99,7 @@ const stylesAt = (share: () => number) =>
       labelVisibility: nodeLabel,
       shape: ofNode("shape"),
       color: ofNode("color"),
-      size: sizeAt(share),
+      size,
       borderColor: ofNode("borderColor"),
       borderWidth: borderShare,
       depth,
@@ -127,6 +129,7 @@ const newSigma = (
   graph: DrawnGraph,
   container: HTMLElement,
   share: (ratio?: number) => number,
+  size: Singles["size"],
 ) =>
   new Sigma(graph, container, {
     settings: {
@@ -148,7 +151,7 @@ const newSigma = (
       setNodeDragPosition: () => undefined,
     },
     primitives: PRIMITIVES,
-    styles: stylesAt(share),
+    styles: stylesWith(size),
     customNodeState: { selected: false, spotlit: false, muted: false },
     customEdgeState: { muted: false },
   });
@@ -209,24 +212,14 @@ function listen(
         () => payload.preventSigmaDefault(),
       );
   const node = (payload: SigmaNodeEventPayload) => nodeAt(payload.node)!;
+  const onEdge = () => "edge" as const;
+  const beside = () => "background" as const;
   sigma.on("clickNode", click(node));
-  sigma.on(
-    "clickEdge",
-    click(() => "edge"),
-  );
-  sigma.on(
-    "clickStage",
-    click(() => "background"),
-  );
+  sigma.on("clickEdge", click(onEdge));
+  sigma.on("clickStage", click(beside));
   sigma.on("doubleClickNode", double(node));
-  sigma.on(
-    "doubleClickEdge",
-    double(() => "edge"),
-  );
-  sigma.on(
-    "doubleClickStage",
-    double(() => "background"),
-  );
+  sigma.on("doubleClickEdge", double(onEdge));
+  sigma.on("doubleClickStage", double(beside));
   sigma.on("webglContextLost", () => events.onLost());
   sigma.on("webglContextRestored", () => events.onRestored());
 }
@@ -238,27 +231,41 @@ const drawn =
     return () => void sigma.off("afterRender", listener);
   };
 
-function singled(sigma: Drawn, share: () => number) {
-  const singles = keepSingles(share, (nodes) =>
-    sigma.refresh({
-      partialGraph: { nodes },
-      skipIndexation: true,
-      schedule: true,
-    }),
-  );
+function listenForSingles(sigma: Drawn, singles: Singles): void {
   sigma.on("enterNode", ({ node }) => singles.hover(node));
   sigma.on("leaveNode", () => singles.hover());
   sigma.on("afterRender", () => singles.drawn());
-  return singles;
+}
+
+// The library's drawing with the view over it, by which it draws things larger and smaller
+function make(graph: DrawnGraph, container: HTMLElement, keys: Keys) {
+  // Sigma asks for it when it is made, before there is a view
+  let share: (ratio?: number) => number = () => 1;
+  const singles = keepSingles(
+    () => share(),
+    (key) => sigma.getGraph().hasNode(key),
+    (nodes) =>
+      sigma.refresh({
+        partialGraph: { nodes },
+        skipIndexation: true,
+        schedule: true,
+      }),
+  );
+  const sigma = newSigma(
+    graph,
+    container,
+    (ratio) => share(ratio),
+    singles.size,
+  );
+  const seen = view(sigma, keys);
+  share = seen.share;
+  listenForSingles(sigma, singles);
+  return { sigma, singles, seen };
 }
 
 // Marks nodes and edges with their states, by id and by the edges' order
 const marker =
-  (
-    sigma: Drawn,
-    keys: Keys,
-    singles: ReturnType<typeof singled>,
-  ): Drawing["mark"] =>
+  (sigma: Drawn, keys: Keys, singles: Singles): Drawing["mark"] =>
   (nodes, edgeMuted) => {
     nodes.forEach((state, id) => sigma.setNodeState(keys.of(id), state));
     singles.mark(singlesOf(nodes).map((id) => keys.of(id)));
@@ -283,13 +290,9 @@ export function createDrawing(
   const keys = new Keys();
   const empty = { nodes: [], edges: [] };
   let graph = toGraph(empty, resolveStyles(empty, {}), new Map());
-  // Sigma asks for it when it is made, before there is a view
-  let share: (ratio?: number) => number = () => 1;
-  const sigma = newSigma(graph, container, (ratio) => share(ratio));
+  const { sigma, singles, seen } = make(graph, container, keys);
   const nodeAt = (key: string) => nodeOf(graph, key);
-  const { follow, leave, release, measure, ...camera } = view(sigma, keys);
-  share = camera.share;
-  const singles = singled(sigma, camera.share);
+  const { follow, leave, release, measure, ...camera } = seen;
   listen(sigma, events, nodeAt, { leave, release });
   listenToDrags(sigma, events, nodeAt);
   // Sigma itself follows only the window
@@ -298,12 +301,12 @@ export function createDrawing(
   return {
     show(data, styles, places) {
       graph = toGraph(data, styles, places, keys);
+      measure(styles.size, graph);
       sigma.setGraph(graph);
-      measure(styles.size);
     },
     restyle(styles) {
-      restyle(graph, styles);
       measure(styles.size);
+      restyle(graph, styles);
     },
     mark: marker(sigma, keys, singles),
     ...camera,

@@ -31,9 +31,9 @@ export interface View extends Pick<
   readonly follow: (places: Places, arrived?: boolean) => void;
   /**
    * The graph or its styles have changed: from now on things are drawn as large, and the view comes as close, as the room
-   * between its nodes allows. `size` is their usual radius
+   * between its nodes allows. `size` is their usual radius. To be called before another `graph` is drawn
    */
-  readonly measure: (this: void, size: number) => void;
+  readonly measure: (this: void, size: number, graph?: DrawnGraph) => void;
   /** The share of their size that things are drawn at, now or at another ratio of the camera */
   readonly share: (this: void, ratio?: number) => number;
   /** The user moves it: it goes with nothing, until it is sent somewhere again */
@@ -179,8 +179,10 @@ function spotter(sigma: Seen, keys: Keys): Pick<View, "spot" | "spots"> {
 
 // Sigma scales the graph to its box. The box is held in between, so a node that is added beyond it, or hidden, moves no
 // other on the screen
-function scaleTo(sigma: Seen, places: Places): void {
-  sigma.setCustomBBox(boxOf(places));
+function scaleTo(sigma: Seen, { scale }: Measured, places: Places): void {
+  const box = boxOf(places);
+  sigma.setCustomBBox(box);
+  scale(box);
   sigma.refresh();
 }
 
@@ -206,13 +208,11 @@ function sender(sigma: Seen, keys: Keys, moves: Mover, measured: Measured) {
   // The graph has been changed since it was shown whole: its box stays as it is, or all would move on the screen
   let held = false;
   const whole = (places: Places) => {
-    scaleTo(sigma, places);
-    measured.look();
+    scaleTo(sigma, measured, places);
     jump(WHOLE);
   };
   const at = (id: string) => (places: Places) => {
-    scaleTo(sigma, places);
-    measured.look();
+    scaleTo(sigma, measured, places);
     jump(to(places.get(id)!));
   };
   const stop = () => {
@@ -234,12 +234,14 @@ function sender(sigma: Seen, keys: Keys, moves: Mover, measured: Measured) {
       held = false;
       follow = whole;
       whole(places);
+      measured.limit();
     },
     jumpTo: goTo(jump),
     glideTo: goTo(glide),
     follow(places: Places, arrived = false) {
       follow(places);
-      if (arrived) measured.look();
+      // Not in each frame: another limit of the view has all drawn once more
+      if (arrived) measured.measure();
       if (arrived && held) arrive();
     },
     stay() {
@@ -253,13 +255,13 @@ function sender(sigma: Seen, keys: Keys, moves: Mover, measured: Measured) {
 export function view(sigma: Seen, keys: Keys): View {
   const camera = sigma.getCamera();
   const measured = measurer(sigma);
-  const { measure, share, tighten, closest } = measured;
+  const { measure, share, limit, closest } = measured;
   const moves = mover(camera, closest);
   const { stop, ...sent } = sender(sigma, keys, moves, measured);
   const leave = () => {
     moves.forget();
     stop();
-    tighten();
+    limit();
   };
   return {
     ...spotter(sigma, keys),
@@ -269,7 +271,7 @@ export function view(sigma: Seen, keys: Keys): View {
     share,
     zoom(steps, still) {
       stop();
-      tighten();
+      limit();
       moves.zoom(steps, still);
     },
     leave,
