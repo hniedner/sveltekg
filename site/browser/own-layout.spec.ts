@@ -460,6 +460,24 @@ for (const [reducedMotion, grown] of [
       .toEqual([]);
   });
 
+for (const last of ["Show it whole", "Lay out again"])
+  test(`"${last}" after flyTo() while the first answer is awaited shows the graph whole`, async ({
+    page,
+    context,
+  }) => {
+    const { home } = await open(await context.newPage(), "own-sync");
+    const { drawing } = await visit(page, "own-promise");
+    await button(page, "Fly to the parent").click();
+    await settle(page);
+    await button(page, last).click();
+    await button(page, "Answer 1").click();
+    if (last === "Lay out again") await button(page, "Answer 2").click();
+    await expect(notice(page)).toHaveCount(0);
+    // Longer than the view would glide
+    await atRest(page, () => spots(drawing));
+    await expect.poll(() => off(drawing, home)).toEqual([]);
+  });
+
 test("what was wrong with one graph's layout is not told of the next", async ({
   page,
 }) => {

@@ -194,12 +194,12 @@
 
   /** Lays the graph out anew and shows it whole */
   export function relayout(): void {
-    ask({ anew: true, zoom: 0 });
+    ask({ anew: true, zoom: 0, to: undefined });
   }
 
   /** Shows the whole graph */
   export function fit(): void {
-    ask({ whole: true, zoom: 0 });
+    ask({ whole: true, zoom: 0, to: undefined });
   }
 
   function zoomBy(steps: number): void {
