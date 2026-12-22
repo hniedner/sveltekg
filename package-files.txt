@@ -8,6 +8,8 @@ package/dist/GraphLegend.svelte
 package/dist/GraphLegend.svelte.d.ts
 package/dist/GraphSample.svelte
 package/dist/GraphSample.svelte.d.ts
+package/dist/GraphSearch.svelte
+package/dist/GraphSearch.svelte.d.ts
 package/dist/GraphView.svelte
 package/dist/GraphView.svelte.d.ts
 package/dist/data.d.ts
@@ -16,6 +18,8 @@ package/dist/drag.d.ts
 package/dist/drag.js
 package/dist/drawing.d.ts
 package/dist/drawing.js
+package/dist/find.d.ts
+package/dist/find.js
 package/dist/graph.d.ts
 package/dist/graph.js
 package/dist/index.d.ts

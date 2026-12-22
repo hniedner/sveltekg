@@ -1,0 +1,145 @@
+// findNodes on its own, for an application with a search field of its own.
+import { expect, test } from "vitest";
+import { findNodes, type GraphNode } from "./index.ts";
+
+const node = (label: string, id = `#${label}`): GraphNode => ({ id, label });
+const found = (nodes: readonly GraphNode[], query: string, limit?: number) =>
+  findNodes(nodes, query, limit).matches.map(({ label }) => label);
+
+test("a label that starts with the query comes first, then a word that does, then the label, then the id alone; within one, the data's order", () => {
+  const nodes = [
+    node("Kidney", "art-7"),
+    node("Quartz"),
+    node("Heart artery"),
+    node("Artery"),
+    node("Lung", "part-2"),
+    node("Wart"),
+    node("Big art"),
+    node("Art"),
+    node("Liver"),
+  ];
+  const before = [...nodes];
+  expect(found(nodes, "art")).toEqual([
+    // starts with it
+    "Artery",
+    "Art",
+    // a word does, though the first place in "Heart artery" is within a word
+    "Heart artery",
+    "Big art",
+    // contains it
+    "Quartz",
+    "Wart",
+    // only the id does
+    "Kidney",
+    "Lung",
+  ]);
+  // The application's array stays as it was
+  expect(nodes).toEqual(before);
+});
+
+test("a query of several words matches from a later word on, ahead of one within a word", () => {
+  const nodes = [node("Bright atrium"), node("Heart right atrium")];
+  expect(found(nodes, "right atr")).toEqual([
+    "Heart right atrium",
+    "Bright atrium",
+  ]);
+});
+
+test.each([
+  ["without the accent", "Ödem", "odem"],
+  ["with an accent the label has not", "Odem", "ödem"],
+  ["a decomposed label", "O\u0308dem", "\u00f6dem"],
+  ["a decomposed query", "\u00d6dem", "o\u0308dem"],
+  ["a later accent", "Syndrome de Sjögren", "sjogren"],
+  ["letters with a stroke", "Łódź, Smørrebrød, Đà", "lodz, smorrebrod, da"],
+  ["a sharp s, typed as two", "Straße", "STRASSE"],
+  ["a capital sharp s", "STRAẞE", "straße"],
+  ["Greek capitals", "Καρδιά", "ΚΑΡΔΙΑ"],
+  ["Cyrillic", "Сердце", "сЕРД"],
+  ["a Greek sigma within a word, typed in capitals", "Οδοσήμανση", "ΟΔΟΣ"],
+  ["a Greek final sigma, typed as the other one", "ΟΔΟΣ", "οδοσ"],
+])("case and accents do not matter: %s", (_, label, query) => {
+  const nodes = [node("Liver", "x"), node(label, "y")];
+  expect(findNodes(nodes, query).matches).toEqual([nodes[1]]);
+});
+
+test("the id is matched without regard to case too, and white space around the query does not count", () => {
+  const nodes = [node("Liver", "UB:0002107"), node("Heart", "h")];
+  expect(found(nodes, " \t ub:00021 \n")).toEqual(["Liver"]);
+  expect(found(nodes, "  HEART ")).toEqual(["Heart"]);
+});
+
+test.each([
+  ["nothing", ""],
+  ["white space", "  \n "],
+  ["an accent alone", "\u0301"],
+])("a query of %s finds nothing", (_, query) => {
+  expect(findNodes([node("Heart"), node("Liver")], query)).toEqual({
+    matches: [],
+    total: 0,
+  });
+});
+
+test.each(["(", ")", "[", "]", ".", "*", "+", "?", "^", "$", "|", "\\"])(
+  "%s is a character like any other",
+  (character) => {
+    const nodes = [node("plain", "p"), node(`a ${character} b`, "q")];
+    expect(findNodes(nodes, character)).toEqual({
+      matches: [nodes[1]],
+      total: 1,
+    });
+  },
+);
+
+test("ten at most by default, as many as asked for otherwise, the best ones, and the total counts them all", () => {
+  const nodes = [
+    ...Array.from({ length: 11 }, (_, i) => node(`Big cell ${i}`)),
+    node("Cell"),
+  ];
+  const first = findNodes(nodes, "cell");
+  expect(first.total).toBe(12);
+  expect(first.matches).toHaveLength(10);
+  // The best one is the last of the data
+  expect(first.matches[0]).toBe(nodes[11]);
+  expect(found(nodes, "cell", 2)).toEqual(["Cell", "Big cell 0"]);
+  expect(findNodes(nodes, "cell", 2).total).toBe(12);
+  expect(found(nodes, "cell", 20)).toHaveLength(12);
+});
+
+test("a node without a label, as unchecked data may have, is found by its id and breaks nothing", () => {
+  const nodes = [
+    { id: "heart-1" },
+    { id: "heart-2", label: null },
+    node("Heart", "x"),
+  ] as unknown as GraphNode[];
+  expect(findNodes(nodes, "heart").matches).toEqual([
+    nodes[2],
+    nodes[0],
+    nodes[1],
+  ]);
+  expect(findNodes(nodes, "undefined").total).toBe(0);
+  expect(findNodes(nodes, "null").total).toBe(0);
+});
+
+test("a label or id of thousands of accents, as hostile data may have, is searched at once", () => {
+  // Sorting them takes the square of their number: these took over three seconds
+  const marks = `a${"\u0301\u0316".repeat(50_000)}`;
+  const nodes = [node(marks, marks), node("Heart")];
+  const start = performance.now();
+  expect(findNodes(nodes, "heart").matches).toEqual([nodes[1]]);
+  expect(performance.now() - start).toBeLessThan(500);
+});
+
+test("a label or id that is a number, as unchecked data may have, is found as it is written", () => {
+  const nodes = [{ id: 7, label: 2107 }] as unknown as GraphNode[];
+  expect(findNodes(nodes, "210").total).toBe(1);
+  expect(findNodes(nodes, "7").total).toBe(1);
+});
+
+test.each([0, -1])(
+  "with a limit of %i nothing is shown, and the total still counts",
+  (limit) => {
+    const nodes = [node("Cell 1"), node("Cell 2"), node("Cell 3")];
+    expect(findNodes(nodes, "cell", limit)).toEqual({ matches: [], total: 3 });
+  },
+);

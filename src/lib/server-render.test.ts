@@ -58,3 +58,15 @@ test("a server render of the legend has its names, entries and samples, and no s
   expect(body.match(/<svg/g)).toHaveLength(2);
   expect(body).not.toMatch(/\sstyle=/);
 });
+
+test("a server render of the search has its label and a closed combobox, and no style attribute", async () => {
+  const { GraphSearch } = await import("./index.ts");
+  const { body } = render(GraphSearch, {
+    props: { nodes: [{ id: "a", label: "Heart" }], onchoose: () => {} },
+  });
+  expect(body).toContain("Find a node");
+  expect(body).toMatch(/<input[^>]* role="combobox"/);
+  expect(body).toContain('aria-expanded="false"');
+  expect(body).not.toContain("Heart");
+  expect(body).not.toMatch(/\sstyle=/);
+});
