@@ -39,6 +39,8 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
     package doubles both; the browser specs read the widths from the drawing.
   - Sigma moves a dragged node in the graph it was made with, not in one given to it later (read in 4.1.2), so the
     package moves dragged nodes itself.
+  - Sigma calls any second release within 300 ms a double click, also after a drag and on another node, and zooms. The
+    package tells them apart itself (`src/lib/pointer.ts`).
   - Sigma's types stay out of the package's public types.
 - **Not measured:** drawing speed of version 4 against 3.
 

@@ -296,8 +296,6 @@ test("a dragged node goes with the pointer and nothing else moves, stays when th
   await press(page, "Lay out again");
   await expect.poll(() => spots(drawing)).toEqual(home);
 
-  // Two drags in quick succession are a double click to the drawing library, which zooms
-  for (let time = 0; time < 30; time += 1) await settle(page);
   await drag(page, drawing, BY, a);
   await press(page, "Add a node");
   await expect(drawing).toHaveAccessibleName(/6 nodes/);
@@ -378,3 +376,47 @@ for (const [motion, onTheNextFrames] of [
     expect(errors).toEqual([]);
   });
 }
+
+test("data that arrive during a drag do not take the node from the pointer", async ({
+  page,
+}) => {
+  const { drawing, errors, home } = await open(page, "act-drag");
+  const { b, c, d, e } = home;
+  const box = (await drawing.boundingBox())!;
+  await page.mouse.move(box.x + b!.x, box.y + b!.y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + b!.x + 1, box.y + b!.y + 1);
+  await page.mouse.move(box.x + b!.x + 20, box.y + b!.y + 20);
+  // Without the pointer, which is busy. The first node leaves the data, a new one comes
+  await page
+    .getByRole("button", { name: "Hide a", exact: true })
+    .dispatchEvent("click");
+  await page.getByRole("button", { name: "Add a node" }).dispatchEvent("click");
+  await expect(drawing).toHaveAccessibleName(/5 nodes/);
+  await page.mouse.move(box.x + b!.x + BY.x, box.y + b!.y + BY.y, { steps: 5 });
+  await page.mouse.up();
+  const dragged = { x: b!.x + BY.x, y: b!.y + BY.y };
+  await expect
+    .poll(async () =>
+      moved(await spots(drawing), { b: dragged, c: c!, d: d!, e: e! }),
+    )
+    .toEqual([]);
+  await expect(events(page)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("quick clicks on two nodes, and quick pans, are no double click", async ({
+  page,
+}) => {
+  const { drawing, errors, home } = await open(page, "act-dblclick");
+  await drawing.click({ position: home.a! });
+  await drawing.click({ position: home.b! });
+  await expect(events(page)).toHaveText(["click a", "click b"]);
+  await drag(page, drawing, { x: 30, y: 0 });
+  await drag(page, drawing, { x: -30, y: 0 });
+  const rested = await atRest(page, () => spots(drawing));
+  // Moved by the glide at most, but not zoomed
+  expect(rested.b!.x - rested.a!.x).toBeCloseTo(home.b!.x - home.a!.x, -1);
+  await expect(events(page)).toHaveCount(2);
+  expect(errors).toEqual([]);
+});

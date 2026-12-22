@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { GraphData } from "./data.ts";
-import { restyle, toGraph } from "./graph.ts";
+import { Keys, putNode, restyle, toGraph } from "./graph.ts";
 import { layOut } from "./layout/layout.ts";
 import { resolveStyles } from "./style.ts";
 
@@ -86,4 +86,21 @@ test("a graph takes other styles where it stands", () => {
     color: "#222222",
     path: "curved",
   });
+});
+
+test("a node keeps its key when nodes before it leave", () => {
+  const keys = new Keys();
+  const all = { nodes: [node("a"), node("b")], edges: [] };
+  const less = { nodes: [node("b")], edges: [] };
+  const [first, second] = [all, less].map((data) =>
+    toGraph(data, resolveStyles(data, {}), layOut(data, "grid", {}), keys),
+  );
+  expect(second.nodes()).toEqual([first.nodes()[1]]);
+});
+
+test("a node is put elsewhere, one that is not drawn nowhere", () => {
+  const graph = drawn({ nodes: [node("a")], edges: [] });
+  putNode(graph, "0", { x: 7, y: 8 });
+  putNode(graph, "1", { x: 1, y: 1 });
+  expect(graph.mapNodes((_, { x, y }) => [x, y])).toEqual([[7, 8]]);
 });

@@ -91,6 +91,7 @@
     ["Spotlight a", () => (spotlight = "a")],
     ["No spotlight", () => (spotlight = undefined)],
     ["Mute in olive", () => (mutedColor = "#808000")],
+    ["Hide a", () => (hidden = "a")],
     ["Hide c", () => (hidden = "c")],
     ["Show all", () => (hidden = undefined)],
     ["Add a node", () => (nodes = [...nodes, node("added")])],

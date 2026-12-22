@@ -4,6 +4,8 @@ package/dist/GraphView.svelte
 package/dist/GraphView.svelte.d.ts
 package/dist/data.d.ts
 package/dist/data.js
+package/dist/drag.d.ts
+package/dist/drag.js
 package/dist/drawing.d.ts
 package/dist/drawing.js
 package/dist/graph.d.ts

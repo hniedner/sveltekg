@@ -33,7 +33,8 @@ layout. Nothing below the heading "Planned" exists yet.
 ### Methods
 
 The component has three methods, reached through `bind:this`: `relayout()`, `fit()`, which shows the graph whole, and
-`flyTo(id)`, which moves the view to a node. They do nothing without a drawing. With `prefers-reduced-motion` the view
+`flyTo(id)`, which moves the view to a node. While the drawing is loading or taken away they
+wait for it; where there is none they do nothing. With `prefers-reduced-motion` the view
 jumps.
 
 ```svelte

@@ -39,10 +39,9 @@ function flyTo(
   { nodes }: GraphData,
   { to, still }: Wish,
 ): void {
-  const index = nodes.findIndex(({ id }) => id === to);
-  if (index < 0) return;
-  if (still) drawing.jumpTo(index);
-  else drawing.glideTo(index);
+  if (to === undefined || !nodes.some(({ id }) => id === to)) return;
+  if (still) drawing.jumpTo(to);
+  else drawing.glideTo(to);
 }
 
 const isShown = (shown: Shown | undefined, now: Shown) =>

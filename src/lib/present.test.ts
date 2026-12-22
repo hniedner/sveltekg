@@ -52,7 +52,7 @@ test.each([
     more,
     stay,
     { ...no, to: "b" },
-    ["show", "glide to 1"],
+    ["show", "glide to b"],
   ],
   [
     "or jumps",
@@ -60,7 +60,7 @@ test.each([
     more,
     stay,
     { ...no, to: "b", still: true },
-    ["show", "jump to 1"],
+    ["show", "jump to b"],
   ],
   [
     "an unknown node moves nothing",
@@ -77,8 +77,8 @@ test.each([
     show: call("show"),
     restyle: call("restyle"),
     fit: call("fit"),
-    jumpTo: (index: number) => void calls.push(`jump to ${index}`),
-    glideTo: (index: number) => void calls.push(`glide to ${index}`),
+    jumpTo: (id: string) => void calls.push(`jump to ${id}`),
+    glideTo: (id: string) => void calls.push(`glide to ${id}`),
   };
   const places = { forget: call("forget"), update: () => arrangement };
   const view = {

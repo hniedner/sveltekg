@@ -39,13 +39,25 @@ function asked(
 /** Where the nodes stand, through changes of the data, the layout and its options */
 export class Positions {
   #state: State | undefined;
+  #layout = 0;
+
+  /** Counts the full layouts */
+  get layout(): number {
+    return this.#layout;
+  }
+
+  of(id: string): Place | undefined {
+    return this.#state?.positions.get(id);
+  }
 
   /**
-   * A node was dragged. It stays there until the graph is laid out anew. The map stays the same one: the drawing has
-   * the node there already
+   * Puts a node elsewhere until the graph is laid out anew, and answers whether there is such a node. The map stays the
+   * same one, so a drawing that has moved the node itself is not made again
    */
-  move(id: string, place: Place): void {
-    if (this.#state?.positions.has(id)) this.#state.positions.set(id, place);
+  move(id: string, place: Place): boolean {
+    if (!this.#state?.positions.has(id)) return false;
+    this.#state.positions.set(id, place);
+    return true;
   }
 
   /** The next update lays out anew */
@@ -80,6 +92,7 @@ export class Positions {
     name: GraphLayout,
     options: LayoutOptions,
   ): Arrangement {
+    this.#layout += 1;
     const active = resolve(data, name, options);
     const positions = new Map(layOut(data, active, options));
     const wanted = asked(name, active, options);

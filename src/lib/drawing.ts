@@ -14,9 +14,20 @@ import {
   sdfSquare,
   sdfTriangle,
 } from "sigma/rendering";
-import type { CameraState } from "sigma/types";
+import type {
+  CameraState,
+  SigmaEventPayload,
+  SigmaNodeEventPayload,
+} from "sigma/types";
 import type { GraphData } from "./data.ts";
-import { restyle, toGraph, type DrawnGraph, type DrawnNode } from "./graph.js";
+import {
+  Keys,
+  putNode,
+  restyle,
+  toGraph,
+  type DrawnGraph,
+  type DrawnNode,
+} from "./graph.js";
 import { boxOf, type Place, type Places } from "./layout/place.js";
 import {
   depth,
@@ -26,6 +37,7 @@ import {
   ofEdge,
   ofNode,
 } from "./state-fields.js";
+import type { Target } from "./pointer.ts";
 import type { nodeStates } from "./states.ts";
 import { resolveStyles, type Styles } from "./style.js";
 import type { GraphNode } from "./types.ts";
@@ -105,7 +117,8 @@ const STYLES = {
   },
 } as const;
 
-// Loaded with the drawing: the layout libraries are of no use without it
+// Loaded with the drawing: of no use without it
+export { Drag } from "./drag.js";
 export { Positions } from "./layout/positions.js";
 
 export interface Drawing {
@@ -120,20 +133,28 @@ export interface Drawing {
   ): void;
   /** Shows the whole of these places, at once */
   fit(places: Places): void;
-  /** Moves the view to the node at this place in the data, at once or in a glide */
-  jumpTo(index: number): void;
-  glideTo(index: number): void;
+  /** Moves the view to a node that is drawn, at once or in a glide */
+  jumpTo(id: string): void;
+  glideTo(id: string): void;
+  /** Puts a node elsewhere, if it is drawn */
+  put(id: string, place: Place): void;
   setDraggable(draggable: boolean): void;
   destroy(): void;
 }
 
 export interface DrawingEvents {
-  onnodeclick(node: GraphNode, event: MouseEvent | TouchEvent): void;
-  /** `keep` stops the zoom that the drawing library does on a double click */
-  onnodedblclick(node: GraphNode, keep: () => void): void;
-  onbackgroundclick(): void;
-  /** A node was dragged to a place */
-  onMove(node: GraphNode, place: Place): void;
+  onPress(at: Place): void;
+  onClick(target: Target, event: MouseEvent | TouchEvent): void;
+  /** `keep` stops the zoom that sigma does */
+  onDouble(
+    target: Target,
+    at: Place,
+    event: MouseEvent | TouchEvent,
+    keep: () => void,
+  ): void;
+  /** A drag of a node, with the pointer among the places of the graph */
+  onDragStart(node: GraphNode, pointer: Place): void;
+  onDrag(pointer: Place): void;
   /** The browser has taken the drawing's WebGL context away, as it does when a page holds too many */
   onLost(): void;
   onRestored(): void;
@@ -152,7 +173,7 @@ const newSigma = (graph: DrawnGraph, container: HTMLElement) =>
       itemSizesReference: "screen",
       enableEdgeEvents: true,
       renderEdgeLabels: true,
-      // Left to `listenToDrags`
+      // Dragged nodes are moved in `put`
       getNodeDragPosition: () => ({ x: 0, y: 0 }),
       setNodeDragPosition: () => undefined,
     },
@@ -163,57 +184,68 @@ const newSigma = (graph: DrawnGraph, container: HTMLElement) =>
   });
 type Drawn = ReturnType<typeof newSigma>;
 
-// Sigma moves a dragged node in the graph it was made with, not in the one it shows since (4.1.2), so this moves it. The
-// graph at the start of the drag is held on to: after a change of the data its key may be another node's
-function listenToDrags(
-  sigma: Drawn,
-  events: DrawingEvents,
-  shown: () => DrawnGraph,
-): void {
-  let graph = shown();
-  let offset = { x: 0, y: 0 };
-  sigma.on("nodeDragStart", ({ node, event }) => {
-    graph = shown();
-    const { x, y } = graph.getNodeAttributes(node);
-    const from = sigma.viewportToGraph(event);
-    offset = { x: x - from.x, y: y - from.y };
-  });
-  sigma.on("nodeDrag", ({ node, event }) => {
-    const { x, y } = sigma.viewportToGraph(event);
-    graph.mergeNodeAttributes(node, { x: x + offset.x, y: y + offset.y });
-  });
-  sigma.on("nodeDragEnd", ({ node }) => {
-    const { node: moved, x, y } = graph.getNodeAttributes(node);
-    events.onMove(moved, { x, y });
-  });
-}
-
 function listen(
   sigma: Drawn,
   events: DrawingEvents,
   drawn: (key: string) => DrawnNode,
 ): void {
-  sigma.on("clickNode", ({ node, event }) =>
-    events.onnodeclick(drawn(node).node, event.original),
+  const press = ({ event }: SigmaEventPayload) => events.onPress(event);
+  sigma.on("downNode", press);
+  sigma.on("downEdge", press);
+  sigma.on("downStage", press);
+  const click =
+    <Payload extends SigmaEventPayload>(target: (payload: Payload) => Target) =>
+    (payload: Payload) =>
+      events.onClick(target(payload), payload.event.original);
+  const double =
+    <Payload extends SigmaEventPayload>(target: (payload: Payload) => Target) =>
+    (payload: Payload) =>
+      events.onDouble(
+        target(payload),
+        payload.event,
+        payload.event.original,
+        () => payload.preventSigmaDefault(),
+      );
+  const node = (payload: SigmaNodeEventPayload) => drawn(payload.node).node;
+  sigma.on("clickNode", click(node));
+  sigma.on(
+    "clickEdge",
+    click(() => "edge"),
   );
-  // Sigma reports the second click of a double click as the double click alone
-  sigma.on("doubleClickNode", (payload) => {
-    const { node } = drawn(payload.node);
-    events.onnodeclick(node, payload.event.original);
-    events.onnodedblclick(node, () => payload.preventSigmaDefault());
-  });
-  sigma.on("clickStage", () => events.onbackgroundclick());
-  sigma.on("doubleClickStage", () => events.onbackgroundclick());
+  sigma.on(
+    "clickStage",
+    click(() => "background"),
+  );
+  sigma.on("doubleClickNode", double(node));
+  sigma.on(
+    "doubleClickEdge",
+    double(() => "edge"),
+  );
+  sigma.on(
+    "doubleClickStage",
+    double(() => "background"),
+  );
+  // Sigma would move a dragged node in the graph it was made with, not in the one it shows since (4.1.2). It is told to
+  // leave the node alone (newSigma), and the node is moved by its id
+  sigma.on("nodeDragStart", ({ node, event }) =>
+    events.onDragStart(drawn(node).node, sigma.viewportToGraph(event)),
+  );
+  sigma.on("nodeDrag", ({ event }) =>
+    events.onDrag(sigma.viewportToGraph(event)),
+  );
   sigma.on("webglContextLost", () => events.onLost());
   sigma.on("webglContextRestored", () => events.onRestored());
 }
 
 // The camera's part of a drawing
-function view(sigma: Drawn): Pick<Drawing, "fit" | "jumpTo" | "glideTo"> {
+function view(
+  sigma: Drawn,
+  keys: Keys,
+): Pick<Drawing, "fit" | "jumpTo" | "glideTo"> {
   const camera = sigma.getCamera();
-  const near = (index: number) => ({
+  const near = (id: string) => ({
     ...sigma.graphToFramedGraph(
-      sigma.getGraph().getNodeAttributes(String(index)),
+      sigma.getGraph().getNodeAttributes(keys.of(id)),
     ),
     ratio: Math.min(camera.ratio, NEAR),
   });
@@ -229,11 +261,11 @@ function view(sigma: Drawn): Pick<Drawing, "fit" | "jumpTo" | "glideTo"> {
       sigma.setCustomBBox(boxOf(places)).refresh();
       jump(DEFAULT_CAMERA_STATE);
     },
-    jumpTo(index) {
-      jump(near(index));
+    jumpTo(id) {
+      jump(near(id));
     },
-    glideTo(index) {
-      void camera.animate(near(index), GLIDE);
+    glideTo(id) {
+      void camera.animate(near(id), GLIDE);
     },
   };
 }
@@ -243,17 +275,17 @@ export function createDrawing(
   container: HTMLElement,
   events: DrawingEvents,
 ): Drawing {
+  const keys = new Keys();
   const empty = { nodes: [], edges: [] };
   let graph = toGraph(empty, resolveStyles(empty, {}), new Map());
   const sigma = newSigma(graph, container);
   listen(sigma, events, (key) => graph.getNodeAttributes(key));
-  listenToDrags(sigma, events, () => graph);
   // Sigma itself follows only the window
   const observer = new ResizeObserver(() => sigma.resize().scheduleRefresh());
   observer.observe(container);
   return {
     show(data, styles, places) {
-      graph = toGraph(data, styles, places);
+      graph = toGraph(data, styles, places, keys);
       sigma.setGraph(graph);
     },
     restyle(styles) {
@@ -267,7 +299,10 @@ export function createDrawing(
         sigma.setEdgeState(String(index), { muted }),
       );
     },
-    ...view(sigma),
+    ...view(sigma, keys),
+    put(id, place) {
+      putNode(graph, keys.of(id), place);
+    },
     setDraggable(draggable) {
       sigma.setSetting("enableNodeDrag", draggable);
     },

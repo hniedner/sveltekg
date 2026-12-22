@@ -5,7 +5,7 @@
   import type { Drawing, Positions } from "./drawing.ts";
   import { unheard, warn } from "./issues.js";
   import { DEFAULT_MESSAGES } from "./messages.js";
-  import { nodeClick, type NodeClick } from "./pointer.js";
+  import { Pointer, type NodeClick } from "./pointer.js";
   import { present, type Shown } from "./present.js";
   import { edgeMuted, nodeStates } from "./states.js";
   import { resolveStyles } from "./style.js";
@@ -163,26 +163,37 @@
     ask();
   }
 
+  const pointer = new Pointer({
+    click: (node, click) => onnodeclick?.(node, click),
+    dblclick: (node) => {
+      onnodedblclick?.(node);
+      return onnodedblclick !== undefined;
+    },
+    background: () => onbackgroundclick?.(),
+  });
+
   // Loads the drawing library and draws into the element; returns what ends both
   function start(element: HTMLElement): () => void {
     let ended = false;
     let own: Drawing | undefined;
     import("./drawing.js")
-      .then(({ createDrawing, Positions }) => {
+      .then(({ createDrawing, Drag, Positions }) => {
         if (ended) return;
+        const positions = new Positions();
+        let drag: InstanceType<typeof Drag> | undefined;
         own = createDrawing(element, {
-          onnodeclick: (node, event) => onnodeclick?.(node, nodeClick(event)),
-          onnodedblclick: (node, keep) => {
-            if (!onnodedblclick) return;
-            keep();
-            onnodedblclick(node);
+          onPress: (at) => pointer.press(at),
+          onClick: (target, event) => pointer.click(target, event),
+          onDouble: (...what) => pointer.double(...what),
+          onDragStart: ({ id }, at) => (drag = new Drag(positions, id, at)),
+          onDrag: (at) => {
+            const place = drag?.to(at);
+            if (drag && place) own?.put(drag.id, place);
           },
-          onbackgroundclick: () => onbackgroundclick?.(),
-          onMove: ({ id }, place) => stage?.positions.move(id, place),
           onLost: () => (lost = true),
           onRestored: () => (lost = false),
         });
-        stage = { drawing: own, positions: new Positions() };
+        stage = { drawing: own, positions };
       })
       .catch((error: unknown) => {
         if (!ended) fail(error);

@@ -1,6 +1,6 @@
 import { MultiDirectedGraph } from "graphology";
 import type { GraphData } from "./data.ts";
-import type { Places } from "./layout/place.ts";
+import type { Place, Places } from "./layout/place.ts";
 import type { StateStyles, Styles } from "./style.ts";
 import type { EdgeStyle, GraphEdge, GraphNode, NodeStyle } from "./types.ts";
 
@@ -49,18 +49,30 @@ const edgeLook = (
 });
 
 /**
- * The data as the graph the drawing reads. A key of the graph is the node's or edge's place in the data, not an id:
- * graphology and sigma look keys up in plain objects, where an id such as "__proto__" would reach the built-in ones.
+ * The keys of the drawn nodes: numbers, not ids. graphology and sigma look keys up in plain objects, where an id such
+ * as "__proto__" would reach the built-in ones. A node keeps its key through changes of the data, by which sigma knows
+ * what is hovered or dragged.
  */
+export class Keys {
+  readonly #byId = new Map<string, string>();
+
+  of(id: string): string {
+    const key = this.#byId.get(id) ?? String(this.#byId.size);
+    this.#byId.set(id, key);
+    return key;
+  }
+}
+
+/** The data as the graph the drawing reads. The key of an edge is its place in the data. */
 export function toGraph(
   { nodes, edges }: GraphData,
   styles: Styles,
   places: Places,
+  keys = new Keys(),
 ): DrawnGraph {
   const graph: DrawnGraph = new MultiDirectedGraph();
-  const keys = new Map(nodes.map((node, index) => [node.id, String(index)]));
   nodes.forEach((node, index) =>
-    graph.addNode(String(index), {
+    graph.addNode(keys.of(node.id), {
       ...nodeLook(node, styles.nodes[index], styles),
       ...places.get(node.id)!,
       node,
@@ -69,19 +81,26 @@ export function toGraph(
   edges.forEach((edge, index) =>
     graph.addEdgeWithKey(
       String(index),
-      keys.get(edge.source),
-      keys.get(edge.target),
+      keys.of(edge.source),
+      keys.of(edge.target),
       edgeLook(edge, styles.edges[index], styles),
     ),
   );
   return graph;
 }
 
+/** Puts a node elsewhere; one that is hidden meanwhile is not in the graph */
+export function putNode(graph: DrawnGraph, key: string, place: Place): void {
+  if (graph.hasNode(key)) graph.mergeNodeAttributes(key, place);
+}
+
 /** Gives the nodes and edges of a graph other styles, where they are, and the labels they have now */
 export function restyle(graph: DrawnGraph, styles: Styles): void {
-  graph.updateEachNodeAttributes((key, drawn) => ({
+  // The graph holds its nodes in the order of the data
+  let index = 0;
+  graph.updateEachNodeAttributes((_, drawn) => ({
     ...drawn,
-    ...nodeLook(drawn.node, styles.nodes[Number(key)], styles),
+    ...nodeLook(drawn.node, styles.nodes[index++], styles),
   }));
   graph.updateEachEdgeAttributes((key, { edge }) =>
     edgeLook(edge, styles.edges[Number(key)], styles),
