@@ -6,7 +6,7 @@ import { Keys, putNodes, toGraph } from "./graph.ts";
 import { ForceRun } from "./layout/force.ts";
 import { layOut } from "./layout/layout.ts";
 import { boxOf, type Place, type Places } from "./layout/place.ts";
-import { closestAt, radiusAt, shareAt } from "./legible.ts";
+import { closestAt, keepSingles, radiusAt, shareAt } from "./legible.ts";
 import { resolveStyles } from "./style.ts";
 import { view } from "./view.ts";
 import { distance, graph, median, terminology } from "../../test/graphs.ts";
@@ -338,3 +338,31 @@ test.each<[string, number, (data: GraphData) => Places]>([
     expect(between).toBeGreaterThanOrEqual(2.5 * 20 * share);
   },
 );
+
+test("the nodes that are singled out are drawn anew when the share has changed, and only then", () => {
+  let share = 1;
+  const drawn: string[][] = [];
+  const it = keepSingles(
+    () => share,
+    (keys) => drawn.push(keys),
+  );
+  share = 0.5;
+  it.drawn();
+  expect(drawn).toEqual([]);
+  it.mark(["1", "2"]);
+  it.hover("2");
+  it.drawn();
+  expect(drawn).toEqual([]);
+  share = 0.6;
+  it.drawn();
+  it.drawn();
+  expect(drawn).toEqual([["1", "2"]]);
+  it.mark([]);
+  share = 0.7;
+  it.drawn();
+  expect(drawn).toEqual([["1", "2"], ["2"]]);
+  it.hover();
+  share = 0.8;
+  it.drawn();
+  expect(drawn).toHaveLength(2);
+});
