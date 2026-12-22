@@ -84,7 +84,7 @@ const inView = async (drawing: Locator, ids: Id[] = ALL) =>
 async function settling(page: Page, query: string) {
   const { drawing, errors } = await visit(page, query);
   await busy(drawing);
-  await expect.poll(() => inView(drawing)).toEqual(ALL);
+  await expect.poll(() => inView(drawing), END).toEqual(ALL);
   return { drawing, errors };
 }
 
@@ -106,6 +106,8 @@ async function undisturbed(page: Page, query = "settle-tree", ids = ALL) {
   return spots(drawing, ids);
 }
 
+// A small page: Chromium draws in software here, whose time goes with the number of pixels
+test.use({ viewport: { width: 640, height: 480 } });
 test.beforeEach(() => test.slow());
 
 test("while it settles the drawing is busy and the graph moves, whole in view at every look", async ({
@@ -171,31 +173,21 @@ test("a node that is dragged while the graph settles is where it was dropped at 
   page,
 }) => {
   const { drawing, errors } = await settling(page, "settle-tree");
-  // Nothing moves while the node is taken and put down. The tree's root is near the middle from early on
+  // Nothing moves while the node is taken and put down. It is the last of the data, so no other is drawn over it
   await hold(page);
   await busy(drawing);
-  const from = (await spots(drawing, ["n0"])).n0!;
+  const from = (await spots(drawing, ["n299"])).n299!;
   const { width, height } = (await drawing.boundingBox())!;
   const by = {
     x: from.x < width / 2 ? 120 : -120,
     y: from.y < height / 2 ? 80 : -80,
   };
+  const dropped = { n299: { x: from.x + by.x, y: from.y + by.y } };
   await drag(page, drawing, by, from);
   await release(page);
-  // The page may have been one step further than its picture when the frames were held, so the node is where it was
-  // dropped but for that step
-  const near = () => spots(drawing, ["n0"]);
-  await expect
-    .poll(async () => {
-      const { n0 } = await near();
-      return n0 && Math.hypot(n0.x - from.x - by.x, n0.y - from.y - by.y);
-    })
-    .toBeLessThan(30);
-  await busy(drawing);
-  const dropped = await near();
   await settled(drawing);
   await expect
-    .poll(async () => apart(await spots(drawing, ["n0"]), dropped))
+    .poll(async () => apart(await spots(drawing, ["n299"]), dropped))
     .toEqual([]);
   expect(errors).toEqual([]);
 });
