@@ -143,3 +143,10 @@ test("without a node there is neither button nor application, and they come back
   expect(screen.getByRole("application")).toBeTruthy();
   expect(screen.getByRole("button")).toBeTruthy();
 });
+
+test("a node whose label is missing in unchecked data has a name for its button", () => {
+  const { button } = shown({
+    nodes: [{ id: "a", label: null as unknown as string }],
+  });
+  expect(button().getAttribute("aria-label")).toBe("Node without a label");
+});

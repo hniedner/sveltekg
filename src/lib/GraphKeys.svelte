@@ -208,7 +208,7 @@
       <button
         type="button"
         class={["skg-current", ring && "skg-ring"]}
-        aria-label={words.node(current.label, current.type)}
+        aria-label={words.node(String(current.label ?? ""), current.type)}
         aria-pressed={selected?.includes(current.id)}
         bind:this={button}
         onfocus={arrive}

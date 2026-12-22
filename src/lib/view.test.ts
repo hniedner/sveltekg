@@ -434,3 +434,10 @@ test.each([
     expect(now()).toEqual(left);
   },
 );
+
+test("a node that is not drawn, as while the browser has taken the drawing away, is not revealed", () => {
+  const { it, now } = placed();
+  const before = now();
+  it.reveal("unknown", true);
+  expect(now()).toEqual(before);
+});

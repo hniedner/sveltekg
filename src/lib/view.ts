@@ -125,7 +125,11 @@ function panner(
       by(x * width, -y * height, still);
     },
     reveal(id, still) {
-      const place = sigma.getGraph().getNodeAttributes(keys.of(id));
+      const graph = sigma.getGraph();
+      const key = keys.of(id);
+      // What changes while the browser has taken the drawing away is not in it yet
+      if (!graph.hasNode(key)) return;
+      const place = graph.getNodeAttributes(key);
       const at = sigma.framedGraphToViewport(
         sigma.graphToFramedGraph(place),
         goal(),
