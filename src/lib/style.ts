@@ -73,6 +73,12 @@ type Layers<Style> = readonly (readonly [
   (GraphNode | GraphEdge)?,
 ])[];
 
+// By name, not from a copy: the reactive fields of a class are accessors, which a spread leaves out
+const read = <Style, Field extends keyof Style>(
+  layer: SomeOf<Style> | null | undefined,
+  field: Field,
+) => layer?.[field];
+
 // Field by field, the highest layer that gives a usable value
 function merge<Style extends object>(
   lowest: Style,
@@ -81,35 +87,33 @@ function merge<Style extends object>(
 ): Style {
   const merged = { ...lowest };
   const fields = Object.keys(lowest) as (keyof Style & string)[];
-  for (const [layer, of] of layers) {
-    const given: SomeOf<Style> = { ...layer };
+  for (const [layer, of] of layers)
     for (const field of fields) {
-      const value = given[field];
+      const value = read(layer, field);
       if (value === undefined) continue;
       if (USABLE[field](value)) merged[field] = value;
       else report(field, value, of);
     }
-  }
   return merged;
 }
 
 // Only an entry of the application's own: a type may be named as something every object has
 const ofType = <Style>(
-  styles: Readonly<Record<string, Style>> = {},
+  styles: Readonly<Record<string, Style>> | null | undefined,
   type = "",
 ): Style | undefined =>
-  Object.hasOwn(styles, type) ? styles[type] : undefined;
+  styles && Object.hasOwn(styles, type) ? styles[type] : undefined;
 
 export function resolveNodeStyle(
   node: GraphNode,
-  { graphStyle = {}, nodeStyle }: StyleRules,
+  { graphStyle, nodeStyle }: StyleRules,
   report: Report,
 ): NodeStyle {
   return merge(
     NODE,
     [
-      [graphStyle.node],
-      [ofType(graphStyle.nodeTypes, node.type)],
+      [graphStyle?.node],
+      [ofType(graphStyle?.nodeTypes, node.type)],
       [nodeStyle?.(node), node],
     ],
     report,
@@ -118,14 +122,14 @@ export function resolveNodeStyle(
 
 export function resolveEdgeStyle(
   edge: GraphEdge,
-  { graphStyle = {}, edgeStyle }: StyleRules,
+  { graphStyle, edgeStyle }: StyleRules,
   report: Report,
 ): EdgeStyle {
   return merge(
     EDGE,
     [
-      [graphStyle.edge],
-      [ofType(graphStyle.edgeTypes, edge.type)],
+      [graphStyle?.edge],
+      [ofType(graphStyle?.edgeTypes, edge.type)],
       [edgeStyle?.(edge), edge],
     ],
     report,
@@ -147,11 +151,10 @@ export function resolveStyles(
   const issues: DataIssue[] = [];
   const report: Report = (field, value, of) =>
     issues.push({ kind: "unusable-style", field, value, of });
-  const { graphStyle = {} } = rules;
   return {
     nodes: nodes.map((node) => resolveNodeStyle(node, rules, report)),
     edges: edges.map((edge) => resolveEdgeStyle(edge, rules, report)),
-    ...merge(LABEL, [[graphStyle]], report),
+    ...merge(LABEL, [[rules.graphStyle]], report),
     issues,
   };
 }

@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { resolveEdgeStyle, resolveNodeStyle } from "./style.ts";
+import { resolveEdgeStyle, resolveNodeStyle, resolveStyles } from "./style.ts";
 import type { EdgeStyle, GraphStyle, NodeStyle } from "./types.ts";
 
 const node = { id: "a", label: "Heart", type: "organ" };
@@ -239,3 +239,37 @@ test.each([
     expect(report.mock.calls).toEqual([[field, value, edge]]);
   },
 );
+
+test("a style whose fields are accessors, as a class with reactive fields has them, is read", () => {
+  class Look {
+    get color() {
+      return "#111111";
+    }
+    get labelColor() {
+      return "#222222";
+    }
+  }
+  const look = new Look();
+  expect(resolveNodeStyle(node, { nodeStyle: () => look }, vi.fn()).color).toBe(
+    "#111111",
+  );
+  const data = { nodes: [node], edges: [] };
+  expect(resolveStyles(data, { graphStyle: look }).labelColor).toBe("#222222");
+});
+
+test("null, as unchecked data may have it, is no style", () => {
+  const none = null as unknown as undefined;
+  const graphStyle = {
+    node: none,
+    nodeTypes: none,
+    edge: none,
+    edgeTypes: none,
+  };
+  const rules = { graphStyle, nodeStyle: () => none, edgeStyle: () => none };
+  const report = vi.fn();
+  expect(resolveNodeStyle(node, rules, report)).toEqual(NODE);
+  expect(resolveEdgeStyle(edge, rules, report)).toEqual(EDGE);
+  expect(resolveNodeStyle(node, { graphStyle: none }, report)).toEqual(NODE);
+  expect(resolveEdgeStyle(edge, { graphStyle: none }, report)).toEqual(EDGE);
+  expect(report).not.toHaveBeenCalled();
+});

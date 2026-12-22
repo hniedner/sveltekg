@@ -21,7 +21,9 @@
   import { hasWebGL2 } from "./webgl.js";
 
   interface Props {
+    /** Another array is other data. Keep one while the data stays: an inline `[]` is another on every update */
     nodes: readonly GraphNode[];
+    /** As `nodes`. An edge needs both its nodes */
     edges: readonly GraphEdge[];
     /** The accessible name of the graph */
     label: string;
