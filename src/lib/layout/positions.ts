@@ -58,6 +58,11 @@ export class Positions {
     return this.#layout;
   }
 
+  /** The layout the nodes stand in, also when `auto` would by now choose another */
+  get active(): LayoutName | undefined {
+    return this.#state?.active;
+  }
+
   /** The layout that is still being computed; `follow` takes the places over from it */
   get run(): ForceRun | undefined {
     return this.#run;

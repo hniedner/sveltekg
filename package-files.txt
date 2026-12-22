@@ -2,6 +2,8 @@ package/LICENSE
 package/README.md
 package/dist/GraphControls.svelte
 package/dist/GraphControls.svelte.d.ts
+package/dist/GraphLayoutChooser.svelte
+package/dist/GraphLayoutChooser.svelte.d.ts
 package/dist/GraphView.svelte
 package/dist/GraphView.svelte.d.ts
 package/dist/data.d.ts

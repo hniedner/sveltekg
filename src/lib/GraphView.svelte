@@ -22,6 +22,7 @@
     GraphStyle,
     LayoutOptions,
     NodeStyle,
+    ResolvedLayout,
     SomeOf,
   } from "./types.ts";
   import { visibleData } from "./visible.js";
@@ -41,6 +42,11 @@
      */
     layout?: GraphLayout | undefined;
     layoutOptions?: LayoutOptions | undefined;
+    /**
+     * Hears which layout the nodes stand in, first and whenever it changes: what `auto` stands for, or the one named.
+     * Not called where nothing is drawn
+     */
+    onlayout?: ((resolved: ResolvedLayout) => void) | undefined;
     /** The look of the graph, for all nodes and edges and by type */
     graphStyle?: GraphStyle | undefined;
     /**
@@ -91,6 +97,7 @@
     label,
     layout = "auto",
     layoutOptions,
+    onlayout,
     graphStyle,
     nodeStyle,
     edgeStyle,
@@ -147,6 +154,7 @@
   const settling = $derived(run !== undefined && !lost);
   let still = $state(false);
   const arranging = $derived(settling && still);
+  let resolved = $state<ResolvedLayout>();
 
   function fail(error: unknown): void {
     without = "failed";
@@ -266,6 +274,7 @@
     to = undefined;
     zoom = 0;
     run = positions.run;
+    resolved = positions.active;
   });
 
   // On its own: a style that changes with every frame would take each frame back
@@ -288,7 +297,12 @@
   });
   $effect(() => stage?.drawing.setDraggable(draggable));
 
-  // Untracked: a handler may read and change the application's state
+  // Untracked, as below: a handler may read and change the application's state
+  $effect(() => {
+    const now = resolved;
+    if (now) untrack(() => onlayout?.(now));
+  });
+
   let heard: { of?: GraphData; issues: readonly DataIssue[] } = { issues: [] };
   $effect(() => {
     const before = heard.of === data ? heard.issues : [];

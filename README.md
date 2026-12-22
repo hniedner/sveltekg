@@ -22,6 +22,8 @@ layout. Nothing below the heading "Planned" exists yet.
   muted), `showNode` and `showEdge` (what is hidden keeps its place). `graphStyle.states` sets how hovered, selected and
   muted look. It hears of `onnodeclick`, `onnodedblclick` and `onbackgroundclick`.
 - A node can be dragged and stays there until the next layout; `draggable={false}` turns that off.
+- `GraphLayoutChooser` is a labelled select of the layouts the application offers, placed anywhere on the page. `GraphView`
+  tells by `onlayout` which layout `auto` stands for, and the chooser names it.
 - Buttons over the drawing zoom and show the whole graph; `controls={false}` removes them.
 - "Graph as text" under the drawing lists every node with the edges that leave it. It also serves where the browser has
   no WebGL2 or takes the drawing away.

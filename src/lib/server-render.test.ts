@@ -23,3 +23,19 @@ test("a server render names the group and draws nothing", async () => {
   // The server cannot know whether the browser has WebGL2
   expect(body).not.toContain("WebGL2");
 });
+
+test("a server render of the chooser has its label, its names and the current layout", async () => {
+  const { GraphLayoutChooser } = await import("./index.ts");
+  const { body } = render(GraphLayoutChooser, {
+    props: {
+      layouts: ["auto", "grid"],
+      layout: "grid",
+      resolved: "grid",
+      onchoose: () => {},
+    },
+  });
+  // Svelte's own comments, which hold no letters, may stand before a text
+  expect(body).toMatch(/<label[^>]*>[^a-zA-Z]*Layout/);
+  expect(body).toContain("Automatic");
+  expect(body).toMatch(/<option[^>]* selected[^>]*>[^a-zA-Z]*Grid/);
+});

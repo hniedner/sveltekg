@@ -478,3 +478,10 @@ test("there are default names for the buttons and their group", () => {
     expect.stringMatching(/whole/i),
   ]);
 });
+
+test("where nothing is drawn, no layout is reported", async () => {
+  const onlayout = vi.fn();
+  render(GraphView, { nodes, edges, label: "Anatomy", onlayout });
+  await screen.findByText(UNSUPPORTED);
+  expect(onlayout).not.toHaveBeenCalled();
+});

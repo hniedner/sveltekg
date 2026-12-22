@@ -88,6 +88,32 @@
   outline-offset: -4px;
 }
 
+.skg-chooser {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--skg-text, inherit);
+}
+
+/* A height and not a least one, which WebKit does not heed in a select */
+.skg-select {
+  height: 2rem;
+  padding: 0 0.5rem;
+  font: inherit;
+  color: var(--skg-text, CanvasText);
+  background-color: var(--skg-surface, Canvas);
+  border: 1px solid
+    var(
+      --skg-border,
+      color-mix(
+        in srgb,
+        var(--skg-text, CanvasText) 60%,
+        var(--skg-surface, Canvas)
+      )
+    );
+  border-radius: 0.25rem;
+}
+
 .skg-text {
   padding: 0.5rem 1rem;
   border-top: 1px solid
