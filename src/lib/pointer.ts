@@ -14,16 +14,16 @@ type Click = MouseEvent | TouchEvent;
 
 /** What the application hears */
 export interface Handlers {
-  click(node: GraphNode, click: NodeClick): void;
+  readonly click: (node: GraphNode, click: NodeClick) => void;
   /** Answers whether anyone listens */
-  dblclick(node: GraphNode): boolean;
-  background(): void;
+  readonly dblclick: (node: GraphNode) => boolean;
+  readonly background: () => void;
 }
 
 // In pixels, as far as the library lets a finger roll in a tap: a hand does not hold a pointer quite still
 const STILL = 10;
 
-const isAdditive = ({ ctrlKey, metaKey, shiftKey }: Click) =>
+export const isAdditive = ({ ctrlKey, metaKey, shiftKey }: Click) =>
   ctrlKey || metaKey || shiftKey;
 
 // No id is taken for an edge or the background

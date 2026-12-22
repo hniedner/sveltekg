@@ -13,6 +13,7 @@ import Restyle from "./Restyle.svelte";
 import Search from "./Search.svelte";
 import Settle from "./Settle.svelte";
 import Styles from "./Styles.svelte";
+import Text from "./Text.svelte";
 
 const page = new URLSearchParams(location.search).get("case") ?? "sample";
 if (page === "restyle") mount(Restyle, { target: document.body });
@@ -33,4 +34,6 @@ else if (page.startsWith("settle-"))
   mount(Settle, { target: document.body, props: { page } });
 else if (page.startsWith("style-"))
   mount(Styles, { target: document.body, props: { page } });
+else if (page.startsWith("text"))
+  mount(Text, { target: document.body, props: { page } });
 else mount(App, { target: document.body });

@@ -4,18 +4,18 @@
 >
   import { DEV } from "esm-env";
   import { untrack } from "svelte";
-  import { usableData, type GraphData } from "./data.js";
+  import { usableData } from "./data.js";
   import GraphControls from "./GraphControls.svelte";
   import GraphKeys from "./GraphKeys.svelte";
   import GraphText from "./GraphText.svelte";
   import type { Drawing, Positions } from "./drawing.ts";
-  import { unheard, warn } from "./issues.js";
+  import { listener, warn } from "./issues.js";
   import { follow, FRAMES } from "./layout/settle.js";
   import { DEFAULT_MESSAGES } from "./messages.js";
   import { isStill } from "./motion.js";
   import { own } from "./own.js";
   import { Pointer, type Handlers, type NodeClick } from "./pointer.js";
-  import { present, type Shown } from "./present.js";
+  import { NO_WISH, present, type Shown, type Wish } from "./present.js";
   import { edgeMuted, nodeStates } from "./states.js";
   import { resolveStyles } from "./style.js";
   import type {
@@ -162,16 +162,14 @@
   let stage = $state.raw<{ drawing: Drawing; positions: Positions }>();
   // What the methods below ask for; the effect that draws does it, with the data and options as they are by then
   let asked = $state(0);
-  let anew = false;
-  let whole = false;
-  let to: string | undefined;
-  let zoom = 0;
+  let wish = NO_WISH;
   // No drawing at all, or one the browser has taken away for now
   let without = $state<"unsupported" | "failed">();
   let lost = $state(false);
   const notice = $derived(without ?? (lost ? "lost" : undefined));
   // Kept here, where it outlasts data that are gone for a moment
   let textOpen = $state(false);
+  let text = $state<{ goTo(id: string): Promise<void> }>();
   let shown: Shown | undefined;
   // The nodes are still on their way, which a user who prefers reduced motion is told instead of shown
   let moving = $state.raw<Positions["moving"]>();
@@ -180,31 +178,35 @@
   const arranging = $derived(settling && still);
   let resolved = $state<ResolvedLayout>();
 
+  // The text is then all there is to see
+  function doWithout(why: "unsupported" | "failed"): void {
+    without = why;
+    textOpen = true;
+  }
+
   function fail(error: unknown): void {
-    without = "failed";
+    doWithout("failed");
     if (DEV) console.error("SvelteKG: the graph could not be drawn.", error);
   }
 
   // Untracked: an application may call the methods from an effect of its own
-  const ask = () => untrack(() => (asked += 1));
+  function ask(more: Partial<Wish>): void {
+    wish = { ...wish, ...more };
+    untrack(() => (asked += 1));
+  }
 
   /** Lays the graph out anew and shows it whole */
   export function relayout(): void {
-    anew = true;
-    zoom = 0;
-    ask();
+    ask({ anew: true, zoom: 0 });
   }
 
   /** Shows the whole graph */
   export function fit(): void {
-    whole = true;
-    zoom = 0;
-    ask();
+    ask({ whole: true, zoom: 0 });
   }
 
   function zoomBy(steps: number): void {
-    zoom += steps;
-    ask();
+    ask({ zoom: wish.zoom + steps });
   }
 
   /** Moves the view one step closer, down to a twentieth of the graph */
@@ -217,10 +219,13 @@
     zoomBy(-1);
   }
 
-  /** Moves the view to a node. An id that is unknown or hidden moves nothing */
+  /**
+   * Moves the view to a node, or where there is no drawing the focus to its entry in the text. An id that is unknown or
+   * hidden moves nothing
+   */
   export function flyTo(id: string): void {
-    to = id;
-    ask();
+    if (without) void text?.goTo(id);
+    else ask({ to: id });
   }
 
   const clicks: Handlers = {
@@ -237,7 +242,7 @@
   function start(element: HTMLElement): () => void {
     let ended = false;
     // Asked for while there was nothing to see
-    zoom = 0;
+    wish = { ...wish, zoom: 0 };
     let own: Drawing | undefined;
     import("./drawing.js")
       .then(({ createDrawing, dragging, Positions }) => {
@@ -272,7 +277,7 @@
   $effect(() => {
     if (!container) return;
     if (hasWebGL2()) return start(container);
-    without = "unsupported";
+    doWithout("unsupported");
   });
 
   $effect(() => {
@@ -283,11 +288,9 @@
     const view = { data, visible, layout, layoutOptions: options, styles };
     still = isStill();
     // Taken before: what is drawn may have the application ask for more, which is for the next time
-    const wish = { anew, whole, zoom, to, still: untrack(() => still) };
-    anew = whole = false;
-    to = undefined;
-    zoom = 0;
-    shown = present(drawing, positions, shown, view, wish);
+    const now = { ...wish, still: untrack(() => still) };
+    wish = NO_WISH;
+    shown = present(drawing, positions, shown, view, now);
     moving = positions.moving;
     resolved = positions.active;
   });
@@ -318,11 +321,9 @@
     if (now) untrack(() => onlayout?.(now));
   });
 
-  let heard: { of?: GraphData; issues: readonly DataIssue[] } = { issues: [] };
+  const unheard = listener();
   $effect(() => {
-    const before = heard.of === data ? heard.issues : [];
-    const fresh = unheard(before, [...data.issues, ...styles.issues]);
-    heard = { of: data, issues: [...before, ...fresh] };
+    const fresh = unheard(data, [...data.issues, ...styles.issues]);
     untrack(() =>
       fresh.forEach((issue) =>
         (ondataissue ?? warn)(own<DataIssue<Node, Edge>>(issue)),
@@ -376,8 +377,11 @@
       </div>
     {/if}
     <GraphText
+      bind:this={text}
       data={visible}
       {words}
+      {selected}
+      onclick={onnodeclick && clicks.click}
       open={textOpen}
       onopen={(now: boolean) => (textOpen = now)}
     />

@@ -7,7 +7,7 @@ const more = { nodes: [...data.nodes, { id: "b", label: "b" }], edges: [] };
 const positions = new Map([["a", { x: 0, y: 0 }]]);
 const moved = new Map([["a", { x: 1, y: 0 }]]);
 const shown = { data, positions };
-const no = { anew: false, whole: false, still: false };
+const no = { anew: false, whole: false, zoom: 0, still: false };
 const stay = { positions, fit: false };
 
 test.each([

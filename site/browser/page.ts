@@ -96,6 +96,12 @@ export function watch(page: Page) {
   return { errors, violations };
 }
 
+// The page's browser has no WebGL2: called before the page is opened
+export const withoutWebGL2 = (page: Page) =>
+  page.addInitScript(() => {
+    Reflect.deleteProperty(window, "WebGL2RenderingContext");
+  });
+
 // Two frames: what the page had queued has run
 export const settle = (page: Page) =>
   page.evaluate(

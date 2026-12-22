@@ -29,12 +29,18 @@ export interface Wish {
   /** The graph whole */
   readonly whole: boolean;
   /** So many steps closer, or further when negative */
-  readonly zoom?: number | undefined;
+  readonly zoom: number;
   /** The view at the node with this id */
   readonly to?: string | undefined;
   /** Without a glide */
   readonly still: boolean;
 }
+
+export const NO_WISH: Omit<Wish, "still"> = {
+  anew: false,
+  whole: false,
+  zoom: 0,
+};
 
 function flyTo(
   drawing: Pick<Drawing, "jumpTo" | "glideTo">,
@@ -52,7 +58,7 @@ function move(
   wish: Wish,
 ): void {
   flyTo(drawing, visible, wish);
-  if (wish.zoom) drawing.zoom(wish.zoom, wish.still);
+  if (wish.zoom !== 0) drawing.zoom(wish.zoom, wish.still);
 }
 
 const isShown = (shown: Shown | undefined, now: Shown) =>

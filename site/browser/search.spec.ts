@@ -74,6 +74,11 @@ test("with the keyboard alone, typing leads to the chosen node in the middle of 
   await expect(options).toHaveCount(0);
   await expect(events).toHaveText(["chose arch"]);
   await expect.poll(() => centred(drawing, "arch")).toBe(true);
+  // With a drawing flyTo() moves the view alone: the focus is still in the field, and the text still closed
+  await expect(field).toBeFocused();
+  await expect(
+    page.getByRole("group", { name: "Found" }).getByRole("listitem"),
+  ).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

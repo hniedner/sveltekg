@@ -331,3 +331,52 @@
       )
     );
 }
+
+/* An entry out of view is not drawn, but is found and focused as any other. Its height is a guess until then */
+.skg-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 4rem;
+}
+
+.skg-item:focus {
+  outline: 2px solid var(--skg-text, CanvasText);
+  outline-offset: -2px;
+}
+
+/* A node's name, which is a click on the node */
+.skg-name {
+  min-height: 1.5rem;
+  margin: 0;
+  padding: 0 0.5rem;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  color: var(--skg-text, CanvasText);
+  background-color: var(--skg-surface, Canvas);
+  border: 1px solid
+    var(
+      --skg-border,
+      color-mix(
+        in srgb,
+        var(--skg-text, CanvasText) 60%,
+        var(--skg-surface, Canvas)
+      )
+    );
+  border-radius: 0.25rem;
+  cursor: pointer;
+}
+
+/* To another entry */
+.skg-link {
+  min-height: 1.5rem;
+  margin: 0 0.5rem 0 0;
+  padding: 0;
+  font: inherit;
+  text-align: start;
+  text-decoration-line: underline;
+  overflow-wrap: anywhere;
+  color: var(--skg-link, LinkText);
+  background-color: transparent;
+  border: 0;
+  cursor: pointer;
+}
