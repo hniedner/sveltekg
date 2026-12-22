@@ -1,4 +1,4 @@
-import type { GraphMessages } from "./types.ts";
+import type { GraphMessages, LayoutMessages } from "./types.ts";
 
 function counts(nodeCount: number, edgeCount: number): string {
   const nodes = nodeCount === 1 ? "node" : "nodes";
@@ -21,3 +21,16 @@ export const DEFAULT_MESSAGES: GraphMessages = {
   asText: (nodeCount, edgeCount) =>
     `Graph as text: ${counts(nodeCount, edgeCount)}`,
 };
+
+export const DEFAULT_LAYOUT_MESSAGES = {
+  label: "Layout",
+  names: {
+    auto: "Automatic",
+    force: "Force",
+    hierarchy: "Hierarchy",
+    radial: "Radial",
+    concentric: "Concentric",
+    grid: "Grid",
+  },
+  automatic: (name) => `Automatic (${name})`,
+} satisfies LayoutMessages;

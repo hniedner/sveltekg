@@ -23,3 +23,18 @@ test("a server render names the group and draws nothing", async () => {
   // The server cannot know whether the browser has WebGL2
   expect(body).not.toContain("WebGL2");
 });
+
+test("a server render of the chooser has its label, its names and the current layout", async () => {
+  const { GraphLayoutChooser } = await import("./index.ts");
+  const { body } = render(GraphLayoutChooser, {
+    props: {
+      layouts: ["auto", "grid"],
+      layout: "grid",
+      resolved: "grid",
+      onchoose: () => {},
+    },
+  });
+  expect(body).toMatch(/<label[^>]*>(<!--.*?-->)*Layout/);
+  expect(body).toContain("Automatic");
+  expect(body).toMatch(/<option[^>]* selected[^>]*>(<!--.*?-->)*Grid/);
+});

@@ -143,3 +143,15 @@ export interface LayoutOptions {
    */
   readonly center?: readonly string[] | undefined;
 }
+
+/** A layout of its own, which `auto` is not */
+export type ResolvedLayout = Exclude<GraphLayout, "auto">;
+
+/** The words of the part that chooses the layout */
+export interface LayoutMessages {
+  readonly label: string;
+  /** Those that are missing keep their own */
+  readonly names: Readonly<Partial<Record<GraphLayout, string>>>;
+  /** The name of `auto` once it is known which layout that is */
+  readonly automatic: (name: string) => string;
+}
