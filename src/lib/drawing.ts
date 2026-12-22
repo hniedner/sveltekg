@@ -38,7 +38,7 @@ import type { Target } from "./pointer.ts";
 import type { nodeStates } from "./states.ts";
 import { resolveStyles, type Styles } from "./style.js";
 import type { GraphNode } from "./types.ts";
-import { view } from "./view.js";
+import { view, type View } from "./view.js";
 
 // A regular octagon, flat side up. 0.92388 is the cosine of 22.5 degrees: its sides' distance from the centre for
 // corners at `size`
@@ -118,7 +118,6 @@ const STYLES = {
 // Loaded with the drawing: of no use without it
 export { Drag } from "./drag.js";
 export { Positions } from "./layout/positions.js";
-export { FRAMES, settle } from "./layout/settle.js";
 
 export interface Drawing {
   /** Replaces what is drawn; the view stays where it is */
@@ -212,9 +211,10 @@ function listen(
   sigma: Drawn,
   events: DrawingEvents,
   nodeAt: NodeAt,
-  release: () => void,
+  { leave, release }: Pick<View, "leave" | "release">,
 ): void {
-  sigma.getMouseCaptor().on("wheel", release);
+  // Not stopped: sigma leaves out some of the wheel's events and lets the zoom of an earlier one go on
+  sigma.getMouseCaptor().on("wheel", leave);
   const press = ({ event }: SigmaEventPayload) => {
     release();
     events.onPress(event);
@@ -268,8 +268,8 @@ export function createDrawing(
   let graph = toGraph(empty, resolveStyles(empty, {}), new Map());
   const sigma = newSigma(graph, container);
   const nodeAt = (key: string) => nodeOf(graph, key);
-  const { follow, release, ...camera } = view(sigma, keys);
-  listen(sigma, events, nodeAt, release);
+  const { follow, leave, release, ...camera } = view(sigma, keys);
+  listen(sigma, events, nodeAt, { leave, release });
   listenToDrags(sigma, events, nodeAt);
   // Sigma itself follows only the window
   const observer = new ResizeObserver(() => sigma.resize().scheduleRefresh());

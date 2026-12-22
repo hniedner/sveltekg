@@ -4,6 +4,7 @@
   import { usableData, type GraphData } from "./data.js";
   import type { Drawing, Positions } from "./drawing.ts";
   import { unheard, warn } from "./issues.js";
+  import { FRAMES, settle } from "./layout/settle.js";
   import { DEFAULT_MESSAGES } from "./messages.js";
   import { Pointer, type NodeClick } from "./pointer.js";
   import { present, type Shown } from "./present.js";
@@ -124,11 +125,7 @@
   const options = $derived(layoutOptions ?? {});
   let container = $state<HTMLElement>();
   // The drawing and where its nodes stand, once the library is loaded
-  let stage = $state.raw<{
-    drawing: Drawing;
-    positions: Positions;
-    settle: (onframe: (done: boolean) => void) => () => void;
-  }>();
+  let stage = $state.raw<{ drawing: Drawing; positions: Positions }>();
   // What the methods below ask for; the effect that draws does it, with the data and options as they are by then
   let asked = $state(0);
   let anew = false;
@@ -141,7 +138,8 @@
   let textOpen = $state(false);
   let shown: Shown | undefined;
   // The nodes are still on their way, which a user who prefers reduced motion is told instead of shown
-  let settling = $state(false);
+  let run = $state.raw<Positions["run"]>();
+  const settling = $derived(run !== undefined && !lost);
   let still = $state(false);
   const arranging = $derived(settling && still);
 
@@ -185,7 +183,7 @@
     let ended = false;
     let own: Drawing | undefined;
     import("./drawing.js")
-      .then(({ createDrawing, Drag, Positions, ...by }) => {
+      .then(({ createDrawing, Drag, Positions }) => {
         if (ended) return;
         const positions = new Positions();
         let drag: InstanceType<typeof Drag> | undefined;
@@ -205,11 +203,7 @@
           onLost: () => (lost = true),
           onRestored: () => (lost = false),
         });
-        stage = {
-          drawing: own,
-          positions,
-          settle: (onframe) => by.settle(positions.run!, by.FRAMES, onframe),
-        };
+        stage = { drawing: own, positions };
       })
       .catch((error: unknown) => {
         if (!ended) fail(error);
@@ -217,7 +211,8 @@
     return () => {
       ended = true;
       stage = undefined;
-      lost = settling = false;
+      lost = false;
+      run = undefined;
       shown = undefined;
       own?.destroy();
     };
@@ -233,7 +228,7 @@
     void asked;
     // A drawing that is taken away measures nothing: what changes meanwhile is drawn when it is back
     if (!stage || lost) return;
-    const { drawing, positions, settle } = stage;
+    const { drawing, positions } = stage;
     const view = { data, visible, layout, layoutOptions: options, styles };
     still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     shown = present(drawing, positions, shown, view, {
@@ -244,11 +239,16 @@
     });
     anew = whole = false;
     to = undefined;
-    settling = positions.run !== undefined;
-    if (!positions.run) return;
-    return settle((done) => {
+    run = positions.run;
+  });
+
+  // On its own: a style that changes with every frame would take each frame back
+  $effect(() => {
+    if (!stage || lost || !run) return;
+    const { drawing, positions } = stage;
+    return settle(run, FRAMES, (done) => {
       drawing.place(positions.follow()!);
-      settling = !done;
+      if (done) run = undefined;
     });
   });
 

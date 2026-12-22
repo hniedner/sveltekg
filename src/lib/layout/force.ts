@@ -8,9 +8,9 @@ const iterations = (order: number) => (order > 2000 ? 120 : 250);
 const overlapPasses = (order: number) => Math.min(50, Math.ceil(1e5 / order));
 
 const SIZE = 10;
-// The fields of a node in the arrays the libraries work on: x and y first in both
-const FORCE = { fields: 10, fixed: 9 };
-const OVERLAP = { fields: 3 };
+// The fields of a node in the array of ForceAtlas2: x and y come first, as in that of the passes, which has a size after
+const FIELDS = 10;
+const FIXED = 9;
 
 // The nodes on a circle in the order of the data, so the same data give the same places; nodes that start on one point
 // would never part
@@ -35,7 +35,6 @@ export class ForceRun {
   readonly #settings: object;
   readonly #nodes: Float32Array;
   readonly #edges: Float32Array;
-  #apart: Float32Array | undefined;
   #iterations = 0;
   #passes = 0;
   readonly #held = new Map<number, Place>();
@@ -72,25 +71,23 @@ export class ForceRun {
     this.#iterations -= 1;
   }
 
+  // Without the nodes that are held: the library would move them, and one far out makes a pass many times slower
   #part(): void {
-    this.#apart ??= Float32Array.from(
-      { length: this.#index.size * OVERLAP.fields },
-      (_, at) => this.#forParting(Math.floor(at / OVERLAP.fields), at),
+    const free = [...this.#index.values()].filter(
+      (node) => !this.#held.has(node),
     );
-    const parted = noverlapStep(this.#apart);
+    const places = new Float32Array(
+      free.flatMap((node) => [...this.#place(node), SIZE]),
+    );
+    const parted = noverlapStep(places);
+    free.forEach((node, at) =>
+      this.#nodes.set(places.subarray(at * 3, at * 3 + 2), node * FIELDS),
+    );
     this.#passes = parted ? 0 : this.#passes - 1;
-    // The library knows no fixed node
-    this.#held.forEach((place, node) => this.#put(node, place));
   }
 
-  #forParting(node: number, at: number): number {
-    const field = at % OVERLAP.fields;
-    return field === 2 ? SIZE : this.#nodes[node * FORCE.fields + field];
-  }
-
-  #put(node: number, { x, y }: Place): void {
-    this.#nodes.set([x, y], node * FORCE.fields);
-    this.#apart?.set([x, y], node * OVERLAP.fields);
+  #place(node: number): Float32Array {
+    return this.#nodes.subarray(node * FIELDS, node * FIELDS + 2);
   }
 
   /** Puts a node somewhere for good; the others go on around it */
@@ -98,19 +95,16 @@ export class ForceRun {
     const node = this.#index.get(id);
     if (node === undefined) return;
     this.#held.set(node, place);
-    this.#nodes[node * FORCE.fields + FORCE.fixed] = 1;
-    this.#put(node, place);
+    this.#nodes.set([place.x, place.y], node * FIELDS);
+    this.#nodes[node * FIELDS + FIXED] = 1;
   }
 
   /** Where the nodes stand now */
   places(): Places {
-    const from = this.#apart ?? this.#nodes;
-    const { fields } = this.#apart ? OVERLAP : FORCE;
-    const at = (node: number): Place =>
-      this.#held.get(node) ?? {
-        x: from[node * fields],
-        y: from[node * fields + 1],
-      };
+    const at = (node: number): Place => {
+      const [x, y] = this.#place(node);
+      return this.#held.get(node) ?? { x, y };
+    };
     return new Map([...this.#index].map(([id, node]) => [id, at(node)]));
   }
 }

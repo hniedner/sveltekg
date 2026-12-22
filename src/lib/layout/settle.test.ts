@@ -124,6 +124,22 @@ test.each([
   },
 );
 
+// The library's pass compares nearly every pair of nodes when one of them stretches its grid
+test("a node held far out does not make the parting of the others slow", () => {
+  const ids = Array.from({ length: 700 }, (_, i) => `n${i}`);
+  const run = new ForceRun(graph(ids.join(" ")));
+  for (let step = 0; step < 250; step += 1) run.step();
+  const parting = () => {
+    const start = performance.now();
+    for (let pass = 0; pass < 5; pass += 1) run.step();
+    return performance.now() - start;
+  };
+  const before = parting();
+  run.hold("n5", { x: 1e5, y: 1e5 });
+  expect(parting()).toBeLessThan(3 * before + 5);
+  expect(run.done).toBe(false);
+}, 20_000);
+
 // Frames that run when the test says so
 function frames() {
   let queued: (() => void)[] = [];

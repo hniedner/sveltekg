@@ -7,7 +7,7 @@
   } from "@coding_doc/sveltekg";
 
   // The pages about a layout that settles before the eyes, synthetic data: a tree large enough to take many frames.
-  // ?case=settle-tree shows it, settle-grow can add to it, settle-grown has the added nodes from the start. A few
+  // ?case=settle-tree shows it, settle-pulse changes a style with every frame, settle-grow can add to it, settle-grown has the added nodes from the start. A few
   // nodes have a colour and a size of their own, by which the browser specs find them; no node has a label.
   interface Props {
     page: string;
@@ -42,6 +42,15 @@
 
   let data = $state.raw(page === "settle-grown" ? grown : first);
   let graph = $state<{ fit(): void }>();
+
+  let width = $state(1);
+  if (page === "settle-pulse") {
+    const pulse = () => {
+      width = width === 1 ? 2 : 1;
+      requestAnimationFrame(pulse);
+    };
+    pulse();
+  }
 </script>
 
 <main>
@@ -54,7 +63,7 @@
     edges={data.edges}
     label="Settling"
     layout="force"
-    graphStyle={{ node: { size: 2 }, edge: { color: "#cccccc", width: 1 } }}
+    graphStyle={{ node: { size: 2 }, edge: { color: "#cccccc", width } }}
     nodeStyle={({ id }: GraphNode) =>
       id in COLOURS ? { color: COLOURS[id], size: 9 } : undefined}
   />

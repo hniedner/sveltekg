@@ -12,7 +12,9 @@ const GLIDE = { duration: 500 };
 export interface View extends Pick<Drawing, "fit" | "jumpTo" | "glideTo"> {
   /** The nodes have moved: goes with what it was last sent to */
   readonly follow: (places: Places) => void;
-  /** The user takes hold of it: it goes with nothing, until it is sent somewhere again */
+  /** The user moves it: it goes with nothing, until it is sent somewhere again */
+  readonly leave: () => void;
+  /** The user takes hold of it: it also stops */
   readonly release: () => void;
 }
 
@@ -44,16 +46,25 @@ export function view(sigma: Seen, keys: Keys): View {
     camera.cancelAnimation();
     camera.setState(to);
   };
-  const whole = (places: Places) => {
-    // Sigma scales the graph to its box. The box is held until the next fit, so a node that is added beyond it, or
-    // hidden, moves no other on the screen
+  // Sigma scales the graph to its box. The box is held in between, so a node that is added beyond it, or hidden, moves no
+  // other on the screen
+  const scaleTo = (places: Places) => {
     sigma.setCustomBBox(boxOf(places));
     sigma.refresh();
+  };
+  const whole = (places: Places) => {
+    scaleTo(places);
     jump(WHOLE);
   };
-  const at = (id: string) => (places: Places) => jump(near(places.get(id)!));
+  const at = (id: string) => (places: Places) => {
+    scaleTo(places);
+    jump(near(places.get(id)!));
+  };
   const nowhere = () => undefined;
   let follow: (places: Places) => void = nowhere;
+  const leave = () => {
+    follow = nowhere;
+  };
   return {
     fit(places) {
       follow = whole;
@@ -68,8 +79,9 @@ export function view(sigma: Seen, keys: Keys): View {
       camera.animate(nodeOn(id), GLIDE);
     },
     follow: (places) => follow(places),
+    leave,
     release: () => {
-      follow = nowhere;
+      leave();
       // Sigma lets a view that still moves go on, against the pointer that now holds it
       camera.cancelAnimation();
     },

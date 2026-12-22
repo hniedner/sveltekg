@@ -37,10 +37,12 @@ The component has three methods, reached through `bind:this`: `relayout()`, `fit
 wait for it; where there is none they do nothing. With `prefers-reduced-motion` the view
 jumps.
 
-The `force` layout settles before the user's eyes, in slices that leave the page responsive: about two
-seconds for 2,000 nodes on a fast computer, and many times that where the browser draws without a graphics card. The view goes with the graph, or with the node of `flyTo(id)`, until the user presses the
-drawing or zooms, and again after `fit()`. A node that is dragged meanwhile stays where it is dropped. With
-`prefers-reduced-motion` a notice (`messages.arranging`) stands until the graph is at its end.
+The `force` layout settles before the user's eyes, in slices that leave the page responsive: about two seconds for
+2,000 nodes on a fast computer, and several times that where the browser draws without a graphics card. The view goes
+with the graph, or with the node of `flyTo(id)`, until the user presses the drawing or zooms, and again after `fit()`.
+A node that is dragged meanwhile stays where it is dropped. Nodes and edges that come meanwhile start the layout again,
+so pass a graph that arrives in parts in few steps. With `prefers-reduced-motion` a notice (`messages.arranging`)
+stands until the graph is at its end.
 
 ```svelte
 <script>

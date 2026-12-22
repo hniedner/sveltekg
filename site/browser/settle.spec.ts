@@ -1,5 +1,5 @@
 // The force layout settling before the eyes, as it is drawn. The pages' clock gains some milliseconds at every look at
-// it, so that each frame takes one step and a settle takes some hundred frames on any machine. The specs can also hold
+// it, so that a frame takes two steps and a settle more than a hundred frames on any machine. The specs can also hold
 // the page's frames back, so that nothing moves while they look and point.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { drag, spots as spotsOf, watch, type Rgb, type Spot } from "./page.ts";
@@ -29,7 +29,7 @@ interface Frames {
 function slowClockAndFrames() {
   const now = performance.now.bind(performance);
   let gained = 0;
-  performance.now = () => now() + (gained += 9);
+  performance.now = () => now() + (gained += 4);
   const request = window.requestAnimationFrame.bind(window);
   const cancel = window.cancelAnimationFrame.bind(window);
   let held: Map<number, FrameRequestCallback> | undefined;
@@ -174,9 +174,19 @@ test("a node that is dragged while the graph settles is where it was dropped at 
     x: from.x < width / 2 ? 120 : -120,
     y: from.y < height / 2 ? 80 : -80,
   };
-  const dropped = { n0: { x: from.x + by.x, y: from.y + by.y } };
   await drag(page, drawing, by, from);
   await release(page);
+  // The page may have been one step further than its picture when the frames were held, so the node is where it was
+  // dropped but for that step
+  const near = () => spots(drawing, ["n0"]);
+  await expect
+    .poll(async () => {
+      const { n0 } = await near();
+      return n0 && Math.hypot(n0.x - from.x - by.x, n0.y - from.y - by.y);
+    })
+    .toBeLessThan(30);
+  await busy(drawing);
+  const dropped = await near();
   await settled(drawing);
   await expect
     .poll(async () => apart(await spots(drawing, ["n0"]), dropped))
@@ -217,4 +227,36 @@ test("with reduced motion a notice stands until the graph is arranged, and only 
   await expect(notice).toHaveCount(0, END);
   await expect.poll(async () => apart(await spots(drawing), home)).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test("a style that changes with every frame does not hold the graph up", async ({
+  page,
+}) => {
+  const { drawing, errors } = await settling(page, "settle-pulse");
+  await settled(drawing);
+  expect(errors).toEqual([]);
+});
+
+test("a drawing that is taken away while it settles is not busy, and settles when it is back", async ({
+  page,
+  context,
+}) => {
+  const home = await undisturbed(await context.newPage());
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { drawing } = await visit(page, "settle-tree");
+  await busy(drawing);
+  const extension = await drawing
+    .locator("canvas")
+    .first()
+    .evaluateHandle((canvas: HTMLCanvasElement) =>
+      canvas.getContext("webgl2")!.getExtension("WEBGL_lose_context")!,
+    );
+  await extension.evaluate((it) => it.loseContext());
+  await expect(page.getByText(/^The browser has stopped/)).toBeVisible();
+  await expect(drawing).not.toHaveAttribute("aria-busy", "true");
+  await expect(page.getByText(/arrang/i)).toHaveCount(0);
+  await extension.evaluate((it) => it.restoreContext());
+  await busy(drawing);
+  await settled(drawing);
+  await expect.poll(async () => apart(await spots(drawing), home)).toEqual([]);
 });

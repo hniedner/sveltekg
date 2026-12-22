@@ -54,13 +54,23 @@ test.each([
   it[method]("a");
   expect(since()).toEqual(first);
   it.follow(later);
-  expect(since()).toEqual(["stop", "jump to 5 at 0.5"]);
+  // As close to the graph as it is by then
+  expect(since()).toEqual(["box from 5", "stop", "jump to 5 at 0.5"]);
 });
 
 test("a view that is closer already stays as close", () => {
   const { it, since } = viewed(0.1);
   it.jumpTo("a");
   expect(since()).toEqual(["stop", "jump to 1 at 0.1"]);
+});
+
+test("a zoom by the user leaves it to them, and goes on", () => {
+  const { it, since } = viewed();
+  it.fit(start);
+  since();
+  it.leave();
+  it.follow(later);
+  expect(since()).toEqual([]);
 });
 
 test("released, it stops and goes with nothing until it is sent somewhere again", () => {

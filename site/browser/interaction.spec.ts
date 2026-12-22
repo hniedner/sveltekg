@@ -491,3 +491,31 @@ test("a node that is hidden while it is dragged stays where it was then", async 
   await expect.poll(async () => moved(await spots(drawing), then)).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test("quick turns of the wheel zoom as far as the drawing library takes them", async ({
+  page,
+}) => {
+  const { drawing, errors, home } = await open(page, "act-pan");
+  // Two events in one glide, as a trackpad sends them
+  await drawing.evaluate(async (element, { x, y }) => {
+    const box = element.getBoundingClientRect();
+    const at = { clientX: box.x + x, clientY: box.y + y };
+    const turn = () =>
+      document.elementFromPoint(at.clientX, at.clientY)!.dispatchEvent(
+        new WheelEvent("wheel", {
+          ...at,
+          deltaY: -100,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    turn();
+    await new Promise((next) => setTimeout(next, 20));
+    turn();
+  }, home.b);
+  const rested = await atRest(page, () => spots(drawing, ["a", "b"]));
+  expect(rested.b!.x - rested.a!.x).toBeGreaterThan(
+    1.4 * (home.b!.x - home.a!.x),
+  );
+  expect(errors).toEqual([]);
+});

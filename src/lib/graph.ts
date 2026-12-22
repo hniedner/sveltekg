@@ -129,7 +129,9 @@ export function restyle(graph: DrawnGraph, styles: Styles): void {
     ...drawn,
     ...nodeLook(drawn.node, styles.nodes[index++], styles),
   }));
-  graph.updateEachEdgeAttributes((key, { edge }) =>
-    edgeLook(edge, styles.edges[Number(key)], styles),
+  graph.updateEachEdgeAttributes(
+    (key, { edge }) => edgeLook(edge, styles.edges[Number(key)], styles),
+    // The hint has sigma index the edges anew, as it does the nodes: else it throws where it has not yet drawn them
+    { attributes: ["zIndex" as never] },
   );
 }
