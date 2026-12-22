@@ -199,3 +199,26 @@ test("a click by assistive technology counts while its own keys are held", async
   button().click();
   expect(heard).toEqual(["click a"]);
 });
+
+// jsdom's window never loses the focus: the element is told so, and stays the active one
+test("a node that gives way while the window is away is told of on return, without a ring after a press", async () => {
+  const { heard, press, button, show } = shown();
+  press(NODES[2]);
+  await fireEvent.blur(button());
+  const matches = vi.spyOn(button(), "matches").mockReturnValue(false);
+  await show(NODES.slice(0, 2));
+  matches.mockRestore();
+  expect(heard).toEqual(["current c"]);
+  await fireEvent.focus(button());
+  expect(heard).toEqual(["current c", "current b"]);
+  expect(button().classList.contains("skg-ring")).toBe(false);
+});
+
+test("the focus that comes from another element is an arrival, also when the window was away in between", async () => {
+  const { heard, press, button } = shown();
+  press(NODES[1]);
+  await fireEvent.blur(button());
+  await fireEvent.focus(button(), { relatedTarget: document.body });
+  expect(heard).toEqual(["current b", "current b"]);
+  expect(button().classList.contains("skg-ring")).toBe(true);
+});

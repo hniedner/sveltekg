@@ -55,8 +55,8 @@
   let ring = $state(true);
   // Enter or Space is down, for which the browser clicks the button: no click of assistive technology
   let keyed = false;
-  // The window has lost the focus and not the button, which gets it back with the window
-  let away = false;
+  // The node the button was over when the window lost the focus, which the button gets back with the window
+  let left: string | undefined;
   // Until when the page scrolls to the button, in the time of `performance.now()`: a glide of the view takes 500 ms
   let until = 0;
 
@@ -133,9 +133,21 @@
     if (button && !arranging) untrack(put);
   });
 
-  function onfocus(): void {
-    if (away) away = false;
-    else arrive();
+  function onfocus({ relatedTarget }: FocusEvent): void {
+    const before = left;
+    left = undefined;
+    // With the window
+    if (before !== undefined && !relatedTarget) back(before);
+    else {
+      // From another element, by the keyboard: a press has forgotten what was left
+      ring ||= before !== undefined;
+      arrive();
+    }
+  }
+
+  // The node may have given way meanwhile
+  function back(before: string): void {
+    if (before !== current?.id) arrive();
   }
 
   function arrive(): void {
@@ -159,6 +171,7 @@
   /** The pointer is pressed on a node, or beside them */
   export function press(node: GraphNode | undefined): void {
     ring = false;
+    left = undefined;
     const other = node && take(node);
     // Where the focus only arrives with the press, that tells of the node
     if (!isFocused()) button?.focus({ preventScroll: true });
@@ -221,8 +234,9 @@
 
   function onblur(): void {
     keyed = false;
-    away = (button!.getRootNode() as Document).activeElement === button;
-    if (away) return;
+    const { activeElement } = button!.getRootNode() as Document;
+    left = activeElement === button ? current?.id : undefined;
+    if (left !== undefined) return;
     ring = true;
   }
 </script>
