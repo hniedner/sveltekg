@@ -10,6 +10,8 @@ package/dist/GraphSample.svelte
 package/dist/GraphSample.svelte.d.ts
 package/dist/GraphSearch.svelte
 package/dist/GraphSearch.svelte.d.ts
+package/dist/GraphText.svelte
+package/dist/GraphText.svelte.d.ts
 package/dist/GraphView.svelte
 package/dist/GraphView.svelte.d.ts
 package/dist/data.d.ts

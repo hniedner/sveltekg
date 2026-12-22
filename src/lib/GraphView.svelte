@@ -6,6 +6,7 @@
   import { untrack } from "svelte";
   import { usableData, type GraphData } from "./data.js";
   import GraphControls from "./GraphControls.svelte";
+  import GraphText from "./GraphText.svelte";
   import type { Drawing, Positions } from "./drawing.ts";
   import { unheard, warn } from "./issues.js";
   import { FRAMES, settle } from "./layout/settle.js";
@@ -15,7 +16,6 @@
   import { present, type Shown } from "./present.js";
   import { edgeMuted, nodeStates } from "./states.js";
   import { resolveStyles } from "./style.js";
-  import { graphAsText } from "./text.js";
   import type {
     DataIssue,
     EdgeStyle,
@@ -159,7 +159,6 @@
   let without = $state<"unsupported" | "failed">();
   let lost = $state(false);
   const notice = $derived(without ?? (lost ? "lost" : undefined));
-  let textOpen = $state(false);
   let shown: Shown | undefined;
   // The nodes are still on their way, which a user who prefers reduced motion is told instead of shown
   let run = $state.raw<Positions["run"]>();
@@ -358,26 +357,6 @@
         {/if}
       </div>
     {/if}
-    <details class="skg-text" bind:open={textOpen}>
-      <summary>
-        {words.asText(visible.nodes.length, visible.edges.length)}
-      </summary>
-      {#if textOpen}
-        <ul>
-          {#each graphAsText(visible) as item, index (index)}
-            <li>
-              {item.text}
-              {#if item.edges.length > 0}
-                <ul>
-                  {#each item.edges as edge, at (at)}
-                    <li>{edge}</li>
-                  {/each}
-                </ul>
-              {/if}
-            </li>
-          {/each}
-        </ul>
-      {/if}
-    </details>
+    <GraphText data={visible} {words} />
   {/if}
 </div>
