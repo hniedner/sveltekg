@@ -79,23 +79,38 @@ const read = <Style, Field extends keyof Style>(
   field: Field,
 ) => layer?.[field];
 
+// The fields of a layer that can be used; the others are reported
+function usable<Style extends object>(
+  fields: readonly (keyof Style & string)[],
+  [layer, of]: Layers<Style>[number],
+  report: Report,
+): Partial<Style> {
+  const found: Partial<Style> = {};
+  for (const field of fields) {
+    const value = read(layer, field);
+    if (value === undefined) continue;
+    if (USABLE[field](value)) found[field] = value;
+    else report(field, value, of);
+  }
+  return found;
+}
+
+const fieldsOf = <Style extends object>(style: Style) =>
+  Object.keys(style) as (keyof Style & string)[];
+
 // Field by field, the highest layer that gives a usable value
-function merge<Style extends object>(
+const merge = <Style extends object>(
   lowest: Style,
   layers: Layers<Style>,
   report: Report,
-): Style {
-  const merged = { ...lowest };
-  const fields = Object.keys(lowest) as (keyof Style & string)[];
-  for (const [layer, of] of layers)
-    for (const field of fields) {
-      const value = read(layer, field);
-      if (value === undefined) continue;
-      if (USABLE[field](value)) merged[field] = value;
-      else report(field, value, of);
-    }
-  return merged;
-}
+): Style =>
+  layers.reduce<Style>(
+    (merged, layer) => ({
+      ...merged,
+      ...usable(fieldsOf(lowest), layer, report),
+    }),
+    lowest,
+  );
 
 // Only an entry of the application's own: a type may be named as something every object has
 const ofType = <Style>(
@@ -136,11 +151,61 @@ export function resolveEdgeStyle(
   );
 }
 
+/** What each state changes */
+export interface StateStyles {
+  readonly node: Readonly<
+    Record<"hovered" | "selected" | "muted", Partial<NodeStyle>>
+  >;
+  readonly edge: Readonly<
+    Record<"hovered" | "muted", Partial<Pick<EdgeStyle, "color" | "width">>>
+  >;
+}
+
+const STATES: StateStyles = {
+  node: {
+    hovered: { borderColor: "#111827", borderWidth: 2 },
+    selected: { borderColor: "#f59e0b", borderWidth: 4 },
+    muted: { color: "#e5e7eb" },
+  },
+  edge: {
+    hovered: { color: "#111827" },
+    muted: { color: "#e5e7eb" },
+  },
+};
+
+// Each state's fields over its default ones
+function resolveStates(
+  { node, edge }: NonNullable<GraphStyle["states"]>,
+  report: Report,
+): StateStyles {
+  const ofNode = (state: keyof StateStyles["node"]) => ({
+    ...STATES.node[state],
+    ...usable(fieldsOf(NODE), [node?.[state]], report),
+  });
+  const ofEdge = (state: keyof StateStyles["edge"]) => ({
+    ...STATES.edge[state],
+    ...usable<Pick<EdgeStyle, "color" | "width">>(
+      ["color", "width"],
+      [edge?.[state]],
+      report,
+    ),
+  });
+  return {
+    node: {
+      hovered: ofNode("hovered"),
+      selected: ofNode("selected"),
+      muted: ofNode("muted"),
+    },
+    edge: { hovered: ofEdge("hovered"), muted: ofEdge("muted") },
+  };
+}
+
 /** The styles of a graph's nodes and edges, each in the order of the data */
 export interface Styles {
   readonly nodes: readonly NodeStyle[];
   readonly edges: readonly EdgeStyle[];
   readonly labelColor: string;
+  readonly states: StateStyles;
   readonly issues: readonly DataIssue[];
 }
 
@@ -155,6 +220,7 @@ export function resolveStyles(
     nodes: nodes.map((node) => resolveNodeStyle(node, rules, report)),
     edges: edges.map((edge) => resolveEdgeStyle(edge, rules, report)),
     ...merge(LABEL, [[rules.graphStyle]], report),
+    states: resolveStates(rules.graphStyle?.states ?? {}, report),
     issues,
   };
 }

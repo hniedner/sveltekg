@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import type { GraphData } from "../data.ts";
 import { layOut, type LayoutName } from "./layout.ts";
 import { placeNew } from "./place-new.ts";
+import { boxOf } from "./place.ts";
 import { distance, graph, spot } from "../../../test/graphs.ts";
 
 const LAYOUTS = [
@@ -306,4 +307,28 @@ test("a node that left the data has no place", () => {
     "a",
     "top",
   ]);
+});
+
+test.each([
+  [
+    "several places",
+    [
+      [-3, 2],
+      [5, 7],
+      [1, -4],
+    ],
+    { x: [-3, 5], y: [-4, 7] },
+  ],
+  [
+    "places away from the origin",
+    [
+      [10, 20],
+      [12, 21],
+    ],
+    { x: [10, 12], y: [20, 21] },
+  ],
+  ["none", [], { x: [0, 0], y: [0, 0] }],
+])("the box around %s", (_, places, box) => {
+  const at = new Map(places.map(([x, y], index) => [`${index}`, { x, y }]));
+  expect(boxOf(at)).toEqual(box);
 });

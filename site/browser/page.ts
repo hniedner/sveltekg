@@ -120,3 +120,55 @@ export async function atRest<T>(page: Page, read: () => Promise<T>) {
     .toBe(true);
   return last;
 }
+
+export type Spot = { x: number; y: number };
+
+// The middle of each node's box in the drawing's pixels, each node found by its own colour; a node that is not in view
+// has none
+export async function spots<Id extends string>(
+  drawing: Locator,
+  colours: Record<Id, Rgb>,
+  ids: readonly Id[],
+) {
+  const shown = await picture(drawing);
+  const found: Partial<Record<Id, Spot>> = {};
+  for (const id of ids) {
+    const box = shown.find(like(colours[id]));
+    if (box.count > 0)
+      found[id] = {
+        x: box.left + box.width / 2,
+        y: box.top + box.height / 2,
+      };
+  }
+  return found;
+}
+
+// Presses the pointer at a point of the drawing, by default in its empty corner, moves it by `by` and lets go
+export async function drag(
+  page: Page,
+  drawing: Locator,
+  by: Spot,
+  from: Spot = { x: 20, y: 20 },
+) {
+  const box = (await drawing.boundingBox())!;
+  const x = box.x + from.x;
+  const y = box.y + from.y;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  // The drawing library starts a drag where the first movement ends, so that one is small, as a hand's is
+  await page.mouse.move(x + Math.sign(by.x), y + Math.sign(by.y));
+  await page.mouse.move(x + by.x, y + by.y, { steps: 10 });
+  await page.mouse.up();
+}
+
+// Twice across most of the width: every node leaves the view
+export async function panAway(
+  page: Page,
+  drawing: Locator,
+  inView: () => Promise<object>,
+) {
+  const { width } = (await drawing.boundingBox())!;
+  await drag(page, drawing, { x: width - 40, y: 0 });
+  await drag(page, drawing, { x: width - 40, y: 0 });
+  await expect.poll(inView).toEqual({});
+}

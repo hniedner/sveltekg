@@ -189,3 +189,37 @@ test.each(["hierarchy", "force", "radial"] as const)(
     expect(nearest).toBe("n50");
   },
 );
+
+const dragged = { x: 1234, y: -567 };
+
+test("a moved node has its new place, and keeps it while the data change", () => {
+  const { positions, start } = shown(data, "grid");
+  positions.move("a", dragged);
+  const same = positions.update(data, "grid", {});
+  expect(same.fit).toBe(false);
+  expect(same.positions.get("a")).toEqual(dragged);
+  expect(same.positions.get("b")).toEqual(start.positions.get("b"));
+  const next = positions.update(more, "grid", {});
+  expect(next.fit).toBe(false);
+  expect(next.positions.get("a")).toEqual(dragged);
+});
+
+test.each([
+  ["a forgotten arrangement", "grid", true],
+  ["another layout", "concentric", false],
+] as const)("%s puts a moved node back", (_, name, forget) => {
+  const { positions } = shown(data, "grid");
+  positions.move("a", dragged);
+  if (forget) positions.forget();
+  expect(positions.update(data, name, {})).toEqual(full(data, name));
+});
+
+test("a move of an id without a place is ignored, also when its node comes later", () => {
+  const { positions } = shown(data, "grid");
+  positions.move("e", dragged);
+  const untouched = shown(data, "grid").positions;
+  expect(positions.update(data, "grid", {}).positions.has("e")).toBe(false);
+  expect(positions.update(more, "grid", {})).toEqual(
+    untouched.update(more, "grid", {}),
+  );
+});

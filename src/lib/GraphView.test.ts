@@ -10,6 +10,7 @@ import {
   type GraphStyle,
 } from "./index.ts";
 import EffectHost from "../../test/EffectHost.svelte";
+import HidingHost from "../../test/HidingHost.svelte";
 
 const nodes = [
   { id: "a", label: "Heart" },
@@ -356,4 +357,74 @@ test("an application's effect that calls relayout() and fit() runs once", async 
   render(EffectHost);
   await settled();
   expect(document.title).toBe("effect ran 1");
+});
+
+test.each([
+  [
+    "showNode leaves out a node and its edges",
+    { showNode: (node: GraphNode) => node.id !== "b" },
+    "Graph as text: 2 nodes, 1 edge",
+    [["Heart", ["part_of: Chest"]], "Chest"],
+  ],
+  [
+    "showEdge leaves out an edge and no node",
+    { showEdge: (edge: GraphEdge) => edge.type !== "is_a" },
+    "Graph as text: 3 nodes, 1 edge",
+    [["Heart", ["part_of: Chest"]], "Organ", "Chest"],
+  ],
+])("%s, in the text and the counts", async (_, shows, summary, list) => {
+  render(GraphView, { nodes, edges, label: "Anatomy", ...shows });
+  await openText(summary);
+  expect(outline(textList()!)).toEqual(list);
+});
+
+test("the text follows the state a predicate reads", async () => {
+  render(HidingHost);
+  await openText("Graph as text: 3 nodes, 2 edges");
+  await fireEvent.click(screen.getByText("Hide the organ"));
+  await waitFor(() =>
+    expect(outline(textList()!)).toEqual([
+      ["Heart", ["part_of: Chest"]],
+      "Chest",
+    ]),
+  );
+  expect(screen.getByText("Graph as text: 2 nodes, 1 edge")).toBeTruthy();
+  await fireEvent.click(screen.getByText("Show all"));
+  await waitFor(() => expect(outline(textList()!)).toHaveLength(3));
+  expect(screen.getByText("Graph as text: 3 nodes, 2 edges")).toBeTruthy();
+});
+
+test("an unreadable colour of a state is heard once, as one of the graph's style", async () => {
+  const ondataissue = vi.fn();
+  const graphStyle = {
+    states: {
+      node: { muted: { color: "red" } },
+      edge: { hovered: { color: "var(--hover)" } },
+    },
+  };
+  render(GraphView, {
+    nodes,
+    edges,
+    label: "Anatomy",
+    graphStyle,
+    ondataissue,
+  });
+  await settled();
+  expect(heard(ondataissue)).toHaveLength(2);
+  expect(heard(ondataissue)).toEqual(
+    expect.arrayContaining([
+      { kind: "unusable-style", field: "color", value: "red" },
+      { kind: "unusable-style", field: "color", value: "var(--hover)" },
+    ]),
+  );
+});
+
+test("flyTo() does nothing while there is no drawing", async () => {
+  const { component } = render(GraphView, { nodes, edges, label: "Anatomy" });
+  await settled();
+  const graph = component as unknown as { flyTo(id: string): void };
+  expect(() => {
+    graph.flyTo("a");
+    graph.flyTo("nobody");
+  }).not.toThrow();
 });

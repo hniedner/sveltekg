@@ -84,6 +84,22 @@ export interface GraphStyle {
   /** By the `type` of an edge */
   readonly edgeTypes?: Readonly<Record<string, SomeOf<EdgeStyle>>> | undefined;
   readonly labelColor?: string | undefined;
+  /** What a state changes, over every other style: muted, then hovered, then selected */
+  readonly states?:
+    | {
+        readonly node?:
+          | SomeOf<Record<"hovered" | "selected" | "muted", SomeOf<NodeStyle>>>
+          | undefined;
+        readonly edge?:
+          | SomeOf<
+              Record<
+                "hovered" | "muted",
+                SomeOf<Pick<EdgeStyle, "color" | "width">>
+              >
+            >
+          | undefined;
+      }
+    | undefined;
 }
 
 /** Something in the application's data or styles that is not drawn as given */

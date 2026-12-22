@@ -2,12 +2,15 @@ import { mount } from "svelte";
 import "@coding_doc/sveltekg/styles.css";
 import "./site.css";
 import App from "./App.svelte";
+import Interaction from "./Interaction.svelte";
 import Layouts from "./Layouts.svelte";
 import Restyle from "./Restyle.svelte";
 import Styles from "./Styles.svelte";
 
 const page = new URLSearchParams(location.search).get("case") ?? "sample";
 if (page === "restyle") mount(Restyle, { target: document.body });
+else if (page.startsWith("act-"))
+  mount(Interaction, { target: document.body, props: { page } });
 else if (page.startsWith("layout-"))
   mount(Layouts, { target: document.body, props: { page } });
 else if (page.startsWith("style-"))

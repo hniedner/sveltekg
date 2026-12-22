@@ -37,6 +37,8 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
     package therefore reads hex and comma-separated `rgb()` only, checks every style value itself, and reports the rest.
   - Sigma draws edges and borders at half the width it is given (measured at pixel ratios 1, 2 and 3, 4.1.2). The
     package doubles both; the browser specs read the widths from the drawing.
+  - Sigma moves a dragged node in the graph it was made with, not in one given to it later (read in 4.1.2), so the
+    package moves dragged nodes itself.
   - Sigma's types stay out of the package's public types.
 - **Not measured:** drawing speed of version 4 against 3.
 

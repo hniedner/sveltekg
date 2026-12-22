@@ -1,0 +1,135 @@
+<script lang="ts">
+  import { untrack } from "svelte";
+  import {
+    GraphView,
+    type GraphEdge,
+    type GraphNode,
+    type GraphStyle,
+  } from "@coding_doc/sveltekg";
+
+  // The pages about the pointer, the states and the view, synthetic data. ?case=act-… chooses one. Each node has a
+  // colour of its own, by which the browser specs find it, and the application's state is what the buttons set.
+  interface Props {
+    page: string;
+  }
+  const props: Props = $props();
+  // The page is chosen once, by its address
+  const page = untrack(() => props.page);
+
+  const COLOURS: Record<string, string> = {
+    a: "#d00000",
+    b: "#0000d0",
+    c: "#00a000",
+    d: "#d000d0",
+    e: "#00a0a0",
+    added: "#806040",
+  };
+  // Small nodes are below the size at which the drawing library writes a label, so a label is there only by a state
+  const small = page === "act-hover";
+  const node = (id: string): GraphNode => ({
+    id,
+    label: small ? `Node ${id}` : "",
+  });
+  const link = (source: string, target: string): GraphEdge => ({
+    source,
+    target,
+    type: "part_of",
+  });
+
+  let nodes = $state.raw(
+    (small ? ["a", "b"] : ["a", "b", "c", "d", "e"]).map(node),
+  );
+  const edges = small
+    ? [link("a", "b")]
+    : [link("a", "b"), link("b", "c"), link("c", "d"), link("d", "e")];
+
+  let selected = $state.raw<string[]>([]);
+  let spotlight = $state<string>();
+  let hidden = $state<string>();
+  let mutedColor = $state<string>();
+  const graphStyle = $derived<GraphStyle>({
+    node: { size: small ? 4 : 20 },
+    edge: { color: "#999999", width: small ? 2 : 6 },
+    labelColor: "#ff6600",
+    ...(mutedColor && {
+      states: { node: { muted: { color: mutedColor } } },
+    }),
+  });
+  const events = $state<string[]>([]);
+  let graph = $state<{
+    relayout(): void;
+    fit(): void;
+    flyTo(id: string): void;
+  }>();
+
+  // Plain variables: counting in a callback is no change of state
+  let calls = 0;
+  let marked = 0;
+  let since = $state<number>();
+
+  function nodeStyle({ id }: GraphNode) {
+    calls += 1;
+    return { color: COLOURS[id] };
+  }
+  function edgeStyle() {
+    calls += 1;
+    return undefined;
+  }
+
+  const showNode = ({ id }: GraphNode) => id !== hidden;
+  const onnodeclick = (of: GraphNode, how: { additive: boolean }) =>
+    events.push(`click ${of.id}${how?.additive ? " additive" : ""}`);
+  const onbackgroundclick = () => events.push("background");
+  const onnodedblclick =
+    page === "act-dblclick"
+      ? (of: GraphNode) => events.push(`double click ${of.id}`)
+      : undefined;
+
+  const buttons: [string, () => void][] = [
+    ["Select a and b", () => (selected = ["a", "b"])],
+    ["Select nothing", () => (selected = [])],
+    ["Spotlight a", () => (spotlight = "a")],
+    ["No spotlight", () => (spotlight = undefined)],
+    ["Mute in olive", () => (mutedColor = "#808000")],
+    ["Hide c", () => (hidden = "c")],
+    ["Show all", () => (hidden = undefined)],
+    ["Add a node", () => (nodes = [...nodes, node("added")])],
+    ["Lay out again", () => graph?.relayout()],
+    ["Show it whole", () => graph?.fit()],
+    ["Fly to a", () => graph?.flyTo("a")],
+    ["Fly to c", () => graph?.flyTo("c")],
+    ["Fly to nobody", () => graph?.flyTo("nobody")],
+    ["Mark the style calls", () => (marked = calls)],
+    ["Count the style calls", () => (since = calls - marked)],
+  ];
+</script>
+
+<main>
+  <h1>SvelteKG test site: interaction</h1>
+  {#each buttons as [name, act] (name)}
+    <button type="button" onclick={act}>{name}</button>
+  {/each}
+  <p>Style calls: <output aria-label="Style calls">{since}</output></p>
+  <GraphView
+    bind:this={graph}
+    {nodes}
+    {edges}
+    label="Interaction"
+    layout="grid"
+    {graphStyle}
+    {nodeStyle}
+    {edgeStyle}
+    {selected}
+    {spotlight}
+    {showNode}
+    draggable={page !== "act-pan"}
+    {onnodeclick}
+    {onnodedblclick}
+    {onbackgroundclick}
+  />
+  <ul aria-label="Events">
+    {#each events as event, index (index)}
+      <li>{event}</li>
+    {/each}
+  </ul>
+</main>

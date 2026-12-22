@@ -5,7 +5,9 @@
   import type { Drawing, Positions } from "./drawing.ts";
   import { unheard, warn } from "./issues.js";
   import { DEFAULT_MESSAGES } from "./messages.js";
+  import { nodeClick, type NodeClick } from "./pointer.js";
   import { present, type Shown } from "./present.js";
+  import { edgeMuted, nodeStates } from "./states.js";
   import { resolveStyles } from "./style.js";
   import { graphAsText } from "./text.js";
   import type {
@@ -20,6 +22,7 @@
     NodeStyle,
     SomeOf,
   } from "./types.ts";
+  import { visibleData } from "./visible.js";
   import { hasWebGL2 } from "./webgl.js";
 
   interface Props {
@@ -52,8 +55,28 @@
      * warn in the console.
      */
     ondataissue?: ((issue: DataIssue) => void) | undefined;
-    /** Called with the application's own node object when its node in the drawing is clicked */
-    onnodeclick?: ((node: GraphNode) => void) | undefined;
+    /** The ids of the nodes drawn as selected. The application owns the selection: a click changes nothing by itself */
+    selected?: readonly string[] | undefined;
+    /** The id of a node: all but it, its neighbours and the edges among them is muted */
+    spotlight?: string | undefined;
+    /**
+     * Hides the nodes it answers false for, with their edges, from the drawing, the text and the counts. A hidden node
+     * keeps its place, so hiding moves nothing.
+     */
+    showNode?: ((node: GraphNode) => boolean) | undefined;
+    /** Hides edges, as `showNode` does nodes */
+    showEdge?: ((edge: GraphEdge) => boolean) | undefined;
+    /** Whether a node can be dragged; it then stays there until the next layout. True by default */
+    draggable?: boolean | undefined;
+    /**
+     * Called with the application's own node object when its node in the drawing is clicked, for both clicks of a
+     * double click too
+     */
+    onnodeclick?: ((node: GraphNode, click: NodeClick) => void) | undefined;
+    /** With it a double click on a node does not zoom */
+    onnodedblclick?: ((node: GraphNode) => void) | undefined;
+    /** A click beside the nodes and edges */
+    onbackgroundclick?: (() => void) | undefined;
     /** Replaces the component's own words, each on its own */
     messages?: Partial<GraphMessages> | undefined;
   }
@@ -68,7 +91,14 @@
     nodeStyle,
     edgeStyle,
     ondataissue,
+    selected,
+    spotlight,
+    showNode,
+    showEdge,
+    draggable = true,
     onnodeclick,
+    onnodedblclick,
+    onbackgroundclick,
     messages,
   }: Props = $props();
 
@@ -78,11 +108,14 @@
   const sameNodes = $derived(nodes);
   const sameEdges = $derived(edges);
   const data = $derived(usableData(sameNodes, sameEdges));
+  const sameShowNode = $derived(showNode);
+  const sameShowEdge = $derived(showEdge);
+  const visible = $derived(visibleData(data, sameShowNode, sameShowEdge));
   const sameGraphStyle = $derived(graphStyle);
   const sameNodeStyle = $derived(nodeStyle);
   const sameEdgeStyle = $derived(edgeStyle);
   const styles = $derived(
-    resolveStyles(data, {
+    resolveStyles(visible, {
       graphStyle: sameGraphStyle,
       nodeStyle: sameNodeStyle,
       edgeStyle: sameEdgeStyle,
@@ -96,6 +129,7 @@
   let asked = $state(0);
   let anew = false;
   let whole = false;
+  let to: string | undefined;
   // No drawing at all, or one the browser has taken away for now
   let without = $state<"unsupported" | "failed">();
   let lost = $state(false);
@@ -123,6 +157,12 @@
     ask();
   }
 
+  /** Moves the view to a node. An id that is unknown or hidden moves nothing */
+  export function flyTo(id: string): void {
+    to = id;
+    ask();
+  }
+
   // Loads the drawing library and draws into the element; returns what ends both
   function start(element: HTMLElement): () => void {
     let ended = false;
@@ -131,7 +171,14 @@
       .then(({ createDrawing, Positions }) => {
         if (ended) return;
         own = createDrawing(element, {
-          onnodeclick: (node) => onnodeclick?.(node),
+          onnodeclick: (node, event) => onnodeclick?.(node, nodeClick(event)),
+          onnodedblclick: (node, keep) => {
+            if (!onnodedblclick) return;
+            keep();
+            onnodedblclick(node);
+          },
+          onbackgroundclick: () => onbackgroundclick?.(),
+          onMove: ({ id }, place) => stage?.positions.move(id, place),
           onLost: () => (lost = true),
           onRestored: () => (lost = false),
         });
@@ -160,10 +207,27 @@
     // A drawing that is taken away measures nothing: what changes meanwhile is drawn when it is back
     if (!stage || lost) return;
     const { drawing, positions } = stage;
-    const view = { data, layout, layoutOptions: options, styles };
-    shown = present(drawing, positions, shown, view, { anew, whole });
+    const view = { data, visible, layout, layoutOptions: options, styles };
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    shown = present(drawing, positions, shown, view, {
+      anew,
+      whole,
+      to,
+      still,
+    });
     anew = whole = false;
+    to = undefined;
   });
+
+  // After the effect above: it marks what that has drawn
+  $effect(() => {
+    if (!stage || lost) return;
+    stage.drawing.mark(
+      nodeStates(visible, { selected, spotlight }),
+      edgeMuted(visible, spotlight),
+    );
+  });
+  $effect(() => stage?.drawing.setDraggable(draggable));
 
   // Untracked: a handler may read and change the application's state
   let heard: { of?: GraphData; issues: readonly DataIssue[] } = { issues: [] };
@@ -186,15 +250,21 @@
       <div
         class="skg-drawing"
         role="img"
-        aria-label={words.drawing(label, data.nodes.length, data.edges.length)}
+        aria-label={words.drawing(
+          label,
+          visible.nodes.length,
+          visible.edges.length,
+        )}
         bind:this={container}
       ></div>
     {/if}
     <details class="skg-text" bind:open={textOpen}>
-      <summary>{words.asText(data.nodes.length, data.edges.length)}</summary>
+      <summary>
+        {words.asText(visible.nodes.length, visible.edges.length)}
+      </summary>
       {#if textOpen}
         <ul>
-          {#each graphAsText(data) as item, index (index)}
+          {#each graphAsText(visible) as item, index (index)}
             <li>
               {item.text}
               {#if item.edges.length > 0}

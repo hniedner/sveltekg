@@ -29,6 +29,22 @@ export function inRows(count: number, topLeft: Place, gap: number): Place[] {
   }));
 }
 
+/** The box around the places */
+export function boxOf(places: Places): {
+  x: [number, number];
+  y: [number, number];
+} {
+  const span = (values: number[]): [number, number] => {
+    const [first = 0] = values;
+    return values.reduce<[number, number]>(
+      ([low, high], value) => [Math.min(low, value), Math.max(high, value)],
+      [first, first],
+    );
+  };
+  const all = [...places.values()];
+  return { x: span(all.map(({ x }) => x)), y: span(all.map(({ y }) => y)) };
+}
+
 /** Each node's neighbours, along edges of either direction and in their order; one of several edges counts each time */
 export function neighbours({ nodes, edges }: GraphData): Map<string, string[]> {
   const near = new Map(nodes.map(({ id }) => [id, [] as string[]]));
