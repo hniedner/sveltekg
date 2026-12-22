@@ -1,18 +1,20 @@
 import type { GraphData } from "./data.ts";
 import type { Drawing } from "./drawing.ts";
-import type { GraphNode } from "./types.ts";
+import type { Styles } from "./style.ts";
 
 /**
- * Shows new data and returns its nodes, to be passed as `before` with the next. The view stays where the user moved
- * it while a node of the earlier data is left; otherwise this is another graph, and it is shown whole.
+ * Brings the drawing from the data it shows, if any, to `data` with `styles`. For the same data only the styles change.
+ * The view stays where the user moved it while a node of the earlier data is left; otherwise this is another graph,
+ * and it is shown whole.
  */
 export function present(
-  drawing: Pick<Drawing, "show" | "fit">,
-  before: readonly GraphNode[],
+  drawing: Pick<Drawing, "show" | "restyle" | "fit">,
+  shown: GraphData | undefined,
   data: GraphData,
-): readonly GraphNode[] {
-  const ids = new Set(before.map((node) => node.id));
-  drawing.show(data);
+  styles: Styles,
+): void {
+  if (shown === data) return drawing.restyle(styles);
+  const ids = new Set(shown?.nodes.map((node) => node.id));
+  drawing.show(data, styles);
   if (!data.nodes.some((node) => ids.has(node.id))) drawing.fit();
-  return data.nodes;
 }

@@ -2,17 +2,17 @@
 export interface GraphNode {
   readonly id: string;
   readonly label: string;
-  readonly type?: string;
-  readonly data?: Readonly<Record<string, unknown>>;
+  readonly type?: string | undefined;
+  readonly data?: Readonly<Record<string, unknown>> | undefined;
 }
 
 /** A directed edge between two nodes, named by their ids. `type` selects its style. */
 export interface GraphEdge {
   readonly source: string;
   readonly target: string;
-  readonly label?: string;
-  readonly type?: string;
-  readonly data?: Readonly<Record<string, unknown>>;
+  readonly label?: string | undefined;
+  readonly type?: string | undefined;
+  readonly data?: Readonly<Record<string, unknown>> | undefined;
 }
 
 /** The component's own words. An application replaces any of them, for example to translate them. */
@@ -34,3 +34,69 @@ export interface GraphMessages {
   /** The summary of the graph as text */
   readonly asText: (nodeCount: number, edgeCount: number) => string;
 }
+
+export type NodeShape =
+  | "circle"
+  | "square"
+  | "diamond"
+  | "triangle"
+  | "octagon"
+  /** Wider than high, with rounded corners */
+  | "rectangle";
+
+/**
+ * How a node is drawn. A colour is `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, or `rgb()` or `rgba()` with commas: the
+ * drawing is no HTML, so CSS variables, names and other functions mean nothing to it.
+ */
+export interface NodeStyle {
+  readonly shape: NodeShape;
+  readonly color: string;
+  /** The radius in pixels, more than 0 */
+  readonly size: number;
+  readonly borderColor: string;
+  /** In pixels, inside the shape; 0 is no border */
+  readonly borderWidth: number;
+}
+
+/** How an edge is drawn. Its colour is written as a node's. */
+export interface EdgeStyle {
+  readonly color: string;
+  /** In pixels */
+  readonly width: number;
+  /** Parallel edges are always curved apart */
+  readonly curved: boolean;
+}
+
+/** Some of a style's fields. One that is missing or undefined leaves what the next lower style says. */
+export type SomeOf<Style> = {
+  readonly [Field in keyof Style]?: Style[Field] | undefined;
+};
+
+/**
+ * The look of a graph. A type's style goes over the one for all, field by field. Another look, for a dark page say, is
+ * another object.
+ */
+export interface GraphStyle {
+  readonly node?: SomeOf<NodeStyle> | undefined;
+  /** By the `type` of a node */
+  readonly nodeTypes?: Readonly<Record<string, SomeOf<NodeStyle>>> | undefined;
+  readonly edge?: SomeOf<EdgeStyle> | undefined;
+  /** By the `type` of an edge */
+  readonly edgeTypes?: Readonly<Record<string, SomeOf<EdgeStyle>>> | undefined;
+  readonly labelColor?: string | undefined;
+}
+
+/** Something in the application's data or styles that is not drawn as given */
+export type DataIssue =
+  /** Its id is taken: the first node with an id is drawn */
+  | { readonly kind: "duplicate-node"; readonly node: GraphNode }
+  /** One of its nodes is not in the data, as in a part of a larger graph */
+  | { readonly kind: "dangling-edge"; readonly edge: GraphEdge }
+  /** A colour that cannot be read, a size of 0, an unknown shape: the next lower style's value is used */
+  | {
+      readonly kind: "unusable-style";
+      readonly field: string;
+      readonly value: unknown;
+      /** The node or edge whose callback answered it; without one it is the graph's style */
+      readonly of?: GraphNode | GraphEdge | undefined;
+    };

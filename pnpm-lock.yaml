@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@sigma/node-border':
+        specifier: ~4.0.1
+        version: 4.0.1(sigma@4.1.2(graphology-types@0.24.8))
       esm-env:
         specifier: ^1.2.2
         version: 1.2.2
@@ -451,6 +454,11 @@ packages:
 
   '@rolldown/pluginutils@1.1.2':
     resolution: {integrity: sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==}
+
+  '@sigma/node-border@4.0.1':
+    resolution: {integrity: sha512-wELZ5M9TQkr9U0h7Xp7tz1PoelrYuB9UQBLQ9ysFQQ+QYS3dlbw06syBwxBXCf0rVcFYLpK10CGE9CsqIrNjew==}
+    peerDependencies:
+      sigma: ^4.0.0
 
   '@sveltejs/acorn-typescript@1.0.13':
     resolution: {integrity: sha512-wgKggnhZVL9Bfx1OaKKTrYY9BFRk6C8UAkQNUcIv1+llzYrIqy+RZm5HPKzn0NpEBvTVhTqB4kQyllZywsRBRQ==}
@@ -1992,6 +2000,10 @@ snapshots:
     optional: true
 
   '@rolldown/pluginutils@1.1.2': {}
+
+  '@sigma/node-border@4.0.1(sigma@4.1.2(graphology-types@0.24.8))':
+    dependencies:
+      sigma: 4.1.2(graphology-types@0.24.8)
 
   '@sveltejs/acorn-typescript@1.0.13(acorn@8.19.2)':
     dependencies:

@@ -8,7 +8,8 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
   `default-src 'self'; script-src 'self'; style-src 'self'`.
 - **Candidates:** sigma 3.0.3 and sigma 4.1.2, both MIT, by the same three maintainers. An earlier component of the
   owner's runs on sigma 3 with node shapes in WebGL programs of its own, so other libraries were not compared.
-- **Decision:** sigma `~4.1.2`; `@sigma/node-border` `~4.0.1` for borders joins it with the node styles.
+- **Decision:** sigma `~4.1.2`; `@sigma/node-border` `~4.0.1` for borders, from the same
+  repository and licence (MIT, no install script, published with provenance).
   - Version 4 (2026-10-08) has squares, diamonds, triangles, rounded rectangles, curved paths, self-loops, parallel
     edges and node and edge states built in. On version 3, last published 2026-04-30, the shapes would be shader
     programs we maintain, and curves a further package.
@@ -32,6 +33,10 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
   - A browser keeps only so many WebGL contexts and takes the oldest away for a new one: of 21 graphs on one page,
     Chromium and WebKit left the oldest without a drawing (measured). The component then shows a notice.
   - graphology and sigma look keys up in plain objects, so the graph's keys are numbers of ours, never ids from data.
+  - Colours are parsed by sigma, not by the browser's CSS, and what it cannot read becomes black without a word. The
+    package therefore reads hex and comma-separated `rgb()` only, checks every style value itself, and reports the rest.
+  - Sigma draws edges and borders at half the width it is given (measured at pixel ratios 1, 2 and 3, 4.1.2). The
+    package doubles both; the browser specs read the widths from the drawing.
   - Sigma's types stay out of the package's public types.
 - **Not measured:** drawing speed of version 4 against 3.
 
