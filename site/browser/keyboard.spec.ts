@@ -724,3 +724,56 @@ test("two graphs on a page are a stop each, with a current node and a descriptio
   await expect(pageButton(page, "After")).toBeFocused();
   expect(errors).toEqual([]);
 });
+
+test("flyTo() from oncurrent moves the view also when a node that was hidden has given way", async ({
+  page,
+  browserName,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { drawing, button } = await open(page, "keys-fly");
+  await enter(page, browserName);
+  await act(page, "Hide b, d, e and h");
+  await expect(button).toHaveAccessibleName(named("f"));
+  const { width, height } = (await drawing.boundingBox())!;
+  await expect
+    .poll(async () => {
+      const at = (await spots(drawing, ["f"])).f;
+      return at && Math.hypot(at.x - width / 2, at.y - height / 2) < 3;
+    })
+    .toBe(true);
+});
+
+test("a press on the drawing still reaches the page as mousedown and mouseup", async ({
+  page,
+}) => {
+  const { drawing, button, home } = await open(page);
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    Object.assign(window, { seen });
+    for (const type of ["mousedown", "mouseup"])
+      document.addEventListener(type, () => seen.push(type));
+  });
+  await drawing.click({ position: home.a! });
+  await expect(button).toBeFocused();
+  expect(
+    await page.evaluate(() => (window as unknown as { seen: string[] }).seen),
+  ).toEqual(["mousedown", "mouseup"]);
+});
+
+test("in a window lower than the drawing the page scrolls to the node an arrow leads to", async ({
+  page,
+  browserName,
+}) => {
+  const { button } = await open(page);
+  await page.setViewportSize({ width: 1280, height: 260 });
+  await enter(page, browserName);
+  for (const [key, id] of [
+    ["ArrowDown", "h"],
+    ["ArrowUp", "e"],
+    ["ArrowUp", "b"],
+  ] as const) {
+    await press(page, key);
+    await expect(button).toHaveAccessibleName(named(id));
+    await expect(button).toBeInViewport({ ratio: 1 });
+  }
+});

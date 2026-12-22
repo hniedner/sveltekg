@@ -15,6 +15,8 @@
     /** Those that are drawn */
     nodes: readonly GraphNode[];
     selected: readonly string[] | undefined;
+    /** The nodes are not shown while they are on their way, nor does the button go with them */
+    arranging: boolean;
     clicks: Pick<Handlers, "click" | "dblclick">;
     onzoom: (steps: number) => void;
     onwhole: () => void;
@@ -28,6 +30,7 @@
     drawing,
     nodes,
     selected,
+    arranging,
     clicks,
     onzoom,
     onwhole,
@@ -50,17 +53,26 @@
   let visited = false;
   // The keyboard moves the focus, not the pointer
   let ring = $state(true);
-  // A key is down, whose click by the browser is not one of assistive technology
+  // Enter or Space is down, for which the browser clicks the button: no click of assistive technology
   let keyed = false;
+  // The window has lost the focus and not the button, which gets it back with the window
+  let away = false;
+  // Until when the page scrolls to the button, in the time of `performance.now()`: a glide of the view takes 500 ms
+  let until = 0;
 
   const isFocused = () => button?.matches(":focus") ?? false;
+
+  // Of those that the drawing has and the application still does: for a moment they may differ
+  function nearestTo(to: Place): GraphNode | undefined {
+    const known = [...drawing!.spots()].filter(([id]) => byId.has(id));
+    return byId.get(nearest(new Map(known), to) ?? "");
+  }
 
   function arrival(): GraphNode | undefined {
     const chosen = selected?.find((id) => byId.has(id));
     if (chosen !== undefined) return byId.get(chosen);
     const { clientWidth, clientHeight } = box!;
-    const middle = { x: clientWidth / 2, y: clientHeight / 2 };
-    return byId.get(nearest(drawing!.spots(), middle) ?? "");
+    return nearestTo({ x: clientWidth / 2, y: clientHeight / 2 });
   }
 
   // Its middle over the node's, or at the edge that is nearest to it
@@ -72,6 +84,8 @@
     element.style.width = element.style.height = `${size}px`;
     element.style.left = within(x, clientWidth);
     element.style.top = within(y, clientHeight);
+    if (performance.now() < until)
+      element.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 
   function put(): void {
@@ -79,6 +93,12 @@
     if (!at) return;
     spot = at;
     if (button) place(button, at, drawing!.radius(current!.id));
+  }
+
+  // As the keyboard does: the page scrolls to the node too, where the drawing is only partly in the window
+  function show(node: GraphNode): void {
+    until = performance.now() + 600;
+    goTo(node);
   }
 
   function goTo(node: GraphNode): void {
@@ -90,31 +110,40 @@
 
   // The nodes may have changed: the button stays with its node, or goes to the one that is nearest to where it was
   function follow(): void {
-    if (!current || !spot) current = arrival();
+    if (byId.size === 0) {
+      current = undefined;
+      visited = false;
+    } else if (!current) current = arrival();
     else if (byId.has(current.id)) current = byId.get(current.id);
-    else replace(byId.get(nearest(drawing!.spots(), spot) ?? ""));
-    put();
+    else replace();
+    if (!arranging) put();
   }
 
-  function replace(node: GraphNode | undefined): void {
+  // Without another node the button waits where it is
+  function replace(): void {
+    const node = spot ? nearestTo(spot) : arrival();
     if (node && isFocused()) goTo(node);
-    else current = node;
-    visited &&= node !== undefined;
+    else current = node ?? current;
   }
 
   // Untracked: the drawing may be drawn within an effect
   $effect(() => drawing?.onDrawn(() => untrack(follow)));
   // The button is there only after its node is known
   $effect(() => {
-    if (button) untrack(put);
+    if (button && !arranging) untrack(put);
   });
+
+  function onfocus(): void {
+    if (away) away = false;
+    else arrive();
+  }
 
   function arrive(): void {
     if (!visited) current = arrival() ?? current;
     visited = true;
     if (!current) return;
     // The pointer sees where it presses
-    if (ring) goTo(current);
+    if (ring) show(current);
     else oncurrent(current);
   }
 
@@ -147,11 +176,13 @@
   function step(node: GraphNode, to: Direction): void {
     const next = nextNode(drawing!.spots(), node.id, ON_SCREEN[to]);
     const there = byId.get(next ?? "");
-    if (there) goTo(there);
+    if (there) show(there);
   }
 
-  const click = (node: GraphNode, additive = false) =>
-    clicks.click(node, { additive });
+  // Not on a node that is gone, whose place the drawing still holds
+  const click = (node: GraphNode, additive = false) => {
+    if (byId.has(node.id)) clicks.click(node, { additive });
+  };
 
   // A key that is held clicks once
   const ACTS: {
@@ -169,12 +200,12 @@
       if (!held) click(node, additive);
     },
     enter: (node, _, held) => {
-      if (!held && !clicks.dblclick(node)) click(node);
+      if (!held && byId.has(node.id) && !clicks.dblclick(node)) click(node);
     },
   };
 
   function onkeydown(event: KeyboardEvent): void {
-    keyed = true;
+    keyed ||= event.key === "Enter" || event.key === " ";
     const what = meant(event);
     if (!what || !current) return;
     event.preventDefault();
@@ -190,6 +221,8 @@
 
   function onblur(): void {
     keyed = false;
+    away = (button!.getRootNode() as Document).activeElement === button;
+    if (away) return;
     ring = true;
   }
 </script>
@@ -208,10 +241,10 @@
       <button
         type="button"
         class={["skg-current", ring && "skg-ring"]}
-        aria-label={words.node(current.label, current.type)}
+        aria-label={words.node(String(current.label ?? ""), current.type)}
         aria-pressed={selected?.includes(current.id)}
         bind:this={button}
-        onfocus={arrive}
+        {onfocus}
         {onblur}
         {onkeydown}
         {onkeyup}

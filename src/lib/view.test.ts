@@ -472,3 +472,10 @@ test("shown whole after stay, the view goes with the nodes again", () => {
   it.follow(later);
   expect(since()).toEqual(["box from 5", "stop", "jump to 0.5 at 1"]);
 });
+
+test("a node that is not drawn, as while the browser has taken the drawing away, is not revealed", () => {
+  const { it, now } = placed();
+  const before = now();
+  it.reveal("unknown", true);
+  expect(now()).toEqual(before);
+});

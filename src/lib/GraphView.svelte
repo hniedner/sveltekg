@@ -282,16 +282,12 @@
     const { drawing, positions } = stage;
     const view = { data, visible, layout, layoutOptions: options, styles };
     still = isStill();
-    shown = present(drawing, positions, shown, view, {
-      anew,
-      whole,
-      zoom,
-      to,
-      still: untrack(() => still),
-    });
+    // Taken before: what is drawn may have the application ask for more, which is for the next time
+    const wish = { anew, whole, zoom, to, still: untrack(() => still) };
     anew = whole = false;
     to = undefined;
     zoom = 0;
+    shown = present(drawing, positions, shown, view, wish);
     moving = positions.moving;
     resolved = positions.active;
   });
@@ -356,6 +352,7 @@
           drawing={stage?.drawing}
           nodes={visible.nodes}
           {selected}
+          {arranging}
           {clicks}
           onzoom={zoomBy}
           onwhole={fit}

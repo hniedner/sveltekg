@@ -9,7 +9,7 @@
 
   // The pages about the keyboard, synthetic data: a grid of three by three, a b c over d e f over g h i, so that e is
   // in the middle. Each node has a colour of its own, by which the browser specs find it. ?case=keys listens to double
-  // clicks and passes a selection, keys-plain does neither, keys-two has two graphs, keys-ink-… gives e the colour
+  // clicks and passes a selection, keys-plain does neither, keys-two has two graphs, keys-fly sends the view to each current node, keys-ink-… gives e the colour
   // after the dash. The buttons above the graph are pressed by script where the focus is to stay in it, and the page
   // lists what it heard and which keys the graph left to it.
   interface Props {
@@ -48,7 +48,7 @@
   let selected = $state.raw<string[]>([]);
   let hidden = $state.raw<string[]>([]);
   let narrow = $state(false);
-  let graph = $state<{ fit(): void }>();
+  let graph = $state<{ fit(): void; flyTo(id: string): void }>();
   const events = $state<string[]>([]);
   const keys = $state<string[]>([]);
 
@@ -134,7 +134,10 @@
       onnodedblclick={plain
         ? undefined
         : (of: GraphNode) => events.push(`double ${of.id}${own(of)}`)}
-      oncurrent={(of: GraphNode) => events.push(`current ${of.id}${own(of)}`)}
+      oncurrent={(of: GraphNode) => {
+        events.push(`current ${of.id}${own(of)}`);
+        if (page === "keys-fly") graph?.flyTo(of.id);
+      }}
     />
   </div>
   {#if two}

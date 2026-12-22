@@ -230,6 +230,10 @@ function listenToDrags(
   );
 }
 
+// Or the browser would take the focus away after a press has given it
+const keepFocus = (container: HTMLElement) =>
+  container.addEventListener("mousedown", (event) => event.preventDefault());
+
 function listen(
   sigma: Drawn,
   events: DrawingEvents,
@@ -238,10 +242,9 @@ function listen(
 ): void {
   // Not stopped: sigma leaves out some of the wheel's events and lets the zoom of an earlier one go on
   sigma.getMouseCaptor().on("wheel", leave);
+  keepFocus(sigma.getContainer());
   const press = ({ event }: SigmaEventPayload, node?: GraphNode) => {
     release();
-    // Or the browser would take the focus away after this
-    event.original.preventDefault();
     events.onPress(event, node);
   };
   sigma.on("downNode", (payload) => press(payload, nodeAt(payload.node)));

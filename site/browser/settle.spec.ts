@@ -2,7 +2,14 @@
 // it, so that a frame takes two steps and a settle more than a hundred frames on any machine. The specs can also hold
 // the page's frames back, so that nothing moves while they look and point.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { drag, spots as spotsOf, watch, type Rgb, type Spot } from "./page.ts";
+import {
+  drag,
+  settle,
+  spots as spotsOf,
+  watch,
+  type Rgb,
+  type Spot,
+} from "./page.ts";
 
 const COLOURS = {
   n0: [208, 0, 0],
@@ -371,4 +378,34 @@ test("the button of the current node goes with it while the graph settles, and a
   await expect.poll(() => buttonOff(page, drawing)).toEqual(on);
   await expect(button).toBeFocused();
   expect(errors).toEqual([]);
+});
+
+test("with reduced motion the button of the current node does not go through the settling either, and is on its node at the end", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { drawing } = await visit(page, "settle-keys");
+  const button = page.getByRole("application").getByRole("button");
+  await busy(drawing);
+  await hold(page);
+  await button.focus();
+  await button.evaluate((it: HTMLElement) => {
+    const places = new Set<string>();
+    Object.assign(window, { places });
+    new MutationObserver(() =>
+      places.add(`${it.style.left} ${it.style.top}`),
+    ).observe(it, { attributeFilter: ["style"] });
+  });
+  await release(page);
+  await settled(drawing);
+  await settle(page);
+  // At most where it stood, and the end: the last frame draws the nodes, then the view
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { places: Set<string> }).places.size,
+    ),
+  ).toBeLessThanOrEqual(2);
+  await expect
+    .poll(() => buttonOff(page, drawing))
+    .toEqual({ x: false, y: false });
 });
