@@ -38,14 +38,18 @@
   const ambiguous = ({ label }: GraphNode) =>
     found.matches.filter((one) => one.label === label).length > 1;
 
+  let list = $state<HTMLElement>();
+
   function ask(): void {
     asking = true;
+    // The best matches are at the top
+    if (list) list.scrollTop = 0;
     active = undefined;
   }
 
   function choose(node: GraphNode | undefined): void {
     if (!node) return;
-    query = node.label || node.id;
+    query = String(node.label || node.id);
     asking = false;
     onchoose(node);
   }
@@ -118,6 +122,7 @@
     />
     {#if open}
       <ul
+        bind:this={list}
         id="{id}-list"
         class="skg-options"
         role="listbox"

@@ -224,3 +224,18 @@ test("long labels do not widen a narrow page", async ({ page }) => {
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
     .toBeLessThanOrEqual(375);
 });
+
+test("a list that was scrolled shows the best matches again when the query changes", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 600, height: 260 });
+  await page.goto("/?case=search-many");
+  const field = page.getByRole("combobox");
+  const options = page.getByRole("option");
+  await field.pressSequentially("nod");
+  await field.press("ArrowUp");
+  await expect(options.first()).not.toBeInViewport();
+  await field.pressSequentially("e");
+  await expect(options).toHaveCount(10);
+  await expect(options.first()).toBeInViewport({ ratio: 0.9 });
+});

@@ -319,3 +319,13 @@ test("with a limit of 0 it does not say that there are none", async () => {
   await type("aor");
   expect(said()).toMatch(/\b0\b.*\b3\b/);
 });
+
+test("a node whose label is a number, as unchecked data may have, can be chosen, and the field goes on", async () => {
+  open({ nodes: [{ id: "a", label: 2107 as unknown as string }] });
+  await type("210");
+  await press("Enter");
+  closed("2107");
+  await press("ArrowDown");
+  expect(options()).toEqual(["2107"]);
+  expect(said()).toMatch(/\b1\b/);
+});
