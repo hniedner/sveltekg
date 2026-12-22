@@ -48,6 +48,9 @@ function asked(
   return JSON.stringify([name, name === "auto" && hierarchyTypes, read]);
 }
 
+// So many nodes settle in one go without the page standing still for long: 0.3 s for twice as many (measured)
+const AT_ONCE = 1000;
+
 // The layouts that show how the edges lead
 const RANKED = new Set<LayoutName>(["hierarchy", "radial"]);
 
@@ -131,7 +134,7 @@ export class Positions {
 
   /**
    * After a change that keeps the graph: at once at their new places when `still`, else the nodes are where they were
-   * and move there. Answers whether there was such a change.
+   * and move there. A large force graph settles in frames in any case. Answers whether there was such a change.
    */
   settle(still: boolean): boolean {
     if (!this.#begun) return false;
@@ -147,6 +150,7 @@ export class Positions {
 
   #finish(): void {
     this.#glide = undefined;
+    if (this.#state!.positions.size > AT_ONCE) return;
     while (this.#run) {
       this.#run.step();
       if (this.#run.done) this.follow();

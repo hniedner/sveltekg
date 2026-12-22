@@ -518,3 +518,39 @@ test("hierarchy: an edge that gets another type ranks by that, and under force i
   other.update(second, "force", options);
   expect(other.moving).toBeUndefined();
 });
+
+test("force: without motion a large graph settles in frames, behind the notice, and does not stop the page", () => {
+  const tree = expansions(100, 20, 1220, 1);
+  const positions = new Positions();
+  positions.update(tree(1200), "force", {});
+  while (positions.run) {
+    positions.run.step();
+    positions.follow();
+  }
+  positions.update(tree(1220), "force", {});
+  expect(positions.settle(true)).toBe(true);
+  expect(positions.moving).toBeDefined();
+});
+
+test("a node whose id is empty is expanded as any other", () => {
+  const nodes = (ids: string[]) => ids.map((id) => ({ id, label: id }));
+  const first = {
+    nodes: nodes(["r", "", "b"]),
+    edges: [
+      { source: "", target: "r" },
+      { source: "b", target: "r" },
+    ],
+  };
+  const second = {
+    nodes: nodes(["r", "", "b", "x", "y"]),
+    edges: [
+      ...first.edges,
+      { source: "x", target: "" },
+      { source: "y", target: "" },
+    ],
+  };
+  const positions = new Positions();
+  const before = update(positions, first, "hierarchy").places.get("")!;
+  const after = update(positions, second, "hierarchy").places.get("")!;
+  expect(distance(before, after)).toBeLessThan(1e-6);
+});

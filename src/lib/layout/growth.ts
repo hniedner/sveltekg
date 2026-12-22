@@ -23,7 +23,8 @@ function anchorOf(before: GraphData, data: GraphData): string | undefined {
   const most = (counts: ReadonlyMap<string, number>) =>
     data.nodes.reduce<string | undefined>((best, { id }) => {
       const count = counts.get(id) ?? 0;
-      return count > (counts.get(best ?? "") ?? 0) ? id : best;
+      const most = best === undefined ? 0 : counts.get(best)!;
+      return count > most ? id : best;
     }, undefined);
   return most(gained) ?? most(lost);
 }
