@@ -166,7 +166,16 @@ for (const [name, colour] of Object.entries(NODES)) {
         return Object.keys(EDGES).map((edge) => now[edge]);
       })
       .toEqual(["not drawn", "not drawn"]);
-    const colours: Rgb[] = name === "Organ" ? [colour, RIM] : [colour];
+    // Where border and fill meet, a pixel may hold any mix of the two
+    const colours: Rgb[] =
+      name === "Organ"
+        ? [0, 0.25, 0.5, 0.75, 1].map(
+            (share) =>
+              colour.map(
+                (value, i) => value + share * (RIM[i] - value),
+              ) as unknown as Rgb,
+          )
+        : [colour];
     const node = await atRest(page, () => form(drawing, ...colours));
     expect(node).toBeDefined();
     await expect
