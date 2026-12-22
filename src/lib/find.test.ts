@@ -51,6 +51,9 @@ test.each([
   ["a decomposed label", "O\u0308dem", "\u00f6dem"],
   ["a decomposed query", "\u00d6dem", "o\u0308dem"],
   ["a later accent", "Syndrome de Sjögren", "sjogren"],
+  ["letters with a stroke", "Łódź, Smørrebrød, Đà", "lodz, smorrebrod, da"],
+  ["a sharp s, typed as two", "Straße", "STRASSE"],
+  ["a capital sharp s", "STRAẞE", "straße"],
   ["Greek capitals", "Καρδιά", "ΚΑΡΔΙΑ"],
   ["Cyrillic", "Сердце", "сЕРД"],
   ["a Greek sigma within a word, typed in capitals", "Οδοσήμανση", "ΟΔΟΣ"],
@@ -117,3 +120,26 @@ test("a node without a label, as unchecked data may have, is found by its id and
   expect(findNodes(nodes, "undefined").total).toBe(0);
   expect(findNodes(nodes, "null").total).toBe(0);
 });
+
+test("a label or id of thousands of accents, as hostile data may have, is searched at once", () => {
+  // Sorting them takes the square of their number: these took over three seconds
+  const marks = `a${"\u0301\u0316".repeat(50_000)}`;
+  const nodes = [node(marks, marks), node("Heart")];
+  const start = performance.now();
+  expect(findNodes(nodes, "heart").matches).toEqual([nodes[1]]);
+  expect(performance.now() - start).toBeLessThan(500);
+});
+
+test("a label or id that is a number, as unchecked data may have, is found as it is written", () => {
+  const nodes = [{ id: 7, label: 2107 }] as unknown as GraphNode[];
+  expect(findNodes(nodes, "210").total).toBe(1);
+  expect(findNodes(nodes, "7").total).toBe(1);
+});
+
+test.each([0, -1])(
+  "with a limit of %i nothing is shown, and the total still counts",
+  (limit) => {
+    const nodes = [node("Cell 1"), node("Cell 2"), node("Cell 3")];
+    expect(findNodes(nodes, "cell", limit)).toEqual({ matches: [], total: 3 });
+  },
+);

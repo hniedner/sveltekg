@@ -27,7 +27,11 @@
         { id: "valve", label: "Aortic valve" },
         { id: "colon", label: "Colon" },
         { id: "pylorus", label: "Pylorus" },
-        { id: "bronchus", label: "Bronchus" },
+        {
+          id: "bronchus",
+          label:
+            "Bronchus-associated lymphatic tissue with its germinal centres and follicles of the wall",
+        },
       ];
 
   let selected = $state.raw<string[]>([]);

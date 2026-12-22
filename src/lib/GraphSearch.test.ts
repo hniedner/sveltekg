@@ -284,3 +284,38 @@ test("every class of the search is the package's, and no element has a style att
   expect(classes.filter((name) => !/^skg(-|$)/.test(name))).toEqual([]);
   expect(container.querySelectorAll("[style]")).toHaveLength(0);
 });
+
+test.each(["shiftKey", "ctrlKey", "metaKey", "altKey"])(
+  "with %s held the keys are the browser's, as to select or to go to the start",
+  async (held) => {
+    const { onchoose } = open();
+    await type("aor");
+    await press("ArrowDown");
+    for (const key of ["ArrowUp", "ArrowDown", "Enter", "Escape"]) {
+      // False when it was taken from the browser
+      expect(await fireEvent.keyDown(field(), { key, [held]: true })).toBe(
+        true,
+      );
+    }
+    expect(active()).toBe("Aorta");
+    expect(onchoose).not.toHaveBeenCalled();
+  },
+);
+
+test.each([
+  ["while a text is composed", { isComposing: true }],
+  // Safari ends the composition first, and then tells of its key by this code alone
+  ["that ends a composition in Safari", { keyCode: 229 }],
+])("the Enter %s chooses nothing", async (_, how) => {
+  const { onchoose } = open();
+  await type("liv");
+  await fireEvent.keyDown(field(), { key: "Enter", ...how });
+  expect(onchoose).not.toHaveBeenCalled();
+  expect(options()).toEqual(["Liver"]);
+});
+
+test("with a limit of 0 it does not say that there are none", async () => {
+  open({ limit: 0 });
+  await type("aor");
+  expect(said()).toMatch(/\b0\b.*\b3\b/);
+});

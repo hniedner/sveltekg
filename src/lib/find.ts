@@ -1,12 +1,27 @@
 import type { GraphNode } from "./types.ts";
 
+// To put a character's accents in order takes the square of their number, and data may hold any number of them
+const READ = 1000;
+
+// A stroke is no accent that a character could be taken apart into
+const STROKED: Readonly<Record<string, string>> = {
+  Ł: "L",
+  Ø: "O",
+  Đ: "D",
+  Ħ: "H",
+  Ŧ: "T",
+};
+
 // Without case and the accents of the Latin, Greek and Cyrillic scripts; other scripts' marks are letters of their own.
-// In capitals, for the Greek sigma has two small forms
+// In capitals, for the Greek sigma has two small forms; by way of small letters, for the sharp s has two capital ones
 const fold = (text: string | null | undefined): string =>
-  (text ?? "")
+  String(text ?? "")
+    .slice(0, READ)
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
     .toUpperCase()
+    .replace(/[ŁØĐĦŦ]/g, (letter) => STROKED[letter])
     .replace(/\s+/g, " ")
     .trim();
 
@@ -37,7 +52,7 @@ export interface Found {
 }
 
 /**
- * The nodes whose label or id contains the query, whatever its case and accents. A label that starts with it comes
+ * The nodes whose label or id contains the query in its first 1,000 characters, whatever the case and accents. A label that starts with it comes
  * first, then one with a word that does, then one that contains it, then the ids; else they keep the data's order.
  */
 export function findNodes(
@@ -53,5 +68,5 @@ export function findNodes(
     if (rank !== undefined) ranks[rank].push(node);
   }
   const all = ranks.flat();
-  return { matches: all.slice(0, limit), total: all.length };
+  return { matches: all.slice(0, Math.max(0, limit)), total: all.length };
 }

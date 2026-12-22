@@ -192,3 +192,35 @@ test("with 5,000 nodes, typing key by key ends in ten options of all that match,
   await expect(events).toHaveText(["chose n4999"]);
   expect(errors).toEqual([]);
 });
+
+test("on a low page the list scrolls: the active option is in reach, and a press beside the options closes nothing", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 600, height: 260 });
+  const { field, options } = await open(page);
+  await field.fill("o");
+  await expect(options).toHaveCount(6);
+  await field.press("ArrowUp");
+  await expect(options.last()).toHaveAttribute("aria-selected", "true");
+  await expect(options.last()).toBeInViewport({ ratio: 0.9 });
+  const list = page.getByRole("listbox");
+  const { x, y, width } = (await list.boundingBox())!;
+  // Where a scroll bar is, in the browsers that show one; let go elsewhere, so that no option is chosen
+  await page.mouse.move(x + width - 3, y + 5);
+  await page.mouse.down();
+  await expect(field).toBeFocused();
+  await expect(options).toHaveCount(6);
+  await page.mouse.move(1, 1);
+  await page.mouse.up();
+  expect((await list.boundingBox())!.height).toBeLessThan(260);
+});
+
+test("long labels do not widen a narrow page", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 640 });
+  const { field, options } = await open(page);
+  await field.fill("follic");
+  await expect(options).toHaveCount(1);
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(375);
+});

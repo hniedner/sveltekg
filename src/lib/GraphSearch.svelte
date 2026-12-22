@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { on } from "svelte/events";
   import { findNodes } from "./find.js";
   import { DEFAULT_SEARCH_MESSAGES } from "./messages.js";
   import type { GraphNode, SearchMessages } from "./types.ts";
@@ -24,7 +25,9 @@
   const open = $derived(found.matches.length > 0);
   const said = $derived.by(() => {
     if (!asking || query.trim() === "") return "";
-    return open ? words.count(found.matches.length, found.total) : words.none;
+    return found.total > 0
+      ? words.count(found.matches.length, found.total)
+      : words.none;
   });
 
   // The node itself, so that other matches leave none active
@@ -70,9 +73,21 @@
     Escape: leave,
   };
 
+  // For an option, which has no keys of its own: they are the field's, which keeps the focus
+  const pressed = (act: () => void) => (element: Element) =>
+    on(element, "click", act);
+
+  // A key of the browser's own shortcuts, as to select or to go to the start
+  const isShortcut = (event: KeyboardEvent) =>
+    event.shiftKey || event.ctrlKey || event.metaKey || event.altKey;
+  // A key by which a text is composed, as in Japanese. Safari ends the composition before it tells of the last of them,
+  // by this code alone
+  const composes = (event: KeyboardEvent) =>
+    event.isComposing || event.keyCode === 229;
+
   function onkeydown(event: KeyboardEvent): void {
-    // While a text is composed, as in Japanese, the keys are the input method's
-    if (event.isComposing || !Object.hasOwn(keys, event.key)) return;
+    if (isShortcut(event) || composes(event)) return;
+    if (!Object.hasOwn(keys, event.key)) return;
     // An empty field leaves Escape to what the search stands in, as a dialog
     if (event.key === "Escape" && query === "") return;
     event.preventDefault();
@@ -105,18 +120,16 @@
         class="skg-options"
         role="listbox"
         aria-label={words.label}
+        tabindex="-1"
+        onmousedown={(event) => event.preventDefault()}
       >
         {#each found.matches as node, index (index)}
-          <!-- The keys are the field's, which keeps the focus -->
-          <!-- svelte-ignore a11y_click_events_have_key_events -->
           <li
             id={idOf(index)}
             class={["skg-option", index === at && "skg-active"]}
             role="option"
             aria-selected={index === at}
-            onpointerdown={(event) => event.preventDefault()}
-            onmousedown={(event) => event.preventDefault()}
-            onclick={() => choose(node)}
+            {@attach pressed(() => choose(node))}
           >
             {node.label || node.id}
             {#if node.label && ambiguous(node)}<small>({node.id})</small>{/if}

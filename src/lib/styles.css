@@ -240,9 +240,9 @@
   top: 100%;
   left: 0;
   box-sizing: border-box;
-  width: max-content;
-  min-width: 100%;
-  max-width: min(30rem, 90vw);
+  width: 100%;
+  max-height: min(22rem, 50vh);
+  overflow-y: auto;
   margin: 0.25rem 0 0;
   padding: 0;
   list-style: none;
