@@ -12,8 +12,8 @@
   const edges = [{ source: "heart", target: "missing" }];
 
   let graphStyle = $state<GraphStyle>({
-    node: { color: "#d00000", size: 30 },
-    labelColor: "black",
+    // The border's colour cannot be read
+    node: { color: "#d00000", size: 30, borderColor: "black" },
   });
   let picked = $state<string>();
   let elsewhere = $state(0);

@@ -4,7 +4,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   drag,
+  frames,
+  hold,
+  release,
   settle,
+  slowClockAndFrames,
   spots as spotsOf,
   watch,
   type Rgb,
@@ -27,60 +31,6 @@ const END = { timeout: 60_000 };
 
 const spots = (drawing: Locator, ids: Id[] = ALL) =>
   spotsOf(drawing, COLOURS, ids);
-
-interface Frames {
-  holdFrames(): Promise<void>;
-  releaseFrames(): void;
-  stepFrames(count: number): Promise<void>;
-}
-
-function slowClockAndFrames() {
-  const now = performance.now.bind(performance);
-  let gained = 0;
-  performance.now = () => now() + (gained += 4);
-  const request = window.requestAnimationFrame.bind(window);
-  const cancel = window.cancelAnimationFrame.bind(window);
-  let held: Map<number, FrameRequestCallback> | undefined;
-  let last = 0;
-  window.requestAnimationFrame = (callback) => {
-    if (!held) return request(callback);
-    held.set((last -= 1), callback);
-    return last;
-  };
-  window.cancelAnimationFrame = (id) => {
-    if (id < 0) held?.delete(id);
-    else cancel(id);
-  };
-  Object.assign(window, {
-    holdFrames: () =>
-      new Promise<void>((done) => {
-        held = new Map();
-        // Those asked for before still run
-        request(() => request(() => done()));
-      }),
-    // Lets the frames that are held run, so many rounds of them, and holds on
-    stepFrames: async (count: number) => {
-      for (let round = 0; round < count; round += 1) {
-        const waiting = [...(held?.values() ?? [])];
-        held?.clear();
-        waiting.forEach((callback) => request(callback));
-        await new Promise((done) => request(() => request(done)));
-      }
-    },
-    releaseFrames: () => {
-      const waiting = held;
-      held = undefined;
-      waiting?.forEach((callback) => request(callback));
-    },
-  });
-}
-
-const hold = (page: Page) =>
-  page.evaluate(() => (window as unknown as Frames).holdFrames());
-const release = (page: Page) =>
-  page.evaluate(() => (window as unknown as Frames).releaseFrames());
-const frames = (page: Page, count: number) =>
-  page.evaluate((n) => (window as unknown as Frames).stepFrames(n), count);
 
 async function visit(page: Page, query: string) {
   const { errors } = watch(page);

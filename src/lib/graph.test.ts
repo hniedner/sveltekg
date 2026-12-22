@@ -72,7 +72,6 @@ test("a graph takes other styles where it stands", () => {
   const graphStyle = {
     node: { color: "#111111" },
     edge: { color: "#222222", curved: true },
-    labelColor: "#333333",
   };
   restyle(graph, resolveStyles(data, { graphStyle }));
   expect(graph.getNodeAttributes("0")).toMatchObject({
@@ -80,7 +79,6 @@ test("a graph takes other styles where it stands", () => {
     node: data.nodes[0],
     label: "Renamed in place",
     color: "#111111",
-    labelColor: "#333333",
   });
   expect(graph.getEdgeAttributes("0")).toMatchObject({
     color: "#222222",
@@ -146,4 +144,52 @@ test("nodes are put elsewhere, one or all, and nothing else of them changes", ()
     [5, 0],
     [8, 9],
   ]);
+});
+
+test("each loop of a node has a size of its own, by its node's and its line, also with other styles", () => {
+  const nodes = [
+    { id: "a", label: "a" },
+    { id: "b", label: "b" },
+  ];
+  const edges = [
+    { source: "a", target: "a" },
+    { source: "a", target: "b" },
+    { source: "a", target: "a" },
+    { source: "b", target: "b" },
+  ];
+  const data = { nodes, edges };
+  const styled = (width: number) =>
+    resolveStyles(data, { graphStyle: { edge: { width } } });
+  const places = new Map([
+    ["a", { x: 0, y: 0 }],
+    ["b", { x: 1, y: 0 }],
+  ]);
+  const graph = toGraph(data, styled(2), places);
+  const sizes = () =>
+    graph.mapEdges((_, { loopRadius }) => loopRadius ?? "none");
+  const [first, none, second, other] = sizes();
+  expect(none).toBe("none");
+  expect(second).toBeGreaterThan(first as number);
+  expect(other).toBe(first);
+  restyle(graph, styled(8));
+  expect(sizes()[0]).toBeGreaterThan(first as number);
+});
+
+test("a label that is cut at 200 characters is not cut within one of two code units", () => {
+  const label = `${"x".repeat(198)}🫀🫀`;
+  const graph = drawn({ nodes: [{ id: "a", label }], edges: [] });
+  expect(graph.getNodeAttribute("0", "label")).toBe(`${"x".repeat(198)}…`);
+});
+
+test("other styles tell whether a label or a size is another one", () => {
+  const nodes = [{ id: "a", label: "a" }];
+  const data = { nodes, edges: [] };
+  const styled = (node: object) =>
+    resolveStyles(data, { graphStyle: { node } });
+  const graph = drawn(data);
+  expect(restyle(graph, styled({ color: "#ff0000" }))).toBe(false);
+  expect(restyle(graph, styled({ size: 20 }))).toBe(true);
+  nodes[0].label = "b";
+  expect(restyle(graph, styled({ size: 20 }))).toBe(true);
+  expect(restyle(graph, styled({ size: 20 }))).toBe(false);
 });

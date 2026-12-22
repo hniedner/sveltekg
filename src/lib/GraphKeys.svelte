@@ -53,6 +53,7 @@
   let visited = false;
   // The keyboard moves the focus, not the pointer
   let ring = $state(true);
+  let focused = $state(false);
   // Enter or Space is down, for which the browser clicks the button: no click of assistive technology
   let keyed = false;
   // The node the button was over when the window lost the focus, which the button gets back with the window
@@ -112,7 +113,7 @@
   function follow(): void {
     if (byId.size === 0) {
       current = undefined;
-      visited = false;
+      visited = focused = false;
     } else if (!current) current = arrival();
     else if (byId.has(current.id)) current = byId.get(current.id);
     else replace();
@@ -133,7 +134,11 @@
     if (button && !arranging) untrack(put);
   });
 
+  // Where the ring is, its node has its label
+  $effect(() => drawing?.current(focused && ring ? current?.id : undefined));
+
   function onfocus({ relatedTarget }: FocusEvent): void {
+    focused = true;
     const before = left;
     left = undefined;
     // With the window
@@ -233,7 +238,7 @@
   }
 
   function onblur(): void {
-    keyed = false;
+    keyed = focused = false;
     const { activeElement } = button!.getRootNode() as Document;
     left = activeElement === button ? current?.id : undefined;
     if (left !== undefined) return;

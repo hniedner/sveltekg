@@ -1,14 +1,20 @@
 // What the module that draws offers and tells, for those that must not import the drawing library.
 import type { GraphData } from "./data.ts";
 import type { Place, Places } from "./layout/place.ts";
+import type { Movement } from "./labels.ts";
 import type { Target } from "./pointer.ts";
 import type { nodeStates } from "./states.ts";
 import type { Styles } from "./style.ts";
 import type { GraphNode } from "./types.ts";
 
 export interface Drawing {
-  /** Replaces what is drawn; the view stays where it is */
-  show(data: GraphData, styles: Styles, places: Places): void;
+  /** Replaces what is drawn, whose nodes are on their way or have arrived; the view stays where it is */
+  show(
+    data: GraphData,
+    styles: Styles,
+    places: Places,
+    movement: Movement,
+  ): void;
   /** Other styles for what is drawn, which stays where it is */
   restyle(styles: Styles): void;
   /** Marks what is selected and what is muted, by node id and by the edges' order */
@@ -45,6 +51,8 @@ export interface Drawing {
   /** Puts a node elsewhere, if it is drawn */
   put(id: string, place: Place): void;
   setDraggable(draggable: boolean): void;
+  /** The node the keyboard is on keeps its label, whole */
+  current(id: string | undefined): void;
   destroy(): void;
 }
 

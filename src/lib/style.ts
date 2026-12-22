@@ -33,7 +33,6 @@ const NODE: NodeStyle = {
   borderWidth: 0,
 };
 const EDGE: EdgeStyle = { color: "#6b7280", width: 2, curved: false };
-const LABEL = { labelColor: "#1f2937" };
 
 // What the drawing library reads for certain. It takes any other text for black, without a word
 const CHANNEL = "\\s*(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\s*";
@@ -64,7 +63,6 @@ const USABLE: Readonly<Record<string, (value: unknown) => boolean>> = {
   borderWidth: isWidth,
   width: isWidth,
   curved: (value) => typeof value === "boolean",
-  labelColor: isColor,
 };
 
 // A style's layers from the lowest to the highest, each with the node or edge whose callback gave it
@@ -204,7 +202,6 @@ function resolveStates(
 export interface Styles {
   readonly nodes: readonly NodeStyle[];
   readonly edges: readonly EdgeStyle[];
-  readonly labelColor: string;
   /** The radius of a node without a style by its type or of its own */
   readonly size: number;
   readonly states: StateStyles;
@@ -221,7 +218,6 @@ export function resolveStyles(
   return {
     nodes: nodes.map((node) => resolveNodeStyle(node, rules, report)),
     edges: edges.map((edge) => resolveEdgeStyle(edge, rules, report)),
-    ...merge(LABEL, [[rules.graphStyle]], report),
     // What cannot be used in it is told for each node already
     size: merge(NODE, [[rules.graphStyle?.node]], () => undefined).size,
     states: resolveStates(rules.graphStyle?.states ?? {}, report),

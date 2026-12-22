@@ -36,7 +36,7 @@ const MUTED: Rgb = [229, 231, 235];
 const OLIVE: Rgb = [128, 128, 0];
 const EDGE: Rgb = [153, 153, 153];
 
-// The label colour, #ff6600, also where a font's thin strokes mix it with white; nothing else on the page is orange
+// The colour of this page's labels, #ff6600, also where a font's thin strokes mix it with white; nothing else on the page is orange
 const orange = ([r, g, b]: Rgb) => r > 200 && g - b > 40;
 
 const spots = (drawing: Locator, ids: Id[] = ALL) =>
@@ -143,22 +143,28 @@ test("the selected nodes have the selected border, also under the pointer, until
   expect(errors).toEqual([]);
 });
 
-test("the node under the pointer has a border and its label, and loses both when the pointer leaves", async ({
+test("the node under the pointer has a border and its whole label, which is cut again when the pointer leaves", async ({
   page,
 }) => {
   const { drawing, errors, home } = await open(page, "act-hover", ["a", "b"]);
+  // Cut, a label is at most about 200 px wide, and this one's node is 4 px large
   const marks = async () => {
     const shown = await picture(drawing);
+    const beyond = { x: home.a!.x + 260, y: home.a!.y };
+    let count = 0;
+    for (let y = -10; y <= 10; y += 1)
+      for (let x = 0; x < 40; x += 1)
+        if (orange(shown.at(beyond.x + x, beyond.y + y))) count += 1;
     return {
       border: around(shown, home.a!, HOVERED, 8) > 10,
-      label: shown.find(orange).count > 20,
+      whole: count > 20,
     };
   };
-  await expect.poll(marks).toEqual({ border: false, label: false });
+  await expect.poll(marks).toEqual({ border: false, whole: false });
   await drawing.hover({ position: home.a! });
-  await expect.poll(marks).toEqual({ border: true, label: true });
+  await expect.poll(marks).toEqual({ border: true, whole: true });
   await drawing.hover({ position: { x: 5, y: 5 } });
-  await expect.poll(marks).toEqual({ border: false, label: false });
+  await expect.poll(marks).toEqual({ border: false, whole: false });
   expect(errors).toEqual([]);
 });
 
@@ -176,7 +182,8 @@ test("the edge under the pointer is darkened and shows its label or type", async
         if (shown.at(at.x + x, at.y + y).some((value) => value < 200))
           rows.add(y);
     return {
-      dark: around(shown, at, HOVERED, 3) > 0,
+      // Beside its label, which may cover it
+      dark: around(shown, { x: at.x - 60, y: at.y }, HOVERED, 3) > 0,
       written: rows.size > 7,
     };
   };

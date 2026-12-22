@@ -6,6 +6,7 @@ import Chooser from "./Chooser.svelte";
 import Controls from "./Controls.svelte";
 import Interaction from "./Interaction.svelte";
 import Keyboard from "./Keyboard.svelte";
+import Labels from "./Labels.svelte";
 import Layouts from "./Layouts.svelte";
 import Legend from "./Legend.svelte";
 import LegendPale from "./LegendPale.svelte";
@@ -32,6 +33,8 @@ else if (page.startsWith("act-"))
   mount(Interaction, { target: document.body, props: { page } });
 else if (page.startsWith("legible-"))
   mount(Legible, { target: document.body, props: { page } });
+else if (page.startsWith("labels-"))
+  mount(Labels, { target: document.body, props: { page } });
 else if (page.startsWith("layout-"))
   mount(Layouts, { target: document.body, props: { page } });
 else if (page.startsWith("own-"))

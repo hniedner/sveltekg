@@ -21,6 +21,7 @@ beforeEach(() => {
 
 function shown(props: { nodes?: GraphNode[]; selected?: string[] } = {}) {
   const heard: string[] = [];
+  let labelled: string | undefined;
   let drawn = () => {};
   let nodes = props.nodes ?? NODES;
   const spot = (id: string) =>
@@ -29,6 +30,7 @@ function shown(props: { nodes?: GraphNode[]; selected?: string[] } = {}) {
     spot,
     spots: () => new Map(nodes.map(({ id }) => [id, SPOTS.get(id)!])),
     radius: () => 10,
+    current: (id?: string) => (labelled = id),
     reveal: () => undefined,
     pan: (x: number, y: number) => heard.push(`pan ${x} ${y}`),
     onDrawn: (listener: () => void) => {
@@ -60,6 +62,8 @@ function shown(props: { nodes?: GraphNode[]; selected?: string[] } = {}) {
   draw();
   return {
     heard,
+    /** The node whose label the drawing is told to keep */
+    labelled: () => labelled,
     draw,
     button: () => screen.getByRole("button"),
     press: (node?: GraphNode) => {
@@ -93,6 +97,20 @@ test("each key does what it means, on the current node", async () => {
     "pan 0 0.25",
     "click c additive",
   ]);
+});
+
+test("the drawing keeps the label of the node the keyboard is on, until the focus leaves", async () => {
+  const { labelled, button } = shown();
+  // Where the focus would arrive is no current node yet
+  expect(labelled()).toBeUndefined();
+  button().focus();
+  flushSync();
+  expect(labelled()).toBe("a");
+  await fireEvent.keyDown(button(), { key: "ArrowRight" });
+  expect(labelled()).toBe("b");
+  button().blur();
+  flushSync();
+  expect(labelled()).toBeUndefined();
 });
 
 test("Space and Enter that are held act once, an arrow with each repeat", async () => {

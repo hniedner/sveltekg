@@ -105,7 +105,6 @@ export interface GraphStyle {
   readonly edge?: SomeOf<EdgeStyle> | undefined;
   /** By the `type` of an edge */
   readonly edgeTypes?: Readonly<Record<string, SomeOf<EdgeStyle>>> | undefined;
-  readonly labelColor?: string | undefined;
   /** What a state changes, over every other style: muted, then hovered, then selected */
   readonly states?:
     | {

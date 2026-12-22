@@ -16,6 +16,12 @@ layout. Nothing below the heading "Planned" exists yet.
   type; `nodeStyle` and `edgeStyle` answer for a single one. Sizes are pixels wherever there is room: in a crowd all things
   are drawn smaller together, down to dots, and grow to their size as the view comes closer. Selected and hovered nodes, and
   the one in the spotlight, stay large. Colours are hex or comma-separated `rgb()`.
+- Labels are written by the browser, so every script is right, in the font of the element around the graph and the colour of
+  the token `--skg-label`. No two labels of nodes at rest lie over each other: each shows from a certain zoom on, the
+  nodes with the most edges first, and more appear as the view comes closer. Hovered, selected, spotlit and current nodes
+  always have theirs, on a plate over the others. A label wider than 200 pixels is cut, and whole on a node that is
+  hovered, selected or current. Of edges the hovered one shows its label or type. When only the colours change, by the tokens,
+  they reach the labels with the next change of the drawing: pass another `graphStyle` with them.
 - `ondataissue` hears of data that is not drawn as given: a repeated node id, an edge without both its nodes, a style
   value that cannot be used.
 - `layout` arranges the nodes: `auto`, `force`, `hierarchy`, `radial`, `concentric` or `grid`, with `layoutOptions`
@@ -53,7 +59,7 @@ layout. Nothing below the heading "Planned" exists yet.
 - The package layout, with the exports `@coding_doc/sveltekg` and `@coding_doc/sveltekg/styles.css`.
 - One stylesheet whose classes start with `skg` and whose tokens start with `--skg-`. The parts follow the page's
   `color-scheme`; a page that sets none is light. The drawing stays light, because its colours come from `graphStyle`: for
-  a dark one set `--skg-drawing` and the styles together.
+  a dark one set `--skg-drawing`, `--skg-label` and the styles together.
 - A test site served under the policy `default-src 'self'; script-src 'self'; style-src 'self'`, and browser tests
   in Chromium, Firefox and WebKit that fail when the page breaks that policy or when axe finds a violation.
 

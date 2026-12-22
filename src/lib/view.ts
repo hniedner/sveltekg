@@ -2,12 +2,12 @@ import type { CameraState } from "sigma/types";
 import type { Drawing } from "./drawing.ts";
 import type { DrawnGraph, Keys } from "./graph.ts";
 import { boxOf, type Place, type Places } from "./layout/place.js";
+import { FURTHEST } from "./legible.js";
 import { measurer, WHOLE, type Measured } from "./measure.js";
+import { pincher, type Touches } from "./pinch.js";
 
 const GLIDE = { duration: 500 };
 const STEP = 1.5;
-/** The camera's ratio is 1 for the whole graph and less when closer */
-export const FURTHEST = 4;
 
 // How near to the edge a node may be, in pixels: less than sigma leaves around the whole graph
 const MARGIN = 24;
@@ -38,6 +38,8 @@ export interface View extends Pick<
   readonly share: (this: void, ratio?: number) => number;
   /** The user moves it: it goes with nothing, until it is sent somewhere again */
   readonly leave: () => void;
+  /** Two fingers move and zoom it, or one that is left alone */
+  readonly pinch: (this: void, event: Touches) => void;
   /** The user takes hold of it: it also stops */
   readonly release: () => void;
 }
@@ -267,6 +269,7 @@ export function view(sigma: Seen, keys: Keys): View {
     ...spotter(sigma, keys),
     ...panner(sigma, keys, moves, stop),
     ...sent,
+    pinch: pincher(sigma, closest),
     measure,
     share,
     zoom(steps, still) {

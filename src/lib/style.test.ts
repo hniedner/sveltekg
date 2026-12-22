@@ -245,16 +245,17 @@ test("a style whose fields are accessors, as a class with reactive fields has th
     get color() {
       return "#111111";
     }
-    get labelColor() {
-      return "#222222";
-    }
   }
   const look = new Look();
   expect(resolveNodeStyle(node, { nodeStyle: () => look }, vi.fn()).color).toBe(
     "#111111",
   );
-  const data = { nodes: [node], edges: [] };
-  expect(resolveStyles(data, { graphStyle: look }).labelColor).toBe("#222222");
+});
+
+test("the look of labels is no style of the graph: the stylesheet has it", () => {
+  const graphStyle = { labelColor: "#222222" } as GraphStyle;
+  const styles = resolveStyles({ nodes: [node], edges: [] }, { graphStyle });
+  expect(styles).not.toHaveProperty("labelColor");
 });
 
 test("null, as unchecked data may have it, is no style", () => {

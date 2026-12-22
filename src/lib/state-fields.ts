@@ -54,14 +54,6 @@ export const borderShare = doubled(
     ofNode("borderWidth")(node, state) / ofNode("size")(node, state),
 );
 
-/** The hovered node's label is always there, a muted one's never, any other's where there is room */
-export const nodeLabel = (_: DrawnNode, { isHovered, muted }: NodeState) =>
-  isHovered ? "visible" : muted ? "hidden" : "auto";
-
-/** Only the hovered edge has its label: all of them would cover the graph */
-export const edgeLabel = (_: DrawnEdge, { isHovered }: EdgeState) =>
-  isHovered ? "visible" : "hidden";
-
 /** What the pointer or the selection singles out is drawn over the other nodes */
 export const depth = (_: DrawnNode, { isHovered, selected }: NodeState) =>
   isHovered || selected ? "topNodes" : "nodes";

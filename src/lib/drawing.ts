@@ -17,6 +17,7 @@ import {
 import type { SigmaEventPayload, SigmaNodeEventPayload } from "sigma/types";
 import {
   Keys,
+  keyOf,
   nodeOf,
   putNode,
   putNodes,
@@ -25,32 +26,15 @@ import {
   type DrawnGraph,
 } from "./graph.js";
 import type { Drawing, DrawingEvents } from "./drawing-types.ts";
-import { CLOSEST, DOT, keepSingles, radiusOf } from "./legible.js";
-import {
-  borderShare,
-  depth,
-  doubled,
-  edgeLabel,
-  nodeLabel,
-  ofEdge,
-  ofNode,
-} from "./state-fields.js";
+import { labels } from "./labels.js";
+import { CLOSEST, DOT, FURTHEST, keepSingles, radiusIn } from "./legible.js";
+import { borderShare, depth, doubled, ofEdge, ofNode } from "./state-fields.js";
 import type { Target } from "./pointer.ts";
+import { OCTAGON } from "./octagon.js";
 import { singlesOf } from "./states.js";
 import { resolveStyles } from "./style.js";
 import type { GraphNode } from "./types.ts";
-import { FURTHEST, view, type View } from "./view.js";
-
-// A regular octagon, flat side up. 0.92388 is the cosine of 22.5 degrees: its sides' distance from the centre for
-// corners at `size`
-const OCTAGON = {
-  name: "octagon",
-  glsl: `float sdf_octagon(vec2 uv, float size) {
-    vec2 p = abs(uv);
-    return max(max(p.x, p.y), (p.x + p.y) * 0.70710678) - size * 0.92387953;
-  }`,
-  inradiusFactor: 0.92387953,
-};
+import { view, type View } from "./view.js";
 
 const PRIMITIVES = {
   nodes: {
@@ -82,7 +66,8 @@ const PRIMITIVES = {
     ],
   },
   edges: {
-    paths: [pathLine(), pathCurved(), pathLoop()],
+    // The size of a loop is an attribute of the edge, also of one of several
+    paths: [pathLine(), pathCurved(), { ...pathLoop(), spread: undefined }],
     extremities: [extremityArrow()],
   },
 } as const;
@@ -94,9 +79,6 @@ const stylesWith = (size: Singles["size"]) =>
     nodes: {
       x: { attribute: "x" },
       y: { attribute: "y" },
-      label: { attribute: "label" },
-      labelColor: { attribute: "labelColor" },
-      labelVisibility: nodeLabel,
       shape: ofNode("shape"),
       color: ofNode("color"),
       size,
@@ -106,9 +88,6 @@ const stylesWith = (size: Singles["size"]) =>
       cursor: "pointer",
     },
     edges: {
-      label: { attribute: "label" },
-      labelColor: { attribute: "labelColor" },
-      labelVisibility: edgeLabel,
       color: ofEdge("color"),
       size: doubled(ofEdge("width")),
       path: { attribute: "path" },
@@ -142,7 +121,11 @@ const newSigma = (
       // Of which sigma draws half
       minEdgeThickness: 1,
       enableEdgeEvents: true,
-      renderEdgeLabels: true,
+      // Two fingers never move without turning, and labels that have room side by side have none when the graph is turned
+      enableCameraRotation: false,
+      // The package writes them itself (labels.ts)
+      renderLabels: false,
+      renderEdgeLabels: false,
       // For the wheel and fingers too
       minCameraRatio: CLOSEST,
       maxCameraRatio: FURTHEST,
@@ -186,10 +169,11 @@ function listen(
   sigma: Drawn,
   events: DrawingEvents,
   nodeAt: NodeAt,
-  { leave, release }: Pick<View, "leave" | "release">,
+  { leave, release, pinch }: Pick<View, "leave" | "release" | "pinch">,
 ): void {
   // Not stopped: sigma leaves out some of the wheel's events and lets the zoom of an earlier one go on
   sigma.getMouseCaptor().on("wheel", leave);
+  sigma.getTouchCaptor().on("touchmove", pinch);
   keepFocus(sigma.getContainer());
   const press = ({ event }: SigmaEventPayload, node?: GraphNode) => {
     release();
@@ -274,13 +258,35 @@ const marker =
     );
   };
 
-// How large a node is drawn, in the state it is in
-const radiusIn = (sigma: Drawn, key: string, share: number): number =>
-  radiusOf(
-    sigma.getGraph().getNodeAttributes(key),
-    sigma.getNodeState(key),
+// The labels over the library's drawing, written after each time it draws
+function write(
+  sigma: Drawn,
+  container: HTMLElement,
+  share: () => number,
+): ReturnType<typeof labels> {
+  const written = labels(sigma.createCanvas("labels"), {
+    element: container,
+    sigma,
     share,
-  );
+    closest: () => sigma.getSetting("minCameraRatio")!,
+    redraw: () => sigma.scheduleRender(),
+  });
+  sigma.on("afterRender", () => written.draw());
+  sigma.on("webglContextLost", () => written.clear());
+  // While it is dragged the others keep their labels
+  sigma.on("nodeDragEnd", () => {
+    written.changed();
+    sigma.scheduleRender();
+  });
+  return written;
+}
+
+// Sigma itself follows only the window. The sample tells of another font, for which there is no event
+function followSize(sigma: Drawn, ...elements: HTMLElement[]): ResizeObserver {
+  const observer = new ResizeObserver(() => sigma.resize().scheduleRefresh());
+  elements.forEach((element) => observer.observe(element));
+  return observer;
+}
 
 /** Draws into `container`, whose size it follows. */
 export function createDrawing(
@@ -292,21 +298,21 @@ export function createDrawing(
   let graph = toGraph(empty, resolveStyles(empty, {}), new Map());
   const { sigma, singles, seen } = make(graph, container, keys);
   const nodeAt = (key: string) => nodeOf(graph, key);
-  const { follow, leave, release, measure, ...camera } = seen;
-  listen(sigma, events, nodeAt, { leave, release });
+  const { follow, leave, release, pinch, measure, ...camera } = seen;
+  listen(sigma, events, nodeAt, { leave, release, pinch });
   listenToDrags(sigma, events, nodeAt);
-  // Sigma itself follows only the window
-  const observer = new ResizeObserver(() => sigma.resize().scheduleRefresh());
-  observer.observe(container);
+  const written = write(sigma, container, () => camera.share());
+  const observer = followSize(sigma, container, written.sample);
   return {
-    show(data, styles, places) {
+    show(data, styles, places, movement) {
       graph = toGraph(data, styles, places, keys);
       measure(styles.size, graph);
+      written.moved(movement);
       sigma.setGraph(graph);
     },
     restyle(styles) {
       measure(styles.size);
-      restyle(graph, styles);
+      written.restyled(restyle(graph, styles));
     },
     mark: marker(sigma, keys, singles),
     ...camera,
@@ -314,6 +320,7 @@ export function createDrawing(
     onDrawn: drawn(sigma),
     place(places, arrived) {
       putNodes(graph, places);
+      written.arrive(arrived);
       follow(places, arrived);
     },
     put(id, place) {
@@ -322,8 +329,10 @@ export function createDrawing(
     setDraggable(draggable) {
       sigma.setSetting("enableNodeDrag", draggable);
     },
+    current: (id) => written.current(keyOf(keys, id)),
     destroy() {
       observer.disconnect();
+      written.destroy();
       sigma.kill();
     },
   };

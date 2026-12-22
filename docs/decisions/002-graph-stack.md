@@ -47,6 +47,19 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
     package tells them apart itself (`src/lib/pointer.ts`).
   - Sigma lets a view that still moves go on while the pointer drags it, which undoes most of a quick second pan (read
     in 4.1.2). The package stops the view at each press.
+  - Sigma draws a loop at half the radius it is told, 20 pixels for a node of 10, and none at all where the line is wide,
+    since the arrow head has no room (measured, 4.1.2). The package gives each loop its size by its node and its line
+    (`src/lib/edge-line.ts`).
+  - Sigma writes labels character by character from an atlas: Arabic and Hebrew come out reversed, Devanagari and Thai
+    with their marks detached, and labels lie over each other (measured, 4.1.2). The package writes them on a 2D canvas of
+    its own after each render (`src/lib/labels.ts`), by whole strings. Which labels show is computed once for a layout, and again for other labels, sizes or a much larger view: a zoom for each from which it shows, so nothing flickers while the view moves (`src/lib/label-choice.ts`).
+    Writing them takes 0.2 to 1.2 ms of a frame at 2,000 nodes and 0.2 to 2.2 ms at 5,000; choosing them, once for a
+    layout, 9 to 36 ms and 17 to 70 ms (measured in three engines on a busy machine). Firefox and WebKit keep the screen's
+    rate at both sizes. Chromium, which draws in software here, does not, but its frames are a third shorter than with
+    sigma's labels.
+  - Sigma turns the view with two fingers, and where it is told not to, it still moves the view as if it had turned: by 100
+    pixels for 20 degrees near the edge (measured, 4.1.2). Labels chosen for a level graph would lie over each other in a
+    turned one, so the package handles two fingers itself (`src/lib/pinch.ts`).
   - Sigma's types stay out of the package's public types.
 - **Not measured:** drawing speed of version 4 against 3.
 

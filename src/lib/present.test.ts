@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import type { ForceRun } from "./layout/force.ts";
 import { after, NO_WISH, present } from "./present.ts";
 import { resolveStyles } from "./style.ts";
 
@@ -187,3 +188,40 @@ test("what was asked for before the graph is shown whole comes after that, unles
   const anew = { ...NO_WISH, anew: true };
   expect(after(before, anew)).toEqual(anew);
 });
+
+test.each([
+  ["stand", {}, { arrived: true, settling: false }],
+  ["glide", { moving: {} }, { arrived: false, settling: false }],
+  ["settle", { moving: {}, run: {} }, { arrived: false, settling: true }],
+])(
+  "the drawing hears with the graph whether its nodes %s",
+  (_, movement, expected) => {
+    const heard: unknown[] = [];
+    const nothing = () => undefined;
+    const drawing = {
+      stay: nothing,
+      show: (...[, , , movement]: unknown[]) => void heard.push(movement),
+      restyle: nothing,
+      fit: nothing,
+      place: nothing,
+      jumpTo: nothing,
+      glideTo: nothing,
+      zoom: nothing,
+    };
+    const places = {
+      forget: nothing,
+      update: () => stay,
+      settle: () => false,
+      ...(movement as { moving?: object; run?: ForceRun }),
+    };
+    const view = {
+      data,
+      visible: data,
+      layout: "grid" as const,
+      layoutOptions: {},
+      styles: resolveStyles(data, {}),
+    };
+    present(drawing, places, undefined, view, no);
+    expect(heard).toEqual([expected]);
+  },
+);

@@ -52,7 +52,7 @@ export const SHAPES: Record<string, GraphData> = {
   ),
 };
 // Numbers from 0 to below 1, the same for the same seed (mulberry32)
-function random(seed: number): () => number {
+export function random(seed: number): () => number {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0;
     let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);

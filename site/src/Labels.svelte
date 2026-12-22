@@ -1,0 +1,200 @@
+<script lang="ts">
+  import { untrack } from "svelte";
+  import {
+    GraphView,
+    type GraphEdge,
+    type GraphNode,
+    type GraphStyle,
+    type LayoutFunction,
+  } from "@coding_doc/sveltekg";
+
+  // The pages about labels, synthetic data. ?case=labels-text-… has one node that is not seen, with the label the name
+  // after the dash stands for. ?case=labels-crowd has 20 by 20 nodes, labels-pair two of them with a label that lies over
+  // the other node, labels-drop two whose labels have no room side by side, labels-long one with a long label,
+  // labels-curve a curved edge, labels-parallel two edges, labels-loop a loop, labels-force and labels-grow a graph that
+  // moves. But for the first, the labels are orange, which nothing else on the page is.
+  interface Props {
+    page: string;
+  }
+  const props: Props = $props();
+  // The page is chosen once, by its address
+  const page = untrack(() => props.page).replace("labels-", "");
+
+  const TEXTS: Record<string, string> = {
+    arabic: "القلب البشري",
+    "arabic-number": "القلب (12)",
+    hebrew: "לב האדם",
+    "hebrew-stop": "לב האדם.",
+    devanagari: "हृदय और क्षेत्र",
+    thai: "หัวใจที่นี่",
+    japanese: "心臓の働き",
+    korean: "심장과 폐",
+    greek: "Καρδιά και πνεύμονας",
+    cyrillic: "Сердце и лёгкие",
+    german: "Auflage der Hoffläche",
+    accent: "Cafe\u0301 re\u0301sume\u0301",
+    emoji: "Herz 👩‍⚕️ 🫀",
+  };
+  const LONG = "A label that is a good deal longer than two hundred pixels are";
+
+  interface Data {
+    nodes: GraphNode[];
+    edges: GraphEdge[];
+    style?: GraphStyle;
+    layout?: "grid" | "force" | "hierarchy" | LayoutFunction;
+  }
+  const node = (id: string, label = ""): GraphNode => ({ id, label });
+  const under = (parent: string, ...ids: string[]): GraphEdge[] =>
+    ids.map((id) => ({ source: id, target: parent }));
+  const numbered = (count: number, name: string) =>
+    Array.from({ length: count }, (_, i) => node(`n${i}`, `${name} ${i}`));
+
+  const COLOURS: Record<string, string> = {
+    n0: "#0000d0",
+    n1: "#00a000",
+    n20: "#d000d0",
+    added: "#00a0a0",
+  };
+  const tree = {
+    nodes: [node("n0", "Zero"), node("n1", "One"), node("n2"), node("n3")],
+    edges: [...under("n0", "n1", "n2"), ...under("n1", "n3")],
+  };
+  const pages: Record<string, Data> = {
+    crowd: {
+      nodes: numbered(400, "Concept"),
+      edges: under("n0", "n1", "n2", "n3"),
+      layout: "grid",
+    },
+    pair: {
+      nodes: [node("n0", "MMMMMMMM"), node("n1"), node("n2")],
+      edges: [],
+      style: { node: { size: 20 } },
+      layout: () =>
+        new Map([
+          ["n0", { x: 0, y: 0 }],
+          ["n1", { x: 60, y: 0 }],
+          // By which the others are about as many pixels apart as units
+          ["n2", { x: 1200, y: 0 }],
+        ]),
+    },
+    drop: {
+      nodes: [node("n0", "MMMMMMMM"), node("n1", "MMMMMMMM"), node("n2")],
+      edges: [],
+      layout: () =>
+        new Map([
+          ["n0", { x: 0, y: 0 }],
+          ["n1", { x: 60, y: 0 }],
+          ["n2", { x: 1200, y: 0 }],
+        ]),
+    },
+    parallel: {
+      nodes: [node("n0"), node("n1")],
+      edges: ["MMMM", ""].map((label) => ({
+        source: "n0",
+        target: "n1",
+        label,
+      })),
+      style: { edge: { width: 6, color: "#999999" } },
+      layout: "grid",
+    },
+    loop: {
+      nodes: [node("n0"), node("n1")],
+      layout: "grid",
+      edges: [{ source: "n0", target: "n0", label: "MMMM" }],
+      style: { edge: { width: 6, color: "#999999" } },
+    },
+    long: { nodes: [node("n0", LONG)], edges: [] },
+    curve: {
+      nodes: [node("n0"), node("n1")],
+      edges: [{ source: "n0", target: "n1", label: "MMMM" }],
+      style: { edge: { curved: true, width: 6, color: "#999999" } },
+      layout: "grid",
+    },
+    force: {
+      nodes: numbered(40, "Node"),
+      edges: Array.from({ length: 39 }, (_, i) => ({
+        source: `n${i + 1}`,
+        target: `n${Math.floor(i / 3)}`,
+      })),
+      layout: "force",
+    },
+    grow: { ...tree, layout: "hierarchy" },
+  };
+  const text = TEXTS[page.replace("text-", "")];
+  const first: Data =
+    text === undefined
+      ? pages[page]
+      : {
+          nodes: [node("n9", text)],
+          edges: [],
+          style: { node: { color: "#00000000" } },
+        };
+
+  let data = $state.raw(first);
+  // The usual border of a selected node is orange too
+  const graphStyle: GraphStyle = {
+    ...first.style,
+    states: { node: { selected: { borderColor: "#111827" } } },
+  };
+  let selected = $state.raw<string[]>([]);
+  let spotlight = $state<string>();
+  let large = $state(false);
+  const events = $state<string[]>([]);
+  // The buttons over the drawing have words of this page
+  const words = {
+    zoomIn: "Closer",
+    zoomOut: "Further",
+    showWhole: "All of it",
+  };
+
+  const buttons: [string, () => void][] = [
+    ["Select the first", () => (selected = ["n0"])],
+    ["Select nothing", () => (selected = [])],
+    ["Spotlight the last", () => (spotlight = data.nodes.at(-1)!.id)],
+    ["Larger font", () => (large = true)],
+    [
+      "Grow",
+      () =>
+        (data = {
+          ...data,
+          nodes: [
+            ...tree.nodes,
+            node("added", "New"),
+            ...["m0", "m1", "m2", "m3"].map((id) => node(id)),
+          ],
+          edges: [
+            ...tree.edges,
+            ...under("n1", "added", "m0", "m1", "m2", "m3"),
+          ],
+        }),
+    ],
+  ];
+</script>
+
+<main>
+  <h1>SvelteKG test site: labels</h1>
+  {#each buttons as [name, act] (name)}
+    <button type="button" onclick={act}>{name}</button>
+  {/each}
+  <div class={{ "orange-labels": text === undefined, large }}>
+    <GraphView
+      nodes={data.nodes}
+      edges={data.edges}
+      label="Labels"
+      layout={data.layout}
+      {graphStyle}
+      nodeStyle={({ id }: GraphNode) =>
+        id in COLOURS ? { color: COLOURS[id] } : undefined}
+      controls={page === "long"}
+      {selected}
+      {spotlight}
+      messages={words}
+      onnodeclick={({ id }: GraphNode) => events.push(`click ${id}`)}
+    />
+  </div>
+  <ul aria-label="Events">
+    {#each events as event, index (index)}
+      <li>{event}</li>
+    {/each}
+  </ul>
+</main>

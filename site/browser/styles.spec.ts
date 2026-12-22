@@ -181,7 +181,9 @@ for (const kind of ["edge-parallel", "edge-parallel-curved"]) {
   });
 }
 
-test("labels are drawn in the graph's label colour", async ({ page }) => {
+test("labels are drawn in the colour of the token --skg-label", async ({
+  page,
+}) => {
   const { drawing } = await open(page, "style-label-colour");
   await expect
     .poll(async () => {
