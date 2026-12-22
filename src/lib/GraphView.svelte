@@ -359,6 +359,11 @@
         {/if}
       </div>
     {/if}
-    <GraphText data={visible} {words} bind:open={textOpen} />
+    <GraphText
+      data={visible}
+      {words}
+      open={textOpen}
+      onopen={(now: boolean) => (textOpen = now)}
+    />
   {/if}
 </div>

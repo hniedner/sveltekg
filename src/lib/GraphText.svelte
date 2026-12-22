@@ -8,11 +8,16 @@
     words: GraphMessages;
     /** Its entries are made only while it is open */
     open: boolean;
+    onopen: (open: boolean) => void;
   }
-  let { data, words, open = $bindable() }: Props = $props();
+  const { data, words, open, onopen }: Props = $props();
 </script>
 
-<details class="skg-text" bind:open>
+<details
+  class="skg-text"
+  {open}
+  ontoggle={({ currentTarget }) => onopen(currentTarget.open)}
+>
   <summary>{words.asText(data.nodes.length, data.edges.length)}</summary>
   {#if open}
     <ul>
