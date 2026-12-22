@@ -44,7 +44,7 @@ layout. Nothing below the heading "Planned" exists yet.
   `onnodeclick` a node's name is a button too, which is a click on the node. A double click has no counterpart there, so
   offer what it does in another way as well.
 - Where the browser has no WebGL2 there is no drawing. That includes Chrome on a machine without a graphics card. The text
-  is then open from the start, and `flyTo(id)` goes to the node's entry, so the search and the legend work with it.
+  is then open from the start, up to 10,000 nodes and edges together, and `flyTo(id)` goes to the node's entry, so the search and the legend work with it.
 - A server render works: the drawing library is loaded in the browser only.
 - The package layout, with the exports `@coding_doc/sveltekg` and `@coding_doc/sveltekg/styles.css`.
 - One stylesheet whose classes start with `skg` and whose tokens start with `--skg-`. The parts follow the page's
