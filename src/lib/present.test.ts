@@ -7,32 +7,63 @@ const more = { nodes: [...data.nodes, { id: "b", label: "b" }], edges: [] };
 const positions = new Map([["a", { x: 0, y: 0 }]]);
 const moved = new Map([["a", { x: 1, y: 0 }]]);
 const shown = { data, positions };
+const no = { anew: false, whole: false };
+const stay = { positions, fit: false };
 
 test.each([
-  ["the first data is shown", undefined, data, positions, false, ["show"]],
-  ["other data are shown", shown, more, positions, false, ["show"]],
-  ["other places are shown", shown, data, moved, false, ["show"]],
-  ["else only the styles change", shown, data, positions, false, ["restyle"]],
+  ["the first data is shown", undefined, data, stay, no, ["show"]],
+  ["other data are shown", shown, more, stay, no, ["show"]],
+  [
+    "other places are shown",
+    shown,
+    data,
+    { positions: moved, fit: false },
+    no,
+    ["show"],
+  ],
+  ["else only the styles change", shown, data, stay, no, ["restyle"]],
   [
     "a graph laid out anew is shown whole",
     shown,
     data,
-    moved,
-    true,
+    { positions: moved, fit: true },
+    no,
     ["show", "fit"],
   ],
-])("%s", (_, before, now, places, fit, expected) => {
+  [
+    "asked for, the graph is shown whole where it stands",
+    shown,
+    data,
+    stay,
+    { ...no, whole: true },
+    ["restyle", "fit"],
+  ],
+  [
+    "asked for, the places are forgotten first",
+    shown,
+    data,
+    { positions: moved, fit: true },
+    { ...no, anew: true },
+    ["forget", "show", "fit"],
+  ],
+])("%s", (_, before, now, arrangement, wish, expected) => {
   const calls: string[] = [];
+  const call = (name: string) => () => void calls.push(name);
   const drawing = {
-    show: () => void calls.push("show"),
-    restyle: () => void calls.push("restyle"),
-    fit: () => void calls.push("fit"),
+    show: call("show"),
+    restyle: call("restyle"),
+    fit: call("fit"),
   };
-  const arrangement = { positions: places, fit };
-  const styles = resolveStyles(now, {});
-  expect(present(drawing, before, now, arrangement, styles)).toEqual({
+  const places = { forget: call("forget"), update: () => arrangement };
+  const view = {
     data: now,
-    positions: places,
+    layout: "grid" as const,
+    layoutOptions: {},
+    styles: resolveStyles(now, {}),
+  };
+  expect(present(drawing, places, before, view, wish)).toEqual({
+    data: now,
+    positions: arrangement.positions,
   });
   expect(calls).toEqual(expected);
 });

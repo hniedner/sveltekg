@@ -63,7 +63,7 @@
     edges,
     label,
     layout = "auto",
-    layoutOptions = {},
+    layoutOptions,
     graphStyle,
     nodeStyle,
     edgeStyle,
@@ -88,10 +88,14 @@
       edgeStyle: sameEdgeStyle,
     }),
   );
+  const options = $derived(layoutOptions ?? {});
   let container = $state<HTMLElement>();
   // The drawing and where its nodes stand, once the library is loaded
   let stage = $state.raw<{ drawing: Drawing; positions: Positions }>();
-  let layouts = $state(0);
+  // What the methods below ask for; the effect that draws does it, with the data and options as they are by then
+  let asked = $state(0);
+  let anew = false;
+  let whole = false;
   // No drawing at all, or one the browser has taken away for now
   let without = $state<"unsupported" | "failed">();
   let lost = $state(false);
@@ -104,16 +108,19 @@
     if (DEV) console.error("SvelteKG: the graph could not be drawn.", error);
   }
 
-  /** Lays the graph out anew and shows it whole. Without a drawing it does nothing. */
+  // Untracked: an application may call the methods from an effect of its own
+  const ask = () => untrack(() => (asked += 1));
+
+  /** Lays the graph out anew and shows it whole */
   export function relayout(): void {
-    stage?.positions.forget();
-    // The effect below then runs, with the data and options as they are by then
-    layouts += 1;
+    anew = true;
+    ask();
   }
 
-  /** Shows the whole graph. Without a drawing it does nothing. */
+  /** Shows the whole graph */
   export function fit(): void {
-    stage?.drawing.fit();
+    whole = true;
+    ask();
   }
 
   // Loads the drawing library and draws into the element; returns what ends both
@@ -149,10 +156,13 @@
   });
 
   $effect(() => {
-    void layouts;
-    if (!stage) return;
-    const arrangement = stage.positions.update(data, layout, layoutOptions);
-    shown = present(stage.drawing, shown, data, arrangement, styles);
+    void asked;
+    // A drawing that is taken away measures nothing: what changes meanwhile is drawn when it is back
+    if (!stage || lost) return;
+    const { drawing, positions } = stage;
+    const view = { data, layout, layoutOptions: options, styles };
+    shown = present(drawing, positions, shown, view, { anew, whole });
+    anew = whole = false;
   });
 
   // Untracked: a handler may read and change the application's state

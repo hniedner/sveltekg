@@ -207,6 +207,44 @@ test.each<[string, string[] | undefined, LayoutName]>([
   ]);
 });
 
+// A graph with many parents to a node, which a layout may take minutes for, and a chain, which one may not come back from
+const dense = graph(
+  Array.from({ length: 300 }, (_, i) => `n${i}`).join(" "),
+  Array.from(
+    { length: 3000 },
+    (_, i) => `n${(i * 7919) % 300}>n${(i * 104729 + 13) % 300}`,
+  ).join(" "),
+);
+const chain = graph(
+  Array.from({ length: 5000 }, (_, i) => `n${i}`).join(" "),
+  Array.from({ length: 4999 }, (_, i) => `n${i}>n${i + 1}`).join(" "),
+);
+test.each([
+  ["a dense graph", dense],
+  ["a chain of 5,000", chain],
+])("a hierarchy of %s is there within a second", (_, data) => {
+  const start = performance.now();
+  const places = layOut(data, "hierarchy", {});
+  expect(performance.now() - start).toBeLessThan(1000);
+  expect(places.size).toBe(data.nodes.length);
+});
+
+test("a hierarchy puts every parent beyond its child, also where a child has several", () => {
+  const data = graph("a b c d e", "e>d d>c c>a e>a d>b b>a");
+  const at = spot(layOut(data, "hierarchy", {}));
+  for (const { source, target } of data.edges)
+    expect(at(target).y).toBeGreaterThan(at(source).y);
+});
+
+test("a hierarchy puts siblings on the side of their other parents", () => {
+  // Read in the order of the data, the edges to p and q would cross
+  const data = graph("top p q x y", "p>top q>top x>top y>top x>q y>p");
+  const at = spot(layOut(data, "hierarchy", {}));
+  expect(Math.sign(at("x").x - at("y").x)).toBe(
+    Math.sign(at("q").x - at("p").x),
+  );
+});
+
 // Three nodes far apart, placed by the test
 const before = new Map([
   ["a", { x: 0, y: 0 }],
@@ -247,6 +285,18 @@ test("a second expansion of one node puts nothing on the first", () => {
   const first = placeNew(graph("a far top m", "a>m"), before);
   const data = graph("a far top m n", "a>m a>n");
   expect(misplaced(data, placeNew(data, first))).toEqual([]);
+});
+
+test("a thousand new nodes on one are placed within a second", () => {
+  const ids = Array.from({ length: 1000 }, (_, i) => `n${i}`);
+  const data = graph(
+    `a far top ${ids.join(" ")}`,
+    ids.map((id) => `${id}>a`).join(" "),
+  );
+  const start = performance.now();
+  const places = placeNew(data, before);
+  expect(performance.now() - start).toBeLessThan(1000);
+  expect(misplaced(data, places)).toEqual([]);
 });
 
 test("a node that left the data has no place", () => {

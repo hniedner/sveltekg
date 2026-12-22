@@ -9,6 +9,7 @@ import {
   type GraphNode,
   type GraphStyle,
 } from "./index.ts";
+import EffectHost from "../../test/EffectHost.svelte";
 
 const nodes = [
   { id: "a", label: "Heart" },
@@ -349,4 +350,10 @@ test("relayout() and fit() do nothing while there is no drawing", () => {
     graph.relayout();
     graph.fit();
   }).not.toThrow();
+});
+
+test("an application's effect that calls relayout() and fit() runs once", async () => {
+  render(EffectHost);
+  await settled();
+  expect(document.title).toBe("effect ran 1");
 });

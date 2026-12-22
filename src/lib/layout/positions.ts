@@ -1,7 +1,7 @@
 import type { GraphData } from "../data.ts";
 import type { GraphLayout, LayoutOptions } from "../types.ts";
 import { layOut, resolve, type LayoutName } from "./layout.js";
-import { placeNew } from "./place-new.js";
+import { placeNew, usualGap } from "./place-new.js";
 import type { Places } from "./place.ts";
 
 export interface Arrangement {
@@ -16,6 +16,8 @@ interface State {
   readonly active: LayoutName;
   readonly wanted: string;
   readonly positions: Places;
+  /** For new nodes, from the last layout */
+  readonly gap: number;
 }
 
 // What was asked for, as far as the active layout reads it
@@ -52,7 +54,7 @@ export class Positions {
     if (!last || !this.#stays(last, data, asked(name, last.active, options)))
       return this.#layOut(data, name, options);
     if (last.data === data) return { positions: last.positions, fit: false };
-    const positions = placeNew(data, last.positions);
+    const positions = placeNew(data, last.positions, last.gap);
     this.#state = { ...last, data, positions };
     return { positions, fit: false };
   }
@@ -73,7 +75,8 @@ export class Positions {
     const active = resolve(data, name, options);
     const positions = layOut(data, active, options);
     const wanted = asked(name, active, options);
-    this.#state = { data, active, wanted, positions };
+    const gap = usualGap(data, positions);
+    this.#state = { data, active, wanted, positions, gap };
     return { positions, fit: true };
   }
 }

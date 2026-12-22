@@ -31,56 +31,92 @@ function scale({ edges }: GraphData, placed: Places): number {
   );
 }
 
-// The first place around `anchor` with room, on circles of 6, 12, 18… places, looking first away from the middle
-function besides(
+/** The distance for new nodes around one that is there */
+export const usualGap = (data: GraphData, places: Places): number =>
+  0.35 * scale(data, places);
+
+// Places around `anchor`, on circles of 6, 12, 18… places, looking first away from the middle
+function* around(
   anchor: Place,
   middle: Place,
   gap: number,
-  taken: Places,
-): Place {
+): Generator<Place, never> {
   const away = Math.atan2(anchor.y - middle.y, anchor.x - middle.x);
-  const others = [...taken.values()];
-  const free = (place: Place) =>
-    others.every((other) => distance(place, other) > gap / 2);
-  for (let ring = 1; ; ring += 1) {
-    const found = onCircle(anchor, ring * gap, 6 * ring, away).find(free);
-    if (found) return found;
+  for (let ring = 1; ; ring += 1)
+    yield* onCircle(anchor, ring * gap, 6 * ring, away);
+}
+
+const mean = (values: number[]) =>
+  values.reduce((a, b) => a + b, 0) / Math.max(values.length, 1);
+
+/** The places taken so far, in the order they were */
+class Taken {
+  readonly places: Map<string, Place>;
+  readonly #list: Place[];
+
+  constructor(places: Iterable<[string, Place]>) {
+    this.places = new Map(places);
+    this.#list = [...this.places.values()];
+  }
+
+  put(id: string, place: Place): void {
+    this.places.set(id, place);
+    this.#list.push(place);
+  }
+
+  /** The first of the places with no other within `room` */
+  firstFree(spots: Generator<Place, never>, room: number): Place {
+    let spot = spots.next().value;
+    while (this.#list.some((other) => distance(spot, other) <= room))
+      spot = spots.next().value;
+    return spot;
+  }
+
+  all(axis: "x" | "y"): number[] {
+    return this.#list.map((place) => place[axis]);
+  }
+}
+
+// Places the neighbours of the nodes that have a place, then theirs
+function spread(
+  taken: Taken,
+  near: ReadonlyMap<string, readonly string[]>,
+  gap: number,
+): void {
+  const middle = { x: mean(taken.all("x")), y: mean(taken.all("y")) };
+  // Grows while it is walked
+  const queue = [...taken.places.keys()];
+  for (const id of queue) {
+    // One walk around the node for all its neighbours: a place once taken stays so
+    const spots = around(taken.places.get(id)!, middle, gap);
+    for (const next of near.get(id)!)
+      if (!taken.places.has(next)) {
+        taken.put(next, taken.firstFree(spots, gap / 2));
+        queue.push(next);
+      }
   }
 }
 
 /**
  * The places of all nodes of the data when some have one. Those stay. A new node goes near a neighbour that has a
- * place, or near one that got its own so; what hangs on nothing goes in rows below the rest.
+ * place, or near one that got its own so; what hangs on nothing goes in rows below the rest. A graph that grows again
+ * and again is given the gap of its last layout: measured anew each time it would shrink with every step.
  */
-export function placeNew(data: GraphData, before: Places): Places {
+export function placeNew(
+  data: GraphData,
+  before: Places,
+  gap = usualGap(data, before),
+): Places {
   const near = neighbours(data);
-  const places = new Map([...before].filter(([id]) => near.has(id)));
-  const kept = [...places.values()];
-  const gap = 0.35 * scale(data, places);
-  const mean = (values: number[]) =>
-    values.reduce((a, b) => a + b, 0) / Math.max(values.length, 1);
-  const middle = {
-    x: mean(kept.map((p) => p.x)),
-    y: mean(kept.map((p) => p.y)),
-  };
-
-  // Grows while it is walked: a node placed here has neighbours too
-  const queue = [...places.keys()];
-  for (const id of queue)
-    for (const next of near.get(id)!)
-      if (!places.has(next)) {
-        places.set(next, besides(places.get(id)!, middle, gap, places));
-        queue.push(next);
-      }
-
-  const rest = data.nodes.filter(({ id }) => !places.has(id));
-  const all = [...places.values()];
+  const taken = new Taken([...before].filter(([id]) => near.has(id)));
+  spread(taken, near, gap);
+  const rest = data.nodes.filter(({ id }) => !taken.places.has(id));
   const corner = {
-    x: lowest(all.map((p) => p.x)),
-    y: lowest(all.map((p) => p.y)) - 2 * gap,
+    x: lowest(taken.all("x")),
+    y: lowest(taken.all("y")) - 2 * gap,
   };
   inRows(rest.length, corner, 2 * gap).forEach((place, index) =>
-    places.set(rest[index].id, place),
+    taken.put(rest[index].id, place),
   );
-  return places;
+  return taken.places;
 }

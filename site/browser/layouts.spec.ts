@@ -8,6 +8,7 @@ const COLOURS = {
   top: [0, 160, 0],
   fourth: [208, 0, 208],
   added: [0, 160, 160],
+  lone: [128, 96, 64],
 } satisfies Record<string, Rgb>;
 
 type Id = keyof typeof COLOURS;
@@ -137,4 +138,35 @@ test("fit() shows the graph whole again, and relayout() arranges it anew", async
     })
     .toBe("anew");
   expect(errors).toEqual([]);
+});
+
+test("fit() in the same step as a change of the data shows the new nodes too", async ({
+  page,
+}) => {
+  const { drawing } = await open(page, "layout-grow", FIRST);
+  await page.getByRole("button", { name: "Add and fit" }).click();
+  const all: Id[] = [...FIRST, "added", "lone"];
+  await expect
+    .poll(async () => Object.keys(await spots(drawing, all)))
+    .toEqual(all);
+});
+
+test("what is asked for while the drawing is taken away is there when it comes back", async ({
+  page,
+}) => {
+  const { drawing } = await open(page, "layout-grow", FIRST);
+  const extension = await drawing
+    .locator("canvas")
+    .first()
+    .evaluateHandle((canvas: HTMLCanvasElement) =>
+      canvas.getContext("webgl2")!.getExtension("WEBGL_lose_context")!,
+    );
+  await extension.evaluate((it) => it.loseContext());
+  await expect(page.getByText(/^The browser has stopped/)).toBeVisible();
+  await page.getByRole("button", { name: "Add and fit" }).click();
+  await extension.evaluate((it) => it.restoreContext());
+  const all: Id[] = [...FIRST, "added", "lone"];
+  await expect
+    .poll(async () => Object.keys(await spots(drawing, all)))
+    .toEqual(all);
 });

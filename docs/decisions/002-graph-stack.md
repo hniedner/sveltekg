@@ -47,14 +47,22 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
 
 ## Layouts
 
-- **Hierarchy:** `@dagrejs/dagre` 3.1.5 (MIT, maintained, 15.7 KB gzip) instead of `dagre` 0.8.5 (24.1 KB, last
-  release 2019-12-03). Measured on a random tree of 2,000 nodes: 177 ms against 620 ms.
+- **Hierarchy:** a module of ours (`src/lib/layout/hierarchy.ts`). It ranks every parent beyond its children, draws
+  each node under one parent as a tree is drawn, and orders siblings by where their other neighbours stand.
+  - `@dagrejs/dagre` 3.1.5 (MIT, 16 KB gzip) was built in first and taken out. It adds a helper node for every rank
+    an edge passes, so a dense graph stops the page: 300 nodes with 3,000 edges took 41 s and 2,000 with 3,000 took
+    16 to 34 s. A chain of 1,750 nodes overflowed the stack.
+  - Ours takes 13 ms for 5,000 nodes and 7,500 edges, and has fewer crossings: on random hierarchies of 100 nodes with
+    10 % extra parents 44 against 60, with 30 % extra 198 against 229 (measured, edges drawn straight). It is about a
+    tenth wider.
+  - Reopens when edges are to be routed around nodes, which dagre computes and this does not.
 - **Force:** `graphology-layout-forceatlas2` 0.10.1 (3.3 KB) and `graphology-layout-noverlap` 0.4.2 (1.9 KB) against
   overlap. Same maintainer and risk as graphology.
 - **No worker:** the force layout's own worker is built from a blob URL, which the policy refuses, and a worker file
   of ours would depend on each application's bundler. The iterations run on the main thread in time slices instead.
   Radial, concentric and grid placement are a few lines each and need no library.
-- They are loaded with the drawing: together they add 21 KB gzip to it. The whole is 136 KB (measured, 2026-12-21).
+- They are loaded with the drawing: the whole is 121 KB gzip (measured, 2026-12-21). None of the
+  graphology packages is published with provenance.
 
 Measured in Node on synthetic graphs with 1.5 edges per node:
 

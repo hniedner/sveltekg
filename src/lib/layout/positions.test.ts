@@ -4,7 +4,7 @@ import type { GraphData } from "../data.ts";
 import type { LayoutOptions } from "../types.ts";
 import { layOut, type LayoutName } from "./layout.ts";
 import { Positions } from "./positions.ts";
-import { graph } from "../../../test/graphs.ts";
+import { distance, graph, spot } from "../../../test/graphs.ts";
 
 const ids = "a b c d";
 const edges = "b>a:is_a c>a:is_a d>c:part_of";
@@ -155,4 +155,19 @@ test("once forgotten, what is shown is laid out as if it were new", () => {
   positions.update(more, "grid", {});
   positions.forget();
   expect(positions.update(more, "grid", {})).toEqual(full(more, "grid"));
+});
+
+test("a graph that grows step by step keeps its scale", () => {
+  const { positions } = shown(graph("n0 n1", "n1>n0"), "force");
+  let ids = "n0 n1";
+  let links = "n1>n0";
+  positions.update(graph(ids, links), "force", {});
+  const lengths: number[] = [];
+  for (let step = 2; step < 40; step += 1) {
+    ids += ` n${step}`;
+    links += ` n${step}>n${step - 1}`;
+    const at = spot(positions.update(graph(ids, links), "force", {}).positions);
+    lengths.push(distance(at(`n${step}`), at(`n${step - 1}`)));
+  }
+  expect(Math.min(...lengths)).toBeGreaterThan(Math.max(...lengths) / 5);
 });

@@ -65,6 +65,15 @@
     Switch to the hierarchy
   </button>
   <button type="button" onclick={add}>Add a node</button>
+  <button
+    type="button"
+    onclick={() => {
+      add();
+      graph?.fit();
+    }}
+  >
+    Add and fit
+  </button>
   <button type="button" onclick={() => graph?.relayout()}>Lay out again</button>
   <button type="button" onclick={() => graph?.fit()}>Show it whole</button>
   <GraphView
