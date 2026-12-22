@@ -81,6 +81,8 @@ function shown(
       (view.component as { press(node?: GraphNode): void }).press(node);
       flushSync();
     },
+    /** The notice comes */
+    arrange: () => view.rerender({ arranging: true }),
     /** The notice goes: the graph is at its places by now */
     arranged: async (at: Record<string, Place>) => {
       moved = new Map(Object.entries(at));
@@ -153,6 +155,24 @@ test("while the graph is arranged out of sight the keys zoom and show it whole, 
     [last]: { x: 0, y: 0 },
   });
   expect(heard).toEqual(["zoom 1", "whole", `current ${last}`]);
+});
+
+test("the focus that comes back while the graph is arranged out of sight arrives when it is there, once, unless it has left again", async () => {
+  const { heard, button, arrange, arranged } = shown({ selected: ["b"] });
+  button().focus();
+  button().blur();
+  expect(heard).toEqual(["current b"]);
+  await arrange();
+  button().focus();
+  expect(heard).toEqual(["current b"]);
+  await arranged(Object.fromEntries(SPOTS));
+  expect(heard).toEqual(["current b", "current b"]);
+  button().blur();
+  await arrange();
+  button().focus();
+  button().blur();
+  await arranged(Object.fromEntries(SPOTS));
+  expect(heard).toEqual(["current b", "current b"]);
 });
 
 test("Space and Enter that are held act once, an arrow with each repeat", async () => {

@@ -56,6 +56,8 @@
   // The keyboard moves the focus, not the pointer
   let ring = $state(true);
   let focused = $state(false);
+  // It has come while nothing was to be seen, and arrives when the graph is there
+  let due = $state(false);
   // Enter or Space is down, for which the browser clicks the button: no click of assistive technology
   let keyed = false;
   // The node the button was over when the window lost the focus, which the button gets back with the window
@@ -135,9 +137,8 @@
   $effect(() => {
     if (button && !arranging) untrack(put);
   });
-  // The focus has come while nothing was to be seen
   $effect(() => {
-    if (focused && !arranging) untrack(() => visited || arrive());
+    if (due && !arranging) untrack(arrive);
   });
 
   // Where the ring is, its node has its label
@@ -152,16 +153,22 @@
     else {
       // From another element, by the keyboard: a press has forgotten what was left
       ring ||= before !== undefined;
-      if (!arranging) arrive();
+      arriveOrWait();
     }
   }
 
   // The node may have given way meanwhile
   function back(before: string): void {
-    if (before !== current?.id) arrive();
+    if (before !== current?.id) arriveOrWait();
+  }
+
+  function arriveOrWait(): void {
+    if (arranging) due = true;
+    else arrive();
   }
 
   function arrive(): void {
+    due = false;
     if (!visited) current = arrival() ?? current;
     visited = true;
     if (!current) return;
@@ -257,7 +264,7 @@
   }
 
   function onblur(): void {
-    keyed = focused = false;
+    keyed = focused = due = false;
     const { activeElement } = button!.getRootNode() as Document;
     left = activeElement === button ? current?.id : undefined;
     if (left !== undefined) return;

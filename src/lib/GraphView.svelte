@@ -207,7 +207,7 @@
     tell(issues);
   }
 
-  // Out of sight a zoom waits for the end, whose whole graph it counts from
+  // Out of sight a zoom waits for the end, and counts from what the view shows then
   function zoomOrWait(drawing: Drawing, { zoom, still }: Wish): void {
     if (zoom === 0) return;
     if (still && untrack(() => moving)) wish = { ...wish, zoom };
