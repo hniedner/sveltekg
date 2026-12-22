@@ -11,11 +11,21 @@
     selected: readonly string[] | undefined;
     /** Without it a node's name is plain text */
     onclick: ((node: GraphNode, click: NodeClick) => void) | undefined;
-    /** Its entries are made only while it is open */
-    open: boolean;
-    onopen: (open: boolean) => void;
+    /** Whether it is to be open; undefined until the user or `goTo` has said */
+    asked: boolean | undefined;
+    onask: (open: boolean) => void;
+    /** There is no drawing beside it */
+    alone: boolean;
   }
-  const { data, words, selected, onclick, open, onopen }: Props = $props();
+  const { data, words, selected, onclick, asked, onask, alone }: Props =
+    $props();
+
+  // Making very many entries stops the page
+  const MOST = 10_000;
+  // Alone it is all there is to see. Its entries are made only while it is open
+  const open = $derived(
+    asked ?? (alone && data.nodes.length + data.edges.length <= MOST),
+  );
 
   const entries = $derived(open ? graphAsText(data) : []);
   const chosen = $derived(new Set(selected));
@@ -39,7 +49,7 @@
   /** Moves the focus to a node's entry, to its button where it has one */
   export async function goTo(id: string): Promise<void> {
     if (indexOf(id) < 0) return;
-    onopen(true);
+    onask(true);
     await tick();
     // Looked up only now: the data may have changed with the same update
     const entry = entryOf(id);
@@ -69,7 +79,7 @@
   {open}
   ontoggle={({ currentTarget: { open: now } }) => {
     // Told too when it opens or closes by itself
-    if (now !== open) onopen(now);
+    if (now !== open) onask(now);
   }}
 >
   <summary>{words.asText(data.nodes.length, data.edges.length)}</summary>

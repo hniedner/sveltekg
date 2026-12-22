@@ -336,6 +336,8 @@
 .skg-item {
   content-visibility: auto;
   contain-intrinsic-size: auto 4rem;
+  /* What lies beside the entry is cut off: its bullet, and the ring of the focus below */
+  list-style-position: inside;
 }
 
 .skg-item:focus {
@@ -364,6 +366,17 @@
     );
   border-radius: 0.25rem;
   cursor: pointer;
+}
+
+/* Told by its weight and border, which forced colours leave */
+.skg-name[aria-pressed="true"] {
+  font-weight: bold;
+  border: 2px solid var(--skg-text, CanvasText);
+}
+
+.skg-name:focus-visible {
+  outline: 2px solid var(--skg-text, CanvasText);
+  outline-offset: -4px;
 }
 
 /* To another entry */

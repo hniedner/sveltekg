@@ -509,9 +509,16 @@ test("relayout() and fit() do nothing while there is no drawing", () => {
 });
 
 test("an application's effect that calls the view's methods runs once", async () => {
-  render(EffectHost);
+  const { rerender } = render(EffectHost, { nodes: nodes.slice(0, 1) });
   await settled();
   expect(document.title).toBe("effect ran 1");
+  // Nor again when the data change, by which flyTo() finds the entry
+  await waitFor(() => expect(document.activeElement?.tagName).toBe("LI"));
+  (document.activeElement as HTMLElement).blur();
+  await rerender({ nodes });
+  await settled();
+  expect(document.title).toBe("effect ran 1");
+  expect(document.activeElement).toBe(document.body);
 });
 
 test.each([
@@ -671,6 +678,18 @@ test.each([
     ).toBe(arrived);
   },
 );
+
+test("flyTo() called before it is known that there is no drawing goes to the entry then", async () => {
+  // Without data nothing has been tried yet
+  const { component, rerender } = render(GraphView, {
+    nodes: [],
+    edges: [],
+    label: "Anatomy",
+  });
+  (component as unknown as Flying).flyTo("c");
+  await rerender({ nodes });
+  await waitFor(() => expect(nameOf(document.activeElement!)).toBe("Chest"));
+});
 
 test("without a drawing the text of a very large graph opens only when it is asked for", async () => {
   const many = Array.from({ length: 10_001 }, (_, i) => ({

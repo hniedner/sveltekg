@@ -90,7 +90,7 @@
     controls?: boolean | undefined;
     /**
      * Called with the application's own node object when its node in the drawing is clicked, for both clicks of a
-     * double click too
+     * double click too, or its name in the graph as text, which this makes a button
      */
     onnodeclick?: ((node: Node, click: NodeClick) => void) | undefined;
     /** With it a double click on a node does not zoom */
@@ -169,12 +169,6 @@
   const notice = $derived(without ?? (lost ? "lost" : undefined));
   // What the user or `flyTo` has asked for. Kept here, where it outlasts data that are gone for a moment
   let textAsked = $state<boolean>();
-  // Without a drawing it is all there is to see, but making very many entries stops the page
-  const textOpen = $derived(
-    textAsked ??
-      (without !== undefined &&
-        visible.nodes.length + visible.edges.length <= 10_000),
-  );
   let text = $state<{ goTo(id: string): Promise<void> }>();
   let shown: Shown | undefined;
   // The nodes are still on their way, which a user who prefers reduced motion is told instead of shown
@@ -224,8 +218,7 @@
    * hidden moves nothing
    */
   export function flyTo(id: string): void {
-    if (without) void text?.goTo(id);
-    else ask({ to: id });
+    ask({ to: id });
   }
 
   const clicks: Handlers = {
@@ -293,6 +286,15 @@
     shown = present(drawing, positions, shown, view, now);
     moving = positions.moving;
     resolved = positions.active;
+  });
+
+  // Where there is no drawing the text takes what is asked for, as soon as it is there
+  $effect(() => {
+    void asked;
+    if (!without || !text) return;
+    const { to } = wish;
+    wish = NO_WISH;
+    if (to !== undefined) void untrack(() => text!.goTo(to));
   });
 
   // On its own: a style that changes with every frame would take each frame back
@@ -382,8 +384,9 @@
       {words}
       {selected}
       onclick={onnodeclick && clicks.click}
-      open={textOpen}
-      onopen={(now: boolean) => (textAsked = now)}
+      asked={textAsked}
+      alone={without !== undefined}
+      onask={(now: boolean) => (textAsked = now)}
     />
   {/if}
 </div>

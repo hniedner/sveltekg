@@ -195,3 +195,16 @@ test("without a drawing, the legend hides nodes and edges from the text and brin
   await expect(links).toHaveCount(6);
   expect(errors).toEqual([]);
 });
+
+test("a selected node's name looks unlike the others", async ({ page }) => {
+  await withoutWebGL2(page);
+  await page.goto("/?case=text");
+  const heart = page.getByRole("button", { name: "Heart", exact: true });
+  await expect(heart).toBeVisible();
+  await page.getByRole("button", { name: "Organ", exact: true }).click();
+  await page.mouse.move(0, 0);
+  const before = await heart.screenshot();
+  await heart.dispatchEvent("click");
+  await expect(heart).toHaveAttribute("aria-pressed", "true");
+  expect((await heart.screenshot()).equals(before)).toBe(false);
+});
