@@ -27,7 +27,8 @@ layout. Nothing below the heading "Planned" exists yet.
 - `layout` arranges the nodes: `auto`, `force`, `hierarchy`, `radial`, `concentric` or `grid`, with `layoutOptions`
   (`hierarchyTypes`, `direction`, `center`). `hierarchy` ranks the nodes and draws them as a tidy tree, with more than six
   leaves of one parent in a block; it routes no edge around a node. A hierarchy of 2,000 nodes is a long strip when it is
-  whole, and is read by coming closer; `radial` shows the outline of one in a square. The same data give the same picture.
+  whole, and is read by coming closer; `radial` shows the
+  outline of one in a square, children beside their parent; its lines are not for following. The same data give the same picture.
 - A graph that grows or shrinks keeps its picture. `hierarchy` and `radial` are laid out again around the node that got
   the most new neighbours, or else lost the most: it stays where it is, and the others glide to their places. `force`
   settles from where the nodes are, and most of them hardly move. Under `concentric` and `grid` the nodes stay, and new ones
