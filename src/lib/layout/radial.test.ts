@@ -346,14 +346,13 @@ function away(point: Place, a: Place, b: Place): number {
 function legibility({ edges }: GraphData, places: Places) {
   const at = spot(places);
   const all = [...places];
-  const through = edges.filter(({ source, target }) =>
-    all.some(
+  const through = edges.filter(({ source, target }) => {
+    const [from, to] = [at(source), at(target)];
+    return all.some(
       ([id, place]) =>
-        id !== source &&
-        id !== target &&
-        away(place, at(source), at(target)) < 10,
-    ),
-  );
+        id !== source && id !== target && away(place, from, to) < 10,
+    );
+  });
   const nearest = all.map(([id, place]) =>
     all.reduce(
       (least, [other, there]) =>

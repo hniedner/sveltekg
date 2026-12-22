@@ -57,27 +57,29 @@ interface Before {
   readonly positions: Places;
 }
 
-// By how much the places are to be turned about one point for the nodes `ids` to be as close as they can to where they
-// stood about another (least squares)
+// By how much the nodes `ids` are to be turned about their middle to stand as close as they can to how they stood about
+// it before (least squares)
 function turnTo(
   ids: readonly string[],
-  [places, now]: readonly [Places, Place],
-  [before, then]: readonly [Places, Place],
+  places: Places,
+  before: Places,
 ): number {
+  const [now, then] = [places, before].map((all) => {
+    const own = ids.map((id) => all.get(id)!);
+    const middle = middleOf(own);
+    return own.map(({ x, y }) => ({ x: x - middle.x, y: y - middle.y }));
+  });
   let along = 0;
   let across = 0;
-  for (const id of ids) {
-    const [place, stood] = [places.get(id)!, before.get(id)!];
-    const [x, y] = [place.x - now.x, place.y - now.y];
-    const [left, up] = [stood.x - then.x, stood.y - then.y];
-    along += x * left + y * up;
-    across += x * up - y * left;
-  }
+  now.forEach(({ x, y }, i) => {
+    along += x * then[i].x + y * then[i].y;
+    across += x * then[i].y - y * then[i].x;
+  });
   return Math.atan2(across, along);
 }
 
-// The neighbours of the centre where they are the same as before: the first ring, which can stay exactly
-function sameRing(
+// The centre and its neighbours where those are the same as before: that much of the picture can stay exactly
+function sameCore(
   before: GraphData,
   data: GraphData,
   center: readonly string[],
@@ -86,41 +88,34 @@ function sameRing(
     const near = neighbours(each);
     return center.flatMap((id) => near.get(id) ?? []);
   });
-  return String(then) === String(now) ? now : [];
+  return String(then) === String(now) ? [...center, ...now] : [];
 }
 
 /**
- * The places of a new radial layout turned about its centre, to stand as before: the layout says how the nodes stand to
- * each other, not which way is up. Dragged nodes do not count
+ * The places of a new radial layout turned to stand as before: the layout says how the nodes stand to each other, not
+ * which way is up. The places are yet to be moved as a whole. Dragged nodes do not count
  */
 export function turned(
   places: Places,
-  before: Before,
+  { data: old, positions }: Before,
   data: GraphData,
   center: readonly string[],
   dragged: Places,
 ): Places {
-  const { positions } = before;
-  const known = center.filter((id) => positions.has(id));
-  if (known.length === 0) return places;
   const isFree = (id: string) => positions.has(id) && !dragged.has(id);
-  const ring = sameRing(before.data, data, center).filter(isFree);
-  const middleIn = (all: Places) => middleOf(known.map((id) => all.get(id)!));
-  const middle = middleIn(places);
+  const core = sameCore(old, data, center).filter(isFree);
+  // One node alone does not say how it is turned
   const angle = turnTo(
-    ring.length > 0 ? ring : [...places.keys()].filter(isFree),
-    [places, middle],
-    [positions, middleIn(positions)],
+    core.length > 1 ? core : [...places.keys()].filter(isFree),
+    places,
+    positions,
   );
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   return new Map(
-    [...places].map(([id, place]) => {
-      const [x, y] = [place.x - middle.x, place.y - middle.y];
-      return [
-        id,
-        { x: middle.x + x * cos - y * sin, y: middle.y + x * sin + y * cos },
-      ];
-    }),
+    [...places].map(([id, { x, y }]) => [
+      id,
+      { x: x * cos - y * sin, y: x * sin + y * cos },
+    ]),
   );
 }
 

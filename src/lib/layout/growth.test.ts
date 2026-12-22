@@ -244,12 +244,16 @@ test.each([
   },
 );
 
-test.each(["before", "after"] as const)(
-  "radial: new neighbours of the centre, %s the others in the data, do not swing the picture",
-  (where) => {
+test.each([
+  ["before", ["n0"]],
+  ["after", ["n0"]],
+  ["before", ["n0", "n7"]],
+])(
+  "radial: new neighbours of a centre, %s the others in the data, do not swing the picture (centre %j)",
+  (where, center) => {
     const { nodes, edges } = terminology(300);
     const positions = new Positions();
-    const options = { center: ["n0"] };
+    const options = { center };
     const { places } = update(positions, { nodes, edges }, "radial", options);
     const added = Array.from({ length: 6 }, (_, i) => `new${i}`);
     const more = added.map((source) => ({ source, target: "n0" }));
@@ -284,6 +288,35 @@ test("radial: a dragged node does not have the others turn with it", () => {
   const turn = direction(places, "a") - direction(before, "a");
   expect(Math.cos(turn)).toBeGreaterThan(0.7);
 });
+
+test.each([
+  ["with one neighbour", graph("r a a1 a2 a3", "a>r a1>a a2>a a3>a"), []],
+  ["with a neighbour that was dragged too", small, ["b"]],
+] as const)(
+  "radial: a centre %s that was dragged does not turn the others when a node is opened",
+  (_, data, others) => {
+    const positions = new Positions();
+    const options = { center: ["r"] };
+    const before = update(positions, data, "radial", options).places;
+    const { x, y } = spot(before)("r");
+    ["r", ...others].forEach((id, i) =>
+      positions.move(id, { x: x + 40 - 700 * i, y: y + 900 }),
+    );
+    const last = data.nodes.at(-1)!.id;
+    const more = graph(
+      `${data.nodes.map(({ id }) => id).join(" ")} z1 z2 z3 z4 z5`,
+      `${data.edges.map(({ source, target }) => `${source}>${target}`).join(" ")} z1>${last} z2>${last} z3>${last} z4>${last} z5>${last}`,
+    );
+    const { places } = update(positions, more, "radial", options);
+    const free = data.nodes
+      .map(({ id }) => id)
+      .filter(
+        (id) => id !== "r" && !(others as readonly string[]).includes(id),
+      );
+    const far = free.map((id) => distance(spot(before)(id), spot(places)(id)));
+    expect(Math.max(...far)).toBeLessThan(120);
+  },
+);
 
 test("radial: nodes opened away from the centre leave the first ring exactly where it is, also after the centre was opened", () => {
   const positions = new Positions();
