@@ -184,17 +184,13 @@ function scaleTo(sigma: Seen, places: Places): void {
 function sender(sigma: Seen, keys: Keys, { aim, jump, glide }: Mover) {
   const nowhere = () => undefined;
   let follow: (places: Places) => void = nowhere;
-  let target: string | undefined;
-  let move = jump;
+  let arrive: () => void = nowhere;
   // The graph has been changed since it was shown whole: its box stays as it is, or all would move on the screen
   let held = false;
   const near = (place: Place) => ({
     ...sigma.graphToFramedGraph(place),
     ratio: Math.min(aim().ratio, NEAR),
   });
-  // Hidden meanwhile, it is not in the graph
-  const isDrawn = (id: string | undefined): id is string =>
-    id !== undefined && sigma.getGraph().hasNode(keys.of(id));
   const nearNode = (id: string) =>
     near(sigma.getGraph().getNodeAttributes(keys.of(id)));
   const whole = (places: Places) => {
@@ -207,12 +203,14 @@ function sender(sigma: Seen, keys: Keys, { aim, jump, glide }: Mover) {
   };
   const stop = () => {
     follow = nowhere;
-    target = undefined;
+    arrive = nowhere;
   };
-  const goTo = (by: typeof jump) => (id: string) => {
-    move = by;
+  const goTo = (move: typeof jump) => (id: string) => {
     follow = held ? nowhere : at(id);
-    target = id;
+    arrive = () => {
+      // Hidden meanwhile, it is not in the graph
+      if (sigma.getGraph().hasNode(keys.of(id))) move(nearNode(id));
+    };
     move(nearNode(id));
   };
   return {
@@ -227,7 +225,7 @@ function sender(sigma: Seen, keys: Keys, { aim, jump, glide }: Mover) {
     glideTo: goTo(glide),
     follow(places: Places, arrived = false) {
       follow(places);
-      if (arrived && held && isDrawn(target)) move(nearNode(target));
+      if (arrived && held) arrive();
     },
     stay() {
       stop();
