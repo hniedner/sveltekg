@@ -23,7 +23,7 @@ interface Hears {
   answered(): void;
 }
 
-// The layouts apart from the library that draws, whose part alone is nearly as large as bundlers let one be without a
+// The layouts apart from the library that draws: together they are nearly as large as Vite lets one part be without a
 // warning
 const load = () =>
   Promise.all([import("./drawing.js"), import("./layout/positions.js")]);
