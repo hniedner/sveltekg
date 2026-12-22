@@ -519,15 +519,11 @@ test("hierarchy: an edge that gets another type ranks by that, and under force i
   expect(other.moving).toBeUndefined();
 });
 
-test("force: without motion a large graph settles in frames, behind the notice, and does not stop the page", () => {
-  const tree = expansions(100, 20, 1220, 1);
+test("force: without motion a graph that has become large settles in frames, behind the notice, and does not stop the page", () => {
+  const tree = expansions(40, 20, 1240, 1);
   const positions = new Positions();
-  positions.update(tree(1200), "force", {});
-  while (positions.run) {
-    positions.run.step();
-    positions.follow();
-  }
-  positions.update(tree(1220), "force", {});
+  update(positions, tree(40), "force");
+  positions.update(tree(1240), "force", {});
   expect(positions.settle(true)).toBe(true);
   expect(positions.moving).toBeDefined();
 });
