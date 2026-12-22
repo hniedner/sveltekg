@@ -7,7 +7,7 @@ import type {
 } from "../types.ts";
 import { ForceRun } from "./force.js";
 import { layOut, resolve, type LayoutName } from "./layout.js";
-import { around, between, startsOf } from "./growth.js";
+import { around, between, startsOf, turned } from "./growth.js";
 import { placeNew, usualGap } from "./place-new.js";
 import { Requests, Unusable, type Answer } from "./request.js";
 import type { Place, Places } from "./place.ts";
@@ -310,12 +310,19 @@ export class Positions {
       return this.#glideFrom(
         next,
         last.data,
-        layOut(data, active, { ...options, center }),
+        this.#level(last, next, layOut(data, active, { ...options, center })),
       );
     const positions = new Map(placeNew(data, last.positions, last.gap));
     this.#state = { ...next, positions };
     if (active === "force") this.#settleAgain(data, positions);
     return positions;
+  }
+
+  // The radial layout says how the nodes stand to each other, not which way is up: that stays as it was
+  #level(last: State, { active, data, center }: State, places: Places): Places {
+    return active === "radial"
+      ? turned(places, last, data, center, this.#dragged)
+      : places;
   }
 
   #dropDragged({ nodes }: GraphData): void {

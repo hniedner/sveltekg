@@ -57,6 +57,73 @@ interface Before {
   readonly positions: Places;
 }
 
+// By how much the places are to be turned about one point for the nodes `ids` to be as close as they can to where they
+// stood about another (least squares)
+function turnTo(
+  ids: readonly string[],
+  [places, now]: readonly [Places, Place],
+  [before, then]: readonly [Places, Place],
+): number {
+  let along = 0;
+  let across = 0;
+  for (const id of ids) {
+    const [place, stood] = [places.get(id)!, before.get(id)!];
+    const [x, y] = [place.x - now.x, place.y - now.y];
+    const [left, up] = [stood.x - then.x, stood.y - then.y];
+    along += x * left + y * up;
+    across += x * up - y * left;
+  }
+  return Math.atan2(across, along);
+}
+
+// The neighbours of the centre where they are the same as before: the first ring, which can stay exactly
+function sameRing(
+  before: GraphData,
+  data: GraphData,
+  center: readonly string[],
+): string[] {
+  const [then, now] = [before, data].map((each) => {
+    const near = neighbours(each);
+    return center.flatMap((id) => near.get(id) ?? []);
+  });
+  return String(then) === String(now) ? now : [];
+}
+
+/**
+ * The places of a new radial layout turned about its centre, to stand as before: the layout says how the nodes stand to
+ * each other, not which way is up. Dragged nodes do not count
+ */
+export function turned(
+  places: Places,
+  before: Before,
+  data: GraphData,
+  center: readonly string[],
+  dragged: Places,
+): Places {
+  const { positions } = before;
+  const known = center.filter((id) => positions.has(id));
+  if (known.length === 0) return places;
+  const isFree = (id: string) => positions.has(id) && !dragged.has(id);
+  const ring = sameRing(before.data, data, center).filter(isFree);
+  const middleIn = (all: Places) => middleOf(known.map((id) => all.get(id)!));
+  const middle = middleIn(places);
+  const angle = turnTo(
+    ring.length > 0 ? ring : [...places.keys()].filter(isFree),
+    [places, middle],
+    [positions, middleIn(positions)],
+  );
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  return new Map(
+    [...places].map(([id, place]) => {
+      const [x, y] = [place.x - middle.x, place.y - middle.y];
+      return [
+        id,
+        { x: middle.x + x * cos - y * sin, y: middle.y + x * sin + y * cos },
+      ];
+    }),
+  );
+}
+
 /**
  * The places of a new layout, moved so that the node that was expanded or collapsed stays, or else the middle of the
  * nodes that were there. Dragged nodes stay in any case, and count for the middle only where there is no other.
