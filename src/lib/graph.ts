@@ -109,6 +109,14 @@ export const nodeOf = (
   graph.hasNode(key) ? graph.getNodeAttribute(key, "node") : undefined;
 
 /** Puts a node elsewhere; one that is hidden meanwhile is not in the graph */
+export function putNodes(graph: DrawnGraph, places: Places): void {
+  graph.updateEachNodeAttributes(
+    (_, drawn) => ({ ...drawn, ...places.get(drawn.node.id) }),
+    // By which sigma does no more than it must
+    { attributes: ["x", "y"] },
+  );
+}
+
 export function putNode(graph: DrawnGraph, key: string, place: Place): void {
   if (graph.hasNode(key)) graph.mergeNodeAttributes(key, place);
 }

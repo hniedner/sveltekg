@@ -1,0 +1,257 @@
+// The force layout computed in steps, and the frames that drive it. No drawing, no browser: the clock is handed in.
+import { UndirectedGraph } from "graphology";
+import { expect, test } from "vitest";
+import type { GraphData } from "../data.ts";
+import { ForceRun } from "./force.ts";
+import { layOut } from "./layout.ts";
+import { forceAtlas2, noverlap } from "./libraries.js";
+import { onCircle, type Place } from "./place.ts";
+import { FRAMES, settle } from "./settle.ts";
+import { distance, graph } from "../../../test/graphs.ts";
+
+// A tree of 60 nodes
+const ids = Array.from({ length: 60 }, (_, i) => `n${i}`);
+const tree = graph(
+  ids.join(" "),
+  ids
+    .slice(1)
+    .map((id, i) => `${id}>n${Math.floor(i / 3)}`)
+    .join(" "),
+);
+
+// What the libraries' own whole runs give, with the start, sizes and settings of the force layout
+function byTheLibraries({ nodes, edges }: GraphData): [string, Place][] {
+  const own = new UndirectedGraph<{ x: number; y: number; size: number }>();
+  const keys = new Map(nodes.map(({ id }, index) => [id, String(index)]));
+  onCircle({ x: 0, y: 0 }, 10 * Math.sqrt(nodes.length), nodes.length).forEach(
+    (place, index) => own.addNode(String(index), { ...place, size: 10 }),
+  );
+  for (const { source, target } of edges)
+    own.mergeEdge(keys.get(source), keys.get(target));
+  forceAtlas2.assign(own, {
+    iterations: 250,
+    settings: {
+      ...forceAtlas2.inferSettings(own),
+      barnesHutOptimize: false,
+      adjustSizes: false,
+    },
+  });
+  noverlap.assign(own, {
+    maxIterations: 50,
+    settings: { margin: 4, ratio: 1, expansion: 1.1 },
+  });
+  return nodes.map(({ id }, index) => {
+    const { x, y } = own.getNodeAttributes(String(index));
+    return [id, { x, y }];
+  });
+}
+
+// Steps to the end, and says how many it took; `after` is called after each
+function toEnd(run: ForceRun, after: (steps: number) => void = () => {}) {
+  let steps = 0;
+  while (!run.done) {
+    if (steps === 1000) throw new Error("the run does not end");
+    run.step();
+    after((steps += 1));
+  }
+  return steps;
+}
+
+test("a run in single steps ends where the libraries' own whole runs do, and does nothing further", () => {
+  const run = new ForceRun(tree);
+  expect(run.done).toBe(false);
+  // The iterations are steps of their own
+  expect(toEnd(run)).toBeGreaterThan(250);
+  expect([...run.places()]).toEqual(byTheLibraries(tree));
+  run.step();
+  expect(run.done).toBe(true);
+  expect([...run.places()]).toEqual(byTheLibraries(tree));
+});
+
+test("a run over no nodes is done at once", () => {
+  const run = new ForceRun({ nodes: [], edges: [] });
+  expect(run.done).toBe(true);
+  expect(run.places().size).toBe(0);
+});
+
+// Well outside where the tree lies
+const HELD = { x: 1234.567, y: -987.6 };
+// n5's parent and children
+const NEAR_N5 = ["n1", "n16", "n17", "n18"];
+
+// Nodes that share their place with an earlier one
+const onTop = (places: Place[]) =>
+  places.filter((a, i) =>
+    places.slice(0, i).some((b) => distance(a, b) < 1e-6),
+  );
+
+// How far n5's neighbours are from the held place, in all
+const fromHeld = (run: ForceRun) =>
+  NEAR_N5.reduce((sum, id) => sum + distance(run.places().get(id)!, HELD), 0);
+
+test.each([
+  ["before the first step", 0],
+  ["while the forces act", 100],
+  ["while overlaps are parted", 250],
+])("a node held %s is exactly there from then on", (_when, at) => {
+  const run = new ForceRun(tree);
+  for (let step = 0; step < at; step += 1) run.step();
+  run.hold("n5", HELD);
+  expect(run.places().get("n5")).toEqual(HELD);
+  const elsewhere: number[] = [];
+  toEnd(run, (step) => {
+    const { x, y } = run.places().get("n5")!;
+    if (x !== HELD.x || y !== HELD.y) elsewhere.push(step);
+  });
+  expect(elsewhere).toEqual([]);
+  expect(run.places().get("n5")).toEqual(HELD);
+  expect(onTop([...run.places().values()])).toEqual([]);
+});
+
+test.each([
+  ["before the first step", 0],
+  ["while the forces act", 100],
+])(
+  "around a node held %s the rest settles: its neighbours come towards it",
+  (_when, at) => {
+    const free = new ForceRun(tree);
+    toEnd(free);
+    const run = new ForceRun(tree);
+    for (let step = 0; step < at; step += 1) run.step();
+    run.hold("n5", HELD);
+    toEnd(run);
+    expect(fromHeld(run)).toBeLessThan(fromHeld(free) / 2);
+  },
+);
+
+// Frames that run when the test says so
+function frames() {
+  let queued: (() => void)[] = [];
+  return {
+    frame: (next: () => void) => {
+      queued.push(next);
+      return () => {
+        queued = queued.filter((other) => other !== next);
+      };
+    },
+    /** Runs what is queued; false when nothing was */
+    run(): boolean {
+      const now = queued;
+      queued = [];
+      now.forEach((next) => next());
+      return now.length > 0;
+    },
+  };
+}
+
+function runFrames(clock: ReturnType<typeof frames>) {
+  for (let count = 0; clock.run(); count += 1)
+    if (count === 2000) throw new Error("the frames do not end");
+}
+
+// A run of `length` steps, each of which takes `cost` ms
+function timed(length: number, cost: number) {
+  let time = 1000;
+  let steps = 0;
+  const clock = frames();
+  const run = {
+    get done() {
+      return steps === length;
+    },
+    step() {
+      steps += 1;
+      time += cost;
+    },
+  };
+  return {
+    run,
+    steps: () => steps,
+    queue: clock,
+    clock: { now: () => time, frame: clock.frame },
+  };
+}
+
+test.each([
+  ["3 ms", 3, [3, 6, 9, 10]],
+  ["1 ms", 1, [8, 10]],
+  ["more than the budget", 40, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]],
+])(
+  "with steps of %s each frame takes what fits into 8 ms, at least one",
+  (_name, cost, after) => {
+    const { run, steps, queue, clock } = timed(10, cost);
+    const seen: [number, boolean][] = [];
+    settle(run, clock, (done) => seen.push([steps(), done]));
+    // Nothing outside a frame
+    expect(steps()).toBe(0);
+    runFrames(queue);
+    expect(seen).toEqual(after.map((count) => [count, count === 10]));
+  },
+);
+
+test("a frame takes one step when the clock is past the budget before it", () => {
+  const { run, steps, queue } = timed(3, 0);
+  let time = 0;
+  const seen: number[] = [];
+  settle(run, { now: () => (time += 100), frame: queue.frame }, () =>
+    seen.push(steps()),
+  );
+  runFrames(queue);
+  expect(seen).toEqual([1, 2, 3]);
+});
+
+test.each([
+  ["before the first frame", 0],
+  ["between frames", 2],
+])("stopped %s, there is no further step and no onframe", (_when, before) => {
+  const { run, steps, queue, clock } = timed(100, 40);
+  let calls = 0;
+  const stop = settle(run, clock, () => (calls += 1));
+  for (let frame = 0; frame < before; frame += 1) queue.run();
+  stop();
+  runFrames(queue);
+  expect([steps(), calls]).toEqual([before, before]);
+});
+
+test("stopped from onframe, there is no further step and no onframe", () => {
+  const { run, steps, queue, clock } = timed(100, 40);
+  let calls = 0;
+  const stop: () => void = settle(run, clock, () => {
+    calls += 1;
+    stop();
+  });
+  runFrames(queue);
+  expect([steps(), calls]).toEqual([1, 1]);
+});
+
+test.each([
+  ["stands still", () => 0],
+  ["runs slowly", (calls: number) => calls * 20],
+  ["jumps", (calls: number) => (calls % 7 === 0 ? calls * 1000 : calls)],
+])("with a clock that %s the run ends where the layout does", (_name, time) => {
+  const run = new ForceRun(tree);
+  const queue = frames();
+  let calls = 0;
+  const last: boolean[] = [];
+  settle(run, { now: () => time((calls += 1)), frame: queue.frame }, (done) =>
+    last.push(done),
+  );
+  runFrames(queue);
+  expect(last.at(-1)).toBe(true);
+  expect([...run.places()]).toEqual([...layOut(tree, "force", {})]);
+});
+
+test("the browser's frames drive a run to its end, and a frame can be taken back", async () => {
+  const { run, steps } = timed(3, 0);
+  const called: string[] = [];
+  FRAMES.frame(() => called.push("taken back"))();
+  await new Promise<void>((end) =>
+    settle(run, { ...FRAMES, now: () => called.length * 8 }, (done) => {
+      called.push("frame");
+      if (done) end();
+    }),
+  );
+  expect(steps()).toBe(3);
+  expect(called).toContain("frame");
+  expect(called).not.toContain("taken back");
+  expect(FRAMES.now()).toBeLessThanOrEqual(performance.now());
+});

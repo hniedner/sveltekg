@@ -37,6 +37,11 @@ The component has three methods, reached through `bind:this`: `relayout()`, `fit
 wait for it; where there is none they do nothing. With `prefers-reduced-motion` the view
 jumps.
 
+The `force` layout settles before the user's eyes, in slices that leave the page responsive: about two
+seconds for 2,000 nodes on a fast computer, and many times that where the browser draws without a graphics card. The view goes with the graph, or with the node of `flyTo(id)`, until the user presses the
+drawing or zooms, and again after `fit()`. A node that is dragged meanwhile stays where it is dropped. With
+`prefers-reduced-motion` a notice (`messages.arranging`) stands until the graph is at its end.
+
 ```svelte
 <script>
   import { GraphView } from "@coding_doc/sveltekg";
@@ -51,8 +56,7 @@ jumps.
 
 ## Planned
 
-- An animated force layout, search, legend with
-  filters, minimap, context menus and export.
+- Search, legend with filters, minimap, context menus and export.
 - Keyboard access to the nodes. Until that is built and tested, the package makes no accessibility claim for the
   drawing.
 

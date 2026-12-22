@@ -95,7 +95,14 @@ Measured in Node on synthetic graphs with 1.5 edges per node:
 - **Settings:** ForceAtlas2 with its inferred settings, `adjustSizes` off and Barnes-Hut on above 500 nodes. With
   `adjustSizes` on, a tree of 200 nodes kept 8,744 edge crossings instead of 2.
 - **Design size:** 2,000 nodes. Up to it a force layout runs 250 iterations and the full overlap pass, above it 120
-  and a shorter one. It runs at once for now, about one to two seconds at the design size.
+  and a shorter one, for at most 8 ms of each frame.
+- **Measured settling** (2026-12-21, a tree, Apple M4 Max), 2,000 nodes: Firefox 1.6 s, WebKit 2.3 s, Chromium 2.1 s;
+  5,000 nodes: Firefox 3.5 s, WebKit 3.7 s, at about 30 frames per second. Chromium without a graphics card took 11 s
+  for 2,000, nearly all of it in the software that draws.
+- **Single iterations:** the libraries publish whole runs only, and calling those again and again forgets the nodes'
+  speeds (1,000 nodes: 56 edge crossings in calls of 10 iterations, 293 in calls of 1). The package therefore imports
+  their modules `iterate.js`, `helpers.js` and `defaults.js`, which are no documented interface. A test holds the
+  stepped result equal to the documented one, and fails when an update changes them.
 
 ## Left out
 

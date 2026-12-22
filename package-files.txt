@@ -30,6 +30,8 @@ package/dist/layout/positions.d.ts
 package/dist/layout/positions.js
 package/dist/layout/rings.d.ts
 package/dist/layout/rings.js
+package/dist/layout/settle.d.ts
+package/dist/layout/settle.js
 package/dist/messages.d.ts
 package/dist/messages.js
 package/dist/pointer.d.ts
@@ -47,6 +49,8 @@ package/dist/text.d.ts
 package/dist/text.js
 package/dist/types.d.ts
 package/dist/types.js
+package/dist/view.d.ts
+package/dist/view.js
 package/dist/visible.d.ts
 package/dist/visible.js
 package/dist/webgl.d.ts

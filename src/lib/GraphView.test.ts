@@ -11,6 +11,7 @@ import {
 } from "./index.ts";
 import EffectHost from "../../test/EffectHost.svelte";
 import HidingHost from "../../test/HidingHost.svelte";
+import { DEFAULT_MESSAGES } from "./messages.ts";
 
 const nodes = [
   { id: "a", label: "Heart" },
@@ -427,4 +428,9 @@ test("flyTo() does nothing while there is no drawing", async () => {
     graph.flyTo("a");
     graph.flyTo("nobody");
   }).not.toThrow();
+});
+
+// Shown only over a drawing, which jsdom has not: site/browser/settle.spec.ts
+test("there is a default text for the notice that the graph is being arranged", () => {
+  expect(DEFAULT_MESSAGES.arranging).toMatch(/arrang/i);
 });

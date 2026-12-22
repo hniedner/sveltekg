@@ -11,13 +11,26 @@ const edges = "b>a:is_a c>a:is_a d>c:part_of";
 const data = graph(ids, edges);
 const more = graph(`${ids} e f`, `${edges} e>a:is_a f>e:part_of`);
 
+// The force layout is computed step by step: here to its end
+function update(
+  positions: Positions,
+  ...what: Parameters<Positions["update"]>
+) {
+  const arrangement = positions.update(...what);
+  while (positions.run) {
+    positions.run.step();
+    positions.follow();
+  }
+  return arrangement;
+}
+
 function shown(
   first: GraphData,
   name: LayoutName | "auto",
   options: LayoutOptions = {},
 ) {
   const positions = new Positions();
-  const start = positions.update(first, name, options);
+  const start = update(positions, first, name, options);
   return { positions, start };
 }
 
@@ -40,7 +53,7 @@ test.each([
 
 test("new data with nodes in common keeps the earlier places and the view", () => {
   const { positions, start } = shown(data, "grid");
-  const next = positions.update(more, "grid", {});
+  const next = update(positions, more, "grid", {});
   expect(next.fit).toBe(false);
   expect(next.positions.size).toBe(6);
   for (const [id, place] of start.positions)
@@ -50,7 +63,7 @@ test("new data with nodes in common keeps the earlier places and the view", () =
 test("another graph is laid out and shown whole", () => {
   const { positions } = shown(data, "grid");
   const other = graph("x y z", "x>y");
-  expect(positions.update(other, "grid", {})).toEqual(full(other, "grid"));
+  expect(update(positions, other, "grid", {})).toEqual(full(other, "grid"));
 });
 
 test.each([
@@ -58,12 +71,12 @@ test.each([
   ["a step to a graph that shares one node", data, graph("a x y", "x>a y>a")],
 ])("%s is another graph: one node is no arrangement to keep", (_, was, is) => {
   const { positions } = shown(was, "force");
-  expect(positions.update(is, "force", {})).toEqual(full(is, "force"));
+  expect(update(positions, is, "force", {})).toEqual(full(is, "force"));
 });
 
 test("the same single node in another array stays, and so does the view", () => {
   const { positions, start } = shown(graph("a"), "grid");
-  expect(positions.update(graph("a"), "grid", {})).toEqual({
+  expect(update(positions, graph("a"), "grid", {})).toEqual({
     ...start,
     fit: false,
   });
@@ -71,7 +84,7 @@ test("the same single node in another array stays, and so does the view", () => 
 
 test("another layout name lays out again", () => {
   const { positions } = shown(data, "grid");
-  expect(positions.update(data, "radial", {})).toEqual(full(data, "radial"));
+  expect(update(positions, data, "radial", {})).toEqual(full(data, "radial"));
 });
 
 test.each<[LayoutName | "auto", string, LayoutOptions, LayoutOptions]>([
@@ -87,7 +100,7 @@ test.each<[LayoutName | "auto", string, LayoutOptions, LayoutOptions]>([
   ],
 ])("%s: another %s lays out again", (name, _, options, changed) => {
   const { positions } = shown(data, name, options);
-  expect(positions.update(data, name, changed)).toEqual(
+  expect(update(positions, data, name, changed)).toEqual(
     full(data, name, changed),
   );
 });
@@ -108,7 +121,7 @@ test.each<[LayoutName | "auto", LayoutOptions]>([
   ["auto", { direction: "LR", center: ["d"] }],
 ])("%s: options it does not read change nothing", (name, changed) => {
   const { positions, start } = shown(data, name);
-  expect(positions.update(data, name, changed)).toEqual({
+  expect(update(positions, data, name, changed)).toEqual({
     ...start,
     fit: false,
   });
@@ -123,7 +136,7 @@ test.each(["hierarchy", "radial", "auto"] as const)(
       center: ["d"],
     });
     const { positions, start } = shown(data, name, options());
-    expect(positions.update(data, name, options())).toEqual({
+    expect(update(positions, data, name, options())).toEqual({
       ...start,
       fit: false,
     });
@@ -135,38 +148,40 @@ test("auto stays the force layout when an expansion brings the first hierarchy e
   const flat = graph("a b c", "b>a c>a");
   const { positions, start } = shown(flat, "auto", options);
   const expanded = graph("a b c d", "b>a c>a d>a:is_a");
-  const next = positions.update(expanded, "auto", options);
+  const next = update(positions, expanded, "auto", options);
   expect(next.fit).toBe(false);
   for (const [id, place] of start.positions)
     expect(next.positions.get(id)).toEqual(place);
   // Force is still active, which reads no direction
   expect(
-    positions.update(expanded, "auto", { ...options, direction: "TB" }),
+    update(positions, expanded, "auto", { ...options, direction: "TB" }),
   ).toEqual({ positions: next.positions, fit: false });
   positions.forget();
   const turned = { ...options, direction: "TB" as const };
-  expect(positions.update(expanded, "auto", turned)).toEqual(
+  expect(update(positions, expanded, "auto", turned)).toEqual(
     full(expanded, "hierarchy", turned),
   );
 });
 
 test("once forgotten, what is shown is laid out as if it were new", () => {
   const { positions } = shown(data, "grid");
-  positions.update(more, "grid", {});
+  update(positions, more, "grid", {});
   positions.forget();
-  expect(positions.update(more, "grid", {})).toEqual(full(more, "grid"));
+  expect(update(positions, more, "grid", {})).toEqual(full(more, "grid"));
 });
 
 test("a graph that grows step by step keeps its scale", () => {
   const { positions } = shown(graph("n0 n1", "n1>n0"), "force");
   let ids = "n0 n1";
   let links = "n1>n0";
-  positions.update(graph(ids, links), "force", {});
+  update(positions, graph(ids, links), "force", {});
   const lengths: number[] = [];
   for (let step = 2; step < 40; step += 1) {
     ids += ` n${step}`;
     links += ` n${step}>n${step - 1}`;
-    const at = spot(positions.update(graph(ids, links), "force", {}).positions);
+    const at = spot(
+      update(positions, graph(ids, links), "force", {}).positions,
+    );
     lengths.push(distance(at(`n${step}`), at(`n${step - 1}`)));
   }
   expect(Math.min(...lengths)).toBeGreaterThan(Math.max(...lengths) / 5);
@@ -180,7 +195,7 @@ test.each(["hierarchy", "force", "radial"] as const)(
     const links = siblings.map((id) => `${id}>hub`).join(" ");
     const { positions } = shown(graph(ids, links), name);
     const at = spot(
-      positions.update(graph(`${ids} new`, `${links} new>n50`), name, {})
+      update(positions, graph(`${ids} new`, `${links} new>n50`), name, {})
         .positions,
     );
     const nearest = [...siblings, "hub"].reduce((best, id) =>
@@ -195,11 +210,11 @@ const dragged = { x: 1234, y: -567 };
 test("a moved node has its new place, and keeps it while the data change", () => {
   const { positions, start } = shown(data, "grid");
   positions.move("a", dragged);
-  const same = positions.update(data, "grid", {});
+  const same = update(positions, data, "grid", {});
   expect(same.fit).toBe(false);
   expect(same.positions.get("a")).toEqual(dragged);
   expect(same.positions.get("b")).toEqual(start.positions.get("b"));
-  const next = positions.update(more, "grid", {});
+  const next = update(positions, more, "grid", {});
   expect(next.fit).toBe(false);
   expect(next.positions.get("a")).toEqual(dragged);
 });
@@ -211,15 +226,54 @@ test.each([
   const { positions } = shown(data, "grid");
   positions.move("a", dragged);
   if (forget) positions.forget();
-  expect(positions.update(data, name, {})).toEqual(full(data, name));
+  expect(update(positions, data, name, {})).toEqual(full(data, name));
 });
 
 test("a move of an id without a place is ignored, also when its node comes later", () => {
   const { positions } = shown(data, "grid");
   positions.move("e", dragged);
   const untouched = shown(data, "grid").positions;
-  expect(positions.update(data, "grid", {}).positions.has("e")).toBe(false);
-  expect(positions.update(more, "grid", {})).toEqual(
-    untouched.update(more, "grid", {}),
+  expect(update(positions, data, "grid", {}).positions.has("e")).toBe(false);
+  expect(update(positions, more, "grid", {})).toEqual(
+    update(untouched, more, "grid", {}),
+  );
+});
+
+test("a force layout that is not at its end starts again when the graph changes, but not for the same nodes and edges in new objects", () => {
+  const positions = new Positions();
+  const { positions: places } = positions.update(data, "force", {});
+  const { run } = positions;
+  run?.step();
+  positions.follow();
+  expect([...places]).not.toEqual([
+    ...new Positions().update(data, "force", {}).positions,
+  ]);
+  expect(positions.update(graph(ids, edges), "force", {})).toEqual({
+    positions: places,
+    fit: false,
+  });
+  expect(positions.run).toBe(run);
+  expect(positions.update(more, "force", {}).fit).toBe(true);
+  expect(positions.run).not.toBe(run);
+  expect(update(positions, more, "force", {}).positions).toEqual(
+    layOut(more, "force", {}),
+  );
+});
+
+test("another layout ends a run", () => {
+  const positions = new Positions();
+  positions.update(data, "force", {});
+  expect(positions.update(data, "grid", {})).toEqual(full(data, "grid"));
+  expect(positions.run).toBeUndefined();
+});
+
+test("a node that is moved during a run is there at the end", () => {
+  const positions = new Positions();
+  positions.update(data, "force", {});
+  positions.run?.step();
+  positions.follow();
+  positions.move("a", dragged);
+  expect(update(positions, data, "force", {}).positions.get("a")).toEqual(
+    dragged,
   );
 });

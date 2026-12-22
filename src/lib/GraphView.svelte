@@ -124,7 +124,11 @@
   const options = $derived(layoutOptions ?? {});
   let container = $state<HTMLElement>();
   // The drawing and where its nodes stand, once the library is loaded
-  let stage = $state.raw<{ drawing: Drawing; positions: Positions }>();
+  let stage = $state.raw<{
+    drawing: Drawing;
+    positions: Positions;
+    settle: (onframe: (done: boolean) => void) => () => void;
+  }>();
   // What the methods below ask for; the effect that draws does it, with the data and options as they are by then
   let asked = $state(0);
   let anew = false;
@@ -136,6 +140,10 @@
   const notice = $derived(without ?? (lost ? "lost" : undefined));
   let textOpen = $state(false);
   let shown: Shown | undefined;
+  // The nodes are still on their way, which a user who prefers reduced motion is told instead of shown
+  let settling = $state(false);
+  let still = $state(false);
+  const arranging = $derived(settling && still);
 
   function fail(error: unknown): void {
     without = "failed";
@@ -177,7 +185,7 @@
     let ended = false;
     let own: Drawing | undefined;
     import("./drawing.js")
-      .then(({ createDrawing, Drag, Positions }) => {
+      .then(({ createDrawing, Drag, Positions, ...by }) => {
         if (ended) return;
         const positions = new Positions();
         let drag: InstanceType<typeof Drag> | undefined;
@@ -197,7 +205,11 @@
           onLost: () => (lost = true),
           onRestored: () => (lost = false),
         });
-        stage = { drawing: own, positions };
+        stage = {
+          drawing: own,
+          positions,
+          settle: (onframe) => by.settle(positions.run!, by.FRAMES, onframe),
+        };
       })
       .catch((error: unknown) => {
         if (!ended) fail(error);
@@ -205,7 +217,7 @@
     return () => {
       ended = true;
       stage = undefined;
-      lost = false;
+      lost = settling = false;
       shown = undefined;
       own?.destroy();
     };
@@ -221,17 +233,23 @@
     void asked;
     // A drawing that is taken away measures nothing: what changes meanwhile is drawn when it is back
     if (!stage || lost) return;
-    const { drawing, positions } = stage;
+    const { drawing, positions, settle } = stage;
     const view = { data, visible, layout, layoutOptions: options, styles };
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     shown = present(drawing, positions, shown, view, {
       anew,
       whole,
       to,
-      still,
+      still: untrack(() => still),
     });
     anew = whole = false;
     to = undefined;
+    settling = positions.run !== undefined;
+    if (!positions.run) return;
+    return settle((done) => {
+      drawing.place(positions.follow()!);
+      settling = !done;
+    });
   });
 
   // After the effect above: it marks what that has drawn
@@ -261,10 +279,16 @@
     {#if notice}
       <p class="skg-notice">{words[notice]}</p>
     {/if}
+    <div role="status">
+      {#if arranging}
+        <p class="skg-notice">{words.arranging}</p>
+      {/if}
+    </div>
     {#if !without}
       <div
-        class="skg-drawing"
+        class={["skg-drawing", arranging && "skg-arranging"]}
         role="img"
+        aria-busy={settling}
         aria-label={words.drawing(
           label,
           visible.nodes.length,

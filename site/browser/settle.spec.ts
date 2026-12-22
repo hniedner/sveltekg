@@ -1,0 +1,220 @@
+// The force layout settling before the eyes, as it is drawn. The pages' clock gains some milliseconds at every look at
+// it, so that each frame takes one step and a settle takes some hundred frames on any machine. The specs can also hold
+// the page's frames back, so that nothing moves while they look and point.
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { drag, spots as spotsOf, watch, type Rgb, type Spot } from "./page.ts";
+
+const COLOURS = {
+  n0: [208, 0, 0],
+  n150: [0, 0, 208],
+  n220: [0, 160, 0],
+  n299: [208, 0, 208],
+  added: [0, 160, 160],
+} satisfies Record<string, Rgb>;
+
+type Id = keyof typeof COLOURS;
+type Spots = Partial<Record<Id, Spot>>;
+
+const ALL: Id[] = ["n0", "n150", "n220", "n299"];
+const END = { timeout: 60_000 };
+
+const spots = (drawing: Locator, ids: Id[] = ALL) =>
+  spotsOf(drawing, COLOURS, ids);
+
+interface Frames {
+  holdFrames(): Promise<void>;
+  releaseFrames(): void;
+}
+
+function slowClockAndFrames() {
+  const now = performance.now.bind(performance);
+  let gained = 0;
+  performance.now = () => now() + (gained += 9);
+  const request = window.requestAnimationFrame.bind(window);
+  const cancel = window.cancelAnimationFrame.bind(window);
+  let held: Map<number, FrameRequestCallback> | undefined;
+  let last = 0;
+  window.requestAnimationFrame = (callback) => {
+    if (!held) return request(callback);
+    held.set((last -= 1), callback);
+    return last;
+  };
+  window.cancelAnimationFrame = (id) => {
+    if (id < 0) held?.delete(id);
+    else cancel(id);
+  };
+  Object.assign(window, {
+    holdFrames: () =>
+      new Promise<void>((done) => {
+        held = new Map();
+        // Those asked for before still run
+        request(() => request(() => done()));
+      }),
+    releaseFrames: () => {
+      const waiting = held;
+      held = undefined;
+      waiting?.forEach((callback) => request(callback));
+    },
+  });
+}
+
+const hold = (page: Page) =>
+  page.evaluate(() => (window as unknown as Frames).holdFrames());
+const release = (page: Page) =>
+  page.evaluate(() => (window as unknown as Frames).releaseFrames());
+
+async function visit(page: Page, query: string) {
+  const { errors } = watch(page);
+  await page.addInitScript(slowClockAndFrames);
+  await page.goto(`/?case=${query}`);
+  const drawing = page.getByRole("img", { name: /^Settling: / });
+  return { drawing, errors };
+}
+
+const busy = (drawing: Locator) =>
+  expect(drawing).toHaveAttribute("aria-busy", "true");
+
+const settled = (drawing: Locator) =>
+  expect(drawing).not.toHaveAttribute("aria-busy", "true", END);
+
+const inView = async (drawing: Locator, ids: Id[] = ALL) =>
+  Object.keys(await spots(drawing, ids));
+
+// Settling, and far enough for its nodes to be drawn
+async function settling(page: Page, query: string) {
+  const { drawing, errors } = await visit(page, query);
+  await busy(drawing);
+  await expect.poll(() => inView(drawing)).toEqual(ALL);
+  return { drawing, errors };
+}
+
+// The nodes that are not within 3 px of where they are expected
+const apart = (found: Spots, wanted: Spots) =>
+  (Object.keys(wanted) as Id[]).filter(
+    (id) =>
+      !found[id] ||
+      Math.abs(found[id].x - wanted[id]!.x) > 3 ||
+      Math.abs(found[id].y - wanted[id]!.y) > 3,
+  );
+
+// Where the nodes stand at the end of a visit that the user left alone
+async function undisturbed(page: Page, query = "settle-tree", ids = ALL) {
+  const { drawing } = await visit(page, query);
+  await busy(drawing);
+  await settled(drawing);
+  await expect.poll(() => inView(drawing, ids)).toEqual(ids);
+  return spots(drawing, ids);
+}
+
+test.beforeEach(() => test.slow());
+
+test("while it settles the drawing is busy and the graph moves, whole in view at every look", async ({
+  page,
+}) => {
+  const { drawing, errors } = await settling(page, "settle-tree");
+  const early = await spots(drawing);
+  const lost: string[][] = [];
+  let looks = 0;
+  await expect
+    .poll(async () => {
+      const seen = await inView(drawing);
+      if (seen.length < ALL.length) lost.push(seen);
+      looks += 1;
+      return drawing.getAttribute("aria-busy");
+    }, END)
+    .not.toBe("true");
+  expect(lost).toEqual([]);
+  expect(looks).toBeGreaterThan(1);
+  await expect
+    .poll(async () => apart(await spots(drawing), early))
+    .not.toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("a pan while it settles stays: the view is not pulled back, and fit() shows the end that an undisturbed visit shows", async ({
+  page,
+  context,
+}) => {
+  const home = await undisturbed(await context.newPage());
+  const { drawing, errors } = await settling(page, "settle-tree");
+  await drag(page, drawing, { x: 200, y: 0 });
+  await busy(drawing);
+  await settled(drawing);
+  await expect
+    .poll(async () => apart(await spots(drawing), home))
+    .not.toEqual([]);
+  await page.getByRole("button", { name: "Show it whole" }).click();
+  await expect.poll(async () => apart(await spots(drawing), home)).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("fit() while it settles follows the graph again to the end", async ({
+  page,
+  context,
+}) => {
+  const home = await undisturbed(await context.newPage());
+  const { drawing } = await settling(page, "settle-tree");
+  await drag(page, drawing, { x: 200, y: 0 });
+  await page.getByRole("button", { name: "Show it whole" }).click();
+  await busy(drawing);
+  await settled(drawing);
+  await expect.poll(async () => apart(await spots(drawing), home)).toEqual([]);
+});
+
+test("a node that is dragged while the graph settles is where it was dropped at the end", async ({
+  page,
+}) => {
+  const { drawing, errors } = await settling(page, "settle-tree");
+  // Nothing moves while the node is taken and put down. The tree's root is near the middle from early on
+  await hold(page);
+  await busy(drawing);
+  const from = (await spots(drawing, ["n0"])).n0!;
+  const { width, height } = (await drawing.boundingBox())!;
+  const by = {
+    x: from.x < width / 2 ? 120 : -120,
+    y: from.y < height / 2 ? 80 : -80,
+  };
+  const dropped = { n0: { x: from.x + by.x, y: from.y + by.y } };
+  await drag(page, drawing, by, from);
+  await release(page);
+  await settled(drawing);
+  await expect
+    .poll(async () => apart(await spots(drawing, ["n0"]), dropped))
+    .toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("data that grow while it settles end as the layout of all of them loaded at once", async ({
+  page,
+  context,
+}) => {
+  const ids: Id[] = [...ALL, "added"];
+  const whole = await undisturbed(await context.newPage(), "settle-grown", ids);
+  const { drawing, errors } = await settling(page, "settle-grow");
+  await page.getByRole("button", { name: "Add nodes" }).click();
+  await expect(drawing).toHaveAccessibleName(/^Settling: 341 nodes/);
+  await busy(drawing);
+  await settled(drawing);
+  await expect
+    .poll(async () => apart(await spots(drawing, ids), whole))
+    .toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("with reduced motion a notice stands until the graph is arranged, and only the end is drawn", async ({
+  page,
+  context,
+}) => {
+  const home = await undisturbed(await context.newPage());
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { drawing, errors } = await visit(page, "settle-tree");
+  const notice = page.getByText(/arrang/i);
+  await expect(notice).toBeVisible();
+  await hold(page);
+  await expect.poll(() => inView(drawing)).toEqual([]);
+  await expect(notice).toBeVisible();
+  await release(page);
+  await expect(notice).toHaveCount(0, END);
+  await expect.poll(async () => apart(await spots(drawing), home)).toEqual([]);
+  expect(errors).toEqual([]);
+});
