@@ -84,9 +84,11 @@
   // by this code alone
   const composes = (event: KeyboardEvent) =>
     event.isComposing || event.keyCode === 229;
+  const isTheirs = (event: KeyboardEvent) =>
+    isShortcut(event) || composes(event);
 
   function onkeydown(event: KeyboardEvent): void {
-    if (isShortcut(event) || composes(event)) return;
+    if (isTheirs(event)) return;
     if (!Object.hasOwn(keys, event.key)) return;
     // An empty field leaves Escape to what the search stands in, as a dialog
     if (event.key === "Escape" && query === "") return;
