@@ -4,6 +4,8 @@ package/dist/GraphView.svelte
 package/dist/GraphView.svelte.d.ts
 package/dist/data.d.ts
 package/dist/data.js
+package/dist/drag.d.ts
+package/dist/drag.js
 package/dist/drawing.d.ts
 package/dist/drawing.js
 package/dist/graph.d.ts
@@ -30,8 +32,14 @@ package/dist/layout/rings.d.ts
 package/dist/layout/rings.js
 package/dist/messages.d.ts
 package/dist/messages.js
+package/dist/pointer.d.ts
+package/dist/pointer.js
 package/dist/present.d.ts
 package/dist/present.js
+package/dist/state-fields.d.ts
+package/dist/state-fields.js
+package/dist/states.d.ts
+package/dist/states.js
 package/dist/style.d.ts
 package/dist/style.js
 package/dist/styles.css
@@ -39,6 +47,8 @@ package/dist/text.d.ts
 package/dist/text.js
 package/dist/types.d.ts
 package/dist/types.js
+package/dist/visible.d.ts
+package/dist/visible.js
 package/dist/webgl.d.ts
 package/dist/webgl.js
 package/package.json

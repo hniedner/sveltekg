@@ -9,14 +9,19 @@ layout. Nothing below the heading "Planned" exists yet.
 ## What exists
 
 - `GraphView` draws labelled nodes and directed edges, also parallel edges and loops, with sigma and WebGL2. A click on
-  a node calls `onNodeClick`.
+  a node calls `onnodeclick`.
 - `graphStyle` sets the look of nodes (shape, colour, size, border) and edges (colour, width, curve) for all and by
   type; `nodeStyle` and `edgeStyle` answer for a single one. Colours are hex or comma-separated `rgb()`.
-- `onDataIssue` hears of data that is not drawn as given: a repeated node id, an edge without both its nodes, a style
+- `ondataissue` hears of data that is not drawn as given: a repeated node id, an edge without both its nodes, a style
   value that cannot be used.
 - `layout` arranges the nodes: `auto`, `force`, `hierarchy`, `radial`, `concentric` or `grid`, with `layoutOptions`
-  (`hierarchyTypes`, `direction`, `center`). The same data give the same picture. When the data grow, the nodes that
+  (`hierarchyTypes`, `direction`, `center`). `hierarchy` ranks the nodes and draws them as a tidy tree; it
+  routes no edge around a node. The same data give the same picture. When the data grow, the nodes that
   are there stay, and new ones go near their neighbours.
+- The application owns the state and passes it in: `selected` (ids), `spotlight` (a node with its neighbours, the rest
+  muted), `showNode` and `showEdge` (what is hidden keeps its place). `graphStyle.states` sets how hovered, selected and
+  muted look. It hears of `onnodeclick`, `onnodedblclick` and `onbackgroundclick`.
+- A node can be dragged and stays there until the next layout; `draggable={false}` turns that off.
 - "Graph as text" under the drawing lists every node with the edges that leave it. It also serves where the browser has
   no WebGL2 or takes the drawing away.
 - A server render works: the drawing library is loaded in the browser only.
@@ -25,9 +30,12 @@ layout. Nothing below the heading "Planned" exists yet.
 - A test site served under the policy `default-src 'self'; script-src 'self'; style-src 'self'`, and browser tests
   in Chromium, Firefox and WebKit that fail when the page breaks that policy or when axe finds a violation.
 
-### Laying out again
+### Methods
 
-The component has two methods, reached through `bind:this`. Without a drawing they do nothing.
+The component has three methods, reached through `bind:this`: `relayout()`, `fit()`, which shows the graph whole, and
+`flyTo(id)`, which moves the view to a node. While the drawing is loading or taken away they
+wait for it; where there is none they do nothing. With `prefers-reduced-motion` the view
+jumps.
 
 ```svelte
 <script>
@@ -43,7 +51,7 @@ The component has two methods, reached through `bind:this`. Without a drawing th
 
 ## Planned
 
-- An animated force layout, selection, search, legend with
+- An animated force layout, search, legend with
   filters, minimap, context menus and export.
 - Keyboard access to the nodes. Until that is built and tested, the package makes no accessibility claim for the
   drawing.

@@ -37,6 +37,12 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
     package therefore reads hex and comma-separated `rgb()` only, checks every style value itself, and reports the rest.
   - Sigma draws edges and borders at half the width it is given (measured at pixel ratios 1, 2 and 3, 4.1.2). The
     package doubles both; the browser specs read the widths from the drawing.
+  - Sigma moves a dragged node in the graph it was made with, not in one given to it later (read in 4.1.2), so the
+    package moves dragged nodes itself.
+  - Sigma calls any second release within 300 ms a double click, also after a drag and on another node, and zooms. The
+    package tells them apart itself (`src/lib/pointer.ts`).
+  - Sigma lets a view that still moves go on while the pointer drags it, which undoes most of a quick second pan (read
+    in 4.1.2). The package stops the view at each press.
   - Sigma's types stay out of the package's public types.
 - **Not measured:** drawing speed of version 4 against 3.
 
@@ -47,15 +53,28 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
 
 ## Layouts
 
-- **Hierarchy:** a module of ours (`src/lib/layout/hierarchy.ts`). It ranks every parent beyond its children, draws
-  each node under one parent as a tree is drawn, and orders siblings by where their other neighbours stand.
-  - `@dagrejs/dagre` 3.1.5 (MIT, 16 KB gzip) was built in first and taken out. It adds a helper node for every rank
-    an edge passes, so a dense graph stops the page: 300 nodes with 3,000 edges took 41 s and 2,000 with 3,000 took
-    16 to 34 s. A chain of 1,750 nodes overflowed the stack.
-  - Ours takes 13 ms for 5,000 nodes and 7,500 edges, and has fewer crossings: on random hierarchies of 100 nodes with
-    10 % extra parents 44 against 60, with 30 % extra 198 against 229 (measured, edges drawn straight). It is about a
-    tenth wider.
-  - Reopens when edges are to be routed around nodes, which dagre computes and this does not.
+- **Hierarchy:** a module of ours (`src/lib/layout/hierarchy.ts`): longest-path ranks, every parent beyond its children,
+  each node drawn under one parent as a tidy tree, siblings ordered by where their other neighbours stand. Edges are not
+  routed around nodes.
+  - `@dagrejs/dagre` 3.1.5 (MIT, 16 KB gzip) was built in first and taken out. It adds a helper node for every rank an
+    edge passes, so it stops the page at the design size, and it overflows the stack on a long chain.
+  - `d3-dag` 2.0.0 (MIT, 40 KB gzip with its fast operators, one maintainer) is the library to take if one is: narrower
+    and with fewer crossings. It too needs a limit and a second layout beyond it, which would be the one we have.
+  - **Known weakness:** every leaf has a column of its own, so a wide hierarchy is wide.
+  - **Reopens when** an adopter needs fewer crossings or a narrower picture at a few hundred nodes, or edges routed
+    around nodes.
+
+Hierarchies compared in Node on seeded random graphs, edges drawn straight, 60 s limit. "Extra" is the chance of a
+second parent.
+
+| Graph                   | Ours                    | dagre                    | d3-dag                   |
+| ----------------------- | ----------------------- | ------------------------ | ------------------------ |
+| 2,000 nodes, 10 % extra | 10 ms, 49,045 crossings | 752 ms, 49,059 crossings | 286 ms, 48,486 crossings |
+| 2,000 nodes, 30 % extra | 11 ms, 142,040          | 4,668 ms, 135,906        | 425 ms, 119,786          |
+| 5,000 nodes, 30 % extra | 25 ms                   | not done in 60 s         | 1,198 ms                 |
+| 300 nodes, 3,000 edges  | 6 ms                    | 4,456 ms                 | 5,295 ms                 |
+| chain of 5,000          | 19 ms                   | stack overflow           | 87 ms                    |
+
 - **Force:** `graphology-layout-forceatlas2` 0.10.1 (3.3 KB) and `graphology-layout-noverlap` 0.4.2 (1.9 KB) against
   overlap. Same maintainer and risk as graphology.
 - **No worker:** the force layout's own worker is built from a blob URL, which the policy refuses, and a worker file

@@ -2,10 +2,10 @@ import type { GraphData } from "../data.ts";
 import type { GraphLayout, LayoutOptions } from "../types.ts";
 import { layOut, resolve, type LayoutName } from "./layout.js";
 import { placeNew, usualGap } from "./place-new.js";
-import type { Places } from "./place.ts";
+import type { Place, Places } from "./place.ts";
 
 export interface Arrangement {
-  /** The same map as before when no node was placed, moved or removed */
+  /** The same map as before when no node was placed or removed */
   readonly positions: Places;
   /** The graph was laid out anew and is to be shown whole */
   readonly fit: boolean;
@@ -15,7 +15,7 @@ interface State {
   readonly data: GraphData;
   readonly active: LayoutName;
   readonly wanted: string;
-  readonly positions: Places;
+  readonly positions: Map<string, Place>;
   /** For new nodes, from the last layout */
   readonly gap: number;
 }
@@ -39,6 +39,26 @@ function asked(
 /** Where the nodes stand, through changes of the data, the layout and its options */
 export class Positions {
   #state: State | undefined;
+  #layout = 0;
+
+  /** Counts the full layouts */
+  get layout(): number {
+    return this.#layout;
+  }
+
+  of(id: string): Place | undefined {
+    return this.#state?.positions.get(id);
+  }
+
+  /**
+   * Puts a node elsewhere until the graph is laid out anew, and answers whether there is such a node. The map stays the
+   * same one, so a drawing that has moved the node itself is not made again
+   */
+  move(id: string, place: Place): boolean {
+    if (!this.#state?.positions.has(id)) return false;
+    this.#state.positions.set(id, place);
+    return true;
+  }
 
   /** The next update lays out anew */
   forget(): void {
@@ -54,7 +74,7 @@ export class Positions {
     if (!last || !this.#stays(last, data, asked(name, last.active, options)))
       return this.#layOut(data, name, options);
     if (last.data === data) return { positions: last.positions, fit: false };
-    const positions = placeNew(data, last.positions, last.gap);
+    const positions = new Map(placeNew(data, last.positions, last.gap));
     this.#state = { ...last, data, positions };
     return { positions, fit: false };
   }
@@ -72,8 +92,9 @@ export class Positions {
     name: GraphLayout,
     options: LayoutOptions,
   ): Arrangement {
+    this.#layout += 1;
     const active = resolve(data, name, options);
-    const positions = layOut(data, active, options);
+    const positions = new Map(layOut(data, active, options));
     const wanted = asked(name, active, options);
     const gap = usualGap(positions);
     this.#state = { data, active, wanted, positions, gap };

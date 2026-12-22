@@ -7,7 +7,7 @@ const more = { nodes: [...data.nodes, { id: "b", label: "b" }], edges: [] };
 const positions = new Map([["a", { x: 0, y: 0 }]]);
 const moved = new Map([["a", { x: 1, y: 0 }]]);
 const shown = { data, positions };
-const no = { anew: false, whole: false };
+const no = { anew: false, whole: false, still: false };
 const stay = { positions, fit: false };
 
 test.each([
@@ -46,6 +46,30 @@ test.each([
     { ...no, anew: true },
     ["forget", "show", "fit"],
   ],
+  [
+    "the view glides to a node",
+    shown,
+    more,
+    stay,
+    { ...no, to: "b" },
+    ["show", "glide to b"],
+  ],
+  [
+    "or jumps",
+    shown,
+    more,
+    stay,
+    { ...no, to: "b", still: true },
+    ["show", "jump to b"],
+  ],
+  [
+    "an unknown node moves nothing",
+    shown,
+    data,
+    stay,
+    { ...no, to: "b" },
+    ["restyle"],
+  ],
 ])("%s", (_, before, now, arrangement, wish, expected) => {
   const calls: string[] = [];
   const call = (name: string) => () => void calls.push(name);
@@ -53,10 +77,13 @@ test.each([
     show: call("show"),
     restyle: call("restyle"),
     fit: call("fit"),
+    jumpTo: (id: string) => void calls.push(`jump to ${id}`),
+    glideTo: (id: string) => void calls.push(`glide to ${id}`),
   };
   const places = { forget: call("forget"), update: () => arrangement };
   const view = {
     data: now,
+    visible: now,
     layout: "grid" as const,
     layoutOptions: {},
     styles: resolveStyles(now, {}),

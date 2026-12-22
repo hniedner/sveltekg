@@ -81,7 +81,7 @@
   const clicks = $state<string[]>([]);
   const data = $derived(page.steps[step]);
 
-  function onNodeClick(node: GraphNode): void {
+  function onnodeclick(node: GraphNode): void {
     const own = data.nodes.includes(node);
     clicks.push(
       `${node.label}: ${own ? "the application's object" : "another object"}`,
@@ -111,7 +111,7 @@
         nodes={data.nodes}
         edges={data.edges}
         label={page.label}
-        {onNodeClick}
+        {onnodeclick}
       />
     </div>
   {/if}

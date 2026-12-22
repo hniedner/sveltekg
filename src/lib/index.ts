@@ -1,4 +1,5 @@
 export { default as GraphView } from "./GraphView.svelte";
+export type { NodeClick } from "./pointer.ts";
 export type {
   DataIssue,
   EdgeStyle,

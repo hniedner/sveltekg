@@ -10,6 +10,7 @@ import {
   type GraphStyle,
 } from "./index.ts";
 import EffectHost from "../../test/EffectHost.svelte";
+import HidingHost from "../../test/HidingHost.svelte";
 
 const nodes = [
   { id: "a", label: "Heart" },
@@ -211,39 +212,39 @@ function faulty() {
 // The notice is there once the component has run its effects
 const settled = () => screen.findByText(UNSUPPORTED);
 
-const heard = (onDataIssue: { mock: { calls: unknown[][] } }) =>
-  onDataIssue.mock.calls.map(([issue]) => issue as DataIssue);
+const heard = (ondataissue: { mock: { calls: unknown[][] } }) =>
+  ondataissue.mock.calls.map(([issue]) => issue as DataIssue);
 
 test("the application hears of each duplicate node, dangling edge and unreadable colour once, and nothing is warned", async () => {
   const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
-  const onDataIssue = vi.fn();
+  const ondataissue = vi.fn();
   const { props, issues } = faulty();
-  render(GraphView, { ...props, onDataIssue });
+  render(GraphView, { ...props, ondataissue });
   await settled();
-  expect(heard(onDataIssue)).toHaveLength(3);
-  expect(heard(onDataIssue)).toEqual(expect.arrayContaining(issues));
+  expect(heard(ondataissue)).toHaveLength(3);
+  expect(heard(ondataissue)).toEqual(expect.arrayContaining(issues));
   expect(warned).not.toHaveBeenCalled();
 });
 
 test("a change of the data is heard anew; a change of anything else does not repeat what was heard", async () => {
-  const onDataIssue = vi.fn();
+  const ondataissue = vi.fn();
   const { props } = faulty();
-  const { rerender } = render(GraphView, { ...props, onDataIssue });
+  const { rerender } = render(GraphView, { ...props, ondataissue });
   await settled();
   await rerender({ label: "Renamed", messages: { empty: "Nothing" } });
   expect(screen.getByRole("group", { name: "Renamed" })).toBeTruthy();
-  expect(heard(onDataIssue)).toHaveLength(3);
+  expect(heard(ondataissue)).toHaveLength(3);
   await rerender({ graphStyle: { node: { color: "var(--brand)", size: 9 } } });
-  expect(heard(onDataIssue)).toHaveLength(3);
+  expect(heard(ondataissue)).toHaveLength(3);
   await rerender({ graphStyle: { node: { color: "#111111" } } });
-  expect(heard(onDataIssue)).toHaveLength(3);
-  onDataIssue.mockClear();
+  expect(heard(ondataissue)).toHaveLength(3);
+  ondataissue.mockClear();
   await rerender({ nodes: [...props.nodes], edges: [...props.edges] });
-  expect(heard(onDataIssue).map((issue) => issue.kind)).toEqual(
+  expect(heard(ondataissue).map((issue) => issue.kind)).toEqual(
     expect.arrayContaining(["duplicate-node", "dangling-edge"]),
   );
   expect(
-    heard(onDataIssue).filter((issue) => issue.kind !== "unusable-style"),
+    heard(ondataissue).filter((issue) => issue.kind !== "unusable-style"),
   ).toHaveLength(2);
 });
 
@@ -264,24 +265,24 @@ test("the style callbacks are not called again when something else changes", asy
 });
 
 test("every duplicate is heard, the first node of an id kept", async () => {
-  const onDataIssue = vi.fn();
+  const ondataissue = vi.fn();
   const second = { id: "a", label: "Second" };
   const third = { id: "a", label: "Third" };
   render(GraphView, {
     nodes: [nodes[0], second, third],
     edges: [],
     label: "Anatomy",
-    onDataIssue,
+    ondataissue,
   });
   await settled();
-  expect(heard(onDataIssue)).toEqual([
+  expect(heard(ondataissue)).toEqual([
     { kind: "duplicate-node", node: second },
     { kind: "duplicate-node", node: third },
   ]);
 });
 
 test("an unreadable colour of a callback or of the labels is heard with where it stands", async () => {
-  const onDataIssue = vi.fn();
+  const ondataissue = vi.fn();
   const graphStyle: GraphStyle = { labelColor: "black" };
   render(GraphView, {
     nodes,
@@ -292,11 +293,11 @@ test("an unreadable colour of a callback or of the labels is heard with where it
       node.id === "b" ? { borderColor: "#12" } : undefined,
     edgeStyle: (edge: GraphEdge) =>
       edge.type === "is_a" ? { color: "red" } : undefined,
-    onDataIssue,
+    ondataissue,
   });
   await settled();
-  expect(heard(onDataIssue)).toHaveLength(3);
-  expect(heard(onDataIssue)).toEqual(
+  expect(heard(ondataissue)).toHaveLength(3);
+  expect(heard(ondataissue)).toEqual(
     expect.arrayContaining([
       { kind: "unusable-style", field: "labelColor", value: "black" },
       {
@@ -322,7 +323,7 @@ test.each([
   ["without a handler", undefined],
 ])(
   "clean data and readable colours raise no issue and no warning, %s",
-  async (_, onDataIssue) => {
+  async (_, ondataissue) => {
     const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
     const graphStyle: GraphStyle = {
       node: { color: "#123456" },
@@ -334,11 +335,11 @@ test.each([
       edges,
       label: "Anatomy",
       graphStyle,
-      onDataIssue,
+      ondataissue,
     });
     await settled();
     expect(warned).not.toHaveBeenCalled();
-    if (onDataIssue) expect(onDataIssue).not.toHaveBeenCalled();
+    if (ondataissue) expect(ondataissue).not.toHaveBeenCalled();
   },
 );
 
@@ -356,4 +357,74 @@ test("an application's effect that calls relayout() and fit() runs once", async 
   render(EffectHost);
   await settled();
   expect(document.title).toBe("effect ran 1");
+});
+
+test.each([
+  [
+    "showNode leaves out a node and its edges",
+    { showNode: (node: GraphNode) => node.id !== "b" },
+    "Graph as text: 2 nodes, 1 edge",
+    [["Heart", ["part_of: Chest"]], "Chest"],
+  ],
+  [
+    "showEdge leaves out an edge and no node",
+    { showEdge: (edge: GraphEdge) => edge.type !== "is_a" },
+    "Graph as text: 3 nodes, 1 edge",
+    [["Heart", ["part_of: Chest"]], "Organ", "Chest"],
+  ],
+])("%s, in the text and the counts", async (_, shows, summary, list) => {
+  render(GraphView, { nodes, edges, label: "Anatomy", ...shows });
+  await openText(summary);
+  expect(outline(textList()!)).toEqual(list);
+});
+
+test("the text follows the state a predicate reads", async () => {
+  render(HidingHost);
+  await openText("Graph as text: 3 nodes, 2 edges");
+  await fireEvent.click(screen.getByText("Hide the organ"));
+  await waitFor(() =>
+    expect(outline(textList()!)).toEqual([
+      ["Heart", ["part_of: Chest"]],
+      "Chest",
+    ]),
+  );
+  expect(screen.getByText("Graph as text: 2 nodes, 1 edge")).toBeTruthy();
+  await fireEvent.click(screen.getByText("Show all"));
+  await waitFor(() => expect(outline(textList()!)).toHaveLength(3));
+  expect(screen.getByText("Graph as text: 3 nodes, 2 edges")).toBeTruthy();
+});
+
+test("an unreadable colour of a state is heard once, as one of the graph's style", async () => {
+  const ondataissue = vi.fn();
+  const graphStyle = {
+    states: {
+      node: { muted: { color: "red" } },
+      edge: { hovered: { color: "var(--hover)" } },
+    },
+  };
+  render(GraphView, {
+    nodes,
+    edges,
+    label: "Anatomy",
+    graphStyle,
+    ondataissue,
+  });
+  await settled();
+  expect(heard(ondataissue)).toHaveLength(2);
+  expect(heard(ondataissue)).toEqual(
+    expect.arrayContaining([
+      { kind: "unusable-style", field: "color", value: "red" },
+      { kind: "unusable-style", field: "color", value: "var(--hover)" },
+    ]),
+  );
+});
+
+test("flyTo() does nothing while there is no drawing", async () => {
+  const { component } = render(GraphView, { nodes, edges, label: "Anatomy" });
+  await settled();
+  const graph = component as unknown as { flyTo(id: string): void };
+  expect(() => {
+    graph.flyTo("a");
+    graph.flyTo("nobody");
+  }).not.toThrow();
 });

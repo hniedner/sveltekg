@@ -47,4 +47,4 @@ createServer((request, response) => {
     return;
   }
   response.writeHead(200, { "Content-Type": file.type }).end(file.body);
-}).listen(4183, "127.0.0.1");
+}).listen(Number(process.env.SKG_PORT) || 4183, "127.0.0.1");

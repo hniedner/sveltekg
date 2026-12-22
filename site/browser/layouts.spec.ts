@@ -1,6 +1,13 @@
 // The layouts as they are drawn: each node of these pages has a colour of its own, and its box is where it stands.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { atRest, like, picture, watch, type Rgb } from "./page.ts";
+import {
+  atRest,
+  panAway,
+  spots as spotsOf,
+  watch,
+  type Rgb,
+  type Spot,
+} from "./page.ts";
 
 const COLOURS = {
   child: [208, 0, 0],
@@ -12,24 +19,10 @@ const COLOURS = {
 } satisfies Record<string, Rgb>;
 
 type Id = keyof typeof COLOURS;
-type Spot = { x: number; y: number };
 
 const FIRST: Id[] = ["child", "parent", "top", "fourth"];
 
-// The middle of each node's box in the drawing's pixels; a node that is not in view has none
-async function spots(drawing: Locator, ids: Id[]) {
-  const shown = await picture(drawing);
-  const found: Partial<Record<Id, Spot>> = {};
-  for (const id of ids) {
-    const box = shown.find(like(COLOURS[id]));
-    if (box.count > 0)
-      found[id] = {
-        x: box.left + box.width / 2,
-        y: box.top + box.height / 2,
-      };
-  }
-  return found;
-}
+const spots = (drawing: Locator, ids: Id[]) => spotsOf(drawing, COLOURS, ids);
 
 // Where each node stands from the first, which a pan or a fit leaves and another arrangement changes
 const shape = (found: Partial<Record<Id, Spot>>) =>
@@ -46,22 +39,6 @@ async function open(page: Page, query: string, ids: Id[]) {
     .poll(async () => Object.keys(await spots(drawing, ids)))
     .toEqual(ids);
   return { drawing, errors, home: await spots(drawing, ids) };
-}
-
-async function drag(page: Page, drawing: Locator, x: number, y: number) {
-  const box = (await drawing.boundingBox())!;
-  await page.mouse.move(box.x + 20, box.y + 20);
-  await page.mouse.down();
-  await page.mouse.move(box.x + 20 + x, box.y + 20 + y, { steps: 10 });
-  await page.mouse.up();
-}
-
-// Twice across most of the width: every node leaves the view
-async function panAway(page: Page, drawing: Locator, ids: Id[]) {
-  const { width } = (await drawing.boundingBox())!;
-  await drag(page, drawing, width - 40, 0);
-  await drag(page, drawing, width - 40, 0);
-  await expect.poll(() => spots(drawing, ids)).toEqual({});
 }
 
 // Above, with less aside than up
@@ -85,7 +62,7 @@ test("another layout moves the nodes and shows the graph whole", async ({
 }) => {
   const ids: Id[] = ["child", "parent", "top"];
   const { drawing, errors } = await open(page, "layout-switch", ids);
-  await panAway(page, drawing, ids);
+  await panAway(page, drawing, () => spots(drawing, ids));
   await page.getByRole("button", { name: "Switch to the hierarchy" }).click();
   await expect
     .poll(async () => {
@@ -119,7 +96,7 @@ test("fit() shows the graph whole again, and relayout() arranges it anew", async
   page,
 }) => {
   const { drawing, errors, home } = await open(page, "layout-grow", FIRST);
-  await panAway(page, drawing, FIRST);
+  await panAway(page, drawing, () => spots(drawing, FIRST));
   await page.getByRole("button", { name: "Show it whole" }).click();
   await expect.poll(() => spots(drawing, FIRST)).toEqual(home);
 

@@ -1,8 +1,8 @@
 import { MultiDirectedGraph } from "graphology";
 import type { GraphData } from "./data.ts";
-import type { Places } from "./layout/place.ts";
-import type { Styles } from "./style.ts";
-import type { EdgeStyle, GraphNode, NodeStyle } from "./types.ts";
+import type { Place, Places } from "./layout/place.ts";
+import type { StateStyles, Styles } from "./style.ts";
+import type { EdgeStyle, GraphEdge, GraphNode, NodeStyle } from "./types.ts";
 
 /** What the drawing reads from a node. `node` is the application's own object, handed back in events. */
 export interface DrawnNode extends NodeStyle {
@@ -11,69 +11,117 @@ export interface DrawnNode extends NodeStyle {
   readonly labelColor: string;
   readonly x: number;
   readonly y: number;
+  readonly states: StateStyles["node"];
 }
 
 /** What the drawing reads from an edge */
 export interface DrawnEdge {
+  readonly edge: GraphEdge;
+  readonly label: string;
+  readonly labelColor: string;
   readonly color: string;
-  readonly size: number;
+  readonly width: number;
   readonly path: "line" | "curved";
   readonly curvature?: number;
+  readonly states: StateStyles["edge"];
 }
 
 export type DrawnGraph = MultiDirectedGraph<DrawnNode, DrawnEdge>;
 
-// Sigma draws an edge half as wide as its size, and a border half as wide as it is told (measured, 4.1.2)
-const drawnNode = (style: NodeStyle): NodeStyle => ({
+// The drawing library writes every character it is given, also those far out of view
+const LONGEST = 200;
+const written = (label: string | null | undefined) =>
+  label && label.length > LONGEST
+    ? `${label.slice(0, LONGEST - 1)}…`
+    : (label ?? "");
+
+// What the styles may change of a node and of an edge, and an application that changes a label in place
+const nodeLook = (
+  node: GraphNode,
+  style: NodeStyle,
+  { labelColor, states }: Styles,
+) => ({
   ...style,
-  borderWidth: 2 * style.borderWidth,
+  label: written(node.label),
+  labelColor,
+  states: states.node,
 });
-const drawnEdge = ({ color, width, curved }: EdgeStyle): DrawnEdge => ({
+const edgeLook = (
+  edge: GraphEdge,
+  { color, width, curved }: EdgeStyle,
+  { labelColor, states }: Styles,
+): DrawnEdge => ({
+  edge,
+  label: written(edge.label ?? edge.type),
+  labelColor,
   color,
-  size: 2 * width,
+  width,
   ...(curved ? { path: "curved", curvature: 0.25 } : { path: "line" }),
+  states: states.edge,
 });
 
 /**
- * The data as the graph the drawing reads. A key of the graph is the node's or edge's place in the data, not an id:
- * graphology and sigma look keys up in plain objects, where an id such as "__proto__" would reach the built-in ones.
+ * The keys of the drawn nodes: numbers, not ids. graphology and sigma look keys up in plain objects, where an id such
+ * as "__proto__" would reach the built-in ones. A node keeps its key through changes of the data, by which sigma knows
+ * what is hovered or dragged.
  */
+export class Keys {
+  readonly #byId = new Map<string, string>();
+
+  of(id: string): string {
+    const key = this.#byId.get(id) ?? String(this.#byId.size);
+    this.#byId.set(id, key);
+    return key;
+  }
+}
+
+/** The data as the graph the drawing reads. The key of an edge is its place in the data. */
 export function toGraph(
   { nodes, edges }: GraphData,
   styles: Styles,
   places: Places,
+  keys = new Keys(),
 ): DrawnGraph {
-  const { labelColor } = styles;
   const graph: DrawnGraph = new MultiDirectedGraph();
-  const keys = new Map(nodes.map((node, index) => [node.id, String(index)]));
-  nodes.forEach((node, index) => {
-    const at = places.get(node.id)!;
-    const style = drawnNode(styles.nodes[index]);
-    const { label } = node;
-    graph.addNode(String(index), { ...style, ...at, node, label, labelColor });
-  });
-  edges.forEach(({ source, target }, index) =>
+  nodes.forEach((node, index) =>
+    graph.addNode(keys.of(node.id), {
+      ...nodeLook(node, styles.nodes[index], styles),
+      ...places.get(node.id)!,
+      node,
+    }),
+  );
+  edges.forEach((edge, index) =>
     graph.addEdgeWithKey(
       String(index),
-      keys.get(source),
-      keys.get(target),
-      drawnEdge(styles.edges[index]),
+      keys.of(edge.source),
+      keys.of(edge.target),
+      edgeLook(edge, styles.edges[index], styles),
     ),
   );
   return graph;
 }
 
-/**
- * Gives the nodes and edges of a graph other styles, where they are, and the labels their nodes have now: an
- * application may change one in place
- */
+/** The application's node with a key; undefined for one that is gone, as from under a pressed pointer */
+export const nodeOf = (
+  graph: DrawnGraph,
+  key: string,
+): GraphNode | undefined =>
+  graph.hasNode(key) ? graph.getNodeAttribute(key, "node") : undefined;
+
+/** Puts a node elsewhere; one that is hidden meanwhile is not in the graph */
+export function putNode(graph: DrawnGraph, key: string, place: Place): void {
+  if (graph.hasNode(key)) graph.mergeNodeAttributes(key, place);
+}
+
+/** Gives the nodes and edges of a graph other styles, where they are, and the labels they have now */
 export function restyle(graph: DrawnGraph, styles: Styles): void {
-  const { labelColor } = styles;
-  graph.updateEachNodeAttributes((key, node) => ({
-    ...node,
-    ...drawnNode(styles.nodes[Number(key)]),
-    label: node.node.label,
-    labelColor,
+  // The graph holds its nodes in the order of the data
+  let index = 0;
+  graph.updateEachNodeAttributes((_, drawn) => ({
+    ...drawn,
+    ...nodeLook(drawn.node, styles.nodes[index++], styles),
   }));
-  graph.updateEachEdgeAttributes((key) => drawnEdge(styles.edges[Number(key)]));
+  graph.updateEachEdgeAttributes((key, { edge }) =>
+    edgeLook(edge, styles.edges[Number(key)], styles),
+  );
 }
