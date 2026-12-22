@@ -10,6 +10,8 @@ import Labels from "./Labels.svelte";
 import Layouts from "./Layouts.svelte";
 import Legend from "./Legend.svelte";
 import LegendPale from "./LegendPale.svelte";
+import Menu from "./Menu.svelte";
+import MenuAlone from "./MenuAlone.svelte";
 import OwnLayout from "./OwnLayout.svelte";
 import Legible from "./Legible.svelte";
 import Restyle from "./Restyle.svelte";
@@ -22,6 +24,9 @@ const page = new URLSearchParams(location.search).get("case") ?? "sample";
 if (page === "restyle") mount(Restyle, { target: document.body });
 else if (page === "legend") mount(Legend, { target: document.body });
 else if (page === "legend-pale") mount(LegendPale, { target: document.body });
+else if (page === "menu-alone") mount(MenuAlone, { target: document.body });
+else if (page.startsWith("menu"))
+  mount(Menu, { target: document.body, props: { page } });
 else if (page === "chooser") mount(Chooser, { target: document.body });
 else if (page.startsWith("search"))
   mount(Search, { target: document.body, props: { page } });

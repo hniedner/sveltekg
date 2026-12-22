@@ -78,6 +78,17 @@
   let view = $state<GraphView>();
   let ownView = $state<GraphView<TermNode, Relation>>();
   const clicked = (node: GraphNode) => node.label;
+
+  // For a context menu: the application's own types again, and a place in the window
+  const menus = {
+    onnodecontextmenu: (
+      { data }: TermNode,
+      { x, y }: { x: number; y: number },
+    ) => [data.code, x + y],
+    onedgecontextmenu: ({ evidence }: Relation, at: { x: number }) =>
+      evidence + at.x,
+    onbackgroundcontextmenu: ({ y }: { y: number }) => y,
+  };
 </script>
 
 <p>{chosen?.data.synonyms.join()} {codes.join()}</p>
@@ -95,6 +106,7 @@
   edgeStyle={({ evidence }) => ({ width: evidence })}
   showNode={({ data }: TermNode) => data.synonyms.length > 0}
   showEdge={({ type }: Relation) => type === "is_a"}
+  {...menus}
 />
 <!-- The types come from the data alone -->
 <GraphView

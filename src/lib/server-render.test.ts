@@ -1,5 +1,6 @@
 // @vitest-environment node
 // Plain Node, as a server render runs: no DOM and no WebGL.
+import type { Component } from "svelte";
 import { render } from "svelte/server";
 import { expect, test } from "vitest";
 
@@ -69,4 +70,29 @@ test("a server render of the search has its label and a closed combobox, and no 
   expect(body).toContain('aria-expanded="false"');
   expect(body).not.toContain("Heart");
   expect(body).not.toMatch(/\sstyle=/);
+});
+
+interface Menu {
+  at: { x: number; y: number } | undefined;
+  items: { label: string; onselect: () => void }[];
+  label: string;
+  onclose: () => void;
+}
+
+test("a server render of the menu has nothing of it while it is closed, and no style attribute when it is open", async () => {
+  const kit = await import("./index.ts");
+  expect(kit).toHaveProperty("GraphMenu");
+  const { GraphMenu }: { GraphView: unknown; GraphMenu?: Component<Menu> } =
+    kit;
+  const rendered = (at?: { x: number; y: number }) =>
+    render(GraphMenu!, {
+      props: {
+        at,
+        items: [{ label: "Expand", onselect: () => {} }],
+        label: "Heart",
+        onclose: () => {},
+      },
+    }).body;
+  expect(rendered()).not.toContain("Expand");
+  expect(rendered({ x: 1, y: 2 })).not.toMatch(/\sstyle=/);
 });
