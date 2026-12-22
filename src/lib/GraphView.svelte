@@ -7,7 +7,7 @@
   import GraphControls from "./GraphControls.svelte";
   import GraphKeys from "./GraphKeys.svelte";
   import GraphText from "./GraphText.svelte";
-  import type { Positions } from "./drawing.ts";
+  import type { Positions } from "./layout/positions.ts";
   import { listener, warn } from "./issues.js";
   import { follow, FRAMES } from "./layout/settle.js";
   import { DEFAULT_MESSAGES } from "./messages.js";

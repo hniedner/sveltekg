@@ -1,6 +1,8 @@
 import { DEV } from "esm-env";
 import { untrack } from "svelte";
-import type { Drawing, Positions } from "./drawing.ts";
+import { dragging } from "./drag.js";
+import type { Drawing } from "./drawing-types.ts";
+import type { Positions } from "./layout/positions.ts";
 import type { Pointer } from "./pointer.ts";
 import type { GraphLayout, GraphNode, LayoutFunction } from "./types.ts";
 
@@ -21,6 +23,11 @@ interface Hears {
   answered(): void;
 }
 
+// The layouts apart from the library that draws: together they are nearly as large as Vite lets one part be without a
+// warning
+const load = () =>
+  Promise.all([import("./drawing.js"), import("./layout/positions.js")]);
+
 /** Loads the drawing library and draws into the element; returns what ends both */
 export function start(
   element: HTMLElement,
@@ -29,8 +36,8 @@ export function start(
 ): () => void {
   let ended = false;
   let own: Drawing | undefined;
-  import("./drawing.js")
-    .then(({ createDrawing, dragging, Positions }) => {
+  load()
+    .then(([{ createDrawing }, { Positions }]) => {
       if (ended) return;
       const positions = new Positions(() => hears.answered());
       own = createDrawing(element, {
