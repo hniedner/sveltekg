@@ -100,3 +100,23 @@ export type DataIssue =
       /** The node or edge whose callback answered it; without one it is the graph's style */
       readonly of?: GraphNode | GraphEdge | undefined;
     };
+
+/** `auto` is `hierarchy` when `hierarchyTypes` names types of the data's edges, otherwise `force` */
+export type GraphLayout =
+  "auto" | "force" | "hierarchy" | "radial" | "concentric" | "grid";
+
+/** Each option is read by the layouts it names, and a change of it moves nothing under the others. */
+export interface LayoutOptions {
+  /** For `hierarchy` and `auto`: the types of the edges that rank. Without it `hierarchy` ranks along every edge. */
+  readonly hierarchyTypes?: readonly string[] | undefined;
+  /**
+   * For `hierarchy`: where an edge leads, from its source to its target. `BT`, bottom to top, is the default: with
+   * edges from child to parent the parents are on top.
+   */
+  readonly direction?: "BT" | "TB" | "LR" | "RL" | undefined;
+  /**
+   * For `radial`: the ids of the nodes in the middle. Unknown ids are left out; without a known one it is the node
+   * with the most edges.
+   */
+  readonly center?: readonly string[] | undefined;
+}

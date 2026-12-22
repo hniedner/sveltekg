@@ -1,9 +1,11 @@
 import { expect, test } from "vitest";
 import type { GraphData } from "./data.ts";
 import { restyle, toGraph } from "./graph.ts";
+import { layOut } from "./layout/layout.ts";
 import { resolveStyles } from "./style.ts";
 
-const drawn = (data: GraphData) => toGraph(data, resolveStyles(data, {}));
+const drawn = (data: GraphData) =>
+  toGraph(data, resolveStyles(data, {}), layOut(data, "grid", {}));
 
 const node = (id: string) => ({ id, label: id.toUpperCase() });
 
@@ -13,19 +15,17 @@ const ends = (graph: ReturnType<typeof drawn>) =>
       `${source.node.id} ${target.node.id}`,
   );
 
-test("nodes stand evenly on a circle in the order of the data", () => {
-  const graph = drawn({ nodes: ["a", "b", "c", "d"].map(node), edges: [] });
-  const at = graph.mapNodes((_, { x, y }) => [x, y]);
-  expect(at.flat().map((value) => Math.round(value) + 0)).toEqual([
-    1, 0, 0, 1, -1, 0, 0, -1,
+test("a node stands at its place", () => {
+  const data = { nodes: [node("a"), node("b")], edges: [] };
+  const places = new Map([
+    ["b", { x: 3, y: 4 }],
+    ["a", { x: 1, y: 2 }],
   ]);
-});
-
-test("a single node stands in the centre", () => {
-  const at = drawn({ nodes: [node("a")], edges: [] }).mapNodes(
-    (_, { x, y }) => [x, y],
-  );
-  expect(at).toEqual([[0, 0]]);
+  const graph = toGraph(data, resolveStyles(data, {}), places);
+  expect(graph.mapNodes((_, { node: { id }, x, y }) => [id, x, y])).toEqual([
+    ["a", 1, 2],
+    ["b", 3, 4],
+  ]);
 });
 
 test("parallel edges and loops are drawn", () => {

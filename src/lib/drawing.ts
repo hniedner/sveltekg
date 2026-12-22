@@ -16,6 +16,7 @@ import {
 } from "sigma/rendering";
 import type { GraphData } from "./data.ts";
 import { restyle, toGraph } from "./graph.js";
+import type { Places } from "./layout/place.ts";
 import { resolveStyles, type Styles } from "./style.js";
 import type { GraphNode } from "./types.ts";
 
@@ -88,9 +89,12 @@ const STYLES = {
   },
 } as const;
 
+// Loaded with the drawing: the layout libraries are of no use without it
+export { Positions } from "./layout/positions.js";
+
 export interface Drawing {
   /** Replaces what is drawn; the view stays where it is */
-  show(data: GraphData, styles: Styles): void;
+  show(data: GraphData, styles: Styles, places: Places): void;
   /** Other styles for what is drawn, which stays where it is */
   restyle(styles: Styles): void;
   /** Shows the whole graph */
@@ -111,7 +115,7 @@ export function createDrawing(
   events: DrawingEvents,
 ): Drawing {
   const empty = { nodes: [], edges: [] };
-  let graph = toGraph(empty, resolveStyles(empty, {}));
+  let graph = toGraph(empty, resolveStyles(empty, {}), new Map());
   const sigma = new Sigma(graph, container, {
     settings: {
       // A container that is hidden or not laid out yet has no size; the observer below follows it
@@ -132,14 +136,18 @@ export function createDrawing(
   observer.observe(container);
 
   return {
-    show(data, styles) {
-      graph = toGraph(data, styles);
+    show(data, styles, places) {
+      graph = toGraph(data, styles, places);
       sigma.setGraph(graph);
     },
     restyle(styles) {
       restyle(graph, styles);
     },
     fit() {
+      // Sigma scales the graph to its box. The box is held until the next fit, so a node that is added beyond it moves
+      // no other on the screen
+      sigma.setCustomBBox(null).refresh();
+      sigma.setCustomBBox(sigma.getBBox());
       const camera = sigma.getCamera();
       // A view still gliding after a drag would move on from here
       camera.cancelAnimation();

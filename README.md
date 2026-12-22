@@ -3,8 +3,8 @@
 A graph view for Svelte 5 that draws any graph-shaped ontology or terminology: labelled nodes and typed edges. It
 knows no application concept; what a node or an edge means is the application's.
 
-**Status: early.** Version 0.0.0 is not published. The component draws a graph in the application's styles and places
-its nodes on a circle. Nothing below the heading "Planned" exists yet.
+**Status: early.** Version 0.0.0 is not published. The component draws a graph in the application's styles and
+layout. Nothing below the heading "Planned" exists yet.
 
 ## What exists
 
@@ -14,6 +14,9 @@ its nodes on a circle. Nothing below the heading "Planned" exists yet.
   type; `nodeStyle` and `edgeStyle` answer for a single one. Colours are hex or comma-separated `rgb()`.
 - `onDataIssue` hears of data that is not drawn as given: a repeated node id, an edge without both its nodes, a style
   value that cannot be used.
+- `layout` arranges the nodes: `auto`, `force`, `hierarchy`, `radial`, `concentric` or `grid`, with `layoutOptions`
+  (`hierarchyTypes`, `direction`, `center`). The same data give the same picture. When the data grow, the nodes that
+  are there stay, and new ones go near their neighbours.
 - "Graph as text" under the drawing lists every node with the edges that leave it. It also serves where the browser has
   no WebGL2 or takes the drawing away.
 - A server render works: the drawing library is loaded in the browser only.
@@ -22,9 +25,25 @@ its nodes on a circle. Nothing below the heading "Planned" exists yet.
 - A test site served under the policy `default-src 'self'; script-src 'self'; style-src 'self'`, and browser tests
   in Chromium, Firefox and WebKit that fail when the page breaks that policy or when axe finds a violation.
 
+### Laying out again
+
+The component has two methods, reached through `bind:this`. Without a drawing they do nothing.
+
+```svelte
+<script>
+  import { GraphView } from "@coding_doc/sveltekg";
+  let { nodes, edges } = $props();
+  let graph = $state();
+</script>
+
+<button onclick={() => graph.relayout()}>Lay out again</button>
+<button onclick={() => graph.fit()}>Show all</button>
+<GraphView bind:this={graph} {nodes} {edges} label="Anatomy" />
+```
+
 ## Planned
 
-- Layouts (force, hierarchy, radial, grid, concentric), selection, search, legend with
+- An animated force layout, selection, search, legend with
   filters, minimap, context menus and export.
 - Keyboard access to the nodes. Until that is built and tested, the package makes no accessibility claim for the
   drawing.

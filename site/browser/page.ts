@@ -1,5 +1,5 @@
 // What the browser specs share: reading the drawing's pixels, the page's errors and policy violations.
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 export type Rgb = readonly [number, number, number];
 
@@ -106,3 +106,17 @@ export const settle = (page: Page) =>
 
 export const clicks = (page: Page) =>
   page.getByRole("list", { name: "Clicks" }).getByRole("listitem");
+
+// What `read` answers once two frames change it no more, as after a drag, which a view glides on from
+export async function atRest<T>(page: Page, read: () => Promise<T>) {
+  let last = await read();
+  await expect
+    .poll(async () => {
+      await settle(page);
+      const before = last;
+      last = await read();
+      return JSON.stringify(last) === JSON.stringify(before);
+    })
+    .toBe(true);
+  return last;
+}

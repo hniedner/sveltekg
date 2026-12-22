@@ -2,19 +2,21 @@
   import { DEV } from "esm-env";
   import { untrack } from "svelte";
   import { usableData, type GraphData } from "./data.js";
-  import type { Drawing } from "./drawing.ts";
+  import type { Drawing, Positions } from "./drawing.ts";
   import { unheard, warn } from "./issues.js";
   import { DEFAULT_MESSAGES } from "./messages.js";
-  import { present } from "./present.js";
+  import { present, type Shown } from "./present.js";
   import { resolveStyles } from "./style.js";
   import { graphAsText } from "./text.js";
   import type {
     DataIssue,
     EdgeStyle,
     GraphEdge,
+    GraphLayout,
     GraphMessages,
     GraphNode,
     GraphStyle,
+    LayoutOptions,
     NodeStyle,
     SomeOf,
   } from "./types.ts";
@@ -27,6 +29,13 @@
     edges: readonly GraphEdge[];
     /** The accessible name of the graph */
     label: string;
+    /**
+     * How the nodes are arranged, `auto` by default. The graph is laid out when the layout or an option it reads
+     * changes in value, by `relayout()`, and when it is another graph: one that shares no two nodes with the last. Else
+     * nodes stay, and new ones go near their neighbours.
+     */
+    layout?: GraphLayout | undefined;
+    layoutOptions?: LayoutOptions | undefined;
     /** The look of the graph, for all nodes and edges and by type */
     graphStyle?: GraphStyle | undefined;
     /**
@@ -53,6 +62,8 @@
     nodes,
     edges,
     label,
+    layout = "auto",
+    layoutOptions,
     graphStyle,
     nodeStyle,
     edgeStyle,
@@ -77,18 +88,39 @@
       edgeStyle: sameEdgeStyle,
     }),
   );
+  const options = $derived(layoutOptions ?? {});
   let container = $state<HTMLElement>();
-  let drawing = $state.raw<Drawing>();
+  // The drawing and where its nodes stand, once the library is loaded
+  let stage = $state.raw<{ drawing: Drawing; positions: Positions }>();
+  // What the methods below ask for; the effect that draws does it, with the data and options as they are by then
+  let asked = $state(0);
+  let anew = false;
+  let whole = false;
   // No drawing at all, or one the browser has taken away for now
   let without = $state<"unsupported" | "failed">();
   let lost = $state(false);
   const notice = $derived(without ?? (lost ? "lost" : undefined));
   let textOpen = $state(false);
-  let shown: GraphData | undefined;
+  let shown: Shown | undefined;
 
   function fail(error: unknown): void {
     without = "failed";
     if (DEV) console.error("SvelteKG: the graph could not be drawn.", error);
+  }
+
+  // Untracked: an application may call the methods from an effect of its own
+  const ask = () => untrack(() => (asked += 1));
+
+  /** Lays the graph out anew and shows it whole */
+  export function relayout(): void {
+    anew = true;
+    ask();
+  }
+
+  /** Shows the whole graph */
+  export function fit(): void {
+    whole = true;
+    ask();
   }
 
   // Loads the drawing library and draws into the element; returns what ends both
@@ -96,21 +128,21 @@
     let ended = false;
     let own: Drawing | undefined;
     import("./drawing.js")
-      .then(({ createDrawing }) => {
+      .then(({ createDrawing, Positions }) => {
         if (ended) return;
         own = createDrawing(element, {
           onNodeClick: (node) => onNodeClick?.(node),
           onLost: () => (lost = true),
           onRestored: () => (lost = false),
         });
-        drawing = own;
+        stage = { drawing: own, positions: new Positions() };
       })
       .catch((error: unknown) => {
         if (!ended) fail(error);
       });
     return () => {
       ended = true;
-      drawing = undefined;
+      stage = undefined;
       lost = false;
       shown = undefined;
       own?.destroy();
@@ -124,9 +156,13 @@
   });
 
   $effect(() => {
-    if (!drawing) return;
-    present(drawing, shown, data, styles);
-    shown = data;
+    void asked;
+    // A drawing that is taken away measures nothing: what changes meanwhile is drawn when it is back
+    if (!stage || lost) return;
+    const { drawing, positions } = stage;
+    const view = { data, layout, layoutOptions: options, styles };
+    shown = present(drawing, positions, shown, view, { anew, whole });
+    anew = whole = false;
   });
 
   // Untracked: a handler may read and change the application's state
