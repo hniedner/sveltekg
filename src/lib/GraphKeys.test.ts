@@ -15,6 +15,7 @@ const SPOTS = new Map(
 );
 
 beforeEach(() => {
+  Element.prototype.scrollIntoView = () => undefined;
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
 });
 
@@ -41,6 +42,7 @@ function shown(props: { nodes?: GraphNode[]; selected?: string[] } = {}) {
     drawing,
     nodes,
     selected: props.selected,
+    arranging: false,
     clicks: {
       click: ({ id }, { additive }) =>
         void heard.push(`click ${id}${additive ? " additive" : ""}`),
@@ -64,6 +66,8 @@ function shown(props: { nodes?: GraphNode[]; selected?: string[] } = {}) {
       (view.component as { press(node?: GraphNode): void }).press(node);
       flushSync();
     },
+    /** The application's data have changed, and nothing is drawn yet */
+    pass: (now: GraphNode[]) => view.rerender({ nodes: now }),
     show: async (now: GraphNode[]) => {
       nodes = now;
       await view.rerender({ nodes: now });
@@ -149,4 +153,49 @@ test("a node whose label is missing in unchecked data has a name for its button"
     nodes: [{ id: "a", label: null as unknown as string }],
   });
   expect(button().getAttribute("aria-label")).toBe("Node without a label");
+});
+
+// The browser takes the focus from the element and gives it back; the element stays the active one
+test("coming back to the window is no arrival: nothing is told, and no ring shows after a press", async () => {
+  const { heard, press, button } = shown();
+  press(NODES[1]);
+  await fireEvent.blur(button());
+  await fireEvent.focus(button());
+  expect(heard).toEqual(["current b"]);
+  expect(button().classList.contains("skg-ring")).toBe(false);
+  // A real arrival is one again
+  button().blur();
+  button().focus();
+  flushSync();
+  expect(heard).toEqual(["current b", "current b"]);
+  expect(button().classList.contains("skg-ring")).toBe(true);
+});
+
+test("while the drawing still holds a node that is gone, Space does not click it", async () => {
+  const { heard, press, button, pass } = shown();
+  press(NODES[2]);
+  await pass(NODES.slice(0, 2));
+  await fireEvent.keyDown(button(), { key: " " });
+  expect(heard).toEqual(["current c"]);
+});
+
+test("the focus stays on the button when the old graph is drawn once more after its node is gone", async () => {
+  const { heard, press, button, pass, draw } = shown();
+  press(NODES[2]);
+  await pass(NODES.slice(0, 2));
+  draw();
+  expect(document.activeElement).toBe(button());
+  expect(heard).toEqual(["current c", "current b"]);
+});
+
+test("a click by assistive technology counts while its own keys are held", async () => {
+  const { heard, button } = shown();
+  await fireEvent.keyDown(button(), { key: "Control", ctrlKey: true });
+  await fireEvent.keyDown(button(), {
+    key: "Alt",
+    ctrlKey: true,
+    altKey: true,
+  });
+  button().click();
+  expect(heard).toEqual(["click a"]);
 });

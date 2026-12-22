@@ -52,6 +52,8 @@
   outline: none;
   pointer-events: none;
   forced-color-adjust: none;
+  /* For the ring, where the page scrolls to it */
+  scroll-margin: 8px;
 }
 
 /* Dark and light, so that one of them stands out on any colour of the drawing */
