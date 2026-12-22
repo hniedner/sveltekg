@@ -22,7 +22,7 @@
   });
   const nameOf = (one: GraphLayout) =>
     one === "auto" && layout === "auto" && resolved
-      ? words.automatic(names[resolved])
+      ? words.automatic(names[resolved], names.auto)
       : names[one];
 
   function choose(select: HTMLSelectElement): void {
@@ -40,8 +40,9 @@
     value={layout}
     onchange={({ currentTarget }) => choose(currentTarget)}
   >
-    {#each layouts as one (one)}
-      <option value={one}>{nameOf(one)}</option>
+    {#each layouts as one, index (index)}
+      <!-- Selected in the markup too, which is what a form goes back to -->
+      <option value={one} selected={one === layout}>{nameOf(one)}</option>
     {/each}
   </select>
 </label>

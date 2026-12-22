@@ -152,6 +152,6 @@ export interface LayoutMessages {
   readonly label: string;
   /** Those that are missing keep their own */
   readonly names: Readonly<Partial<Record<GraphLayout, string>>>;
-  /** The name of `auto` once it is known which layout that is */
-  readonly automatic: (name: string) => string;
+  /** The option for `auto` once it is known which layout that is, of that one's name and its own */
+  readonly automatic: (name: string, auto: string) => string;
 }

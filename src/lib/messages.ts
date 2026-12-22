@@ -32,5 +32,5 @@ export const DEFAULT_LAYOUT_MESSAGES = {
     concentric: "Concentric",
     grid: "Grid",
   },
-  automatic: (name) => `Automatic (${name})`,
+  automatic: (name, auto) => `${auto} (${name})`,
 } satisfies LayoutMessages;

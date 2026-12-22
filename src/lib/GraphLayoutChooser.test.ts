@@ -134,3 +134,36 @@ test("every class of the chooser is the package's", () => {
   // Svelte's own scoping classes would come from a <style> block, which the lint refuses
   expect(classes.filter((name) => !/^skg(-|$)/.test(name))).toEqual([]);
 });
+
+test("when a form around it is reset, the application's layout is still the one shown", () => {
+  const form = document.body.appendChild(document.createElement("form"));
+  render(GraphLayoutChooser, {
+    target: form,
+    props: { layouts, layout: "radial", onchoose: vi.fn() },
+  });
+  form.reset();
+  expect(current()).toEqual(["Radial"]);
+});
+
+test("an application's own name for auto stays when it is known which layout that is", () => {
+  render(GraphLayoutChooser, {
+    layouts: ["auto", "force"],
+    layout: "auto",
+    resolved: "force",
+    onchoose: vi.fn(),
+    messages: { names: { auto: "Von selbst", force: "Kraft" } },
+  });
+  expect(options()).toEqual(["Von selbst (Kraft)", "Kraft"]);
+});
+
+test("a layout that is offered twice is there twice, and can be chosen", async () => {
+  const onchoose = vi.fn();
+  render(GraphLayoutChooser, {
+    layouts: ["grid", "force", "grid"],
+    layout: "grid",
+    onchoose,
+  });
+  expect(options()).toEqual(["Grid", "Force", "Grid"]);
+  await choose("Force");
+  expect(onchoose.mock.calls).toEqual([["force"]]);
+});
