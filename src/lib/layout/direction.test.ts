@@ -1,6 +1,6 @@
 // Which node an arrow key leads to. `y` grows upwards, as in every place.
 import { expect, test } from "vitest";
-import { nextNode } from "./direction.ts";
+import { nearest, nextNode } from "./direction.ts";
 import { layOut } from "./layout.ts";
 import { onCircle, type Place, type Places } from "./place.ts";
 import { graph, SHAPES } from "../../../test/graphs.ts";
@@ -203,4 +203,69 @@ test("a single node has no next one", () => {
   expect(
     DIRECTIONS.map((direction) => nextNode(places, "a", direction)),
   ).toEqual([undefined, undefined, undefined, undefined]);
+});
+
+test.each<[Direction, string]>([
+  ["up", "between"],
+  ["down", "between"],
+  ["left", "straight"],
+  ["right", "straight"],
+])(
+  "a node just between two directions is one of those that lie %s only when that is up or down: the arrow leads to %s",
+  (direction, to) => {
+    const [x, y] = { up: [1, 1], down: [1, -1], left: [-1, 1], right: [1, 1] }[
+      direction
+    ];
+    const isUpright = direction === "up" || direction === "down";
+    const places = new Map([
+      ["here", { x: 0, y: 0 }],
+      ["between", { x: 10 * x, y: 10 * y }],
+      ["straight", isUpright ? { x: 0, y: 100 * y } : { x: 100 * x, y: 0 }],
+    ]);
+    expect(nextNode(places, "here", direction)).toBe(to);
+  },
+);
+
+test("nodes on one place are gone through in their order by right and down, and back by left and up", () => {
+  const at = { x: 1, y: 1 };
+  const places = byIndex([at, at, at, { x: 9, y: 9 }]);
+  expect(
+    DIRECTIONS.map((direction) => nextNode(places, "n1", direction)),
+  ).toEqual(["n0", "n2", "n0", "n2"]);
+});
+
+test("of two that are as near the first in the data is the next one", () => {
+  const places = byIndex([
+    { x: 0, y: 0 },
+    { x: 5, y: 10 },
+    { x: -5, y: 10 },
+  ]);
+  expect(nextNode(places, "n0", "up")).toBe("n1");
+});
+
+test("from a node that is not there no arrow leads anywhere", () => {
+  expect(nextNode(tree, "gone", "up")).toBeUndefined();
+});
+
+test.each<[string, Place[], string | undefined]>([
+  [
+    "the one that is least far away, in both directions together",
+    [
+      { x: 40, y: 0 },
+      { x: 30, y: -28 },
+      { x: 33, y: 45 },
+    ],
+    "n1",
+  ],
+  [
+    "the first of two that are as near",
+    [
+      { x: 40, y: -30 },
+      { x: 20, y: -30 },
+    ],
+    "n0",
+  ],
+  ["none where there is no node", [], undefined],
+])("the node nearest to a place is %s", (_, places, id) => {
+  expect(nearest(byIndex(places), { x: 30, y: -30 })).toBe(id);
 });
