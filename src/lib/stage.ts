@@ -5,7 +5,7 @@ import { dragging } from "./drag.js";
 import type { Drawing, DrawingEvents, Under } from "./drawing-types.ts";
 import type { Positions } from "./layout/positions.ts";
 import { Pen } from "./label-pen.js";
-import type { Seen } from "./layout/seen.ts";
+import { UNSEEN, type Seen } from "./layout/seen.js";
 import { lettersOf } from "./legible.js";
 import { MenuPress, type Tell } from "./menu-press.js";
 import type { Pointer } from "./pointer.ts";
@@ -26,20 +26,47 @@ interface Hears {
   menu(under: Under): Tell;
   /** The browser has taken the drawing away, or given it back */
   lost(now: boolean): void;
-  /** A layout of the application's own has answered */
+  /** The graph is to be drawn as it is laid out by now: a layout of the application's own has answered, for one */
   answered(): void;
 }
 
+type Size = Seen["view"];
+
 // The names in the element's font, and its size
 const seenIn =
-  (element: HTMLElement) =>
+  (element: HTMLElement, sizeNow: () => Size) =>
   ({ nodes }: GraphData): Seen => {
     const pen = new Pen(document.createElement("canvas"), element);
     pen.takeFont();
-    const view = { width: element.clientWidth, height: element.clientHeight };
+    const view = sizeNow();
     const letters = lettersOf(nodes.length, view, pen.font);
     return { width: pen.width, line: pen.height, view, letters };
   };
+
+// The element's size for a layout. Hidden, it is taken for as large as it was; `first` hears of its first size after a
+// layout without one
+function sizing(element: HTMLElement, first: () => void) {
+  let size: Size | undefined;
+  let missed = false;
+  const now = () => {
+    const { clientWidth: width, clientHeight: height } = element;
+    if (width > 0 && height > 0) size = { width, height };
+    return size;
+  };
+  const observer = new ResizeObserver(() => {
+    if (!now() || !missed) return;
+    missed = false;
+    first();
+  });
+  observer.observe(element);
+  return {
+    now(this: void): Size {
+      missed = now() === undefined;
+      return size ?? UNSEEN.view;
+    },
+    end: () => observer.disconnect(),
+  };
+}
 
 // The layouts apart from the library that draws: together they are nearly as large as Vite lets one part be without a
 // warning
@@ -91,12 +118,12 @@ export function start(
 ): () => void {
   let ended = false;
   let own: Drawing | undefined;
+  let size: ReturnType<typeof sizing> | undefined;
   const press = new MenuPress();
   load()
     .then(([{ createDrawing }, { Positions }]) => {
       if (ended) return;
       const positions = new Positions(() => hears.answered());
-      positions.seen = seenIn(element);
       own = createDrawing(element, {
         ...pressing(
           pointer,
@@ -107,6 +134,13 @@ export function start(
         onLost: () => hears.lost(true),
         onRestored: () => hears.lost(false),
       });
+      // After the drawing, which so has the size before the graph is laid out for it
+      size = sizing(element, () => {
+        // Nobody has seen it yet
+        positions.forget();
+        hears.answered();
+      });
+      positions.seen = seenIn(element, size.now);
       hears.ready({ drawing: own, positions });
     })
     .catch((error: unknown) => {
@@ -117,6 +151,7 @@ export function start(
   return () => {
     ended = true;
     press.end();
+    size?.end();
     own?.destroy();
   };
 }
