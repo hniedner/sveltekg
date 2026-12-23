@@ -241,13 +241,19 @@ function write(
 const picturing = (
   sigma: Drawn,
   { glimpse }: Pick<ReturnType<typeof view>, "glimpse">,
-  { keep }: Pick<ReturnType<typeof labels>, "keep">,
-) =>
-  pictures(sigma, (places) => {
+  { keep, forPicture }: ReturnType<typeof labels>,
+) => {
+  const taken = pictures(sigma, (places) => {
     // The glimpse has the labels chosen
     const back = [keep(), glimpse(places)];
     return () => back.forEach((put) => put());
   });
+  return {
+    quiet: taken.quiet,
+    take: (...asked: Parameters<typeof taken.take>) =>
+      forPicture(() => taken.take(...asked)),
+  };
+};
 
 // Sigma itself follows only the window. The sample tells of another font, for which there is no event
 function followSize(

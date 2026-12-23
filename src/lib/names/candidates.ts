@@ -12,6 +12,7 @@ import {
   type Spot,
   type Text,
 } from "./spots.js";
+import type { Name } from "./named.ts";
 import type { Look, Under } from "./under.ts";
 
 // The sides of a node where a name may stand, the best first
@@ -52,6 +53,13 @@ export interface Candidate {
   taken: number;
   /** How many lines it was found to cut */
   cut: number;
+}
+
+/** A name that has no place yet, by its number */
+export interface Waiting {
+  readonly index: number;
+  readonly name: Name;
+  readonly candidates: readonly Candidate[];
 }
 
 // No name is on more: it would be read as a text, or as several names

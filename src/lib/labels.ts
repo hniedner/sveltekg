@@ -6,11 +6,8 @@ import { Pen } from "./label-pen.js";
 import { WIDEST } from "./label-text.js";
 import type { Place } from "./layout/place.ts";
 import { lettersOf, radiusIn } from "./legible.js";
-import {
-  chooser,
-  type Movement,
-  type Parts as Chooses,
-} from "./names/choice.js";
+import type { Movement, Parts as Chooses } from "./names/choice.ts";
+import { Chooser } from "./names/chooser.js";
 import type { Text } from "./names/spots.ts";
 import { writer } from "./names/write.js";
 import type { EdgeState, NodeState } from "./state-fields.js";
@@ -102,16 +99,52 @@ function hide(canvas: HTMLCanvasElement): void {
   canvas.setAttribute("aria-hidden", "true");
 }
 
+// Has the names chosen, in parts where that takes long: the page goes on between them, and those that are found show once
+// all are. A picture has all of them
+function inParts(choice: Chooser, redraw: () => void) {
+  let later: ReturnType<typeof setTimeout> | undefined;
+  let isPicture = false;
+  const goOn = () => {
+    clearTimeout(later);
+    later = setTimeout(() => (choice.go() ? redraw() : goOn()));
+  };
+  return {
+    refresh(this: void, zoom: number): void {
+      if (!choice.refresh(zoom, isPicture)) goOn();
+    },
+    forPicture<Taken>(this: void, take: () => Taken): Taken {
+      isPicture = true;
+      try {
+        return take();
+      } finally {
+        isPicture = false;
+      }
+    },
+    stop: () => clearTimeout(later),
+  };
+}
+
+// The names of the nodes: which are chosen, and what writes them
+function namesIn(parts: Parts, pen: Pen) {
+  const { sigma, share } = parts;
+  const text = () => textIn(pen, sigma.getDimensions());
+  const letters = () =>
+    lettersOf(sigma.getGraph().order, sigma.getDimensions(), pen.font);
+  const choice = new Chooser({ ...parts, letters }, text);
+  const writeNodes = writer(sigma, pen, {
+    ...{ text, share },
+    letters: () => choice.letters,
+    placed: () => choice.placed,
+  });
+  return { choice, writeNodes };
+}
+
 /** Writes the labels of what the drawing library has drawn on a canvas over it */
 export function labels(canvas: HTMLCanvasElement, parts: Parts) {
   const { element, sigma, share, redraw } = parts;
   hide(canvas);
   const pen = new Pen(canvas, element);
-  const text = () => textIn(pen, sigma.getDimensions());
-  const letters = () =>
-    lettersOf(sigma.getGraph().order, sigma.getDimensions(), pen.font);
-  const choice = chooser({ ...parts, letters }, text);
-  const writeNodes = writer(sigma, pen, { text, share, ...choice });
+  const { choice, writeNodes } = namesIn(parts, pen);
   const sample = sampleIn(element);
   let current: string | undefined;
   const loaded = () => {
@@ -120,6 +153,7 @@ export function labels(canvas: HTMLCanvasElement, parts: Parts) {
     redraw();
   };
   const leaveFonts = hearFonts(loaded);
+  const parted = inParts(choice, redraw);
   return {
     /** Its size changes with the element's font: `redraw` then */
     sample,
@@ -127,15 +161,17 @@ export function labels(canvas: HTMLCanvasElement, parts: Parts) {
     draw(): void {
       if (pen.begin(sigma.getDimensions())) choice.stale();
       const zoom = zoomOf(sigma);
-      choice.refresh(zoom);
+      parted.refresh(zoom);
       writeNodes((spot) => choice.shows(spot, zoom), current);
       writeEdge(sigma, pen, share());
     },
     /** Where those end that show, once the whole graph is seen at this zoom */
-    ends: choice.ends,
+    ends: (whole: number, isAgain?: boolean) => choice.ends(whole, isAgain),
     clear: () => pen.clear(),
     /** Until what it answers with is called the graph may be drawn otherwise, without another choice of labels after it */
     keep: () => choice.keep(),
+    /** What is drawn while it takes a picture has all of the labels */
+    forPicture: parted.forPicture,
     /** A node stands elsewhere */
     changed: () => choice.stale(),
     /** Other styles: `isOther` if a label or the size of a node is another one */
@@ -159,6 +195,7 @@ export function labels(canvas: HTMLCanvasElement, parts: Parts) {
     },
     destroy(): void {
       leaveFonts();
+      parted.stop();
       sample.remove();
     },
   };

@@ -1,19 +1,16 @@
-// Which names a drawing shows, as they were chosen last, and when they are chosen anew.
+// Which names a drawing shows at which zoom, as they are chosen for its graph and its view.
 import type { DrawnGraph } from "../graph.ts";
 import type { Naming } from "../layout/naming.ts";
 import type { Place } from "../layout/place.ts";
-import { FURTHEST, lettersAt } from "../legible.js";
+import { FURTHEST } from "../legible.js";
 import type { End } from "../room.ts";
 import { readGraph, type Kept } from "./graph.js";
-import type { Name, Standing } from "./named.ts";
+import type { Name } from "./named.ts";
+import type { Work } from "./parts.ts";
 import { Placing } from "./place.js";
 import { offOf, type Text } from "./spots.js";
 import { phasesOf, shareIn } from "./swell.js";
 
-// The names are chosen anew where the whole graph is drawn so many times larger or smaller, as in another window
-const OTHER = 1.25;
-// A step of the ladder may be the zoom itself, but for the last digits
-const NEARLY = 1 + 1e-6;
 // Between a name and the edge of the view or what lies over it
 const FREE = 3;
 // Between a name and the edge of the view: less than the room beside a graph leaves there
@@ -59,10 +56,10 @@ export interface Parts {
   readonly covers: () => readonly Cover[];
 }
 
-interface Choice {
+export interface Choice {
   readonly placed: ReadonlyMap<string, Kept>;
   /** Adds those that show at a zoom that names are placed for: they are looked for only then */
-  readonly find: (zoom: number) => void;
+  readonly find: (zoom: number) => Work;
   /** The zoom at which the graph was whole then */
   readonly whole: number;
   /** Of their size, what nodes were drawn at where the graph was whole, and what letters were */
@@ -70,15 +67,10 @@ interface Choice {
   readonly letters: number;
 }
 
-const NOTHING: Choice = {
+export const NOTHING: Choice = {
   placed: new Map(),
-  find: () => undefined,
+  *find() {},
   ...{ whole: 0, share: 1, letters: 1 },
-};
-const BY_EDGES: Naming = {
-  order: [],
-  ranks: new Map(),
-  parents: new Map(),
 };
 
 /** Where a name is seen from its node at a zoom, in pixels with y upwards */
@@ -149,24 +141,24 @@ const isCrowd = ({ order, rooms }: Naming) =>
 const isColumn = ({ rooms }: Naming) =>
   [...(rooms?.values() ?? [])].some(({ only }) => only);
 // Whether there is no name to make room for
-const isNone = (naming: Naming, isAgain: boolean) =>
+export const isNone = (naming: Naming, isAgain: boolean) =>
   isAgain ? !isColumn(naming) : isCrowd(naming);
 
 // Before the view has room for the names
-const ANY: Frame = { shows: () => true, isOpen: true };
-const SURE: Frame = { ...ANY, isLeftOut: ({ marked }) => !marked };
+export const ANY: Frame = { shows: () => true, isOpen: true };
+export const SURE: Frame = { ...ANY, isLeftOut: ({ marked }) => !marked };
 
 // Where letters are smaller all is as it would be with letters of full size that much closer: names are placed for that
-function choose(
+export function* choose(
   { sigma, share, letters: lettersOf }: Parts,
   text: Text,
   naming: Naming,
   seenAt: number,
   frame: Frame,
-  before: Choice,
-): Choice {
+  before: Choice["placed"],
+): Work<Choice> {
   const letters = lettersOf();
-  const graph = readGraph(sigma.getGraph(), naming, before.placed);
+  const graph = readGraph(sigma.getGraph(), naming, before);
   const whole = seenAt / letters;
   const zooms = {
     far: whole / FURTHEST,
@@ -174,21 +166,24 @@ function choose(
     phases: phasesOf(share, seenAt, graph.size),
   };
   const placed = new Map<string, Kept>();
+  yield;
   const placing = new Placing(graph, zooms, text, frame);
-  const find = (zoom: number) =>
-    placing.to(zoom).forEach((spot, i) => {
+  function* find(zoom: number): Work {
+    const found = yield* placing.to(zoom);
+    found.forEach((spot, i) => {
       const { x, y } = graph.names[i];
       const before = placed.get(graph.keys[i])?.spot;
       const short = before && before.from < Infinity ? before : undefined;
       placed.set(graph.keys[i], { x, y, spot: { ...spot, short } });
     });
-  find(whole);
+  }
+  yield* find(whole);
   const drawn = shareIn(zooms.phases, whole);
   return { placed, find, whole: seenAt, share: drawn, letters };
 }
 
 // How far the names reach from their nodes
-const endsOf = ({ placed, share, letters }: Choice): End[] =>
+export const endsOf = ({ placed, share, letters }: Choice): End[] =>
   [...placed.values()].map(({ x, y, spot }) => {
     const { dx, dy } = offOf(spot, share);
     const [half, high] = [spot.w / 2, spot.h / 2];
@@ -200,7 +195,7 @@ const endsOf = ({ placed, share, letters }: Choice): End[] =>
   });
 
 // In pixels of the zoom that names are placed for
-function frameIn({ sigma, middle, covers, letters }: Parts): Frame {
+export function frameIn({ sigma, middle, covers, letters }: Parts): Frame {
   const at = middle();
   const by = 1 / letters();
   const { width, height } = sigma.getDimensions();
@@ -211,64 +206,4 @@ function frameIn({ sigma, middle, covers, letters }: Parts): Frame {
   return at
     ? frameOf({ width: width * by, height: height * by }, at, grown)
     : { shows: () => true };
-}
-
-export function chooser(parts: Parts, textIn: () => Text) {
-  const { sigma } = parts;
-  let choice = NOTHING;
-  let isStale = true;
-  let movement: Movement = { arrived: true };
-  let naming = BY_EDGES;
-  // Until the nodes that settle are where they belong
-  let isHidden = false;
-  // Until it is known how large the whole graph is seen, which `ends` is asked for
-  let isUnseen = false;
-  const isOther = (now: number) =>
-    now > choice.whole * OTHER || choice.whole > now * OTHER;
-  const isEarly = () => !movement.arrived || isUnseen;
-  const again = (whole: number) => {
-    choice = choose(parts, textIn(), naming, whole, frameIn(parts), choice);
-    isStale = isHidden = false;
-  };
-  const letters = () => lettersAt(choice.letters, sigma.getCamera().ratio);
-  return {
-    /** Answers with what brings back those that are chosen now */
-    keep() {
-      const before = [choice, isStale] as const;
-      return () => void ([choice, isStale] = before);
-    },
-    stale() {
-      isStale = true;
-    },
-    moved(now: Movement) {
-      movement = now;
-      naming = now.naming ?? naming;
-      isStale = true;
-      if (now.anew) [choice, isUnseen] = [NOTHING, true];
-      isHidden ||= now.settling === true;
-    },
-    /** Those chosen before go along while the nodes move */
-    refresh(zoom: number): void {
-      const now = zoom * sigma.getCamera().ratio;
-      // It is 0 where a side is as long as the margins around the graph: no name has room, and to find that out takes long
-      if (now <= 0 || isEarly()) return;
-      if (isStale || isOther(now)) again(now);
-      choice.find(zoom / letters());
-    },
-    /**
-     * How far the names reach that would show in a view that has room for them; none while the nodes are on their way.
-     * `isAgain`: only of those in one column that show in any case
-     */
-    ends(this: void, whole: number, isAgain = false): End[] {
-      // Those that are drawn then fit into the view
-      [isStale, isUnseen] = [true, false];
-      const frame = isAgain ? SURE : ANY;
-      if (!movement.arrived || isNone(naming, isAgain)) return [];
-      return endsOf(choose(parts, textIn(), naming, whole, frame, choice));
-    },
-    placed: () => choice.placed,
-    letters,
-    shows: ({ from }: Standing, zoom: number) =>
-      !isHidden && from <= (zoom / letters()) * NEARLY,
-  };
 }

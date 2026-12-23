@@ -2,6 +2,7 @@
 import { expect, test } from "vitest";
 import { shorten } from "./label-text.ts";
 import type { Name, Standing } from "./names/named.ts";
+import { finished } from "./names/parts.ts";
 import { Placing } from "./names/place.ts";
 import { foldOf, offOf, spotAt } from "./names/spots.ts";
 import type { Way } from "./names/under.ts";
@@ -29,7 +30,7 @@ function named(names: readonly Name[], ways: readonly Way[] = [], text = TEXT) {
   );
   const all = new Map<number, Standing>();
   return (zoom: number) => {
-    placing.to(zoom).forEach((spot, i) => all.set(i, spot));
+    finished(placing.to(zoom)).forEach((spot, i) => all.set(i, spot));
     return [...all].filter(([, { from }]) => from <= zoom);
   };
 }
@@ -90,7 +91,7 @@ test("room is made for a name that stands over its row in one column, as it stan
     TEXT,
     { shows: () => true, isOpen: true },
   );
-  const [, spot] = [...placing.to(1)].find(([i]) => i === 1)!;
+  const [, spot] = [...finished(placing.to(1))].find(([i]) => i === 1)!;
   expect(spot.from).toBe(1);
   expect(spot.y0 - spot.h / 2).toBeGreaterThan(-3);
 });
@@ -141,7 +142,7 @@ test("the picture gets no smaller for a name that waits: room is made for it as 
     TEXT,
     { shows: () => true, isOpen: true },
   );
-  const wide = [...placing.to(1).values()].map(({ w }) => w);
+  const wide = [...finished(placing.to(1)).values()].map(({ w }) => w);
   expect(wide).toHaveLength(2);
   expect(Math.max(...wide)).toBeLessThanOrEqual(64);
 });
