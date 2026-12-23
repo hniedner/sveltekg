@@ -80,19 +80,29 @@ export const like =
   (colour: Rgb): boolean =>
     colour.every((value, i) => Math.abs(value - wanted[i]) <= 24);
 
+// A node without a style of its own, as these pages draw it
+export const NODE: Rgb = [37, 99, 235];
+
 // Around the middle: a node shown whole is beside it where its label takes room at its other side
 const NEAR_MIDDLE = 24;
 
-// Whether a pixel near the middle, and whether any pixel, differs from the corner pixel
+// Whether the node, of a page with one, or anything near the middle, and anything at all, differs from the corner
 export async function look(drawing: Locator) {
   const { width, height, at, find } = await picture(drawing);
   const corner = String(at(EDGE, EDGE));
   const differs = (colour: Rgb) => String(colour) !== corner;
-  const near = Array.from({ length: 2 * NEAR_MIDDLE }, (_, i) =>
+  const row = Array.from({ length: 2 * NEAR_MIDDLE }, (_, i) =>
     at(width / 2 - NEAR_MIDDLE + i, height / 2),
   );
+  const node = find(like(NODE));
+  const off = [
+    node.left + node.width / 2 - width / 2,
+    node.top + node.height / 2 - height / 2,
+  ];
   return {
-    middle: near.some(differs),
+    middle: node.count > 0 && off.every((by) => Math.abs(by) <= NEAR_MIDDLE),
+    // The node or its name: a long one holds the node well beside the middle
+    across: row.some(differs),
     anywhere: find(differs).count > 0,
   };
 }
