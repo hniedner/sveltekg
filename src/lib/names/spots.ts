@@ -64,6 +64,10 @@ export const blockOf = (lines: readonly string[], text: Text): Block => ({
 // Where a name may be broken: after a space or a slash
 const WORDS = /[^\s/]*[/\s]+|[^\s/]+$/g;
 
+/** The parts of a name between which it may be broken */
+export const wordsOf = (label: string): readonly string[] =>
+  label.match(WORDS) ?? [];
+
 const joined = (words: readonly string[]) => words.join("").trim();
 
 /** Where lines end, and how wide the widest of them is */
@@ -72,8 +76,26 @@ interface Ends {
   readonly wide: number;
 }
 
-// The words from one on in so many lines as even as may be. `sums`: how wide all words before each are, and then all
-function endsOf(sums: readonly number[], from: number, count: number): Ends {
+// The words from one on in so many lines as even as may be. `sums`: how wide all words before each are, and then all.
+// `known`: what was found before, as a text of many short words is asked for the same again and again
+function endsOf(
+  sums: readonly number[],
+  from: number,
+  count: number,
+  known = new Map<string, Ends>(),
+): Ends {
+  const key = `${count} ${from}`;
+  const found = known.get(key) ?? findEnds(sums, from, count, known);
+  known.set(key, found);
+  return found;
+}
+
+function findEnds(
+  sums: readonly number[],
+  from: number,
+  count: number,
+  known: Map<string, Ends>,
+): Ends {
   const wideTo = (to: number) => sums[to] - sums[from];
   const end = sums.length - 1;
   if (count === 1) return { at: [end], wide: wideTo(end) };
@@ -81,7 +103,7 @@ function endsOf(sums: readonly number[], from: number, count: number): Ends {
   // With each word more the first line only gets wider
   for (let to = from + 1; wideTo(to) < best.wide; to += 1) {
     if (to > end - count + 1) break;
-    const rest = endsOf(sums, to, count - 1);
+    const rest = endsOf(sums, to, count - 1, known);
     const wide = Math.max(wideTo(to), rest.wide);
     if (wide < best.wide) best = { at: [to, ...rest.at], wide };
   }
@@ -130,7 +152,7 @@ export const foldOf = (
   label: string,
   text: Pick<Text, "width">,
   count: number,
-) => evenly(label.match(WORDS) ?? [], count, text);
+) => evenly(wordsOf(label), count, text);
 
 /** The one way to write a name where a layout has left room for it: cut only where that is too narrow */
 export function blockIn(
@@ -144,14 +166,14 @@ export function blockIn(
     .slice(0, lines)
     .map((count) => foldOf(label, text, count))
     .find((all) => all?.every((line) => text.width(line) <= most));
-  const words = label.match(WORDS) ?? [];
+  const words = wordsOf(label);
   return blockOf(folded ?? cutLines(words, { ...text, most }, lines), text);
 }
 
 /** All of a name that is singled out, on as many lines as it needs */
 export function wholeOf(label: string, text: Text): Block {
   const lines: string[] = [""];
-  for (const word of label.match(WORDS) ?? []) {
+  for (const word of wordsOf(label)) {
     const longer = `${lines[lines.length - 1]}${word}`;
     if (text.width(longer.trim()) <= text.most)
       lines[lines.length - 1] = longer;
@@ -181,7 +203,7 @@ export function blocksOf(label: string, text: Text): Block[] {
   const all = [...(wide <= text.most ? [blockOf([label], text)] : [])];
   if (two) all.push(two);
   if (all.length > 0) return all;
-  return [blockOf(cutLines(label.match(WORDS) ?? [], text, 2), text)];
+  return [blockOf(cutLines(wordsOf(label), text, 2), text)];
 }
 
 // From the middle of a node with this radius to that of the name: right and up are positive

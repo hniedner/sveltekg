@@ -4,8 +4,7 @@ import { isClear, showFromAway } from "./away.js";
 import { Board, shownAs, type Shown } from "./board.js";
 import {
   candidatesOf,
-  isLike,
-  wholesOf,
+  placeBefore,
   type Candidate,
   type Waiting,
 } from "./candidates.js";
@@ -14,7 +13,7 @@ import type { Crowd } from "./crowd.ts";
 import { firstOf, givesWay, isThere, NEARLY } from "./named.js";
 import type { Graph, Name, Standing, Zooms } from "./named.ts";
 import type { Work } from "./parts.ts";
-import type { Text } from "./spots.ts";
+import { isCut, type Text } from "./spots.js";
 
 // From one zoom that is looked at to the next, closer than whole: one comes just before twice and four times as close
 const STEP = 1.185;
@@ -75,7 +74,7 @@ export class Placing {
     const { whole } = this.#zooms;
     yield* this.#read();
     yield* this.#atWhole();
-    // A name in full may be narrower than cut, and what it is not cut to any more may be free for another
+    // A name that comes to stand in full may be narrower than it was cut, which leaves more free for the others
     for (let i = 0; (yield* this.#board.inFull(whole)) && i < MORE; i += 1)
       yield* this.#atWhole();
     this.#next = whole * STEP;
@@ -161,7 +160,9 @@ export class Placing {
 
   // First those that stood somewhere before, then those that the layout has left room for, then the others
   *#step(zoom: number, crowd: Crowd<Shown>): Work {
-    yield* this.#show((it) => this.#keptOf(it, zoom), zoom, crowd);
+    // Of these the cut ones first: one in full would keep them from being cut to what it was cut to itself
+    for (const isShort of [true, false])
+      yield* this.#show((it) => this.#keptOf(it, zoom, isShort), zoom, crowd);
     yield* this.#show(roomsOf, zoom, crowd);
     yield* this.#show((it) => this.#wanted(it, zoom), zoom, crowd);
   }
@@ -173,6 +174,8 @@ export class Placing {
   ): Work {
     const left: Waiting[] = [];
     for (const one of this.#waiting) {
+      // To look for the place it had takes time too
+      if (one.name.kept) yield;
       if (among(one).length === 0) {
         left.push(one);
         continue;
@@ -187,18 +190,12 @@ export class Placing {
     this.#waiting = left;
   }
 
-  #keptOf({ name, candidates }: Waiting, zoom: number) {
+  #keptOf({ name, candidates }: Waiting, zoom: number, isShort: boolean) {
     const before = firstOf(name);
     if (!before || !isThere(name, zoom)) return [];
-    const isBefore = (one: Candidate) => isLike(one, before);
-    const same = candidates.filter(isBefore);
-    // It may have stood there in full, as it had the room or would have been cut to what another one says
-    return same.length > 0
-      ? same
-      : candidates
-          .filter(({ spot }) => spot.side === before.side)
-          .flatMap((one) => wholesOf(name, one, this.#text))
-          .filter(isBefore);
+    return isCut(name.label, before.lines) === isShort
+      ? placeBefore(name, candidates, before, this.#text)
+      : [];
   }
 
   // Closer than whole a name waits for the room that the layout has left

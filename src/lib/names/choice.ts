@@ -6,9 +6,10 @@ import { FURTHEST } from "../legible.js";
 import type { End } from "../room.ts";
 import { readGraph, type Kept } from "./graph.js";
 import { shortBefore } from "./named.js";
-import type { Graph, Name } from "./named.ts";
+import type { Name } from "./named.ts";
 import type { Work } from "./parts.ts";
 import { Placing } from "./place.js";
+import { isSame, widthsOf, type By } from "./same.js";
 import { offOf, type Text } from "./spots.js";
 import { phasesOf, shareIn } from "./swell.js";
 
@@ -58,8 +59,8 @@ export interface Parts {
 }
 
 export interface Choice {
-  /** All that the names were chosen by; empty where they are not to be seen */
-  readonly by: readonly unknown[];
+  /** All that the names were chosen by; undefined where they are not to be seen */
+  readonly by: By | undefined;
   readonly placed: ReadonlyMap<string, Kept>;
   /** Adds those that show at a zoom that names are placed for: they are looked for only then */
   readonly find: (zoom: number) => Work;
@@ -71,7 +72,7 @@ export interface Choice {
 }
 
 export const NOTHING: Choice = {
-  by: [],
+  by: undefined,
   placed: new Map(),
   *find() {},
   ...{ whole: 0, share: 1, letters: 1 },
@@ -155,30 +156,6 @@ export const isNone = (naming: Naming, isAgain: boolean) =>
 export const ANY: Frame = { shows: () => true, isOpen: true };
 export const SURE: Frame = { ...ANY, isLeftOut: ({ marked }) => !marked };
 
-// All that names are chosen by, as a text. Without the last digits, which may be others where a zoom or a place is told
-// again, and without the places that names had before
-const written = (by: readonly unknown[]): string =>
-  JSON.stringify(by, (key, value: unknown) => {
-    if (key === "kept") return undefined;
-    return typeof value === "number" ? value.toPrecision(9) : value;
-  });
-
-// Another font has another width for some
-const textBy = ({ names }: Graph, { width, height, most }: Text) => [
-  ...[height, most],
-  ...names.map(({ label }) => width(label)),
-];
-
-function* isSame(
-  now: readonly unknown[],
-  before: readonly unknown[],
-): Work<boolean> {
-  if (now.length === 0 || before.length === 0) return false;
-  const text = written(now);
-  yield;
-  return text === written(before);
-}
-
 // Finds the names of a zoom once those are found that were looked for before. That may have been left in the middle: what
 // it had found by then would be lost to the names that show
 function inTurn(find: (zoom: number) => Work): (zoom: number) => Work {
@@ -209,10 +186,9 @@ export function* choose(
     phases: phasesOf(share, seenAt, graph.size),
   };
   yield;
-  const by = frame.isOpen
-    ? []
-    : [graph, zooms, textBy(graph, text), frame.of ?? []];
-  if (yield* isSame(by, before.by)) return before;
+  const rest = [graph.keys, zooms, text.most, text.height, frame.of ?? []];
+  if (!frame.isOpen && (yield* isSame(graph, rest, text, before.by)))
+    return before;
   const placed = new Map<string, Kept>();
   const placing = new Placing(graph, zooms, text, frame);
   const find = inTurn(function* (zoom) {
@@ -226,6 +202,9 @@ export function* choose(
   });
   yield* find(whole);
   const drawn = shareIn(zooms.phases, whole);
+  const by = frame.isOpen
+    ? undefined
+    : { graph, rest, widths: yield* widthsOf(graph, text) };
   return { by, placed, find, whole: seenAt, share: drawn, letters };
 }
 
