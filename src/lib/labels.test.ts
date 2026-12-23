@@ -282,6 +282,9 @@ function stage(data = COLUMN, places: Places = PLACES, full = 0) {
     setShare: (now: number) => {
       share = now;
     },
+    setFull: (now: number) => {
+      full = now;
+    },
     setRoom: (now: number) => {
       room = now;
     },
@@ -752,6 +755,18 @@ test("the labels that room is made for are those that are drawn then", () => {
   const ends = it.ends(FAR).filter(({ from }) => from <= FAR);
   expect(ends.length).toBeGreaterThan(before.length);
   expect(texts()).toHaveLength(ends.length);
+});
+
+test("labels that were chosen before the graph had its box are chosen anew where its nodes have their size from another zoom on", () => {
+  // At first its nodes seem to have their size only from close by, where labels may lie over them until then
+  const drawn = paired(20, true);
+  drawn.texts();
+  drawn.setFull(3);
+  const wanted = paired(3, true);
+  const seen = (it: typeof drawn) =>
+    ZOOMS.map((now) => firsts(it, now).map(({ text }) => text));
+  expect(seen(drawn)).toEqual(seen(wanted));
+  expect(seen(wanted)).not.toEqual(seen(paired(20, true)));
 });
 
 test("a graph that is drawn a little larger keeps its choice", () => {

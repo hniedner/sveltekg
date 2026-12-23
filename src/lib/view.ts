@@ -4,6 +4,7 @@ import type { DrawnGraph, Keys } from "./graph.ts";
 import { boxOf, type Place, type Places } from "./layout/place.js";
 import { measurer, WHOLE, type Ends, type Measured } from "./measure.js";
 import { mover, type Camera, type Mover } from "./mover.js";
+import { withSides } from "./room.js";
 import { pincher, type Touches } from "./pinch.js";
 
 // How near to the edge a node may be, in pixels: less than sigma leaves around the whole graph
@@ -148,7 +149,7 @@ const scaler = (sigma: Seen, measured: Measured, ends: Ends) => ({
   ...measured,
   /** From when the graph is drawn again */
   prepare(this: void, places: Places, isWhole: boolean): void {
-    const box = boxOf(places);
+    const box = withSides(boxOf(places));
     // Before it is measured, which sigma does by its box
     sigma.setCustomBBox(box);
     const roomy = measured.scale(box, isWhole ? ends : () => []);

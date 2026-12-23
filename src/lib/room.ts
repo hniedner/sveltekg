@@ -10,6 +10,9 @@ const SHARE = 1 / 3;
 // Few have been enough in all that was tried
 const TRIES = 8;
 
+// Of the other side, for one of no length
+const LEAST = 1e-6;
+
 type Box = ReturnType<typeof boxOf>;
 
 /** A label: where its node is, how many pixels right of that it ends, and the zoom from which it shows */
@@ -36,6 +39,17 @@ const lengthOf = ([from, to]: readonly [number, number]) => to - from;
 function zoomWith(box: Box, view: Sides, free: number): number {
   const { width, height } = innerOf(view);
   return Math.min(width / (lengthOf(box.x) + free), height / lengthOf(box.y));
+}
+
+/**
+ * With two sides: the library takes a side of no length for one unit of the graph, which may be more than the other. One
+ * place alone is in the middle of a unit's height
+ */
+export function withSides({ x, y }: Box): Box {
+  const [wide, high] = [lengthOf(x), lengthOf(y)];
+  const half = high === 0 ? (wide * LEAST || 1) / 2 : 0;
+  const across = wide === 0 ? (high || 1) * LEAST : 0;
+  return { x: [x[0], x[1] + across], y: [y[0] - half, y[1] + half] };
 }
 
 /** How many pixels one unit of the graph has where all of the box is seen */
@@ -65,17 +79,6 @@ function mostFor(box: Box, view: Sides): number {
   const moved = (inner * lengthOf(box.y)) / height - wide;
   const rest = Math.max(1, inner - SHARE * view.width);
   return Math.max(moved, (wide * inner) / rest - wide);
-}
-
-// One place alone: a unit of the graph is as wide as the view, and the box is around the place where that is to be seen
-function aroundPlace(box: Box, view: Sides, ends: readonly End[]): Box {
-  const reach = ends.reduce((most, end) => Math.max(most, end.reach), 0);
-  const inner = innerOf(view).width;
-  const margin = (view.width - inner) / 2;
-  const at = view.width - FREE - reach;
-  if (at >= view.width / 2) return box;
-  const from = box.x[0] - Math.max(0, at - margin) / inner;
-  return { ...box, x: [from, from + 1] };
 }
 
 type Needed = (free: number) => number;
@@ -110,8 +113,6 @@ export function withRoom(
   ends: (whole: number) => readonly End[],
 ): Box {
   if (innerOf(view).width <= 0) return box;
-  if (lengthOf(box.x) + lengthOf(box.y) === 0)
-    return aroundPlace(box, view, ends(zoomOf({ ...box, x: [0, 1] }, view)));
   const most = mostFor(box, view);
   // What the labels need that show where so much is free
   const neededAt = (free: number) => {
@@ -122,5 +123,6 @@ export function withRoom(
     return Math.min(most, Math.max(0, ...needed));
   };
   const free = tighten(neededAt, settle(neededAt));
+  if (free === 0) return box;
   return { ...box, x: [box.x[0], box.x[1] + free] };
 }

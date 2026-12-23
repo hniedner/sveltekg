@@ -811,6 +811,22 @@ test.each<[string, Shape]>([
   },
 );
 
+test.each([
+  [300, 200],
+  [360, 384],
+])(
+  "in a view of %i by %i one node moves to the left for its label",
+  (width, height) => {
+    const screen = { width, height };
+    const shape = inLine(1);
+    const { data, places } = shape;
+    const ends = beside(shape, () => 150);
+    const free = margins(staged(data, places, 10, { screen, ends }), screen);
+    expect(free.right).toBeGreaterThanOrEqual(164 + 2);
+    expect(free.right).toBeLessThan(180 + 0.01);
+  },
+);
+
 test("a view that was sent to a node while the graph settled stays as close when that ends", () => {
   const shape = SHAPED["wider than the view"];
   const { data, places } = shape;

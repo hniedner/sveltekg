@@ -63,8 +63,11 @@ async function open(page: Page, query = "keys", ids: Id[] = ALL) {
   const { errors } = watch(page);
   await page.goto(`/?case=${query}`);
   const { drawing, ...rest } = parts(page);
+  // The first picture alone can take five seconds on a loaded machine
   await expect
-    .poll(async () => Object.keys(await spots(drawing, ids)))
+    .poll(async () => Object.keys(await spots(drawing, ids)), {
+      timeout: 15_000,
+    })
     .toEqual(ids);
   return { drawing, ...rest, errors, home: await spots(drawing, ids) };
 }

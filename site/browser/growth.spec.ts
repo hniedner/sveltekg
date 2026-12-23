@@ -30,13 +30,16 @@ const spots = (drawing: Locator, ids: Id[] = FIRST) =>
 
 const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
 
+// The first picture alone can take five seconds on a loaded machine
+const SLOW = { timeout: 15_000 };
+
 async function open(page: Page) {
   const { errors } = watch(page);
   await page.clock.install();
   await page.goto("/?case=layout-expand");
   const drawing = page.getByRole("img", { name: /^Layouts: / });
   await expect
-    .poll(async () => Object.keys(await spots(drawing)))
+    .poll(async () => Object.keys(await spots(drawing)), SLOW)
     .toEqual(FIRST);
   await page.clock.pauseAt(Date.now() + 60_000);
   const before = (await spots(drawing)) as Record<Id, Spot>;
@@ -226,7 +229,7 @@ test("a force graph that shrinks settles again, and the view does not show it wh
     return (await atRest(page, () => spots(drawing, core))) as Record<Id, Spot>;
   };
   await expect
-    .poll(async () => Object.keys(await spots(drawing, core)))
+    .poll(async () => Object.keys(await spots(drawing, core)), SLOW)
     .toEqual(core);
   const before = await rest();
   await page.getByRole("button", { name: "Cut the tail" }).click();

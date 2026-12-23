@@ -74,15 +74,22 @@ interface Choice {
   readonly whole: number;
   /** How close the view could come then */
   readonly nearest: number;
+  /** From which zoom labels were to lie over no node */
+  readonly clear: number;
 }
+
+const isNear = (a: number, b: number) => Math.abs(a - b) <= b / 1000;
 
 type Chooses = Pick<Parts, "sigma" | "closest" | "share" | "hasRoom">;
 
+// In a crowd seen from afar the nodes are dots: labels over them are better than none
+const clearFrom = ({ share, hasRoom }: Chooses, whole: number): number =>
+  hasRoom() ? 0 : whole / share(1);
+
 function choose(parts: Chooses, pen: Pen, whole: number): Choice {
-  const { sigma, closest, share, hasRoom } = parts;
+  const { sigma, closest } = parts;
   const nearest = closest();
-  // In a crowd seen from afar the nodes are dots: labels over them are better than none
-  const clear = hasRoom() ? 0 : whole / share(1);
+  const clear = clearFrom(parts, whole);
   const graph = sigma.getGraph();
   const nodes = graph.mapNodes((key, { x, y, label, size }) => ({
     x,
@@ -97,17 +104,20 @@ function choose(parts: Chooses, pen: Pen, whole: number): Choice {
   const from = new Map(
     graph.mapNodes((key) => key).map((key, i) => [key, zooms[i]]),
   );
-  return { from, whole, nearest };
+  return { from, whole, nearest, clear };
 }
 
 function chooser(parts: Chooses, pen: Pen) {
   const { sigma, closest } = parts;
-  let choice: Choice = { from: new Map(), whole: 0, nearest: 0 };
+  let choice: Choice = { from: new Map(), whole: 0, nearest: 0, clear: 0 };
   let isStale = true;
   let movement: Movement = { arrived: true };
   const isOther = (now: number) => {
-    const { whole, nearest } = choice;
-    return now > whole * OTHER || now * OTHER < whole || closest() < nearest;
+    const { whole, nearest, clear } = choice;
+    const isLike = now <= whole * OTHER && whole <= now * OTHER;
+    return (
+      !isLike || closest() < nearest || !isNear(clearFrom(parts, now), clear)
+    );
   };
   return {
     /** Answers with what brings back those that are chosen now */
