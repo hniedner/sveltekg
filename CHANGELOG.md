@@ -9,7 +9,7 @@
   - Five layouts, `force`, `hierarchy`, `radial`, `concentric` and `grid`, and functions of the application's own. A graph that grows or shrinks keeps its picture.
   - Selection, a spotlight, hidden types, dragged nodes, menus, `flyTo()` and a PNG picture by `toPng()`.
   - The drawing works by keyboard. Every word can be replaced.
-  - `GraphSearch`, `GraphLegend`, `GraphLayoutChooser`, `GraphMinimap` and `GraphMenu`, to place where the application likes.
+  - `GraphSearch`, `GraphLegend`, `GraphLayoutChooser` and `GraphMenu`, to place where the application likes, and `GraphMinimap`, an overview map that lies over the drawing.
   - No exception in a strict content-security policy, and a server render that works.
 
   [The guide](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md) and [the API reference](https://github.com/hniedner/sveltekg/blob/main/docs/api/README.md) have the rest.
