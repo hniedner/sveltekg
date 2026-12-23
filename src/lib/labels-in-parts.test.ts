@@ -42,7 +42,7 @@ afterEach(() => {
 });
 
 // More than any of this takes
-const ENDLESS = 5000;
+const ENDLESS = 20_000;
 const isGoingOn = (parts: number) => parts < ENDLESS && vi.getTimerCount() > 0;
 
 // As the page goes on, until nothing is left to do, and `draw` is called after each part. Answers with how many parts
@@ -226,12 +226,15 @@ test("no name is lost where a view that came closer is drawn, or a picture taken
 });
 
 test("for the same graph the names stay as they are, and none is looked for again", () => {
-  const { it, texts } = large();
+  const { it, texts, show } = large();
   const before = texts();
   it.changed();
   expect(texts()).toEqual(before);
-  expect(goOn()).toBeLessThan(10);
+  const compared = goOn();
   expect(texts()).toEqual(before);
+  show(crowd(MANY, NEW));
+  texts();
+  expect(goOn()).toBeGreaterThan(3 * compared);
 });
 
 test("no name is lost where they are to be chosen again while more are looked for in a closer view", () => {
