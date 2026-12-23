@@ -1,0 +1,15 @@
+# @coding_doc/sveltekg
+
+## 0.1.0
+
+### Minor Changes
+
+- The first release: a graph view for Svelte 5 and SvelteKit that draws knowledge graphs, ontologies and terminologies.
+  - `GraphView` draws labelled nodes and directed edges with WebGL2, styled for all, by type or one by one, and has the same graph as text below the drawing. Where a browser has no WebGL2 the text stands alone.
+  - Five layouts, `force`, `hierarchy`, `radial`, `concentric` and `grid`, and functions of the application's own. A graph that grows or shrinks keeps its picture.
+  - Selection, a spotlight, hidden types, dragged nodes, menus, `flyTo()` and a PNG picture by `toPng()`.
+  - The drawing works by keyboard. Every word can be replaced.
+  - `GraphSearch`, `GraphLegend`, `GraphLayoutChooser`, `GraphMinimap` and `GraphMenu`, to place where the application likes.
+  - No exception in a strict content-security policy, and a server render that works.
+
+  [The guide](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md) and [the API reference](https://github.com/hniedner/sveltekg/blob/main/docs/api/README.md) have the rest.

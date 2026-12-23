@@ -6,8 +6,9 @@ knows no application concept; what a node or an edge means is the application's.
 ![SvelteKG on a page: a search field and a select for the layout, below them a tree of labelled nodes in several shapes and
 colours, joined by arrows, with buttons to zoom and an overview map over it, and a legend of the types](docs/images/graph.png)
 
-**Status:** 0.1.0 is being prepared and is not on npm yet. Nobody has tried the package with a screen reader by hand so
-far, so it makes no claim for them.
+**Status:** 0.1.0 is the first release. Before 1.0 a minor version may change the interface; the
+[changelog](CHANGELOG.md) says how. Nobody has tried the package with a screen reader by hand so far, so it makes no claim
+for them.
 
 ## Features
 
