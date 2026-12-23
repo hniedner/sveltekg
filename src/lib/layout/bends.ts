@@ -1,8 +1,8 @@
 import type { GraphData } from "../data.ts";
-import { Cells } from "../names/cells.js";
+import { placesIn, sizingOf } from "../names/cells.js";
 import { pairOf } from "./links.js";
 import { pointOn, type Line } from "./line.js";
-import { boxOf, type Place, type Places } from "./place.js";
+import type { Place, Places } from "./place.ts";
 import { RADIUS } from "./seen.js";
 
 interface Asked {
@@ -39,9 +39,8 @@ const lineOf = (a: Place, b: Place, bend: number): Place[] =>
 /** The nodes that a short line comes too close to */
 type Near = (a: Place, b: Place) => number[];
 
-function nearIn(at: readonly Place[], places: Places, clear: number): Near {
-  const cells = new Cells(boxOf(places), at.length);
-  at.forEach(({ x, y }, node) => cells.add(x, y, node));
+function nearIn(at: readonly Place[], clear: number): Near {
+  const cells = placesIn(at, sizingOf(at));
   const span = (a: number, b: number) =>
     [Math.min(a, b) - clear, Math.max(a, b) + clear] as const;
   return (a, b) => {
@@ -94,7 +93,7 @@ export function bendsOf(
   const index = new Map(nodes.map(({ id }, i) => [id, i]));
   const at = nodes.map(({ id }) => places.get(id)!);
   const all = { ...USUAL, ...asked };
-  const near = nearIn(at, places, all.clear);
+  const near = nearIn(at, all.clear);
   const seen = new Set<number>();
   const bends = new Map<number, number>();
   edges.forEach(({ source, target }, edge) => {

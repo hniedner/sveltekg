@@ -25,7 +25,10 @@ function toNearest(place: Place, all: readonly Place[]): number {
 }
 
 /** What lies between a node and the one nearest to it, usually or for a lower `share` of nodes; 0 where no two stand apart */
-export function usualDistance(places: Places, share = 0.5): number {
+export function usualDistance(
+  places: { values(): Iterable<Place> },
+  share = 0.5,
+): number {
   const all = [...places.values()];
   if (all.length < 2) return 0;
   const step = Math.ceil(all.length / SAMPLE);
