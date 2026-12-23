@@ -51,6 +51,8 @@ export interface Candidate {
   /** From which zoom nothing but another name is in the way, and until which something is: as far as is known */
   free: number;
   taken: number;
+  /** What it was cut to, where this is all of it */
+  readonly cutTo?: readonly string[];
   /** How many lines it was found to cut */
   cut: number;
 }
@@ -197,9 +199,10 @@ export function wholesOf(
     const one = spotAt(spot.side, blockOf(lines, text), size, look.beyond);
     return at([one], look);
   });
-  return all.map((one) =>
-    one.spot.lines.length > LINES.length ? { ...one, taken: late } : one,
-  );
+  return all.map((one) => ({
+    ...{ ...one, cutTo: spot.lines },
+    taken: one.spot.lines.length > LINES.length ? late : one.taken,
+  }));
 }
 
 const NEARLY = 1 + 1e-6;

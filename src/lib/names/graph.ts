@@ -127,7 +127,9 @@ export function readGraph(
   const { ways, marks, heads } = readWays(graph, index);
   const leading = new Set(naming.parents.values());
   const isFirst = firstOnes();
-  const said = (node: DrawnNode) => (isFirst(node) ? node.label : "");
+  // One without a name leaves its place to the next
+  const said = (node: DrawnNode) =>
+    node.label.trim() !== "" && isFirst(node) ? node.label : "";
   const names = order.map((key): Name => {
     const node = graph.getNodeAttributes(key);
     const { x, y, size } = node;

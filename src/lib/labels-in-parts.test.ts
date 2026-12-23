@@ -106,12 +106,13 @@ test("a view that comes closer keeps its names until it has more", () => {
 test("a view that comes closer while names are chosen has those of the closer view at the end", () => {
   const it = large();
   it.texts();
-  it.it.changed();
+  it.show(crowd(MANY, NEW));
   it.texts();
   it.zoomTo(CLOSE);
   it.texts();
   goOn();
   const other = large();
+  other.show(crowd(MANY, NEW));
   other.zoomTo(CLOSE);
   expect(it.texts()).toEqual(other.texts());
   expect(vi.getTimerCount()).toBe(0);
@@ -133,13 +134,14 @@ test("a choice that is on its way starts again when the graph changes once more"
 test("a choice that is on its way starts again in another window", () => {
   const it = large();
   it.texts();
-  it.it.changed();
+  it.show(crowd(MANY, NEW));
   it.texts();
   it.enlarge(3);
   it.texts();
   goOn();
   const other = large();
   other.texts();
+  other.show(crowd(MANY, NEW));
   other.enlarge(3);
   expect(it.texts()).toEqual(atOnce(other));
 });
@@ -187,15 +189,16 @@ test("a drawing that is taken away does nothing more", () => {
 });
 
 test("drawings in between do not have the choice begin again", () => {
-  const [still, drawn] = [large(), large()].map((it) => {
+  const changed = () => {
+    const it = large();
     it.texts();
-    it.it.changed();
+    it.show(crowd(MANY, NEW));
     it.texts();
     return it;
-  });
+  };
+  const still = changed();
   const parts = goOn();
-  drawn.it.changed();
-  drawn.texts();
+  const drawn = changed();
   expect(goOn(drawn.texts)).toBe(parts);
   expect(drawn.texts()).toEqual(still.texts());
 });
@@ -220,6 +223,30 @@ test("no name is lost where a view that came closer is drawn, or a picture taken
   pictured.texts();
   goOn();
   expect(pictured.texts()).toEqual(atOnce(other));
+});
+
+test("for the same graph the names stay as they are, and none is looked for again", () => {
+  const { it, texts } = large();
+  const before = texts();
+  it.changed();
+  expect(texts()).toEqual(before);
+  expect(goOn()).toBeLessThan(10);
+  expect(texts()).toEqual(before);
+});
+
+test("no name is lost where they are to be chosen again while more are looked for in a closer view", () => {
+  const [it, other] = [large(), large()];
+  it.texts();
+  it.zoomTo(CLOSE);
+  it.texts();
+  for (let i = 0; i < 40; i += 1) vi.runOnlyPendingTimers();
+  expect(vi.getTimerCount()).toBe(1);
+  it.it.changed();
+  it.texts();
+  goOn();
+  other.texts();
+  other.zoomTo(CLOSE);
+  expect(it.texts()).toEqual(atOnce(other));
 });
 
 test("nodes that have settled have their names with the first drawing at rest", () => {

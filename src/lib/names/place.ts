@@ -5,6 +5,7 @@ import { Board, shownAs, type Shown } from "./board.js";
 import {
   candidatesOf,
   isLike,
+  wholesOf,
   type Candidate,
   type Waiting,
 } from "./candidates.js";
@@ -25,6 +26,8 @@ const OVER_HEADS = 8;
 // have others make way that are named in any case
 const ROUNDS = 3;
 const CROWD = 400;
+// How often names are placed once more after some came to stand in full
+const MORE = 3;
 // So many of the most important names are tried at every side, whatever room the layout has left
 const FIRST = 200;
 
@@ -72,12 +75,14 @@ export class Placing {
     const { whole } = this.#zooms;
     yield* this.#read();
     yield* this.#atWhole();
-    yield* this.#board.inFull(whole);
+    // A name in full may be narrower than cut, and what it is not cut to any more may be free for another
+    for (let i = 0; (yield* this.#board.inFull(whole)) && i < MORE; i += 1)
+      yield* this.#atWhole();
     this.#next = whole * STEP;
     if (this.#frame.isOpen) return;
     const { names } = this.#graph;
     const { fresh, reach } = this.#board;
-    showFromAway(names, fresh, this.#zooms, reach, this.#isFree);
+    yield* showFromAway(names, fresh, this.#zooms, reach, this.#isFree);
     this.#waiting.forEach((it) => this.#hide(it));
   }
 
@@ -183,8 +188,17 @@ export class Placing {
   }
 
   #keptOf({ name, candidates }: Waiting, zoom: number) {
-    if (!isThere(name, zoom)) return [];
-    return candidates.filter((one) => isLike(one, firstOf(name)!));
+    const before = firstOf(name);
+    if (!before || !isThere(name, zoom)) return [];
+    const isBefore = (one: Candidate) => isLike(one, before);
+    const same = candidates.filter(isBefore);
+    // It may have stood there in full, as it had the room or would have been cut to what another one says
+    return same.length > 0
+      ? same
+      : candidates
+          .filter(({ spot }) => spot.side === before.side)
+          .flatMap((one) => wholesOf(name, one, this.#text))
+          .filter(isBefore);
   }
 
   // Closer than whole a name waits for the room that the layout has left

@@ -78,3 +78,17 @@ test("of nodes on one place the most important has a name, and the others have n
   const { names } = readGraph(drawn, namingOf(data), new Map());
   expect(names.map(({ label }) => label)).toEqual(["hub", "", "", "far"]);
 });
+
+test("a node without a label takes no name from one on the same place", () => {
+  const data = {
+    nodes: [
+      { id: "a", label: " " },
+      { id: "b", label: "Label b" },
+    ],
+    edges: [],
+  };
+  const places = new Map(data.nodes.map(({ id }) => [id, { x: 1, y: 2 }]));
+  const drawn = toGraph(data, resolveStyles(data, {}), places, new Keys());
+  const { names } = readGraph(drawn, namingOf(data), new Map());
+  expect(names.map(({ label }) => label)).toEqual(["", "Label b"]);
+});

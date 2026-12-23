@@ -40,6 +40,12 @@ export interface Zooms {
   readonly phases: readonly Phase[];
 }
 
+/** A name as it was placed before, if it shows further away than this zoom: it is cut there */
+export const shortBefore = (
+  it: Standing | undefined,
+  zoom: number,
+): Standing | undefined => (it && it.from < zoom ? it : undefined);
+
 /** As a name stood where it showed first */
 export const firstOf = ({ kept }: Name): Standing | undefined =>
   kept?.short ?? kept;
