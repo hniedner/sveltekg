@@ -13,8 +13,7 @@ far, so it makes no claim for them.
 
 - Nodes in six shapes and directed edges, also curved, parallel and to the same node, styled for all, by type or one by
   one. Drawn with WebGL2 by [sigma](https://www.sigmajs.org/), for graphs of a few thousand nodes.
-- Labels in every script, written whole by the browser. They do not lie over each other, and more appear as the view comes
-  closer.
+- Labels in every script, written by the browser. Those of nodes at rest do not lie over each other, and more appear as the view comes closer.
 - Five layouts, `force`, `hierarchy`, `radial`, `concentric` and `grid`, or [one of your own](docs/guide.md#a-layout-of-your-own).
   A graph that grows keeps its picture.
 - Selection, a spotlight on a node and its neighbours, hidden types, dragged nodes, menus by secondary click, long press

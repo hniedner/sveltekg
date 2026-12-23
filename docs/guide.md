@@ -29,9 +29,10 @@ be used, a layout that failed. Without it a development build warns in the conso
 
 `graphStyle` sets the look of nodes (`shape`, `color`, `size`, `borderColor`, `borderWidth`) and edges (`color`, `width`,
 `curved`) for all (`node`, `edge`) and by type (`nodeTypes`, `edgeTypes`). `nodeStyle` and `edgeStyle` are functions that
-answer for a single one. `graphStyle.states` sets how hovered, selected and muted ones look. The higher style wins field by
-field.
+answer for a single one, and `graphStyle.states` sets how muted, hovered and selected ones look. Field by field the later of these wins: for all, by type, the function's answer, then muted, hovered and selected.
 
+- Shapes are `circle`, `square`, `diamond`, `triangle`, `octagon` and `rectangle`.
+- `size` is a node's radius.
 - Colours are hex, or `rgb()` with commas: the drawing is no HTML and knows no CSS variable.
 - Sizes are pixels wherever there is room. In a crowd all things are drawn smaller together, down to dots, and grow to
   their size as the view comes closer. Hovered, selected and spotlit nodes stay large.
@@ -51,14 +52,18 @@ another `graphStyle` with it.
 | `auto`       | `hierarchy` where `hierarchyTypes` names types of your edges, else `force`                              |
 | `force`      | any graph; it settles before the user's eyes, about two seconds for 2,000 nodes on a fast computer      |
 | `hierarchy`  | ranks, as a tidy tree. It routes no edge around a node; a large one is a long strip, read from close by |
-| `radial`     | the outline of a hierarchy in a square, children around their parent                                    |
+| `radial`     | the outline of a hierarchy in a square, children beside their parent, a ring further out                |
 | `concentric` | the nodes with the most edges in the middle                                                             |
 | `grid`       | rows and columns                                                                                        |
 
-`layoutOptions` has `hierarchyTypes`, `direction` and `center`. The same data give the same picture. `onlayout` tells which
-layout `auto` stands for.
+`auto` is the default, and `onlayout` tells which layout it stands for. The same data give the same picture. `layoutOptions` has:
 
-A graph that grows or shrinks keeps its picture. `hierarchy` and `radial` are laid out again around the node that got the most
+- `hierarchyTypes`: the types of the edges that rank. Without it `hierarchy` ranks along every edge.
+- `direction`: where an edge leads, from its source to its target. `BT`, bottom to top, is the default: with edges from child to
+  parent the parents are on top. With edges from parent to child take `TB`. `LR` and `RL` lay the tree on its side.
+- `center`: the ids in the middle of `radial`; without it the node with the most edges.
+
+A graph that grows or shrinks keeps its picture, as long as at least two of its nodes stay: else it is another graph, which is laid out from the start. `hierarchy` and `radial` are laid out again around the node that got the most
 new neighbours, or else lost the most: it stays where it is, and the others glide to their places. `force` settles from
 where the nodes are. Under `concentric` and `grid` the nodes stay, and new ones go near their neighbours. `relayout()` lays
 all out from the start. While `force` settles for the first time, nodes that are added start it again, so pass a graph that
@@ -68,7 +73,9 @@ arrives in parts in few steps.
 
 ```svelte
 <script module>
+  // npm install @dagrejs/dagre
   import dagre from "@dagrejs/dagre";
+  import { GraphView } from "@coding_doc/sveltekg";
 
   // Any layout library, or code of your own. `y` grows upwards here, and downwards in many libraries
   const layered = ({ nodes, edges }) => {
@@ -88,10 +95,14 @@ arrives in parts in few steps.
   };
 </script>
 
+<script>
+  let { nodes, edges } = $props();
+</script>
+
 <GraphView {nodes} {edges} label="Anatomy" layout={layered} />
 ```
 
-The function is given the nodes and edges, hidden ones too, and `layoutOptions`. It answers a `Map` from node id to
+In TypeScript the function's type is `LayoutFunction`. The function is given the nodes and edges, hidden ones too, and `layoutOptions`. It answers a `Map` from node id to
 `{ x, y }`, or a promise of one, from a worker or a server for example. It is asked again when the graph, the options or the
 function change, and by `relayout()`; so keep one function while the layout stays. Only the latest answer counts. While a
 first answer is awaited, a notice stands in place of the graph; while one for a graph that has grown is, the picture
@@ -102,8 +113,7 @@ told to `ondataissue`. The package does not test or maintain other layouts.
 
 The application owns the state and passes it in: `selected` (ids), `spotlight` (the id of a node: all but it and its
 neighbours is muted), `showNode` and `showEdge` (what they hide keeps its place). It hears of `onnodeclick`,
-`onnodedblclick` and `onbackgroundclick`. A node can be dragged and stays there until the next layout, unless
-`draggable={false}`.
+`onnodedblclick` and `onbackgroundclick`. The second argument of a click on a node says whether it is `additive`, with Ctrl, Cmd or Shift: for a selection of several. A node can be dragged and stays there until the next layout, unless `draggable={false}`. `controls={false}` takes the buttons to zoom away.
 
 `onnodecontextmenu`, `onedgecontextmenu` and `onbackgroundcontextmenu` ask for a menu, by a secondary click or a long press, and
 on a node also by the menu key, Shift+F10 or its button in the graph as text. They hand over your object and the point in the
@@ -111,22 +121,36 @@ window. The browser's own menu then stays away.
 
 ## Parts
 
-- **`GraphSearch`** finds nodes by label or id as the user types and hands the chosen one to `onchoose`. `findNodes(nodes, query,
-limit)` is the search alone.
+- **`GraphSearch`** finds nodes by label or id as the user types and hands the chosen one to `onchoose`.
+  `findNodes(nodes, query, limit)` is the search alone.
 - **`GraphLegend`** lists the types with samples from the same `graphStyle`. With `ontoggle` its entries are buttons; you hold
-  what is hidden, pass it to `hidden` and leave it out by `showNode` and `showEdge`.
-- **`GraphLayoutChooser`** is a select of the `layouts` you offer.
+  what is hidden, pass it to `hidden` and leave it out by `showNode` and `showEdge`. `labels` gives the types other words, and `nodeTypes` and `edgeTypes` say which are listed.
+- **`GraphLayoutChooser`** is a select of the `layouts` you offer. Pass what `onlayout` reports as `resolved`, and it names the layout that `auto` stands for.
 - **`GraphMinimap`**, between the tags of `GraphView`, is an overview in the corner of the drawing: each node is a dot, and a
   frame shows what is in view. A press or a drag in it moves the view.
 - **`GraphMenu`** is a menu with the keys that assistive technology expects. You hold where it is open:
 
   ```svelte
-  <GraphView
-    {nodes}
-    {edges}
-    label="Anatomy"
-    onnodecontextmenu={(node, point) => ((about = node), (at = point))}
-  />
+  <script lang="ts">
+    import {
+      GraphMenu,
+      GraphView,
+      type GraphNode,
+      type MenuPoint,
+    } from "@coding_doc/sveltekg";
+
+    let { nodes, edges, expand } = $props();
+    // `.raw`, so that it is your object and no copy
+    let about = $state.raw<GraphNode>();
+    let at = $state.raw<MenuPoint>();
+
+    function open(node: GraphNode, point: MenuPoint) {
+      about = node;
+      at = point;
+    }
+  </script>
+
+  <GraphView {nodes} {edges} label="Anatomy" onnodecontextmenu={open} />
   <GraphMenu
     {at}
     label={about?.label ?? ""}
@@ -176,7 +200,7 @@ With `prefers-reduced-motion` nothing glides, and a notice stands until a `force
 ## Where a browser draws slowly or not at all
 
 Without a graphics card some browsers draw WebGL2 in software. The graph is then drawn without animation, and a sentence says so.
-A picture of 300 nodes takes about 50 ms there, one of 2,000 about 150.
+Moving the view of a large graph is slow there: each frame takes about 50 ms with 300 nodes, and about 150 with 2,000.
 
 Where there is no WebGL2 there is no drawing. The text is then open from the start, up to 10,000 nodes and edges together, and
 the search and the legend work with it.
@@ -213,7 +237,7 @@ package's own and may change in any version.
 
 The package adds no style attribute, inline style or script, worker or `blob:` source, and its tests run under
 `default-src 'self'; script-src 'self'; style-src 'self'`. SvelteKit itself has an element with a style attribute, which tells
-assistive technology of a new route. Allow it by its hash in `style-src-attr`, as the [application of the install
+assistive technology of a new route. Allow it in `style-src-attr` by its hash together with `'unsafe-hashes'`, as the [application of the install
 test](../consumer/vite.config.js) does.
 
 The drawing library is loaded in the browser only. A server's page has the graph's name and the summary of its text.
