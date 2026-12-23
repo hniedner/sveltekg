@@ -105,6 +105,10 @@
   touch-action: none;
 }
 
+.skg-minimap[aria-hidden] {
+  visibility: hidden;
+}
+
 .skg-minimap-dots {
   display: block;
   width: 100%;

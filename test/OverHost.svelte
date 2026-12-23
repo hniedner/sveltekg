@@ -4,7 +4,11 @@
 
   // As GraphView does for what lies over its drawing
   const { over }: { over: Over } = $props();
-  setOver({ drawing: () => over.drawing(), words: () => over.words() });
+  setOver({
+    drawing: () => over.drawing(),
+    unseen: () => over.unseen(),
+    words: () => over.words(),
+  });
 </script>
 
 <GraphMinimap />

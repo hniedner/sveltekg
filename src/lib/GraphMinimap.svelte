@@ -16,7 +16,7 @@ The overview map: the whole graph and the part in view. A child of {@link GraphV
   } from "./minimap.js";
   import { getOver } from "./over.js";
 
-  const { drawing, words } = getOver("GraphMinimap");
+  const { drawing, unseen, words } = getOver("GraphMinimap");
 
   let map = $state<HTMLElement>();
   let canvas = $state<HTMLCanvasElement>();
@@ -98,12 +98,14 @@ The overview map: the whole graph and the part in view. A child of {@link GraphV
   $effect(() => map && listen(map));
 </script>
 
+<!-- In its place also while it is not to be seen: the names of the first picture keep out from under it -->
 {#if drawing()}
   <div
     bind:this={map}
     class="skg-minimap"
     role="img"
     aria-label={words().overview}
+    aria-hidden={unseen() || undefined}
   >
     <canvas bind:this={canvas} class="skg-minimap-dots"></canvas>
     <div bind:this={frame} class="skg-minimap-frame" hidden></div>

@@ -25,7 +25,12 @@ const CASES = [
 ];
 // With the overview map over a corner, under which names would stand. Whole only: closer up a name may run under it,
 // and the map's own dots would read as dots under the name
-const MAPPED = "shape=wide&size=99&view=middle&map";
+const MAPPED = [
+  "shape=wide&size=99&view=middle&map",
+  // Arranged out of sight, as motion is not wanted: what is seen first is the end of that
+  "shape=dense&size=99&view=middle&map",
+  "shape=dense&size=99&view=narrow&map",
+];
 
 // The names that lie under a button or the overview map, and those that run beyond the edge of the drawing
 async function outOfPlace(page: Page, names: readonly Name[]) {
@@ -51,7 +56,7 @@ async function outOfPlace(page: Page, names: readonly Name[]) {
     .map(({ text }) => text);
 }
 
-for (const query of [...CASES, MAPPED])
+for (const query of [...CASES, ...MAPPED])
   test(`whole, no name is on a name, a dot, a button or the map, or beyond the edge: ${query}`, async ({
     page,
   }) => {
