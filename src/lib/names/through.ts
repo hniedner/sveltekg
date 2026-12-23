@@ -110,6 +110,10 @@ function atCorner(
 const isBehind = (a: number, b: number, from: number, to: number): boolean =>
   from > 0 ? Math.max(a, b) <= 0 : to < 0 && Math.min(a, b) >= 0;
 
+// Whether a piece runs exactly through the node: its ends leave the name as the view comes closer, and it does not
+const isThrough = (px: number, py: number, qx: number, qy: number) =>
+  px * qy === py * qx && px * qx + py * qy < 0;
+
 /** The closest zoom at which a piece of a line runs through the name; 0 if it does at none */
 export function lastThrough(piece: Piece, box: Bounds): number {
   const px = piece.px - box.x;
@@ -119,9 +123,10 @@ export function lastThrough(piece: Piece, box: Bounds): number {
   if (isBehind(px, qx, box.left, box.right)) return 0;
   if (isBehind(py, qy, box.low, box.high)) return 0;
   const [ex, ey] = [qx - px, qy - py];
+  const ends = Math.max(furthest(px, py, box), furthest(qx, qy, box));
+  if (isThrough(px, py, qx, qy)) return ends > 0 ? Infinity : 0;
   return Math.max(
-    furthest(px, py, box),
-    furthest(qx, qy, box),
+    ends,
     atCorner(px, py, ex, ey, box.left, box.low),
     atCorner(px, py, ex, ey, box.left, box.high),
     atCorner(px, py, ex, ey, box.right, box.low),

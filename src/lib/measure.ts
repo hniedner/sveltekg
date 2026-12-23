@@ -177,7 +177,8 @@ export function measurer(sigma: Seen): Measured {
     closest,
     share,
     near() {
-      const ratio = Math.min(NEAR, share(1));
+      // Not by the share they are drawn at, which has dots a little larger than their distance gives them
+      const ratio = Math.min(NEAR, shareAt(room(), size));
       if (ratio < limited) limit();
       return ratio;
     },
