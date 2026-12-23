@@ -51,7 +51,7 @@ test("a small graph whose names fit a narrow view at full size is drawn at that,
       ...(side === "right"
         ? { right: w + 14, left: 0 }
         : { right: 0, left: w + 14 }),
-    })) as unknown as ReturnType<Ends>;
+    }));
   };
   seen.it = staged(data, drawn.places, 10, { screen: VIEW, ends });
   seen.it.it.measure(10, undefined, drawn.apart, true);

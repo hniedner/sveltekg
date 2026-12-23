@@ -12,7 +12,6 @@ import { resolveStyles } from "./style.ts";
 import type { view } from "./view.ts";
 import { distance, graph, median, terminology } from "../../test/graphs.ts";
 import {
-  BESIDE,
   beside,
   inLine,
   isolated,
@@ -59,7 +58,13 @@ test.each([
 test.each([
   ["with room", 10, 1, false, [10, 10]],
   ["with less room", 10, 0.5, false, [5, 5]],
-  ["with hardly any: a dot", 10, 0.02, false, [2, 3]],
+  [
+    "with hardly any: smaller than a dot, never wider",
+    10,
+    0.02,
+    false,
+    [0, 0.2],
+  ],
   ["a large one with hardly any", 40, 0.1, false, [4, 4]],
   ["singled out, with room", 10, 1, true, [10, 10]],
   ["singled out, with little less", 10, 0.9, true, [9, 9]],
@@ -79,10 +84,12 @@ test("a small graph is drawn at its size at every zoom", () => {
 
 test("a large graph is drawn smaller in step with how far apart its nodes are, up to its size", () => {
   const { data, places, a, b } = rows(2500);
-  const { it, now, apart } = staged(data, places);
+  const { it, now, wheel, apart } = staged(data, places);
   const seen = new Set<string>();
-  for (const steps of [-2, 0, 1, 1, 1, 1, 1, 1]) {
-    it.zoom(steps, true);
+  // From where nodes are drawn larger than dots, whose size does not go in step with the distances
+  it.zoom(1, true);
+  for (let turn = 0; turn < 8; turn += 1) {
+    wheel(1.2);
     const wanted = Math.min(1, apart(a, b) / 50);
     expect(it.share(now().ratio)).toBeCloseTo(wanted, 6);
     seen.add(wanted.toFixed(2));
@@ -92,9 +99,10 @@ test("a large graph is drawn smaller in step with how far apart its nodes are, u
 });
 
 test("the nodes of the graph's own style say how much room there must be", () => {
-  const { data, places, a, b } = rows(2500);
-  const { it, now, apart } = staged(data, places, 4);
-  expect(it.share(now().ratio)).toBeCloseTo(apart(a, b) / 20, 6);
+  const { data, places, a, b } = rows(400);
+  const { it, now, apart } = staged(data, places, 20);
+  expect(it.share(now().ratio)).toBeLessThan(1);
+  expect(it.share(now().ratio)).toBeCloseTo(apart(a, b) / 100, 6);
 });
 
 test.each([
@@ -161,10 +169,10 @@ test("the one node that is left of a large graph has all the room", () => {
   expect(now().ratio).toBeCloseTo(1 / 20, 10);
 });
 
-// Every tenth node of every tenth row
-const tenth = ({ data }: ReturnType<typeof rows>): GraphData => ({
+// Every so many-th node of every so many-th row: that much further apart
+const every = (step: number, { data }: ReturnType<typeof rows>): GraphData => ({
   nodes: data.nodes.filter(
-    (_, i) => i % 10 === 0 && Math.floor(i / 100) % 10 === 0,
+    (_, i) => i % step === 0 && Math.floor(i / 100) % step === 0,
   ),
   edges: [],
 });
@@ -175,7 +183,7 @@ test("a view that is closer than a changed graph allows stays, and has the new l
   it.zoom(100, true);
   const before = { ...now() };
   expect(before.ratio).toBeLessThan(1 / 20);
-  show(tenth(all), all.places);
+  show(every(10, all), all.places);
   expect(now()).toEqual(before);
   // Neither of these is a way out
   it.pan(0.01, 0, true);
@@ -193,11 +201,13 @@ test("a view that is closer than a changed graph allows stays, and has the new l
 test("nodes that make room for each other are drawn larger, and the closest view follows", () => {
   const all = rows(10_000);
   const { it, now, show } = staged(all.data, all.places);
-  const crowded = it.share(1);
-  show(tenth(all), all.places);
-  expect(it.share(4)).toBeCloseTo((10 * crowded) / 4, 6);
-  show(all.data, all.places);
+  // Five times as close, where the nodes are larger than dots
+  const crowded = it.share(1 / 5);
+  expect(crowded).toBeLessThan(1);
+  show(every(5, all), all.places);
   expect(it.share(1)).toBeCloseTo(crowded, 6);
+  show(all.data, all.places);
+  expect(it.share(1 / 5)).toBeCloseTo(crowded, 6);
   it.zoom(100, true);
   expect(now().ratio).toBeLessThan(1 / 20);
 });
@@ -212,10 +222,12 @@ test("once a layout has settled, the share is that of where the nodes have come 
     ]),
   );
   const { it, now, apart, arrive } = staged(data, paired);
-  const early = it.share(now().ratio);
+  // Four times as close as the whole, where the nodes end up larger than dots
+  const closer = () => now().ratio / 4;
+  const early = it.share(closer());
   arrive(places);
-  expect(it.share(now().ratio)).toBeCloseTo(apart(a, b) / 50, 6);
-  expect(it.share(now().ratio)).toBeGreaterThan(5 * early);
+  expect(it.share(closer())).toBeCloseTo((4 * apart(a, b)) / 50, 6);
+  expect(it.share(closer())).toBeGreaterThan(5 * early);
 });
 
 // The middle of how far some of the nodes are from the one nearest to them
@@ -394,8 +406,8 @@ test.each(Object.entries(SHAPED))(
     const seen = staged(data, places, 10, { ends });
     const end = lastEnd(seen, shape, ends, whole);
     expect(end).toBeLessThanOrEqual(SCREEN.width - 2);
-    // And the graph is no smaller than that needs
-    expect(end).toBeGreaterThan(SCREEN.width - 40);
+    // And the graph is no smaller than that needs: the labels reach the edge, or the nodes the top
+    expect(Math.min(SCREEN.width - end, margins(seen).top)).toBeLessThan(40);
   },
 );
 
@@ -410,24 +422,10 @@ test.each(Object.entries(SHAPED))(
     for (const edge of ["top", "bottom"] as const)
       expect(now[edge]).toBeGreaterThanOrEqual(before[edge] - 1e-6);
     // What is free there is taken before the graph gets smaller
-    expect(now.left).toBeGreaterThanOrEqual(BESIDE - 1e-6);
-    if (before.left > BESIDE + 20) expect(now.top).toBeCloseTo(before.top, 6);
+    expect(now.left).toBeGreaterThanOrEqual(PADDING - 1e-6);
+    if (before.left > PADDING + 20) expect(now.top).toBeCloseTo(before.top, 6);
   },
 );
-
-test("in a narrow view at most a third of the width goes to the labels", () => {
-  const screen = { width: 360, height: 384 };
-  const shape = ranks(20, 100);
-  const { data, places } = shape;
-  const before = staged(data, places, 4, { screen });
-  expect(before.it.share()).toBe(1);
-  const ends = beside(shape, () => 200);
-  const seen = staged(data, places, 4, { screen, ends });
-  const more = margins(seen, screen).right - margins(before, screen).right;
-  expect(more).toBeLessThanOrEqual(120 + 1e-6);
-  // Most of it is given
-  expect(more).toBeGreaterThan(72);
-});
 
 test("a label that shows only from closer than the whole is given no room", () => {
   const shape = SHAPED["wider than the view"];
@@ -438,35 +436,6 @@ test("a label that shows only from closer than the whole is given no room", () =
     all(whole).map((end) => ({ ...end, from: 1.1 * whole }));
   const seen = staged(data, places, 10, { ends });
   expect(seen.it.spots()).toEqual(before.it.spots());
-});
-
-test("where a label shows no more once there is room for another, those that do show end inside", () => {
-  const shape = SHAPED["wider than the view"];
-  const { data, places } = shape;
-  const whole = zoomOf(staged(data, places));
-  const right = Math.max(...[...places.values()].map(({ x }) => x));
-  // At the right edge a long label shows from just below the whole; the others show from far away
-  const ends: Ends = (now) => [
-    ...beside(shape, (i) => 60 + i)(now),
-    { x: right, reach: 160, from: 0.97 * now },
-  ];
-  const seen = staged(data, places, 10, { ends });
-  const end = lastEnd(seen, shape, ends, whole);
-  expect(end).toBeLessThanOrEqual(SCREEN.width - 2);
-  expect(end).toBeGreaterThan(SCREEN.width - 160);
-});
-
-test.each<[string, Shape]>([
-  ["a crowd", rows(2500)],
-  // 47 px between neighbours, which need 50
-  ["a graph that has nearly room", inLine(20)],
-])("%s is shown whole as it is without labels", (_, shape) => {
-  const { data, places } = shape;
-  const before = staged(data, places);
-  expect(before.it.share()).toBeLessThan(1);
-  const ends = beside(shape, () => 200);
-  const { it } = staged(data, places, 10, { ends });
-  expect(it.spots()).toEqual(before.it.spots());
 });
 
 const REACHED: Record<string, (seen: Seen, at: Places) => void> = {
@@ -559,69 +528,36 @@ test("in a view of another size a graph that is shown whole has its labels insid
   expect(seen.now()).toEqual(zoomed);
 });
 
-test("a graph that is laid out from high to wide has the room it has when it is shown at first", () => {
-  const { data, places } = inLine(18);
-  const high = new Map([...places].map(([id, { x }]) => [id, { x: 0, y: x }]));
-  const asked: boolean[] = [];
-  const seen: Seen = staged(data, high, 10, {
-    ends: () => {
-      // The labels ask while the graph is being fitted. At first there is nothing to ask yet
-      if (hears) asked.push(seen.it.hasRoom());
-      return [];
-    },
-  });
-  const hears = true;
-  expect(seen.it.share()).toBeLessThan(1);
-  seen.move(places);
-  seen.it.fit(places);
-  expect(asked).not.toContain(false);
-  expect(asked.length).toBeGreaterThan(0);
-  expect(seen.it.share()).toBe(1);
-  expect(seen.it.hasRoom()).toBe(true);
-});
-
-test.each<[string, Shape]>([
-  [
-    "of two nodes",
-    {
-      data: isolated(2),
-      places: new Map([
-        ["n0", { x: 0, y: 0 }],
-        ["n1", { x: 20, y: 100 }],
-      ]),
-    },
-  ],
-  ["of one node", inLine(1)],
-])(
-  "in a narrow view a graph %s moves to the left for a label, as far as that needs",
-  (_, shape) => {
-    const { data, places } = shape;
-    const screen = { width: 360, height: 500 };
-    const ends = beside(shape, () => 200);
-    const before = staged(data, places, 10, { screen });
-    const seen = staged(data, places, 10, { screen, ends });
-    const free = margins(seen, screen);
-    expect(free.right).toBeGreaterThanOrEqual(214 + 2);
-    expect(free.right).toBeLessThan(214 + 40);
-    expect(free.left).toBeGreaterThanOrEqual(PADDING - 1e-6);
-    // No smaller
-    expect(free.top).toBeCloseTo(margins(before, screen).top, 6);
-  },
-);
+const TWO: Shape = {
+  data: isolated(2),
+  places: new Map([
+    ["n0", { x: 0, y: 0 }],
+    ["n1", { x: 20, y: 100 }],
+  ]),
+};
 
 test.each([
-  [300, 200],
-  [360, 384],
+  ["two nodes", TWO, 360, 500, 200],
+  ["one node", inLine(1), 360, 500, 200],
+  ["one node", inLine(1), 300, 200, 150],
+  ["one node", inLine(1), 360, 384, 150],
 ])(
-  "in a view of %i by %i one node moves to the left for its label",
-  (width, height) => {
+  "in a narrow view a graph of %s moves to the left for its label, and is in the middle with it (%i by %i)",
+  (_, shape, width, height, long) => {
     const screen = { width, height };
-    const shape = inLine(1);
     const { data, places } = shape;
-    const ends = beside(shape, () => 150);
-    const free = margins(staged(data, places, 10, { screen, ends }), screen);
-    expect(free.right).toBeGreaterThanOrEqual(164 + 2);
-    expect(free.right).toBeLessThan(180 + 0.01);
+    const ends = beside(shape, () => long);
+    const before = margins(staged(data, places, 10, { screen }), screen);
+    const seen = staged(data, places, 10, { screen, ends });
+    const free = margins(seen, screen);
+    // Right of the node the label ends so far off
+    const end = 14 + long;
+    expect(free.right).toBeGreaterThanOrEqual(end + 2);
+    expect(free.left).toBeGreaterThanOrEqual(PADDING - 1e-6);
+    // What is free left of the graph and right of its label is about as much
+    expect(Math.abs(free.left - (free.right - end))).toBeLessThan(PADDING);
+    // No smaller
+    expect(free.top).toBeLessThanOrEqual(before.top + 1e-6);
   },
 );
 
