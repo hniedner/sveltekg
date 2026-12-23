@@ -1,3 +1,7 @@
+<!--
+@component
+What the types of nodes and edges look like. Its props are {@link GraphLegendProps}.
+-->
 <script lang="ts">
   import { tick } from "svelte";
   import GraphSample from "./GraphSample.svelte";

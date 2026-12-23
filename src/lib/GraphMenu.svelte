@@ -1,3 +1,7 @@
+<!--
+@component
+A menu for a node, an edge or the background. Its props are {@link GraphMenuProps}.
+-->
 <script lang="ts">
   import { flushSync } from "svelte";
   import { placeIn } from "./menu-place.js";

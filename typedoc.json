@@ -1,0 +1,37 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "plugin": ["typedoc-plugin-markdown"],
+  "tsconfig": "./tsconfig.api.json",
+  "entryPoints": ["./dist/index.d.ts"],
+  "out": "./docs/api",
+  "cleanOutputDir": true,
+  "outputFileStrategy": "modules",
+  "readme": "none",
+  "disableSources": true,
+  "hidePageHeader": true,
+  "hideBreadcrumbs": true,
+  "intentionallyNotExported": ["$$IsomorphicComponent"],
+  "validation": {
+    "notDocumented": true
+  },
+  "treatWarningsAsErrors": true,
+  "intentionallyNotDocumented": [
+    "DataIssue.__type.kind",
+    "DataIssue.__type.node",
+    "DataIssue.__type.edge",
+    "DataIssue.__type.error",
+    "DataIssue.__type.field",
+    "DataIssue.__type.value",
+    "GraphLegendProps.labels.__type.node",
+    "GraphLegendProps.labels.__type.edge",
+    "GraphLegendProps.hidden.__type.node",
+    "GraphLegendProps.hidden.__type.edge",
+    "GraphStyle.states.__type.node",
+    "GraphStyle.states.__type.edge",
+    "MenuPoint.x",
+    "MenuPoint.y",
+    "GraphPlace.x",
+    "GraphPlace.y"
+  ],
+  "groupOrder": ["Variables", "Functions", "Interfaces", "*"]
+}

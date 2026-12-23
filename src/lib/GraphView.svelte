@@ -1,3 +1,4 @@
+<!-- @component The graph, drawn and as text. Its props are {@link GraphViewProps}; [the guide](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#methods) has its methods. -->
 <script
   lang="ts"
   generics="Node extends GraphNode = GraphNode, Edge extends GraphEdge = GraphEdge"

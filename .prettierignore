@@ -2,5 +2,7 @@
 pnpm-lock.yaml
 # Written by scripts/pack.sh
 package-files.txt
+# Written by TypeDoc (`pnpm run api`)
+docs/api/
 # Written by Changesets
 CHANGELOG.md

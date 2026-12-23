@@ -1,3 +1,7 @@
+<!--
+@component
+Chooses the layout. Its props are {@link GraphLayoutChooserProps}.
+-->
 <script lang="ts">
   import { DEFAULT_LAYOUT_MESSAGES, mergeMessages } from "./messages.js";
   import type { GraphLayoutChooserProps } from "./props.ts";

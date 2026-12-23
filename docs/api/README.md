@@ -1,0 +1,1496 @@
+# @coding_doc/sveltekg
+
+## Variables
+
+### GraphLayoutChooser
+
+> `const` **GraphLayoutChooser**: `Component`
+
+Chooses the layout. Its props are [GraphLayoutChooserProps](#graphlayoutchooserprops).
+
+***
+
+### GraphLegend
+
+> `const` **GraphLegend**: `Component`
+
+What the types of nodes and edges look like. Its props are [GraphLegendProps](#graphlegendprops).
+
+***
+
+### GraphMenu
+
+> `const` **GraphMenu**: `Component`
+
+A menu for a node, an edge or the background. Its props are [GraphMenuProps](#graphmenuprops).
+
+***
+
+### GraphMinimap
+
+> `const` **GraphMinimap**: `Component`
+
+The overview map: the whole graph and the part in view. A child of [GraphView](#graphview); it takes no props.
+
+***
+
+### GraphSearch
+
+> `const` **GraphSearch**: `$$IsomorphicComponent`
+
+A field that finds nodes by their label or id. Its props are [GraphSearchProps](#graphsearchprops).
+
+***
+
+### GraphView
+
+> `const` **GraphView**: `$$IsomorphicComponent`
+
+The graph, drawn and as text. Its props are [GraphViewProps](#graphviewprops); [the guide](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#methods) has its methods.
+
+## Functions
+
+### findNodes()
+
+> **findNodes**\<`Node`\>(`nodes`, `query`, `limit?`): [`FoundNodes`](#foundnodes)\<`Node`\>
+
+The nodes whose label or id contains the query in its first 1,000 characters, whatever the case and accents. A label that starts with it comes
+first, then one with a word that does, then one that contains it, then the ids; else they keep the data's order.
+
+#### Type Parameters
+
+##### Node
+
+`Node` *extends* [`GraphNode`](#graphnode)
+
+#### Parameters
+
+##### nodes
+
+readonly `Node`[]
+
+##### query
+
+`string`
+
+##### limit?
+
+`number`
+
+#### Returns
+
+[`FoundNodes`](#foundnodes)\<`Node`\>
+
+## Interfaces
+
+### EdgeStyle
+
+How an edge is drawn. Its colour is written as a node's.
+
+#### Properties
+
+##### color
+
+> `readonly` **color**: `string`
+
+The colour of its line and arrow
+
+##### curved
+
+> `readonly` **curved**: `boolean`
+
+Parallel edges are always curved apart
+
+##### width
+
+> `readonly` **width**: `number`
+
+In pixels, where there is room, as the `size` of a node
+
+***
+
+### FoundNodes
+
+What a search has found
+
+#### Type Parameters
+
+##### Node
+
+`Node` *extends* [`GraphNode`](#graphnode) = [`GraphNode`](#graphnode)
+
+#### Properties
+
+##### matches
+
+> `readonly` **matches**: readonly `Node`[]
+
+The application's own nodes, the best first
+
+##### total
+
+> `readonly` **total**: `number`
+
+How many there are, also beyond the limit
+
+***
+
+### GraphEdge
+
+A directed edge between two nodes, named by their ids. `type` selects its style.
+
+#### Properties
+
+##### data?
+
+> `readonly` `optional` **data?**: `unknown`
+
+The application's own; the component does not read it
+
+##### label?
+
+> `readonly` `optional` **label?**: `string`
+
+Its text; the graph as text names the relation by it, or by `type` without one
+
+##### source
+
+> `readonly` **source**: `string`
+
+The `id` of the node it comes from
+
+##### target
+
+> `readonly` **target**: `string`
+
+The `id` of the node it leads to
+
+##### type?
+
+> `readonly` `optional` **type?**: `string`
+
+Selects its style and its legend entry, and what `hierarchy` ranks along
+
+***
+
+### GraphLayoutChooserMessages
+
+The words of the part that chooses the layout
+
+#### Properties
+
+##### automatic
+
+> `readonly` **automatic**: (`name`, `auto`) => `string`
+
+The option for `auto` once it is known which layout that is, of that one's name and its own
+
+###### Parameters
+
+###### name
+
+`string`
+
+###### auto
+
+`string`
+
+###### Returns
+
+`string`
+
+##### label
+
+> `readonly` **label**: `string`
+
+The label of the choice
+
+##### names
+
+> `readonly` **names**: `Readonly`\<`Partial`\<`Record`\<[`GraphLayout`](#graphlayout), `string`\>\>\>
+
+Those that are missing keep their own
+
+***
+
+### GraphLayoutChooserProps
+
+What `GraphLayoutChooser` takes
+
+#### Properties
+
+##### layout
+
+> **layout**: [`GraphLayout`](#graphlayout) \| `undefined`
+
+The current layout. The application holds it: a choice changes nothing by itself. Undefined where it is none of
+those that are offered, as one of the application's own
+
+##### layouts
+
+> **layouts**: readonly [`GraphLayout`](#graphlayout)[]
+
+What is offered, in this order; the current layout belongs to it
+
+##### messages?
+
+> `optional` **messages?**: `Partial`\<[`GraphLayoutChooserMessages`](#graphlayoutchoosermessages)\>
+
+Replaces the component's own words, each on its own
+
+##### onchoose
+
+> **onchoose**: (`layout`) => `void`
+
+A layout was chosen: the application passes it on as `layout`
+
+###### Parameters
+
+###### layout
+
+[`GraphLayout`](#graphlayout)
+
+###### Returns
+
+`void`
+
+##### resolved?
+
+> `optional` **resolved?**: [`ResolvedLayout`](#resolvedlayout)
+
+What `auto` stands for, as `GraphView` reports it by `onlayout`
+
+***
+
+### GraphLegendEntry
+
+A type in the legend
+
+#### Properties
+
+##### kind
+
+> `readonly` **kind**: `"node"` \| `"edge"`
+
+Whether it is a type of nodes or of edges
+
+##### type
+
+> `readonly` **type**: `string`
+
+The type itself, not its text
+
+***
+
+### GraphLegendMessages
+
+The words of the legend: its name, and that of each list
+
+#### Properties
+
+##### edges
+
+> `readonly` **edges**: `string`
+
+The heading of the edge types
+
+##### label
+
+> `readonly` **label**: `string`
+
+The accessible name of the legend
+
+##### nodes
+
+> `readonly` **nodes**: `string`
+
+The heading of the node types
+
+***
+
+### GraphLegendProps
+
+What `GraphLegend` takes
+
+#### Properties
+
+##### edgeTypes?
+
+> `optional` **edgeTypes?**: readonly `string`[]
+
+As `nodeTypes`, for edges
+
+##### graphStyle?
+
+> `optional` **graphStyle?**: [`GraphStyle`](#graphstyle-1)
+
+The same as `GraphView` has
+
+##### hidden?
+
+> `optional` **hidden?**: `object`
+
+The types that are not shown. The application holds them, and hides them by `showNode` and `showEdge`
+
+###### edge?
+
+> `readonly` `optional` **edge?**: readonly `string`[]
+
+###### node?
+
+> `readonly` `optional` **node?**: readonly `string`[]
+
+##### labels?
+
+> `optional` **labels?**: `object`
+
+The text of a type, which is the type itself where there is none
+
+###### edge?
+
+> `readonly` `optional` **edge?**: `Readonly`\<`Record`\<`string`, `string`\>\>
+
+###### node?
+
+> `readonly` `optional` **node?**: `Readonly`\<`Record`\<`string`, `string`\>\>
+
+##### messages?
+
+> `optional` **messages?**: `Partial`\<[`GraphLegendMessages`](#graphlegendmessages)\>
+
+Replaces the component's own words, each on its own
+
+##### nodeTypes?
+
+> `optional` **nodeTypes?**: readonly `string`[]
+
+What is listed, in this order. By default the types that `graphStyle` has a style for
+
+##### ontoggle?
+
+> `optional` **ontoggle?**: (`entry`) => `void`
+
+With it each entry is a button that shows and hides its type; it changes nothing by itself
+
+###### Parameters
+
+###### entry
+
+[`GraphLegendEntry`](#graphlegendentry)
+
+###### Returns
+
+`void`
+
+***
+
+### GraphMenuItem
+
+What a menu offers
+
+#### Properties
+
+##### disabled?
+
+> `readonly` `optional` **disabled?**: `boolean`
+
+It is shown, and does nothing
+
+##### label
+
+> `readonly` **label**: `string`
+
+Its text
+
+##### onselect
+
+> `readonly` **onselect**: () => `void`
+
+It was chosen: called after the menu's `onclose`, with the focus back where it was
+
+###### Returns
+
+`void`
+
+***
+
+### GraphMenuProps
+
+What `GraphMenu` takes
+
+#### Properties
+
+##### at
+
+> **at**: [`MenuPoint`](#menupoint) \| `undefined`
+
+Where it opens; undefined while it is closed
+
+##### items
+
+> **items**: readonly [`GraphMenuItem`](#graphmenuitem)[]
+
+What it offers, in this order
+
+##### label
+
+> **label**: `string`
+
+The accessible name of the menu, as the node's it is for
+
+##### onclose
+
+> **onclose**: () => `void`
+
+It is to be closed: by Escape or Tab, a press elsewhere, a scroll, another size of the window, or because an item was chosen. The application holds `at`
+
+###### Returns
+
+`void`
+
+***
+
+### GraphNode
+
+A node of the graph. `type` selects its style and its legend entry; `data` is the application's own. An application may
+pass nodes of a type of its own that has these fields: every callback hands them back as that type.
+
+#### Properties
+
+##### data?
+
+> `readonly` `optional` **data?**: `unknown`
+
+The application's own; the component does not read it
+
+##### id
+
+> `readonly` **id**: `string`
+
+Names the node; no other has it
+
+##### label
+
+> `readonly` **label**: `string`
+
+Its text in the drawing, for its button and in the graph as text
+
+##### type?
+
+> `readonly` `optional` **type?**: `string`
+
+Selects its style and its legend entry
+
+***
+
+### GraphPlace
+
+Where a node stands, in units of the layout's own; `y` grows upwards
+
+#### Properties
+
+##### x
+
+> `readonly` **x**: `number`
+
+##### y
+
+> `readonly` **y**: `number`
+
+***
+
+### GraphSearchMessages
+
+The words of the search
+
+#### Properties
+
+##### count
+
+> `readonly` **count**: (`shown`, `total`) => `string`
+
+Announced: how many matches are shown, of how many
+
+###### Parameters
+
+###### shown
+
+`number`
+
+###### total
+
+`number`
+
+###### Returns
+
+`string`
+
+##### label
+
+> `readonly` **label**: `string`
+
+The label of the field
+
+##### none
+
+> `readonly` **none**: `string`
+
+Announced and shown where nothing matches
+
+***
+
+### GraphSearchProps
+
+What `GraphSearch` takes
+
+#### Type Parameters
+
+##### Node
+
+`Node` *extends* [`GraphNode`](#graphnode) = [`GraphNode`](#graphnode)
+
+#### Properties
+
+##### limit?
+
+> `optional` **limit?**: `number`
+
+How many matches are shown at most, 10 by default
+
+##### messages?
+
+> `optional` **messages?**: `Partial`\<[`GraphSearchMessages`](#graphsearchmessages)\>
+
+Replaces the component's own words, each on its own
+
+##### nodes
+
+> **nodes**: readonly `Node`[]
+
+What is searched: usually the array `GraphView` has
+
+##### onchoose
+
+> **onchoose**: (`node`) => `void`
+
+Hears of the application's own node. What follows, as to select it and to fly to it, is the application's
+
+###### Parameters
+
+###### node
+
+`Node`
+
+###### Returns
+
+`void`
+
+***
+
+### GraphStyle
+
+The look of a graph. A type's style goes over the one for all, field by field. Another look, for a dark page say, is
+another object.
+
+#### Properties
+
+##### edge?
+
+> `readonly` `optional` **edge?**: [`SomeOf`](#someof)\<[`EdgeStyle`](#edgestyle)\>
+
+For all edges
+
+##### edgeTypes?
+
+> `readonly` `optional` **edgeTypes?**: `Readonly`\<`Record`\<`string`, [`SomeOf`](#someof)\<[`EdgeStyle`](#edgestyle)\>\>\>
+
+By the `type` of an edge
+
+##### node?
+
+> `readonly` `optional` **node?**: [`SomeOf`](#someof)\<[`NodeStyle`](#nodestyle-1)\>
+
+For all nodes
+
+##### nodeTypes?
+
+> `readonly` `optional` **nodeTypes?**: `Readonly`\<`Record`\<`string`, [`SomeOf`](#someof)\<[`NodeStyle`](#nodestyle-1)\>\>\>
+
+By the `type` of a node
+
+##### states?
+
+> `readonly` `optional` **states?**: `object`
+
+What a state changes, over every other style: muted, then hovered, then selected
+
+###### edge?
+
+> `readonly` `optional` **edge?**: [`SomeOf`](#someof)\<`Record`\<`"hovered"` \| `"muted"`, [`SomeOf`](#someof)\<`Pick`\<[`EdgeStyle`](#edgestyle), `"color"` \| `"width"`\>\>\>\>
+
+###### node?
+
+> `readonly` `optional` **node?**: [`SomeOf`](#someof)\<`Record`\<`"hovered"` \| `"selected"` \| `"muted"`, [`SomeOf`](#someof)\<[`NodeStyle`](#nodestyle-1)\>\>\>
+
+***
+
+### GraphViewMessages
+
+The component's own words. An application replaces any of them, for example to translate them.
+
+#### Properties
+
+##### actions
+
+> `readonly` **actions**: (`label`) => `string`
+
+In the text, the name of the button for a node's menu, which `onnodecontextmenu` opens
+
+###### Parameters
+
+###### label
+
+`string`
+
+###### Returns
+
+`string`
+
+##### arranging
+
+> `readonly` **arranging**: `string`
+
+In place of a graph whose layout takes a while, for users who prefer reduced motion or have no graphics card
+
+##### arriving
+
+> `readonly` **arriving**: (`relation`) => `string`
+
+As `leaving`, before the nodes from which such edges come
+
+###### Parameters
+
+###### relation
+
+`string` \| `undefined`
+
+###### Returns
+
+`string`
+
+##### asText
+
+> `readonly` **asText**: (`nodeCount`, `edgeCount`) => `string`
+
+The summary of the graph as text
+
+###### Parameters
+
+###### nodeCount
+
+`number`
+
+###### edgeCount
+
+`number`
+
+###### Returns
+
+`string`
+
+##### controls
+
+> `readonly` **controls**: `string`
+
+The name of the group of buttons over the drawing, and theirs
+
+##### drawing
+
+> `readonly` **drawing**: (`label`, `nodeCount`, `edgeCount`) => `string`
+
+The accessible name of the drawing; `label` is the graph's own
+
+###### Parameters
+
+###### label
+
+`string`
+
+###### nodeCount
+
+`number`
+
+###### edgeCount
+
+`number`
+
+###### Returns
+
+`string`
+
+##### empty
+
+> `readonly` **empty**: `string`
+
+In place of a graph without nodes
+
+##### failed
+
+> `readonly` **failed**: `string`
+
+In place of a drawing that could not be loaded or started
+
+##### fit
+
+> `readonly` **fit**: `string`
+
+The button that shows the whole graph
+
+##### keys
+
+> `readonly` **keys**: `string`
+
+Describes the keys that work on the drawing, for assistive technology
+
+##### leaving
+
+> `readonly` **leaving**: (`relation`) => `string`
+
+In the text, before the nodes to which edges with this relation lead: their label or type, if they have one
+
+###### Parameters
+
+###### relation
+
+`string` \| `undefined`
+
+###### Returns
+
+`string`
+
+##### lost
+
+> `readonly` **lost**: `string`
+
+Over a drawing the browser has taken away, as it does when a page holds too many; it may come back
+
+##### menuKeys
+
+> `readonly` **menuKeys**: `string`
+
+Follows `keys` where the application listens to `onnodecontextmenu`
+
+##### node
+
+> `readonly` **node**: (`label`, `type`) => `string`
+
+The name of the button over the current node. Never answer an empty text: a node's label may be empty
+
+###### Parameters
+
+###### label
+
+`string`
+
+###### type
+
+`string` \| `undefined`
+
+###### Returns
+
+`string`
+
+##### overview
+
+> `readonly` **overview**: `string`
+
+The name of `GraphMinimap`
+
+##### slow
+
+> `readonly` **slow**: `string`
+
+Over the drawing in a browser that has WebGL2 only without a graphics card: no layout settles in view, and buttons,
+keys and methods move the view at once
+
+##### unsupported
+
+> `readonly` **unsupported**: `string`
+
+In place of the drawing in a browser without WebGL2
+
+##### zoomIn
+
+> `readonly` **zoomIn**: `string`
+
+The button that brings the view closer
+
+##### zoomOut
+
+> `readonly` **zoomOut**: `string`
+
+The button that takes the view further away
+
+***
+
+### GraphViewProps
+
+What `GraphView` takes. `Node` and `Edge` are the application's own types
+
+#### Type Parameters
+
+##### Node
+
+`Node` *extends* [`GraphNode`](#graphnode) = [`GraphNode`](#graphnode)
+
+##### Edge
+
+`Edge` *extends* [`GraphEdge`](#graphedge) = [`GraphEdge`](#graphedge)
+
+#### Properties
+
+##### children?
+
+> `optional` **children?**: `Snippet`\<\[\]\>
+
+Lies over the drawing, where there can be one: `GraphMinimap`, or elements of the application's own
+
+##### controls?
+
+> `optional` **controls?**: `boolean`
+
+Whether the buttons to zoom and to show the whole graph are over the drawing. True by default
+
+##### draggable?
+
+> `optional` **draggable?**: `boolean`
+
+Whether a node can be dragged; it then stays there until the next layout. True by default
+
+##### edges
+
+> **edges**: readonly `Edge`[]
+
+As `nodes`. An edge needs both its nodes
+
+##### edgeStyle?
+
+> `optional` **edgeStyle?**: (`edge`) => [`SomeOf`](#someof)\<[`EdgeStyle`](#edgestyle)\> \| `undefined`
+
+An edge's own style, over the graph's, as `nodeStyle`
+
+###### Parameters
+
+###### edge
+
+`Edge`
+
+###### Returns
+
+[`SomeOf`](#someof)\<[`EdgeStyle`](#edgestyle)\> \| `undefined`
+
+##### graphStyle?
+
+> `optional` **graphStyle?**: [`GraphStyle`](#graphstyle-1)
+
+The look of the graph, for all nodes and edges and by type. As with `nodes`, another object or function is another
+look, which costs work: keep one while it says the same. This holds for the callbacks that answer for a node or
+an edge too
+
+##### label
+
+> **label**: `string`
+
+The accessible name of the graph
+
+##### layout?
+
+> `optional` **layout?**: [`GraphLayout`](#graphlayout) \| [`LayoutFunction`](#layoutfunction)\<`Node`, `Edge`\>
+
+How the nodes are arranged, `auto` by default. The graph is laid out when the layout or an option it reads
+changes in value, by `relayout()`, and when it is another graph: one that shares no two nodes with the last. When
+it grows or shrinks, `hierarchy` and `radial` keep their shape around the node that got or lost the most
+neighbours, which stays; `force` settles from where the nodes are; under `concentric` and `grid` nodes stay, and
+new ones go near their neighbours. A function is a layout of the application's own, moved as `hierarchy` is when
+the graph grows. While its first answer is awaited a notice stands in place of the graph
+
+##### layoutOptions?
+
+> `optional` **layoutOptions?**: [`LayoutOptions`](#layoutoptions-1)
+
+What the layouts read besides the graph
+
+##### messages?
+
+> `optional` **messages?**: `Partial`\<[`GraphViewMessages`](#graphviewmessages)\>
+
+Replaces the component's own words, each on its own
+
+##### nodes
+
+> **nodes**: readonly `Node`[]
+
+Another array is other data. Keep one while the data stays: an inline `[]` is another on every update
+
+##### nodeStyle?
+
+> `optional` **nodeStyle?**: (`node`) => [`SomeOf`](#someof)\<[`NodeStyle`](#nodestyle-1)\> \| `undefined`
+
+A node's own style, over the graph's. What it says must also be in the node's data as text: a style alone does
+not reach the graph as text, nor a reader who cannot tell the colours apart.
+
+###### Parameters
+
+###### node
+
+`Node`
+
+###### Returns
+
+[`SomeOf`](#someof)\<[`NodeStyle`](#nodestyle-1)\> \| `undefined`
+
+##### onbackgroundclick?
+
+> `optional` **onbackgroundclick?**: () => `void`
+
+A click beside the nodes and edges
+
+###### Returns
+
+`void`
+
+##### onbackgroundcontextmenu?
+
+> `optional` **onbackgroundcontextmenu?**: (`at`) => `void`
+
+As `onedgecontextmenu`, beside the nodes and edges
+
+###### Parameters
+
+###### at
+
+[`MenuPoint`](#menupoint)
+
+###### Returns
+
+`void`
+
+##### oncurrent?
+
+> `optional` **oncurrent?**: (`node`) => `void`
+
+Hears which node the keys act on: when the focus arrives in the drawing and when it goes to another node, by the
+keyboard or a press
+
+###### Parameters
+
+###### node
+
+`Node`
+
+###### Returns
+
+`void`
+
+##### ondataissue?
+
+> `optional` **ondataissue?**: (`issue`) => `void`
+
+Hears of what in the data and styles is not drawn as given, once for each data. Without it, development builds
+warn in the console.
+
+###### Parameters
+
+###### issue
+
+[`DataIssue`](#dataissue)\<`Node`, `Edge`\>
+
+###### Returns
+
+`void`
+
+##### onedgecontextmenu?
+
+> `optional` **onedgecontextmenu?**: (`edge`, `at`) => `void`
+
+As `onnodecontextmenu`, of an edge: by the pointer alone
+
+###### Parameters
+
+###### edge
+
+`Edge`
+
+###### at
+
+[`MenuPoint`](#menupoint)
+
+###### Returns
+
+`void`
+
+##### onlayout?
+
+> `optional` **onlayout?**: (`resolved`) => `void`
+
+Hears which layout the nodes stand in, first and whenever it changes: what `auto` stands for, or the one named.
+Undefined for one of the application's own. Not called where nothing is drawn
+
+###### Parameters
+
+###### resolved
+
+[`ResolvedLayout`](#resolvedlayout) \| `undefined`
+
+###### Returns
+
+`void`
+
+##### onnodeclick?
+
+> `optional` **onnodeclick?**: (`node`, `click`) => `void`
+
+Called with the application's own node object when its node in the drawing is clicked, for both clicks of a
+double click too, or its name in the graph as text, which this makes a button
+
+###### Parameters
+
+###### node
+
+`Node`
+
+###### click
+
+[`NodeClick`](#nodeclick)
+
+###### Returns
+
+`void`
+
+##### onnodecontextmenu?
+
+> `optional` **onnodecontextmenu?**: (`node`, `at`) => `void`
+
+Asks for a menu of a node: by a secondary click, a long press, the menu key or Shift+F10 on the current node, or its
+button in the graph as text, which this adds. The browser's own menu then stays away. `GraphMenu` is one for it
+
+###### Parameters
+
+###### node
+
+`Node`
+
+###### at
+
+[`MenuPoint`](#menupoint)
+
+###### Returns
+
+`void`
+
+##### onnodedblclick?
+
+> `optional` **onnodedblclick?**: (`node`, `click`) => `void`
+
+With it a double click on a node does not zoom
+
+###### Parameters
+
+###### node
+
+`Node`
+
+###### click
+
+[`NodeClick`](#nodeclick)
+
+###### Returns
+
+`void`
+
+##### selected?
+
+> `optional` **selected?**: readonly `string`[]
+
+The ids of the nodes drawn as selected. The application owns the selection: a click changes nothing by itself
+
+##### showEdge?
+
+> `optional` **showEdge?**: (`edge`) => `boolean`
+
+Hides edges, as `showNode` does nodes
+
+###### Parameters
+
+###### edge
+
+`Edge`
+
+###### Returns
+
+`boolean`
+
+##### showNode?
+
+> `optional` **showNode?**: (`node`) => `boolean`
+
+Hides the nodes it answers false for, with their edges, from the drawing, the text and the counts. A hidden node
+keeps its place, so hiding moves nothing.
+
+###### Parameters
+
+###### node
+
+`Node`
+
+###### Returns
+
+`boolean`
+
+##### spotlight?
+
+> `optional` **spotlight?**: `string`
+
+The id of a node: all but it, its neighbours and the edges among them is muted
+
+***
+
+### LayoutOptions
+
+Each option is read by the layouts it names, and a change of it moves nothing under the others.
+
+#### Properties
+
+##### center?
+
+> `readonly` `optional` **center?**: readonly `string`[]
+
+For `radial`: the ids of the nodes in the middle. Unknown ids are left out; without a known one it is the node
+with the most edges.
+
+##### direction?
+
+> `readonly` `optional` **direction?**: `"BT"` \| `"TB"` \| `"LR"` \| `"RL"`
+
+For `hierarchy`: where an edge leads, from its source to its target. `BT`, bottom to top, is the default: with
+edges from child to parent the parents are on top.
+
+##### hierarchyTypes?
+
+> `readonly` `optional` **hierarchyTypes?**: readonly `string`[]
+
+For `hierarchy` and `auto`: the types of the edges that rank. Without it `hierarchy` ranks along every edge.
+
+***
+
+### MenuPoint
+
+Where a menu opens, in the window's pixels, as `clientX` and `clientY` of an event
+
+#### Properties
+
+##### x
+
+> `readonly` **x**: `number`
+
+##### y
+
+> `readonly` **y**: `number`
+
+***
+
+### NodeClick
+
+How a node was clicked
+
+#### Properties
+
+##### additive
+
+> `readonly` **additive**: `boolean`
+
+With Ctrl, Cmd or Shift held, which adds to a selection
+
+***
+
+### NodeStyle
+
+How a node is drawn. A colour is `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, or `rgb()` or `rgba()` with commas: the
+drawing is no HTML, so CSS variables, names and other functions mean nothing to it.
+
+#### Properties
+
+##### borderColor
+
+> `readonly` **borderColor**: `string`
+
+The colour of its border, seen where `borderWidth` is more than 0
+
+##### borderWidth
+
+> `readonly` **borderWidth**: `number`
+
+In pixels, inside the shape; 0 is no border
+
+##### color
+
+> `readonly` **color**: `string`
+
+What fills it
+
+##### shape
+
+> `readonly` **shape**: [`NodeShape`](#nodeshape)
+
+Its outline
+
+##### size
+
+> `readonly` **size**: `number`
+
+The radius in pixels, more than 0. Where neighbours usually stand closer than 2.5 times the graph's own node style is
+wide, all nodes, borders and edges are drawn smaller by one factor, down to dots of 2.5 pixels; nodes that are selected,
+hovered or in the spotlight stay near their size
+
+***
+
+### PictureOptions
+
+What `toPng` is asked for
+
+#### Properties
+
+##### scale?
+
+> `readonly` `optional` **scale?**: `number`
+
+The picture's pixels to one of the page; 2 if it is not given
+
+##### surface?
+
+> `readonly` `optional` **surface?**: `boolean`
+
+On the drawing's surface, or with `false` on nothing
+
+##### whole?
+
+> `readonly` `optional` **whole?**: `boolean`
+
+The whole graph, as `fit` would show it, instead of what is in view
+
+## Type Aliases
+
+### DataIssue
+
+> **DataIssue**\<`Node`, `Edge`\> = \{ `kind`: `"duplicate-node"`; `node`: `Node`; \} \| \{ `edge`: `Edge`; `kind`: `"dangling-edge"`; \} \| \{ `kind`: `"unplaced-node"`; `node`: `Node`; \} \| \{ `error`: `unknown`; `kind`: `"failed-layout"`; \} \| \{ `field`: `string`; `kind`: `"unusable-style"`; `of?`: `Node` \| `Edge`; `value`: `unknown`; \}
+
+Something in the application's data or styles that is not drawn as given
+
+#### Type Parameters
+
+##### Node
+
+`Node` *extends* [`GraphNode`](#graphnode) = [`GraphNode`](#graphnode)
+
+##### Edge
+
+`Edge` *extends* [`GraphEdge`](#graphedge) = [`GraphEdge`](#graphedge)
+
+#### Union Members
+
+##### Type Literal
+
+\{ `kind`: `"duplicate-node"`; `node`: `Node`; \}
+
+Its id is taken: the first node with an id is drawn
+
+***
+
+##### Type Literal
+
+\{ `edge`: `Edge`; `kind`: `"dangling-edge"`; \}
+
+One of its nodes is not in the data, as in a part of a larger graph
+
+***
+
+##### Type Literal
+
+\{ `kind`: `"unplaced-node"`; `node`: `Node`; \}
+
+The application's own layout gave it no usable place: it stands near its neighbours
+
+***
+
+##### Type Literal
+
+\{ `error`: `unknown`; `kind`: `"failed-layout"`; \}
+
+The application's own layout threw, rejected or answered no Map: the graph is laid out by `force`
+
+***
+
+##### Type Literal
+
+\{ `field`: `string`; `kind`: `"unusable-style"`; `of?`: `Node` \| `Edge`; `value`: `unknown`; \}
+
+A colour that cannot be read, a size of 0, an unknown shape: the next lower style's value is used
+
+###### field
+
+> `readonly` **field**: `string`
+
+###### kind
+
+> `readonly` **kind**: `"unusable-style"`
+
+###### of?
+
+> `readonly` `optional` **of?**: `Node` \| `Edge`
+
+The node or edge whose callback answered it; without one it is the graph's style
+
+###### value
+
+> `readonly` **value**: `unknown`
+
+***
+
+### GraphLayout
+
+> **GraphLayout** = `"auto"` \| `"force"` \| `"hierarchy"` \| `"radial"` \| `"concentric"` \| `"grid"`
+
+`auto` is `hierarchy` when `hierarchyTypes` names types of the data's edges, otherwise `force`
+
+***
+
+### GraphLayoutChooser
+
+> **GraphLayoutChooser** = `ReturnType`\<*typeof* [`GraphLayoutChooser`](#graphlayoutchooser-1)\>
+
+Chooses the layout. Its props are [GraphLayoutChooserProps](#graphlayoutchooserprops).
+
+***
+
+### GraphLegend
+
+> **GraphLegend** = `ReturnType`\<*typeof* [`GraphLegend`](#graphlegend-1)\>
+
+What the types of nodes and edges look like. Its props are [GraphLegendProps](#graphlegendprops).
+
+***
+
+### GraphMenu
+
+> **GraphMenu** = `ReturnType`\<*typeof* [`GraphMenu`](#graphmenu-1)\>
+
+A menu for a node, an edge or the background. Its props are [GraphMenuProps](#graphmenuprops).
+
+***
+
+### GraphMinimap
+
+> **GraphMinimap** = `ReturnType`\<*typeof* [`GraphMinimap`](#graphminimap-1)\>
+
+The overview map: the whole graph and the part in view. A child of [GraphView](#graphview); it takes no props.
+
+***
+
+### GraphSearch
+
+> **GraphSearch**\<`Node`\> = `InstanceType`\<*typeof* [`GraphSearch`](#graphsearch-1)\>
+
+A field that finds nodes by their label or id. Its props are [GraphSearchProps](#graphsearchprops).
+
+#### Type Parameters
+
+##### Node
+
+`Node` *extends* [`GraphNode`](#graphnode) = [`GraphNode`](#graphnode)
+
+***
+
+### GraphView
+
+> **GraphView**\<`Node`, `Edge`\> = `InstanceType`\<*typeof* [`GraphView`](#graphview-1)\>
+
+The graph, drawn and as text. Its props are [GraphViewProps](#graphviewprops); [the guide](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#methods) has its methods.
+
+#### Type Parameters
+
+##### Node
+
+`Node` *extends* [`GraphNode`](#graphnode) = [`GraphNode`](#graphnode)
+
+##### Edge
+
+`Edge` *extends* [`GraphEdge`](#graphedge) = [`GraphEdge`](#graphedge)
+
+***
+
+### LayoutFunction
+
+> **LayoutFunction**\<`Node`, `Edge`\> = (`data`, `options`) => `ReadonlyMap`\<`string`, [`GraphPlace`](#graphplace)\> \| `PromiseLike`\<`ReadonlyMap`\<`string`, [`GraphPlace`](#graphplace)\>\>
+
+A layout of the application's own: answers, or promises, where each node stands. It is given the application's own
+objects, hidden ones too, and `layoutOptions`. Keep one function while the layout stays: another one is another layout
+
+#### Type Parameters
+
+##### Node
+
+`Node` *extends* [`GraphNode`](#graphnode) = [`GraphNode`](#graphnode)
+
+##### Edge
+
+`Edge` *extends* [`GraphEdge`](#graphedge) = [`GraphEdge`](#graphedge)
+
+#### Parameters
+
+##### data
+
+###### edges
+
+readonly `Edge`[]
+
+###### nodes
+
+readonly `Node`[]
+
+##### options
+
+[`LayoutOptions`](#layoutoptions-1)
+
+#### Returns
+
+`ReadonlyMap`\<`string`, [`GraphPlace`](#graphplace)\> \| `PromiseLike`\<`ReadonlyMap`\<`string`, [`GraphPlace`](#graphplace)\>\>
+
+***
+
+### NodeShape
+
+> **NodeShape** = `"circle"` \| `"square"` \| `"diamond"` \| `"triangle"` \| `"octagon"` \| `"rectangle"`
+
+The shape of a node
+
+***
+
+### ResolvedLayout
+
+> **ResolvedLayout** = `Exclude`\<[`GraphLayout`](#graphlayout), `"auto"`\>
+
+A layout of its own, which `auto` is not
+
+***
+
+### SomeOf
+
+> **SomeOf**\<`Style`\> = `{ readonly [Field in keyof Style]?: Style[Field] }`
+
+Some of a style's fields. One that is missing or undefined leaves what the next lower style says.
+
+#### Type Parameters
+
+##### Style
+
+`Style`

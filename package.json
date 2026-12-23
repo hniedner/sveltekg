@@ -60,7 +60,7 @@
   "packageManager": "pnpm@12.19.0",
   "scripts": {
     "gate": "pnpm run gate:push && pnpm run test:browser",
-    "gate:push": "pnpm run static && pnpm run site:build && pnpm test && pnpm run package",
+    "gate:push": "pnpm run static && pnpm run site:build && pnpm test && pnpm run package && pnpm run api && test -z \"$(git status --porcelain docs/api)\"",
     "static": "prettier --check . && eslint . && stylelint src/lib/styles.css && pnpm run suppressions && svelte-check --tsconfig ./tsconfig.json --config ./svelte.config.js --fail-on-warnings && jscpd .",
     "suppressions": "sh scripts/suppressions.sh",
     "test": "vitest run --coverage",
@@ -69,6 +69,7 @@
     "site:serve": "node site/server.ts",
     "consumer": "pnpm run package && sh scripts/consumer.sh reports/pack/*.tgz",
     "mutation": "stryker run",
+    "api": "svelte-package -i src/lib -o dist && typedoc",
     "package": "rm -rf reports/pack && sh scripts/pack.sh reports/pack"
   },
   "prettier": {
@@ -113,6 +114,8 @@
     "stylelint": "18.2.0",
     "svelte": "5.61.0",
     "svelte-check": "4.8.0",
+    "typedoc": "0.28.20",
+    "typedoc-plugin-markdown": "4.14.1",
     "typescript": "6.0.3",
     "typescript-eslint": "8.75.0",
     "vite": "8.4.4",
