@@ -82,8 +82,9 @@
       edges: [],
       layout: () =>
         new Map([
-          ["n0", { x: 0, y: 0 }],
-          ["n1", { x: 60, y: 0 }],
+          // The label of the second would lie over the first, and that of the first over no node
+          ["n0", { x: 60, y: 0 }],
+          ["n1", { x: 0, y: 0 }],
           ["n2", { x: 1200, y: 0 }],
         ]),
     },

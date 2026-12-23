@@ -3,6 +3,7 @@ import type { DrawnGraph } from "./graph.ts";
 import { boxOf, type Place, type Places } from "./layout/place.js";
 import { usualDistance } from "./layout/place-new.js";
 import { closestAt, shareAt } from "./legible.js";
+import { withRoom, zoomOf, type End } from "./room.js";
 
 /** Sigma's own state for the whole of its box */
 export const WHOLE: CameraState = { x: 0.5, y: 0.5, angle: 0, ratio: 1 };
@@ -14,6 +15,8 @@ const NEAR = 0.5;
 const SAME = 1e-6;
 
 type Box = ReturnType<typeof boxOf>;
+/** Where the labels end that show once the whole graph is seen at a zoom */
+export type Ends = (whole: number) => readonly End[];
 
 interface Seen {
   getGraph(): DrawnGraph;
@@ -42,8 +45,13 @@ function onScreen(sigma: Seen, distance: number): number {
 
 /** All of it can be called apart from the object it is in */
 export interface Measured {
-  /** Measures the graph where its nodes are now, in the box that sigma scales it to. To be called before it is drawn */
-  readonly scale: (this: void, box: Box) => void;
+  /**
+   * Measures the graph where its nodes are now, in the box that sigma scales it to. Answers with the one that it is to
+   * have: with room for the labels that end beside it, if the nodes have room themselves. To be called before it is drawn
+   */
+  readonly scale: (this: void, box: Box, ends: Ends) => Box;
+  /** With the whole graph in view all nodes have room for their size, but for what the labels beside it take */
+  readonly hasRoom: (this: void) => boolean;
   /** Measures a graph that is about to be drawn in the same box. `size` is the usual radius of its nodes */
   readonly measure: (this: void, size?: number, graph?: DrawnGraph) => void;
   /** The view may from now on come as close as the graph allows, or as it is already */
@@ -73,6 +81,8 @@ function ruler(sigma: Seen) {
       // Measured anew when it is next asked for
       sides = "";
     },
+    /** What is usually between neighbours in units; Infinity where that is nothing */
+    usual: () => (distance / (longest ?? 1) > SAME ? distance : Infinity),
     room(this: void) {
       const { width, height } = sigma.getDimensions();
       const now = `${width} ${height}`;
@@ -94,7 +104,10 @@ function ruler(sigma: Seen) {
 /** How much room there is between the nodes, by which things are drawn smaller and the view comes closer */
 export function measurer(sigma: Seen): Measured {
   const camera = sigma.getCamera();
-  const { measure, room, keep } = ruler(sigma);
+  const { measure, room, keep, usual } = ruler(sigma);
+  // By how much the graph is smaller than it could be, for the labels beside it
+  let given = 1;
+  const isRoomy = (apart: number) => shareAt(apart, size) === 1;
   let size = 1;
   let limited = 0;
   // A view that is closer already stays, until the user has left it
@@ -105,7 +118,19 @@ export function measurer(sigma: Seen): Measured {
   };
   const limit = () => limitTo(closest());
   return {
-    scale: (box) => measure(placesIn(sigma.getGraph()), box),
+    scale(box, ends) {
+      const view = sigma.getDimensions();
+      measure(placesIn(sigma.getGraph()), box);
+      const zoom = zoomOf(box, view);
+      given = 1;
+      const roomy = isRoomy(usual() * zoom) ? withRoom(box, view, ends) : box;
+      if (roomy === box) return box;
+      given = zoom / zoomOf(roomy, view);
+      measure(placesIn(sigma.getGraph()), roomy);
+      return roomy;
+    },
+    // A digit may be lost on the way there and back
+    hasRoom: () => isRoomy(room() * given * (1 + SAME)),
     measure(now = size, graph = sigma.getGraph()) {
       size = now;
       measure(placesIn(graph));
@@ -113,9 +138,10 @@ export function measurer(sigma: Seen): Measured {
     },
     limit,
     keep() {
-      const [back, before] = [keep(), limited];
+      const [back, before, room] = [keep(), limited, given];
       return () => {
         back();
+        given = room;
         limitTo(before);
       };
     },

@@ -2,15 +2,14 @@
 // is wrong in many scripts, and lets labels lie over each other.
 import { middleOf, tipOf, type Line } from "./edge-line.js";
 import type { DrawnGraph, DrawnNode } from "./graph.ts";
-import { ladderOf, zoomsOf } from "./label-choice.js";
+import { GAP, ladderOf, meets, zoomsOf } from "./label-choice.js";
 import { Pen } from "./label-pen.js";
 import { WIDEST } from "./label-text.js";
 import type { Place } from "./layout/place.ts";
 import { FURTHEST, radiusIn } from "./legible.js";
+import type { End } from "./room.ts";
 import { ofNode, type EdgeState, type NodeState } from "./state-fields.js";
 
-// Between a node at its full size and its label, in pixels
-const GAP = 4;
 // The labels are chosen anew where the whole graph is drawn so many times larger or smaller, as in another window
 const OTHER = 1.25;
 // A step of the ladder may be the zoom itself, but for the last digits
@@ -34,8 +33,10 @@ interface Parts {
   readonly sigma: Seen;
   /** The camera's ratio at the closest view */
   readonly closest: () => number;
-  /** The share of their size that nodes are drawn at */
-  readonly share: () => number;
+  /** The share of their size that nodes are drawn at, now or at another ratio of the camera */
+  readonly share: (ratio?: number) => number;
+  /** Where the whole graph is seen all nodes have room for their size, but for what its labels take beside it */
+  readonly hasRoom: () => boolean;
   /** Has the graph drawn again, after which `draw` is to be called */
   readonly redraw: () => void;
 }
@@ -73,9 +74,22 @@ interface Choice {
   readonly whole: number;
   /** How close the view could come then */
   readonly nearest: number;
+  /** From which zoom labels were to lie over no node */
+  readonly clear: number;
 }
 
-function choose(sigma: Seen, pen: Pen, whole: number, nearest: number): Choice {
+const isNear = (a: number, b: number) => Math.abs(a - b) <= b / 1000;
+
+type Chooses = Pick<Parts, "sigma" | "closest" | "share" | "hasRoom">;
+
+// In a crowd seen from afar the nodes are dots: labels over them are better than none
+const clearFrom = ({ share, hasRoom }: Chooses, whole: number): number =>
+  hasRoom() ? 0 : whole / share(1);
+
+function choose(parts: Chooses, pen: Pen, whole: number): Choice {
+  const { sigma, closest } = parts;
+  const nearest = closest();
+  const clear = clearFrom(parts, whole);
   const graph = sigma.getGraph();
   const nodes = graph.mapNodes((key, { x, y, label, size }) => ({
     x,
@@ -84,23 +98,26 @@ function choose(sigma: Seen, pen: Pen, whole: number, nearest: number): Choice {
     size,
     edges: graph.degree(key),
   }));
-  const zooms = zoomsOf(nodes, ladderOf(whole / FURTHEST, whole / nearest), {
-    width: pen.width,
-    height: pen.height,
-  });
+  const ladder = ladderOf(whole / FURTHEST, whole / nearest);
+  const { width, height } = pen;
+  const zooms = zoomsOf(nodes, ladder, { width, height }, meets, clear);
   const from = new Map(
     graph.mapNodes((key) => key).map((key, i) => [key, zooms[i]]),
   );
-  return { from, whole, nearest };
+  return { from, whole, nearest, clear };
 }
 
-function chooser(sigma: Seen, pen: Pen, closest: () => number) {
-  let choice: Choice = { from: new Map(), whole: 0, nearest: 0 };
+function chooser(parts: Chooses, pen: Pen) {
+  const { sigma, closest } = parts;
+  let choice: Choice = { from: new Map(), whole: 0, nearest: 0, clear: 0 };
   let isStale = true;
   let movement: Movement = { arrived: true };
   const isOther = (now: number) => {
-    const { whole, nearest } = choice;
-    return now > whole * OTHER || now * OTHER < whole || closest() < nearest;
+    const { whole, nearest, clear } = choice;
+    const isLike = now <= whole * OTHER && whole <= now * OTHER;
+    return (
+      !isLike || closest() < nearest || !isNear(clearFrom(parts, now), clear)
+    );
   };
   return {
     /** Answers with what brings back those that are chosen now */
@@ -123,8 +140,15 @@ function chooser(sigma: Seen, pen: Pen, closest: () => number) {
       const now = zoom * sigma.getCamera().ratio;
       // It is 0 where a side is as long as the margins around the graph: no label has room, and to find that out takes long
       if (now <= 0 || !movement.arrived || !(isStale || isOther(now))) return;
-      choice = choose(sigma, pen, now, closest());
+      choice = choose(parts, pen, now);
       isStale = false;
+    },
+    /** Those that would be chosen; none while the nodes are on their way */
+    at(whole: number): Choice["from"] {
+      pen.takeFont();
+      // Those that are drawn are to be the same
+      isStale = true;
+      return movement.arrived ? choose(parts, pen, whole).from : new Map();
     },
     shows: (key: string, zoom: number) =>
       (choice.from.get(key) ?? Infinity) <= zoom * NEARLY,
@@ -208,16 +232,22 @@ function sampleIn(element: HTMLElement): HTMLElement {
   return sample;
 }
 
+// Where the labels of a choice end
+const endsOf = (sigma: Seen, pen: Pen, from: Choice["from"]): End[] =>
+  [...from].map(([key, zoom]) => {
+    const { x, label, size } = sigma.getGraph().getNodeAttributes(key);
+    const reach = size + GAP + pen.width(pen.short(label));
+    return { x, reach, from: zoom / NEARLY };
+  });
+
 /** Writes the labels of what the drawing library has drawn on a canvas over it */
-export function labels(
-  canvas: HTMLCanvasElement,
-  { element, sigma, closest, share, redraw }: Parts,
-) {
+export function labels(canvas: HTMLCanvasElement, parts: Parts) {
+  const { element, sigma, share, redraw } = parts;
   canvas.classList.add("skg-labels");
   // The graph as text has them, and the drawing a name
   canvas.setAttribute("aria-hidden", "true");
   const pen = new Pen(canvas, element);
-  const choice = chooser(sigma, pen, closest);
+  const choice = chooser(parts, pen);
   const writeNodes = nodeWriter(sigma, pen);
   const sample = sampleIn(element);
   let current: string | undefined;
@@ -238,6 +268,8 @@ export function labels(
       writeNodes((key) => choice.shows(key, zoom), current);
       writeEdge(sigma, pen, share());
     },
+    /** Where those end that show, once the whole graph is seen at this zoom */
+    ends: (whole: number) => endsOf(sigma, pen, choice.at(whole)),
     clear: () => pen.clear(),
     /** Until what it answers with is called the graph may be drawn otherwise, without another choice of labels after it */
     keep: () => choice.keep(),

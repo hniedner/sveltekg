@@ -54,7 +54,7 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
     (`src/lib/edge-line.ts`).
   - Sigma writes labels character by character from an atlas: Arabic and Hebrew come out reversed, Devanagari and Thai
     with their marks detached, and labels lie over each other (measured, 4.1.2). The package writes them on a 2D canvas of
-    its own after each render (`src/lib/labels.ts`), by whole strings. Which labels show is computed once for a layout, and again for other labels, sizes or a much larger view: a zoom for each from which it shows, so nothing flickers while the view moves (`src/lib/label-choice.ts`).
+    its own after each render (`src/lib/labels.ts`), by whole strings. Which labels show is computed once for a layout, and again for other labels, sizes or a much larger view: a zoom for each from which it shows, so nothing flickers while the view moves (`src/lib/label-choice.ts`). For the labels beside a graph that is shown whole the box that sigma scales it to is longer at the right (`src/lib/room.ts`). For that the labels are chosen a few times each time a graph with room is shown whole; while the view gets another size, once that has stayed for 150 ms.
     Writing them takes 0.2 to 1.2 ms of a frame at 2,000 nodes and 0.2 to 2.2 ms at 5,000; choosing them, once for a
     layout, 9 to 36 ms and 17 to 70 ms (measured in three engines on a busy machine). Firefox and WebKit keep the screen's
     rate at both sizes. Chromium, which draws in software here, does not, but its frames are a third shorter than with

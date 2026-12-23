@@ -90,6 +90,8 @@ package/dist/messages.d.ts
 package/dist/messages.js
 package/dist/motion.d.ts
 package/dist/motion.js
+package/dist/mover.d.ts
+package/dist/mover.js
 package/dist/octagon.d.ts
 package/dist/octagon.js
 package/dist/outline.d.ts
@@ -108,6 +110,8 @@ package/dist/present.d.ts
 package/dist/present.js
 package/dist/props.d.ts
 package/dist/props.js
+package/dist/room.d.ts
+package/dist/room.js
 package/dist/stage.d.ts
 package/dist/stage.js
 package/dist/state-fields.d.ts

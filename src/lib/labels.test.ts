@@ -208,7 +208,8 @@ const PLACES = new Map([
 const FAR = 1;
 const NEAR = 8;
 
-function stage(data = COLUMN, places: Places = PLACES) {
+// `full`: pixels to a unit from which nodes are drawn at their full size. The whole graph is seen at 1
+function stage(data = COLUMN, places: Places = PLACES, full = 0) {
   const element = document.createElement("div");
   // As the stylesheet has it: the token --skg-label is the element's colour
   element.style.color = INK;
@@ -253,7 +254,10 @@ function stage(data = COLUMN, places: Places = PLACES) {
       getEdgeDisplayData: () => ({ path: "line", curvature: 0 }),
     },
     closest,
-    share: () => share,
+    // As the view answers it: now, or at another ratio of the camera
+    share: (ratio = whole / zoom) =>
+      full === 0 ? share : Math.min(1, whole / ratio / full),
+    hasRoom: () => full === 0,
     redraw,
   });
   const look = () => {
@@ -277,6 +281,9 @@ function stage(data = COLUMN, places: Places = PLACES) {
     closest,
     setShare: (now: number) => {
       share = now;
+    },
+    setFull: (now: number) => {
+      full = now;
     },
     setRoom: (now: number) => {
       room = now;
@@ -571,10 +578,10 @@ test("another font of the element is what is written with, and measured", () => 
 
 test("a web font that has loaded has the labels measured and drawn again", () => {
   const nodes = ["a", "b"].map((id) => ({ id, label: `Label ${id}` }));
-  // The label is 56 px wide at first, and 168 then
+  // The label is 56 px wide at first, and 168 then. That of b would lie over a too
   const places = new Map([
-    ["a", { x: 0, y: 0 }],
-    ["b", { x: 150, y: 0 }],
+    ["a", { x: 150, y: 0 }],
+    ["b", { x: 0, y: 0 }],
   ]);
   const { texts, redraw, loadFont } = stage({ nodes, edges: [] }, places);
   expect(texts()).toHaveLength(2);
@@ -654,6 +661,112 @@ test("in a much smaller window the labels are chosen anew: some have room when t
   expect(texts()).toHaveLength(2);
   enlarge(1 / 10);
   expect(texts()).toEqual(["Label b"]);
+});
+
+// Forty pairs, far below each other, whose second node is 8 to 27.5 units right of the first and has more edges
+const PAIRS = Array.from({ length: 40 }, (_, i) => ({
+  ids: [`${i} a`, `${i} b`, `${i} c`],
+  y: -400 * i,
+  apart: 8 + i / 2,
+}));
+// Where the second ones have no label, those of the first have only the nodes in their way
+function paired(full: number, isLabelled: boolean) {
+  const drawn = stage(
+    {
+      nodes: PAIRS.flatMap(({ ids }) =>
+        ids.map((id) => ({
+          id,
+          label: isLabelled || !id.endsWith("b") ? id : "",
+        })),
+      ),
+      edges: PAIRS.map(({ ids: [, b, c] }) => ({ source: c, target: b })),
+    },
+    new Map(
+      PAIRS.flatMap(({ ids: [a, b, c], y, apart }) => [
+        [a, { x: 0, y }],
+        [b, { x: apart, y }],
+        [c, { x: -300, y }],
+      ]),
+    ),
+    full,
+  );
+  // All are in view, also from close by
+  drawn.resize(10_000, 400_000);
+  return drawn;
+}
+
+// What of the labels of the first nodes lies over the second ones at a zoom, as they are drawn, and which there are
+function firsts({ look, spot, zoomTo }: ReturnType<typeof stage>, now: number) {
+  zoomTo(now);
+  const written = look().filter(
+    ({ does, text }) => does === "fill" && text.endsWith(" a"),
+  );
+  return written.map(({ text, x, width }) => {
+    const second = spot(text.replace("a", "b")).x;
+    return {
+      text,
+      covers: x < second + SIZE - 1e-6 && second - SIZE + 1e-6 < x + width,
+    };
+  });
+}
+const covering = (stood: ReturnType<typeof firsts>, now: number) =>
+  stood.filter(({ covers }) => covers).map(({ text }) => `${text} at ${now}`);
+// From a quarter of the whole to the closest view, by 2 % each time
+const ZOOMS = Array.from({ length: 222 }, (_, i) => 1.02 ** i / 4);
+
+test("in a graph that has room when whole no label is written over a node of full size, at any zoom", () => {
+  const drawn = paired(0, false);
+  expect(
+    ZOOMS.flatMap((now) => covering(firsts(drawn, now), now)).slice(0, 3),
+  ).toEqual([]);
+  // Close enough each has its label
+  expect(firsts(drawn, 20)).toHaveLength(PAIRS.length);
+});
+
+test("in a crowd no label that begins to show where nodes have their full size is written over one", () => {
+  const full = 3;
+  const drawn = paired(full, true);
+  const early = new Set(
+    ZOOMS.filter((now) => now < full).flatMap((now) =>
+      firsts(drawn, now).map(({ text }) => text),
+    ),
+  );
+  // Some wait until there is room
+  expect(early.size).toBeLessThan(PAIRS.length);
+  expect(
+    ZOOMS.filter((now) => now >= full)
+      .flatMap((now) =>
+        covering(
+          firsts(drawn, now).filter(({ text }) => !early.has(text)),
+          now,
+        ),
+      )
+      .slice(0, 3),
+  ).toEqual([]);
+  expect(firsts(drawn, 20)).toHaveLength(PAIRS.length);
+});
+
+test("the labels that room is made for are those that are drawn then", () => {
+  const { it, texts, move } = stage();
+  const before = texts();
+  move("a", { x: 0, y: 400 });
+  // It is not told of
+  expect(texts()).toEqual(before);
+  const ends = it.ends(FAR).filter(({ from }) => from <= FAR);
+  expect(ends.length).toBeGreaterThan(before.length);
+  expect(texts()).toHaveLength(ends.length);
+});
+
+test("labels that were chosen before the graph had its box are chosen anew where its nodes have their size from another zoom on", () => {
+  // At first its nodes seem to have their size only from close by, where labels may lie over them until then
+  const drawn = paired(20, true);
+  drawn.texts();
+  drawn.setFull(3);
+  const wanted = paired(3, true);
+  const seen = (it: typeof drawn) =>
+    ZOOMS.map((now) => firsts(it, now).map(({ text }) => text));
+  expect(seen(drawn)).toEqual(seen(wanted));
+  expect(seen(wanted)).not.toEqual(seen(paired(20, true)));
 });
 
 test("a graph that is drawn a little larger keeps its choice", () => {
