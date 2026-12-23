@@ -129,9 +129,19 @@ function widestReach(boxes: readonly Box[]): number {
 
 type Meets = typeof meets;
 
+// The largest node of each place: a layout of the application's own may leave many on one, which the others lie within
+function largestOf(nodes: readonly Labelled[]): Labelled[] {
+  const at = new Map<string, Labelled>();
+  for (const node of nodes) {
+    const place = `${node.x} ${node.y}`;
+    if (node.size > (at.get(place)?.size ?? -1)) at.set(place, node);
+  }
+  return [...at.values()];
+}
+
 // Whether a label would lie over a node, there or closer
 function overNodes(nodes: readonly Labelled[], text: TextSize, meet: Meets) {
-  const discs = nodes.map(({ x, y, size }) => ({
+  const discs = largestOf(nodes).map(({ x, y, size }) => ({
     x,
     y,
     shift: 0,

@@ -405,3 +405,28 @@ test.each([
     expect(many / compared(5000)).toBeLessThan(4);
   },
 );
+
+test("many nodes on one place, as those a layout knows nothing of, are looked at as one: the largest", () => {
+  const many = Array.from({ length: 1000 }, (_, i) =>
+    at(0, 0, "", { size: 5 + (i % 7) }),
+  );
+  // Close to them, some under and some beside what the largest covers
+  const labelled = Array.from({ length: 9 }, (_, i) =>
+    at(i % 2 === 0 ? -30 : 12, 14 * (i - 4), `Concept ${i}`),
+  );
+  let comparisons = 0;
+  const from = choose(
+    [...labelled, ...many],
+    [1, 2],
+    text,
+    (...pair) => {
+      comparisons += 1;
+      return meets(...pair);
+    },
+    0,
+  );
+  const alone = [...labelled, at(0, 0, "", { size: 11 })];
+  expect(from.slice(0, 9)).toEqual(clearing(alone, [1, 2], 0).slice(0, 9));
+  expect(from.slice(0, 9)).not.toEqual(zooms(labelled, [1, 2]));
+  expect(comparisons).toBeLessThan(1000);
+});

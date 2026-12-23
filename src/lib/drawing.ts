@@ -73,6 +73,9 @@ const PRIMITIVES = {
   },
 } as const;
 
+// For how long the size stays before the graph is fitted into it, in milliseconds
+const CALM = 150;
+
 type Singles = ReturnType<typeof keepSingles>;
 
 const stylesWith = (size: Singles["size"]) =>
@@ -229,13 +232,19 @@ function followSize(
   sigma: Drawn,
   { resized }: Pick<ReturnType<typeof view>, "resized">,
   ...elements: HTMLElement[]
-): ResizeObserver {
+): () => void {
+  let calm: ReturnType<typeof setTimeout> | undefined;
   const observer = new ResizeObserver(() => {
     sigma.resize().scheduleRefresh();
-    resized();
+    // Room for labels takes longer than a frame in a large graph, and a window has another size in each
+    clearTimeout(calm);
+    calm = setTimeout(resized, CALM);
   });
   elements.forEach((element) => observer.observe(element));
-  return observer;
+  return () => {
+    observer.disconnect();
+    clearTimeout(calm);
+  };
 }
 
 /** Draws into `container`, whose size it follows. */
@@ -255,7 +264,7 @@ export function createDrawing(
   listenToDrags(sigma, events, nodeAt);
   const written = write(sigma, container, seen);
   const { quiet, take } = picturing(sigma, seen, written);
-  const observer = followSize(sigma, seen, container, written.sample);
+  const leaveSize = followSize(sigma, seen, container, written.sample);
   return {
     show(data, styles, places, movement) {
       graph = toGraph(data, styles, places, keys);
@@ -281,7 +290,7 @@ export function createDrawing(
     setDraggable: (is) => void sigma.setSetting("enableNodeDrag", is),
     current: (id) => written.current(keyOf(keys, id)),
     destroy() {
-      observer.disconnect();
+      leaveSize();
       written.destroy();
       sigma.kill();
     },
