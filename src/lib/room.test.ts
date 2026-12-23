@@ -20,6 +20,7 @@ import {
   type Seen,
   type Shape,
 } from "../../test/view-stage.ts";
+import { withRoom } from "./room.js";
 
 /** The graph in other units, and elsewhere */
 const drawnAt = ({ data, places }: Shape, scale: number, by = 0): Shape => ({
@@ -262,3 +263,17 @@ test("a label that is longer than a narrow view has room for is given as much as
   expect(more).toBeLessThanOrEqual(screen.width / 3 + 1e-6);
   expect(more).toBeGreaterThan(0.6 * (screen.width / 3));
 });
+
+test.each([
+  [1, 1],
+  [7, 3],
+  [12, 5],
+])(
+  "a label of the first node that just ends inside the view takes no room, in a graph of %i by %i",
+  (wide, high) => {
+    const box: Parameters<typeof withRoom>[0] = { x: [0, wide], y: [0, high] };
+    const view = { width: 240, height: 300 };
+    const ends = () => [{ x: 0, reach: 206, from: 0 }];
+    expect(withRoom(box, view, ends).x[1]).toBeCloseTo(wide, 6);
+  },
+);
