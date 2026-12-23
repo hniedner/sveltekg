@@ -45,6 +45,9 @@ function setup(isTaken = true) {
     moves: () => [isKept(mouse, "mousemovebody"), isKept(fingers, "touchmove")],
     lift: () => mouse.emit("mouseup"),
     liftFinger: () => fingers.emit("touchup"),
+    // The browser has not told that it was lifted
+    pressAgain: () => mouse.emit("mousedown"),
+    touchAgain: () => fingers.emit("touchdown"),
   };
 }
 
@@ -57,7 +60,7 @@ test("a graph without the dragged node comes: the node leaves the graph that is 
   expect(left()).toEqual(["1"]);
 });
 
-test.each(["lift", "liftFinger"] as const)(
+test.each(["lift", "liftFinger", "pressAgain", "touchAgain"] as const)(
   "after that the pointer moves nothing until %s",
   (up) => {
     const { next, moves, ...it } = setup();
