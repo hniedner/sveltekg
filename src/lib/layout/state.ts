@@ -55,9 +55,17 @@ export interface Glide {
   readonly from: Places;
 }
 
-/** Whether columns of the radial layout took the place of rings, or these of columns: that is another picture */
-export const isOtherForm = ({ drawn: before }: State, { drawn }: State) =>
-  !before?.sizes !== !drawn?.sizes;
+// In one column a name has no other side than the one it is given
+const isColumn = ({ names }: Partial<Arranged>) =>
+  [...(names?.values() ?? [])].some(({ only }) => only);
+
+// Of the forms of a layout only rings have sizes
+const formOf = ({ drawn }: State) =>
+  drawn?.sizes ? "rings" : isColumn(drawn ?? {}) ? "column" : "wide";
+
+/** Whether one column took the place of ranks, or columns that of rings, or the other way: that is another picture */
+export const isOtherForm = (last: State, now: State) =>
+  formOf(last) !== formOf(now);
 
 /** What the next layout of a graph that has grown is told. Dragged nodes say nothing of where they belong */
 export const beforeOf = (

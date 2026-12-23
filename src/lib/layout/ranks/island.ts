@@ -179,6 +179,8 @@ function inRanks(tried: Tried, { net }: Asks): Laid {
 
 // For lines beside the outermost nodes, in pixels
 const EDGE = 20;
+// The rows are farther apart where names have little room aside, but no more than ten times: a name may have none
+const NARROWEST = 0.1;
 
 // The same order as in ranks, down one column of leaves and on down the next
 function inRows(tried: Tried, asks: Asks): Laid {
@@ -192,7 +194,10 @@ function inRows(tried: Tried, asks: Asks): Laid {
     .sort((a, b) => a.at - b.at)
     .flatMap(({ nodes }) => nodes);
   const outline = outlineOf(asks, order, parents);
-  const { longer, wider } = spare(outline);
+  const { longer, wider } = spare({
+    ...outline,
+    aside: Math.max(NARROWEST, outline.aside),
+  });
   const puts = outline.puts.map((put) => {
     const along = put.along * longer;
     const hook = [along - RADIUS - 2, along] as const;

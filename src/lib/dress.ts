@@ -23,8 +23,10 @@ export function dressed(
     /** To be called after each drawing */
     sight,
     make(data: GraphData, styles: Styles, places: Places, runOf: RunOf) {
+      // Another ground restyles the graph that is there, which needs its own styles
+      const seen = sight();
       look = styles;
-      graph = toGraph(data, look, places, keys, { runOf, sight: sight() });
+      graph = toGraph(data, look, places, keys, { runOf, sight: seen });
       return graph;
     },
     /** The nodes stand elsewhere, and if that is told the edges run otherwise */
@@ -34,8 +36,9 @@ export function dressed(
     },
     /** Answers whether a label or the size of a node is another one */
     again(styles: Styles) {
+      const seen = sight();
       look = styles;
-      return restyle(graph, look, sight());
+      return restyle(graph, look, seen);
     },
   };
 }

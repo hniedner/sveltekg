@@ -41,7 +41,11 @@ class Ranks {
         join(seat, seat, rank);
     });
     seats.forEach(({ up }, seat) => {
-      for (const to of up) join(to, seat, seats[to].own + 1);
+      for (const to of up) {
+        const { own } = seats[to];
+        // A line without room of its own is not counted where it crosses others
+        if (this.has(seat, own + 1)) join(to, seat, own + 1);
+      }
     });
     order.forEach((_, rank) => this.number(rank));
   }

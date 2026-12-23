@@ -84,6 +84,32 @@ function frames() {
   };
 }
 
+/** Gives all elements a size, which none has in jsdom, and tells those who asked for it */
+function sizes() {
+  const told = new Set<() => void>();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      readonly tell: () => void;
+      constructor(tell: () => void) {
+        this.tell = tell;
+      }
+      observe() {
+        told.add(this.tell);
+      }
+      disconnect() {
+        told.delete(this.tell);
+      }
+    },
+  );
+  return (width: number, height: number): void => {
+    const { prototype } = HTMLElement;
+    vi.spyOn(prototype, "clientWidth", "get").mockReturnValue(width);
+    vi.spyOn(prototype, "clientHeight", "get").mockReturnValue(height);
+    told.forEach((tell) => tell());
+  };
+}
+
 const how = (still: boolean) => (still ? " at once" : "");
 
 function noting(heard: string[]) {
@@ -166,13 +192,7 @@ type Props = Partial<GraphViewProps<GraphNode>>;
 /** A graph whose drawing is still loading, under an overview map */
 export async function loadingGraph(props: Props = {}, on?: Browser) {
   browser(on);
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      disconnect() {}
-    },
-  );
+  const resize = sizes();
   const clock = frames();
   const heard: string[] = [];
   const made: (ReturnType<typeof noting> & { events: DrawingEvents })[] = [];
@@ -189,6 +209,8 @@ export async function loadingGraph(props: Props = {}, on?: Browser) {
   const now = () => made[made.length - 1];
   return {
     ...clock,
+    /** The view has another size from now on */
+    resize,
     create,
     made: () => made.length,
     /** What the drawing has been asked for since the last look */

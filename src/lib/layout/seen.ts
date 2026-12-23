@@ -20,12 +20,12 @@ export const UNSEEN: Seen = {
 /** The radius of a node */
 export const RADIUS = 10;
 
-/**
- * The view's sides, or the usual ones while it has none, for names of full size: smaller letters are as those in so much
- * larger a view
- */
+/** The view's sides, or the usual ones while it has none, as a hidden one */
+export const sidesOf = ({ view }: Pick<Seen, "view">): Seen["view"] =>
+  view.width > 0 && view.height > 0 ? view : UNSEEN.view;
+
+/** These sides for names of full size: smaller letters are as those in so much larger a view */
 export function viewOf({ view, letters = 1 }: Seen): Seen["view"] {
-  const { width, height } =
-    view.width > 0 && view.height > 0 ? view : UNSEEN.view;
+  const { width, height } = sidesOf({ view });
   return { width: width / letters, height: height / letters };
 }
