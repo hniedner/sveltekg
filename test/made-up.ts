@@ -87,6 +87,33 @@ function dense(size: number): GraphData {
 export const SHAPES = { centred, wide, deep, twoParents, dense };
 export type ShapeName = keyof typeof SHAPES;
 
+const WORDS = [
+  ...["amber", "kettle", "of", "the", "northern", "lantern", "with", "two"],
+  ...["handles", "for", "journeys", "compass", "drum"],
+];
+const START =
+  "a name that begins as many others do in a graph of made up things with a lid of brass and two handles of cedar and more";
+
+/** Other labels for a graph: of one to eight words, or alike but for their end */
+export const LABELS = {
+  words(i: number): string {
+    const next = random(i + 1);
+    const one = () => WORDS[Math.floor(next() * WORDS.length)];
+    const count = 1 + Math.floor(next() * 8);
+    return [...Array.from({ length: count }, one), i].join(" ");
+  },
+  alike: (i: number) => `${START.slice(0, 60)} ${i}`,
+  alikeLong: (i: number) => `${START.slice(0, 100)} ${i}`,
+};
+
+export const labelled = (
+  { nodes, edges }: GraphData,
+  labels: keyof typeof LABELS,
+): GraphData => ({
+  nodes: nodes.map((node, i) => ({ ...node, label: LABELS[labels](i) })),
+  edges,
+});
+
 export const VIEWS = {
   wide: { width: 1280, height: 720 },
   middle: { width: 820, height: 560 },

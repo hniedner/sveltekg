@@ -10,6 +10,12 @@ interface Waiting {
 // The sign that a name is cut stands where so many letters would: without them it is still read as the whole
 const LETTERS = 2;
 
+// What a name is cut to there, or was before it stood there in full
+function cutTextOf(label: string, { spot, cutTo }: Candidate) {
+  const lines = cutTo ?? spot.lines;
+  return isCut(label, lines) ? saidBy(lines) : undefined;
+}
+
 export class Said {
   // Each with the name that says it, or none where several do
   readonly #texts = new Map<string, string | undefined>();
@@ -36,11 +42,16 @@ export class Said {
     return this.#texts.has(said) && this.#texts.get(said) !== label;
   }
 
-  /** It stands there now, or no more */
-  say({ label }: Named, { spot }: Candidate, is = true): void {
-    if (!isCut(label, spot.lines)) return;
-    if (is) this.#add(saidBy(spot.lines), label);
-    else this.#texts.delete(saidBy(spot.lines));
+  /** It stands there now. Once it is there in full no other is cut to what it was cut to before */
+  say({ label }: Named, one: Candidate): void {
+    const said = cutTextOf(label, one);
+    if (said && !this.#texts.has(said)) this.#texts.set(said, label);
+  }
+
+  /** It stands there no more */
+  unsay({ label }: Named, one: Candidate): void {
+    const said = cutTextOf(label, one);
+    if (said && this.#texts.get(said) === label) this.#texts.delete(said);
   }
 
   /** Where a name would say what another one does it has its place in full, and waits there until it has the room */

@@ -7,15 +7,18 @@ export interface Reach {
   readonly y: number;
 }
 
+const acrossOf = ({ x0, x1, w }: Box) => Math.abs(x0) + Math.abs(x1) + w / 2;
+const upOf = ({ y0, y1, h }: Box) => Math.abs(y0) + Math.abs(y1) + h / 2;
+
 /** How far the furthest of all names reaches from its node, across and up or down */
 export const furthestOf = (
   names: readonly Box[],
   least: Reach = { x: 0, y: 0 },
 ): Reach =>
   names.reduce(
-    ({ x, y }, { x0, y0, x1, y1, w, h }) => ({
-      x: Math.max(x, Math.abs(x0) + Math.abs(x1) + w / 2),
-      y: Math.max(y, Math.abs(y0) + Math.abs(y1) + h / 2),
+    ({ x, y }, name) => ({
+      x: Math.max(x, acrossOf(name)),
+      y: Math.max(y, upOf(name)),
     }),
     least,
   );
@@ -23,13 +26,28 @@ export const furthestOf = (
 // Between names there is some room
 const MORE = 10;
 
-/** The names that show at a zoom, in cells as large as two that meet can be apart */
+const NEXT = [0, -1, 1];
+// The cells to so many on either side, the nearest first
+const upTo = (count: number): readonly number[] =>
+  count <= 1
+    ? NEXT
+    : Array.from({ length: 2 * count + 1 }, (_, i) =>
+        i % 2 === 0 ? i / 2 : -(i + 1) / 2,
+      );
+
+/**
+ * The names that show at a zoom, in cells as large as two that meet can be apart, going by how far the names were known
+ * to reach. One that reaches further is looked for in more of them
+ */
 export class Crowd<Name extends Placed> {
   readonly #cells = new Map<number, Name[]>();
   readonly #zoom: number;
   readonly #phases: readonly Phase[];
   readonly #wide: number;
   readonly #high: number;
+  // How far those reach that are in it
+  #across = 0;
+  #up = 0;
 
   constructor(zoom: number, { x, y }: Reach, phases: readonly Phase[]) {
     this.#zoom = zoom;
@@ -45,6 +63,8 @@ export class Crowd<Name extends Placed> {
   }
 
   add(name: Name): void {
+    this.#across = Math.max(this.#across, acrossOf(name));
+    this.#up = Math.max(this.#up, upOf(name));
     const at = this.#at(name);
     const there = this.#cells.get(at);
     if (there) there.push(name);
@@ -62,8 +82,11 @@ export class Crowd<Name extends Placed> {
 
   // Calls `visit` with those that stand near, until it answers that it is enough
   #near(name: Placed, visit: (other: Name) => boolean): void {
-    for (const right of AROUND)
-      for (const down of AROUND)
+    const far = (reach: number, cell: number) =>
+      upTo(Math.ceil((reach + MORE) / this.#zoom / cell));
+    const rows = far(this.#up + upOf(name), this.#high);
+    for (const right of far(this.#across + acrossOf(name), this.#wide))
+      for (const down of rows)
         if (this.#cells.get(this.#at(name, right, down))?.some(visit)) return;
   }
 
@@ -93,5 +116,3 @@ export class Crowd<Name extends Placed> {
     return all;
   }
 }
-
-const AROUND = [0, -1, 1] as const;

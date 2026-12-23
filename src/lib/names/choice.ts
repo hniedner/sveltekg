@@ -5,7 +5,8 @@ import type { Place } from "../layout/place.ts";
 import { FURTHEST } from "../legible.js";
 import type { End } from "../room.ts";
 import { readGraph, type Kept } from "./graph.js";
-import type { Name } from "./named.ts";
+import { shortBefore } from "./named.js";
+import type { Graph, Name } from "./named.ts";
 import type { Work } from "./parts.ts";
 import { Placing } from "./place.js";
 import { offOf, type Text } from "./spots.js";
@@ -57,6 +58,8 @@ export interface Parts {
 }
 
 export interface Choice {
+  /** All that the names were chosen by; empty where they are not to be seen */
+  readonly by: readonly unknown[];
   readonly placed: ReadonlyMap<string, Kept>;
   /** Adds those that show at a zoom that names are placed for: they are looked for only then */
   readonly find: (zoom: number) => Work;
@@ -68,6 +71,7 @@ export interface Choice {
 }
 
 export const NOTHING: Choice = {
+  by: [],
   placed: new Map(),
   *find() {},
   ...{ whole: 0, share: 1, letters: 1 },
@@ -89,6 +93,8 @@ export interface Frame {
   readonly isOpen?: boolean;
   /** Names that are not looked for */
   readonly isLeftOut?: (name: Name) => boolean;
+  /** What it was made of: the same shows the same */
+  readonly of?: readonly unknown[];
 }
 
 // The box of a name on the screen, from the middle of the view
@@ -118,6 +124,7 @@ export function frameOf(
       top < cover.y + cover.height + FREE &&
       top + h > cover.y - FREE;
   return {
+    of: [width, height, middle, covers],
     shows(node, spot, zoom) {
       const box = boxOf(node, spot, middle, zoom);
       const isIn =
@@ -148,6 +155,42 @@ export const isNone = (naming: Naming, isAgain: boolean) =>
 export const ANY: Frame = { shows: () => true, isOpen: true };
 export const SURE: Frame = { ...ANY, isLeftOut: ({ marked }) => !marked };
 
+// All that names are chosen by, as a text. Without the last digits, which may be others where a zoom or a place is told
+// again, and without the places that names had before
+const written = (by: readonly unknown[]): string =>
+  JSON.stringify(by, (key, value: unknown) => {
+    if (key === "kept") return undefined;
+    return typeof value === "number" ? value.toPrecision(9) : value;
+  });
+
+// Another font has another width for some
+const textBy = ({ names }: Graph, { width, height, most }: Text) => [
+  ...[height, most],
+  ...names.map(({ label }) => width(label)),
+];
+
+function* isSame(
+  now: readonly unknown[],
+  before: readonly unknown[],
+): Work<boolean> {
+  if (now.length === 0 || before.length === 0) return false;
+  const text = written(now);
+  yield;
+  return text === written(before);
+}
+
+// Finds the names of a zoom once those are found that were looked for before. That may have been left in the middle: what
+// it had found by then would be lost to the names that show
+function inTurn(find: (zoom: number) => Work): (zoom: number) => Work {
+  let left: Work | undefined;
+  return function* (zoom) {
+    if (left) yield* left;
+    left = find(zoom);
+    yield* left;
+    left = undefined;
+  };
+}
+
 // Where letters are smaller all is as it would be with letters of full size that much closer: names are placed for that
 export function* choose(
   { sigma, share, letters: lettersOf }: Parts,
@@ -155,31 +198,35 @@ export function* choose(
   naming: Naming,
   seenAt: number,
   frame: Frame,
-  before: Choice["placed"],
+  before: Choice,
 ): Work<Choice> {
   const letters = lettersOf();
-  const graph = readGraph(sigma.getGraph(), naming, before);
+  const graph = readGraph(sigma.getGraph(), naming, before.placed);
   const whole = seenAt / letters;
   const zooms = {
     far: whole / FURTHEST,
     whole,
     phases: phasesOf(share, seenAt, graph.size),
   };
-  const placed = new Map<string, Kept>();
   yield;
+  const by = frame.isOpen
+    ? []
+    : [graph, zooms, textBy(graph, text), frame.of ?? []];
+  if (yield* isSame(by, before.by)) return before;
+  const placed = new Map<string, Kept>();
   const placing = new Placing(graph, zooms, text, frame);
-  function* find(zoom: number): Work {
+  const find = inTurn(function* (zoom) {
     const found = yield* placing.to(zoom);
     found.forEach((spot, i) => {
       const { x, y } = graph.names[i];
       const before = placed.get(graph.keys[i])?.spot;
-      const short = before && before.from < Infinity ? before : undefined;
+      const short = spot.short ?? shortBefore(before, Infinity);
       placed.set(graph.keys[i], { x, y, spot: { ...spot, short } });
     });
-  }
+  });
   yield* find(whole);
   const drawn = shareIn(zooms.phases, whole);
-  return { placed, find, whole: seenAt, share: drawn, letters };
+  return { by, placed, find, whole: seenAt, share: drawn, letters };
 }
 
 // How far the names reach from their nodes
