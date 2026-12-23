@@ -156,10 +156,20 @@ export class Placing {
 
   // First those that stood somewhere before, then those that the layout has left room for, then the others
   *#step(zoom: number, crowd: Crowd<Shown>): Work {
-    this.#waiting = this.#board.said?.toldApart(this.#waiting) ?? this.#waiting;
+    this.#tellApart();
     yield* this.#show((it) => this.#keptOf(it, zoom), zoom, crowd);
     yield* this.#show(roomsOf, zoom, crowd);
-    yield* this.#show((it) => this.#wanted(it, zoom), zoom, crowd);
+    const wanted = (it: Waiting) => this.#wanted(it, zoom);
+    yield* this.#show(wanted, zoom, crowd);
+    // Some would say what one says that has just been shown
+    if (this.#tellApart()) yield* this.#show(wanted, zoom, crowd);
+  }
+
+  // Has names that would be cut to what another one says wait for their place in full. Answers whether there are more
+  #tellApart(): boolean {
+    const before = this.#waiting;
+    this.#waiting = this.#board.said?.toldApart(before) ?? before;
+    return this.#waiting.some((it, i) => it !== before[i]);
   }
 
   *#show(

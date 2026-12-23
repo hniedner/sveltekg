@@ -303,6 +303,27 @@ test("no name lies on a line that leads past the middle from one side to the oth
         expect(y < middle.y || y > middle.y + middle.height).toBe(true);
 });
 
+test("names in one narrow column that would all be cut to the same text stand in full, each beside its node", () => {
+  const ids = ["top", "second", "third", "fourth", "fifth"];
+  const nodes = ids.map((id) => ({
+    id,
+    label: `A name of quite some length, as the node ${id} has it`,
+  }));
+  const edges = ids.slice(1).map((source, i) => ({
+    ...{ source, target: ids[i], type: "is_a" },
+  }));
+  const it = wholeView(
+    { nodes, edges },
+    { view: { width: 300, height: 400 }, layout: "hierarchy" },
+  );
+  const names = it.names();
+  expect(names.map(({ id }) => id)).toEqual(ids);
+  expect(names.map(({ lines }) => lines.join(" "))).toEqual(
+    nodes.map(({ label }) => label),
+  );
+  expect(onEachOther(names)).toEqual([]);
+});
+
 // Of about 100 characters
 const LONG =
   "with a lid of brass and two handles of cedar for long journeys to the north in the first weeks of winter";
