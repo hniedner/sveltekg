@@ -66,8 +66,13 @@ export interface Choice {
   readonly placed: ReadonlyMap<string, Kept>;
   /** Adds those that show at a zoom that names are placed for: they are looked for only then */
   readonly find: (zoom: number) => Work;
-  /** Where a name has free ground at such a zoom, all of it, whatever other names there are */
-  readonly freeFor: (key: string, zoom: number) => readonly Spot[];
+  /** Where a label of full size, not of `letters`, has free ground at a node at such a zoom, whatever other names there are */
+  readonly freeFor: (
+    key: string,
+    label: string,
+    zoom: number,
+    letters: number,
+  ) => readonly Spot[];
   /** The zoom at which the graph was whole then */
   readonly whole: number;
   /** Of their size, what nodes were drawn at where the graph was whole, and what letters were */
@@ -163,6 +168,27 @@ export const isNone = (naming: Naming, isAgain: boolean) =>
 export const ANY: Frame = { shows: () => true, isOpen: true };
 export const SURE: Frame = { ...ANY, isLeftOut: ({ marked }) => !marked };
 
+const enlarged = (text: Text, by: number): Text => ({
+  ...text,
+  ...{ height: by * text.height, most: by * text.most },
+  width: (of) => by * text.width(of),
+});
+
+function freeIn(
+  placing: Placing,
+  keys: readonly string[],
+  text: Text,
+): Choice["freeFor"] {
+  let numbers: ReadonlyMap<string, number> | undefined;
+  return (key, label, zoom, letters) => {
+    numbers ??= new Map(keys.map((each, i) => [each, i]));
+    const index = numbers.get(key);
+    return index === undefined
+      ? []
+      : placing.freeFor(index, label, zoom, enlarged(text, 1 / letters));
+  };
+}
+
 // Finds the names of a zoom once those are found that were looked for before. That may have been left in the middle: what
 // it had found by then would be lost to the names that show
 function inTurn(find: (zoom: number) => Work): (zoom: number) => Work {
@@ -215,10 +241,8 @@ export function* choose(
   const by = frame.isOpen
     ? undefined
     : { graph, rest, widths: yield* widthsOf(graph, text) };
-  const freeFor = (key: string, zoom: number) =>
-    placing.freeFor(graph.keys.indexOf(key), zoom);
   return {
-    ...{ by, placed, find, freeFor },
+    ...{ by, placed, find, freeFor: freeIn(placing, graph.keys, text) },
     ...{ whole: seenAt, share: drawn, letters },
   };
 }

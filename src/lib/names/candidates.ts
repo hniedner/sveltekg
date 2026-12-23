@@ -78,7 +78,7 @@ const FEW = 2;
 const SOME = 6;
 // A pill covers so many lines of others at most, at any zoom
 export const PILL = 8;
-const ON_PILL: Look = { heads: true, beyond: 0, most: PILL };
+const ON_PILL: Look = { heads: true, beyond: 0, most: PILL, others: true };
 const OVER_LINES: Look = { heads: true, beyond: 0, most: FEW };
 const OVER_HEADS: Look = { heads: false, beyond: 0, most: Infinity };
 
@@ -291,7 +291,8 @@ function leastCut(
   let [best, least]: [Candidate | undefined, number] = [undefined, Infinity];
   for (const one of free) {
     const enough = Math.min(least, mostOf(one) + 1);
-    one.cut = under.linesUnder(index, one.spot, zoom, enough);
+    const { spot, look } = one;
+    one.cut = under.linesUnder(index, spot, zoom, enough, look.others);
     if (one.cut > mostOf(one)) one.taken = zoom * AGAIN;
     if (one.cut < enough) [best, least] = [one, one.cut];
     if (least === 0) break;

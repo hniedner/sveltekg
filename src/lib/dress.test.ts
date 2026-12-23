@@ -184,6 +184,20 @@ test("what is hovered is dark on a light ground and light on a dark one", () => 
   expect(Math.min(...hoveredIn(it).map(lightness))).toBeGreaterThan(200);
 });
 
+test("what is muted steps back on a light ground and on a dark one", () => {
+  const MUTED = { ...HOVERED, isHovered: false, muted: true };
+  const mutedIn = ({ dress }: ReturnType<typeof setup>) => [
+    ...dress.graph().mapEdges((_, edge) => ofEdge("color")(edge, MUTED)),
+    ofNode("color")(dress.graph().getNodeAttributes("0"), MUTED),
+  ];
+  const it = setup();
+  it.show(SMALL, PLACES);
+  expect(Math.min(...mutedIn(it).map(lightness))).toBeGreaterThan(200);
+  it.onGround(DARK);
+  it.dress.sight();
+  expect(Math.max(...mutedIn(it).map(lightness))).toBeLessThan(90);
+});
+
 test("the application's own colours of what is hovered stay on any ground", () => {
   const it = setup();
   const graphStyle: GraphStyle = {

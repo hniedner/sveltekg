@@ -165,21 +165,21 @@ export interface StateStyles {
 /** Whether dark lines are seen better on what the graph is drawn on, or light ones */
 export type Ground = "light" | "dark";
 
-// What is under the pointer stands out most from the ground
-const statesOn = (hovered: string): StateStyles => ({
+// What is under the pointer stands out most from the ground, and what is muted least
+const statesOn = (hovered: string, muted: string): StateStyles => ({
   node: {
     hovered: { borderColor: hovered, borderWidth: 2 },
     selected: { borderColor: "#f59e0b", borderWidth: 4 },
-    muted: { color: "#e5e7eb" },
+    muted: { color: muted },
   },
   edge: {
     hovered: { color: hovered },
-    muted: { color: "#e5e7eb" },
+    muted: { color: muted },
   },
 });
 const STATES: Record<Ground, StateStyles> = {
-  light: statesOn("#111827"),
-  dark: statesOn("#f9fafb"),
+  light: statesOn("#111827", "#e5e7eb"),
+  dark: statesOn("#f9fafb", "#374151"),
 };
 
 // Each state's fields over its default ones

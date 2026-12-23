@@ -126,10 +126,11 @@ export class Chooser {
     return this.#choice.placed;
   }
 
-  /** Where the name of a node has free ground in this view, all of it, whatever other names there are */
-  freeFor(key: string): readonly Spot[] {
+  /** Where a label of full size has free ground at a node in this view, all of it, whatever other names there are */
+  freeFor(key: string, label: string): readonly Spot[] {
     if (!this.#movement.arrived) return [];
-    return this.#choice.freeFor(key, this.#zoom / this.letters);
+    const { letters } = this;
+    return this.#choice.freeFor(key, label, this.#zoom / letters, letters);
   }
 
   /** Of their size, what letters are drawn at */

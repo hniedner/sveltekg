@@ -20,7 +20,7 @@ export function isClear(
   return (
     last <= zoom &&
     (lines === Infinity ||
-      under.linesUnder(index, spot, zoom, lines + 1) <= lines)
+      under.linesUnder(index, spot, zoom, lines + 1, lines > 0) <= lines)
   );
 }
 

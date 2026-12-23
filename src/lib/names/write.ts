@@ -7,7 +7,10 @@ import { ofNode, type NodeState } from "../state-fields.js";
 import type { Sides } from "./choice.ts";
 import type { Kept } from "./graph.ts";
 import type { Standing } from "./named.ts";
+import { isIn, inside } from "../in-view.js";
+import { WIDEST } from "../label-text.js";
 import { radiusIn } from "../legible.js";
+import { Stands, type Stand } from "./stands.js";
 import {
   blockOf,
   blocksOf,
@@ -37,6 +40,8 @@ const size = ofNode("size");
 // Between a name that is singled out and what else is there; pills reach further than their names
 const FREE = 4;
 const PILLS = 8;
+// No name reaches further from its node, in pixels
+const REACH = 1.5 * WIDEST;
 
 // The states of a node whose name shows in any case, from the lowest to the highest, which is written last; -1 for none
 const rankOf = (
@@ -49,7 +54,6 @@ const isRead = ({ isHovered, selected }: NodeState, isCurrent: boolean) =>
   isHovered || selected || isCurrent;
 
 type Shows = (spot: Standing) => boolean;
-type Stand = Pick<Spot, "side" | "lines">;
 // As a name is written now: closer it may be there in full
 const shownOf = ({ spot }: Kept, shows: Shows): Standing | undefined =>
   [spot, spot.short].find((one) => one && shows(one));
@@ -64,11 +68,6 @@ function restOf(
   return now && isWhole ? kept.spot : now;
 }
 
-const isNear = (at: number, reach: number, long: number) =>
-  at + reach > 0 && at - reach < long;
-const isIn = ({ x, y }: Place, { width, height }: Sides, w = 0, h = 0) =>
-  isNear(x, w / 2, width) && isNear(y, h / 2, height);
-
 const isOnPill = ({ under }: Written) => under.endsWith("pill");
 
 const lieOver = (a: Written, b: Written): boolean =>
@@ -76,12 +75,6 @@ const lieOver = (a: Written, b: Written): boolean =>
     (a.letters * a.spot.w + b.letters * b.spot.w) / 2 +
       (isOnPill(a) ? PILLS : FREE) &&
   Math.abs(a.y - b.y) < (a.letters * a.spot.h + b.letters * b.spot.h) / 2;
-
-// The nearest place at which all of it is in view, where it has room there
-const inside = (at: number, long: number, view: number): number => {
-  const half = FREE + long / 2;
-  return 2 * half > view ? at : Math.min(view - half, Math.max(half, at));
-};
 
 // `share`: of its size, that the node is drawn at
 function placeOf(
@@ -98,6 +91,8 @@ function placeOf(
 
 // Of a node that has just come and is on its way
 const NOWHERE = { side: "right", lines: [] } as const;
+
+const closerUp = (kept: Kept | undefined): Stand => kept?.spot ?? NOWHERE;
 
 // As at rest, or all of a name that is cut there
 function blockAt(
@@ -118,8 +113,8 @@ interface Now {
   readonly share: () => number;
   readonly letters: () => number;
   readonly placed: () => ReadonlyMap<string, Kept>;
-  /** Where a name has free ground in this view, all of it, whatever other names there are */
-  readonly freeFor: (key: string) => readonly Spot[];
+  /** Where a label has free ground at a node in this view, all of it, whatever other names there are */
+  readonly freeFor: (key: string, label: string) => readonly Stand[];
 }
 
 /** Writes the names of the nodes: those last that are singled out, to which others give way */
@@ -127,6 +122,7 @@ export class Writer {
   readonly #sigma: Seen;
   readonly #pen: Pen;
   readonly #now: Now;
+  readonly #stands = new Stands();
 
   constructor(sigma: Seen, pen: Pen, now: Now) {
     this.#sigma = sigma;
@@ -175,6 +171,9 @@ export class Writer {
       }))
       .filter(({ rank, label }) => rank >= 0 && label.trim() !== "")
       .sort((a, b) => a.rank - b.rank);
+    const { placed, way } = this.#now;
+    const keys = new Set(ranks.map(({ key }) => key));
+    this.#stands.begin([placed(), way()], keys);
     return new Map(
       ranks.map(({ key }) => [key, this.#single(key, key === current, shows)]),
     );
@@ -193,8 +192,7 @@ export class Writer {
     const isSeen = isIn(sigma.graphToViewport(node), view);
     const strong = isWhole ? "strong pill" : "pill";
     return {
-      x: isSeen ? inside(at.x, now.w, view.width) : at.x,
-      y: isSeen ? inside(at.y, now.h, view.height) : at.y,
+      ...(isSeen ? inside(at, view, now.w, now.h) : at),
       ...{ spot: now, letters: 1 },
       under: this.#now.way() === "pills" ? strong : "plate",
     };
@@ -208,20 +206,37 @@ export class Writer {
     return radiusIn(sigma, key, this.#now.share()) / own;
   }
 
-  // Where it shows at rest, or else rather on free ground than where it would stand closer up
+  // At the side where it stood when it was singled out: with the lines that it has there by now, if it does not stand
+  // elsewhere closer up
   #standOf(key: string, isWhole: boolean, shows: Shows): Stand {
     const kept = this.#now.placed().get(key);
-    const closer = kept?.spot ?? NOWHERE;
-    return restOf(kept, isWhole, shows) ?? this.#freeOf(key) ?? closer;
+    const rest = restOf(kept, isWhole, shows);
+    const own = rest ?? closerUp(kept);
+    if (!this.#isNear(key)) return own;
+    // With labels off nobody sees where it is at rest
+    const shown = this.#now.way() === "off" ? undefined : rest;
+    const first = this.#stands.of(key, () => shown ?? this.#freeOf(key) ?? own);
+    return own.side === first.side ? own : first;
   }
 
-  #freeOf(key: string): Spot | undefined {
+  // Whether some of its name may be in view
+  #isNear(key: string): boolean {
     const node = this.#sigma.getGraph().getNodeAttributes(key);
-    const share = this.#ownShare(key);
-    const { width, height } = this.#sigma.getDimensions();
-    return this.#now.freeFor(key).find((spot) => {
-      const { x, y } = placeOf(this.#sigma, node, spot, share);
-      return inside(x, spot.w, width) === x && inside(y, spot.h, height) === y;
+    const at = this.#sigma.graphToViewport(node);
+    return isIn(at, this.#sigma.getDimensions(), 2 * REACH, 2 * REACH);
+  }
+
+  // Rather where all of it is in view
+  #freeOf(key: string): Stand | undefined {
+    const sigma = this.#sigma;
+    const node = sigma.getGraph().getNodeAttributes(key);
+    const [view, text] = [sigma.getDimensions(), this.#now.text()];
+    const own = [size(node, sigma.getNodeState(key)), this.#ownShare(key)];
+    return this.#now.freeFor(key, node.label).find(({ side, lines }) => {
+      const spot = spotAt(side, blockOf(lines, text), own[0]);
+      const at = placeOf(sigma, node, spot, own[1]);
+      const { x, y } = inside(at, view, spot.w, spot.h);
+      return x === at.x && y === at.y;
     });
   }
 }

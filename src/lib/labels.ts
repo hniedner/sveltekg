@@ -113,7 +113,7 @@ function namesIn(parts: Parts, pen: Pen, way: () => LabelWay) {
     ...{ text, share, way },
     letters: () => choice.letters,
     placed: () => choice.placed,
-    freeFor: (key) => choice.freeFor(key),
+    freeFor: (key, label) => choice.freeFor(key, label),
   });
   return { choice, names };
 }

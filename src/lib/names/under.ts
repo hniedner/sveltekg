@@ -28,6 +28,8 @@ export interface Look {
   readonly beyond: number;
   /** So many lines at most: it is on a ground then, which cuts them */
   readonly most: number;
+  /** Those of the node itself are not counted */
+  readonly others?: boolean;
 }
 
 /** What else no name may cover, at a node by its number: the heads of arrows, and loops */
@@ -66,6 +68,8 @@ const from = (
   isBack
     ? { px: qx - x, py: qy - y, qx: px - x, qy: py - y }
     : { px: px - x, py: py - y, qx: qx - x, qy: qy - y };
+
+const isOf = ({ from, to }: Part, node: number) => from === node || to === node;
 
 export class Under {
   readonly #nodes: readonly Node[];
@@ -169,8 +173,14 @@ export class Under {
     return search.last;
   }
 
-  /** How many lines run under a place at a zoom or closer, counted to `most` */
-  linesUnder(node: number, spot: Spot, zoom: number, most: number): number {
+  /** How many lines run under a place at a zoom or closer, counted to `most`. `others`: without those of the node itself */
+  linesUnder(
+    node: number,
+    spot: Spot,
+    zoom: number,
+    most: number,
+    others = false,
+  ): number {
     const at = this.#nodes[node];
     const found = new Set<number>();
     const isUnder = strikes(spot, zoom, this.#phases);
@@ -181,6 +191,7 @@ export class Under {
       (index) => {
         this.#looked += 1;
         const part = this.#parts[index];
+        if (others && isOf(part, node)) return false;
         const piece = from(part, at, part.to === node);
         if (!found.has(part.way) && isUnder(piece)) found.add(part.way);
         return found.size >= most;

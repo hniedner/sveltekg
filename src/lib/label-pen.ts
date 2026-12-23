@@ -207,6 +207,10 @@ export class Pen {
     context.fillText(apart(text), x, y);
   }
 
+  /** As much of a line of an edge's label as fits into a width with its ground */
+  readonly cutTag = (line: string, most: number): string =>
+    shorten(line, this.slantedWidth, most - 2 * BESIDE);
+
   /** How large the label of an edge is on these lines */
   tagOf(lines: readonly string[]): Sides {
     const width = Math.max(...lines.map(this.slantedWidth)) + 2 * BESIDE;

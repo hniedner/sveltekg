@@ -75,12 +75,15 @@ export class Placing {
     return this.#board.fresh;
   }
 
-  /** Where a name has free ground at a zoom, all of it, whatever other names there are */
-  freeFor(index: number, zoom: number): readonly Spot[] {
-    const name = this.#graph.names[index];
-    if (!name) return [];
+  /** Where a label has free ground at a node at a zoom, all of it, whatever other names there are */
+  freeFor(
+    index: number,
+    label: string,
+    zoom: number,
+    text: Text,
+  ): readonly Spot[] {
     const asked = { under: this.#board.under, index, zoom, close: 0 };
-    return freeSpots(name, asked, this.#text);
+    return freeSpots({ ...this.#graph.names[index], label }, asked, text);
   }
 
   *#begin(): Work {
