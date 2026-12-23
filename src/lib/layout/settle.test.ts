@@ -2,7 +2,9 @@
 import { UndirectedGraph } from "graphology";
 import { expect, test } from "vitest";
 import type { GraphData } from "../data.ts";
+import { SeenForce } from "./force-seen.ts";
 import { ForceRun } from "./force.ts";
+import { UNSEEN } from "./seen.ts";
 import { layOut } from "./layout.ts";
 import { forceAtlas2 } from "./libraries.js";
 import { onCircle, type Place } from "./place.ts";
@@ -271,7 +273,7 @@ test.each([
   ["runs slowly", (calls: number) => calls * 20],
   ["jumps", (calls: number) => (calls % 7 === 0 ? calls * 1000 : calls)],
 ])("with a clock that %s the run ends where the layout does", (_name, time) => {
-  const run = new ForceRun(tree);
+  const run = new SeenForce(tree, UNSEEN);
   const queue = frames();
   let calls = 0;
   const last: boolean[] = [];

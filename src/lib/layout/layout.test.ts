@@ -67,8 +67,14 @@ const family = graph(
   "child>parent other>parent parent>top",
 );
 
+test("a hierarchy without a direction is that of bottom to top or right to left", () => {
+  const drawn = (direction?: "BT" | "RL") => [
+    ...layOut(family, "hierarchy", { direction }),
+  ];
+  expect([drawn("BT"), drawn("RL")]).toContainEqual(drawn());
+});
+
 test.each([
-  [undefined, "y", 1],
   ["BT", "y", 1],
   ["TB", "y", -1],
   ["LR", "x", 1],
@@ -86,21 +92,31 @@ test.each([
   },
 );
 
-test("a hierarchy ranks along the named edge types only; a node without one stands beside its neighbour, an isolated one beyond the ranks", () => {
+test("a hierarchy ranks along the named edge types only; a node without one stands after its neighbour, not as a root, an isolated one beyond the ranks", () => {
   const data = graph("a b c alone", "a>b:is_a c>b:part_of");
-  const at = spot(layOut(data, "hierarchy", { hierarchyTypes: ["is_a"] }));
+  const at = spot(
+    layOut(data, "hierarchy", { direction: "BT", hierarchyTypes: ["is_a"] }),
+  );
   const rank = at("b").y - at("a").y;
   expect(rank).toBeGreaterThan(0);
-  expect(Math.abs(at("c").y - at("b").y)).toBeLessThan(rank / 2);
+  // Its edge leads to b, which ranks it in no case above that
+  expect(at("c").y).toBeLessThan(at("b").y - rank / 2);
   const { y } = at("alone");
   expect(y > at("b").y || y < at("a").y).toBe(true);
   // Without the names every edge ranks
-  const all = spot(layOut(data, "hierarchy", {}));
+  const all = spot(layOut(data, "hierarchy", { direction: "BT" }));
   expect(all("c").y).toBeLessThan(all("b").y);
 });
 
-test("radial puts nodes on rings by their steps from the centre, edges taken either way, the unreachable outermost", () => {
-  const data = graph("u v r a b c d", "r>a b>a b>c d>r u>v");
+// A chain from one node, so long that radial has rings
+function chained(ids: string, edges: string, from: string): GraphData {
+  const tail = Array.from({ length: 100 }, (_, i) => `t${i}`);
+  const links = tail.map((id, i) => `${i ? tail[i - 1] : from}>${id}`);
+  return graph(`${ids} ${tail.join(" ")}`, `${edges} ${links.join(" ")}`);
+}
+
+test("radial puts many nodes on rings by their steps from the centre, edges taken either way, the unreachable outermost", () => {
+  const data = chained("u v r a b c d", "r>a b>a b>c d>r u>v", "c");
   const at = spot(layOut(data, "radial", { center: ["r"] }));
   const [a, b, c, d, u, v] = [..."abcduv"].map((id) =>
     distance(at(id), at("r")),
@@ -109,12 +125,12 @@ test("radial puts nodes on rings by their steps from the centre, edges taken eit
   expect(d).toBeCloseTo(a);
   expect(b).toBeGreaterThan(a * 1.1);
   expect(c).toBeGreaterThan(b * 1.1);
-  expect(u).toBeGreaterThan(c * 1.1);
+  expect(u).toBeGreaterThan(distance(at("t99"), at("r")));
   expect(v).toBeCloseTo(u);
 });
 
-test("radial with two centres puts both inside the ring of their neighbours", () => {
-  const data = graph("p q x w y", "p>x x>y q>w");
+test("radial with many nodes and two centres puts both inside the ring of their neighbours", () => {
+  const data = chained("p q x w y", "p>x x>y q>w", "y");
   const at = spot(layOut(data, "radial", { center: ["p", "q"] }));
   const middle = {
     x: (at("p").x + at("q").x) / 2,
@@ -191,7 +207,8 @@ test.each<[string, string[] | undefined, LayoutName]>([
   ["names a type the data has not", ["broader"], "force"],
   ["is absent", undefined, "force"],
 ])("auto, when hierarchyTypes %s, is %s", (_, hierarchyTypes, same) => {
-  const data = graph("a b c d", "a>b:is_a c>b:is_a d>c:part_of");
+  // No tree: a circle, so only the named type can make it a hierarchy
+  const data = graph("a b c d", "a>b:is_a c>b:is_a d>c:part_of a>d:is_a");
   const options = { hierarchyTypes };
   expect([...layOut(data, "auto", options)]).toEqual([
     ...layOut(data, same, options),
@@ -215,17 +232,23 @@ test("a hierarchy places every node of a dense graph with cycles, each apart", (
 });
 
 test("a hierarchy ranks a chain of 10,000", () => {
-  const at = spot(layOut(chain, "hierarchy", {}));
+  const at = spot(layOut(chain, "hierarchy", { direction: "BT" }));
   expect(at("n9999").y).toBeGreaterThan(at("n5000").y);
   expect(at("n5000").y).toBeGreaterThan(at("n0").y);
 });
 
 test("a hierarchy puts every parent beyond its child, also where a child has several, and over the middle of its family", () => {
   const data = graph("a b c d e f", "e>d d>c c>a e>a d>b b>a f>c");
-  const at = spot(layOut(data, "hierarchy", {}));
+  const at = spot(layOut(data, "hierarchy", { direction: "BT" }));
   for (const { source, target } of data.edges)
     expect(at(target).y).toBeGreaterThan(at(source).y);
-  const tree = spot(layOut(graph("p x y z", "x>p y>p z>p"), "hierarchy", {}));
+  const tree = spot(
+    layOut(
+      graph("p x y z x1 y1 z1", "x>p y>p z>p x1>x y1>y z1>z"),
+      "hierarchy",
+      { direction: "BT" },
+    ),
+  );
   const columns = ["x", "y", "z"].map((id) => tree(id).x);
   expect(tree("p").x).toBeCloseTo(
     (Math.min(...columns) + Math.max(...columns)) / 2,

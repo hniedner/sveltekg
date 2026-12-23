@@ -181,6 +181,11 @@ function strayed(data: GraphData, center: readonly string[]): string[] {
 }
 
 const hubs = names("p", 12);
+// A chain of single nodes under one, so long that radial has rings. It moves none that stands further in
+const chain = (from: string) => {
+  const ids = [from, ...names("t", 100)];
+  return ids.slice(1).map((id, i) => `${ids[i]}: ${id}`);
+};
 const scattered = (): GraphData => {
   const next = random(5);
   const pick = () => `n${Math.floor(next() * 300)}`;
@@ -200,7 +205,7 @@ const GRAPHS: Record<string, [GraphData, string[]]> = {
     tree(
       family("hub", names("p", 10)),
       ...names("p", 10).map((id, i) =>
-        family(id, names(`${id}-`, i === 4 ? 20 : 1)),
+        family(id, names(`${id}-`, i === 4 ? 90 : 1)),
       ),
     ),
     ["hub"],
@@ -238,6 +243,7 @@ test("an only child stands straight beyond its parent, and several side by side 
     "p11: e f",
     "c: g",
     "g: h",
+    ...chain("h"),
   );
   const at = spot(lay(data, "hub"));
   const beyond = (parent: string, ...ids: string[]) =>
@@ -257,7 +263,12 @@ test.each(hubs.map((one, i) => [one, hubs[(i + 1) % hubs.length]]))(
     const [ones, others] = [names("a", 6), names("b", 6)];
     const at = spot(
       lay(
-        tree(family("hub", hubs), family(one, ones), family(other, others)),
+        tree(
+          family("hub", hubs),
+          family(one, ones),
+          family(other, others),
+          ...chain("a0"),
+        ),
         "hub",
       ),
     );
@@ -291,7 +302,7 @@ test("two rings without any room to spare are turned so that each parent is at t
 });
 
 test("a node with two parents stands beyond the one that reaches it first", () => {
-  const { nodes, edges } = tree(family("hub", hubs), "p3: x");
+  const { nodes, edges } = tree(family("hub", hubs), "p3: x", ...chain("x"));
   // First in the data, but p4 comes after p3 on the ring
   const data = { nodes, edges: [{ source: "x", target: "p4" }, ...edges] };
   const at = spot(lay(data, "hub"));
@@ -299,7 +310,11 @@ test("a node with two parents stands beyond the one that reaches it first", () =
 });
 
 test("with two centres each one's neighbours stand on its side", () => {
-  const data = graph("p q a b c", "a>p b>p c>q");
+  const tail = names("t", 100);
+  const data = graph(
+    `p q a b c ${tail.join(" ")}`,
+    `a>p b>p c>q ${tail.map((id, i) => `${id}>${i ? tail[i - 1] : "c"}`).join(" ")}`,
+  );
   const at = spot(lay(data, "p", "q"));
   expect(
     ["a", "b"].map((id) => rooms(at("p"), at(id))).sort((a, b) => a - b),
