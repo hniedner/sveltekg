@@ -9,6 +9,7 @@ import type { Standing } from "./named.ts";
 import { radiusIn } from "../legible.js";
 import {
   blockOf,
+  blocksOf,
   isCut,
   offOf,
   spotAt,
@@ -40,6 +41,15 @@ const rankOf = (
   { isHovered, spotlit, selected }: NodeState,
   isCurrent: boolean,
 ): number => [selected, spotlit, isCurrent, isHovered].lastIndexOf(true);
+
+// Of these a name that is cut at rest is written whole
+const isRead = ({ isHovered, selected }: NodeState, isCurrent: boolean) =>
+  isHovered || selected || isCurrent;
+
+type Shows = (spot: Standing) => boolean;
+// As a name is written now: closer it may be there in full
+const shownOf = ({ spot }: Kept, shows: Shows): Standing | undefined =>
+  [spot, spot.short].find((one) => one && shows(one));
 
 const isNear = (at: number, reach: number, long: number) =>
   at + reach > 0 && at - reach < long;
@@ -73,29 +83,29 @@ function placeOf(
 // Of a node that has just come and is on its way
 const NOWHERE = { side: "right", lines: [] } as const;
 
-// All of a name, as it is written at rest if that is all of it
-function wholeAt(
-  { label }: DrawnNode,
+// As at rest, or all of a name that is cut there
+function blockAt(
+  label: string,
   text: Text,
-  size: number,
-  { side, lines }: Pick<Standing, "side" | "lines"> = NOWHERE,
-): Spot {
-  const block = isCut(label, lines)
-    ? wholeOf(label, text)
-    : blockOf(lines, text);
-  return spotAt(side, block, size);
+  lines: readonly string[],
+  isWhole: boolean,
+) {
+  if (isWhole && isCut(label, lines)) return wholeOf(label, text);
+  return lines.length > 0 ? blockOf(lines, text) : blocksOf(label, text)[0];
 }
 
-// All of a name that is singled out, on a ground, and in view as long as its node is
+// A name that is singled out, on a ground, and in view as long as its node is
 function single(
   sigma: Seen,
   text: Text,
   key: string,
   share: number,
-  spot?: Standing,
+  isWhole: boolean,
+  { side, lines }: Pick<Standing, "side" | "lines"> = NOWHERE,
 ): Written {
   const node = sigma.getGraph().getNodeAttributes(key);
-  const now = wholeAt(node, text, size(node, sigma.getNodeState(key)), spot);
+  const block = blockAt(node.label, text, lines, isWhole);
+  const now = spotAt(side, block, size(node, sigma.getNodeState(key)));
   const own = radiusIn(sigma, key, share) / size(node, sigma.getNodeState(key));
   const at = placeOf(sigma, node, now, own);
   const view = sigma.getDimensions();
@@ -124,7 +134,13 @@ export function writer(
   pen: Pen,
   { text, share, letters, placed }: Now,
 ) {
-  const singled = (current: string | undefined): Map<string, Written> => {
+  const singleOf = (key: string, isCurrent: boolean, shows: Shows): Written => {
+    const kept = placed().get(key);
+    const isWhole = isRead(sigma.getNodeState(key), isCurrent);
+    const now = kept && !isWhole ? shownOf(kept, shows) : undefined;
+    return single(sigma, text(), key, share(), isWhole, now ?? kept?.spot);
+  };
+  const singled = (shows: Shows, current?: string): Map<string, Written> => {
     const ranks = sigma
       .getGraph()
       .mapNodes((key, { label }) => ({
@@ -135,10 +151,7 @@ export function writer(
       .filter(({ rank, label }) => rank >= 0 && label.trim() !== "")
       .sort((a, b) => a.rank - b.rank);
     return new Map(
-      ranks.map(({ key }) => {
-        const spot = placed().get(key)?.spot;
-        return [key, single(sigma, text(), key, share(), spot)] as const;
-      }),
+      ranks.map(({ key }) => [key, singleOf(key, key === current, shows)]),
     );
   };
   // What is at rest: a node may be hidden since the names were chosen
@@ -149,16 +162,16 @@ export function writer(
     const at = placeOf(sigma, node, spot, share(), letters());
     return { ...at, spot, ground: spot.ground, letters: letters() };
   };
-  return (shows: (spot: Standing) => boolean, current: string | undefined) => {
+  return (shows: Shows, current: string | undefined) => {
     const view = sigma.getDimensions();
     const write = (it: Written) => {
       const { w, h } = it.spot;
       if (isIn(it, view, w, h)) pen.block(it.spot, it, it.ground, it.letters);
     };
-    const first = singled(current);
+    const first = singled(shows, current);
     const over = [...first.values()];
-    placed().forEach(({ spot: { short, ...spot } }, key) => {
-      const now = [spot, short].find((one) => one && shows(one));
+    placed().forEach((kept, key) => {
+      const now = shownOf(kept, shows);
       if (!now || first.has(key)) return;
       const it = resting(key, now);
       if (it && !over.some((other) => lieOver(it, other))) write(it);
