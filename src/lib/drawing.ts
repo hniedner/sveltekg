@@ -283,7 +283,7 @@ export function createDrawing(
   const nodeAt = (key: string) => nodeOf(graph(), key);
   const { follow, leave, release, pinch, measure, ...camera } = seen;
   listen(sigma, events, nodeAt, { leave, release, pinch });
-  listenToDrags(sigma, events, nodeAt);
+  const showGraph = listenToDrags(sigma, events, nodeAt);
   const written = write(sigma, container, seen);
   const { quiet, take } = picturing(sigma, seen, written);
   sigma.on("afterRender", dress.sight);
@@ -293,7 +293,7 @@ export function createDrawing(
       const made = dress.make(data, styles, places, runOf);
       measure(styles.size, made, movement.apart, movement.inPixels);
       written.moved(movement);
-      sigma.setGraph(made);
+      showGraph(made);
     },
     restyle(styles) {
       measure(styles.size);

@@ -507,6 +507,33 @@ test("a node that is hidden while it is dragged stays where it was then", async 
   expect(errors).toEqual([]);
 });
 
+// What the library picks under the pointer comes some frames later: with the pointer at rest over another node it comes
+// after the drag has ended, in each run
+test("a node that is hidden while it is dragged is let go over another one: that is hovered, and nothing fails", async ({
+  page,
+}) => {
+  const { drawing, errors, home } = await open(page, "act-drag");
+  const box = (await drawing.boundingBox())!;
+  const at = (spot: Spot) => [box.x + spot.x, box.y + spot.y] as const;
+  await page.mouse.move(...at(home.a!));
+  await page.mouse.down();
+  await page.mouse.move(...at({ x: home.a!.x + 1, y: home.a!.y + 1 }));
+  await page.mouse.move(...at({ x: home.a!.x + 40, y: home.a!.y + 60 }));
+  await settle(page);
+  await page
+    .getByRole("button", { name: "Hide a", exact: true })
+    .dispatchEvent("click");
+  await expect(drawing).toHaveAccessibleName(/4 nodes/);
+  await page.mouse.move(...at(home.b!), { steps: 3 });
+  await settle(page);
+  await settle(page);
+  await page.mouse.up();
+  await expect
+    .poll(async () => around(await picture(drawing), home.b!, HOVERED))
+    .toBeGreaterThan(20);
+  expect(errors).toEqual([]);
+});
+
 test("quick turns of the wheel zoom as far as the drawing library takes them", async ({
   page,
 }) => {
