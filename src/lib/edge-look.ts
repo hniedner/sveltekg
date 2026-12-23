@@ -37,14 +37,41 @@ const stepOf = (share: number) =>
 // Lightness from which dark lines are seen better than light ones, by the usual weights of the channels
 const LIGHT = 128;
 
-const channelsOf = (color: string): number[] =>
-  (/^rgba?\((.*)\)$/.exec(color)?.[1].match(/[\d.]+/g) ?? []).map(Number);
+// As a browser paints it: a colour in a wider notation, as oklch(), is computed to the same text
+function painted(color: string): number[] {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1;
+  const context = canvas.getContext("2d");
+  if (!context) return [];
+  context.fillStyle = color;
+  context.fillRect(0, 0, 1, 1);
+  const [red, green, blue, alpha] = context.getImageData(0, 0, 1, 1).data;
+  return [red, green, blue, alpha / 255];
+}
 
-/** `color` as a browser computes it. Without a colour, or one that lets the page through, it is light */
-export function groundOf(color: string): Ground {
+const RGB = /^rgba?\((.*)\)$/;
+const channelsOf = (color: string): number[] =>
+  RGB.exec(color)?.[1]
+    .match(/[\d.]+/g)
+    ?.map(Number) ?? painted(color);
+
+// `color` as a browser computes it. Without a colour, or one that lets the page through, it is light
+function groundOf(color: string): Ground {
   const [red, green, blue, alpha = 1] = channelsOf(color);
   const lightness = 0.299 * red + 0.587 * green + 0.114 * blue;
   return alpha > 0 && lightness < LIGHT ? "dark" : "light";
+}
+
+// It is asked with each drawing
+function groundIn(style: CSSStyleDeclaration): () => Ground {
+  let color: string | undefined;
+  let ground: Ground = "light";
+  return () => {
+    if (style.backgroundColor === color) return ground;
+    color = style.backgroundColor;
+    ground = groundOf(color);
+    return ground;
+  };
 }
 
 /**
@@ -56,11 +83,11 @@ export function followSight(
   share: () => number,
   changed: (sight: Sight) => void,
 ): () => Sight {
-  const style = getComputedStyle(element);
+  const ground = groundIn(getComputedStyle(element));
   let last = FULL;
   return () => {
     const now = {
-      ground: groundOf(style.backgroundColor),
+      ground: ground(),
       share: stepOf(share()),
     };
     const isOther = now.ground !== last.ground || now.share !== last.share;
