@@ -43,15 +43,6 @@ export const NO_WISH: Omit<Wish, "still"> = {
   zoom: 0,
 };
 
-/** What is asked for by now, after `before`, which was overtaken by a graph that is yet to be shown whole */
-export function after(
-  before: Omit<Wish, "still">,
-  now: Omit<Wish, "still">,
-): Omit<Wish, "still"> {
-  if (now.whole || now.anew) return now;
-  return { ...now, to: now.to ?? before.to, zoom: now.zoom + before.zoom };
-}
-
 function flyTo(
   drawing: Pick<Drawing, "jumpTo" | "glideTo">,
   { nodes }: GraphData,

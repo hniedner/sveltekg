@@ -257,4 +257,6 @@ package/dist/visible.d.ts
 package/dist/visible.js
 package/dist/webgl.d.ts
 package/dist/webgl.js
+package/dist/wishes.d.ts
+package/dist/wishes.js
 package/package.json
