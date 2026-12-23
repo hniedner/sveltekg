@@ -230,6 +230,8 @@ package/dist/props.d.ts
 package/dist/props.js
 package/dist/room.d.ts
 package/dist/room.js
+package/dist/sizing.d.ts
+package/dist/sizing.js
 package/dist/stage.d.ts
 package/dist/stage.js
 package/dist/state-fields.d.ts

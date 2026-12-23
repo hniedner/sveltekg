@@ -86,6 +86,21 @@ button:not([class]) {
 .props-unseen {
   visibility: hidden;
 }
+/* A panel that opens in steps, to the height that a drawing has by itself */
+@property --opened {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 384px;
+}
+@keyframes open {
+  from {
+    --opened: 6px;
+  }
+}
+.opening {
+  --skg-height: var(--opened);
+  animation: open 600ms linear;
+}
 /* Said in a notation that browsers do not compute to rgb() */
 .dark-drawing {
   --skg-drawing: oklch(0.21 0.03 265);
