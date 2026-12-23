@@ -1,5 +1,6 @@
 // An arrow head stands at a node, and the edges that come in on one trunk have one head: a parent with six children, whose
-// lines join before they reach it. The edges are pure red and thin; only in a head is a square of them all red.
+// lines join before they reach it. The edges are pure red and thin; only in a head is a square of them all red. And a
+// line runs level out of its node before it goes over to the other, which is where the names are kept clear of it.
 import { expect, test, type Page } from "@playwright/test";
 import { pixels, type Pixels } from "./page.ts";
 import { drawingOf, openProps } from "./props.ts";
@@ -66,3 +67,41 @@ for (const view of ["wide", "narrow"])
       .poll(async () => (await heads(page)).map((away) => away <= 8))
       .toEqual([true]);
   });
+
+// The middle of each dot
+function dots(shown: Pixels) {
+  return blobs(solid(shown, 3, "blue")).map((blob) => ({
+    x: blob.reduce((sum, [x]) => sum + x + 1, 0) / blob.length,
+    y: blob.reduce((sum, [, y]) => sum + y + 1, 0) / blob.length,
+  }));
+}
+
+// Of the children, which stand in a column beside their one parent: those whose line is not level with them a quarter
+// of the way to it
+async function bentAtOnce(page: Page) {
+  const shown = await pixels(drawingOf(page));
+  const all = dots(shown).sort((a, b) => a.x - b.x);
+  const parent = all.length === 10 ? [all[0], all[9]] : [];
+  const [one] = parent.filter((end) =>
+    all.every((other) => other === end || Math.abs(other.x - end.x) > 20),
+  );
+  if (!one) return ["no parent beside a column of nine"];
+  return all
+    .filter((child) => child !== one)
+    .filter((child) => {
+      const x = Math.round(child.x + (one.x - child.x) / 4);
+      return ![-2, -1, 0, 1, 2].some((off) => {
+        const { r, g } = pixelIs(shown, x, Math.round(child.y) + off);
+        return r > 200 && g < 150;
+      });
+    })
+    .map(({ y }) => Math.round(y));
+}
+
+test("the lines of a hierarchy run level out of each child before they go over to the parent", async ({
+  page,
+}) => {
+  const nine = Array.from("bcdefghij", (child) => `${child}>a`).join("+");
+  await openProps(page, `layout=hierarchy&edges=${nine}&view=wide`);
+  await expect.poll(() => bentAtOnce(page)).toEqual([]);
+});
