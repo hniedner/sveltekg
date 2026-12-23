@@ -36,8 +36,8 @@ const AT_ONCE = 1000;
 export class Positions {
   #state: State | undefined;
   #layout = 0;
-  /** Asked for with each layout */
-  seen: (data: GraphData) => Seen = () => UNSEEN;
+  /** Asked for with each layout: one from scratch, or one of a graph that has grown and keeps its picture */
+  seen: (data: GraphData, isGrown: boolean) => Seen = () => UNSEEN;
   #run: SeenForce | undefined;
   // The run settles a change, and there are places already
   #again = false;
@@ -301,7 +301,7 @@ export class Positions {
   ): Places {
     this.#dropDragged(data);
     this.#begun = this.#arrived = true;
-    const seen = this.seen(data);
+    const seen = this.seen(data, true);
     const center = middle(active, data, options.center, last.center);
     const next = { ...last, data, center };
     if (RANKED.has(active)) {
@@ -346,7 +346,7 @@ export class Positions {
     options: LayoutOptions,
   ): Arrangement {
     const active = resolve(data, name, options);
-    const seen = this.seen(data);
+    const seen = this.seen(data, false);
     const run = active === "force" ? new SeenForce(data, seen) : undefined;
     const drawn = run ? undefined : arrange(data, active, options, seen);
     const positions = new Map(run?.places() ?? drawn!.places);

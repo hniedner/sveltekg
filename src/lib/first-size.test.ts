@@ -33,8 +33,12 @@ const HIDDEN = { width: 0, height: 0 };
 const LAID_OUT = ["show a b c d", "fit"];
 
 // With the time that a size must stay under the test's hand
-async function hidden(view = HIDDEN) {
-  const it = await drawnGraph(HIERARCHY, { view });
+async function hidden(
+  view = HIDDEN,
+  props: Parameters<typeof drawnGraph>[0] = HIERARCHY,
+  still = false,
+) {
+  const it = await drawnGraph(props, { view, still });
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   const open = (steps: [width: number, height: number][], each = 16) =>
     it.after(() =>
@@ -106,6 +110,58 @@ test("the last node that is flown to while the graph is hidden is where the view
   expect(it.wait()).toEqual([...LAID_OUT, "glide to d"]);
   // Done, and not again with the next change
   expect(it.after(() => it.graph.zoomIn())).toEqual(["zoom 1"]);
+});
+
+test.each([
+  ["a panel that opens", { width: 6, height: 480 }],
+  ["a view that changes a little at first", { width: 1265, height: 480 }],
+])(
+  "%s: the node that is flown to before its size is at rest is where the view goes then",
+  async (_, first) => {
+    const it = await hidden(first);
+    expect(it.after(() => it.graph.flyTo("d"))).toEqual(["glide to d"]);
+    it.open([
+      [700, 480],
+      [1280, 480],
+    ]);
+    expect(it.wait()).toEqual([...LAID_OUT, "glide to d"]);
+    expect([...it.open([[300, 480]]), ...it.wait()]).toEqual([]);
+  },
+);
+
+test("laid out anew just after the view has another size, it is laid out for that, once", async () => {
+  const it = await hidden({ width: 1280, height: 720 });
+  it.open([[1280, 720]]);
+  it.wait();
+  expect(form(it)).toBe("side by side");
+  it.open([[300, 480]]);
+  expect(it.after(() => it.graph.relayout())).toEqual(LAID_OUT);
+  expect(form(it)).toBe("one column");
+  expect(it.wait()).toEqual([]);
+});
+
+test("laid out anew while the view is on its way to another size, it is so again once that is at rest", async () => {
+  const it = await hidden({ width: 1280, height: 720 });
+  it.open([[1280, 720]]);
+  it.wait();
+  it.open([[1200, 720]]);
+  expect(it.after(() => it.graph.relayout())).toEqual(LAID_OUT);
+  expect(it.open([[300, 480]])).toEqual([]);
+  expect(it.wait()).toEqual(LAID_OUT);
+  expect(form(it)).toBe("one column");
+});
+
+test("a zoom that is asked for while the graph is hidden and settles out of sight is done once, after both", async () => {
+  const it = await hidden(HIDDEN, { ...HIERARCHY, layout: "force" }, true);
+  expect(it.after(() => it.graph.zoomIn())).toEqual([]);
+  // The same graph in other objects: it is drawn once more
+  await it.change({ nodes: [...nodes] });
+  await it.change({ nodes: [...nodes] });
+  it.open([[300, 480]]);
+  it.wait();
+  it.since();
+  while (it.waiting()) it.frame();
+  expect(it.since()).toEqual(["place arrived at once", "zoom 1 at once"]);
 });
 
 test("a graph that is taken away before its size is at rest is not laid out again", async () => {

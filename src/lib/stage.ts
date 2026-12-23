@@ -16,8 +16,6 @@ import type { GraphLayout, GraphNode, LayoutFunction } from "./types.ts";
 export interface Stage {
   readonly drawing: Drawing;
   readonly positions: Positions;
-  /** No layout of it is seen yet: it waits for its first size, or for the application's own to answer */
-  readonly isUnseen: () => boolean;
 }
 
 interface Hears {
@@ -29,17 +27,20 @@ interface Hears {
   menu(under: Under): Tell;
   /** The browser has taken the drawing away, or given it back */
   lost(now: boolean): void;
-  /** The graph is to be drawn as it is laid out by now: a layout of the application's own has answered, for one */
-  answered(): void;
+  /**
+   * The graph is to be drawn as it is laid out by now. `isAnew`: in place of one that nobody has looked at, as it waited
+   * for its size, or for a layout of the application's own
+   */
+  answered(isAnew: boolean): void;
 }
 
 // The names in the element's font, and its size
 const seenIn =
-  (element: HTMLElement, sizeNow: () => Seen["view"]) =>
-  ({ nodes }: GraphData): Seen => {
+  (element: HTMLElement, size: ReturnType<typeof sizing>) =>
+  ({ nodes }: GraphData, isGrown: boolean): Seen => {
     const pen = new Pen(document.createElement("canvas"), element);
     pen.takeFont();
-    const view = sizeNow();
+    const view = isGrown ? size.grown() : size.anew();
     const letters = lettersOf(nodes.length, view, pen.font);
     return { width: pen.width, line: pen.height, view, letters };
   };
@@ -99,15 +100,16 @@ export function start(
   load()
     .then(([{ createDrawing }, { Positions }]) => {
       if (ended) return;
-      const positions = new Positions(() => hears.answered());
+      const positions = new Positions(() =>
+        hears.answered(positions.awaited === "anew"),
+      );
       // Before the drawing, which so has the new places when it fits them into the size
       const size = sizing(element, () => {
-        // Nobody has seen it yet, or for no longer than a size takes to come to rest
         positions.forget();
-        hears.answered();
+        hears.answered(true);
       });
       leaveSize = size.end;
-      positions.seen = seenIn(element, size.now);
+      positions.seen = seenIn(element, size);
       own = createDrawing(element, {
         ...pressing(
           pointer,
@@ -118,8 +120,7 @@ export function start(
         onLost: () => hears.lost(true),
         onRestored: () => hears.lost(false),
       });
-      const isUnseen = () => positions.awaited === "anew" || size.isUnseen();
-      hears.ready({ drawing: own, positions, isUnseen });
+      hears.ready({ drawing: own, positions });
     })
     .catch((error: unknown) => {
       if (ended) return;

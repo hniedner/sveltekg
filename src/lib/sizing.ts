@@ -32,35 +32,36 @@ function sizeOf(element: HTMLElement): Size | undefined {
   return width > 0 && height > 0 ? { width, height } : undefined;
 }
 
+const NONE: Size = { width: 0, height: 0 };
+const orUsual = (size: Size) => (size === NONE ? UNSEEN.view : size);
+
 /**
- * The element's size for a layout: as it was at rest, also while it is hidden or on its way to another one. `first`
- * hears of its first size at rest, if the graph was laid out for another one or for none
+ * The element's size for a layout. One from scratch is for the size of now, and if that does not stay, or there is none
+ * yet, for no longer than until a size is at rest: `again` hears of that. A graph that has grown keeps to the size that
+ * was at rest, also while the element is hidden or on its way to another one
  */
-export function sizing(element: HTMLElement, first: () => void) {
+export function sizing(element: HTMLElement, again: () => void) {
   let rest: Size | undefined;
-  let used: Size | undefined;
-  let isUnseen = false;
-  const isDue = (size: Size) =>
-    !rest && (isUnseen || (used !== undefined && isOther(used, size)));
+  // For which the graph was laid out while it was not at rest
+  let passing: Size | undefined;
+  const isAtRest = (size: Size) => rest !== undefined && !isOther(rest, size);
   const end = hearSizes([element], {
     calm() {
       const size = sizeOf(element);
       if (!size) return;
-      const isFirst = isDue(size);
+      const isDue = passing !== undefined && isOther(passing, size);
       rest = size;
-      isUnseen = false;
-      if (isFirst) first();
+      passing = undefined;
+      if (isDue) again();
     },
   });
   return {
-    now(this: void): Size {
-      const size = rest ?? sizeOf(element);
-      isUnseen ||= !size;
-      used = size ?? UNSEEN.view;
-      return used;
+    anew(this: void): Size {
+      const size = sizeOf(element) ?? rest ?? NONE;
+      passing = isAtRest(size) ? undefined : size;
+      return orUsual(size);
     },
-    /** The graph was laid out without a size and will be again: what was asked for meanwhile is to be done after that */
-    isUnseen: () => isUnseen,
+    grown: (): Size => orUsual(rest ?? sizeOf(element) ?? NONE),
     end,
   };
 }
