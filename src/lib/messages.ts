@@ -29,6 +29,7 @@ export const DEFAULT_MESSAGES: GraphViewMessages = {
   menuKeys: "The menu key, or Shift with F10, opens the node's menu.",
   node: (label, type) =>
     [label.trim() || "Node without a label", type].filter(Boolean).join(", "),
+  overview: "Overview of the graph",
   actions: (label) => `Actions for ${label}`,
   asText: (nodeCount, edgeCount) =>
     `Graph as text: ${counts(nodeCount, edgeCount)}`,

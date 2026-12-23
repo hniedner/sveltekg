@@ -88,6 +88,35 @@
   gap: 0.25rem;
 }
 
+.skg-minimap {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  box-sizing: border-box;
+  width: 10rem;
+  height: 6.5rem;
+  overflow: hidden;
+  /* The dots have the colours that are chosen for the drawing's surface */
+  background-color: var(--skg-drawing, #ffffff);
+  border: 1px solid var(--skg-label, #1f2937);
+  forced-color-adjust: none;
+  cursor: pointer;
+  /* A finger moves the view, not the page */
+  touch-action: none;
+}
+
+.skg-minimap-dots {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.skg-minimap-frame {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid var(--skg-label, #1f2937);
+}
+
 .skg-button {
   display: grid;
   place-items: center;

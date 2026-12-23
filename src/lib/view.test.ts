@@ -90,6 +90,16 @@ test("a glimpse of the whole graph stops no glide, and leaves the view, how it m
   ]);
 });
 
+test("a view whose middle is put somewhere is there at once, as close as before, and stays there", () => {
+  const { it, since } = viewed(0.7);
+  it.fit(start);
+  since();
+  it.center({ x: 3, y: 4 });
+  expect(since()).toEqual(["stop", "jump to 3 at 0.7"]);
+  it.follow(later);
+  expect(since()).toEqual([]);
+});
+
 test("a zoom by the user leaves it to them, and goes on", () => {
   const { it, since } = viewed();
   it.fit(start);

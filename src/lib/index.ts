@@ -1,5 +1,6 @@
 export { default as GraphLegend } from "./GraphLegend.svelte";
 export { default as GraphMenu } from "./GraphMenu.svelte";
+export { default as GraphMinimap } from "./GraphMinimap.svelte";
 export { default as GraphSearch } from "./GraphSearch.svelte";
 export { default as GraphView } from "./GraphView.svelte";
 export { default as GraphLayoutChooser } from "./GraphLayoutChooser.svelte";
