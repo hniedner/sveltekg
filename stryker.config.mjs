@@ -11,6 +11,7 @@ export default {
     "!src/lib/drawing.ts",
     "!src/lib/drawing-events.ts",
   ],
+  vitest: { configFile: "vitest.mutation.config.ts" },
   reporters: ["json", "html", "clear-text"],
   jsonReporter: { fileName: "reports/mutation/mutation.json" },
   htmlReporter: { fileName: "reports/mutation/mutation.html" },
