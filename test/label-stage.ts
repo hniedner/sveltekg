@@ -241,6 +241,7 @@ function inColumn({ nodes }: GraphData): Naming {
   const order = nodes.map(({ id }) => id);
   return {
     order,
+    ranks: new Map(),
     parents: new Map(),
     rooms: new Map(order.map((id) => [id, room])),
   };

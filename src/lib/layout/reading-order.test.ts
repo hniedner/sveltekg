@@ -67,11 +67,14 @@ test.each([
   },
 );
 
-test("of a cycle a hierarchy leaves out the edge that closes it, and ranks along the others", () => {
-  const open = "a>b b>c d>c e>b";
-  expect([
-    ...layOut(graph("a b c d e", `${open} c>a`), "hierarchy", {}),
-  ]).toEqual([...layOut(graph("a b c d e", open), "hierarchy", {})]);
+// The line of that edge needs room of its own beside the others, so the places are not the very same
+test("in a cycle the edge that closes it ranks nothing: the others lead from below to above", () => {
+  const { places } = drawHierarchy(graph("a b c d e", "a>b b>c d>c e>b c>a"), {
+    direction: "BT",
+  });
+  const heightOf = (id: string) => places.get(id)!.y;
+  for (const [below, above] of ["ab", "bc", "dc", "eb"])
+    expect(heightOf(below)).toBeLessThan(heightOf(above));
 });
 
 test("a hierarchy draws a node under the parent just above it, not under one further up that comes first", () => {
