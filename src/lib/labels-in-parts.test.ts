@@ -237,6 +237,23 @@ test("for the same graph the names stay as they are, and none is looked for agai
   expect(goOn()).toBeGreaterThan(3 * compared);
 });
 
+test("the first names of a large graph are there with the first drawing also where a font has loaded before", () => {
+  const { texts } = large();
+  document.fonts.dispatchEvent(new Event("loadingdone"));
+  expect(texts().length).toBeGreaterThan(5);
+});
+
+test("a font that has loaded has the names chosen anew, also where each word is as wide as before", () => {
+  const { it, texts } = large();
+  const before = texts();
+  it.changed();
+  texts();
+  const compared = goOn();
+  document.fonts.dispatchEvent(new Event("loadingdone"));
+  expect(texts()).toEqual(before);
+  expect(goOn()).toBeGreaterThan(3 * compared);
+});
+
 test("no name is lost where they are to be chosen again while more are looked for in a closer view", () => {
   const [it, other] = [large(), large()];
   it.texts();

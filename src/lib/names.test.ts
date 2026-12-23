@@ -4,7 +4,7 @@ import { shorten } from "./label-text.ts";
 import type { Name, Standing } from "./names/named.ts";
 import { finished } from "./names/parts.ts";
 import { Placing } from "./names/place.ts";
-import { foldOf, offOf, spotAt } from "./names/spots.ts";
+import { endsOf, foldOf, offOf, spotAt } from "./names/spots.ts";
 import type { Way } from "./names/under.ts";
 
 const width = (of: string) => 6 * of.length;
@@ -275,21 +275,36 @@ test("chosen again, a name that is cut keeps its place, though one that comes be
   expect(once(again)).toEqual(once([...before]));
 });
 
-test("two hundred letters in very short words are broken into six lines as even as may be, and soon", () => {
-  const words = Array.from({ length: 70 }, (_, i) =>
-    "ab".slice(0, 1 + (i % 2)),
-  );
-  const start = performance.now();
-  const texts = Array.from(
-    { length: 100 },
-    (_, i) => `${i} ${words.join(" ")}`,
-  );
-  for (const text of texts) {
-    const lines = foldOf(text, TEXT, 6)!;
-    expect(lines).toHaveLength(6);
-    // Not more than a word longer than each would be
-    expect(Math.max(...lines.map(width))).toBeLessThan(width(text) / 6 + 18);
-  }
-  // It took seconds where each way to break it was gone through
-  expect(performance.now() - start).toBeLessThan(1000);
+test("chosen again when their nodes have moved onto each other, a name in full keeps its place before a cut one of a higher number", () => {
+  const label = `${ALIKE} last`;
+  const room = { side: "right", lines: 2, width: 200 } as const;
+  const [short, long] = [name("Heart", 0, 0), name(label, 0, 100, { room })];
+  const walls = [80, 120].map((y) => line(-9, y, 215, y));
+  const apart = named([short, long], [line(215, 60, 215, 140), ...walls])(1);
+  const before = new Map(apart);
+  expect(before.get(0)!.side).toBe("right");
+  expect(before.get(1)!.lines.join("")).toContain("…");
+  const moved = [
+    { ...short, kept: before.get(0) },
+    { ...long, y: 4, kept: before.get(1) },
+  ];
+  expect(once(named(moved)(1)).get(0)).toBe(once(apart).get(0));
+});
+
+test("two hundred letters in very short words are broken into six lines, and each end of a line is looked for only once", () => {
+  const sums = [0];
+  for (let i = 0; i < 100; i += 1) sums.push(sums[i] + 6 * (2 + (i % 2)));
+  let read = 0;
+  const counted = new Proxy(sums, {
+    get(of, at, self) {
+      read += 1;
+      return Reflect.get(of, at, self) as unknown;
+    },
+  });
+  const { at, wide } = endsOf(counted, 0, 6);
+  expect(at).toHaveLength(6);
+  // Not more than a word longer than each would be
+  expect(wide).toBeLessThan(sums[100] / 6 + 18);
+  // By six lines, a hundred words and the seventeen of a line; many millions where each way was gone through
+  expect(read).toBeLessThan(100_000);
 });

@@ -10,7 +10,7 @@ import {
 import type { Frame } from "./choice.ts";
 import { BEYOND } from "../label-text.js";
 import { Crowd, furthestOf, type Reach } from "./crowd.js";
-import { isThere, NEARLY, shortBefore } from "./named.js";
+import { firstOf, isThere, NEARLY, shortBefore } from "./named.js";
 import type { Work } from "./parts.ts";
 import type { Graph, Name, Standing, Zooms } from "./named.ts";
 import { Said } from "./said.js";
@@ -78,6 +78,18 @@ export class Board {
   /** A name that would be cut to what another one says, with its places in full */
   toldApart(it: Waiting): Waiting {
     return this.#said?.toldApart(it) ?? it;
+  }
+
+  /** Keeps back what a name was cut to before, for it alone. Answers whether it was free */
+  hold(name: Name): boolean {
+    const spot = firstOf(name);
+    return !!spot && !!this.#said?.say(name, { spot });
+  }
+
+  /** It has not come to stand there again */
+  release(name: Name): void {
+    const spot = firstOf(name);
+    if (spot) this.#said?.unsay(name, { spot });
   }
 
   /** To be told of all places that are tried, before they are */
