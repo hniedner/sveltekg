@@ -36,7 +36,11 @@
     },
     "./styles.css": "./src/lib/styles.css"
   },
+  "sideEffects": [
+    "**/*.css"
+  ],
   "publishConfig": {
+    "access": "public",
     "exports": {
       ".": {
         "types": "./dist/index.d.ts",
@@ -63,6 +67,8 @@
     "test:browser": "playwright test",
     "site:build": "vite build --config site/vite.config.ts",
     "site:serve": "node site/server.ts",
+    "consumer": "pnpm run package && sh scripts/consumer.sh reports/pack/*.tgz reports/consumer && playwright test --config playwright.consumer.config.ts",
+    "mutation": "stryker run",
     "package": "rm -rf reports/pack && sh scripts/pack.sh reports/pack"
   },
   "prettier": {
@@ -87,6 +93,8 @@
     "@changesets/cli": "3.2.0",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.66.0",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
     "@sveltejs/package": "3.0.3",
     "@sveltejs/vite-plugin-svelte": "7.3.3",
     "@testing-library/svelte": "5.4.2",

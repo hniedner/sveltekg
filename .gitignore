@@ -10,3 +10,5 @@ test-results/
 /.claude/settings.local.json
 .DS_Store
 .idea/
+# Stryker's sandbox
+.stryker-tmp/

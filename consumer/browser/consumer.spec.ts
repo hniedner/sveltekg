@@ -1,0 +1,35 @@
+// The packed package in an application of its own: rendered by the server, taken over in the browser, and drawn
+import { expect, test } from "@playwright/test";
+
+test("the server's page has the graph as text, and no style attribute", async ({
+  request,
+}) => {
+  const html = await (await request.get("/")).text();
+  expect(html).toContain("Graph as text: 3 nodes, 2 edges");
+  expect(html).not.toMatch(/\sstyle=/);
+});
+
+test("the application draws the graph, and its parts work together", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", ({ message }) => errors.push(message));
+  await page.goto("/");
+  const drawing = page.getByRole("img", { name: "Anatomy: 3 nodes, 2 edges" });
+  await expect(drawing.locator("canvas").first()).toBeAttached();
+  await expect(
+    page.getByRole("img", { name: "Overview of the graph" }),
+  ).toBeVisible();
+  // One node in the middle, in the drawing's own size
+  await expect
+    .poll(async () => (await drawing.boundingBox())?.height)
+    .toBeGreaterThan(300);
+  await page.getByRole("combobox", { name: /^Find/ }).fill("chest");
+  await page.getByRole("option", { name: /Chest/ }).click();
+  await expect(page.getByText("Chosen: C1")).toBeVisible();
+  // Beside the nodes: the chosen one is in the middle
+  await drawing.click({ button: "right", position: { x: 20, y: 20 } });
+  await page.getByRole("menuitem", { name: "Show all" }).click();
+  await expect(page.getByText("Shown whole: 1")).toBeVisible();
+  expect(errors).toEqual([]);
+});

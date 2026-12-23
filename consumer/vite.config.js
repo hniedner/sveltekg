@@ -1,0 +1,21 @@
+// An application of its own that installs the packed package, under the strict policy the README names. Nonce mode gives
+// SvelteKit's own start script a fresh nonce for each response
+import adapter from "@sveltejs/adapter-node";
+import { sveltekit } from "@sveltejs/kit/vite";
+
+export default {
+  plugins: [
+    sveltekit({
+      adapter: adapter(),
+      compilerOptions: { runes: true },
+      csp: {
+        mode: "nonce",
+        directives: {
+          "default-src": ["self"],
+          "script-src": ["self"],
+          "style-src": ["self"],
+        },
+      },
+    }),
+  ],
+};

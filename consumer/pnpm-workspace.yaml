@@ -1,0 +1,7 @@
+# The application is a workspace of its own, so the root's settings do not reach it. The same rules as there
+pmOnFail: ignore
+packages:
+  - "."
+allowBuilds: {}
+strictDepBuilds: true
+minimumReleaseAge: 4320

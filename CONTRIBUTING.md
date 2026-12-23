@@ -5,6 +5,10 @@
   suppressions, svelte-check, jscpd, the test site's build, the unit tests with coverage (95 % of `src/`'s lines),
   the package check (`scripts/pack.sh`: publint and the tarball's file list against `package-files.txt`) and the
   browser specs. The browsers are installed once with `pnpm exec playwright install`.
+- `pnpm run consumer` installs the packed package into a copy of `consumer/`, a SvelteKit application on the oldest
+  Svelte of the peer range, builds it, checks its types and opens it in the browsers. CI runs it for each engine.
+- `pnpm run mutation` runs StrykerJS on the library's code. It gates nothing. Before a release it is run on main's head,
+  and each mutant that survives is killed by a test or named equivalent, with its reason, in the release's pull request.
 - CI also scans a pull request's commits and their messages for secrets with gitleaks, pinned in
   `scripts/gitleaks.version`. It does the same for the commits pushed to `main`.
 - ESLint holds a function in `src/lib` to a cyclomatic complexity of 5 (20 elsewhere), refuses tests that cannot
@@ -59,3 +63,9 @@ branch in such a clone.
 - A new dependency gets a one-page evaluation in `docs/decisions/` first: need, candidates, licence, maintenance,
   size, security history, fit, the cost of building it ourselves and the cost of leaving it.
 - A new file in `src/lib` changes the tarball: run `pnpm run package` and commit `package-files.txt`.
+
+## Release
+
+A pull request runs `pnpm changeset version`, which sets the version and writes `CHANGELOG.md`. Once it is on `main`, CI
+tags the commit, drafts the GitHub release and starts `.github/workflows/release.yml`, which waits for the maintainer's
+approval in the `npm` environment, publishes by npm's trusted publishing and makes the release public.
