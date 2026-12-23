@@ -52,6 +52,8 @@ export interface GraphViewMessages {
   readonly menuKeys: string;
   /** The name of the button over the current node. Never answer an empty text: a node's label may be empty */
   readonly node: (label: string, type: string | undefined) => string;
+  /** The name of `GraphMinimap` */
+  readonly overview: string;
   /** In the text, the name of the button for a node's menu, which `onnodecontextmenu` opens */
   readonly actions: (label: string) => string;
   /** The summary of the graph as text */

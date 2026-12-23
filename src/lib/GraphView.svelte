@@ -14,6 +14,7 @@
   import { menuOf, type Menus } from "./menu-press.js";
   import { DEFAULT_MESSAGES, mergeMessages } from "./messages.js";
   import { prefersStill } from "./motion.js";
+  import { setOver } from "./over.js";
   import { own } from "./own.js";
   import { PicturesAsked } from "./pictures-asked.svelte.js";
   import { Pointer, type Handlers } from "./pointer.js";
@@ -62,6 +63,7 @@
     onbackgroundcontextmenu,
     oncurrent,
     messages,
+    children,
   }: GraphViewProps<Node, Edge> = $props();
 
   type Asks<Of, Answer> = ((of: Of) => Answer) | undefined;
@@ -137,9 +139,7 @@
     ask({ whole: true, zoom: 0, to: undefined });
   }
 
-  function zoomBy(steps: number): void {
-    ask({ zoom: wish.zoom + steps });
-  }
+  const zoomBy = (steps: number) => ask({ zoom: wish.zoom + steps });
 
   /** Moves the view one step closer, down to a twentieth of the graph, or in a large one until neighbours are far apart */
   export function zoomIn(): void {
@@ -198,10 +198,8 @@
     });
     return () => {
       end();
-      stage = undefined;
+      stage = shown = moving = awaited = undefined;
       lost = false;
-      moving = awaited = undefined;
-      shown = undefined;
     };
   }
 
@@ -291,9 +289,12 @@
   });
   $effect(() => stage?.drawing.setDraggable(draggable));
 
+  const toBeSeen = $derived(arranging || lost ? undefined : stage?.drawing);
+  setOver({ drawing: () => toBeSeen, words: () => words });
+
   const pictures = new PicturesAsked(() => ({
     no: data.nodes.length === 0 ? "empty" : notice,
-    drawing: arranging ? undefined : stage?.drawing,
+    drawing: toBeSeen,
     places: () => shown!.positions,
   }));
 
@@ -343,6 +344,7 @@
         {#if controls}
           <GraphControls {words} onzoom={zoomBy} onwhole={fit} />
         {/if}
+        {@render children?.()}
       </div>
     {/if}
     <GraphText

@@ -2,6 +2,7 @@
 import type { GraphData } from "./data.ts";
 import type { Place, Places } from "./layout/place.ts";
 import type { Movement } from "./labels.ts";
+import type { Dot } from "./minimap.ts";
 import type { Target } from "./pointer.ts";
 import type { nodeStates } from "./states.ts";
 import type { Styles } from "./style.ts";
@@ -37,6 +38,12 @@ export interface Drawing {
   spot(id: string): Place | undefined;
   /** As `spot`, of all nodes that are drawn */
   spots(): Places;
+  /** Each node that is drawn, at its place in the graph and in the colour it has now */
+  dots(): Dot[];
+  /** What is in view: the places in the graph at the top left and the bottom right */
+  corners(): [Place, Place];
+  /** Puts the middle of the view there, at once */
+  center(place: Place): void;
   /** How large a node is drawn: its radius in pixels */
   radius(id: string): number;
   /** Calls `listener` after each time the graph is drawn, until what it returns is called */

@@ -88,6 +88,33 @@
   gap: 0.25rem;
 }
 
+.skg-minimap {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  box-sizing: border-box;
+  width: 10rem;
+  height: 6.5rem;
+  overflow: hidden;
+  background-color: var(--skg-drawing, var(--skg-surface, Canvas));
+  border: 1px solid var(--skg-text, CanvasText);
+  cursor: pointer;
+  /* A finger moves the view, not the page */
+  touch-action: none;
+}
+
+.skg-minimap-dots {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.skg-minimap-frame {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid var(--skg-text, CanvasText);
+}
+
 .skg-button {
   display: grid;
   place-items: center;

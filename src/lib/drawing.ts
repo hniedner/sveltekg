@@ -30,6 +30,8 @@ import { labels } from "./labels.js";
 import { CLOSEST, DOT, FURTHEST, keepSingles, radiusIn } from "./legible.js";
 import { borderShare, depth, doubled, ofEdge, ofNode } from "./state-fields.js";
 import { OCTAGON } from "./octagon.js";
+import type { Place } from "./layout/place.ts";
+import type { Dot } from "./minimap.ts";
 import type { Ends } from "./measure.ts";
 import { pictures } from "./picture.js";
 import { PADDING } from "./room.js";
@@ -180,6 +182,22 @@ function make(
   return { sigma, singles, seen };
 }
 
+const colorOf = ofNode("color");
+const dotsOf = (sigma: Drawn): Dot[] =>
+  sigma.getGraph().mapNodes((key, node) => ({
+    x: node.x,
+    y: node.y,
+    color: colorOf(node, sigma.getNodeState(key)),
+  }));
+
+function cornersOf(sigma: Drawn): [Place, Place] {
+  const { width: x, height: y } = sigma.getDimensions();
+  return [
+    sigma.viewportToGraph({ x: 0, y: 0 }),
+    sigma.viewportToGraph({ x, y }),
+  ];
+}
+
 // Marks nodes and edges with their states, by id and by the edges' order
 const marker =
   (sigma: Drawn, keys: Keys, singles: Singles): Drawing["mark"] =>
@@ -279,6 +297,8 @@ export function createDrawing(
     mark: marker(sigma, keys, singles),
     ...camera,
     radius: (id) => radiusIn(sigma, keys.of(id), camera.share()),
+    dots: () => dotsOf(sigma),
+    corners: () => cornersOf(sigma),
     onDrawn: (listener) => drawn(sigma)(quiet(listener)),
     picture: take,
     place(places, arrived, still) {

@@ -42,6 +42,10 @@ layout. Nothing below the heading "Planned" exists yet.
 - A node can be dragged and stays there until the next layout; `draggable={false}` turns that off.
 - `GraphLayoutChooser` is a labelled select of the layouts the application offers, placed anywhere on the page. `GraphView`
   tells by `onlayout` which layout `auto` stands for, and the chooser names it.
+- `GraphMinimap`, between the tags of `GraphView`, is an overview of the graph in the corner of the drawing: each node is a
+  dot, and a frame shows what is in view. A press or a drag in it moves the view there. It is there while there is a
+  drawing to be seen. A rule for `.skg-minimap` puts it elsewhere or gives it another size. What else you put between the
+  tags lies over the drawing too, positioned by your own rules.
 - `GraphLegend` lists the types of nodes and edges with samples from the same `graphStyle`, with the application's labels.
   With `ontoggle` its entries are buttons; the application holds what is hidden and passes it on by `showNode` and
   `showEdge`.

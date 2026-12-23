@@ -1,4 +1,5 @@
 // What each component takes.
+import type { Snippet } from "svelte";
 import type { NodeClick } from "./pointer.ts";
 import type {
   DataIssue,
@@ -80,6 +81,8 @@ export interface GraphViewProps<
   draggable?: boolean | undefined;
   /** Whether the buttons to zoom and to show the whole graph are over the drawing. True by default */
   controls?: boolean | undefined;
+  /** Lies over the drawing, where there can be one: `GraphMinimap`, or elements of the application's own */
+  children?: Snippet | undefined;
   /**
    * Called with the application's own node object when its node in the drawing is clicked, for both clicks of a
    * double click too, or its name in the graph as text, which this makes a button

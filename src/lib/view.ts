@@ -17,6 +17,7 @@ export interface View extends Pick<
   | "glideTo"
   | "zoom"
   | "pan"
+  | "center"
   | "reveal"
   | "stay"
   | "spot"
@@ -85,7 +86,7 @@ function panner(
   keys: Keys,
   { aim, jump, glide }: Mover,
   leave: () => void,
-): Pick<View, "pan" | "reveal"> {
+): Pick<View, "pan" | "center" | "reveal"> {
   const camera = sigma.getCamera();
   const goal = () => ({ cameraState: { ...camera.getState(), ...aim() } });
   const by = (x: number, y: number, still: boolean) => {
@@ -104,6 +105,11 @@ function panner(
     pan(x, y, still) {
       const { width, height } = sigma.getDimensions();
       by(x * width, -y * height, still);
+    },
+    center(place) {
+      const { ratio } = aim();
+      leave();
+      jump({ ...sigma.graphToFramedGraph(place), ratio });
     },
     reveal(id, still) {
       const graph = sigma.getGraph();
