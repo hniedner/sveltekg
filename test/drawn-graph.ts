@@ -4,7 +4,7 @@ import { render, waitFor } from "@testing-library/svelte";
 import { flushSync } from "svelte";
 import { vi } from "vitest";
 import type { Drawing, DrawingEvents } from "../src/lib/drawing-types.ts";
-import type { Places } from "../src/lib/layout/place.ts";
+import type { Place } from "../src/lib/layout/place.ts";
 import type { GraphNode, GraphViewProps } from "../src/lib/index.ts";
 import MapHost from "./MapHost.svelte";
 
@@ -86,7 +86,8 @@ const how = (still: boolean) => (still ? " at once" : "");
 
 function noting(heard: string[]) {
   let ids: string[] = [];
-  let places: Places = new Map();
+  // Its own, as a drawing has: the layout moves the places it has given
+  let places = new Map<string, Place>();
   let marks: Parameters<Drawing["mark"]> | undefined;
   let draggable: boolean | undefined;
   let restyled = 0;
@@ -100,7 +101,7 @@ function noting(heard: string[]) {
   const drawing: Drawing = {
     show(data, _, at) {
       ids = data.nodes.map(({ id }) => id);
-      places = at;
+      places = new Map(at);
       heard.push(`show ${ids.join(" ")}`);
       listeners.forEach((listener) => listener());
     },
@@ -126,11 +127,14 @@ function noting(heard: string[]) {
       return () => listeners.delete(listener);
     },
     place(at, arrived, still) {
-      places = at;
+      places = new Map(at);
       heard.push(`place${arrived ? " arrived" : ""}${how(still)}`);
     },
     stay: () => void heard.push("stay"),
-    put: (id, { x, y }) => void heard.push(`put ${id} ${x} ${y}`),
+    put(id, { x, y }) {
+      places.set(id, { x, y });
+      heard.push(`put ${id} ${x} ${y}`);
+    },
     setDraggable: (is) => (draggable = is),
     current: () => undefined,
     picture: (of, options) =>

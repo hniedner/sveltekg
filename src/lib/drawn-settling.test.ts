@@ -76,7 +76,8 @@ test("where the user prefers reduced motion a graph settles out of sight, and wh
   const told = vi.fn();
   void graph.toPng().then(told);
   frame(16, true);
-  await Promise.resolve();
+  // A picture taken by now would be told within a task
+  await new Promise((done) => setTimeout(done));
   expect(since()).toEqual([]);
   expect(told).not.toHaveBeenCalled();
   expect(looks()).toEqual(BEHIND);
