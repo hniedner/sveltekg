@@ -121,14 +121,15 @@ export function foldedLines(
   parents: ReadonlyMap<string, string>,
   { row, rank, scale }: Sizes,
 ): Line[] {
-  const down = ([low, high]: Ends): readonly [number, number] => {
+  // From the lower end up. All that stands above the middle is `rank` over it at least, and else one row over the next
+  const over = ([low, high]: Ends): readonly [number, number] => {
     // Back to the middle it goes above the name of that
-    if (low.x < high.x) return [0.4 * rank, rank];
+    if (low.y <= 0 && high.y > 0) return [0.4 * rank, rank];
     return [0, TURN * row];
   };
   const along = (ends: Ends, isUp: boolean): Line => {
-    const high = Math.max(1, Math.abs(ends[0].y - ends[1].y));
-    const [from, to] = down(ends).map((at) => Math.min(1, at / high));
+    const high = ends[1].y - ends[0].y;
+    const [from, to] = over(ends).map((at) => Math.min(1, at / high));
     return isUp
       ? { along: "y", from, to }
       : { along: "y", from: 1 - to, to: 1 - from };

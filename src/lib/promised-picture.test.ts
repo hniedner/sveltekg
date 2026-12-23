@@ -3,6 +3,7 @@
 import { expect, test } from "vitest";
 import { graph } from "../../test/graphs.ts";
 import {
+  scattered,
   SHAPES,
   VIEWS,
   type ShapeName,
@@ -10,6 +11,7 @@ import {
 } from "../../test/made-up.ts";
 import {
   apartDots,
+  brokenLines,
   onDots,
   onEachOther,
   runThrough,
@@ -38,7 +40,8 @@ const ALL = [
 ];
 
 // Laid out once for all the claims about it, when the first of them is made
-const known = new Map<string, ReturnType<typeof wholeView>>();
+type Seen = ReturnType<typeof wholeView>;
+const known = new Map<string, Seen>();
 function shown([shape, size, view]: Case) {
   const key = `${shape} ${size} ${view}`;
   const it =
@@ -218,6 +221,58 @@ test.each(crossed(["wide", "deep", "twoParents"], [7, 30, 48, 99, 101, 200]))(
     expect(lines().length).toBeGreaterThanOrEqual(size - 1);
     expect(runThrough(lines(), dots())).toEqual([]);
   },
+);
+
+const DRAWN = {
+  radial: { layout: "radial" },
+  "hierarchy BT": { layout: "hierarchy", options: { direction: "BT" } },
+  "hierarchy TB": { layout: "hierarchy", options: { direction: "TB" } },
+  "hierarchy LR": { layout: "hierarchy", options: { direction: "LR" } },
+  "hierarchy RL": { layout: "hierarchy", options: { direction: "RL" } },
+} as const;
+// Rows of a single column are closest between 48 and 100 nodes
+const CLOSE = [...ALL, ...crossed(SHAPED, [71, 85])];
+
+const brokenIn = (all: readonly Case[], look: (of: Case) => Seen) =>
+  all.flatMap((of) => {
+    const { lines, dots } = look(of);
+    return brokenLines(lines(), dots()).map(
+      (line) => `${of.join(" ")} ${line}`,
+    );
+  });
+
+// A point that is no place hides what lies under every name of the graph, and is nothing that a graphics card can draw
+test.each(Object.entries(DRAWN))(
+  "%s: every line leads from its source to its target, in graphs of all shapes and sizes and in all views",
+  (_, asked) => {
+    const look = ([shape, size, view]: Case) =>
+      wholeView(SHAPES[shape](size), { view: VIEWS[view], ...asked });
+    expect(brokenIn(CLOSE, look)).toEqual([]);
+  },
+  60_000,
+);
+
+test("whatever `auto` chooses, every line leads from its source to its target", () => {
+  expect(brokenIn(CLOSE, shown)).toEqual([]);
+}, 60_000);
+
+// Where shapes are regular, rows have room that they lack elsewhere
+test.each(["radial", "hierarchy"] as const)(
+  "%s: in graphs of no regular shape no dot lies on another, and every line leads from its source to its target",
+  (layout) => {
+    const wrong: string[] = [];
+    for (let seed = 1; seed <= 24; seed += 1)
+      for (const view of Object.values(VIEWS)) {
+        const { dots, lines } = wholeView(scattered(seed), { view, layout });
+        const through =
+          layout === "hierarchy" ? runThrough(lines(), dots()) : [];
+        const all = [apartDots(dots()), brokenLines(lines(), dots()), through];
+        for (const each of all.flat())
+          wrong.push(`${seed} at ${view.width}: ${each}`);
+      }
+    expect(wrong).toEqual([]);
+  },
+  20_000,
 );
 
 test("no name lies on a line that leads past the middle from one side to the other", () => {
