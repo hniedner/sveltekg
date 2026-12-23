@@ -34,14 +34,16 @@ const orange = ([r, g, b]: Rgb) => r > 200 && g - b > 40;
 const ink = async (drawing: Locator) =>
   (await picture(drawing)).find(orange).count;
 
-// How many orange pixels there are close to the right of a node
-function beside(shown: Picture, { x, y }: Spot) {
+// How many orange pixels there are close to the right of a node, and on any side of it
+function beside(shown: Picture, { x, y }: Spot, from = { dx: 8, dy: 7 }) {
   let count = 0;
-  for (let dy = -7; dy <= 7; dy += 1)
-    for (let dx = 8; dx < 60; dx += 1)
+  for (let dy = -from.dy; dy <= from.dy; dy += 1)
+    for (let dx = from.dx; dx < 60; dx += 1)
       if (orange(shown.at(x + dx, y + dy))) count += 1;
   return count;
 }
+const about = (shown: Picture, spot: Spot) =>
+  beside(shown, spot, { dx: -30, dy: 34 });
 
 async function open(page: Page, query: string) {
   const { errors, violations } = watch(page);
@@ -494,8 +496,8 @@ test("while a graph that has grown glides the earlier labels are there, and the 
     const shown = await picture(drawing);
     const at = await spots(drawing, ["n0", "added"]);
     return {
-      earlier: !!at.n0 && beside(shown, at.n0) > 10,
-      added: !!at.added && beside(shown, at.added) > 10,
+      earlier: !!at.n0 && about(shown, at.n0) > 10,
+      added: !!at.added && about(shown, at.added) > 10,
     };
   };
   await page.clock.runFor(200);

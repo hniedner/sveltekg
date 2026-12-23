@@ -62,7 +62,8 @@
   const pages: Record<string, Data> = {
     crowd: {
       nodes: numbered(400, "Concept"),
-      edges: under("n0", "n1", "n2", "n3"),
+      // Down its column, so that the label of the first stands at the right
+      edges: under("n0", "n20", "n40", "n60"),
       layout: "grid",
     },
     pair: {

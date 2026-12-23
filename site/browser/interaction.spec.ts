@@ -151,11 +151,16 @@ test("the node under the pointer has a border and its whole label, which is cut 
   // Cut, a label is at most about 200 px wide, and this one's node is 4 px large
   const marks = async () => {
     const shown = await picture(drawing);
-    const beyond = { x: home.a!.x + 260, y: home.a!.y };
+    // Beyond where a cut one ends, at the right of the node and below it, where it is centred
     let count = 0;
-    for (let y = -10; y <= 10; y += 1)
-      for (let x = 0; x < 40; x += 1)
-        if (orange(shown.at(beyond.x + x, beyond.y + y))) count += 1;
+    for (const [dx, dy] of [
+      [260, -10],
+      [110, 11],
+    ])
+      for (let y = 0; y <= 20; y += 1)
+        for (let x = 0; x < 40; x += 1)
+          if (orange(shown.at(home.a!.x + dx + x, home.a!.y + dy + y)))
+            count += 1;
     return {
       border: around(shown, home.a!, HOVERED, 8) > 10,
       whole: count > 20,

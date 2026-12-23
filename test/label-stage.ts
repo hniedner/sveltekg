@@ -232,8 +232,14 @@ export const PLACES = new Map([
 export const FAR = 1;
 export const NEAR = 8;
 
-// `full`: pixels to a unit from which nodes are drawn at their full size. The whole graph is seen at 1
-export function stage(data = COLUMN, places: Places = PLACES, full = 0) {
+// `full`: pixels to a unit from which nodes are drawn at their full size, whose radius is `size`. The whole graph is seen
+// at 1
+export function stage(
+  data = COLUMN,
+  places: Places = PLACES,
+  full = 0,
+  size = SIZE,
+) {
   const element = document.createElement("div");
   // As the stylesheet has it: the token --skg-label is the element's colour
   element.style.color = INK;
@@ -245,7 +251,7 @@ export function stage(data = COLUMN, places: Places = PLACES, full = 0) {
   const { drawn, measured, made, loadFont } = recorder(canvas);
   const keys = new Keys();
   const styled = (of: GraphData) =>
-    resolveStyles(of, { graphStyle: { node: { size: SIZE } } });
+    resolveStyles(of, { graphStyle: { node: { size } } });
   let graph = toGraph(data, styled(data), places, keys);
   let screen = { width: 800, height: 1600 };
   let zoom = FAR;
