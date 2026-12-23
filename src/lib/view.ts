@@ -4,7 +4,7 @@ import type { DrawnGraph, Keys } from "./graph.ts";
 import { boxOf, type Place, type Places } from "./layout/place.js";
 import { measurer, WHOLE, type Ends, type Measured } from "./measure.js";
 import { mover, type Camera, type Mover } from "./mover.js";
-import { withSides } from "./room.js";
+import { withSides, zoomOf } from "./room.js";
 import { pincher, type Touches } from "./pinch.js";
 
 // How near to the edge a node may be, in pixels: less than sigma leaves around the whole graph
@@ -209,17 +209,14 @@ function follower(sigma: Seen, moves: Mover, measured: Scaled) {
   return {
     toNode,
     whole,
-    /** The labels of nodes that have arrived need room beside the graph: from what was seen it glides there */
+    /** The labels of nodes that have arrived need room beside the graph: from where it is whole without that it glides there */
     glideWhole(this: void, places: Places) {
-      const box = sigma.getCustomBBox();
-      const before = unit();
+      const plain = withSides(boxOf(places));
       whole(places);
-      if (!box) return;
-      const after = unit();
-      const [x, y] = [box.x, box.y].map(([from, to]) => (from + to) / 2);
-      const middle = sigma.graphToFramedGraph({ x, y });
-      if (after === before && middle.x === WHOLE.x) return;
-      jump({ ...middle, ratio: after / before });
+      if (sigma.getCustomBBox()?.x[1] === plain.x[1]) return;
+      const [x, y] = [plain.x, plain.y].map(([from, to]) => (from + to) / 2);
+      const ratio = unit() / zoomOf(plain, sigma.getDimensions());
+      jump({ ...sigma.graphToFramedGraph({ x, y }), ratio });
       glide(WHOLE);
     },
     /** Where the view has another size than then */
