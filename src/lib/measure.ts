@@ -99,11 +99,11 @@ export function measurer(sigma: Seen): Measured {
   let limited = 0;
   // A view that is closer already stays, until the user has left it
   const closest = () => Math.min(closestAt(room(), size), camera.ratio);
-  const limit = () => {
-    const now = closest();
+  const limitTo = (now: number) => {
     if (now !== limited) sigma.setSetting("minCameraRatio", now);
     limited = now;
   };
+  const limit = () => limitTo(closest());
   return {
     scale: (box) => measure(placesIn(sigma.getGraph()), box),
     measure(now = size, graph = sigma.getGraph()) {
@@ -112,7 +112,13 @@ export function measurer(sigma: Seen): Measured {
       limit();
     },
     limit,
-    keep,
+    keep() {
+      const [back, before] = [keep(), limited];
+      return () => {
+        back();
+        limitTo(before);
+      };
+    },
     closest,
     share: (ratio = camera.ratio) => shareAt(room() / ratio, size),
     near() {

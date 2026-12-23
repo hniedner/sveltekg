@@ -9,7 +9,7 @@ interface Seen {
   getContainer(): HTMLElement;
   getWebGLContext(): WebGL2RenderingContext | null;
   resize(force: boolean): unknown;
-  refresh(): unknown;
+  refresh(only?: { partialGraph: object; skipIndexation: true }): unknown;
 }
 
 const REASONS = {
@@ -121,6 +121,9 @@ export function pictures(sigma: Seen, glimpse: (places: Places) => () => void) {
       { whole = false, scale = 2, surface = true }: PictureOptions,
     ): Promise<Blob> {
       const gl = usable(sigma, scale);
+      // Has the library ask the graphics card now what is under the pointer: it asks one thing at a time, and would else
+      // take what is there in the picture for what is there in the view. It also draws what has yet to be, as another font
+      sigma.refresh({ partialGraph: {}, skipIndexation: true });
       const back = whole ? glimpse(places) : () => undefined;
       isTaking = true;
       try {

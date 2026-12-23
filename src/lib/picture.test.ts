@@ -62,8 +62,9 @@ function stage({
           drawingBufferHeight: buffer ?? side(),
         }) as unknown as WebGL2RenderingContext,
       resize: () => undefined,
-      refresh: () => {
-        drawn.push(`${isWhole ? "whole" : "view"} ${window.devicePixelRatio}`);
+      refresh: (only) => {
+        const what = isWhole ? "whole" : "view";
+        drawn.push(only ? "before" : `${what} ${window.devicePixelRatio}`);
         listener();
       },
     },
@@ -79,11 +80,11 @@ function stage({
   return { take, drawn, told };
 }
 
-test("the whole graph is drawn at the picture's scale and then the view as before, of which alone is told", async () => {
+test("the whole graph is drawn at the picture's scale and then the view as before, and only the picture is not told of", async () => {
   const { take, drawn, told } = stage();
   expect(await take(PLACES, { whole: true, scale: 3 })).toBe(picture);
-  expect(drawn).toEqual(["whole 3", "view 1.5"]);
-  expect(told).toHaveBeenCalledTimes(1);
+  expect(drawn).toEqual(["before", "whole 3", "view 1.5"]);
+  expect(told).toHaveBeenCalledTimes(2);
 });
 
 test.each<[string, Faults, number, RegExp]>([
@@ -110,6 +111,6 @@ test.each<[string, Faults, number, RegExp]>([
 test("where the graphics card draws into less than it was asked for there is none, and the view is as before", async () => {
   const { take, drawn, told } = stage({ buffer: 90 });
   await expect(take(PLACES, { whole: true })).rejects.toThrow(/too large/);
-  expect(drawn).toEqual(["whole 2", "view 1.5"]);
-  expect(told).toHaveBeenCalledTimes(1);
+  expect(drawn).toEqual(["before", "whole 2", "view 1.5"]);
+  expect(told).toHaveBeenCalledTimes(2);
 });

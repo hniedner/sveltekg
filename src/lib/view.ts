@@ -271,8 +271,10 @@ const glimpser =
     camera.setState(WHOLE);
     sigma.setCustomBBox(box);
     measured.scale(box);
+    measured.limit();
     return () => {
       sigma.setCustomBBox(before);
+      // Before the camera, which is held to the limit
       back();
       // Sigma lets a view that is let go move on by how it moved last
       states.forEach((state) => camera.setState(state));

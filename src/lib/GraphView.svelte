@@ -215,11 +215,10 @@
 
   // Each issue once for the same data
   const unheard = listener();
-  function tell(issues: readonly DataIssue[]): void {
-    const fresh = unheard(data, issues);
-    const hear = own<(issue: DataIssue) => void>(ondataissue ?? warn);
-    untrack(() => fresh.forEach((issue) => hear(issue)));
-  }
+  const hear = (issue: DataIssue) =>
+    (ondataissue ?? warn)(own<DataIssue<Node, Edge>>(issue));
+  const tell = (issues: readonly DataIssue[]) =>
+    untrack(() => unheard(data, issues).forEach(hear));
 
   function report({ active, issues }: Positions): void {
     resolved = active ?? "own";

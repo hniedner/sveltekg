@@ -6,6 +6,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/svelte";
+import { mount, unmount } from "svelte";
 import { afterEach, expect, test, vi } from "vitest";
 import {
   GraphView,
@@ -1044,3 +1045,15 @@ test.each([
     expect((answer as Error).message).toMatch(why);
   },
 );
+
+test("a graph that is gone before it has begun refuses its pictures", async () => {
+  const target = document.body.appendChild(document.createElement("div"));
+  const props = { nodes, edges, label: "Anatomy" };
+  const graph = mount(GraphView, { target, props }) as {
+    toPng: () => Promise<Blob>;
+  };
+  const early = graph.toPng();
+  void unmount(graph);
+  await expect(early).rejects.toThrow(/no longer/);
+  await expect(graph.toPng()).rejects.toThrow(/no longer/);
+});

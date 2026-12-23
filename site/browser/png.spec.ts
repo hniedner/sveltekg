@@ -481,6 +481,76 @@ test("while a picture is taken no frame shows anything else, and nothing is left
   expect(errors).toEqual([]);
 });
 
+// The drawing asks the graphics card what is under the pointer and hears of it in a later frame
+for (const on of ["a node", "the ground"] as const) {
+  test(`a picture of the whole graph changes nothing under a pointer that rests on ${on}`, async ({
+    page,
+  }) => {
+    await still(page);
+    const isNode = on === "a node";
+    const [query, id, ids] = isNode
+      ? (["look", "chest", LOOK] as const)
+      : (["crowd", "n24", CROWD] as const);
+    const { drawing, shows } = await open(page, query, ids);
+    await shows();
+    await goTo(page, drawing, id, ids);
+    const at = (await inView(drawing, [id]))[id]!;
+    const box = (await drawing.boundingBox())!;
+    const cursors = () =>
+      page.evaluate(async () => {
+        const { graph } = window as unknown as InPage;
+        const seen = new Set<string>();
+        const element = document.querySelector(".sigma-mouse")!;
+        for (let i = 0; i < 24; i += 1) {
+          if (i % 8 === 2) await graph.toPng?.({ whole: true, scale: 1 });
+          await new Promise(requestAnimationFrame);
+          seen.add(getComputedStyle(element).cursor);
+        }
+        return [...seen];
+      });
+    const cursor = () =>
+      page
+        .locator(".sigma-mouse")
+        .evaluate((element) => getComputedStyle(element).cursor);
+    // Along the ground between the nodes, each of which is another one in the whole graph
+    const places = isNode
+      ? [at]
+      : [30, 90, 150, 210].map((far) => ({ x: at.x + far, y: at.y }));
+    let count = 0;
+    for (const { x, y } of places) {
+      await page.mouse.move(box.x + x - 1, box.y + y);
+      await page.mouse.move(box.x + x, box.y + y);
+      await settle(page);
+      const now = await cursor();
+      if ((now === "pointer") !== isNode) continue;
+      count += 1;
+      expect(await cursors()).toEqual([now]);
+    }
+    expect(count).toBeGreaterThan(0);
+  });
+}
+
+test("a font that has just changed has its labels chosen anew also where a picture comes first", async ({
+  page,
+}) => {
+  await still(page);
+  const pictureAfter = async (isTaken: boolean) => {
+    const { drawing, shows } = await open(page, "crowd", CROWD);
+    await shows();
+    await page.evaluate(async (isTaken) => {
+      const { graph } = window as unknown as InPage;
+      document.querySelector<HTMLElement>("[role=img]")!.style.fontSize =
+        "44px";
+      if (isTaken) await graph.toPng?.({ whole: true });
+    }, isTaken);
+    await settle(page);
+    await atRest(page, () => inView(drawing, CROWD));
+    return pixels(drawing);
+  };
+  const wanted = await pictureAfter(false);
+  expect(unlike(await pictureAfter(true), wanted)).toBeLessThan(0.001);
+});
+
 test("a view that glides is in the picture where it is by then, and glides on to its end", async ({
   page,
 }) => {

@@ -37,7 +37,8 @@ export class PicturesAsked {
     $effect(() => {
       if (this.#waiting.length > 0) this.#answer(now());
     });
-    $effect(() => () => {
+    // Unlike $effect it has begun at once, so that it also ends a graph that is gone before that has
+    $effect.pre(() => () => {
       this.#isGone = true;
       this.#refuse("gone");
     });
