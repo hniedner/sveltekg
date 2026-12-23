@@ -5,9 +5,11 @@ import type { Place } from "../layout/place.ts";
 import { FURTHEST } from "../legible.js";
 import type { End } from "../room.ts";
 import { readGraph, type Kept } from "./graph.js";
+import { shortBefore } from "./named.js";
 import type { Name } from "./named.ts";
 import type { Work } from "./parts.ts";
 import { Placing } from "./place.js";
+import { isSame, widthsOf, type By } from "./same.js";
 import { offOf, type Text } from "./spots.js";
 import { phasesOf, shareIn } from "./swell.js";
 
@@ -57,6 +59,8 @@ export interface Parts {
 }
 
 export interface Choice {
+  /** All that the names were chosen by; undefined where they are not to be seen */
+  readonly by: By | undefined;
   readonly placed: ReadonlyMap<string, Kept>;
   /** Adds those that show at a zoom that names are placed for: they are looked for only then */
   readonly find: (zoom: number) => Work;
@@ -68,6 +72,7 @@ export interface Choice {
 }
 
 export const NOTHING: Choice = {
+  by: undefined,
   placed: new Map(),
   *find() {},
   ...{ whole: 0, share: 1, letters: 1 },
@@ -89,6 +94,8 @@ export interface Frame {
   readonly isOpen?: boolean;
   /** Names that are not looked for */
   readonly isLeftOut?: (name: Name) => boolean;
+  /** What it was made of: the same shows the same */
+  readonly of?: readonly unknown[];
 }
 
 // The box of a name on the screen, from the middle of the view
@@ -118,6 +125,7 @@ export function frameOf(
       top < cover.y + cover.height + FREE &&
       top + h > cover.y - FREE;
   return {
+    of: [width, height, middle, covers],
     shows(node, spot, zoom) {
       const box = boxOf(node, spot, middle, zoom);
       const isIn =
@@ -148,6 +156,18 @@ export const isNone = (naming: Naming, isAgain: boolean) =>
 export const ANY: Frame = { shows: () => true, isOpen: true };
 export const SURE: Frame = { ...ANY, isLeftOut: ({ marked }) => !marked };
 
+// Finds the names of a zoom once those are found that were looked for before. That may have been left in the middle: what
+// it had found by then would be lost to the names that show
+function inTurn(find: (zoom: number) => Work): (zoom: number) => Work {
+  let left: Work | undefined;
+  return function* (zoom) {
+    if (left) yield* left;
+    left = find(zoom);
+    yield* left;
+    left = undefined;
+  };
+}
+
 // Where letters are smaller all is as it would be with letters of full size that much closer: names are placed for that
 export function* choose(
   { sigma, share, letters: lettersOf }: Parts,
@@ -155,31 +175,37 @@ export function* choose(
   naming: Naming,
   seenAt: number,
   frame: Frame,
-  before: Choice["placed"],
+  before: Choice,
 ): Work<Choice> {
   const letters = lettersOf();
-  const graph = readGraph(sigma.getGraph(), naming, before);
+  const graph = readGraph(sigma.getGraph(), naming, before.placed);
   const whole = seenAt / letters;
   const zooms = {
     far: whole / FURTHEST,
     whole,
     phases: phasesOf(share, seenAt, graph.size),
   };
-  const placed = new Map<string, Kept>();
   yield;
+  const rest = [graph.keys, zooms, text.most, text.height, frame.of ?? []];
+  if (!frame.isOpen && (yield* isSame(graph, rest, text, before.by)))
+    return before;
+  const placed = new Map<string, Kept>();
   const placing = new Placing(graph, zooms, text, frame);
-  function* find(zoom: number): Work {
+  const find = inTurn(function* (zoom) {
     const found = yield* placing.to(zoom);
     found.forEach((spot, i) => {
       const { x, y } = graph.names[i];
       const before = placed.get(graph.keys[i])?.spot;
-      const short = before && before.from < Infinity ? before : undefined;
+      const short = spot.short ?? shortBefore(before, Infinity);
       placed.set(graph.keys[i], { x, y, spot: { ...spot, short } });
     });
-  }
+  });
   yield* find(whole);
   const drawn = shareIn(zooms.phases, whole);
-  return { placed, find, whole: seenAt, share: drawn, letters };
+  const by = frame.isOpen
+    ? undefined
+    : { graph, rest, widths: yield* widthsOf(graph, text) };
+  return { by, placed, find, whole: seenAt, share: drawn, letters };
 }
 
 // How far the names reach from their nodes

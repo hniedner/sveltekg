@@ -145,9 +145,8 @@ export class Chooser {
   }
 
   #chosen(whole: number, frame: Frame): Work<Choice> {
-    const { placed } = this.#choice;
     const text = this.#textIn();
-    return choose(this.#parts, text, this.#naming, whole, frame, placed);
+    return choose(this.#parts, text, this.#naming, whole, frame, this.#choice);
   }
 
   // It is 0 where a side is as long as the margins around the graph: no name has room, and to find that out takes long
@@ -168,6 +167,7 @@ export class Chooser {
     return !this.#isStale && !isOther(whole, this.#choice.whole);
   }
 
+  // Where nothing that names are chosen by has changed these are the same as before, as when the whole graph is shown again
   *#anew(whole: number): Work {
     const choice = yield* this.#chosen(whole, frameIn(this.#parts));
     yield* this.#closer(choice);

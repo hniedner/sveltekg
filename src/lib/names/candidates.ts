@@ -6,6 +6,7 @@ import {
   blockOf,
   foldOf,
   blocksOf,
+  isCut,
   spotAt,
   spotsOf,
   type Side,
@@ -51,6 +52,8 @@ export interface Candidate {
   /** From which zoom nothing but another name is in the way, and until which something is: as far as is known */
   free: number;
   taken: number;
+  /** What it was cut to, where this is all of it */
+  readonly cutTo?: readonly string[];
   /** How many lines it was found to cut */
   cut: number;
 }
@@ -190,16 +193,38 @@ export function wholesOf(
   { spot, look }: Candidate,
   text: Text,
   late = Infinity,
+  counts: readonly number[] = [...LINES, ...MORE_LINES],
 ): Candidate[] {
-  const all = [...LINES, ...MORE_LINES].flatMap((count) => {
+  const all = counts.flatMap((count) => {
     const lines = foldOf(label, text, count);
     if (!lines) return [];
     const one = spotAt(spot.side, blockOf(lines, text), size, look.beyond);
     return at([one], look);
   });
-  return all.map((one) =>
-    one.spot.lines.length > LINES.length ? { ...one, taken: late } : one,
-  );
+  return all.map((one) => ({
+    ...{ ...one, cutTo: spot.lines },
+    taken: one.spot.lines.length > LINES.length ? late : one.taken,
+  }));
+}
+
+/** Where a name stood before, if that is one of these places, or all of what is cut there */
+export function placeBefore(
+  name: Named,
+  candidates: readonly Candidate[],
+  before: Spot,
+  text: Text,
+): readonly Candidate[] {
+  const isBefore = (one: Candidate) => isLike(one, before);
+  const same = candidates.filter(isBefore);
+  if (same.length > 0 || isCut(name.label, before.lines)) return same;
+  return candidates
+    .filter(
+      ({ spot }) => spot.side === before.side && isCut(name.label, spot.lines),
+    )
+    .flatMap((one) =>
+      wholesOf(name, one, text, Infinity, [before.lines.length]),
+    )
+    .filter(isBefore);
 }
 
 const NEARLY = 1 + 1e-6;

@@ -247,3 +247,49 @@ test("a text of very many words is broken into lines as even as may be, and soon
   const lines = foldOf("word ".repeat(3000), TEXT, 3)!;
   expect(lines.map(({ length }) => length)).toEqual([4999, 4999, 4999]);
 });
+
+// Alike but for their last word, and too long for two lines
+const ALIKE =
+  "Many words that are the same in both of these names, all of them but for the very";
+const once = (all: readonly [number, Standing][]) =>
+  new Map(all.map(([i, { side, lines }]) => [i, `${side} ${lines.join("|")}`]));
+
+test("chosen again, a name that is cut keeps its place, though one that comes before it by number would be cut to the same", () => {
+  // The second has room by its layout and so comes first; the other is there in full then
+  const first = name(`${ALIKE} first`, 0, 0);
+  const second = name(`${ALIKE} second`, 0, 100, {
+    room: { side: "right", lines: 2, width: 200 },
+  });
+  // Which leave the second no room for all of it
+  const ways = [
+    line(215, 60, 215, 140),
+    ...[80, 120].map((y) => line(-9, y, 215, y)),
+  ];
+  const before = new Map(named([first, second], ways)(1));
+  expect(before.get(1)!.lines.join("")).toContain("…");
+  expect(before.get(0)!.lines.join("")).not.toContain("…");
+  const again = named(
+    [first, second].map((one, i) => ({ ...one, kept: before.get(i) })),
+    ways,
+  )(1);
+  expect(once(again)).toEqual(once([...before]));
+});
+
+test("two hundred letters in very short words are broken into six lines as even as may be, and soon", () => {
+  const words = Array.from({ length: 70 }, (_, i) =>
+    "ab".slice(0, 1 + (i % 2)),
+  );
+  const start = performance.now();
+  const texts = Array.from(
+    { length: 100 },
+    (_, i) => `${i} ${words.join(" ")}`,
+  );
+  for (const text of texts) {
+    const lines = foldOf(text, TEXT, 6)!;
+    expect(lines).toHaveLength(6);
+    // Not more than a word longer than each would be
+    expect(Math.max(...lines.map(width))).toBeLessThan(width(text) / 6 + 18);
+  }
+  // It took seconds where each way to break it was gone through
+  expect(performance.now() - start).toBeLessThan(1000);
+});

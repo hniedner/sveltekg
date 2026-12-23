@@ -8,7 +8,7 @@ import {
 } from "./candidates.js";
 import type { Frame } from "./choice.ts";
 import { Crowd, furthestOf, type Reach } from "./crowd.js";
-import { isThere, NEARLY } from "./named.js";
+import { isThere, NEARLY, shortBefore } from "./named.js";
 import type { Work } from "./parts.ts";
 import type { Graph, Name, Standing, Zooms } from "./named.ts";
 import { Said } from "./said.js";
@@ -148,7 +148,8 @@ export class Board {
     this.#said?.say(it.name, candidate);
     const { spot, look, cut } = candidate;
     const ground = cut > 0 || !look.heads;
-    this.fresh.set(it.index, { ...spot, ground, from: zoom });
+    const short = shortBefore(this.fresh.get(it.index), zoom);
+    this.fresh.set(it.index, { ...spot, ground, from: zoom, short });
     if (!isCut(it.name.label, spot.lines)) return;
     const whole = wholesOf(
       it.name,
@@ -162,7 +163,7 @@ export class Board {
 
   remove(name: Shown, crowd: Crowd<Shown>): void {
     crowd.remove(name);
-    this.#said?.say(name.it.name, name.candidate, false);
+    this.#said?.unsay(name.it.name, name.candidate);
     this.#shown.splice(this.#shown.indexOf(name), 1);
     this.#cut = this.#cut.filter((one) => one.name !== name);
     this.fresh.delete(name.it.index);
@@ -180,7 +181,7 @@ export class Board {
     const mine = shownAs(it, candidate);
     crowd.remove(other);
     crowd.add(mine);
-    this.#said?.say(other.it.name, other.candidate, false);
+    this.#said?.unsay(other.it.name, other.candidate);
     const { candidates } = other.it;
     const next = this.firstWith(other.it, candidates, whole, crowd);
     crowd.remove(mine);
@@ -195,16 +196,18 @@ export class Board {
     return true;
   }
 
-  /** Writes all of those that are cut and have the room for it, once the others stand */
-  *inFull(zoom: number): Work {
-    if (this.#frame.isOpen) return;
+  /** Writes all of those that are cut and have the room for it, once the others stand. Answers whether there are some */
+  *inFull(zoom: number): Work<boolean> {
+    if (this.#frame.isOpen) return false;
     const crowd = this.crowdAt(zoom);
     const left: Cut[] = [];
     for (const one of this.#cut) {
       yield;
       if (!this.#unfold(one, zoom, crowd)) left.push(one);
     }
+    const isAny = left.length < this.#cut.length;
     this.#cut = left;
+    return isAny;
   }
 
   #unfold({ name, whole }: Cut, zoom: number, crowd: Crowd<Shown>): boolean {
