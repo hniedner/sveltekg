@@ -46,8 +46,8 @@ function onScreen(sigma: Seen, distance: number): number {
 /** All of it can be called apart from the object it is in */
 export interface Measured {
   /**
-   * Measures the graph where its nodes are now, in the box that sigma is to scale it to. Answers with that: it has room
-   * for the labels that end beside it, if the nodes have room themselves. To be called before it is drawn
+   * Measures the graph where its nodes are now, in the box that sigma scales it to. Answers with the one that it is to
+   * have: with room for the labels that end beside it, if the nodes have room themselves. To be called before it is drawn
    */
   readonly scale: (this: void, box: Box, ends: Ends) => Box;
   /** With the whole graph in view all nodes have room for their size, but for what the labels beside it take */
@@ -122,10 +122,11 @@ export function measurer(sigma: Seen): Measured {
       const view = sigma.getDimensions();
       measure(placesIn(sigma.getGraph()), box);
       const zoom = zoomOf(box, view);
+      given = 1;
       const roomy = isRoomy(usual() * zoom) ? withRoom(box, view, ends) : box;
+      if (roomy === box) return box;
       given = zoom / zoomOf(roomy, view);
-      if (given > 1) measure(placesIn(sigma.getGraph()), roomy);
-      else given = 1;
+      measure(placesIn(sigma.getGraph()), roomy);
       return roomy;
     },
     // A digit may be lost on the way there and back

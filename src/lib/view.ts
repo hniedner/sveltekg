@@ -147,8 +147,12 @@ function spotter(sigma: Seen, keys: Keys): Pick<View, "spot" | "spots"> {
 const scaler = (sigma: Seen, measured: Measured, ends: Ends) => ({
   ...measured,
   /** From when the graph is drawn again */
-  prepare(this: void, places: Places): void {
-    sigma.setCustomBBox(measured.scale(boxOf(places), ends));
+  prepare(this: void, places: Places, isWhole: boolean): void {
+    const box = boxOf(places);
+    // Before it is measured, which sigma does by its box
+    sigma.setCustomBBox(box);
+    const roomy = measured.scale(box, isWhole ? ends : () => []);
+    if (roomy !== box) sigma.setCustomBBox(roomy);
   },
 });
 type Scaled = ReturnType<typeof scaler>;
@@ -178,14 +182,14 @@ function follower(sigma: Seen, moves: Mover, measured: Scaled) {
   let shown: Places = new Map();
   const sides = () => Object.values(sigma.getDimensions()).join(" ");
   let seenIn = "";
-  const draw = (places: Places) => {
-    measured.prepare(places);
+  const draw = (places: Places, isWhole: boolean) => {
+    measured.prepare(places, isWhole);
     sigma.refresh();
   };
   const whole = (places: Places) => {
     shown = places;
     seenIn = sides();
-    draw(places);
+    draw(places, true);
     jump(WHOLE);
   };
   // How long one unit of the graph is on the screen
@@ -203,10 +207,11 @@ function follower(sigma: Seen, moves: Mover, measured: Scaled) {
       const box = sigma.getCustomBBox();
       const before = unit();
       whole(places);
+      if (!box) return;
       const after = unit();
-      if (!box || after === before) return;
       const [x, y] = [box.x, box.y].map(([from, to]) => (from + to) / 2);
       const middle = sigma.graphToFramedGraph({ x, y });
+      if (after === before && middle.x === WHOLE.x) return;
       jump({ ...middle, ratio: after / before });
       glide(WHOLE);
     },
@@ -215,7 +220,7 @@ function follower(sigma: Seen, moves: Mover, measured: Scaled) {
       if (seenIn !== sides()) whole(shown);
     },
     at: (id: string) => (places: Places) => {
-      draw(places);
+      draw(places, false);
       jump(to(places.get(id)!));
     },
   };
@@ -282,7 +287,7 @@ const glimpser =
     const before = sigma.getCustomBBox();
     const back = measured.keep();
     camera.setState(WHOLE);
-    measured.prepare(places);
+    measured.prepare(places, true);
     measured.limit();
     return () => {
       sigma.setCustomBBox(before);

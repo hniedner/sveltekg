@@ -219,7 +219,8 @@ const picturing = (
   { keep }: Pick<ReturnType<typeof labels>, "keep">,
 ) =>
   pictures(sigma, (places) => {
-    const back = [glimpse(places), keep()];
+    // The glimpse has the labels chosen
+    const back = [keep(), glimpse(places)];
     return () => back.forEach((put) => put());
   });
 

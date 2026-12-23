@@ -135,7 +135,9 @@ function chooser(parts: Chooses, pen: Pen) {
     },
     /** Those that would be chosen; none while the nodes are on their way */
     at(whole: number): Choice["from"] {
-      if (pen.takeFont()) isStale = true;
+      pen.takeFont();
+      // Those that are drawn are to be the same
+      isStale = true;
       return movement.arrived ? choose(parts, pen, whole).from : new Map();
     },
     shows: (key: string, zoom: number) =>

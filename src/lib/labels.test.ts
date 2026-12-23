@@ -743,6 +743,17 @@ test("in a crowd no label that begins to show where nodes have their full size i
   expect(firsts(drawn, 20)).toHaveLength(PAIRS.length);
 });
 
+test("the labels that room is made for are those that are drawn then", () => {
+  const { it, texts, move } = stage();
+  const before = texts();
+  move("a", { x: 0, y: 400 });
+  // It is not told of
+  expect(texts()).toEqual(before);
+  const ends = it.ends(FAR).filter(({ from }) => from <= FAR);
+  expect(ends.length).toBeGreaterThan(before.length);
+  expect(texts()).toHaveLength(ends.length);
+});
+
 test("a graph that is drawn a little larger keeps its choice", () => {
   const { texts, enlarge, move } = stage();
   texts();

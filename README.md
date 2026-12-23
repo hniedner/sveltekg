@@ -17,7 +17,7 @@ layout. Nothing below the heading "Planned" exists yet.
   are drawn smaller together, down to dots, and grow to their size as the view comes closer. Selected and hovered nodes, and
   the one in the spotlight, stay large. Colours are hex or comma-separated `rgb()`.
 - Labels are written by the browser, so every script is right, in the font of the element around the graph and the colour of
-  the token `--skg-label`. No two labels of nodes at rest lie over each other, nor does one lie over a node once the nodes have their full size: each shows from a certain zoom on, the
+  the token `--skg-label`. No two labels of nodes at rest lie over each other, nor, where the nodes have room for their full size, does one lie over a node: each shows from a certain zoom on, the
   nodes with the most edges first, and more appear as the view comes closer. Hovered, selected, spotlit and current nodes
   always have theirs, on a plate over the others. A label wider than 200 pixels is cut, and whole on a node that is
   hovered, selected or current. Of edges the hovered one shows its label or type. When only the colours change, by the tokens,

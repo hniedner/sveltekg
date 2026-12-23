@@ -761,6 +761,87 @@ test("in a view of another size a graph that is shown whole has its labels insid
   expect(seen.now()).toEqual(zoomed);
 });
 
+test("a graph that is laid out from high to wide has the room it has when it is shown at first", () => {
+  const { data, places } = inLine(18);
+  const high = new Map([...places].map(([id, { x }]) => [id, { x: 0, y: x }]));
+  const asked: boolean[] = [];
+  const seen: Seen = staged(data, high, 10, {
+    ends: () => {
+      // The labels ask while the graph is being fitted. At first there is nothing to ask yet
+      if (hears) asked.push(seen.it.hasRoom());
+      return [];
+    },
+  });
+  const hears = true;
+  expect(seen.it.share()).toBeLessThan(1);
+  seen.move(places);
+  seen.it.fit(places);
+  expect(asked).not.toContain(false);
+  expect(asked.length).toBeGreaterThan(0);
+  expect(seen.it.share()).toBe(1);
+  expect(seen.it.hasRoom()).toBe(true);
+});
+
+test.each<[string, Shape]>([
+  [
+    "of two nodes",
+    {
+      data: isolated(2),
+      places: new Map([
+        ["n0", { x: 0, y: 0 }],
+        ["n1", { x: 20, y: 100 }],
+      ]),
+    },
+  ],
+  ["of one node", inLine(1)],
+])(
+  "in a narrow view a graph %s moves to the left for a label, as far as that needs",
+  (_, shape) => {
+    const { data, places } = shape;
+    const screen = { width: 360, height: 500 };
+    const ends = beside(shape, () => 200);
+    const before = staged(data, places, 10, { screen });
+    const seen = staged(data, places, 10, { screen, ends });
+    const free = margins(seen, screen);
+    expect(free.right).toBeGreaterThanOrEqual(214 + 2);
+    expect(free.right).toBeLessThan(214 + 40);
+    expect(free.left).toBeGreaterThanOrEqual(PADDING - 1e-6);
+    // No smaller
+    expect(free.top).toBeCloseTo(margins(before, screen).top, 6);
+  },
+);
+
+test("a view that was sent to a node while the graph settled stays as close when that ends", () => {
+  const shape = SHAPED["wider than the view"];
+  const { data, places } = shape;
+  let isArrived = false;
+  const all = beside(shape, ordinary);
+  const seen = staged(data, places, 10, {
+    ends: (whole) => (isArrived ? all(whole) : []),
+  });
+  seen.it.jumpTo("n4");
+  seen.move(places);
+  const before = zoomOf(seen);
+  isArrived = true;
+  seen.arrive(places);
+  expect(zoomOf(seen)).toBeCloseTo(before, 6);
+});
+
+test("a graph that only has to move for its labels when it has settled glides there too", () => {
+  const shape = SHAPED["higher than the view"];
+  const { data, places } = shape;
+  let isArrived = false;
+  const seen = staged(data, places, 10, {
+    ends: (whole) =>
+      isArrived ? beside(shape, () => margins(first).right + 20)(whole) : [],
+  });
+  const first = staged(data, places);
+  seen.move(places);
+  isArrived = true;
+  seen.arrive(places);
+  expect(seen.glides).toHaveLength(1);
+});
+
 test("other labels or styles do not move a graph that was shown whole, until it is shown whole again", () => {
   const shape = SHAPED["wider than the view"];
   const { data, places } = shape;

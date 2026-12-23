@@ -58,20 +58,25 @@ function freeFor(box: Box, view: Sides, { x, reach }: End): number {
     : Infinity;
 }
 
-// Where they take the largest part that they may have
+// Where the graph is at the left edge, and as much smaller as it may get
 function mostFor(box: Box, view: Sides): number {
-  const given = SHARE * view.width;
   const { width: inner, height } = innerOf(view);
-  const zoom = height / lengthOf(box.y);
   const wide = lengthOf(box.x);
-  return wide * zoom + given <= inner
-    ? given / zoom
-    : (wide * given) / (inner - given);
+  const moved = (inner * lengthOf(box.y)) / height - wide;
+  const rest = Math.max(1, inner - SHARE * view.width);
+  return Math.max(moved, (wide * inner) / rest - wide);
 }
 
-const hasSides = (box: Box, view: Sides) =>
-  lengthOf(box.x) + lengthOf(box.y) > 0 &&
-  innerOf(view).width > 2 * SHARE * view.width;
+// One place alone: a unit of the graph is as wide as the view, and the box is around the place where that is to be seen
+function aroundPlace(box: Box, view: Sides, ends: readonly End[]): Box {
+  const reach = ends.reduce((most, end) => Math.max(most, end.reach), 0);
+  const inner = innerOf(view).width;
+  const margin = (view.width - inner) / 2;
+  const at = view.width - FREE - reach;
+  if (at >= view.width / 2) return box;
+  const from = box.x[0] - Math.max(0, at - margin) / inner;
+  return { ...box, x: [from, from + 1] };
+}
 
 type Needed = (free: number) => number;
 
@@ -104,7 +109,9 @@ export function withRoom(
   view: Sides,
   ends: (whole: number) => readonly End[],
 ): Box {
-  if (!hasSides(box, view)) return box;
+  if (innerOf(view).width <= 0) return box;
+  if (lengthOf(box.x) + lengthOf(box.y) === 0)
+    return aroundPlace(box, view, ends(zoomOf({ ...box, x: [0, 1] }, view)));
   const most = mostFor(box, view);
   // What the labels need that show where so much is free
   const neededAt = (free: number) => {
