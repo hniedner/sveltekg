@@ -85,8 +85,14 @@
 
   // New children of one node, and nodes without an edge, which go below the hierarchy and so make it lopsided
   function expand(ids: string[], loose: string[] = []): void {
-    nodes = [...nodes, ...[...ids, ...loose].map(node)];
-    edges = [...edges, ...ids.map((id) => link(id, "child"))];
+    // Each new child has one of its own, so that they stand side by side and what is around them makes way
+    const below = ids.map((id) => `${id} below`);
+    nodes = [...nodes, ...[...ids, ...below, ...loose].map(node)];
+    edges = [
+      ...edges,
+      ...ids.map((id) => link(id, "child")),
+      ...ids.map((id) => link(`${id} below`, id)),
+    ];
   }
 
   function add(): void {
@@ -119,7 +125,11 @@
     </button>
   {/if}
   {#if page === "layout-expand"}
-    <button type="button" onclick={() => expand(["added", "lone"], ["stray"])}>
+    <button
+      type="button"
+      onclick={() =>
+        expand(["added", "lone", "e1", "e2", "e3", "e4"], ["stray"])}
+    >
       Expand
     </button>
     <button type="button" onclick={() => expand(["more", "most"])}>
@@ -132,7 +142,7 @@
     {edges}
     label="Layouts"
     {layout}
-    layoutOptions={{ hierarchyTypes: ["is_a"] }}
+    layoutOptions={{ hierarchyTypes: ["is_a"], direction: "BT" }}
     graphStyle={{ node: { size: 15 }, edge: { color: "#999999", width: 2 } }}
     nodeStyle={({ id }: GraphNode) => ({ color: COLOURS[id] })}
   />

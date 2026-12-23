@@ -8,8 +8,8 @@
     type ResolvedLayout,
   } from "@coding_doc/sveltekg";
 
-  // The page with a chooser and the graph it is for, synthetic data: a chain of three, whose edges do not rank at
-  // first. Each node has a colour of its own, by which the browser specs find it. What the graph reports is listed.
+  // The page with a chooser and the graph it is for, synthetic data: three in a circle, a chain and an edge back,
+  // whose edges do not rank at first. Each node has a colour of its own, by which the browser specs find it. What the graph reports is listed.
   const COLOURS: Record<string, string> = {
     child: "#d00000",
     parent: "#0000d0",
@@ -22,6 +22,8 @@
   const chain = (type: string): GraphEdge[] => [
     { source: "child", target: "parent", type },
     { source: "parent", target: "top", type },
+    // With it the edges are no tree, so auto takes force until the type of the chain ranks
+    { source: "top", target: "child", type: "back" },
   ];
 
   let edges = $state.raw(chain("part_of"));
@@ -53,7 +55,7 @@
     {edges}
     label="Chooser"
     {layout}
-    layoutOptions={{ hierarchyTypes }}
+    layoutOptions={{ hierarchyTypes, direction: "BT" }}
     graphStyle={{ node: { size: 15 }, edge: { color: "#999999", width: 2 } }}
     nodeStyle={({ id }: GraphNode) => ({ color: COLOURS[id] })}
     onlayout={(inForce: ResolvedLayout | undefined) => {

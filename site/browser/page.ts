@@ -80,13 +80,19 @@ export const like =
   (colour: Rgb): boolean =>
     colour.every((value, i) => Math.abs(value - wanted[i]) <= 24);
 
-// Whether the middle pixel, and whether any pixel, differs from the corner pixel
+// Around the middle: a node shown whole is beside it where its label takes room at its other side
+const NEAR_MIDDLE = 24;
+
+// Whether a pixel near the middle, and whether any pixel, differs from the corner pixel
 export async function look(drawing: Locator) {
   const { width, height, at, find } = await picture(drawing);
   const corner = String(at(EDGE, EDGE));
   const differs = (colour: Rgb) => String(colour) !== corner;
+  const near = Array.from({ length: 2 * NEAR_MIDDLE }, (_, i) =>
+    at(width / 2 - NEAR_MIDDLE + i, height / 2),
+  );
   return {
-    middle: differs(at(width / 2, height / 2)),
+    middle: near.some(differs),
     anywhere: find(differs).count > 0,
   };
 }
