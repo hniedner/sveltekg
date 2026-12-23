@@ -144,7 +144,7 @@
       ...named(
         spread({
           n0: [0, 0],
-          right: [235, 0],
+          right: [280, 0],
           over: [100, 40],
           under: [100, -40],
           left: [-45, 0],

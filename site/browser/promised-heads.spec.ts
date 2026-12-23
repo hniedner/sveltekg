@@ -6,8 +6,11 @@ import { pixels, type Pixels } from "./page.ts";
 import { drawingOf, openProps } from "./props.ts";
 
 const EDGES = Array.from("bcdefg", (child) => `${child}>a`).join("+");
-// The side of a square that no line fills, but a head does
-const SOLID = 4;
+// Four pixels of the screen to one of the page: at one, a head is as large as the place where its lines join, or not, by
+// how the machine rounds
+const FINE = 4;
+// The side of a square that a head has room for (16 of the screen's pixels), and a joint of lines has not (10)
+const SOLID = 13;
 
 const pixelIs = ({ width, data }: Pixels, x: number, y: number) => {
   const i = (y * width + x) * 4;
@@ -23,12 +26,17 @@ function solid(shown: Pixels, side: number, colour: "red" | "blue") {
       : b > 200 && r < 80 && g < 80;
   };
   const found: [number, number][] = [];
-  for (let y = 0; y <= shown.height - side; y += 1)
-    for (let x = 0; x <= shown.width - side; x += 1) {
-      const square = Array.from({ length: side ** 2 }, (_, i) => i);
-      if (square.every((i) => is(x + (i % side), y + Math.floor(i / side))))
-        found.push([x, y]);
+  // How far the colour reaches back from each pixel, as a square
+  let above = new Array<number>(shown.width + 1).fill(0);
+  for (let y = 0; y < shown.height; y += 1) {
+    const row = new Array<number>(shown.width + 1).fill(0);
+    for (let x = 0; x < shown.width; x += 1) {
+      if (!is(x, y)) continue;
+      row[x + 1] = 1 + Math.min(row[x], above[x], above[x + 1]);
+      if (row[x + 1] >= side) found.push([x - side + 1, y - side + 1]);
     }
+    above = row;
+  }
   return found;
 }
 
@@ -47,26 +55,33 @@ function blobs(places: readonly [number, number][]) {
 
 // How many heads there are, and how far each is from the nearest node, in pixels
 async function heads(page: Page) {
-  const shown = await pixels(drawingOf(page));
-  const nodes = solid(shown, 3, "blue");
-  return blobs(solid(shown, SOLID, "red")).map((blob) =>
-    Math.min(
-      ...blob.flatMap(([x, y]) =>
-        nodes.map(([a, b]) => Math.hypot(a - x, b - y)),
-      ),
-    ),
+  const shown = await pixels(drawingOf(page), "device");
+  const nodes = solid(shown, 3 * FINE, "blue");
+  const away = ([x, y]: [number, number]) =>
+    nodes.reduce(
+      (least, [a, b]) => Math.min(least, Math.hypot(a - x, b - y)),
+      Infinity,
+    );
+  return blobs(solid(shown, SOLID, "red")).map(
+    (blob) => Math.min(...blob.map(away)) / FINE,
   );
 }
 
-for (const view of ["wide", "narrow"])
-  test(`six edges that come in on one trunk have one head, which stands at the node: ${view} view`, async ({
-    page,
-  }) => {
-    await openProps(page, `layout=hierarchy&edges=${EDGES}&view=${view}`);
-    await expect
-      .poll(async () => (await heads(page)).map((away) => away <= 8))
-      .toEqual([true]);
-  });
+test.describe("on a fine screen", () => {
+  test.use({ deviceScaleFactor: FINE });
+  for (const view of ["middle", "narrow"])
+    test(`six edges that come in on one trunk have one head, which stands at the node: ${view} view`, async ({
+      page,
+    }) => {
+      await openProps(page, `layout=hierarchy&edges=${EDGES}&view=${view}`);
+      await expect
+        .poll(async () => (await heads(page)).map((away) => away <= 8), {
+          // A fine picture takes a browser long
+          timeout: 20_000,
+        })
+        .toEqual([true]);
+    });
+});
 
 // The middle of each dot
 function dots(shown: Pixels) {

@@ -612,9 +612,11 @@ test("a graph that glides is in the picture where it is by then, and glides on t
     .poll(async () => {
       const { n24, added } = await inView(drawing, ids);
       if (!n24 || !added) return "not in view";
-      return ((added.x - n24.x) / (n24.y - added.y)).toFixed(1);
+      const slope = (added.x - n24.x) / (n24.y - added.y);
+      // Each place is read to a pixel, and the two are some 40 apart in height
+      return Math.abs(slope - 520 / 190) < 0.1;
     })
-    .toBe((520 / 190).toFixed(1));
+    .toBe(true);
 });
 
 const END = { timeout: 60_000 };
