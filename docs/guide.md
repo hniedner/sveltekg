@@ -39,6 +39,58 @@ answer for a single one, and `graphStyle.states` sets how muted, hovered and sel
 - What a colour says must also be in the data as text. A style reaches neither the graph as text nor a reader who cannot
   tell the colours apart.
 
+### By the properties of nodes and edges
+
+`nodeStyle` and `edgeStyle` read whatever your nodes and edges carry. Here a category becomes a colour and a shape, a number
+a size, and an edge is the wider the more it rests on:
+
+```svelte
+<script>
+  import { GraphView } from "@coding_doc/sveltekg";
+
+  let { nodes, edges } = $props();
+
+  const LOOKS = {
+    approved: { color: "#15803d", shape: "circle" },
+    draft: { color: "#b45309", shape: "diamond" },
+  };
+  // From one range to another, and never beyond it
+  const scale = (value, [from, to], [least, most]) =>
+    least +
+    (most - least) * Math.min(1, Math.max(0, (value - from) / (to - from)));
+
+  const nodeStyle = ({ data }) => ({
+    ...LOOKS[data.status],
+    size: scale(data.uses, [0, 500], [6, 18]),
+  });
+  const edgeStyle = ({ data }) => ({
+    width: scale(data.sources, [1, 20], [1, 5]),
+  });
+</script>
+
+<GraphView {nodes} {edges} label="Terms" {nodeStyle} {edgeStyle} />
+<ul>
+  {#each Object.entries(LOOKS) as [status, { color, shape }] (status)}
+    <li>
+      <svg width="12" height="12" aria-hidden="true">
+        {#if shape === "circle"}
+          <circle cx="6" cy="6" r="5" fill={color} />
+        {:else}
+          <path d="M6 0 12 6 6 12 0 6Z" fill={color} />
+        {/if}
+      </svg>
+      {status}
+    </li>
+  {/each}
+</ul>
+```
+
+- The list below the graph is the application's own: `GraphLegend` explains the types of `graphStyle` only.
+- Keep one function while it says the same, as here. Another function is another look, and all is styled again.
+- Say the status and the number as text too, in the label or beside the graph: the look alone does not reach everybody.
+
+### Labels
+
 Labels have the font of the element around the graph and the colour of `--skg-label`. A label stands where nothing else is:
 beside, over or under its node, on up to three lines. The nodes that matter most in the layout have theirs first, and more
 appear as the view comes closer. Hovered, selected, spotlit and current nodes always have theirs. A label that is too long
