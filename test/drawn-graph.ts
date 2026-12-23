@@ -1,0 +1,224 @@
+// GraphView with a drawing that only notes what it is asked for: jsdom has no WebGL2, which the drawing library needs.
+// What a drawing then shows is for the browser specs.
+import { render, waitFor } from "@testing-library/svelte";
+import { flushSync } from "svelte";
+import { vi } from "vitest";
+import type { Drawing, DrawingEvents } from "../src/lib/drawing-types.ts";
+import type { Place } from "../src/lib/layout/place.ts";
+import type { GraphNode, GraphViewProps } from "../src/lib/index.ts";
+import MapHost from "./MapHost.svelte";
+
+export const nodes = [
+  { id: "a", label: "Heart" },
+  { id: "b", label: "Organ" },
+  { id: "c", label: "Chest" },
+];
+export const edges = [
+  { source: "a", target: "b", type: "is_a" },
+  { source: "a", target: "c", type: "part_of" },
+];
+
+/** The methods of the graph */
+export interface Methods {
+  relayout(): void;
+  fit(): void;
+  zoomIn(): void;
+  zoomOut(): void;
+  flyTo(id: string): void;
+  toPng(options?: object): Promise<Blob>;
+}
+
+export interface Browser {
+  /** It draws without a graphics card */
+  slow?: boolean;
+  /** The user prefers reduced motion */
+  still?: boolean;
+}
+
+/** A browser that gives WebGL2 */
+export function browser({ slow = false, still = false }: Browser = {}): void {
+  vi.stubGlobal("WebGL2RenderingContext", class {});
+  const context = {
+    getExtension: () => null,
+    // For the overview map
+    scale: () => undefined,
+  };
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(((
+    _: string,
+    how?: WebGLContextAttributes,
+  ) =>
+    slow && how?.failIfMajorPerformanceCaveat
+      ? null
+      : context) as unknown as HTMLCanvasElement["getContext"]);
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: still && query === "(prefers-reduced-motion: reduce)",
+  }));
+}
+
+/** The browser's frames, which come when the test has them come */
+function frames() {
+  const waiting = new Map<number, () => void>();
+  let count = 0;
+  let time = 0;
+  let pace = 0;
+  vi.stubGlobal("requestAnimationFrame", (next: () => void) => {
+    waiting.set((count += 1), next);
+    return count;
+  });
+  vi.stubGlobal("cancelAnimationFrame", (id: number) => waiting.delete(id));
+  vi.spyOn(performance, "now").mockImplementation(() => (time += pace));
+  return {
+    waiting: () => waiting.size,
+    /** One frame, so many milliseconds later; in a `short` one a layout gets no further than a step */
+    frame: (later = 16, short = false): void => {
+      time += later;
+      pace = short ? 100 : 0;
+      const now = [...waiting.values()];
+      waiting.clear();
+      now.forEach((next) => next());
+      pace = 0;
+      flushSync();
+    },
+  };
+}
+
+const how = (still: boolean) => (still ? " at once" : "");
+
+function noting(heard: string[]) {
+  let ids: string[] = [];
+  // Its own, as a drawing has: the layout moves the places it has given
+  let places = new Map<string, Place>();
+  let marks: Parameters<Drawing["mark"]> | undefined;
+  let draggable: boolean | undefined;
+  let restyled = 0;
+  const listeners = new Set<() => void>();
+  const spotOf = (id: string) =>
+    ids.includes(id) ? places.get(id) : undefined;
+  const note =
+    (what: string) =>
+    (...asked: unknown[]) =>
+      void heard.push([what, ...asked].join(" "));
+  const drawing: Drawing = {
+    show(data, _, at) {
+      ids = data.nodes.map(({ id }) => id);
+      places = new Map(at);
+      heard.push(`show ${ids.join(" ")}`);
+      listeners.forEach((listener) => listener());
+    },
+    restyle: () => void (restyled += 1),
+    mark: (...now) => (marks = now),
+    fit: () => void heard.push("fit"),
+    jumpTo: note("jump to"),
+    glideTo: note("glide to"),
+    zoom: (steps, still) => void heard.push(`zoom ${steps}${how(still)}`),
+    pan: note("pan"),
+    reveal: () => undefined,
+    spot: spotOf,
+    spots: () => new Map(ids.map((id) => [id, places.get(id)!])),
+    dots: () => [],
+    corners: () => [
+      { x: 0, y: 0 },
+      { x: 1, y: 1 },
+    ],
+    center: () => undefined,
+    radius: () => 10,
+    onDrawn(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    place(at, arrived, still) {
+      places = new Map(at);
+      heard.push(`place${arrived ? " arrived" : ""}${how(still)}`);
+    },
+    stay: () => void heard.push("stay"),
+    put(id, { x, y }) {
+      places.set(id, { x, y });
+      heard.push(`put ${id} ${x} ${y}`);
+    },
+    setDraggable: (is) => (draggable = is),
+    current: () => undefined,
+    picture: (of, options) =>
+      Promise.resolve(
+        new Blob([JSON.stringify({ of: [...of.keys()], ...options })]),
+      ),
+    destroy: () => void heard.push("destroy"),
+  };
+  return {
+    drawing,
+    spot: spotOf,
+    draggable: () => draggable,
+    restyled: () => restyled,
+    /** The ids of the nodes that are marked so, and the numbers of the edges that are muted */
+    marked: () => ({
+      selected: [...marks![0]]
+        .filter(([, { selected }]) => selected)
+        .map(([id]) => id),
+      muted: [...marks![0]].filter(([, { muted }]) => muted).map(([id]) => id),
+      mutedEdges: marks![1].flatMap((muted, index) => (muted ? [index] : [])),
+    }),
+  };
+}
+
+type Props = Partial<GraphViewProps<GraphNode>>;
+
+/** A graph whose drawing is still loading, under an overview map */
+export async function loadingGraph(props: Props = {}, on?: Browser) {
+  browser(on);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const clock = frames();
+  const heard: string[] = [];
+  const made: (ReturnType<typeof noting> & { events: DrawingEvents })[] = [];
+  const library = await import("../src/lib/drawing.ts");
+  const create = vi
+    .spyOn(library, "createDrawing")
+    .mockImplementation((_, events) => {
+      const one = { ...noting(heard), events };
+      made.push(one);
+      return one.drawing;
+    });
+  const all = { nodes, edges, label: "Anatomy", layout: "grid", ...props };
+  const view = render(MapHost, all as { nodes: GraphNode[] });
+  const now = () => made[made.length - 1];
+  return {
+    ...clock,
+    create,
+    made: () => made.length,
+    /** What the drawing has been asked for since the last look */
+    since: () => heard.splice(0),
+    /** Does something and answers with what it had the drawing asked for */
+    after: (act: () => void): string[] => {
+      heard.length = 0;
+      act();
+      flushSync();
+      return heard.splice(0);
+    },
+    graph: (view.component as unknown as { graph(): Methods }).graph(),
+    events: () => now().events,
+    spot: (id: string) => now().spot(id),
+    draggable: () => now().draggable(),
+    /** How often the styles of what is drawn were gone through again */
+    restyled: () => now().restyled(),
+    marked: () => now().marked(),
+    change: (more: Props) => view.rerender(more),
+    leave: () => view.unmount(),
+    loaded: async (count = 1): Promise<void> => {
+      await waitFor(() => {
+        if (made.length < count) throw new Error("no drawing yet");
+      });
+      flushSync();
+    },
+  };
+}
+
+/** A graph that is drawn */
+export async function drawnGraph(props?: Props, on?: Browser) {
+  const it = await loadingGraph(props, on);
+  await it.loaded();
+  return it;
+}
