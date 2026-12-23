@@ -843,6 +843,15 @@ test("a view that was sent to a node while the graph settled stays as close when
   expect(zoomOf(seen)).toBeCloseTo(before, 6);
 });
 
+test("a graph that needs no room glides nowhere when it has settled, also where the last step has moved it", () => {
+  const { data, places } = inLine(1);
+  const seen = staged(data, places);
+  seen.move(places);
+  seen.arrive(new Map([["n0", { x: 2, y: 1 }]]));
+  expect(seen.glides).toEqual([]);
+  expect(seen.it.spot("n0")!.x).toBeCloseTo(SCREEN.width / 2, 3);
+});
+
 test("a graph that only has to move for its labels when it has settled glides there too", () => {
   const shape = SHAPED["higher than the view"];
   const { data, places } = shape;
