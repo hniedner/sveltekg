@@ -19,23 +19,59 @@ async function seen(page: Page) {
   return atRest(page, read);
 }
 
-test("once it is shown the graph looks as in a page that shows it from the start, laid out for the room it has", async ({
-  page,
-}) => {
-  const { errors } = watch(page);
-  await page.goto("/?case=lines-column");
-  const open = await seen(page);
-  // One below the other
-  expect(open.top!.y).toBeLessThan(open.left!.y - 30);
-  await page.goto("/?case=lines-hidden");
+const show = (page: Page) =>
+  page.getByRole("button", { name: "Show the graph" }).click();
+
+async function openHidden(page: Page, name: string) {
+  await page.goto(`/?case=${name}`);
   // Long enough for the drawing to be made
   await expect(page.locator("canvas").first()).toBeAttached(SLOW);
   await settle(page);
-  await page.getByRole("button", { name: "Show the graph" }).click();
-  const shown = await seen(page);
-  for (const id of IDS)
-    expect(
-      Math.hypot(shown[id]!.x - open[id]!.x, shown[id]!.y - open[id]!.y),
-    ).toBeLessThan(2);
+}
+
+for (const [how, name] of [
+  ["at once", "lines-hidden"],
+  ["in steps, as a panel that opens", "lines-opening"],
+])
+  test(`shown ${how} the graph looks as in a page that shows it from the start, laid out for the room it has`, async ({
+    page,
+  }) => {
+    const { errors } = watch(page);
+    await page.goto("/?case=lines-column");
+    const open = await seen(page);
+    // One below the other
+    expect(open.top!.y).toBeLessThan(open.left!.y - 30);
+    await openHidden(page, name);
+    await show(page);
+    await expect
+      .poll(async () => {
+        const shown = await seen(page);
+        return Math.max(
+          ...IDS.map((id) =>
+            Math.hypot(shown[id]!.x - open[id]!.x, shown[id]!.y - open[id]!.y),
+          ),
+        );
+      }, SLOW)
+      .toBeLessThan(2);
+    expect(errors).toEqual([]);
+  });
+
+test("a node that was flown to while the graph was hidden is in the middle once that is shown", async ({
+  page,
+}) => {
+  const { errors } = watch(page);
+  await openHidden(page, "lines-far");
+  await page.getByRole("button", { name: "Fly to the last" }).click();
+  await settle(page);
+  await show(page);
+  const drawing = page.getByRole("img", { name: /^Lines: / });
+  await expect
+    .poll(async () => {
+      // The only one of that colour
+      const { left } = await spotsOf(drawing, COLOURS, ["left"]);
+      const { width, height } = (await drawing.boundingBox())!;
+      return left && Math.hypot(left.x - width / 2, left.y - height / 2);
+    }, SLOW)
+    .toBeLessThan(10);
   expect(errors).toEqual([]);
 });

@@ -1,4 +1,5 @@
 import type { DrawingEvents } from "./drawing.ts";
+import type { DrawnGraph } from "./graph.ts";
 import type { Place } from "./layout/place.ts";
 import type { Positions } from "./layout/positions.ts";
 
@@ -28,6 +29,40 @@ export class Drag {
       y: pointer.y + this.#offset.y,
     };
     return this.#positions.move(this.id, place) ? place : undefined;
+  }
+}
+
+/**
+ * What the pointer holds in the drawing library. Sigma (4.1.2) ends a drag when the node leaves the graph that it shows,
+ * but not when it is given a graph without it: it would hover the node still, and throw when it draws that
+ */
+export class Held {
+  #key: string | undefined;
+  // The node is gone, and without it the view would go along with the pointer
+  #isEmpty = false;
+
+  take(key: string): void {
+    this.#key = key;
+  }
+
+  lift(): void {
+    this.#key = undefined;
+    this.#isEmpty = false;
+  }
+
+  move(event: { preventSigmaDefault(): void }): void {
+    if (this.#isEmpty) event.preventSigmaDefault();
+  }
+
+  /** To be called before `next` is shown in place of `shown` */
+  leave(
+    shown: Pick<DrawnGraph, "dropNode">,
+    next: Pick<DrawnGraph, "hasNode">,
+  ): void {
+    if (this.#key === undefined || next.hasNode(this.#key)) return;
+    shown.dropNode(this.#key);
+    this.#key = undefined;
+    this.#isEmpty = true;
   }
 }
 

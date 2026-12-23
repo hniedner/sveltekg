@@ -30,6 +30,7 @@ import { pathRanks, RANKS } from "./path-ranks.js";
 import { pathRound, ROUND } from "./path-round.js";
 import { pictures } from "./picture.js";
 import { middleOf, PADDING } from "./room.js";
+import { hearSizes } from "./sizing.js";
 import { singlesOf } from "./states.js";
 import { view } from "./view.js";
 
@@ -74,9 +75,6 @@ const PRIMITIVES = {
     extremities: [extremityArrow()],
   },
 } as const;
-
-// For how long the size stays before the graph is fitted into it, in milliseconds
-const CALM = 150;
 
 type Singles = ReturnType<typeof keepSingles>;
 
@@ -255,25 +253,17 @@ const picturing = (
   };
 };
 
-// Sigma itself follows only the window. The sample tells of another font, for which there is no event
-function followSize(
+// Sigma itself follows only the window. The sample tells of another font, for which there is no event. Room for labels
+// takes longer than a frame in a large graph, and a window has another size in each
+const followSize = (
   sigma: Drawn,
   { resized }: Pick<ReturnType<typeof view>, "resized">,
   ...elements: HTMLElement[]
-): () => void {
-  let calm: ReturnType<typeof setTimeout> | undefined;
-  const observer = new ResizeObserver(() => {
-    sigma.resize().scheduleRefresh();
-    // Room for labels takes longer than a frame in a large graph, and a window has another size in each
-    clearTimeout(calm);
-    calm = setTimeout(resized, CALM);
+) =>
+  hearSizes(elements, {
+    each: () => void sigma.resize().scheduleRefresh(),
+    calm: resized,
   });
-  elements.forEach((element) => observer.observe(element));
-  return () => {
-    observer.disconnect();
-    clearTimeout(calm);
-  };
-}
 
 /** Draws into `container`, whose size it follows. */
 export function createDrawing(
@@ -289,7 +279,7 @@ export function createDrawing(
   const nodeAt = (key: string) => nodeOf(graph(), key);
   const { follow, leave, release, pinch, measure, ...camera } = seen;
   listen(sigma, events, nodeAt, { leave, release, pinch });
-  listenToDrags(sigma, events, nodeAt);
+  const showGraph = listenToDrags(sigma, events, nodeAt);
   const written = write(sigma, container, seen);
   const { quiet, take } = picturing(sigma, seen, written);
   sigma.on("afterRender", dress.sight);
@@ -299,7 +289,7 @@ export function createDrawing(
       const made = dress.make(data, styles, places, runOf);
       measure(styles.size, made, movement.apart, movement.inPixels);
       written.moved(movement);
-      sigma.setGraph(made);
+      showGraph(made);
     },
     restyle(styles) {
       measure(styles.size);

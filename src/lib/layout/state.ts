@@ -59,9 +59,9 @@ export interface Glide {
 const isColumn = ({ names }: Partial<Arranged>) =>
   [...(names?.values() ?? [])].some(({ only }) => only);
 
-// Of the forms of a layout only rings have sizes
+// The radial layout has sizes for columns, two of them or one, and none for rings
 const formOf = ({ drawn }: State) =>
-  drawn?.sizes ? "rings" : isColumn(drawn ?? {}) ? "column" : "wide";
+  drawn?.sizes ? "columns" : isColumn(drawn ?? {}) ? "column" : "plain";
 
 /** Whether one column took the place of ranks, or columns that of rings, or the other way: that is another picture */
 export const isOtherForm = (last: State, now: State) =>

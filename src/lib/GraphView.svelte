@@ -250,8 +250,8 @@
     shown = present(drawing, positions, shown, view, { ...now, zoom: 0 });
     ({ moving, awaited } = positions);
     zoomOrWait(drawing, now);
-    // The answer is shown whole, and then what is asked for until it is there
-    if (awaited === "anew") wish = after(now, wish);
+    // The next layout is shown whole, and then what is asked for until it is there
+    if (stage.isUnseen()) wish = after(now, wish);
     if (!awaited) report(positions);
   });
 

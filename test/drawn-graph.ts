@@ -5,6 +5,7 @@ import { flushSync } from "svelte";
 import { vi } from "vitest";
 import type { Drawing, DrawingEvents } from "../src/lib/drawing-types.ts";
 import type { Place } from "../src/lib/layout/place.ts";
+import { UNSEEN, type Seen } from "../src/lib/layout/seen.ts";
 import type { GraphNode, GraphViewProps } from "../src/lib/index.ts";
 import MapHost from "./MapHost.svelte";
 
@@ -33,6 +34,8 @@ export interface Browser {
   slow?: boolean;
   /** The user prefers reduced motion */
   still?: boolean;
+  /** The size of all elements, if not the usual one */
+  view?: Seen["view"];
 }
 
 /** A browser that gives WebGL2 */
@@ -85,7 +88,7 @@ function frames() {
 }
 
 /** Gives all elements a size, which none has in jsdom, and tells those who asked for it */
-function sizes() {
+function sizes({ width, height }: Seen["view"]) {
   const told = new Set<() => void>();
   vi.stubGlobal(
     "ResizeObserver",
@@ -102,12 +105,14 @@ function sizes() {
       }
     },
   );
-  return (width: number, height: number): void => {
+  const resize = (width: number, height: number): void => {
     const { prototype } = HTMLElement;
     vi.spyOn(prototype, "clientWidth", "get").mockReturnValue(width);
     vi.spyOn(prototype, "clientHeight", "get").mockReturnValue(height);
     told.forEach((tell) => tell());
   };
+  resize(width, height);
+  return resize;
 }
 
 const how = (still: boolean) => (still ? " at once" : "");
@@ -192,7 +197,7 @@ type Props = Partial<GraphViewProps<GraphNode>>;
 /** A graph whose drawing is still loading, under an overview map */
 export async function loadingGraph(props: Props = {}, on?: Browser) {
   browser(on);
-  const resize = sizes();
+  const resize = sizes(on?.view ?? UNSEEN.view);
   const clock = frames();
   const heard: string[] = [];
   const made: (ReturnType<typeof noting> & { events: DrawingEvents })[] = [];

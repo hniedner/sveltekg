@@ -21,6 +21,7 @@
     right: "#0000d0",
     added: "#00a0a0",
     alone: "#806000",
+    n29: "#d00000",
   };
   const node = (id: string): GraphNode => ({ id, label: "" });
   const link = (source: string, target: string, type = "is_a"): GraphEdge => ({
@@ -47,18 +48,32 @@
     nodes: ["top", "left", "right"].map(node),
     edges: [link("left", "top"), link("right", "top")],
   };
+  // Thirty, each under one of the first few
+  const thirty = {
+    nodes: Array.from({ length: 30 }, (_, i) => node(`n${i}`)),
+    edges: Array.from({ length: 29 }, (_, i) =>
+      link(`n${i + 1}`, `n${Math.floor(i / 4)}`),
+    ),
+  };
   const many = Array.from({ length: 12 }, (_, i) => `leaf${i}`);
   const large = {
     nodes: [...small.nodes, ...many.map(node)],
     edges: [...small.edges, ...many.map((id) => link(id, "left"))],
   };
 
-  const isNarrow = page === "lines-column" || page === "lines-hidden";
-  let { nodes, edges } = $state.raw(
-    isNarrow ? column : page === "lines-ground" ? large : small,
-  );
+  const start: Record<string, typeof small> = {
+    "lines-column": column,
+    "lines-hidden": column,
+    "lines-opening": column,
+    "lines-ground": large,
+    "lines-far": thirty,
+  };
+  let { nodes, edges } = $state.raw(start[page] ?? small);
   let isDark = $state(false);
-  let isHidden = $state(page === "lines-hidden");
+  let isHidden = $state(
+    ["lines-hidden", "lines-opening", "lines-far"].includes(page),
+  );
+  let graph = $state<{ flyTo(id: string): void }>();
 
   // Two relations between each new node and the one it comes to
   function grow(): void {
@@ -79,7 +94,7 @@
   }
 </script>
 
-<main class={[isNarrow && "narrow", isDark && "dark-drawing"]}>
+<main class={[start[page] === column && "narrow", isDark && "dark-drawing"]}>
   <h1>SvelteKG test site: lines</h1>
   <button type="button" onclick={grow}>Grow</button>
   <button
@@ -94,8 +109,15 @@
   <button type="button" onclick={() => (isHidden = false)}>
     Show the graph
   </button>
-  <div hidden={isHidden}>
+  <button type="button" onclick={() => graph?.flyTo("n29")}>
+    Fly to the last
+  </button>
+  <div
+    hidden={isHidden}
+    class={[page === "lines-opening" && !isHidden && "opening"]}
+  >
     <GraphView
+      bind:this={graph}
       {nodes}
       {edges}
       label="Lines"
