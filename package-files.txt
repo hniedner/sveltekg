@@ -10,6 +10,8 @@ package/dist/GraphLegend.svelte
 package/dist/GraphLegend.svelte.d.ts
 package/dist/GraphMenu.svelte
 package/dist/GraphMenu.svelte.d.ts
+package/dist/GraphMinimap.svelte
+package/dist/GraphMinimap.svelte.d.ts
 package/dist/GraphNotices.svelte
 package/dist/GraphNotices.svelte.d.ts
 package/dist/GraphSample.svelte
@@ -88,6 +90,8 @@ package/dist/menu-press.d.ts
 package/dist/menu-press.js
 package/dist/messages.d.ts
 package/dist/messages.js
+package/dist/minimap.d.ts
+package/dist/minimap.js
 package/dist/motion.d.ts
 package/dist/motion.js
 package/dist/mover.d.ts
@@ -96,6 +100,8 @@ package/dist/octagon.d.ts
 package/dist/octagon.js
 package/dist/outline.d.ts
 package/dist/outline.js
+package/dist/over.d.ts
+package/dist/over.js
 package/dist/own.d.ts
 package/dist/own.js
 package/dist/picture.d.ts
