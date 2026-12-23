@@ -1,48 +1,15 @@
 // What the view goes with while the nodes move. The camera is a fake; that it moves the picture is for the browser specs.
 import { expect, test } from "vitest";
-import { Keys, toGraph } from "./graph.ts";
-import { resolveStyles } from "./style.ts";
-import { view } from "./view.ts";
-
-const data = { nodes: [{ id: "a", label: "" }], edges: [] };
-const start = new Map([["a", { x: 1, y: 2 }]]);
-const later = new Map([["a", { x: 5, y: 6 }]]);
-
-// For the fakes of the tests that move no view across the screen
-const SCREEN = {
-  getDimensions: () => ({ width: 800, height: 400 }),
-  viewportToFramedGraph: ({ x, y }: { x: number; y: number }) => ({ x, y }),
-  framedGraphToViewport: ({ x, y }: { x: number; y: number }) => ({ x, y }),
-  getCustomBBox: () => null,
-  setSetting: () => undefined,
-};
-
-function viewed(ratio = 1) {
-  const keys = new Keys();
-  const graph = toGraph(data, resolveStyles(data, {}), start, keys);
-  const heard: string[] = [];
-  const seen: Parameters<typeof view>[0] = {
-    ...SCREEN,
-    getGraph: () => graph,
-    graphToFramedGraph: ({ x, y }) => ({ x, y }),
-    setCustomBBox: (box) => heard.push(`box from ${box?.x[0]}`),
-    refresh: () => undefined,
-    getCamera: () => ({
-      ratio,
-      getState: () => ({ x: 0.5, y: 0.5, angle: 0, ratio }),
-      getPreviousState: () => ({ x: 0.4, y: 0.4, angle: 0, ratio }),
-      isAnimating: () => false,
-      cancelAnimation: () => heard.push("stop"),
-      setState: (to) => heard.push(`jump to ${to.x} at ${to.ratio}`),
-      animate: (to) => heard.push(`glide to ${to.x} at ${to.ratio}`),
-    }),
-  };
-  const it = view(seen, keys);
-  /** What was heard since the last look */
-  const since = () => heard.splice(0);
-  const hide = () => graph.dropNode(keys.of("a"));
-  return { it, since, hide };
-}
+import {
+  crowded,
+  later,
+  placed,
+  start,
+  viewed,
+  zoomable,
+  type At,
+} from "../../test/views.ts";
+import type { view } from "./view.ts";
 
 test("at first it goes with nothing", () => {
   const { it, since } = viewed();
@@ -122,55 +89,6 @@ test("released, it stops and goes with nothing until it is sent somewhere again"
   it.follow(start);
   expect(since()).toEqual(["box from 1", "stop", "jump to 0.5 at 1"]);
 });
-
-// A camera that keeps a state, as sigma's does: a glide runs until the test moves it on, and only cancelAnimation
-// stops it. It tells where a view ends up, not how it was asked to get there.
-function zoomable(ratio = 1) {
-  const keys = new Keys();
-  const graph = toGraph(data, resolveStyles(data, {}), start, keys);
-  let state = { x: 0.3, y: 0.7, angle: 0, ratio };
-  let target: typeof state | undefined;
-  const camera = {
-    get ratio() {
-      return state.ratio;
-    },
-    getState: () => ({ ...state }),
-    getPreviousState: () => ({ ...state }),
-    isAnimating: () => target !== undefined,
-    setState: (to: Partial<typeof state>) => {
-      state = { ...state, ...to };
-    },
-    animate: (to: Partial<typeof state>) => {
-      target = { ...state, ...to };
-    },
-    cancelAnimation: () => {
-      target = undefined;
-    },
-  };
-  const seen = {
-    ...SCREEN,
-    getGraph: () => graph,
-    graphToFramedGraph: ({ x, y }: { x: number; y: number }) => ({ x, y }),
-    setCustomBBox: () => undefined,
-    refresh: () => undefined,
-    getCamera: () => camera,
-  };
-  return {
-    it: view(seen, keys),
-    now: () => state,
-    gliding: camera.isAnimating,
-    /** The glide gets half way */
-    half: () => {
-      const to = target!;
-      state = { ...state, ratio: (state.ratio + to.ratio) / 2 };
-    },
-    /** The glide, if there still is one, ends */
-    arrive: () => {
-      state = target ?? state;
-      target = undefined;
-    },
-  };
-}
 
 test.each([
   ["a step in", 1, 1, 1 / 1.5],
@@ -268,109 +186,6 @@ test("a flight to a node during a zoom stays as close as the zoom goes", () => {
   expect(now()).toMatchObject({ x: 1, y: 2 });
   expect(now().ratio).toBeCloseTo(1 / 1.5 ** 3, 10);
 });
-
-// A view of 800 by 400 pixels over a camera that keeps a state, as sigma's does: at ratio 1 the shorter side shows one
-// unit of the graph, and `y` grows upwards there, downwards on the screen. The nodes are named by where they stand in
-// the view at the start.
-const SIZE = { width: 800, height: 400 };
-const PIXELS = {
-  inside: { x: 200, y: 100 },
-  edge: { x: 798, y: 200 },
-  right: { x: 2000, y: 200 },
-  above: { x: 400, y: -300 },
-};
-type Node = keyof typeof PIXELS;
-type At = { x: number; y: number };
-
-function placed(ratio = 1) {
-  let state = { x: 0.5, y: 0.5, angle: 0, ratio };
-  let target: typeof state | undefined;
-  // As if the camera were at `seen`, where that is given
-  type Seen = { cameraState: typeof state };
-  const framed = ({ x, y }: At, seen?: Seen) => {
-    const from = seen?.cameraState ?? state;
-    return {
-      x: from.x + ((x - SIZE.width / 2) * from.ratio) / SIZE.height,
-      y: from.y - ((y - SIZE.height / 2) * from.ratio) / SIZE.height,
-    };
-  };
-  const onScreen = ({ x, y }: At, seen?: Seen) => {
-    const from = seen?.cameraState ?? state;
-    return {
-      x: SIZE.width / 2 + ((x - from.x) * SIZE.height) / from.ratio,
-      y: SIZE.height / 2 - ((y - from.y) * SIZE.height) / from.ratio,
-    };
-  };
-  const ids = Object.keys(PIXELS) as Node[];
-  // Where the nodes are in the graph, the same at every ratio
-  const places = new Map(
-    ids.map((id) => [
-      id,
-      {
-        x: 0.5 + (PIXELS[id].x - SIZE.width / 2) / SIZE.height,
-        y: 0.5 - (PIXELS[id].y - SIZE.height / 2) / SIZE.height,
-      },
-    ]),
-  );
-  const all = { nodes: ids.map((id) => ({ id, label: "" })), edges: [] };
-  const keys = new Keys();
-  const graph = toGraph(all, resolveStyles(all, {}), places, keys);
-  const camera = {
-    get x() {
-      return state.x;
-    },
-    get y() {
-      return state.y;
-    },
-    get ratio() {
-      return state.ratio;
-    },
-    getState: () => ({ ...state }),
-    getPreviousState: () => ({ ...state }),
-    isAnimating: () => target !== undefined,
-    setState: (to: Partial<typeof state>) => {
-      state = { ...state, ...to };
-    },
-    animate: (to: Partial<typeof state>) => {
-      target = { ...state, ...to };
-    },
-    cancelAnimation: () => {
-      target = undefined;
-    },
-  };
-  const seen = {
-    getGraph: () => graph,
-    graphToFramedGraph: (place: At) => place,
-    setCustomBBox: () => undefined,
-    refresh: () => undefined,
-    getCamera: () => camera,
-    getDimensions: () => SIZE,
-    getStagePadding: () => 0,
-    getNodeDisplayData: (key: string) => graph.getNodeAttributes(key),
-    viewportToFramedGraph: framed,
-    viewportToGraph: framed,
-    framedGraphToViewport: onScreen,
-    graphToViewport: onScreen,
-    getCustomBBox: () => null,
-    setSetting: () => undefined,
-  };
-  return {
-    it: view(seen, keys),
-    places,
-    now: () => state,
-    gliding: camera.isAnimating,
-    /** The glide, if there still is one, ends */
-    arrive: () => {
-      state = target ?? state;
-      target = undefined;
-    },
-    /** Whether the node is in view, away from its edges */
-    within: (id: Node) => {
-      const { x, y } = onScreen(places.get(id)!);
-      return x >= 16 && x <= 784 && y >= 16 && y <= 384;
-    },
-  };
-}
 
 test.each(["edge", "right", "above"] as const)(
   "reveal brings the node %s into view and leaves the zoom",
@@ -538,43 +353,10 @@ test("a view that was to jump to a node also jumps when that has arrived", () =>
 });
 
 test("in a large graph the view comes as close to a node as the nodes need to be drawn at their size", () => {
-  const ids = Array.from({ length: 900 }, (_, i) => `n${i}`);
-  const all = { nodes: ids.map((id) => ({ id, label: "" })), edges: [] };
-  const places = new Map(
-    ids.map((id, i) => [id, { x: i % 30, y: Math.floor(i / 30) }]),
-  );
-  const keys = new Keys();
-  const graph = toGraph(all, resolveStyles(all, {}), places, keys);
-  let ratio = 1;
-  const it = view(
-    {
-      getGraph: () => graph,
-      // The whole graph is 29 across, in 580 pixels
-      graphToFramedGraph: ({ x, y }) => ({ x: x / 29, y: y / 29 }),
-      framedGraphToViewport: ({ x, y }) => ({ x: 580 * x, y: 580 * y }),
-      viewportToFramedGraph: ({ x, y }) => ({ x: x / 580, y: y / 580 }),
-      getDimensions: () => ({ width: 600, height: 600 }),
-      setCustomBBox: () => undefined,
-      getCustomBBox: () => null,
-      refresh: () => undefined,
-      setSetting: () => undefined,
-      getCamera: () => ({
-        get ratio() {
-          return ratio;
-        },
-        getState: () => ({ x: 0.5, y: 0.5, angle: 0, ratio }),
-        getPreviousState: () => ({ x: 0.5, y: 0.5, angle: 0, ratio }),
-        isAnimating: () => false,
-        cancelAnimation: () => undefined,
-        setState: (to) => (ratio = to.ratio ?? ratio),
-        animate: () => undefined,
-      }),
-    },
-    keys,
-  );
+  const { it, now } = crowded();
   it.measure(10);
   expect(it.share()).toBeCloseTo(20 / 50, 10);
   it.jumpTo("n5");
   expect(it.share()).toBeCloseTo(1, 10);
-  expect(ratio).toBeCloseTo(20 / 50, 10);
+  expect(now()).toBeCloseTo(20 / 50, 10);
 });

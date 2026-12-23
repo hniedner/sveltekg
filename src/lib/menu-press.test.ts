@@ -63,6 +63,8 @@ test.each<[string, (press: MenuPress) => void]>([
 
 test("without a listener a finger moves things at once", () => {
   const press = new MenuPress();
+  // Nor is anything held back before the first press
+  expect([press.isOther, press.isStill]).toEqual([false, false]);
   press.down(touch([50, 60]), at, undefined);
   expect(press.move([{ x: 6, y: 6 }])).toBe(false);
   expect(press.isStill).toBe(false);
@@ -88,6 +90,16 @@ test("the browser's menu opens where the application listens to none; else the a
   expect(press.isOther).toBe(false);
 });
 
+test("where the browser asks for its menu before the half second is over, the application is told once", () => {
+  const press = new MenuPress();
+  const tell = vi.fn();
+  press.down(touch([50, 60]), at, tell);
+  vi.advanceTimersByTime(300);
+  press.menu(touch([50, 60]), tell);
+  vi.advanceTimersByTime(1000);
+  expect(tell.mock.calls).toEqual([[{ x: 50, y: 60 }]]);
+});
+
 test("a node, an edge and the rest each have what the application listens to for them", () => {
   const node = { id: "a", label: "a" };
   const edge = { source: "a", target: "a" };
@@ -108,7 +120,9 @@ test("a node, an edge and the rest each have what the application listens to for
 
 test.each([
   ["after the point", 100, 50, 400, 100],
+  ["after the point with just the room for it", 350, 50, 400, 350],
   ["before it at the end", 380, 50, 400, 330],
+  ["before it with just the room for it", 300, 300, 400, 0],
   ["where it fits, larger than either side", 200, 300, 400, 100],
   ["from the start, larger than all", 200, 500, 400, 0],
   ["inside for a point beyond", 450, 50, 400, 350],

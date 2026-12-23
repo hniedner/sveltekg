@@ -10,6 +10,8 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
 
   const { at, items, label, onclose }: GraphMenuProps = $props();
 
+  // Props that are spread all count as changed when one does: only another point opens it anew
+  const point = $derived(at);
   let menu = $state<HTMLElement>();
 
   const all = () =>
@@ -49,7 +51,7 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
   const enter = () => (all()[0] ?? menu!).focus({ preventScroll: true });
 
   $effect(() => {
-    if (!menu || !at) return;
+    if (!menu || !point) return;
     const element = menu;
     const opener = focused();
     // In the browser's top layer nothing around it can cut it off
@@ -80,8 +82,8 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
   // The items may change while it is open, also in place, and the one that had the focus be gone
   $effect(() => {
     void items.map((item) => item.label);
-    if (!menu || !at) return;
-    place(menu, at);
+    if (!menu || !point) return;
+    place(menu, point);
     if (isLost()) enter();
   });
 

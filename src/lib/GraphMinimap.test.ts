@@ -7,19 +7,34 @@ import type { Drawing } from "./drawing-types.ts";
 import type { Place } from "./layout/place.ts";
 import { DEFAULT_MESSAGES } from "./messages.ts";
 import type { Dot } from "./minimap.ts";
+import type { Over } from "./over.ts";
 
+// Nothing until something is observed, as in a browser
 let resize = () => {};
 let painted: string[] = [];
+
+// jsdom lays nothing out
+function size(width: number, height: number) {
+  for (const [side, value] of [
+    ["clientWidth", width],
+    ["clientHeight", height],
+  ] as const)
+    vi.spyOn(HTMLElement.prototype, side, "get").mockReturnValue(value);
+}
 
 beforeEach(() => {
   painted = [];
   vi.stubGlobal(
     "ResizeObserver",
     class {
+      readonly #listener: () => void;
       constructor(listener: () => void) {
-        resize = listener;
+        this.#listener = listener;
       }
-      observe = () => undefined;
+      observe = (element: unknown) => {
+        if (!(element instanceof Element)) throw new TypeError("No element");
+        resize = this.#listener;
+      };
       disconnect = () => (resize = () => {});
     },
   );
@@ -33,12 +48,7 @@ beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
     context as unknown as WebGL2RenderingContext,
   );
-  // jsdom lays nothing out
-  for (const [side, size] of [
-    ["clientWidth", 160],
-    ["clientHeight", 104],
-  ] as const)
-    vi.spyOn(HTMLElement.prototype, side, "get").mockReturnValue(size);
+  size(160, 104);
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -51,6 +61,15 @@ const TWO: Dot[] = [
   { x: 0, y: 0, color: RED },
   { x: 100, y: 0, color: BLUE },
 ];
+
+// jsdom has no pointer that an element could hold
+function holding(map: HTMLElement): HTMLElement {
+  const held = new Set<number>();
+  return Object.assign(map, {
+    setPointerCapture: (id: number) => held.add(id),
+    hasPointerCapture: (id: number) => held.has(id),
+  });
+}
 
 function shown(dots = TWO) {
   let now = dots;
@@ -69,19 +88,16 @@ function shown(dots = TWO) {
       return () => (draw = () => {});
     },
   } as unknown as Drawing;
-  const over = { drawing: () => drawing, words: () => DEFAULT_MESSAGES };
+  const over: Over = { drawing: () => drawing, words: () => DEFAULT_MESSAGES };
   const view = render(OverHost, { over });
   const map = screen.getByRole("img", { name: DEFAULT_MESSAGES.overview });
   resize();
-  const held = new Set<number>();
-  Object.assign(map, {
-    setPointerCapture: (id: number) => held.add(id),
-    hasPointerCapture: (id: number) => held.has(id),
-  });
+  holding(map);
   return {
     ...view,
     map,
     center,
+    over,
     frame: () => map.querySelector<HTMLElement>(".skg-minimap-frame")!,
     draw: (dots = now, seen = corners) => {
       [now, corners] = [dots, seen];
@@ -89,6 +105,63 @@ function shown(dots = TWO) {
     },
   };
 }
+
+// In whole pixels
+const standing = (frame: HTMLElement) => {
+  const { left, top, width, height } = frame.style;
+  return { left, top, width, height };
+};
+
+test("the frame is what is seen of the graph, and it and the dots are put anew where the map has another size", () => {
+  const { frame, map } = shown();
+  expect(frame().hidden).toBe(false);
+  expect(standing(frame())).toEqual({
+    left: "10px",
+    top: "38px",
+    width: "70px",
+    height: "28px",
+  });
+  expect(map.querySelector("canvas")).toMatchObject({
+    width: 160,
+    height: 104,
+  });
+  painted = [];
+  size(300, 200);
+  resize();
+  expect(standing(frame())).toEqual({
+    left: "10px",
+    top: "72px",
+    width: "140px",
+    height: "56px",
+  });
+  expect(map.querySelector("canvas")).toMatchObject({
+    width: 300,
+    height: 200,
+  });
+  expect(painted).toEqual([RED, BLUE]);
+});
+
+test("without a drawing there is no map, and with the next one it is back", async () => {
+  const { over, rerender, draw, center } = shown();
+  const isThere = () => screen.queryByRole("img") !== null;
+  await rerender({ over: { ...over, drawing: () => undefined } });
+  expect(isThere()).toBe(false);
+  // The old one may still be drawn, and the window have another size
+  painted = [];
+  draw();
+  resize();
+  expect(painted).toEqual([]);
+  await rerender({ over });
+  expect(isThere()).toBe(true);
+  // Until it is painted nobody knows where a press on it leads
+  await fireEvent.pointerDown(holding(screen.getByRole("img")), {
+    button: 0,
+    isPrimary: true,
+  });
+  expect(center).not.toHaveBeenCalled();
+  resize();
+  expect(painted).toEqual([RED, BLUE]);
+});
 
 test("the dots are painted once for the same nodes, and the frame goes with the view", () => {
   const { draw, frame } = shown();
@@ -134,4 +207,24 @@ test("a primary press sends the view there, and while it is held a move does", a
   expect(went[1]).toBeCloseTo(100, 6);
   // The focus stays where it is
   expect(await fireEvent.mouseDown(map)).toBe(false);
+});
+
+test("a press counts from inside the map's border, wherever the map is on the page", async () => {
+  const { map, center } = shown();
+  vi.spyOn(map, "getBoundingClientRect").mockReturnValue(
+    new DOMRect(300, 200, 162, 106),
+  );
+  vi.spyOn(map, "clientLeft", "get").mockReturnValue(1);
+  vi.spyOn(map, "clientTop", "get").mockReturnValue(1);
+  await fireEvent.pointerDown(map, {
+    pointerId: 1,
+    isPrimary: true,
+    button: 0,
+    // The right end of the graph, and 14 pixels above its middle
+    clientX: 300 + 1 + 150,
+    clientY: 200 + 1 + 38,
+  });
+  const [place] = center.mock.calls[0] as [Place];
+  expect(place.x).toBeCloseTo(100, 6);
+  expect(place.y).toBeCloseTo(10, 6);
 });

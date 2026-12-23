@@ -69,10 +69,14 @@
 
   const isFocused = () => button?.matches(":focus") ?? false;
 
+  // Any text may be an id, an empty one too
+  const nodeOf = (id: string | undefined) =>
+    id === undefined ? undefined : byId.get(id);
+
   // Of those that the drawing has and the application still does: for a moment they may differ
   function nearestTo(to: Place): GraphNode | undefined {
     const known = [...drawing!.spots()].filter(([id]) => byId.has(id));
-    return byId.get(nearest(new Map(known), to) ?? "");
+    return nodeOf(nearest(new Map(known), to));
   }
 
   function arrival(): GraphNode | undefined {
@@ -207,8 +211,8 @@
   };
 
   function step(node: GraphNode, to: Direction): void {
-    const next = nextNode(drawing!.spots(), node.id, ON_SCREEN[to]);
-    const there = byId.get(next ?? "");
+    const spots = drawing!.spots();
+    const there = nodeOf(nextNode(spots, node.id, ON_SCREEN[to]));
     if (there) show(there);
   }
 
