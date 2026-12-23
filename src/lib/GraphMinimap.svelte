@@ -13,10 +13,12 @@
   // What is painted, and how it lies in the map
   let dots: readonly Dot[] = [];
   let way: Way | undefined;
+  let ratio = 0;
 
   function repaint(now: readonly Dot[]): void {
     const { clientWidth: width, clientHeight: height } = map!;
     dots = now;
+    ratio = window.devicePixelRatio;
     way = wayOf(dots, { width, height });
     paint(canvas!, dots, way, { width, height });
   }
@@ -30,11 +32,11 @@
     style.height = `${Math.round(to.y) - Math.round(from.y)}px`;
   }
 
-  // After each frame of the drawing: the dots only where one is another
+  // After each frame of the drawing: the dots only where one is another, or the page is zoomed
   function follow(drawn: Drawing): void {
     const now = drawn.dots();
     frame!.hidden = now.length === 0;
-    if (!isSame(now, dots)) repaint(now);
+    if (!isSame(now, dots) || ratio !== window.devicePixelRatio) repaint(now);
     if (now.length > 0) put(frame!, drawn);
   }
 
@@ -43,7 +45,7 @@
     if (!drawn || !map) return;
     // Untracked: the drawing may be drawn within an effect
     const leave = drawn.onDrawn(() => untrack(() => follow(drawn)));
-    // Once at first, and for another size or another screen
+    // Once at first, and for another size
     const observer = new ResizeObserver(() => {
       repaint(drawn.dots());
       follow(drawn);

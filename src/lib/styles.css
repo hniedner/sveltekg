@@ -96,8 +96,10 @@
   width: 10rem;
   height: 6.5rem;
   overflow: hidden;
-  background-color: var(--skg-drawing, var(--skg-surface, Canvas));
-  border: 1px solid var(--skg-text, CanvasText);
+  /* The dots have the colours that are chosen for the drawing's surface */
+  background-color: var(--skg-drawing, #ffffff);
+  border: 1px solid var(--skg-label, #1f2937);
+  forced-color-adjust: none;
   cursor: pointer;
   /* A finger moves the view, not the page */
   touch-action: none;
@@ -112,7 +114,7 @@
 .skg-minimap-frame {
   position: absolute;
   box-sizing: border-box;
-  border: 1px solid var(--skg-text, CanvasText);
+  border: 1px solid var(--skg-label, #1f2937);
 }
 
 .skg-button {

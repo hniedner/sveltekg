@@ -23,16 +23,11 @@ beforeEach(() => {
       disconnect = () => (resize = () => {});
     },
   );
-  vi.stubGlobal(
-    "Path2D",
-    class {
-      moveTo = () => undefined;
-      arc = () => undefined;
-    },
-  );
   const context = {
     fillStyle: "",
     scale: () => undefined,
+    beginPath: () => undefined,
+    arc: () => undefined,
     fill: () => painted.push(context.fillStyle),
   };
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
@@ -106,6 +101,15 @@ test("the dots are painted once for the same nodes, and the frame goes with the 
   expect(painted).toHaveLength(2);
   expect(frame().style.left).not.toBe(before);
   draw([TWO[0], { ...TWO[1], x: 200 }]);
+  expect(painted).toHaveLength(4);
+});
+
+test("for a screen of other pixels, or a page that is zoomed, the dots are painted again", () => {
+  const { draw } = shown();
+  vi.stubGlobal("devicePixelRatio", 2 * window.devicePixelRatio);
+  draw();
+  expect(painted).toHaveLength(4);
+  draw();
   expect(painted).toHaveLength(4);
 });
 

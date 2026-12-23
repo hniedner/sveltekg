@@ -58,7 +58,7 @@ export const isSame = (a: readonly Dot[], b: readonly Dot[]): boolean =>
     return x === other.x && y === other.y && color === other.color;
   });
 
-/** Draws the dots on a canvas of this size, each colour in one go */
+/** Draws the dots on a canvas of this size. Each by itself: one path for all of a colour takes longer (measured) */
 export function paint(
   canvas: HTMLCanvasElement,
   dots: readonly Dot[],
@@ -70,16 +70,11 @@ export function paint(
   canvas.height = Math.round(height * ratio);
   const context = canvas.getContext("2d")!;
   context.scale(ratio, ratio);
-  const byColor = new Map<string, Path2D>();
   for (const dot of dots) {
-    const path = byColor.get(dot.color) ?? new Path2D();
-    byColor.set(dot.color, path);
     const { x, y } = to(dot);
-    path.moveTo(x + RADIUS, y);
-    path.arc(x, y, RADIUS, 0, 2 * Math.PI);
+    context.fillStyle = dot.color;
+    context.beginPath();
+    context.arc(x, y, RADIUS, 0, 2 * Math.PI);
+    context.fill();
   }
-  byColor.forEach((path, color) => {
-    context.fillStyle = color;
-    context.fill(path);
-  });
 }

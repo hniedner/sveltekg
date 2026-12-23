@@ -748,6 +748,43 @@ for (const colorScheme of ["light", "dark"] as const)
         .toEqual([]);
     });
 
+// The dots have the colours that are chosen for the drawing's surface
+for (const [name, colorScheme, tokens] of [
+  [
+    "a dark drawing on a light page",
+    "light",
+    { "--skg-drawing": "#111827", "--skg-label": "#f9fafb" },
+  ],
+  ["the drawing of a dark page without tokens", "dark", {}],
+] as const)
+  test(`over ${name} the map has the drawing's surface, and its frame is told from it`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    const { map, drawing } = await visit(page, "map");
+    await expect(map).toBeVisible();
+    await page.evaluate((tokens) => {
+      for (const [name, value] of Object.entries(tokens))
+        document.documentElement.style.setProperty(name, value);
+    }, tokens);
+    await press(page, "Closer");
+    const colours = (locator: Locator) =>
+      locator.evaluate((element) => {
+        const { backgroundColor, borderTopColor } = getComputedStyle(element);
+        return { backgroundColor, borderTopColor };
+      });
+    const rgb = (css: string) =>
+      css.match(/\d+/g)!.map(Number) as unknown as Rgb;
+    const { backgroundColor } = await colours(drawing);
+    const edge = await colours(map);
+    expect(edge.backgroundColor).toBe(backgroundColor);
+    const frame = await colours(map.locator(".skg-minimap-frame"));
+    for (const { borderTopColor } of [edge, frame])
+      expect(
+        contrast(rgb(borderTopColor), rgb(backgroundColor)),
+      ).toBeGreaterThanOrEqual(3);
+  });
+
 // Run in the page before it opens: counts what is drawn on canvases of two dimensions, call by call, and what changes in
 // the page's elements. Not the time, which on a loaded machine was up to twice as long for the same work (measured). It
 // does not hear of a loop that only computes
