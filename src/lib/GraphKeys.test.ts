@@ -1,112 +1,10 @@
 // The button over the current node, over a drawing that only says where its nodes are: jsdom has no other. With a real
 // one: site/browser/keyboard.spec.ts
-import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
-import { createRawSnippet, flushSync } from "svelte";
-import { beforeEach, expect, test, vi } from "vitest";
-import type { Drawing } from "./drawing.ts";
-import GraphKeys from "./GraphKeys.svelte";
-import type { Place } from "./layout/place.ts";
+import { fireEvent, screen } from "@testing-library/svelte";
+import { flushSync } from "svelte";
+import { expect, test, vi } from "vitest";
+import { NODES, SPOTS, shown } from "../../test/graph-keys.ts";
 import { DEFAULT_MESSAGES } from "./messages.ts";
-import type { GraphNode } from "./types.ts";
-
-// a b c side by side, in pixels
-const NODES: GraphNode[] = ["a", "b", "c"].map((id) => ({ id, label: id }));
-const SPOTS = new Map(
-  NODES.map(({ id }, i) => [id, { x: 100 * i, y: 50 }] as const),
-);
-
-beforeEach(() => {
-  Element.prototype.scrollIntoView = () => undefined;
-  vi.stubGlobal("matchMedia", () => ({ matches: true }));
-});
-
-function shown(
-  props: {
-    nodes?: GraphNode[];
-    selected?: string[];
-    arranging?: boolean;
-    menu?: false;
-  } = {},
-) {
-  const heard: string[] = [];
-  // What is handed over with each double click
-  const doubled: unknown[][] = [];
-  let labelled: string | undefined;
-  let drawn = () => {};
-  let nodes = props.nodes ?? NODES;
-  let moved: Map<string, Place> = SPOTS;
-  const spot = (id: string) =>
-    nodes.some((node) => node.id === id) ? moved.get(id) : undefined;
-  const drawing = {
-    spot,
-    spots: () => new Map(nodes.map(({ id }) => [id, moved.get(id)!])),
-    radius: () => 10,
-    current: (id?: string) => (labelled = id),
-    reveal: () => undefined,
-    pan: (x: number, y: number) => heard.push(`pan ${x} ${y}`),
-    onDrawn: (listener: () => void) => {
-      drawn = listener;
-      return () => (drawn = () => {});
-    },
-  } as unknown as Drawing;
-  const view = render(GraphKeys, {
-    label: "Anatomy",
-    words: DEFAULT_MESSAGES,
-    drawing,
-    nodes,
-    selected: props.selected,
-    arranging: props.arranging ?? false,
-    clicks: {
-      click: ({ id }, { additive }) =>
-        void heard.push(`click ${id}${additive ? " additive" : ""}`),
-      dblclick: (node: GraphNode, ...how: unknown[]) => {
-        doubled.push([node, ...how]);
-        return heard.push(`double ${node.id}`) > 0;
-      },
-    },
-    onzoom: (steps) => heard.push(`zoom ${steps}`),
-    isStill: () => false,
-    onmenu:
-      props.menu === false
-        ? undefined
-        : ({ id }, { x, y }) => heard.push(`menu ${id} ${x} ${y}`),
-    onwhole: () => heard.push("whole"),
-    oncurrent: ({ id }) => heard.push(`current ${id}`),
-    children: createRawSnippet(() => ({ render: () => "<i></i>" })),
-  });
-  const draw = () => {
-    drawn();
-    flushSync();
-  };
-  draw();
-  return {
-    heard,
-    doubled,
-    /** The node whose label the drawing is told to keep */
-    labelled: () => labelled,
-    draw,
-    button: () => screen.getByRole("button"),
-    press: (node?: GraphNode) => {
-      (view.component as { press(node?: GraphNode): void }).press(node);
-      flushSync();
-    },
-    /** The notice comes */
-    arrange: () => view.rerender({ arranging: true }),
-    /** The notice goes: the graph is at its places by now */
-    arranged: async (at: Record<string, Place>) => {
-      moved = new Map(Object.entries(at));
-      await view.rerender({ arranging: false });
-      draw();
-    },
-    /** The application's data have changed, and nothing is drawn yet */
-    pass: (now: GraphNode[]) => view.rerender({ nodes: now }),
-    show: async (now: GraphNode[]) => {
-      nodes = now;
-      await view.rerender({ nodes: now });
-      draw();
-    },
-  };
-}
 
 test("each key does what it means, on the current node", async () => {
   const { heard, button } = shown({ selected: ["b"] });
@@ -199,53 +97,6 @@ test.each(["before", "after"])(
   },
 );
 
-const CONTEXT = { key: "ContextMenu" };
-test("the menu key and Shift+F10 ask for the node's menu once, at the middle of the button, whether or not the browser sends an event as well", async () => {
-  const { heard, button } = shown();
-  button().focus();
-  vi.spyOn(button(), "getBoundingClientRect").mockReturnValue(
-    new DOMRect(10, 20, 30, 40),
-  );
-  heard.length = 0;
-  for (const key of [CONTEXT, { key: "F10", shiftKey: true }]) {
-    expect(await fireEvent.keyDown(button(), key)).toBe(false);
-    expect(await fireEvent.contextMenu(button())).toBe(false);
-  }
-  expect(heard).toEqual(["menu a 25 40", "menu a 25 40"]);
-  await fireEvent.keyDown(button(), { ...CONTEXT, repeat: true });
-  expect(heard).toHaveLength(2);
-  // Without a key, as assistive technology may ask
-  await fireEvent.keyDown(button(), { key: "Escape" });
-  await fireEvent.contextMenu(button());
-  expect(heard).toHaveLength(3);
-});
-
-test("the description names the keys for a menu only where the application listens to them", () => {
-  shown();
-  const words = () =>
-    screen.getByRole("application").getAttribute("aria-describedby")!;
-  const text = () => document.getElementById(words())!.textContent;
-  expect(text()).toContain(DEFAULT_MESSAGES.menuKeys);
-  cleanup();
-  shown({ menu: false });
-  expect(text()).not.toContain(DEFAULT_MESSAGES.menuKeys);
-});
-
-test("without a listener for menus, and while the graph is out of sight, no key asks for one", async () => {
-  const none = shown({ menu: false });
-  none.button().focus();
-  none.heard.length = 0;
-  expect(await fireEvent.keyDown(none.button(), CONTEXT)).toBe(true);
-  expect(await fireEvent.contextMenu(none.button())).toBe(true);
-  expect(none.heard).toEqual([]);
-  cleanup();
-  const hidden = shown({ arranging: true });
-  hidden.button().focus();
-  await fireEvent.keyDown(hidden.button(), CONTEXT);
-  await fireEvent.contextMenu(hidden.button());
-  expect(hidden.heard).toEqual([]);
-});
-
 test("Space and Enter that are held act once, an arrow with each repeat", async () => {
   const { heard, button } = shown();
   button().focus();
@@ -266,6 +117,48 @@ test("a click by assistive technology is a click, but the browser's own for a ke
   expect(await fireEvent.keyUp(button(), { key: " " })).toBe(false);
   button().click();
   expect(heard).toEqual(["click a", "click a"]);
+  await fireEvent.keyDown(button(), { key: " " });
+  button().click();
+  expect(heard).toEqual(["click a", "click a", "click a"]);
+  // The end of any other key is the browser's
+  expect(await fireEvent.keyUp(button(), { key: "Tab" })).toBe(true);
+});
+
+test("Enter is a click where nobody listens to a double click", async () => {
+  const { heard, button } = shown({ undoubled: true });
+  button().focus();
+  await fireEvent.keyDown(button(), { key: "Enter" });
+  expect(heard).toEqual(["current a", "click a"]);
+});
+
+test("each arrow leads to the node that lies that way on the screen, whose y grows downwards, and beyond the last one nowhere", async () => {
+  const ids = ["middle", "up", "down", "left", "right"];
+  const { heard, button } = shown({
+    nodes: ids.map((id) => ({ id, label: id })),
+    selected: ["middle"],
+    at: {
+      middle: { x: 50, y: 50 },
+      up: { x: 50, y: 0 },
+      down: { x: 50, y: 100 },
+      left: { x: 0, y: 50 },
+      right: { x: 100, y: 50 },
+    },
+  });
+  button().focus();
+  for (const [key, there, back] of [
+    ["ArrowUp", "up", "ArrowDown"],
+    ["ArrowDown", "down", "ArrowUp"],
+    ["ArrowLeft", "left", "ArrowRight"],
+    ["ArrowRight", "right", "ArrowLeft"],
+  ]) {
+    heard.length = 0;
+    await fireEvent.keyDown(button(), { key });
+    // Kept from the page, which would scroll
+    expect(await fireEvent.keyDown(button(), { key })).toBe(false);
+    expect(button().getAttribute("aria-label")).toBe(there);
+    await fireEvent.keyDown(button(), { key: back });
+    expect(heard).toEqual([`current ${there}`, "current middle"]);
+  }
 });
 
 test("a press tells of a node once, whether the focus comes with it or was there", () => {
@@ -299,6 +192,43 @@ test("without a node there is neither button nor application, and they come back
   expect(screen.getByRole("button")).toBeTruthy();
 });
 
+test("without a node nothing has the name or the keys of the graph, before that is drawn too, and a press beside them does nothing", async () => {
+  const { heard, press, pass, draw } = shown();
+  expect(screen.getByRole("application", { name: "Anatomy" })).toBeTruthy();
+  await pass([]);
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(document.querySelector("[aria-label], [aria-describedby]")).toBeNull();
+  expect(document.body.textContent).not.toContain(DEFAULT_MESSAGES.keys);
+  // One that the drawing still holds
+  press(NODES[1]);
+  draw();
+  press();
+  expect(heard).toEqual([]);
+});
+
+test("a press on the first of new nodes makes it the current one", async () => {
+  const { press, button, show, pass } = shown();
+  await show([]);
+  await pass(NODES);
+  press(NODES[2]);
+  expect(button().getAttribute("aria-label")).toBe("c");
+});
+
+test("when all nodes were gone, the focus arrives anew at the next ones", async () => {
+  const { heard, labelled, button, show } = shown({ selected: ["b"] });
+  button().focus();
+  await fireEvent.keyDown(button(), { key: "ArrowRight" });
+  expect(labelled()).toBe("c");
+  await show([]);
+  await show(NODES);
+  expect(button().getAttribute("aria-label")).toBe("b");
+  // Until it does nothing is told, and no node keeps its label for it
+  expect(heard).toEqual(["current b", "current c"]);
+  expect(labelled()).toBeUndefined();
+  button().focus();
+  expect(heard).toEqual(["current b", "current c", "current b"]);
+});
+
 test("a node whose label is missing in unchecked data has a name for its button", () => {
   const { button } = shown({
     nodes: [{ id: "a", label: null as unknown as string }],
@@ -322,13 +252,16 @@ test("coming back to the window is no arrival: nothing is told, and no ring show
   expect(button().classList.contains("skg-ring")).toBe(true);
 });
 
-test("while the drawing still holds a node that is gone, Space does not click it", async () => {
-  const { heard, press, button, pass } = shown();
-  press(NODES[2]);
-  await pass(NODES.slice(0, 2));
-  await fireEvent.keyDown(button(), { key: " " });
-  expect(heard).toEqual(["current c"]);
-});
+test.each([" ", "Enter", "ContextMenu"])(
+  "while the drawing still holds a node that is gone, the key %j does nothing with it",
+  async (key) => {
+    const { heard, press, button, pass } = shown();
+    press(NODES[2]);
+    await pass(NODES.slice(0, 2));
+    await fireEvent.keyDown(button(), { key });
+    expect(heard).toEqual(["current c"]);
+  },
+);
 
 test("the focus stays on the button when the old graph is drawn once more after its node is gone", async () => {
   const { heard, press, button, pass, draw } = shown();
@@ -372,4 +305,19 @@ test("the focus that comes from another element is an arrival, also when the win
   await fireEvent.focus(button(), { relatedTarget: document.body });
   expect(heard).toEqual(["current b", "current b"]);
   expect(button().classList.contains("skg-ring")).toBe(true);
+});
+
+test("an arrow leads nowhere beyond the last node, also with a node whose id is empty", async () => {
+  const nodes = ["", "b", "c"].map((id) => ({ id, label: `Node ${id}` }));
+  const at = {
+    "": { x: 0, y: 50 },
+    b: { x: 100, y: 50 },
+    c: { x: 200, y: 50 },
+  };
+  const { heard, button } = shown({ nodes, at, selected: ["c"] });
+  button().focus();
+  await fireEvent.keyDown(button(), { key: "ArrowRight" });
+  expect(heard).toEqual(["current c"]);
+  await fireEvent.keyDown(button(), { key: "ArrowLeft" });
+  expect(heard).toEqual(["current c", "current b"]);
 });

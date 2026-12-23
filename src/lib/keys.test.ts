@@ -24,10 +24,16 @@ test.each(["up", "down", "left", "right"] as const)(
   },
 );
 
-test("Space is a click, additive with Shift, Ctrl or Cmd, and Enter another act", () => {
+test("Space is a click, additive with Shift, Ctrl or Cmd, or Shift and one of them, and Enter another act", () => {
   expect(press(" ")).toEqual({ act: "click", additive: false });
-  for (const held of ["shiftKey", "ctrlKey", "metaKey"] as const)
-    expect(press(" ", held)).toEqual({ act: "click", additive: true });
+  for (const held of [
+    ["shiftKey"],
+    ["ctrlKey"],
+    ["metaKey"],
+    ["shiftKey", "ctrlKey"],
+    ["shiftKey", "metaKey"],
+  ] as const)
+    expect(press(" ", ...held)).toEqual({ act: "click", additive: true });
   expect(press("Enter")).toEqual({ act: "enter" });
 });
 

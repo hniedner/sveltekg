@@ -32,7 +32,7 @@ const OUTLINES: Readonly<
   Record<NodeShape, readonly [Outline, number, number]>
 > = {
   circle: [circle, 10, 10],
-  square: [polygon([-9, -9], [9, -9], [9, 9], [-9, 9]), 9, 9],
+  square: [polygon([-10, -10], [10, -10], [10, 10], [-10, 10]), 10, 10],
   diamond: [polygon([0, -10], [10, 0], [0, 10], [-10, 0]), 7.07, 7.07],
   triangle: [polygon([0, -10], [8.66, 5], [-8.66, 5]), 5, 5],
   octagon: [

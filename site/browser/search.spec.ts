@@ -182,6 +182,19 @@ for (const forcedColors of ["none", "active"] as const) {
   }
 }
 
+test("the active option has a frame, and no other", async ({ page }) => {
+  const { field, options } = await open(page);
+  await field.fill("aor");
+  await expect(options).toHaveCount(3);
+  const framed = () =>
+    options.evaluateAll((all) =>
+      all.map((one) => getComputedStyle(one).outlineStyle !== "none"),
+    );
+  await expect.poll(framed).toEqual([false, false, false]);
+  await field.press("ArrowUp");
+  await expect.poll(framed).toEqual([false, false, true]);
+});
+
 // What "stays usable" is measured by: not a time, but that the page holds no more options than are shown however many
 // nodes match, and that keys typed one by one end in the right answer within the specs' ordinary timeouts
 test("with 5,000 nodes, typing key by key ends in ten options of all that match, and one can be chosen", async ({

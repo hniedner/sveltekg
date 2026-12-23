@@ -1,6 +1,14 @@
 import { expect, test } from "vitest";
 import type { GraphData } from "./data.ts";
-import { Keys, putNode, putNodes, restyle, toGraph } from "./graph.ts";
+import {
+  Keys,
+  keyOf,
+  nodeOf,
+  putNode,
+  putNodes,
+  restyle,
+  toGraph,
+} from "./graph.ts";
 import { layOut } from "./layout/layout.ts";
 import { resolveStyles } from "./style.ts";
 
@@ -192,4 +200,63 @@ test("other styles tell whether a label or a size is another one", () => {
   nodes[0].label = "b";
   expect(restyle(graph, styled({ size: 20 }))).toBe(true);
   expect(restyle(graph, styled({ size: 20 }))).toBe(false);
+});
+
+test("a label of 200 characters is whole, and one that begins with an emoji keeps it when it is cut", () => {
+  const nodes = ["x".repeat(200), `🫀${"x".repeat(300)}`].map((label, i) => ({
+    id: String(i),
+    label,
+  }));
+  expect(drawn({ nodes, edges: [] }).mapNodes((_, { label }) => label)).toEqual(
+    [nodes[0].label, `🫀${"x".repeat(197)}…`],
+  );
+});
+
+test("every node and edge takes its own of the other styles, also an edge that was curved a straight line", () => {
+  const data = {
+    nodes: [node("a"), node("b"), node("c")],
+    edges: [{ source: "a", target: "b" }],
+  };
+  const styled = (color: string, curved: boolean) =>
+    resolveStyles(data, {
+      nodeStyle: ({ id }) => ({ color: `#${id.repeat(3)}${color}` }),
+      edgeStyle: () => ({ curved }),
+    });
+  const places = layOut(data, "grid", {});
+  const graph = toGraph(data, styled("000", true), places);
+  restyle(graph, styled("fff", false));
+  expect(graph.mapNodes((_, { color }) => color)).toEqual([
+    "#aaafff",
+    "#bbbfff",
+    "#cccfff",
+  ]);
+  expect(graph.mapEdges((_, { path }) => path)).toEqual(["line"]);
+});
+
+test("a key leads to the application's node while that is drawn, and an id to its key", () => {
+  const keys = new Keys();
+  const data = { nodes: [node("a"), node("b")], edges: [] };
+  const places = layOut(data, "grid", {});
+  const graph = toGraph(data, resolveStyles(data, {}), places, keys);
+  const key = keyOf(keys, "b")!;
+  expect(nodeOf(graph, key)).toBe(data.nodes[1]);
+  expect(nodeOf(graph, keys.of("gone"))).toBeUndefined();
+  expect(keyOf(keys, undefined)).toBeUndefined();
+});
+
+// By these names sigma 4.1.2 knows how much it has to do: less for places alone, and all of it where it has yet to draw an
+// edge, or it throws
+test("the drawing library is told that only places have changed, and that restyled edges are to be read anew", () => {
+  const data = {
+    nodes: [node("a")],
+    edges: [{ source: "a", target: "a" }],
+  };
+  const graph = drawn(data);
+  const told: unknown[] = [];
+  graph.on("eachNodeAttributesUpdated", ({ hints }) => told.push(hints));
+  putNodes(graph, new Map([["a", { x: 1, y: 1 }]]));
+  expect(told).toEqual([{ attributes: ["x", "y"] }]);
+  graph.on("eachEdgeAttributesUpdated", ({ hints }) => told.push(hints));
+  restyle(graph, resolveStyles(data, {}));
+  expect(told.at(-1)).toEqual({ attributes: ["zIndex"] });
 });

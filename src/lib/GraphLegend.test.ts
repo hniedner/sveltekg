@@ -1,6 +1,7 @@
 // The legend on its own: what it lists and says. How its samples look, and with a graph, is
 // site/browser/legend.spec.ts.
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
+import { flushSync, tick } from "svelte";
 import { expect, test, vi } from "vitest";
 import { unusable } from "../../test/unusable-words.ts";
 import {
@@ -268,6 +269,36 @@ test("an entry that has the focus keeps it when the application puts it elsewher
   });
   expect(entries("Nodes")).toEqual(["b", "c", "a"]);
   expect(document.activeElement).toBe(button("Nodes", "a"));
+});
+
+// Between the application's update and the moment the legend looks after the focus
+test.each([
+  ["an entry, another element has got it", "a", "other"],
+  ["another element, that has lost it", "other", "nothing"],
+])(
+  "the legend leaves the focus where it is when it was on %s",
+  async (_, first, then) => {
+    const other = document.body.appendChild(document.createElement("button"));
+    const props = { nodeTypes: ["a", "b"], ontoggle: vi.fn() };
+    const { rerender } = render(GraphLegend, props);
+    (first === "a" ? button("Nodes", "a") : other).focus();
+    const updated = rerender({ ...props, nodeTypes: ["b", "a"] });
+    flushSync();
+    if (then === "other") other.focus();
+    else other.blur();
+    await updated;
+    await tick();
+    expect(document.activeElement).toBe(
+      then === "other" ? other : document.body,
+    );
+    other.remove();
+  },
+);
+
+test("types that the application lists need no style of the graph", () => {
+  render(GraphLegend, { edgeTypes: ["is_a"] });
+  expect(entries("Edges")).toEqual(["is_a"]);
+  expect(screen.getAllByRole("list")).toHaveLength(1);
 });
 
 test("a type that is listed twice is there twice", () => {

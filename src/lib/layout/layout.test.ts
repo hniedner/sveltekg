@@ -234,7 +234,10 @@ test("a hierarchy puts every parent beyond its child, also where a child has sev
 
 test("a hierarchy puts siblings on the side of their other parents", () => {
   // Read in the order of the data, the edges to p and q would cross
-  const data = graph("top p q x y", "p>top q>top x>top y>top x>q y>p");
+  const data = graph(
+    "p q top v w1 w2 w3 x y",
+    "v>p w1>q w2>q w3>q x>top y>top x>q y>p",
+  );
   const at = spot(layOut(data, "hierarchy", {}));
   expect(Math.sign(at("x").x - at("y").x)).toBe(
     Math.sign(at("q").x - at("p").x),
