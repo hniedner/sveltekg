@@ -1,9 +1,10 @@
-// The drawn graph when its data change and the ground under it is another one.
+// The drawn graph while its nodes move, its data change and the ground under it is another one.
 import { expect, test } from "vitest";
 import { graph } from "../../test/graphs.ts";
 import type { GraphData } from "./data.ts";
 import { dressed } from "./dress.ts";
-import { Keys } from "./graph.ts";
+import { pointsOf } from "./edge-line.ts";
+import { Keys, putNode } from "./graph.ts";
 import type { RunOf } from "./layout/drawn.ts";
 import type { Places } from "./layout/place.ts";
 import { resolveStyles } from "./style.ts";
@@ -37,6 +38,43 @@ function setup() {
 const styled = (data: GraphData, size = 10) =>
   resolveStyles(data, { graphStyle: { node: { size } } });
 
+const TWICE = graph("child parent", "child>parent:is_a child>parent:part_of");
+
+// How far from the straight way between its ends each edge leads at most, at the side
+function besideOf({ graph: drawn }: ReturnType<typeof setup>["dress"]) {
+  const all = drawn();
+  return all.mapEdges((_, edge, _s, _t, from, to) => {
+    const points = pointsOf(from, to, edge);
+    const xs = points.filter((_, i) => i % 2 === 0);
+    return Math.max(...xs.map((x) => Math.abs(x - from.x)));
+  });
+}
+
+test.each([
+  ["a new node starts on its neighbour's place and glides away", 0],
+  ["a new node starts close to its neighbour", 0.01],
+])(
+  "%s: two edges between them stay a few units apart all the way",
+  (_, start) => {
+    const { dress, show } = setup();
+    show(TWICE, placed(["child", 0, start], ["parent", 0, 0]));
+    for (const y of [1, 40, 100, 300]) {
+      dress.place(placed(["child", 0, y], ["parent", 0, 0]), undefined);
+      const beside = besideOf(dress);
+      expect(Math.max(...beside)).toBeLessThan(5);
+      expect(Math.max(...beside)).toBeGreaterThan(1);
+    }
+  },
+);
+
+test("a node is dragged: two edges between it and another stay as far apart as they were", () => {
+  const { dress, keys, show } = setup();
+  show(TWICE, placed(["child", 0, 20], ["parent", 0, 0]));
+  const before = besideOf(dress);
+  putNode(dress.graph(), keys.of("child"), { x: 0, y: 500 });
+  besideOf(dress).forEach((away, i) => expect(away).toBeCloseTo(before[i]));
+});
+
 const LARGE = graph("a b c", "b>a:is_a c>a:is_a");
 const SMALL = graph("a b", "b>a:is_a");
 const PLACES = placed(["a", 0, 0], ["b", 0, 100], ["c", 50, 100]);
@@ -60,4 +98,40 @@ test("a dark ground comes with other sizes of the nodes: it is told that these a
   expect(dress.again(styled(LARGE, 20))).toBe(true);
   expect(colours()[0]).not.toBe(onLight);
   expect(dress.again(styled(LARGE, 20))).toBe(false);
+});
+
+// Round to the left of all between its ends, by 0.3 of its height of 200: its outer edge is at 40
+const roundOf: RunOf = () => ({ isMain: false, line: { round: 0.3 } });
+const ROUND = placed(["b", 100, 0], ["a", 80, -200]);
+
+function cornersTo(x: number, y = -200) {
+  const { dress, keys } = setup();
+  dress.make(SMALL, styled(SMALL), ROUND, roundOf);
+  putNode(dress.graph(), keys.of("a"), { x, y });
+  const [corners] = dress
+    .graph()
+    .mapEdges((_, edge, _s, _t, from, to) => pointsOf(from, to, edge));
+  const [sourceX, , outX, outY, alongX, alongY, endX, endY] = corners;
+  return { sourceX, outX, outY, alongX, alongY, endX, endY };
+}
+
+test("a line that goes round has its outer edge where the layout says", () => {
+  expect(cornersTo(80)).toMatchObject({ outX: 40, alongX: 40, endX: 80 });
+});
+
+test.each([45, 40, 0, -500])(
+  "the target of a line that goes round is dragged to %d, to its outer edge or beyond: the line still comes to it from the left",
+  (x) => {
+    const { outX, alongX, alongY, endX, endY } = cornersTo(x);
+    expect([endX, endY]).toEqual([x, -200]);
+    expect(alongX).toBeCloseTo(outX);
+    expect(alongY).toBe(-200);
+    // As far as in the layout itself
+    expect(x - alongX).toBeCloseTo(26);
+  },
+);
+
+test("the target of a line that goes round is dragged beside its source: the line has an end", () => {
+  const corners = Object.values(cornersTo(-50, 0));
+  expect(corners.every(Number.isFinite)).toBe(true);
 });

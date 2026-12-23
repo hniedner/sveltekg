@@ -25,7 +25,8 @@ vec2 path_round_position(float t, vec2 source, vec2 target) {
   float left = source.x - parts.x;
   float first = 1.0 / ${PARTS}.0;
   if (t < first) return vec2(source.x - parts.x * t / first, source.y);
-  float even = 0.9 * parts.z / (parts.x + parts.y + parts.z);
+  // Also where both ends are on one place
+  float even = max(0.9 * parts.z / max(parts.x + parts.y + parts.z, 0.000001), 0.000001);
   float last = max(2.0, floor((1.0 - even) * ${PARTS}.0 - 0.01)) / ${PARTS}.0;
   if (t < last) return vec2(left, mix(source.y, target.y, (t - first) / (last - first)));
   if (t < 1.0 - even) return vec2(left + 0.1 * parts.z * (t - last) / (1.0 - even - last), target.y);

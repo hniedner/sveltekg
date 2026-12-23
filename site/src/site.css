@@ -86,6 +86,10 @@ button:not([class]) {
 .props-unseen {
   visibility: hidden;
 }
+/* Said in a notation that browsers do not compute to rgb() */
+.dark-drawing {
+  --skg-drawing: oklch(0.21 0.03 265);
+}
 /* The page in the README's picture */
 .readme {
   max-width: 960px;

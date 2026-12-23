@@ -2,6 +2,7 @@
 import type { DrawnEdge, DrawnGraph, Ranks } from "./graph.ts";
 import type { Run } from "./layout/drawn.ts";
 import type { Line } from "./layout/line.ts";
+import type { Place } from "./layout/place.ts";
 import type { Styles } from "./style.ts";
 import type { EdgeStyle, GraphEdge } from "./types.ts";
 
@@ -97,6 +98,9 @@ export function followSight(
   };
 }
 
+/** The hint has sigma index the edges anew, as it does the nodes: else it throws where it has not yet drawn them */
+export const AGAIN = { attributes: ["zIndex" as never] };
+
 // How far beside the straight line the application's own curves have their control point, in lengths of the edge
 const CURVED = 0.25;
 
@@ -108,7 +112,8 @@ const BENT: Way = { path: "curved", curvature: CURVED };
 // The library puts the control point to the left of the way, twice as far aside as the middle of the line
 function wayOf(line: Line | undefined): Way {
   if (!line) return STRAIGHT;
-  if ("along" in line) return { path: "ranks", ranks: { ...line, aside: 0 } };
+  if ("along" in line)
+    return { path: "ranks", ranks: { ...line, aside: 0, apart: 0 } };
   if ("round" in line) return { path: "round", round: line.round };
   return line.bend === 0
     ? STRAIGHT
@@ -171,12 +176,46 @@ export function repeats(): (edge: GraphEdge) => boolean {
 const SPREAD = 0.25;
 const BESIDE = 5;
 
-// Of the way along the axis
-function longOf(graph: DrawnGraph, key: string, { along }: Ranks): number {
-  const [from, to] = graph
-    .extremities(key)
-    .map((node) => graph.getNodeAttribute(node, along));
-  return Math.abs(to - from) || 1;
+// Beside its target a line that goes round is at least so far to the left, in units of the layout, as it is in one column
+const LEFT = 26;
+
+function besideIn(ranks: Ranks, source: Place, target: Place): Ranks {
+  const long = Math.abs(target[ranks.along] - source[ranks.along]);
+  return { ...ranks, aside: long === 0 ? 0 : ranks.apart / long };
+}
+
+function roundIn(round: number, source: Place, target: Place): number {
+  const high = Math.abs(target.y - source.y);
+  const least = high === 0 ? 0 : (source.x - target.x + LEFT) / high;
+  return Math.max(round, least);
+}
+
+// What a line is told is a share of its length along an axis, which is another one where its nodes stand elsewhere
+function shares(
+  { ranks, run: { line } }: DrawnEdge,
+  source: Place,
+  target: Place,
+): Partial<Way> {
+  if (ranks) return { ranks: besideIn(ranks, source, target) };
+  return line && "round" in line
+    ? { round: roundIn(line.round, source, target) }
+    : {};
+}
+
+const isShare = ({ ranks, round }: DrawnEdge) =>
+  round !== undefined || Boolean(ranks?.apart);
+
+/**
+ * To be called when nodes stand elsewhere: edges with the same ends stay as far apart as they were, and one that goes
+ * round comes to its target from the left
+ */
+export function keepLines(graph: DrawnGraph): void {
+  if (!graph.someEdge((_, edge) => isShare(edge))) return;
+  graph.updateEachEdgeAttributes(
+    (_key, edge, _source, _target, from, to) =>
+      isShare(edge) ? { ...edge, ...shares(edge, from, to) } : edge,
+    AGAIN,
+  );
 }
 
 // Beside the others, by so many steps
@@ -189,10 +228,7 @@ function aside(
   const { path, ranks, round, curvature = 0 } = graph.getEdgeAttributes(key);
   // Already beside all else: one line for all of them
   if (round !== undefined) return { path, round };
-  if (ranks) {
-    const long = longOf(graph, key, ranks);
-    return { path, ranks: { ...ranks, aside: (steps * BESIDE) / long } };
-  }
+  if (ranks) return { path, ranks: { ...ranks, apart: steps * BESIDE } };
   // Each to the left of its own way
   const more = (isBack ? -steps : steps) * SPREAD;
   return { path: "curved", curvature: curvature + more };
@@ -221,4 +257,5 @@ export function spreadEdges(graph: DrawnGraph): void {
       graph.mergeEdgeAttributes(key, aside(graph, key, steps, isBack));
     });
   }
+  keepLines(graph);
 }
