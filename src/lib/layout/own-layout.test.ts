@@ -531,15 +531,15 @@ test("what was unusable in an answer is not said of the next data while theirs i
 });
 
 const broken = new Error("no arrangement");
+// Tells the application what was expected of its function
+const noMap = expect.objectContaining({
+  message: expect.stringContaining("Map") as string,
+}) as unknown;
 const failures: [string, LayoutFunction, unknown][] = [
-  ["answers a list", () => [] as unknown as Places, expect.anything()],
-  ["answers an object", () => ({}) as Places, expect.anything()],
-  ["answers nothing", () => undefined as unknown as Places, expect.anything()],
-  [
-    "promises no map",
-    () => Promise.resolve(null as unknown as Places),
-    expect.anything(),
-  ],
+  ["answers a list", () => [] as unknown as Places, noMap],
+  ["answers an object", () => ({}) as Places, noMap],
+  ["answers nothing", () => undefined as unknown as Places, noMap],
+  ["promises no map", () => Promise.resolve(null as unknown as Places), noMap],
   [
     "throws",
     () => {

@@ -7,6 +7,7 @@ import { layOut } from "./layout.ts";
 import { forceAtlas2, noverlap } from "./libraries.js";
 import { onCircle, type Place } from "./place.ts";
 import { FRAMES, glide, settle } from "./settle.ts";
+import { frames, runFrames } from "../../../test/frames.ts";
 import { distance, graph } from "../../../test/graphs.ts";
 
 // A tree of 60 nodes
@@ -146,50 +147,27 @@ test.each([
   },
 );
 
-// The library's pass compares nearly every pair of nodes when one of them stretches its grid
-test("a node held far out does not make the parting of the others slow", () => {
-  const ids = Array.from({ length: 700 }, (_, i) => `n${i}`);
-  const run = new ForceRun(graph(ids.join(" ")));
-  for (let step = 0; step < 250; step += 1) run.step();
-  // The quickest of several, which other work on the machine does not make slower
-  const parting = () =>
-    Math.min(
-      ...Array.from({ length: 4 }, () => {
-        const start = performance.now();
-        for (let pass = 0; pass < 5; pass += 1) run.step();
-        return performance.now() - start;
-      }),
+test("a large graph is laid out in fewer steps, also where two of its nodes never part", () => {
+  const bare = (count: number) =>
+    graph(Array.from({ length: count }, (_, i) => `n${i}`).join(" "));
+  expect(1.4 * toEnd(new ForceRun(bare(2100)))).toBeLessThan(
+    toEnd(new ForceRun(bare(100))),
+  );
+  // From places that are there already, with two nodes held on one
+  const again = (count: number) => {
+    const data = bare(count);
+    const at = new Map(
+      data.nodes.map(({ id }, i): [string, Place] => [
+        id,
+        { x: 40 * (i % 25), y: 40 * Math.floor(i / 25) },
+      ]),
     );
-  const before = parting();
-  run.hold("n5", { x: 1e5, y: 1e5 });
-  expect(parting()).toBeLessThan(3 * before + 5);
-  expect(run.done).toBe(false);
-}, 20_000);
-
-// Frames that run when the test says so
-function frames() {
-  let queued: (() => void)[] = [];
-  return {
-    frame: (next: () => void) => {
-      queued.push(next);
-      return () => {
-        queued = queued.filter((other) => other !== next);
-      };
-    },
-    /** Runs what is queued; false when nothing was */
-    run(): boolean {
-      const now = queued;
-      queued = [];
-      now.forEach((next) => next());
-      return now.length > 0;
-    },
+    const run = new ForceRun(data, at);
+    for (const id of ["n0", "n1"]) run.hold(id, at.get("n0")!);
+    return run;
   };
-}
-
-function runFrames(clock: ReturnType<typeof frames>) {
-  for (let count = 0; clock.run(); count += 1)
-    if (count === 2000) throw new Error("the frames do not end");
-}
+  expect(toEnd(again(3000))).toBeLessThan(toEnd(again(1000)));
+}, 20_000);
 
 // A run of `length` steps, each of which takes `cost` ms
 function timed(length: number, cost: number) {
