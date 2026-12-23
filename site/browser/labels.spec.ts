@@ -64,9 +64,10 @@ const act = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true }).dispatchEvent("click");
 
 // The share of the ink that differs between what is drawn and the page's own picture of the text, by one fillText with
-// the drawing's font and colours. The label may be at any part of a pixel, to either side of where it is looked for, so
-// the picture is made at each eighth of one, and the closest counts. Read from the labels' canvas and with as many pixels as it has: a screenshot is
-// scaled to one pixel for each of the page's
+// the drawing's font and colours. The label may begin at any part of a pixel, so the picture is made at several such
+// starts, and the closest counts: along the line at each hundredth, as WebKit moves each letter by itself to the next
+// part of a pixel that it knows, and a start a little aside gives other gaps. Read from the labels' canvas and with as
+// many pixels as it has: a screenshot is scaled to one pixel for each of the page's
 async function unlike(canvas: Locator, text: string) {
   return canvas.evaluate((labels: HTMLCanvasElement, text) => {
     // On a page from left to right a label has the direction of its own letters
@@ -142,8 +143,14 @@ async function unlike(canvas: Locator, text: string) {
         }
       return apart / all;
     };
-    const parts = Array.from({ length: 16 }, (_, i) => i / 8 - 1);
-    return Math.min(...parts.flatMap((x) => parts.map((y) => differs(x, y))));
+    const rows = [0, 0.25, 0.5, 0.75].map((y) => ({
+      y,
+      apart: Math.min(...[0, 0.25, 0.5, 0.75].map((x) => differs(x, y))),
+    }));
+    const { y } = rows.reduce((a, b) => (b.apart < a.apart ? b : a));
+    return Math.min(
+      ...Array.from({ length: 100 }, (_, i) => differs(i / 100, y)),
+    );
   }, text);
 }
 
