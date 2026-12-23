@@ -95,7 +95,7 @@ function linkRest(
   return held;
 }
 
-/** The ranks along the edges of these types, or of all. What is joined by other edges only stands beside it */
+/** The ranks along the edges of these types, or of all. What is joined by other edges only stands after it */
 export function netOf(
   data: GraphData,
   types: readonly string[] | undefined,

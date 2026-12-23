@@ -78,9 +78,19 @@ the whole view is an overview. A graph that grows keeps its columns up to 120 no
 
 - `hierarchyTypes`: the types of the edges that rank. Without it `hierarchy` ranks along every edge.
 - `direction`: where an edge leads, from its source to its target. With edges from child to parent `BT`, bottom to top, has the
-  parents on top, and `RL` has them at the left; the default, `auto`, is the one of these two in which the graph is seen
-  larger. With edges from parent to child take `TB` or `LR`.
+  parents on top, and `RL` has them at the left; the default, `auto`, is the one of these two that shows more names, or of
+  two alike in that the larger one. With edges from parent to child take `TB` or `LR`.
 - `center`: the ids in the middle of `radial`; without it the node with the most edges.
+
+Which way your edges lead decides `direction`. Both of these draw the organ above the heart:
+
+| Your edge says       | `source` | `target` | `direction`          |
+| -------------------- | -------- | -------- | -------------------- |
+| heart is an organ    | `heart`  | `organ`  | `BT`, `RL` or `auto` |
+| organ has part heart | `organ`  | `heart`  | `TB` or `LR`         |
+
+A `hierarchy` of more than about 150 nodes is an overview when it is whole: many edges share a line, and who belongs to whom
+is read closer up. A node with several parents hangs by a strong line under one of them; thin lines lead to the others.
 
 A graph that grows or shrinks keeps its picture, as long as at least two of its nodes stay: else it is another graph, which is laid out from the start. `hierarchy` and `radial` are laid out again around the node that got the most
 new neighbours, or else lost the most: it stays where it is, and the others glide to their places. `force` settles from

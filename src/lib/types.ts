@@ -188,8 +188,8 @@ export interface LayoutOptions {
   readonly hierarchyTypes?: readonly string[] | undefined;
   /**
    * For `hierarchy`: where an edge leads, from its source to its target. With edges from child to parent `BT`, bottom to
-   * top, has the parents on top, and `RL` has them at the left. `auto`, the default, is the one of these two in which
-   * the graph is seen larger. With edges from parent to child `TB` and `LR` draw the same pictures.
+   * top, has the parents on top, and `RL` has them at the left. `auto`, the default, is the one of these two that
+   * shows more names, or of two alike in that the larger one. With edges from parent to child `TB` and `LR` draw the same pictures.
    */
   readonly direction?: "auto" | "BT" | "TB" | "LR" | "RL" | undefined;
   /**

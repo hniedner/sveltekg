@@ -54,7 +54,7 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
     (`src/lib/edge-line.ts`).
   - Sigma writes labels character by character from an atlas: Arabic and Hebrew come out reversed, Devanagari and Thai
     with their marks detached, and labels lie over each other (measured, 4.1.2). The package writes them on a 2D canvas of
-    its own after each render (`src/lib/labels.ts`), by whole strings. Which labels show is computed once for a layout, and again for other labels, sizes or a much larger view: a zoom for each from which it shows, so nothing flickers while the view moves (`src/lib/label-choice.ts`). For the labels beside a graph that is shown whole the box that sigma scales it to is longer at the right (`src/lib/room.ts`). For that the labels are chosen a few times each time a graph with room is shown whole; while the view gets another size, once that has stayed for 150 ms.
+    its own after each render (`src/lib/labels.ts`), by whole strings. Where each stands and from which zoom on it shows is computed once for a layout, and again for other labels, sizes or a much larger view, so nothing flickers while the view moves (`src/lib/names`). A label keeps clear of other labels and of nodes, and of the edges of other nodes where there is free ground. For the labels beside a graph that is shown whole the box that sigma scales it to is longer at the right (`src/lib/room.ts`). For that the labels are chosen a few times each time a graph with room is shown whole; while the view gets another size, once that has stayed for 150 ms.
     Writing them takes 0.2 to 1.2 ms of a frame at 2,000 nodes and 0.2 to 2.2 ms at 5,000; choosing them, once for a
     layout, 9 to 36 ms and 17 to 70 ms (measured in three engines on a busy machine). Firefox and WebKit keep the screen's
     rate at both sizes. Chromium, which draws in software here, does not, but its frames are a third shorter than with
@@ -76,21 +76,18 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
 ## Layouts
 
 - **Hierarchy:** a module of ours (`src/lib/layout/hierarchy.ts`): longest-path ranks, every parent beyond its children,
-  each node drawn under one parent as a tidy tree, siblings ordered by where their other neighbours stand. Edges are not
-  routed around nodes.
+  siblings ordered for few crossings, and a strong line from each node to one parent. A line to another parent is thin and
+  has a lane of its own beside the nodes (2026-12-23). Each island of the graph is tried in several forms, upright, lying or
+  folded into one column, and stands in the one that shows the most names in the view.
   - `@dagrejs/dagre` 3.1.5 (MIT, 16 KB gzip) was built in first and taken out. It adds a helper node for every rank an
     edge passes, so it stops the page at the design size, and it overflows the stack on a long chain.
-  - `d3-dag` 2.0.0 (MIT, 40 KB gzip with its fast operators, one maintainer) is the library to take if one is: narrower
-    and with fewer crossings. It too needs a limit and a second layout beyond it, which would be the one we have.
-  - **Leaf blocks** (2026-12-22): more than six leaves of one parent stand in rows, every other one shifted by half a
-    column. Measured on made-up terminologies with 10 % second parents and straight edges, see the table below.
-  - **Known weakness:** a wide hierarchy is still a strip when it is whole. Packing whole subtrees into shelves would
-    give up aligned ranks. That reopens when an adopter has to print or show one whole.
-  - **Reopens when** an adopter needs fewer crossings or a narrower picture at a few hundred nodes, or edges routed
-    around nodes.
+  - `d3-dag` 2.0.0 (MIT, 40 KB gzip with its fast operators, one maintainer) is the library to take if one is. It too
+    needs a limit and a second layout beyond it, and neither of the two leaves room for names or folds.
+  - **Known weakness:** in a large hierarchy many edges share a line, so the whole view is an overview.
+  - **Reopens when** an adopter needs fewer crossings at a few hundred nodes.
 
-Hierarchies compared in Node on seeded random graphs, edges drawn straight, 60 s limit. "Extra" is the chance of a
-second parent.
+The hierarchy as it was before the lanes, compared in Node on 2026-12-21 on seeded random graphs, edges drawn straight,
+60 s limit. "Extra" is the chance of a second parent.
 
 | Graph                   | Ours                    | dagre                    | d3-dag                   |
 | ----------------------- | ----------------------- | ------------------------ | ------------------------ |
@@ -99,13 +96,6 @@ second parent.
 | 5,000 nodes, 30 % extra | 25 ms                   | not done in 60 s         | 1,198 ms                 |
 | 300 nodes, 3,000 edges  | 6 ms                    | 4,456 ms                 | 5,295 ms                 |
 | chain of 5,000          | 19 ms                   | stack overflow           | 87 ms                    |
-
-| 2,000 nodes                   | Width to height | Edges beside a foreign node | Labels crossed by an edge |
-| ----------------------------- | --------------- | --------------------------- | ------------------------- |
-| one row to a rank             | 248             | 31 %                        | 83 %                      |
-| square block                  | 51              | 28 %                        | 57 %                      |
-| rows shifted by half a column | 52              | 27 %                        | 57 %                      |
-| few columns, low rows         | 34              | 32 %                        | 56 %                      |
 
 - **Force:** `graphology-layout-forceatlas2` 0.10.1 (3.3 KB) and `graphology-layout-noverlap` 0.4.2 (1.9 KB) against
   overlap. Same maintainer and risk as graphology.

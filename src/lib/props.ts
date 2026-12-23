@@ -104,7 +104,9 @@ export interface GraphViewProps<
   onbackgroundclick?: (() => void) | undefined;
   /**
    * Hears which node the keys act on: when the focus arrives in the drawing and when it goes to another node, by the
-   * keyboard or a press
+   * keyboard or a press. Also when that node is no longer drawn while the focus is in the drawing: then of the nearest one,
+   * to which the focus goes. So it does not always follow what the user does; compare before you write it into a state that
+   * comes back to the graph
    */
   oncurrent?: ((node: Node) => void) | undefined;
   /** Replaces the component's own words, each on its own */
