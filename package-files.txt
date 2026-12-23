@@ -198,6 +198,8 @@ package/dist/names/place.d.ts
 package/dist/names/place.js
 package/dist/names/said.d.ts
 package/dist/names/said.js
+package/dist/names/same.d.ts
+package/dist/names/same.js
 package/dist/names/search.d.ts
 package/dist/names/search.js
 package/dist/names/spots.d.ts
