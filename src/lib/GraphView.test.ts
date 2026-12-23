@@ -229,6 +229,111 @@ test("a node's button says whether the node is selected, only where the applicat
   expect(pressed()).toEqual(["false", "false", "false"]);
 });
 
+// The words of its own for the button of a node's menu
+const ACTIONS = {
+  ...WORDS,
+  actions: (label: string) => `What to do with ${label}`,
+};
+
+test("with onnodecontextmenu an entry has a button for the node's menu after its name, and each edge has none", async () => {
+  const menu = { onnodecontextmenu: () => {} };
+  const props = { nodes, edges, label: "Anatomy", messages: ACTIONS };
+  const { rerender } = render(GraphView, {
+    ...props,
+    ...menu,
+    onnodeclick: () => {},
+  });
+  await openText(/^Graph as text/);
+  expect(outline()).toEqual([
+    [
+      "Heart",
+      "Heart",
+      "What to do with Heart",
+      "to (is_a) Organ",
+      "to (part_of) Chest",
+    ],
+    ["Organ", "Organ", "What to do with Organ", "from (is_a) Heart"],
+    ["Chest", "Chest", "What to do with Chest", "from (part_of) Heart"],
+  ]);
+  for (const button of screen.getAllByRole("button", { name: /^What to do/ })) {
+    expect(button.getAttribute("aria-haspopup")).toBe("menu");
+    expect(button.className).toMatch(/^skg/);
+  }
+  // Where a click on the node means nothing, its name is plain text still
+  await rerender({ ...props, ...menu, onnodeclick: undefined });
+  expect(outline()[1]).toEqual([
+    "Organ",
+    "What to do with Organ",
+    "from (is_a) Heart",
+  ]);
+  expect(entryOf("Organ")).toBeDefined();
+});
+
+test("without onnodecontextmenu no entry has a button for a menu, whatever else is listened to", async () => {
+  const others = {
+    onnodeclick: () => {},
+    onedgecontextmenu: () => {},
+    onbackgroundcontextmenu: () => {},
+  };
+  render(GraphView, { nodes, edges, label: "Anatomy", ...others });
+  await openText(/^Graph as text/);
+  expect(entries()).toHaveLength(3);
+  expect(document.querySelector("[aria-haspopup]")).toBeNull();
+});
+
+test("the button for a node's menu hands over the application's own object and the place below itself, and is no click on the node", async () => {
+  const onnodecontextmenu =
+    vi.fn<(node: GraphNode, at: { x: number; y: number }) => void>();
+  const onnodeclick = vi.fn();
+  const menu = { onnodecontextmenu };
+  render(GraphView, {
+    nodes,
+    edges,
+    label: "Anatomy",
+    messages: ACTIONS,
+    onnodeclick,
+    ...menu,
+  });
+  await openText(/^Graph as text/);
+  const button = screen.queryByRole("button", {
+    name: "What to do with Organ",
+  });
+  expect(button).not.toBeNull();
+  // jsdom lays nothing out
+  const box = new DOMRect(100, 200, 40, 24);
+  vi.spyOn(button!, "getBoundingClientRect").mockReturnValue(box);
+  await fireEvent.click(button!);
+  expect(onnodecontextmenu).toHaveBeenCalledTimes(1);
+  const [node, { x, y }] = onnodecontextmenu.mock.calls[0];
+  expect(node).toBe(nodes[1]);
+  expect(x).toBeGreaterThanOrEqual(box.left);
+  expect(x).toBeLessThanOrEqual(box.right);
+  expect(y).toBeGreaterThanOrEqual(box.bottom);
+  expect(y).toBeLessThanOrEqual(box.bottom + 8);
+  expect(onnodeclick).not.toHaveBeenCalled();
+});
+
+test("the default name of the button for a node's menu names the node, also one without a label", async () => {
+  const menu = { onnodecontextmenu: () => {} };
+  render(GraphView, {
+    nodes: [
+      { id: "a", label: "Heart" },
+      { id: "x0", label: " " },
+    ],
+    edges: [],
+    label: "Anatomy",
+    ...menu,
+  });
+  await openText(/^Graph as text/);
+  const names = [...document.querySelectorAll("[aria-haspopup=menu]")].map(
+    (button) => button.getAttribute("aria-label") ?? button.textContent,
+  );
+  expect(names).toEqual([
+    expect.stringMatching(/\w.*Heart|Heart.*\w/),
+    expect.stringMatching(/Node without a label|x0/),
+  ]);
+});
+
 test.each([
   ["plain text", undefined, 0],
   ["a button", () => {}, 1],

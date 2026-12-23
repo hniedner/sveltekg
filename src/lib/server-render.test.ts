@@ -106,3 +106,18 @@ test("a server render of the search has its label and a closed combobox, and no 
   expect(body).not.toContain("Heart");
   expect(body).not.toMatch(/\sstyle=/);
 });
+
+test("a server render of the menu has nothing of it while it is closed, and no style attribute when it is open", async () => {
+  const { GraphMenu } = await import("./index.ts");
+  const rendered = (at?: { x: number; y: number }) =>
+    render(GraphMenu, {
+      props: {
+        at,
+        items: [{ label: "Expand", onselect: () => {} }],
+        label: "Heart",
+        onclose: () => {},
+      },
+    }).body;
+  expect(rendered()).not.toContain("Expand");
+  expect(rendered({ x: 1, y: 2 })).not.toMatch(/\sstyle=/);
+});

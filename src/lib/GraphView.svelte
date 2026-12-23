@@ -7,10 +7,10 @@
   import GraphControls from "./GraphControls.svelte";
   import GraphKeys from "./GraphKeys.svelte";
   import GraphText from "./GraphText.svelte";
-  import type { Drawing } from "./drawing-types.ts";
   import type { Positions } from "./layout/positions.ts";
   import { listener, warn } from "./issues.js";
   import { follow, FRAMES } from "./layout/settle.js";
+  import { menuOf, type Menus } from "./menu-press.js";
   import { DEFAULT_MESSAGES, mergeMessages } from "./messages.js";
   import { prefersStill } from "./motion.js";
   import { own } from "./own.js";
@@ -54,6 +54,9 @@
     onnodeclick,
     onnodedblclick,
     onbackgroundclick,
+    onnodecontextmenu,
+    onedgecontextmenu,
+    onbackgroundcontextmenu,
     oncurrent,
     messages,
   }: GraphViewProps<Node, Edge> = $props();
@@ -163,12 +166,19 @@
   };
   const pointer = new Pointer(clicks);
 
+  const menus = $derived<Menus>({
+    node: own(onnodecontextmenu),
+    edge: own(onedgecontextmenu),
+    background: onbackgroundcontextmenu,
+  });
+
   // Draws into the element; returns what ends that
   function begin(element: HTMLElement): () => void {
     // Asked for while there was nothing to see
     wish = { ...wish, zoom: 0 };
     const end = start(element, pointer, {
       press: (node) => keys?.press(node),
+      menu: (under) => menuOf(under, menus),
       lost: (now) => (lost = now),
       answered: () => (asked += 1),
       ready: (now) => (stage = now),
@@ -208,7 +218,7 @@
   }
 
   // Out of sight a zoom waits for the end, and counts from what the view shows then
-  function zoomOrWait(drawing: Drawing, { zoom, still }: Wish): void {
+  function zoomOrWait(drawing: Stage["drawing"], { zoom, still }: Wish): void {
     if (zoom === 0) return;
     if (still && untrack(() => moving)) wish = { ...wish, zoom };
     else drawing.zoom(zoom, still);
@@ -308,6 +318,7 @@
           {arranging}
           {isStill}
           {clicks}
+          onmenu={menus.node}
           onzoom={zoomBy}
           onwhole={fit}
           oncurrent={(node: GraphNode) => oncurrent?.(own<Node>(node))}
@@ -335,6 +346,7 @@
       {words}
       {selected}
       onclick={onnodeclick && clicks.click}
+      onmenu={menus.node}
       asked={textAsked}
       alone={without !== undefined}
       onask={(now: boolean) => (textAsked = now)}

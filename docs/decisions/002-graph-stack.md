@@ -62,6 +62,9 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
   - Sigma turns the view with two fingers, and where it is told not to, it still moves the view as if it had turned: by 100
     pixels for 20 degrees near the edge (measured, 4.1.2). Labels chosen for a level graph would lie over each other in a
     turned one, so the package handles two fingers itself (`src/lib/pinch.ts`).
+  - Sigma turns the view with the secondary button, for which it keeps the browser's menu away, and has a node that such a
+    press is on follow the pointer (4.1.2). The package turns the first off and refuses the second. What asks for a menu, and
+    a finger that stays, is told apart in `src/lib/menu-press.ts`.
   - Sigma's types stay out of the package's public types.
 - **Not measured:** drawing speed of version 4 against 3.
 

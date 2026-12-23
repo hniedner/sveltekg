@@ -1,6 +1,6 @@
 // The button over the current node, over a drawing that only says where its nodes are: jsdom has no other. With a real
 // one: site/browser/keyboard.spec.ts
-import { fireEvent, render, screen } from "@testing-library/svelte";
+import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
 import { createRawSnippet, flushSync } from "svelte";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Drawing } from "./drawing.ts";
@@ -21,7 +21,12 @@ beforeEach(() => {
 });
 
 function shown(
-  props: { nodes?: GraphNode[]; selected?: string[]; arranging?: boolean } = {},
+  props: {
+    nodes?: GraphNode[];
+    selected?: string[];
+    arranging?: boolean;
+    menu?: false;
+  } = {},
 ) {
   const heard: string[] = [];
   // What is handed over with each double click
@@ -61,6 +66,10 @@ function shown(
     },
     onzoom: (steps) => heard.push(`zoom ${steps}`),
     isStill: () => false,
+    onmenu:
+      props.menu === false
+        ? undefined
+        : ({ id }, { x, y }) => heard.push(`menu ${id} ${x} ${y}`),
     onwhole: () => heard.push("whole"),
     oncurrent: ({ id }) => heard.push(`current ${id}`),
     children: createRawSnippet(() => ({ render: () => "<i></i>" })),
@@ -189,6 +198,53 @@ test.each(["before", "after"])(
     expect(heard).toEqual(["current a"]);
   },
 );
+
+const CONTEXT = { key: "ContextMenu" };
+test("the menu key and Shift+F10 ask for the node's menu once, at the middle of the button, whether or not the browser sends an event as well", async () => {
+  const { heard, button } = shown();
+  button().focus();
+  vi.spyOn(button(), "getBoundingClientRect").mockReturnValue(
+    new DOMRect(10, 20, 30, 40),
+  );
+  heard.length = 0;
+  for (const key of [CONTEXT, { key: "F10", shiftKey: true }]) {
+    expect(await fireEvent.keyDown(button(), key)).toBe(false);
+    expect(await fireEvent.contextMenu(button())).toBe(false);
+  }
+  expect(heard).toEqual(["menu a 25 40", "menu a 25 40"]);
+  await fireEvent.keyDown(button(), { ...CONTEXT, repeat: true });
+  expect(heard).toHaveLength(2);
+  // Without a key, as assistive technology may ask
+  await fireEvent.keyDown(button(), { key: "Escape" });
+  await fireEvent.contextMenu(button());
+  expect(heard).toHaveLength(3);
+});
+
+test("the description names the keys for a menu only where the application listens to them", () => {
+  shown();
+  const words = () =>
+    screen.getByRole("application").getAttribute("aria-describedby")!;
+  const text = () => document.getElementById(words())!.textContent;
+  expect(text()).toContain(DEFAULT_MESSAGES.menuKeys);
+  cleanup();
+  shown({ menu: false });
+  expect(text()).not.toContain(DEFAULT_MESSAGES.menuKeys);
+});
+
+test("without a listener for menus, and while the graph is out of sight, no key asks for one", async () => {
+  const none = shown({ menu: false });
+  none.button().focus();
+  none.heard.length = 0;
+  expect(await fireEvent.keyDown(none.button(), CONTEXT)).toBe(true);
+  expect(await fireEvent.contextMenu(none.button())).toBe(true);
+  expect(none.heard).toEqual([]);
+  cleanup();
+  const hidden = shown({ arranging: true });
+  hidden.button().focus();
+  await fireEvent.keyDown(hidden.button(), CONTEXT);
+  await fireEvent.contextMenu(hidden.button());
+  expect(hidden.heard).toEqual([]);
+});
 
 test("Space and Enter that are held act once, an arrow with each repeat", async () => {
   const { heard, button } = shown();

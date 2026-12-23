@@ -48,8 +48,12 @@ export interface GraphViewMessages {
   ) => string;
   /** Describes the keys that work on the drawing, for assistive technology */
   readonly keys: string;
+  /** Follows `keys` where the application listens to `onnodecontextmenu` */
+  readonly menuKeys: string;
   /** The name of the button over the current node. Never answer an empty text: a node's label may be empty */
   readonly node: (label: string, type: string | undefined) => string;
+  /** In the text, the name of the button for a node's menu, which `onnodecontextmenu` opens */
+  readonly actions: (label: string) => string;
   /** The summary of the graph as text */
   readonly asText: (nodeCount: number, edgeCount: number) => string;
   /** In the text, before the nodes to which edges with this relation lead: their label or type, if they have one */
@@ -219,4 +223,18 @@ export interface GraphSearchMessages {
   /** Announced: how many matches are shown, of how many */
   readonly count: (shown: number, total: number) => string;
   readonly none: string;
+}
+
+/** Where a menu opens, in the window's pixels, as `clientX` and `clientY` of an event */
+export interface MenuPoint {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** What a menu offers */
+export interface GraphMenuItem {
+  readonly label: string;
+  readonly onselect: () => void;
+  /** It is shown, and does nothing */
+  readonly disabled?: boolean | undefined;
 }

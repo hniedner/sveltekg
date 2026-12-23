@@ -6,6 +6,7 @@ export type Meant =
   | { readonly act: "pan"; readonly x: number; readonly y: number }
   | { readonly act: "click"; readonly additive: boolean }
   | { readonly act: "enter" }
+  | { readonly act: "menu" }
   | { readonly act: "zoom"; readonly steps: number }
   | { readonly act: "whole" };
 
@@ -41,6 +42,7 @@ const KEYS = new Map<string, ReadonlyMap<string, Meant>>([
       ["ArrowRight", go("right")],
       [" ", { act: "click", additive: false }],
       ["Enter", { act: "enter" }],
+      ["ContextMenu", { act: "menu" }],
       ...WRITTEN,
     ]),
   ],
@@ -51,6 +53,7 @@ const KEYS = new Map<string, ReadonlyMap<string, Meant>>([
       ["ArrowDown", pan(0, -PAN)],
       ["ArrowLeft", pan(-PAN, 0)],
       ["ArrowRight", pan(PAN, 0)],
+      ["F10", { act: "menu" }],
       ...ADDING,
       ...WRITTEN,
     ]),

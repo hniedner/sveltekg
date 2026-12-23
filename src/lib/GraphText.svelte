@@ -3,7 +3,7 @@
   import type { GraphData } from "./data.ts";
   import { isAdditive, type NodeClick } from "./pointer.js";
   import { graphAsText } from "./text.js";
-  import type { GraphViewMessages, GraphNode } from "./types.ts";
+  import type { GraphViewMessages, GraphNode, MenuPoint } from "./types.ts";
 
   interface Props {
     data: GraphData;
@@ -11,13 +11,15 @@
     selected: readonly string[] | undefined;
     /** Without it a node's name is plain text */
     onclick: ((node: GraphNode, click: NodeClick) => void) | undefined;
+    /** With it an entry has a button for the node's menu */
+    onmenu: ((node: GraphNode, at: MenuPoint) => void) | undefined;
     /** Whether it is to be open; undefined until the user or `goTo` has said */
     asked: boolean | undefined;
     onask: (open: boolean) => void;
     /** There is no drawing beside it */
     alone: boolean;
   }
-  const { data, words, selected, onclick, asked, onask, alone }: Props =
+  const { data, words, selected, onclick, onmenu, asked, onask, alone }: Props =
     $props();
 
   // Making very many entries stops the page
@@ -42,7 +44,7 @@
     list?.children[indexOf(id)] as HTMLElement | undefined;
 
   function focus(entry: HTMLElement): void {
-    const button = entry.querySelector<HTMLElement>(":scope > button");
+    const button = entry.querySelector<HTMLElement>(":scope > .skg-name");
     (button ?? entry).focus();
   }
 
@@ -99,6 +101,20 @@
             </button>
           {:else}
             {nameOf(node)}
+          {/if}
+          {#if onmenu}
+            <button
+              type="button"
+              class="skg-actions"
+              aria-haspopup="menu"
+              aria-label={words.actions(nameOf(node))}
+              onclick={({ currentTarget }) => {
+                const { left, bottom } = currentTarget.getBoundingClientRect();
+                onmenu(node, { x: left, y: bottom });
+              }}
+            >
+              …
+            </button>
           {/if}
           {#if leaving.length + arriving.length > 0}
             <ul>

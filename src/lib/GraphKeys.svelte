@@ -5,7 +5,7 @@
   import { nearest, nextNode, type Direction } from "./layout/direction.js";
   import type { Place } from "./layout/place.ts";
   import type { Handlers } from "./pointer.ts";
-  import type { GraphViewMessages, GraphNode } from "./types.ts";
+  import type { GraphViewMessages, GraphNode, MenuPoint } from "./types.ts";
 
   interface Props {
     label: string;
@@ -19,6 +19,7 @@
     /** Whether the view jumps, by now */
     isStill: () => boolean;
     clicks: Pick<Handlers, "click" | "dblclick">;
+    onmenu: ((node: GraphNode, at: MenuPoint) => void) | undefined;
     onzoom: (steps: number) => void;
     onwhole: () => void;
     oncurrent: (node: GraphNode) => void;
@@ -34,6 +35,7 @@
     arranging,
     isStill,
     clicks,
+    onmenu,
     onzoom,
     onwhole,
     oncurrent,
@@ -60,7 +62,7 @@
   let due = $state(false);
   // Enter or Space is down, for which the browser clicks the button: no click of assistive technology
   let keyed = false;
-  // The node the button was over when the window lost the focus, which the button gets back with the window
+  // The node the button was over when the focus left with the window or for a menu, after which the button gets it back
   let left: string | undefined;
   // Until when the page scrolls to the button, in the time of `performance.now()`: a glide of the view takes 500 ms
   let until = 0;
@@ -148,8 +150,8 @@
     focused = true;
     const before = left;
     left = undefined;
-    // With the window
-    if (before !== undefined && !relatedTarget) back(before);
+    if (before !== undefined && (!relatedTarget || isMenu(relatedTarget)))
+      back(before);
     else {
       // From another element, by the keyboard: a press has forgotten what was left
       ring ||= before !== undefined;
@@ -215,6 +217,24 @@
     if (byId.has(node.id)) clicks.click(node, { additive });
   };
 
+  // A key has asked for the menu, for which many browsers send an event as well
+  let told = false;
+
+  // At the node, over which the button is
+  function menu(node: GraphNode): void {
+    const { x, y, width, height } = button!.getBoundingClientRect();
+    if (byId.has(node.id))
+      onmenu?.(node, { x: x + width / 2, y: y + height / 2 });
+  }
+
+  function oncontextmenu(event: MouseEvent): void {
+    if (!onmenu || !current) return;
+    event.preventDefault();
+    // Without a key it is assistive technology that asks
+    if (!told && !arranging) menu(current);
+    told = false;
+  }
+
   // A key that is held clicks once
   const ACTS: {
     [Act in Meant["act"]]: (
@@ -229,6 +249,10 @@
     whole: () => onwhole(),
     click: (node, { additive }, held) => {
       if (!held) click(node, additive);
+    },
+    menu: (node, _, held) => {
+      told = true;
+      if (!held) menu(node);
     },
     enter: (node, _, held) => {
       if (
@@ -248,9 +272,16 @@
       ACTS[what.act](node, what as never, held);
   }
 
+  // The keys for a menu are the browser's where the application has none
+  function wanted(event: KeyboardEvent): Meant | undefined {
+    const what = meant(event);
+    return what?.act === "menu" && !onmenu ? undefined : what;
+  }
+
   function onkeydown(event: KeyboardEvent): void {
     keyed ||= event.key === "Enter" || event.key === " ";
-    const what = meant(event);
+    const what = wanted(event);
+    told = false;
     if (!what || !current) return;
     event.preventDefault();
     ring = true;
@@ -263,11 +294,19 @@
     if (event.key === " ") event.preventDefault();
   }
 
-  function onblur(): void {
+  const isMenu = (target: EventTarget | null) =>
+    (target as Element | null)?.closest("[role=menu]") != null;
+
+  // The focus that goes there will be back
+  function isBack(to: EventTarget | null): boolean {
     const { activeElement } = button!.getRootNode() as Document;
+    return activeElement === button || isMenu(to);
+  }
+
+  function onblur({ relatedTarget }: FocusEvent): void {
     // Where it has yet to arrive it has left no node
-    left = activeElement === button && !due ? current?.id : undefined;
-    keyed = focused = due = false;
+    left = !due && isBack(relatedTarget) ? current?.id : undefined;
+    keyed = focused = due = told = false;
     if (left !== undefined) return;
     ring = true;
   }
@@ -282,7 +321,7 @@
 >
   {@render children()}
   {#if nodes.length > 0}
-    <p id={uid} hidden>{words.keys}</p>
+    <p id={uid} hidden>{words.keys} {onmenu && words.menuKeys}</p>
     {#if current}
       <button
         type="button"
@@ -294,6 +333,7 @@
         {onblur}
         {onkeydown}
         {onkeyup}
+        {oncontextmenu}
         onclick={() => keyed || click(current!)}
       ></button>
     {/if}

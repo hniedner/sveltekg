@@ -8,12 +8,14 @@ import type {
   GraphLayoutChooserMessages,
   GraphLegendEntry,
   GraphLegendMessages,
+  GraphMenuItem,
   GraphNode,
   GraphSearchMessages,
   GraphStyle,
   GraphViewMessages,
   LayoutFunction,
   LayoutOptions,
+  MenuPoint,
   NodeStyle,
   ResolvedLayout,
   SomeOf,
@@ -85,6 +87,15 @@ export interface GraphViewProps<
   onnodeclick?: ((node: Node, click: NodeClick) => void) | undefined;
   /** With it a double click on a node does not zoom */
   onnodedblclick?: ((node: Node, click: NodeClick) => void) | undefined;
+  /**
+   * Asks for a menu of a node: by a secondary click, a long press, the menu key or Shift+F10 on the current node, or its
+   * button in the graph as text, which this adds. The browser's own menu then stays away. `GraphMenu` is one for it
+   */
+  onnodecontextmenu?: ((node: Node, at: MenuPoint) => void) | undefined;
+  /** As `onnodecontextmenu`, of an edge: by the pointer alone */
+  onedgecontextmenu?: ((edge: Edge, at: MenuPoint) => void) | undefined;
+  /** As `onedgecontextmenu`, beside the nodes and edges */
+  onbackgroundcontextmenu?: ((at: MenuPoint) => void) | undefined;
   /** A click beside the nodes and edges */
   onbackgroundclick?: (() => void) | undefined;
   /**
@@ -145,4 +156,14 @@ export interface GraphSearchProps<Node extends GraphNode = GraphNode> {
   limit?: number | undefined;
   /** Replaces the component's own words, each on its own */
   messages?: Partial<GraphSearchMessages> | undefined;
+}
+
+export interface GraphMenuProps {
+  /** Where it opens; undefined while it is closed */
+  at: MenuPoint | undefined;
+  items: readonly GraphMenuItem[];
+  /** The accessible name of the menu, as the node's it is for */
+  label: string;
+  /** It is to be closed: by Escape or Tab, a press elsewhere, a scroll, another size of the window, or because an item was chosen. The application holds `at` */
+  onclose: () => void;
 }

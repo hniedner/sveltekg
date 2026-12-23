@@ -1,0 +1,174 @@
+<script lang="ts">
+  import { flushSync } from "svelte";
+  import { placeIn } from "./menu-place.js";
+  import type { GraphMenuProps } from "./props.ts";
+  import type { GraphMenuItem, MenuPoint } from "./types.ts";
+
+  const { at, items, label, onclose }: GraphMenuProps = $props();
+
+  let menu = $state<HTMLElement>();
+
+  const all = () =>
+    [...menu!.querySelectorAll("[role=menuitem]")] as HTMLElement[];
+
+  // What has the focus, in a shadow root too
+  function focused(): Element | null {
+    let element = document.activeElement;
+    while (element?.shadowRoot?.activeElement)
+      element = element.shadowRoot.activeElement;
+    return element;
+  }
+
+  const isLost = () => document.activeElement === document.body;
+
+  // To what had it before, without a scroll, unless the application has it elsewhere by now. A press that closes the menu
+  // takes it once more after this, where it is on something that has no focus of its own
+  function giveBack(element: HTMLElement, opener: Element | null): void {
+    if (!isLost() && !element.contains(focused())) return;
+    const focus = () =>
+      (opener as HTMLElement | null)?.focus({ preventScroll: true });
+    focus();
+    setTimeout(() => {
+      if (isLost()) focus();
+    });
+  }
+
+  function place(element: HTMLElement, { x, y }: MenuPoint): void {
+    const { style } = element;
+    // Where it has room for its whole width
+    style.left = style.top = "0";
+    const { clientWidth, clientHeight } = document.documentElement;
+    style.left = `${placeIn(x, element.offsetWidth, clientWidth)}px`;
+    style.top = `${placeIn(y, element.offsetHeight, clientHeight)}px`;
+  }
+
+  const enter = () => (all()[0] ?? menu!).focus({ preventScroll: true });
+
+  $effect(() => {
+    if (!menu || !at) return;
+    const element = menu;
+    const opener = focused();
+    // In the browser's top layer nothing around it can cut it off
+    element.showPopover();
+    enter();
+    const { scrollX, scrollY } = window;
+    const isOutside = (event: Event) => !event.composedPath().includes(element);
+    const press = (event: Event) => {
+      if (isOutside(event)) onclose();
+    };
+    // Of the page, one that was on its way when the menu opened has moved nothing since
+    const scroll = (event: Event) => {
+      const isMoved = window.scrollX !== scrollX || window.scrollY !== scrollY;
+      if (event.target === document ? isMoved : isOutside(event)) onclose();
+    };
+    const resize = () => onclose();
+    window.addEventListener("pointerdown", press, true);
+    window.addEventListener("scroll", scroll, true);
+    window.addEventListener("resize", resize);
+    return () => {
+      window.removeEventListener("pointerdown", press, true);
+      window.removeEventListener("scroll", scroll, true);
+      window.removeEventListener("resize", resize);
+      giveBack(element, opener);
+    };
+  });
+
+  // The items may change while it is open, also in place, and the one that had the focus be gone
+  $effect(() => {
+    void items.map((item) => item.label);
+    if (!menu || !at) return;
+    place(menu, at);
+    if (isLost()) enter();
+  });
+
+  function choose(item: GraphMenuItem): void {
+    if (item.disabled) return;
+    onclose();
+    // The focus is back first: what is chosen may take it elsewhere, as to a dialog
+    flushSync();
+    item.onselect();
+  }
+
+  function focus(index: number): void {
+    const list = all();
+    list.at(index % list.length)?.focus();
+  }
+  const current = () => all().indexOf(focused() as HTMLElement);
+
+  const KEYS: Readonly<Record<string, () => void>> = {
+    ArrowDown: () => focus(current() + 1),
+    ArrowUp: () => focus(current() < 1 ? -1 : current() - 1),
+    Home: () => focus(0),
+    End: () => focus(-1),
+    Escape: () => onclose(),
+    Tab: () => onclose(),
+    // Not left to the browser, which would press what has the focus by then
+    Enter: () => press(),
+    " ": () => press(),
+  };
+
+  // The key that has chosen goes on, while it is held, on what has the focus by then, and would press that
+  function keepHeld(event: KeyboardEvent): void {
+    if (event.repeat) event.preventDefault();
+    else window.removeEventListener("keydown", keepHeld, true);
+  }
+
+  function press(): void {
+    const item = items[current()] as GraphMenuItem | undefined;
+    if (!item) return;
+    window.addEventListener("keydown", keepHeld, true);
+    choose(item);
+  }
+
+  // Since it has opened the menu
+  const isHeld = ({ key, repeat }: KeyboardEvent) =>
+    repeat && (key === "Enter" || key === " ");
+
+  const isShortcut = (event: KeyboardEvent) =>
+    event.ctrlKey || event.metaKey || event.altKey;
+
+  // To the next item that begins with it
+  function type(letter: string): void {
+    const wanted = letter.toLowerCase();
+    const from = current() + 1;
+    const order = [...items.keys()].map((i) => (from + i) % items.length);
+    const found = order.find((i) =>
+      items[i].label.trim().toLowerCase().startsWith(wanted),
+    );
+    if (found !== undefined) focus(found);
+  }
+
+  function onkeydown(event: KeyboardEvent): void {
+    if (isShortcut(event)) return;
+    if (Object.hasOwn(KEYS, event.key)) {
+      event.preventDefault();
+      if (!isHeld(event)) KEYS[event.key]();
+    } else if (event.key.length === 1) type(event.key);
+  }
+</script>
+
+{#if at}
+  <div
+    bind:this={menu}
+    popover="manual"
+    class="skg-menu"
+    role="menu"
+    tabindex="-1"
+    aria-label={label}
+    {onkeydown}
+    oncontextmenu={(event) => event.preventDefault()}
+  >
+    {#each items as item, index (index)}
+      <button
+        type="button"
+        class={["skg-menu-item", item.disabled && "skg-disabled"]}
+        role="menuitem"
+        tabindex="-1"
+        aria-disabled={item.disabled ? true : undefined}
+        onclick={() => choose(item)}
+      >
+        {item.label}
+      </button>
+    {/each}
+  </div>
+{/if}

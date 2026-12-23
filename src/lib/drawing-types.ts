@@ -5,7 +5,7 @@ import type { Movement } from "./labels.ts";
 import type { Target } from "./pointer.ts";
 import type { nodeStates } from "./states.ts";
 import type { Styles } from "./style.ts";
-import type { GraphNode } from "./types.ts";
+import type { GraphEdge, GraphNode } from "./types.ts";
 
 export interface Drawing {
   /** Replaces what is drawn, whose nodes are on their way or have arrived; the view stays where it is */
@@ -56,9 +56,21 @@ export interface Drawing {
   destroy(): void;
 }
 
+/** What the pointer is on; nothing beside the nodes and edges */
+export interface Under {
+  readonly node?: GraphNode | undefined;
+  readonly edge?: GraphEdge | undefined;
+}
+
 export interface DrawingEvents {
-  /** Without a node it is beside them */
-  onPress(at: Place, node: GraphNode | undefined): void;
+  onPress(at: Place, under: Under, event: MouseEvent | TouchEvent): void;
+  /** Fingers move. `keep` has them move nothing */
+  onFingers(at: readonly Place[], keep: () => void): void;
+  /** As `onFingers`, of the mouse or a pen */
+  onPointer(keep: () => void): void;
+  onLift(): void;
+  /** The browser is about to open its own menu there */
+  onMenu(under: Under, event: MouseEvent | TouchEvent): void;
   onClick(target: Target, at: Place, event: MouseEvent | TouchEvent): void;
   /** `keep` stops the zoom that sigma does */
   onDouble(
