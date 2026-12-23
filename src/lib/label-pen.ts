@@ -13,6 +13,8 @@ export type Under = "nothing" | "plate" | "pill" | "strong pill";
 // The corners of a pill, in pixels, and how much less high it is than its lines, which leave more free than letters need
 const ROUND = 4;
 const LESS = 0.14;
+// Over or under its node it stands at that end of its lines which is nearer to the node, y downwards
+const NEARER: Record<string, number> = { above: LESS / 2, below: -LESS / 2 };
 // Its border, in the colour of the label: how wide, and how much of that shows
 const BORDERS = {
   pill: { width: 1, alpha: 0.3 },
@@ -162,11 +164,15 @@ export class Pen {
     this.#context.save();
     this.#context.translate(at.x, at.y);
     this.#context.scale(share, share);
+    const [aside] = side.split(" ");
     if (under === "plate") this.#plate(w + 2 * BEYOND, h);
-    else if (under !== "nothing") this.#pill(w, h, BORDERS[under]);
+    else if (under !== "nothing") {
+      this.#context.translate(0, (NEARER[aside] ?? 0) * this.#height);
+      this.#pill(w, h, BORDERS[under]);
+    }
     lines.forEach((line, index) => {
       const free = w - this.width(line);
-      const from = -w / 2 + free * SHARE[side.split(" ")[0]];
+      const from = -w / 2 + free * SHARE[aside];
       const down = (index - (lines.length - 1) / 2) * this.#height;
       this.#ink(line, from, down);
     });
