@@ -195,3 +195,13 @@ test("no name waits for one of a lower rank: that one goes if it can stand nowhe
   const shown = named([over, under], walls)(1);
   expect(shown.map(([i]) => i)).toEqual([0]);
 });
+
+// As between the outer two of three nodes in a row of a grid: 80 units to each side, far beyond the name
+test("a name does not lie on a line that runs through its own node from one other to another", () => {
+  const [[, spot]] = named(
+    [name("Middle", 0, 0, { size: 10 })],
+    [line(-80, 0, 80, 0)],
+  )(1);
+  const { dy } = offOf(spot, 1);
+  expect(Math.abs(dy)).toBeGreaterThanOrEqual(spot.h / 2 - 1);
+});
