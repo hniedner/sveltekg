@@ -205,7 +205,11 @@ test("a node taken hold of during a glide follows the pointer, and the others ar
   // The drawing library starts a drag where the first movement ends
   await page.mouse.move(x - 1, y + 1);
   await page.mouse.move(x - 90, y + 60, { steps: 5 });
-  const dropped = { x: mid.parent.x - 90, y: mid.parent.y + 60 };
+  // As far from where it was read as the pointer went, to a few pixels: what is drawn during a glide is a frame behind
+  const pointed = { x: mid.parent.x - 90, y: mid.parent.y + 60 };
+  await page.clock.runFor(16);
+  await expect.poll(() => fromNow(drawing, "parent", pointed)).toBeLessThan(10);
+  const dropped = (await drawn(drawing)).parent;
   // Held while the rest of the glide goes by
   await page.clock.runFor(2000);
   await expect.poll(() => offNow(drawing, { parent: dropped })).toEqual([]);

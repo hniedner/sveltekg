@@ -1,5 +1,5 @@
 // What the names promise, as a browser writes them in its own fonts: on made-up graphs, in drawings of three sizes, none
-// lies on another name or on a dot; whole, none lies under a button or runs beyond the edge; and those that show stay
+// lies on another name or on a dot; whole, none lies under a button or the map, or runs beyond the edge; and those that show stay
 // while the view comes closer.
 import { expect, test, type Page } from "@playwright/test";
 import {
@@ -23,13 +23,21 @@ const CASES = [
   "shape=wide&size=30&view=narrow&layout=grid",
   "shape=centred&size=48&view=middle&layout=concentric",
 ];
+// With the overview map over a corner, under which names would stand. Whole only: closer up a name may run under it,
+// and the map's own dots would read as dots under the name
+const MAPPED = "shape=wide&size=99&view=middle&map";
 
-// The names that lie under a button, and those that run beyond the edge of the drawing
+// The names that lie under a button or the overview map, and those that run beyond the edge of the drawing
 async function outOfPlace(page: Page, names: readonly Name[]) {
   const drawing = (await drawingOf(page).boundingBox())!;
   const view = page.getByRole("group", { name: "View" });
   const buttons = await view.getByRole("button").all();
-  const boxes = await Promise.all(buttons.map((one) => one.boundingBox()));
+  const map = await page
+    .getByRole("img", { name: "Overview of the graph" })
+    .all();
+  const boxes = await Promise.all(
+    [...buttons, ...map].map((one) => one.boundingBox()),
+  );
   const covers = boxes.map((box) => ({
     ...box!,
     x: box!.x - drawing.x,
@@ -43,8 +51,8 @@ async function outOfPlace(page: Page, names: readonly Name[]) {
     .map(({ text }) => text);
 }
 
-for (const query of CASES)
-  test(`whole, no name is on a name, a dot or a button, or beyond the edge: ${query}`, async ({
+for (const query of [...CASES, MAPPED])
+  test(`whole, no name is on a name, a dot, a button or the map, or beyond the edge: ${query}`, async ({
     page,
   }) => {
     const errors = await openProps(page, query);

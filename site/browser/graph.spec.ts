@@ -1,11 +1,20 @@
 // The drawing in a real browser, against the site's build under its strict policy. No reference images: the
 // drawing's own screenshot is compared with its corner, where nothing is drawn.
 import { expect, test, type Locator } from "@playwright/test";
-import { atRest, clicks, like, look, picture, settle, watch } from "./page.ts";
+import {
+  atRest,
+  clicks,
+  like,
+  look,
+  NODE,
+  picture,
+  settle,
+  watch,
+} from "./page.ts";
 
 // A click on the only node, where it has come to rest: beside the middle, at whose other side its name is
 async function clickNode(drawing: Locator) {
-  const spot = async () => (await picture(drawing)).find(like([37, 99, 235]));
+  const spot = async () => (await picture(drawing)).find(like(NODE));
   await expect.poll(async () => (await spot()).count).toBeGreaterThan(100);
   const { left, top, width, height } = await atRest(drawing.page(), spot);
   await drawing.click({
@@ -16,7 +25,7 @@ async function clickNode(drawing: Locator) {
 for (const [query, name, expected] of [
   ["?case=sample", "Anatomy sample: 3 nodes, 2 edges", { anywhere: true }],
   ["?case=single", "Single node: 1 node, 0 edges", { middle: true }],
-  ["?case=long", "Long label: 1 node, 0 edges", { middle: true }],
+  ["?case=long", "Long label: 1 node, 0 edges", { across: true }],
   ["?case=cjk", "Non-Latin label: 1 node, 0 edges", { middle: true }],
 ] as const) {
   test(`${name} is drawn without an error or a policy violation`, async ({
