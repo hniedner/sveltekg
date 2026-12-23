@@ -13,7 +13,7 @@
 </script>
 
 {#if node}
-  {@const { whole, border } = outlineOf(node)}
+  {@const outline = outlineOf(node)}
   <svg
     class="skg-sample"
     width="24"
@@ -22,9 +22,9 @@
     aria-hidden="true"
   >
     <!-- The border over the fill, as in the drawing: either may let through what is under it -->
-    <path d={whole} fill={node.color} />
+    <path d={outline.whole} fill={node.color} />
     {#if node.borderWidth > 0}
-      <path d={border} fill={node.borderColor} fill-rule="evenodd" />
+      <path d={outline.border} fill={node.borderColor} fill-rule="evenodd" />
     {/if}
   </svg>
 {:else if edge}

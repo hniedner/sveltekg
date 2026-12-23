@@ -12,3 +12,7 @@ allowBuilds: {}
 strictDepBuilds: true
 # Three days, equal to Dependabot's shortest npm cooldown (.github/dependabot.yml), kept equal by hand.
 minimumReleaseAge: 4320
+# StrykerJS (development only, docs/decisions/003-mutation-testing.md) pins versions with advisories
+overrides:
+  "@stryker-mutator/core>minimatch": 11.0.15
+  "typed-rest-client>qs": 6.17.2

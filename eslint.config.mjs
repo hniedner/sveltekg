@@ -73,6 +73,9 @@ export default [
       "site/dist/**",
       "dist/**",
       "reports/**",
+      ".stryker-tmp/**",
+      // Checked where the package is installed (scripts/consumer.sh): here it is not
+      "consumer/src/**",
       "test-results/**",
       ".svelte-kit/**",
     ],
