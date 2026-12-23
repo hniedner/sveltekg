@@ -62,6 +62,15 @@ const TWO: Dot[] = [
   { x: 100, y: 0, color: BLUE },
 ];
 
+// jsdom has no pointer that an element could hold
+function holding(map: HTMLElement): HTMLElement {
+  const held = new Set<number>();
+  return Object.assign(map, {
+    setPointerCapture: (id: number) => held.add(id),
+    hasPointerCapture: (id: number) => held.has(id),
+  });
+}
+
 function shown(dots = TWO) {
   let now = dots;
   let corners: [Place, Place] = [
@@ -83,11 +92,7 @@ function shown(dots = TWO) {
   const view = render(OverHost, { over });
   const map = screen.getByRole("img", { name: DEFAULT_MESSAGES.overview });
   resize();
-  const held = new Set<number>();
-  Object.assign(map, {
-    setPointerCapture: (id: number) => held.add(id),
-    hasPointerCapture: (id: number) => held.has(id),
-  });
+  holding(map);
   return {
     ...view,
     map,
@@ -137,7 +142,7 @@ test("the frame is what is seen of the graph, and it and the dots are put anew w
 });
 
 test("without a drawing there is no map, and with the next one it is back", async () => {
-  const { over, rerender, draw } = shown();
+  const { over, rerender, draw, center } = shown();
   const isThere = () => screen.queryByRole("img") !== null;
   await rerender({ over: { ...over, drawing: () => undefined } });
   expect(isThere()).toBe(false);
@@ -148,6 +153,12 @@ test("without a drawing there is no map, and with the next one it is back", asyn
   expect(painted).toEqual([]);
   await rerender({ over });
   expect(isThere()).toBe(true);
+  // Until it is painted nobody knows where a press on it leads
+  await fireEvent.pointerDown(holding(screen.getByRole("img")), {
+    button: 0,
+    isPrimary: true,
+  });
+  expect(center).not.toHaveBeenCalled();
   resize();
   expect(painted).toEqual([RED, BLUE]);
 });

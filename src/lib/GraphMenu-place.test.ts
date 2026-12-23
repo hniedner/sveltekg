@@ -152,3 +152,11 @@ test("a press that closes it and takes the focus to nothing does not keep it, bu
   vi.runAllTimers();
   expect(document.activeElement).toBe(other);
 });
+
+test("another point opens it anew, at its first item", async () => {
+  const { rerender } = opened({ items: itemsOf("Expand", "Copy", "Cut") });
+  await fireEvent.keyDown(document.activeElement!, { key: "End" });
+  expect(focused()).toBe("Cut");
+  await rerender({ at: { x: 30, y: 40 } });
+  expect(focused()).toBe("Expand");
+});

@@ -306,3 +306,18 @@ test("the focus that comes from another element is an arrival, also when the win
   expect(heard).toEqual(["current b", "current b"]);
   expect(button().classList.contains("skg-ring")).toBe(true);
 });
+
+test("an arrow leads nowhere beyond the last node, also with a node whose id is empty", async () => {
+  const nodes = ["", "b", "c"].map((id) => ({ id, label: `Node ${id}` }));
+  const at = {
+    "": { x: 0, y: 50 },
+    b: { x: 100, y: 50 },
+    c: { x: 200, y: 50 },
+  };
+  const { heard, button } = shown({ nodes, at, selected: ["c"] });
+  button().focus();
+  await fireEvent.keyDown(button(), { key: "ArrowRight" });
+  expect(heard).toEqual(["current c"]);
+  await fireEvent.keyDown(button(), { key: "ArrowLeft" });
+  expect(heard).toEqual(["current c", "current b"]);
+});
