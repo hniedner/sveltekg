@@ -7,7 +7,9 @@ import { pointsOf } from "./edge-line.ts";
 import { Keys, putNode } from "./graph.ts";
 import type { RunOf } from "./layout/drawn.ts";
 import type { Places } from "./layout/place.ts";
+import { ofEdge, ofNode } from "./state-fields.ts";
 import { resolveStyles } from "./style.ts";
+import type { GraphStyle } from "./types.ts";
 
 const DARK = "rgb(17, 24, 39)";
 // As a layout with ranks says it: the edge to the parent, straight at both ends
@@ -148,4 +150,58 @@ test("while the target of a line that goes round is dragged on, the line leaps n
 test("the target of a line that goes round is dragged beside its source: the line has an end", () => {
   const corners = Object.values(cornersTo(-50, 0));
   expect(corners.every(Number.isFinite)).toBe(true);
+});
+
+// The line of the hovered edge and the ring of the hovered node
+const HOVERED = {
+  isHovered: true,
+  selected: false,
+  spotlit: false,
+  muted: false,
+};
+const hoveredIn = ({ dress }: ReturnType<typeof setup>) => [
+  ...dress.graph().mapEdges((_, edge) => ofEdge("color")(edge, HOVERED)),
+  ofNode("borderColor")(dress.graph().getNodeAttributes("0"), HOVERED),
+];
+// Of 255: how light it is, by the usual weights of the channels
+function lightness(colour: string): number {
+  const [red, green, blue] = [1, 3, 5].map((at) =>
+    parseInt(colour.slice(at, at + 2), 16),
+  );
+  return 0.299 * red + 0.587 * green + 0.114 * blue;
+}
+
+test("what is hovered is dark on a light ground and light on a dark one", () => {
+  const it = setup();
+  it.show(SMALL, PLACES);
+  const onLight = hoveredIn(it).map(lightness);
+  expect(Math.max(...onLight)).toBeLessThan(60);
+  // Another ground comes while the graph is shown, and another graph on that ground
+  it.onGround(DARK);
+  it.dress.sight();
+  expect(Math.min(...hoveredIn(it).map(lightness))).toBeGreaterThan(200);
+  it.show(LARGE, PLACES);
+  expect(Math.min(...hoveredIn(it).map(lightness))).toBeGreaterThan(200);
+});
+
+test("the application's own colours of what is hovered stay on any ground", () => {
+  const it = setup();
+  const graphStyle: GraphStyle = {
+    states: {
+      node: { hovered: { borderColor: "#123456" } },
+      edge: { hovered: { color: "#654321" } },
+    },
+  };
+  const styles = resolveStyles(SMALL, { graphStyle });
+  it.dress.make(SMALL, styles, PLACES, runOf);
+  expect(hoveredIn(it)).toEqual(["#654321", "#123456"]);
+  it.onGround(DARK);
+  it.dress.sight();
+  expect(hoveredIn(it)).toEqual(["#654321", "#123456"]);
+});
+
+test("a style that cannot be used for what is hovered is told once", () => {
+  const states = { edge: { hovered: { color: "no colour" } } };
+  const { issues } = resolveStyles(SMALL, { graphStyle: { states } });
+  expect(issues).toHaveLength(1);
 });

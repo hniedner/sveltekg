@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onMount, untrack } from "svelte";
   import {
     GraphView,
     type GraphEdge,
@@ -12,7 +12,9 @@
   // after the dash stands for. ?case=labels-crowd has 20 by 20 nodes, labels-pair two of them with a label that lies over
   // the other node, labels-drop two whose labels have no room side by side, labels-long one with a long label,
   // labels-curve a curved edge, labels-parallel two edges, labels-loop a loop, labels-force and labels-grow a graph that
-  // moves. But for the first, the labels are orange, which nothing else on the page is.
+  // moves. But for the first, the labels are orange, which nothing else on the page is. The labels-ways… pages are about
+  // the three ways of labels, which `labels` in the address or a button chooses: -one has one node, -edge an edge with a
+  // label, -cross two edges that cross, -tree a tree with names. The specs call the graph's methods as `window.graph`.
   interface Props {
     page: string;
   }
@@ -169,6 +171,55 @@
     },
     grow: { ...tree, layout: "hierarchy" },
   };
+  // Two edges that cross at a quarter of the first
+  const across: LayoutFunction = () =>
+    new Map([
+      ["n0", { x: 0, y: 0 }],
+      ["n1", { x: 400, y: 0 }],
+      ["top", { x: 100, y: 100 }],
+      ["foot", { x: 100, y: -100 }],
+    ]);
+  Object.assign(pages, {
+    "ways-one": {
+      nodes: [node("n0", "o . . . . . o")],
+      edges: [],
+      layout: "grid",
+    },
+    "ways-edge": {
+      nodes: [node("n0"), node("n1")],
+      edges: [{ source: "n0", target: "n1", label: "llllllll" }],
+      layout: apart,
+    },
+    "ways-cross": {
+      nodes: [node("n0"), node("n1"), node("top"), node("foot")],
+      edges: [
+        { source: "n0", target: "n1" },
+        { source: "top", target: "foot", type: "crossing" },
+      ],
+      style: {
+        edge: { color: "#999999", width: 4 },
+        edgeTypes: { crossing: { color: "#ff0000", width: 8 } },
+      },
+      layout: across,
+    },
+    "ways-tree": {
+      nodes: numbered(15, "Concept"),
+      edges: Array.from({ length: 14 }, (_, i) => ({
+        source: `n${i + 1}`,
+        target: `n${Math.floor(i / 2)}`,
+      })),
+      layout: "hierarchy",
+    },
+  } satisfies Record<string, Data>);
+  const isWays = page.startsWith("ways-");
+  type Ways = "off" | "plain" | "pills";
+  let labels = $state(
+    (new URLSearchParams(location.search).get("labels") ?? undefined) as
+      Ways | undefined,
+  );
+  let graph = $state<{ toPng(options?: object): Promise<Blob> }>();
+  onMount(() => void Object.assign(window, { graph }));
+
   const text = TEXTS[page.replace("text-", "")];
   const first: Data =
     text === undefined
@@ -220,13 +271,20 @@
   ];
 </script>
 
-<main>
+<main class={{ "drawing-first": isWays }}>
   <h1>SvelteKG test site: labels</h1>
   {#each buttons as [name, act] (name)}
     <button type="button" onclick={act}>{name}</button>
   {/each}
-  <div class={{ "orange-labels": text === undefined, large }}>
+  {#if isWays}
+    {#each ["off", "plain", "pills"] as const as way (way)}
+      <button type="button" onclick={() => (labels = way)}>Labels {way}</button>
+    {/each}
+  {/if}
+  <div class={["drawn", { "orange-labels": text === undefined, large }]}>
     <GraphView
+      bind:this={graph}
+      {labels}
       nodes={data.nodes}
       edges={data.edges}
       label="Labels"

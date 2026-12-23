@@ -31,9 +31,13 @@ function placeOn(drawn: Drawn, from: Place, to: Place, share: number): Place {
 
 const flipped = ({ x, y }: Place): Place => ({ x, y: -y });
 
-/** The middle of an edge on the screen, where y grows downwards */
-export const middleOf = (from: Place, to: Place, line: Drawn): Place =>
-  flipped(placeOn(line, flipped(from), flipped(to), 0.5));
+/** The middle of an edge on the screen, where y grows downwards, or the place at another share of its way */
+export const middleOf = (
+  from: Place,
+  to: Place,
+  line: Drawn,
+  share = 0.5,
+): Place => flipped(placeOn(line, flipped(from), flipped(to), share));
 
 /**
  * How far the loops of a node reach from its middle, in its radii: the `index`th of them, around those before it. By the

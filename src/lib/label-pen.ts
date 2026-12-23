@@ -1,12 +1,25 @@
 import type { Place } from "./layout/place.ts";
-import { shorten } from "./label-text.js";
+import { BEYOND, shorten } from "./label-text.js";
 import type { Spot } from "./names/spots.ts";
 
 // Of a line of text, in heights of its font
 const LINE = 1.2;
-// Of the outline, half of which lies outside of the letters, and how far a plate reaches beyond its text, in pixels
+// Of the outline, half of which lies outside of the letters, in pixels
 const OUTLINE = 3;
-const BEYOND = 3;
+
+/** What a text stands on: nothing, a plate that covers what is under it, or a pill, whose border may be strong */
+export type Under = "nothing" | "plate" | "pill" | "strong pill";
+
+// The corners of a pill, in pixels, and how much less high it is than its lines, which leave more free than letters need
+const ROUND = 4;
+const LESS = 0.14;
+// Its border, in the colour of the label: how wide, and how much of that shows
+const BORDERS = {
+  pill: { width: 1, alpha: 0.3 },
+  "strong pill": { width: 1.75, alpha: 1 },
+};
+// Beside the label of an edge
+const BESIDE = 5;
 
 // Apart from what is around it, a text has the direction of its own letters: else the page's puts the full stop or the
 // ellipsis of an Arabic label where it begins
@@ -63,7 +76,16 @@ export class Pen {
   readonly #measure = (text: string) =>
     this.#context.measureText(apart(text)).width;
   readonly #widths = remembered(this.#measure);
+  // Of an edge's label, which is told from a name by its slant
+  readonly #slanted = remembered((text) => {
+    this.#context.save();
+    this.#context.font = this.#slantedFont;
+    const width = this.#measure(text);
+    this.#context.restore();
+    return width;
+  });
   #font = "";
+  #slantedFont = "";
   #height = 0;
 
   constructor(canvas: HTMLCanvasElement, element: HTMLElement) {
@@ -74,6 +96,7 @@ export class Pen {
 
   /** Of a text, in pixels */
   readonly width = (text: string): number => this.#widths.of(text);
+  readonly slantedWidth = (text: string): number => this.#slanted.of(text);
 
   /** Of a line, in pixels */
   get height(): number {
@@ -87,6 +110,7 @@ export class Pen {
   /** The texts are to be measured anew */
   forget(): void {
     this.#widths.forget();
+    this.#slanted.forget();
   }
 
   clear(): void {
@@ -116,6 +140,7 @@ export class Pen {
     this.#context.font = font;
     if (font === this.#font) return false;
     this.#font = font;
+    this.#slantedFont = `italic ${fontWeight} ${fontSize} ${fontFamily}`;
     this.#height = LINE * parseFloat(fontSize);
     this.forget();
     return true;
@@ -130,14 +155,15 @@ export class Pen {
   block(
     { lines, side, w, h }: Written,
     at: Place,
-    ground: boolean,
+    under: Under,
     /** Of the size of its letters */
     share = 1,
   ): void {
     this.#context.save();
     this.#context.translate(at.x, at.y);
     this.#context.scale(share, share);
-    if (ground) this.#plate(-w / 2, -h / 2, w, h);
+    if (under === "plate") this.#plate(w + 2 * BEYOND, h);
+    else if (under !== "nothing") this.#pill(w, h, BORDERS[under]);
     lines.forEach((line, index) => {
       const free = w - this.width(line);
       const from = -w / 2 + free * SHARE[side.split(" ")[0]];
@@ -147,9 +173,25 @@ export class Pen {
     this.#context.restore();
   }
 
-  #plate(x: number, y: number, width: number, height: number): void {
+  // Its middle where the canvas begins
+  #plate(width: number, height: number): void {
     this.#context.fillStyle = this.#style.backgroundColor;
-    this.#context.fillRect(x - BEYOND, y, width + 2 * BEYOND, height);
+    this.#context.fillRect(-width / 2, -height / 2, width, height);
+  }
+
+  #pill(w: number, h: number, border: typeof BORDERS.pill): void {
+    const context = this.#context;
+    const [width, height] = [w + 2 * BEYOND, h - LESS * this.#height];
+    context.save();
+    context.beginPath();
+    context.roundRect(-width / 2, -height / 2, width, height, ROUND);
+    context.fillStyle = this.#style.backgroundColor;
+    context.fill();
+    context.globalAlpha = border.alpha;
+    context.lineWidth = border.width;
+    context.strokeStyle = this.#style.color;
+    context.stroke();
+    context.restore();
   }
 
   #ink(text: string, x: number, y: number): void {
@@ -159,10 +201,27 @@ export class Pen {
     context.fillText(apart(text), x, y);
   }
 
-  /** From `x` on and with its middle at `y`. On a plate it covers what is under it */
-  write(text: string, { x, y }: Place, plate: boolean): void {
-    const height = this.#height;
-    if (plate) this.#plate(x, y - height / 2, this.width(text), height);
-    this.#ink(text, x, y);
+  /** How large the label of an edge is on these lines */
+  tagOf(lines: readonly string[]): Sides {
+    const width = Math.max(...lines.map(this.slantedWidth)) + 2 * BESIDE;
+    return { width, height: lines.length * this.#height + BEYOND };
+  }
+
+  /** The label of an edge with its middle at a place: slanted, on a ground with square corners */
+  tag(lines: readonly string[], { x, y }: Place): void {
+    const context = this.#context;
+    const { width, height } = this.tagOf(lines);
+    context.save();
+    context.translate(x, y);
+    this.#plate(width, height);
+    context.font = this.#slantedFont;
+    lines.forEach((line, index) => {
+      const down = (index - (lines.length - 1) / 2) * this.#height;
+      this.#ink(line, -this.slantedWidth(line) / 2, down);
+    });
+    context.lineWidth = BORDERS.pill.width;
+    context.strokeStyle = this.#style.color;
+    context.strokeRect(-width / 2, -height / 2, width, height);
+    context.restore();
   }
 }

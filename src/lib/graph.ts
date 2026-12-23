@@ -8,6 +8,7 @@ import {
   lookOf,
   repeats,
   spreadEdges,
+  statesIn,
   type Sight,
 } from "./edge-look.js";
 import { written } from "./label-text.js";
@@ -58,10 +59,15 @@ export interface DrawnEdge {
 export type DrawnGraph = MultiDirectedGraph<DrawnNode, DrawnEdge>;
 
 // What the styles may change of a node and of an edge, and an application that changes a label in place
-const nodeLook = (node: GraphNode, style: NodeStyle, { states }: Styles) => ({
-  ...style,
+const nodeLook = (
+  node: GraphNode,
+  index: number,
+  styles: Styles,
+  sight: Sight,
+) => ({
+  ...styles.nodes[index],
   label: written(node.label),
-  states: states.node,
+  states: statesIn(styles, sight).node,
 });
 /**
  * The keys of the drawn nodes: numbers, not ids. graphology and sigma look keys up in plain objects, where an id such
@@ -148,7 +154,7 @@ export function toGraph(
   const graph: DrawnGraph = new MultiDirectedGraph();
   nodes.forEach((node, index) =>
     graph.addNode(keys.of(node.id), {
-      ...nodeLook(node, styles.nodes[index], styles),
+      ...nodeLook(node, index, styles, lines.sight),
       ...places.get(node.id)!,
       node,
     }),
@@ -194,7 +200,7 @@ export function restyle(
   let index = 0;
   let isOther = false;
   graph.updateEachNodeAttributes((_, drawn) => {
-    const look = nodeLook(drawn.node, styles.nodes[index++], styles);
+    const look = nodeLook(drawn.node, index++, styles, sight);
     isOther ||= look.label !== drawn.label || look.size !== drawn.size;
     return { ...drawn, ...look };
   });

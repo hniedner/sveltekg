@@ -11,6 +11,7 @@
   import GraphText from "./GraphText.svelte";
   import type { Positions } from "./layout/positions.ts";
   import { listener, warn } from "./issues.js";
+  import { labelWayOf } from "./label-way.js";
   import { follow, FRAMES } from "./layout/settle.js";
   import { menuOf, type Menus } from "./menu-press.js";
   import { DEFAULT_MESSAGES, mergeMessages } from "./messages.js";
@@ -44,6 +45,7 @@
     edges,
     label,
     layout = "auto",
+    labels,
     layoutOptions,
     onlayout,
     graphStyle,
@@ -68,6 +70,7 @@
   }: GraphViewProps<Node, Edge> = $props();
 
   type Asks<Of, Answer> = ((of: Of) => Answer) | undefined;
+  type Styling<Of, Look> = Asks<Of, SomeOf<Look> | undefined>;
 
   const words = $derived(mergeMessages(DEFAULT_MESSAGES, messages));
   // Each on its own first: props that are spread all count as changed when one of them is, and only a derived value
@@ -79,12 +82,8 @@
   const sameShowEdge = $derived(own<Asks<GraphEdge, boolean>>(showEdge));
   const visible = $derived(visibleData(data, sameShowNode, sameShowEdge));
   const sameGraphStyle = $derived(graphStyle);
-  const sameNodeStyle = $derived(
-    own<Asks<GraphNode, SomeOf<NodeStyle> | undefined>>(nodeStyle),
-  );
-  const sameEdgeStyle = $derived(
-    own<Asks<GraphEdge, SomeOf<EdgeStyle> | undefined>>(edgeStyle),
-  );
+  const sameNodeStyle = $derived(own<Styling<GraphNode, NodeStyle>>(nodeStyle));
+  const sameEdgeStyle = $derived(own<Styling<GraphEdge, EdgeStyle>>(edgeStyle));
   const styles = $derived(
     resolveStyles(visible, {
       graphStyle: sameGraphStyle,
@@ -230,6 +229,9 @@
     if (still && untrack(() => moving)) wish = { ...wish, zoom };
     else drawing.zoom(zoom, still);
   }
+
+  // Before the effect below: the first picture has them that way
+  $effect(() => stage?.drawing.setLabels(labelWayOf(labels)));
 
   $effect(() => {
     void asked;

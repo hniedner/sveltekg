@@ -2,11 +2,13 @@
 import {
   boxAt,
   firstFree,
+  PILL,
   wholesOf,
   type Candidate,
   type Waiting,
 } from "./candidates.js";
 import type { Frame } from "./choice.ts";
+import { BEYOND } from "../label-text.js";
 import { Crowd, furthestOf, type Reach } from "./crowd.js";
 import { isThere, NEARLY, shortBefore } from "./named.js";
 import type { Work } from "./parts.ts";
@@ -58,8 +60,14 @@ export class Board {
     this.#zooms = zooms;
     this.#text = text;
     this.#frame = frame;
-    this.under = new Under(names, ways, marks, zooms.phases);
+    const beside = frame.isPills ? BEYOND : 0;
+    this.under = new Under(names, ways, marks, zooms.phases, beside);
     this.#said = frame.isOpen ? undefined : new Said(names, text);
+  }
+
+  /** So many lines a name may cover that does not have to be there */
+  get most(): number {
+    return this.#frame.isPills ? PILL : Infinity;
   }
 
   /** How far the names reach that are tried */
@@ -98,8 +106,9 @@ export class Board {
 
   #free(it: Waiting, among: readonly Candidate[], zoom: number) {
     const isClose = zoom > CLOSE * this.#zooms.whole;
+    const close = isClose ? this.most : 0;
     const { index } = it;
-    return firstFree({ under: this.under, index, zoom, isClose }, among);
+    return firstFree({ under: this.under, index, zoom, close }, among);
   }
 
   // Closer than whole no name goes away any more: where one is in the way it is so until it has moved off
