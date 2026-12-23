@@ -4,6 +4,8 @@ import { graph } from "../../../test/graphs.ts";
 import type { GraphData } from "../data.ts";
 import { drawHierarchy, type DrawnHierarchy } from "./hierarchy.ts";
 import { cornersOf } from "./line.ts";
+import { Positions } from "./positions.ts";
+import { UNSEEN } from "./seen.ts";
 
 const WIDE = { width: 1280, height: 720 };
 const NARROW = { width: 390, height: 480 };
@@ -94,4 +96,33 @@ test("narrow is said by the names: with short ones the same view has ranks", () 
     [...drawIn(data, NARROW).names.values()].some(({ only }) => only);
   expect(isFolded(DATA)).toBe(true);
   expect(isFolded(named(DATA, ""))).toBe(false);
+});
+
+test("a graph that grows or shrinks from ranks to one column or back is shown whole, one that stays in its form is not", () => {
+  const small = graph("a b c b1 c1", "b>a c>a b1>b c1>c");
+  const more = graph("a b c b1 c1 d", "b>a c>a b1>b c1>c d>c1");
+  // Two names in ranks beside each other that together are wider than the view
+  const longOf = (id: string) => ({ id, label: `${id} `.repeat(40) });
+  const long: GraphData = {
+    nodes: [...more.nodes, longOf("e"), longOf("f")],
+    edges: [
+      ...more.edges,
+      { source: "e", target: "d" },
+      { source: "f", target: "e" },
+    ],
+  };
+  const positions = new Positions();
+  positions.seen = () => ({ ...UNSEEN, view: NARROW });
+  const next = (data: GraphData) => {
+    const { fit } = positions.update(data, "hierarchy", { direction: "BT" });
+    // Side by side in their rank, or one of them in a later row
+    const [b, c] = ["b", "c"].map((id) => positions.drawn!.places.get(id)!.y);
+    return { fit, isColumn: b !== c };
+  };
+  expect(next(small)).toEqual({ fit: true, isColumn: false });
+  expect(next(more)).toEqual({ fit: false, isColumn: false });
+  expect(next(long)).toEqual({ fit: true, isColumn: true });
+  const longer = { ...long, nodes: [...long.nodes, { id: "g", label: "g" }] };
+  expect(next(longer)).toEqual({ fit: false, isColumn: true });
+  expect(next(more)).toEqual({ fit: true, isColumn: false });
 });
