@@ -43,7 +43,8 @@ function painted(color: string): number[] {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;
   const context = canvas.getContext("2d");
-  if (!context) return [];
+  // Outside the page an element has no colour, for which the canvas would stay black
+  if (!context || color === "") return [];
   context.fillStyle = color;
   context.fillRect(0, 0, 1, 1);
   const [red, green, blue, alpha] = context.getImageData(0, 0, 1, 1).data;

@@ -8,6 +8,8 @@ const PAINTED: Record<string, number[]> = {
   "oklch(0.2 0.02 260)": [15, 23, 42, 255],
   "color(srgb 0.95 0.95 0.95)": [242, 242, 242, 255],
   "oklch(0.2 0.02 260 / 0)": [0, 0, 0, 0],
+  // What it does not take leaves the canvas as it is
+  "": [0, 0, 0, 255],
 };
 
 afterEach(() => void vi.restoreAllMocks());
@@ -38,7 +40,8 @@ test.each([
   ["oklch(0.2 0.02 260)", "dark"],
   ["color(srgb 0.95 0.95 0.95)", "light"],
   ["oklch(0.2 0.02 260 / 0)", "light"],
-])("the ground %s is %s", (colour, ground) => {
+  ["", "light"],
+])("the ground %j is %s", (colour, ground) => {
   expect(sightOn(() => colour).sight().ground).toBe(ground);
 });
 
