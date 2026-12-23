@@ -144,3 +144,43 @@ test("in one column a node is dragged beyond the line that goes round to it: the
   expect(beside.some((colour) => colour !== ground)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test.describe("at one pixel to a point", () => {
+  test.use({ deviceScaleFactor: 1 });
+
+  test("in one column the line that goes round to a node has no gap, at its corners neither", async ({
+    page,
+  }) => {
+    const { errors } = watch(page);
+    await page.goto("/?case=lines-column");
+    const drawing = drawingOf(page);
+    await shown(drawing);
+    const { top, right } = await atRest(page, () =>
+      spotsOf(drawing, COLOURS, FIRST),
+    );
+    const seen = await picture(drawing);
+    // Between two rows of pixels a thin line is pale on both
+    const isInk = (x: number, y: number) => Math.min(...seen.at(x, y)) < 248;
+    // The lane is a pixel beside these, or on two of them
+    const near = [-1, 0, 1];
+    const middle = (top!.y + right!.y) / 2;
+    const all = Array.from({ length: Math.round(right!.x) }, (_, x) => x);
+    const lane = all.find((x) => x > 4 && isInk(x, middle))!;
+    const across = (to: number, y: number) =>
+      all
+        .filter((x) => x >= lane && x <= to)
+        .filter((x) => !near.some((by) => isInk(x, y + by)))
+        .map((x) => `${x} at ${y}`);
+    const [from, to] = [top!.y, right!.y].map(Math.round);
+    const down = Array.from({ length: to - from + 1 }, (_, i) => from + i)
+      .filter((y) => !near.some((by) => isInk(lane + by, y)))
+      .map((y) => `${lane} at ${y}`);
+    const gaps = [
+      ...across(top!.x - 10, from),
+      ...down,
+      ...across(right!.x - 10, to),
+    ];
+    expect(gaps).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+});
