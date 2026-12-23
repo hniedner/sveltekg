@@ -42,12 +42,19 @@ export type RunOf = (edge: GraphEdge) => Run;
 const keyOf = ({ source, target }: GraphEdge) =>
   JSON.stringify([source, target]);
 
-/** By the ends of an edge: the data may be other objects by now, in another order */
+/**
+ * By the ends of an edge, from the data that were laid out: later ones may have it as another object, elsewhere and
+ * more often. Of several between the same ends the first has the line that a layout means for them
+ */
 export function runsOf(
   { edges }: GraphData,
-  { lines, parents }: Partial<Drawn> = {},
+  { lines = [], parents }: Partial<Drawn>,
 ): RunOf {
-  const byEnds = new Map(edges.map((edge, i) => [keyOf(edge), lines?.[i]]));
+  const byEnds = new Map<string, Line>();
+  lines.forEach((line, i) => {
+    const key = keyOf(edges[i]);
+    if (!byEnds.has(key)) byEnds.set(key, line);
+  });
   const isUnder = ({ source, target }: GraphEdge) =>
     parents?.get(source) === target || parents?.get(target) === source;
   return (edge) => ({

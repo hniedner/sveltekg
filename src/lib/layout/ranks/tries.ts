@@ -1,5 +1,5 @@
 // The ways in which a graph can be drawn in ranks, and how much of it a reader sees in each.
-import { scaleOf, viewOf } from "./fit.js";
+import { scaleOf, roomIn } from "./fit.js";
 import {
   gapsIn,
   largestOf,
@@ -119,7 +119,7 @@ export function sized(
   { isColumn = false, large }: { isColumn?: boolean; large?: number } = {},
 ): Sized {
   const { seen } = names;
-  const { width, height } = viewOf(seen);
+  const { width, height } = roomIn(seen);
   const high: Reach = isColumn ? [0, 0] : [seen.line, seen.line];
   const sizeOn = (side: "along" | "aside") => {
     const isAcross = isLying === (side === "along");
@@ -162,7 +162,7 @@ export function draft(
   const widest = order.map(
     (rank, number) => 1 + sumOf(gapsIn(form, rank, number)),
   );
-  const { width, height } = viewOf(names.seen);
+  const { width, height } = roomIn(names.seen);
   const large = (isLying ? height : width) / largestOf(widest);
   return {
     ...sized(puts, names, isLying, { large }),

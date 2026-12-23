@@ -17,7 +17,10 @@ test.each([
 test.each([
   [
     "along the ranks, over to the other side in its second half",
-    { path: "ranks", ranks: { along: "x", from: 0.5, to: 1, aside: 0 } },
+    {
+      path: "ranks",
+      ranks: { along: "x", from: 0.5, to: 1, aside: 0, apart: 0 },
+    },
     { x: 200, y: 100 },
     { x: 100, y: 0 },
   ],

@@ -2,7 +2,7 @@
 // row of its own below its parent and a step aside, in the order and with the gaps that it has in ranks. The line to a
 // second parent runs round all of that, so that nothing is under it.
 import { RADIUS } from "../seen.js";
-import { viewOf } from "./fit.js";
+import { roomIn } from "./fit.js";
 import { BESIDE, endsOf, PAUSE, rowOf, STRAIGHT, type Put } from "./form.js";
 import { nameOf, type Choice, type Names } from "./names.js";
 import type { Net } from "./net.ts";
@@ -44,7 +44,7 @@ export function isNarrow(
     wide[at] = Math.max(wide[at] ?? 0, width);
   });
   const between = 2 * (RADIUS + BESIDE) + STRAIGHT;
-  const free = viewOf(names.seen).width - between;
+  const free = roomIn(names.seen).width - between;
   return wide.some((one, at) => one + (wide[at + 1] ?? -Infinity) > free);
 }
 

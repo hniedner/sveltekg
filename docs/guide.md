@@ -90,7 +90,9 @@ Which way your edges lead decides `direction`. Both of these draw the organ abov
 | organ has part heart | `organ`  | `heart`  | `TB` or `LR`         |
 
 A `hierarchy` of more than about 150 nodes is an overview when it is whole: many edges share a line, and who belongs to whom
-is read closer up. A node with several parents hangs by a strong line under one of them; thin lines lead to the others.
+is read closer up. A node with several parents hangs by a strong line under one of them; thin lines lead to the others. In a view too narrow for
+the ranks side by side, all nodes stand in one column, each some steps in under the parent it hangs by, as in an outline;
+another of its parents may stand further down there.
 
 A graph that grows or shrinks keeps its picture, as long as at least two of its nodes stay: else it is another graph, which is laid out from the start. `hierarchy` and `radial` are laid out again around the node that got the most
 new neighbours, or else lost the most: it stays where it is, and the others glide to their places. `force` settles from

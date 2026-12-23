@@ -1,6 +1,5 @@
 import type { GraphData } from "./data.ts";
 import type { Drawing } from "./drawing.ts";
-import { runsOf } from "./layout/drawn.js";
 import { namingOf } from "./layout/naming.js";
 import type { Places } from "./layout/place.ts";
 import type { Positions } from "./layout/positions.ts";
@@ -75,14 +74,16 @@ function move(
 const isShown = (shown: Shown | undefined, now: Shown) =>
   shown?.data === now.data && shown.positions === now.positions;
 
-type Moving = Partial<Pick<Positions, "run" | "moving" | "drawn" | "active">>;
+type Moving = Partial<
+  Pick<Positions, "run" | "moving" | "drawn" | "active" | "runOf">
+>;
 
 function draw(
   drawing: Pick<Drawing, "show" | "restyle">,
   shown: Shown | undefined,
   now: Shown,
-  { data, styles }: View,
-  { run, moving, drawn, active }: Moving,
+  { styles }: View,
+  { run, moving, drawn, active, runOf = () => ({}) }: Moving,
   anew: boolean,
 ): void {
   if (isShown(shown, now)) drawing.restyle(styles);
@@ -98,7 +99,7 @@ function draw(
         inPixels: active !== undefined,
         ...{ naming: namingOf(now.data, drawn) },
       },
-      runsOf(data, drawn),
+      runOf,
     );
 }
 

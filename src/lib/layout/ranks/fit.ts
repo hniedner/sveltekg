@@ -1,5 +1,5 @@
 // How large something is seen in a view: distances shrink with the whole picture, names do not.
-import type { Seen } from "../seen.ts";
+import { sidesOf, type Seen } from "../seen.js";
 import { endsOf, type Reach } from "./form.js";
 
 /** Something at a place, that reaches so far to both sides at any scale */
@@ -8,7 +8,7 @@ export interface Mark {
   readonly wide: Reach;
 }
 
-// Beside the outermost names, in pixels. A view without a size, as a hidden one, is taken for a small one
+// Beside the outermost names, in pixels, and the least that is counted with
 const AROUND = 30;
 const LEAST = 100;
 
@@ -47,7 +47,10 @@ export function scaleOf(
 }
 
 /** What of the view the graph may take. Ranks have room for names closer too, where letters have their full size */
-export const viewOf = ({ view: { width, height } }: Seen) => ({
-  width: Math.max(LEAST, width - 2 * AROUND),
-  height: Math.max(LEAST, height - 2 * AROUND),
-});
+export function roomIn(seen: Seen): Seen["view"] {
+  const { width, height } = sidesOf(seen);
+  return {
+    width: Math.max(LEAST, width - 2 * AROUND),
+    height: Math.max(LEAST, height - 2 * AROUND),
+  };
+}

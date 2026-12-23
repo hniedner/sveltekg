@@ -152,12 +152,6 @@ export const givenEdgeStyle = (
     report,
   );
 
-export const resolveEdgeStyle = (
-  edge: GraphEdge,
-  rules: StyleRules,
-  report: Report,
-): EdgeStyle => ({ ...EDGE, ...givenEdgeStyle(edge, rules, report) });
-
 /** What each state changes */
 export interface StateStyles {
   readonly node: Readonly<

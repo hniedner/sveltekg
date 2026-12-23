@@ -93,3 +93,30 @@ export const VIEWS = {
   narrow: { width: 390, height: 480 },
 } as const;
 export type ViewName = keyof typeof VIEWS;
+
+/**
+ * A node with parents over it, others over those, neighbours by three relations and links here and there: how many of
+ * each is left to the seed
+ */
+export function scattered(seed: number): GraphData {
+  const next = random(seed);
+  const upTo = (most: number) => Math.floor(next() * (most + 1));
+  const [parents, over, round] = [upTo(12), upTo(6), 2 + upTo(40)];
+  const types = ["is_a", "part_of", "uses"];
+  const size = 1 + parents + over + round;
+  const one = (from: number, count: number) => from + upTo(count - 1);
+  const above = after(1 + parents, 1);
+  return dataOf(size, [
+    ...above.map((i) => link(0, i)),
+    ...(over > 0 ? above.map((i) => link(i, one(1 + parents, over))) : []),
+    ...after(size, 1 + parents + over).map((i) =>
+      // Some hang on another neighbour, and some lead the other way
+      next() < 0.2
+        ? link(i, one(1 + parents + over, i - parents - over))
+        : link(i, 0, types[upTo(2)]),
+    ),
+    ...Array.from({ length: upTo(6) }, () =>
+      link(one(1, size - 1), one(1, size - 1), "near"),
+    ),
+  ]);
+}

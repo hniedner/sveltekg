@@ -7,7 +7,7 @@ import type {
 } from "../types.ts";
 import { SeenForce } from "./force-seen.js";
 import { arrange, resolve, type Arranged, type LayoutName } from "./layout.js";
-import { runsOf, type RunOf } from "./drawn.js";
+import type { RunOf } from "./drawn.ts";
 import { between } from "./growth.js";
 import { placeNew, usualGap } from "./place-new.js";
 import { Requests, Unusable, type Answer } from "./request.js";
@@ -19,6 +19,7 @@ import {
   directionOf,
   glideOf,
   runAgain,
+  saidOf,
   type Arrangement,
   type Glide,
   ended,
@@ -65,13 +66,14 @@ export class Positions {
     return this.#unusable.issues(this.#state?.data.nodes ?? []);
   }
 
-  /** How the edges run and under which other each node is drawn, where the layout says it */
+  /** Under which other each node is drawn and where names have room, where the layout says it */
   get drawn(): Arranged | undefined {
     return this.#state?.drawn;
   }
 
-  get runOf(): RunOf | undefined {
-    return this.#state && runsOf(this.#state.data, this.drawn);
+  /** How the edges run, of any that are drawn */
+  get runOf(): RunOf {
+    return this.#state?.runOf ?? (() => ({}));
   }
 
   /** Counts the full layouts */
@@ -269,22 +271,22 @@ export class Positions {
       this.#unusable.found(answer, []);
       return true;
     }
-    const places = placeNew(data, answer.places);
+    const drawn = { places: placeNew(data, answer.places) };
     const { before } = this.#requests.latest!;
     if (before)
-      this.#glideFrom({ ...this.#state!, active: undefined }, before, places);
-    else this.#layAnew(data, undefined, wanted, new Map(places));
+      this.#glideFrom({ ...this.#state!, active: undefined }, before, drawn);
+    else this.#layAnew(data, undefined, wanted, new Map(drawn.places));
     this.#unusable.found(answer, data.nodes);
     return before === undefined;
   }
 
-  // From where the nodes of `last` are to places around the node that was changed since `before`
+  // From where the nodes of `last` are to where they are drawn, around the node that was changed since `before`
   #glideFrom(
     last: State,
     before: GraphData,
-    places: Places,
+    drawn: Arranged,
   ): Map<string, Place> {
-    const { glide, state } = glideOf(last, before, places, this.#dragged);
+    const { glide, state } = glideOf(last, before, drawn, this.#dragged);
     [this.#glide, this.#state, this.#arrived] = [glide, state, true];
     return state.positions;
   }
@@ -310,7 +312,7 @@ export class Positions {
         seen,
         beforeOf(last, this.#dragged),
       );
-      return this.#glideFrom({ ...next, drawn }, last.data, drawn.places);
+      return this.#glideFrom(next, last.data, drawn);
     }
     const positions = new Map(placeNew(data, last.positions, last.gap));
     this.#state = { ...next, positions };
@@ -350,11 +352,8 @@ export class Positions {
     const positions = new Map(run?.places() ?? drawn!.places);
     this.#layAnew(data, active, asked(name, active, options), positions);
     this.#run = run;
-    this.#state = {
-      ...this.#state!,
-      center: middle(active, data, options.center),
-      drawn,
-    };
+    const center = middle(active, data, options.center);
+    this.#state = { ...this.#state!, center, ...saidOf(data, drawn) };
     return { positions, fit: true };
   }
 

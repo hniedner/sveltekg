@@ -32,7 +32,7 @@ const dataOf = (edges: typeof EDGES): GraphData => ({
   edges,
 });
 
-const drawn = (width: number, edges = EDGES) =>
+const drawn = (width: number, edges = EDGES, height = 720) =>
   arrange(
     dataOf(edges),
     "radial",
@@ -40,7 +40,7 @@ const drawn = (width: number, edges = EDGES) =>
     {
       width: (text) => 7 * text.length,
       line: 16,
-      view: { width, height: 720 },
+      view: { width, height },
     },
   );
 
@@ -320,3 +320,31 @@ test("the names of nodes on which others hang are counted among those that two c
     false,
   );
 });
+
+// Where rows are close, dots of neighbouring rows stand side by side: a line up from one may lead to either side
+test.each([20, 68, 97])(
+  "in one column with %i neighbours each line along the tree goes over to its other node between its ends",
+  (count) => {
+    const edges = [
+      { source: "middle", target: "parent", type: "is_a" },
+      { source: "parent", target: "root", type: "is_a" },
+      ...ids("child", count).map((source) => ({
+        ...{ source, target: "middle", type: "is_a" },
+      })),
+    ];
+    const { places, lines } = drawn(NARROW, edges, 480);
+    edges.forEach(({ source, target }, edge) => {
+      const line = lines![edge];
+      if (!("along" in line)) throw new Error(`${source} is not on the tree`);
+      expect(line.from).toBeGreaterThanOrEqual(0);
+      expect(line.to).toBeGreaterThan(line.from);
+      expect(line.to).toBeLessThanOrEqual(1);
+      const ends = [source, target].map((id) => places.get(id)!);
+      [0, 1].forEach((share) => {
+        const { x, y } = pointOn(line, ends[0], ends[1], share);
+        expect(x).toBeCloseTo(ends[share].x);
+        expect(y).toBeCloseTo(ends[share].y);
+      });
+    });
+  },
+);

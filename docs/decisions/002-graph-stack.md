@@ -73,6 +73,8 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
 - **Decision:** `graphology` `^0.26.0` (MIT, 12.8 KB gzip), the structure sigma and the layouts below read.
 - **Risk:** one maintainer, last release 2025-01-26. It is stable and small, and has no replacement sigma accepts.
 
+- `graphology-types` holds types only and costs a page nothing; graphology asks for it beside itself.
+
 ## Layouts
 
 - **Hierarchy:** a module of ours (`src/lib/layout/hierarchy.ts`): longest-path ranks, every parent beyond its children,
@@ -97,8 +99,11 @@ The hierarchy as it was before the lanes, compared in Node on 2026-12-21 on seed
 | 300 nodes, 3,000 edges  | 6 ms                    | 4,456 ms                 | 5,295 ms                 |
 | chain of 5,000          | 19 ms                   | stack overflow           | 87 ms                    |
 
-- **Force:** `graphology-layout-forceatlas2` 0.10.1 (3.3 KB) and `graphology-layout-noverlap` 0.4.2 (1.9 KB) against
-  overlap. Same maintainer and risk as graphology.
+- **Force:** `graphology-layout-forceatlas2` 0.10.1 (3.3 KB). Same maintainer and risk as graphology. What overlaps is
+  parted afterwards by a pass of ours (`src/lib/layout/force.ts`).
+  - `graphology-layout-noverlap` 0.4.2 did that at first and was taken out on 2026-12-23: on trees it never came to an end,
+    since a node between two others went to and fro. Ours pushes a little further than it must, and is done after 8 passes
+    at 500 nodes and 28 at 5,000 (measured on random graphs with 1.5 edges per node).
 - **No worker:** the force layout's own worker is built from a blob URL, which the policy refuses, and a worker file
   of ours would depend on each application's bundler. The iterations run on the main thread in time slices instead.
   Radial, concentric and grid placement are a few lines each and need no library.
@@ -107,12 +112,12 @@ The hierarchy as it was before the lanes, compared in Node on 2026-12-21 on seed
 
 Measured in Node on synthetic graphs with 1.5 edges per node:
 
-| Nodes | One force iteration | Overlap pass, 50 iterations |
-| ----- | ------------------- | --------------------------- |
-| 500   | 0.7 ms              | 47 ms                       |
-| 1,000 | 1.6 ms              | 135 ms                      |
-| 2,000 | 3.8 ms              | 472 ms                      |
-| 5,000 | 12.3 ms             | 3,778 ms                    |
+| Nodes | One force iteration |
+| ----- | ------------------- |
+| 500   | 0.7 ms              |
+| 1,000 | 1.6 ms              |
+| 2,000 | 3.8 ms              |
+| 5,000 | 12.3 ms             |
 
 - **Settings:** ForceAtlas2 with its inferred settings, `adjustSizes` off and Barnes-Hut on above 500 nodes. With
   `adjustSizes` on, a tree of 200 nodes kept 8,744 edge crossings instead of 2.

@@ -1,7 +1,15 @@
 import { MultiDirectedGraph } from "graphology";
 import type { GraphData } from "./data.ts";
 import { reachOf } from "./edge-line.js";
-import { lookOf, repeats, spreadEdges, type Sight, FULL } from "./edge-look.js";
+import {
+  AGAIN,
+  FULL,
+  keepLines,
+  lookOf,
+  repeats,
+  spreadEdges,
+  type Sight,
+} from "./edge-look.js";
 import { written } from "./label-text.js";
 import type { Run, RunOf } from "./layout/drawn.ts";
 import type { Line } from "./layout/line.ts";
@@ -18,9 +26,12 @@ export interface DrawnNode extends NodeStyle {
   readonly states: StateStyles["node"];
 }
 
-/** Straight along an axis but between two shares of the way; beside the edges with the same ends by a share of its length */
+/** Straight along an axis but between two shares of the way */
 export interface Ranks extends Extract<Line, { readonly along: unknown }> {
+  /** How far beside the edges with the same ends, as a share of its length while its nodes are where they are */
   readonly aside: number;
+  /** The same in units of the layout, wherever they go */
+  readonly apart: number;
 }
 
 /** What the drawing reads from an edge */
@@ -160,10 +171,13 @@ export function putNodes(graph: DrawnGraph, places: Places): void {
     // By which sigma does no more than it must
     { attributes: ["x", "y"] },
   );
+  keepLines(graph);
 }
 
 export function putNode(graph: DrawnGraph, key: string, place: Place): void {
-  if (graph.hasNode(key)) graph.mergeNodeAttributes(key, place);
+  if (!graph.hasNode(key)) return;
+  graph.mergeNodeAttributes(key, place);
+  keepLines(graph);
 }
 
 /**
@@ -190,8 +204,7 @@ export function restyle(
       label: written(drawn.edge.label ?? drawn.edge.type),
       ...lookOf(Number(key), runOf(drawn.edge, drawn.run), styles, sight),
     }),
-    // The hint has sigma index the edges anew, as it does the nodes: else it throws where it has not yet drawn them
-    { attributes: ["zIndex" as never] },
+    AGAIN,
   );
   sizeLoops(graph);
   spreadEdges(graph);

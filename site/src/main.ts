@@ -10,6 +10,7 @@ import Labels from "./Labels.svelte";
 import Layouts from "./Layouts.svelte";
 import Legend from "./Legend.svelte";
 import LegendPale from "./LegendPale.svelte";
+import Lines from "./Lines.svelte";
 import Menu from "./Menu.svelte";
 import MenuAlone from "./MenuAlone.svelte";
 import OverviewMap from "./OverviewMap.svelte";
@@ -47,6 +48,8 @@ else if (page.startsWith("labels-"))
   mount(Labels, { target: document.body, props: { page } });
 else if (page.startsWith("layout-"))
   mount(Layouts, { target: document.body, props: { page } });
+else if (page.startsWith("lines-"))
+  mount(Lines, { target: document.body, props: { page } });
 else if (page.startsWith("own-"))
   mount(OwnLayout, { target: document.body, props: { page } });
 else if (page.startsWith("map"))

@@ -21,8 +21,8 @@ interface Twig {
 const angleOf = ({ x, y }: Place) => Math.atan2(y, x);
 
 // The nodes that hang on one, in the order in which they stood round it, new ones last
-function beyond({ kin, parent }: Twig, before?: Places): Twig[] {
-  const own = parent && before?.get(kin.id);
+function beyond({ kin }: Twig, before?: Places): Twig[] {
+  const own = before?.get(kin.id);
   const from = own ? angleOf(own) : 0;
   const turnOf = ({ id }: Kin) => {
     const stood = before?.get(id);
@@ -36,9 +36,19 @@ function beyond({ kin, parent }: Twig, before?: Places): Twig[] {
   });
 }
 
+// A ring that hangs on none: in the order in which it stood, new ones last, as a circle is walked from its left
+function ringOf(all: readonly Twig["kin"][], before?: Places): Twig[] {
+  const stood = ({ id }: Twig["kin"]) => {
+    const place = before?.get(id);
+    return place ? angleOf(place) : TURN;
+  };
+  const ring = before ? [...all].sort((a, b) => stood(a) - stood(b)) : all;
+  return ring.map((kin) => ({ kin, off: 0 }));
+}
+
 function stepsOf(middle: readonly Kin[], before?: Places): Twig[][] {
   const steps: Twig[][] = [];
-  let step: Twig[] = middle.map((kin) => ({ kin, off: 0 }));
+  let step = ringOf(middle, before);
   while (step.length > 0) {
     steps.push(step);
     step = step.flatMap((twig) => beyond(twig, before));
@@ -66,10 +76,8 @@ export function drawRings(
 ): Drawn {
   const family = familyOf(data, center, options, false);
   // What nothing leads to is outermost
-  const rest = family.rest.map((id): Twig => {
-    return { kin: { id, children: [] }, off: 0 };
-  });
-  const rings = [...stepsOf(family.middle, before), rest];
+  const rest = family.rest.map((id) => ({ id, children: [] }));
+  const rings = [...stepsOf(family.middle, before), ringOf(rest, before)];
   const angles = new Map<string, number>();
   const places = new Map<string, Place>();
   const radii = radiiOf(rings.map(({ length }) => length));

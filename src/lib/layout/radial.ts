@@ -2,8 +2,9 @@ import type { GraphData } from "../data.ts";
 import { written } from "../label-text.js";
 import type { LayoutOptions } from "../types.ts";
 import { columnsOf, type Columns, type Slot } from "./columns.js";
-import { crowned, crownOf, descentTo, type Crown, type Lead } from "./crown.js";
+import { crownOf, descentTo, type Crown, type Lead } from "./crown.js";
 import type { Drawn, NameRoom } from "./drawn.ts";
+import { crowned } from "./crown-rows.js";
 import { familyOf, parentsOf, ranksBy, type Family } from "./kin.js";
 import { inRows, neighbours, type Place, type Places } from "./place.js";
 import { WIDEST } from "./polish.js";
@@ -45,6 +46,8 @@ const PAIR = 120;
 const LOOSE = 80;
 // A node has its size where the next is 2.5 of its diameters away (legible.ts). In a row it may have two thirds of the height
 const GRANTED = 1.6;
+// Then it is less wide than this part of the distance that is granted for
+const WIDEST_DOT = 0.9;
 // In a single column names pass over and under the nodes of the next rows, too
 const LITTLE = 1.2;
 const MIDDLE: NameRoom = { side: "below", lines: 2, width: WIDEST };
@@ -96,7 +99,10 @@ const bordersOf = ({ slots }: Columns, places: Places): Place[][] =>
     const highest = (some: typeof all) =>
       some.reduce((top, each) => (each.y > top.y ? each : top));
     if (all.length === 0) return [];
-    const { x, y } = highest(all.filter(({ step }) => step === 1));
+    const first = all.filter(({ step }) => step === 1);
+    // Where rows are close some stand further in than others
+    const x = own * Math.min(...first.map((place) => Math.abs(place.x)));
+    const { y } = highest(first);
     return [[...curveTo({ x, y }), { x, y: highest(all).y }]];
   });
 
@@ -178,9 +184,10 @@ function placesBeside(
     }),
   ]);
   const room = {
-    ...{ rank: sizes.rank, borders: bordersOf(columns, places), before },
-    middle: new Map(middle.map(({ id }) => [id, places.get(id)!])),
-    ...{ leads: leadsOf(scene), full: widthsOf(scene).full },
+    ...{ rank: sizes.rank, gap: WIDEST_DOT * apartIn(sizes) },
+    ...{ borders: bordersOf(columns, places), before },
+    // Beyond that there is room for no name
+    wide: Math.min(...Object.values(sizes.end)) - LEAST_NAME * sizes.scale,
   };
   crowned(crown, room).forEach((place, id) => places.set(id, place));
   return places;

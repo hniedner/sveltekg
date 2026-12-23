@@ -1,20 +1,10 @@
 // Above the middle of the radial layout: what it ranks under, row by row, nearest first.
 import type { Kin } from "./kin.ts";
-import type { Place, Places } from "./place.ts";
-import { dice } from "./links.js";
-import { Polish } from "./polish.js";
-import { FIRST } from "./radial-size.js";
 import { Spread } from "./ranks/spread.js";
 
 const ROUNDS = 12;
-// So often each is tried elsewhere in its row, in so many places
-const [POLISHED, TRIES] = [12, 12];
-// The radius of a node there
-const SMALL = 6;
 // Between a node and its name, and between that and the next node
 const ASIDE = 14;
-// Between a node and the lines to the columns: below it, and beside it
-const [CLEAR, BESIDE] = [16, 24];
 
 /** An edge, upwards, by the ids of its nodes */
 export type Lead = readonly [string, string];
@@ -181,75 +171,4 @@ export function descentTo(
         ...rowsUnder(each, step + 1),
       ]);
   return { rows: rowsUnder(undefined, 0), parents };
-}
-
-// How high a line from the middle is at so far aside; beyond its end is a column, as high as that
-function heightOf(line: readonly Place[], x: number): number {
-  const end = line[line.length - 1];
-  if (end.x * x < 0) return -Infinity;
-  const at = line.findIndex((place) => Math.abs(place.x) >= Math.abs(x));
-  if (at < 1) return at < 0 ? end.y : 0;
-  const [a, b] = [line[at - 1], line[at]];
-  const share = (Math.abs(x) - Math.abs(a.x)) / Math.abs(b.x - a.x);
-  return a.y + share * (b.y - a.y);
-}
-
-interface Room {
-  /** Between two rows */
-  readonly rank: number;
-  /** What is at both sides: the highest line from the middle, and the column at its end */
-  readonly borders: readonly (readonly Place[])[];
-  readonly before: Places | undefined;
-  /** The middle */
-  readonly middle: Places;
-  readonly leads: readonly Lead[];
-  /** How wide names are in full, by the id of their node */
-  readonly full: (id: string) => number;
-}
-
-/**
- * Where they stand above the middle, and above the lines that lead from there to both sides: where they stood, if that is
- * still so, else in their rows, as far in as they must and there where lines pass few nodes and names
- */
-export function crowned(
-  crown: Crown,
-  { rank, borders, before, middle, leads, full }: Room,
-): Map<string, Place> {
-  const floor = (x: number) =>
-    Math.max(
-      0.7 * FIRST,
-      ...borders.map((line) => {
-        const beyond = x + Math.sign(x) * BESIDE;
-        return heightOf(line, beyond) + CLEAR;
-      }),
-    );
-  const inRow = ({ x: wide, row }: { x: number; row: number }): Place => {
-    const y = FIRST + rank * row;
-    let x = wide;
-    while (Math.abs(x) > 1 && floor(x) > y) x *= 0.9;
-    return { x, y };
-  };
-  const stays = (stood: Place | undefined) =>
-    stood && stood.y > floor(stood.x) - CLEAR ? stood : undefined;
-  const ids = [...crown.keys(), ...middle.keys()];
-  const at = ids.map(
-    (id) => middle.get(id) ?? stays(before?.get(id)) ?? inRow(crown.get(id)!),
-  );
-  const index = new Map(ids.map((id, i) => [id, i]));
-  const polish = new Polish(
-    {
-      ...{ at, radius: SMALL },
-      names: ids.map((id) => (crown.has(id) ? full(id) : 0)),
-      edges: leads.flatMap(([from, to]) => {
-        const [a, b] = [index.get(from), index.get(to)];
-        return a === undefined || b === undefined ? [] : [[a, b] as const];
-      }),
-      isAllowed: ({ x, y }) => y > floor(x),
-    },
-    dice(1),
-  );
-  const fresh = [...crown.keys()].filter((id) => !stays(before?.get(id)));
-  for (let round = 0; round < POLISHED; round += 1)
-    for (const id of fresh) polish.improve(index.get(id)!, round, TRIES);
-  return new Map([...crown.keys()].map((id, i) => [id, at[i]]));
 }

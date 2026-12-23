@@ -1,6 +1,7 @@
 // What takes room in the ranks: a node, or a group of leaves that hang under the same nodes. A node that hangs under one
 // several ranks up keeps its own line free from there on, so that the edge to it runs over nothing.
 import type { Net } from "./net.ts";
+import { sumOf } from "./form.js";
 import { groupsOf } from "./parts.js";
 
 export interface Seat {
@@ -33,6 +34,18 @@ const alike = (
   return [...groupsOf(leaves, keyOf).values()];
 };
 
+// So many ranks a line keeps free at most, and all lines together: beyond that all is drawn so small that nobody sees
+// what a line runs over, and the room for lines would be most of the picture and of the time it takes
+const LONGEST = 500;
+const TOGETHER = 2e4;
+
+function withRoom(seats: readonly Seat[]): readonly Seat[] {
+  const longOf = ({ first, own }: Seat) => own - first;
+  const most = sumOf(seats.map(longOf)) > TOGETHER ? 0 : LONGEST;
+  for (const seat of seats) if (longOf(seat) > most) seat.first = seat.own;
+  return seats;
+}
+
 /** A seat for each of these, joined as their nodes are */
 function seated(
   { rank, up, held }: Net,
@@ -60,7 +73,7 @@ function seated(
       seat.first = Math.min(seat.first, seats[to].own + 1);
     }
   });
-  return seats;
+  return withRoom(seats);
 }
 
 const without = (

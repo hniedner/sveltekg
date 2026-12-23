@@ -2,6 +2,7 @@
 import type { DrawnEdge, DrawnGraph, Ranks } from "./graph.ts";
 import type { Run } from "./layout/drawn.ts";
 import type { Line } from "./layout/line.ts";
+import type { Place } from "./layout/place.ts";
 import type { Styles } from "./style.ts";
 import type { EdgeStyle, GraphEdge } from "./types.ts";
 
@@ -37,14 +38,41 @@ const stepOf = (share: number) =>
 // Lightness from which dark lines are seen better than light ones, by the usual weights of the channels
 const LIGHT = 128;
 
-const channelsOf = (color: string): number[] =>
-  (/^rgba?\((.*)\)$/.exec(color)?.[1].match(/[\d.]+/g) ?? []).map(Number);
+// As a browser paints it: a colour in a wider notation, as oklch(), is computed to the same text
+function painted(color: string): number[] {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1;
+  const context = canvas.getContext("2d");
+  if (!context) return [];
+  context.fillStyle = color;
+  context.fillRect(0, 0, 1, 1);
+  const [red, green, blue, alpha] = context.getImageData(0, 0, 1, 1).data;
+  return [red, green, blue, alpha / 255];
+}
 
-/** `color` as a browser computes it. Without a colour, or one that lets the page through, it is light */
-export function groundOf(color: string): Ground {
+const RGB = /^rgba?\((.*)\)$/;
+const channelsOf = (color: string): number[] =>
+  RGB.exec(color)?.[1]
+    .match(/[\d.]+/g)
+    ?.map(Number) ?? painted(color);
+
+// `color` as a browser computes it. Without a colour, or one that lets the page through, it is light
+function groundOf(color: string): Ground {
   const [red, green, blue, alpha = 1] = channelsOf(color);
   const lightness = 0.299 * red + 0.587 * green + 0.114 * blue;
   return alpha > 0 && lightness < LIGHT ? "dark" : "light";
+}
+
+// It is asked with each drawing
+function groundIn(style: CSSStyleDeclaration): () => Ground {
+  let color: string | undefined;
+  let ground: Ground = "light";
+  return () => {
+    if (style.backgroundColor === color) return ground;
+    color = style.backgroundColor;
+    ground = groundOf(color);
+    return ground;
+  };
 }
 
 /**
@@ -56,11 +84,11 @@ export function followSight(
   share: () => number,
   changed: (sight: Sight) => void,
 ): () => Sight {
-  const style = getComputedStyle(element);
+  const ground = groundIn(getComputedStyle(element));
   let last = FULL;
   return () => {
     const now = {
-      ground: groundOf(style.backgroundColor),
+      ground: ground(),
       share: stepOf(share()),
     };
     const isOther = now.ground !== last.ground || now.share !== last.share;
@@ -69,6 +97,9 @@ export function followSight(
     return now;
   };
 }
+
+/** The hint has sigma index the edges anew, as it does the nodes: else it throws where it has not yet drawn them */
+export const AGAIN = { attributes: ["zIndex" as never] };
 
 // How far beside the straight line the application's own curves have their control point, in lengths of the edge
 const CURVED = 0.25;
@@ -81,7 +112,8 @@ const BENT: Way = { path: "curved", curvature: CURVED };
 // The library puts the control point to the left of the way, twice as far aside as the middle of the line
 function wayOf(line: Line | undefined): Way {
   if (!line) return STRAIGHT;
-  if ("along" in line) return { path: "ranks", ranks: { ...line, aside: 0 } };
+  if ("along" in line)
+    return { path: "ranks", ranks: { ...line, aside: 0, apart: 0 } };
   if ("round" in line) return { path: "round", round: line.round };
   return line.bend === 0
     ? STRAIGHT
@@ -144,12 +176,52 @@ export function repeats(): (edge: GraphEdge) => boolean {
 const SPREAD = 0.25;
 const BESIDE = 5;
 
-// Of the way along the axis
-function longOf(graph: DrawnGraph, key: string, { along }: Ranks): number {
-  const [from, to] = graph
-    .extremities(key)
-    .map((node) => graph.getNodeAttribute(node, along));
-  return Math.abs(to - from) || 1;
+// A line that goes round comes to its target from the left, in units of the layout: no nearer than the radius of a node,
+// where the target is dragged to it, and from there on further away, as beyond the dot its arrow is seen
+const NEAREST = 10;
+const LEFT = 26;
+
+function besideIn(ranks: Ranks, source: Place, target: Place): Ranks {
+  const long = Math.abs(target[ranks.along] - source[ranks.along]);
+  return { ...ranks, aside: long === 0 ? 0 : ranks.apart / long };
+}
+
+function roundIn(round: number, source: Place, target: Place): number {
+  const high = Math.abs(target.y - source.y);
+  if (high === 0) return round;
+  const beside = source.x - target.x;
+  const left = round * high - beside;
+  if (left >= NEAREST) return round;
+  const more = ((NEAREST - left) / NEAREST) * (LEFT - NEAREST);
+  return (beside + Math.min(LEFT, NEAREST + more)) / high;
+}
+
+// What a line is told is a share of its length along an axis, which is another one where its nodes stand elsewhere
+function shares(
+  { ranks, run: { line } }: DrawnEdge,
+  source: Place,
+  target: Place,
+): Partial<Way> {
+  if (ranks) return { ranks: besideIn(ranks, source, target) };
+  return line && "round" in line
+    ? { round: roundIn(line.round, source, target) }
+    : {};
+}
+
+const isShare = ({ ranks, round }: DrawnEdge) =>
+  round !== undefined || Boolean(ranks?.apart);
+
+/**
+ * To be called when nodes stand elsewhere: edges with the same ends stay as far apart as they were, and one that goes
+ * round comes to its target from the left
+ */
+export function keepLines(graph: DrawnGraph): void {
+  if (!graph.someEdge((_, edge) => isShare(edge))) return;
+  graph.updateEachEdgeAttributes(
+    (_key, edge, _source, _target, from, to) =>
+      isShare(edge) ? { ...edge, ...shares(edge, from, to) } : edge,
+    AGAIN,
+  );
 }
 
 // Beside the others, by so many steps
@@ -162,10 +234,7 @@ function aside(
   const { path, ranks, round, curvature = 0 } = graph.getEdgeAttributes(key);
   // Already beside all else: one line for all of them
   if (round !== undefined) return { path, round };
-  if (ranks) {
-    const long = longOf(graph, key, ranks);
-    return { path, ranks: { ...ranks, aside: (steps * BESIDE) / long } };
-  }
+  if (ranks) return { path, ranks: { ...ranks, apart: steps * BESIDE } };
   // Each to the left of its own way
   const more = (isBack ? -steps : steps) * SPREAD;
   return { path: "curved", curvature: curvature + more };
@@ -194,4 +263,5 @@ export function spreadEdges(graph: DrawnGraph): void {
       graph.mergeEdgeAttributes(key, aside(graph, key, steps, isBack));
     });
   }
+  keepLines(graph);
 }
