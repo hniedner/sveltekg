@@ -17,52 +17,71 @@ test("what was asked for before the graph is shown whole comes after that, unles
   expect(after(before, anew)).toEqual(anew);
 });
 
-// Takes what is asked for and says that it was done in this picture
-function done(wishes: Wishes, picture: number | undefined) {
-  const now = wishes.take();
-  wishes.did(now, picture);
-  return now;
+// Takes what is asked for and says that it was done in this picture, where nobody could look at it unless `isSeen`
+function done(wishes: Wishes, picture: number | undefined, isSeen = false) {
+  const now = { ...wishes.take(), still: false };
+  const awaited = picture === undefined ? ("anew" as const) : undefined;
+  const stage = {
+    drawing: { zoom: () => undefined },
+    positions: { awaited, layout: picture ?? 0, moving: undefined },
+    drew: () => isSeen,
+  };
+  return { now, isAgain: wishes.did(stage, now) };
 }
+const NONE = { ...NO_WISH, still: false };
 
 test("what is asked for is taken once", () => {
   const wishes = new Wishes();
   wishes.ask({ to: "a" });
   wishes.ask({ zoom: 1 });
-  expect(done(wishes, 1)).toEqual({ ...NO_WISH, to: "a", zoom: 1 });
-  expect(done(wishes, 1)).toEqual(NO_WISH);
+  expect(done(wishes, 1).now).toEqual({ ...NONE, to: "a", zoom: 1 });
+  expect(done(wishes, 1).now).toEqual(NONE);
 });
 
-test("what was done in a picture is done once more in the one that replaces it, before what is asked for since", () => {
+test("what was done where nobody could see it is done once more after the whole, with what is asked for since", () => {
   const wishes = new Wishes();
   wishes.ask({ anew: true, to: "a", zoom: 1 });
   done(wishes, 1);
   wishes.ask({ to: "b" });
   done(wishes, 1);
   wishes.ask({ zoom: 1 });
-  wishes.again();
-  expect(done(wishes, 2)).toEqual({ ...NO_WISH, to: "b", zoom: 2 });
-  expect(done(wishes, 2)).toEqual(NO_WISH);
-});
-
-test("what was done in a picture before that is not", () => {
-  const wishes = new Wishes();
-  wishes.ask({ to: "a", zoom: 1 });
-  done(wishes, 1);
-  done(wishes, 2);
-  wishes.again();
+  expect(wishes.seen(true)).toBe(true);
+  const again = { ...NONE, whole: true, to: "b", zoom: 2 };
+  expect(done(wishes, 2, true)).toEqual({ now: again, isAgain: false });
+  expect(wishes.seen(true)).toBe(true);
   expect(wishes.take()).toEqual(NO_WISH);
 });
 
-test("while there is no picture yet all is kept, whatever changes meanwhile", () => {
+test("what was done where it could be seen is not done again", () => {
   const wishes = new Wishes();
-  wishes.ask({ to: "old" });
-  done(wishes, 1);
+  wishes.ask({ to: "a", zoom: 1 });
+  done(wishes, 1, true);
+  expect(wishes.seen(false)).toBe(false);
+  wishes.seen(true);
+  expect(wishes.take()).toEqual(NO_WISH);
+});
+
+test("a picture takes the place of one that nobody has seen: what was done in that is asked for again, unless something else is", () => {
+  const wishes = new Wishes();
+  wishes.ask({ to: "a", zoom: 1 });
   done(wishes, undefined);
+  done(wishes, undefined);
+  expect(done(wishes, 4, true).isAgain).toBe(true);
+  const again = { now: { ...NONE, to: "a", zoom: 1 }, isAgain: false };
+  expect(done(wishes, 4, true)).toEqual(again);
   wishes.ask({ to: "a" });
   done(wishes, undefined);
-  done(wishes, undefined);
-  wishes.again();
-  expect(done(wishes, 4)).toEqual({ ...NO_WISH, to: "a" });
+  wishes.ask({ to: "b" });
+  expect(done(wishes, 5, true).isAgain).toBe(false);
+});
+
+test("the size comes to rest as it was: what is owed is settled with the next look at it", () => {
+  const wishes = new Wishes();
+  wishes.ask({ to: "a" });
+  done(wishes, 1);
+  expect(wishes.seen(false)).toBe(true);
+  expect(done(wishes, 1, true)).toEqual({ now: NONE, isAgain: false });
+  expect(wishes.seen(false)).toBe(false);
 });
 
 test("for another drawing a flight is kept and zooms are not, nor what was done in the last one", () => {
@@ -71,7 +90,7 @@ test("for another drawing a flight is kept and zooms are not, nor what was done 
   done(wishes, 1);
   wishes.ask({ to: "a", zoom: 1 });
   wishes.begin();
-  expect(done(wishes, 1)).toEqual({ ...NO_WISH, to: "a" });
-  wishes.again();
+  expect(done(wishes, 1, true).now).toEqual({ ...NONE, to: "a" });
+  wishes.seen(true);
   expect(wishes.zoom).toBe(0);
 });

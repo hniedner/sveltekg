@@ -1,6 +1,8 @@
-// What the application asks of the view. Some of it is done in a picture that is replaced before anybody has looked at
-// it: then it is done once more in the next one.
+// What the application asks of the view. Some of it is done where nobody can look at it: in a view without a size, or
+// one that is on its way to it, or on what stands for a layout that has yet to answer. That is owed, and done once more
+// when there is a picture to look at.
 import type { Drawing } from "./drawing-types.ts";
+import type { Positions } from "./layout/positions.ts";
 import { NO_WISH, type Wish } from "./present.js";
 
 type Asked = Omit<Wish, "still">;
@@ -11,10 +13,27 @@ export function after(before: Asked, now: Asked): Asked {
   return { ...now, to: now.to ?? before.to, zoom: now.zoom + before.zoom };
 }
 
+/** What of the stage it reads */
+interface Shows {
+  readonly drawing: Pick<Drawing, "zoom">;
+  readonly positions: Pick<Positions, "awaited" | "layout" | "moving">;
+  readonly drew: () => boolean;
+}
+
+// None while something else stands for a layout that has yet to answer
+const numberOf = ({ awaited, layout }: Shows["positions"]) =>
+  awaited === "anew" ? undefined : layout;
+
+const isNone = ({ to, zoom }: Asked) => to === undefined && zoom === 0;
+const isOver = ({ to, whole, anew }: Asked) =>
+  to !== undefined || whole || anew;
+
 export class Wishes {
   #now: Asked = NO_WISH;
-  // In the picture that is shown
-  #done: Asked = NO_WISH;
+  // Done where nobody has seen it
+  #owed: Asked = NO_WISH;
+  // The picture was shown whole there too
+  #isNew = false;
   #picture: number | undefined;
 
   /** The steps that are asked for */
@@ -34,14 +53,23 @@ export class Wishes {
   }
 
   /**
-   * Out of sight, where nodes move without being shown, a zoom waits for the end, and counts from what the view shows
-   * then. Answers with what was done
+   * This is done in what the drawing shows by now, but for the zoom, which is done here. Answers whether something is
+   * asked for again: what is owed from a picture that this one replaced
    */
-  zoomOrWait(
-    drawing: Pick<Drawing, "zoom">,
-    now: Wish,
-    isMoving: boolean,
-  ): Asked {
+  did({ drawing, positions, drew }: Shows, now: Wish): boolean {
+    const done = this.#zoomOrWait(drawing, now, positions.moving !== undefined);
+    const picture = numberOf(positions);
+    const isNext = picture === undefined || picture !== this.#picture;
+    this.#picture = picture;
+    if (drew()) return this.#settle(isNext && !isOver(done));
+    this.#owed = after(this.#owed, done);
+    this.#isNew ||= isNext;
+    return false;
+  }
+
+  // Out of sight, where nodes move without being shown, a zoom waits for the end, and counts from what the view shows
+  // then. Answers with what was done
+  #zoomOrWait(drawing: Shows["drawing"], now: Wish, isMoving: boolean): Asked {
     const { zoom, still } = now;
     if (zoom === 0) return now;
     if (still && isMoving) {
@@ -52,23 +80,41 @@ export class Wishes {
     return now;
   }
 
-  /** This was done in a picture with this number, or without one while the graph has yet to be laid out */
-  did(now: Asked, picture: number | undefined): void {
-    const isNext = this.#picture !== undefined && this.#picture !== picture;
-    this.#done = isNext ? now : after(this.#done, now);
-    this.#picture = picture;
+  #settle(isAsked: boolean): boolean {
+    const isAgain = isAsked && !isNone(this.#owed);
+    if (isAgain) this.#now = after(this.#owed, this.#now);
+    this.#forget();
+    return isAgain;
   }
 
-  /** The picture is about to be replaced: what was done in it is asked for again */
-  again(): void {
-    this.#now = after(this.#done, this.#now);
-    this.#done = NO_WISH;
+  /**
+   * There is something to look at by now. `isOther`: than what was drawn, and then what is owed is asked for again, after
+   * the whole. Answers whether there is something to do
+   */
+  seen(isOther: boolean): boolean {
+    const isDue = isOther || !isNone(this.#owed);
+    if (isOther) this.#again();
+    if (!isDue) this.#forget();
+    return isDue;
+  }
+
+  // Steps closer in a picture that had been seen before are there as they are
+  #again(): void {
+    const { to, zoom } = this.#owed;
+    if (to !== undefined || (this.#isNew && zoom !== 0))
+      this.#now = { ...after(this.#owed, this.#now), whole: true };
+    this.#forget();
+  }
+
+  #forget(): void {
+    this.#owed = NO_WISH;
+    this.#isNew = false;
   }
 
   /** There is another drawing. Zooms were asked for while there was nothing to see */
   begin(): void {
     this.#now = { ...this.#now, zoom: 0 };
-    this.#done = NO_WISH;
     this.#picture = undefined;
+    this.#forget();
   }
 }

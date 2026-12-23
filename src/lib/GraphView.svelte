@@ -193,9 +193,9 @@
       press: (node) => keys?.press(node),
       menu: (under) => menuOf(under, menus),
       lost: (now) => (lost = now),
-      answered(isAnew) {
-        if (isAnew) wishes.again();
-        asked += 1;
+      answered: () => (asked += 1),
+      seen(isOther) {
+        if (wishes.seen(isOther)) asked += 1;
       },
       ready: (now) => (stage = now),
       failed: () => (without = "failed"),
@@ -244,12 +244,7 @@
     const now = { ...wishes.take(), still: untrack(() => still) };
     shown = present(drawing, positions, shown, view, { ...now, zoom: 0 });
     ({ moving, awaited } = positions);
-    const done = wishes.zoomOrWait(
-      drawing,
-      now,
-      positions.moving !== undefined,
-    );
-    wishes.did(done, awaited === "anew" ? undefined : positions.layout);
+    if (wishes.did(stage, now)) untrack(() => (asked += 1));
     if (!awaited) report(positions);
   });
 

@@ -50,6 +50,11 @@ export class Held {
     this.#isEmpty = false;
   }
 
+  /** Another press, also where the browser has not told that the last one was lifted. A second finger drags on */
+  press(): void {
+    this.#isEmpty = false;
+  }
+
   move(event: { preventSigmaDefault(): void }): void {
     if (this.#isEmpty) event.preventSigmaDefault();
   }

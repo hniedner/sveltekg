@@ -16,6 +16,8 @@ import type { GraphLayout, GraphNode, LayoutFunction } from "./types.ts";
 export interface Stage {
   readonly drawing: Drawing;
   readonly positions: Positions;
+  /** To be called when something was drawn. Answers whether it can be looked at, or something else will take its place */
+  readonly drew: () => boolean;
 }
 
 interface Hears {
@@ -27,11 +29,13 @@ interface Hears {
   menu(under: Under): Tell;
   /** The browser has taken the drawing away, or given it back */
   lost(now: boolean): void;
+  /** A layout of the application's own has answered for a graph that is seen */
+  answered(): void;
   /**
-   * The graph is to be drawn as it is laid out by now. `isAnew`: in place of one that nobody has looked at, as it waited
-   * for its size, or for a layout of the application's own
+   * There is something to look at by now: the size of the view is at rest, or such a layout has answered. `isOther`: than
+   * what was drawn until then
    */
-  answered(isAnew: boolean): void;
+  seen(isOther: boolean): void;
 }
 
 // The names in the element's font, and its size
@@ -101,12 +105,13 @@ export function start(
     .then(([{ createDrawing }, { Positions }]) => {
       if (ended) return;
       const positions = new Positions(() =>
-        hears.answered(positions.awaited === "anew"),
+        positions.awaited === "anew" ? hears.seen(true) : hears.answered(),
       );
       // Before the drawing, which so has the new places when it fits them into the size
-      const size = sizing(element, () => {
-        positions.forget();
-        hears.answered(true);
+      const size = sizing(element, ({ isLayout, isDrawing }) => {
+        // The application's own layout knows of no size, and is not asked again for one
+        if (isLayout && positions.active) positions.forget();
+        hears.seen(isLayout || isDrawing);
       });
       leaveSize = size.end;
       positions.seen = seenIn(element, size);
@@ -120,7 +125,8 @@ export function start(
         onLost: () => hears.lost(true),
         onRestored: () => hears.lost(false),
       });
-      hears.ready({ drawing: own, positions });
+      const drew = () => size.drew() && positions.awaited !== "anew";
+      hears.ready({ drawing: own, positions, drew });
     })
     .catch((error: unknown) => {
       if (ended) return;
