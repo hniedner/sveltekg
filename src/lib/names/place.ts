@@ -13,7 +13,7 @@ import type { Crowd } from "./crowd.ts";
 import { firstOf, givesWay, isThere, NEARLY } from "./named.js";
 import type { Graph, Name, Standing, Zooms } from "./named.ts";
 import type { Work } from "./parts.ts";
-import { isCut, type Text } from "./spots.js";
+import type { Text } from "./spots.ts";
 
 // From one zoom that is looked at to the next, closer than whole: one comes just before twice and four times as close
 const STEP = 1.185;
@@ -160,11 +160,21 @@ export class Placing {
 
   // First those that stood somewhere before, then those that the layout has left room for, then the others
   *#step(zoom: number, crowd: Crowd<Shown>): Work {
-    // Of these the cut ones first: one in full would keep them from being cut to what it was cut to itself
-    for (const isShort of [true, false])
-      yield* this.#show((it) => this.#keptOf(it, zoom, isShort), zoom, crowd);
+    yield* this.#showKept(zoom, crowd);
     yield* this.#show(roomsOf, zoom, crowd);
     yield* this.#show((it) => this.#wanted(it, zoom), zoom, crowd);
+  }
+
+  // In their order. But what one was cut to is kept back for it: else one in full that comes before it takes that as well,
+  // as what it would be cut to itself
+  *#showKept(zoom: number, crowd: Crowd<Shown>): Work {
+    const held = this.#waiting.filter(
+      ({ name }) => isThere(name, zoom) && this.#board.hold(name),
+    );
+    yield* this.#show((it) => this.#keptOf(it, zoom), zoom, crowd);
+    const left = new Set(this.#waiting.map(({ index }) => index));
+    for (const { name, index } of held)
+      if (left.has(index)) this.#board.release(name);
   }
 
   *#show(
@@ -190,10 +200,9 @@ export class Placing {
     this.#waiting = left;
   }
 
-  #keptOf({ name, candidates }: Waiting, zoom: number, isShort: boolean) {
+  #keptOf({ name, candidates }: Waiting, zoom: number) {
     const before = firstOf(name);
-    if (!before || !isThere(name, zoom)) return [];
-    return isCut(name.label, before.lines) === isShort
+    return before && isThere(name, zoom)
       ? placeBefore(name, candidates, before, this.#text)
       : [];
   }

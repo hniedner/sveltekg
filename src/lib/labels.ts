@@ -149,7 +149,7 @@ export function labels(canvas: HTMLCanvasElement, parts: Parts) {
   let current: string | undefined;
   const loaded = () => {
     pen.forget();
-    choice.stale();
+    choice.forget();
     redraw();
   };
   const leaveFonts = hearFonts(loaded);

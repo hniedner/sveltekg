@@ -11,7 +11,8 @@ interface Waiting {
 const LETTERS = 2;
 
 // What a name is cut to there, or was before it stood there in full
-function cutTextOf(label: string, { spot, cutTo }: Candidate) {
+type Stood = Pick<Candidate, "spot" | "cutTo">;
+function cutTextOf(label: string, { spot, cutTo }: Stood) {
   const lines = cutTo ?? spot.lines;
   return isCut(label, lines) ? saidBy(lines) : undefined;
 }
@@ -42,14 +43,19 @@ export class Said {
     return this.#texts.has(said) && this.#texts.get(said) !== label;
   }
 
-  /** It stands there now. Once it is there in full no other is cut to what it was cut to before */
-  say({ label }: Named, one: Candidate): void {
+  /**
+   * It stands there now, or is to. Once it is there in full no other is cut to what it was cut to before. Answers whether
+   * nothing said the same yet
+   */
+  say({ label }: Named, one: Stood): boolean {
     const said = cutTextOf(label, one);
-    if (said && !this.#texts.has(said)) this.#texts.set(said, label);
+    if (!said || this.#texts.has(said)) return false;
+    this.#texts.set(said, label);
+    return true;
   }
 
   /** It stands there no more */
-  unsay({ label }: Named, one: Candidate): void {
+  unsay({ label }: Named, one: Stood): void {
     const said = cutTextOf(label, one);
     if (said && this.#texts.get(said) === label) this.#texts.delete(said);
   }

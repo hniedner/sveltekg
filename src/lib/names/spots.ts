@@ -76,9 +76,11 @@ interface Ends {
   readonly wide: number;
 }
 
-// The words from one on in so many lines as even as may be. `sums`: how wide all words before each are, and then all.
-// `known`: what was found before, as a text of many short words is asked for the same again and again
-function endsOf(
+/**
+ * The words from one on in so many lines as even as may be. `sums`: how wide all words before each are, and then all.
+ * `known`: what was found before, as a text of many short words is asked for the same again and again
+ */
+export function endsOf(
   sums: readonly number[],
   from: number,
   count: number,

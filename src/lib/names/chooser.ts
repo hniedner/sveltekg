@@ -68,6 +68,12 @@ export class Chooser {
     return () => void ([this.#choice, this.#isStale, this.#next] = before);
   }
 
+  /** Texts may be as wide as before word by word and yet be others: all is chosen anew then, whatever else is the same */
+  forget(): void {
+    this.#choice = { ...this.#choice, by: undefined };
+    this.stale();
+  }
+
   stale(): void {
     this.#isStale = true;
     this.#next = undefined;
@@ -131,7 +137,7 @@ export class Chooser {
 
   // Where no name is to be seen yet they are not to come later than the nodes
   #isAtOnce(): boolean {
-    const isFirst = this.#choice === NOTHING || this.#isHidden;
+    const isFirst = this.#choice.whole === 0 || this.#isHidden;
     return isFirst || this.#parts.sigma.getGraph().order <= AT_ONCE;
   }
 
