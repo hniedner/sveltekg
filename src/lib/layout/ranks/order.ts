@@ -154,12 +154,17 @@ function sortRank(ranks: Ranks, rank: number, step: Step): void {
     [...kept.keys()],
     kept.slice(1).map((_, i) => ({ from: i, to: i + 1, room: 0 })),
   );
+  let least = -Infinity;
   rising
     .to(
       kept.map((seat) => goals.get(seat)!),
       kept.map(() => 1),
     )
-    .forEach((goal, i) => goals.set(kept[i], goal));
+    .forEach((goal, i) => {
+      // They fall by the last digits of equal means: two seats would then stand in two orders, and none can be kept
+      least = Math.max(least, goal);
+      goals.set(kept[i], least);
+    });
   // Sorting is stable: of equals the first stays so
   ranks.order[rank] = [...seats.filter((seat) => !isKept(seat)), ...kept].sort(
     (a, b) => goals.get(a)! - goals.get(b)!,
