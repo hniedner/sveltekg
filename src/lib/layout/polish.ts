@@ -22,8 +22,6 @@ export interface Scene {
   readonly edges: readonly Pair[];
   /** The best length of an edge, if not the shorter the better */
   readonly long?: number;
-  /** Where a node may stand, if not anywhere: then it stays in its row */
-  readonly isAllowed?: (place: Place) => boolean;
 }
 
 /** A name among others is cut where it is wider */
@@ -78,6 +76,8 @@ const waysFor = (full: number, off: number): Way[] =>
 
 // Tried so far away at first, each round nearer, and never nearer than the last
 const [FAR, NEARER, LAST] = [120, 0.75, 6];
+// So many places in a round
+const TRIES = 10;
 
 const count = <Item>(items: readonly Item[], is: (item: Item) => boolean) =>
   items.reduce((sum, item) => sum + Number(is(item)), 0);
@@ -201,21 +201,18 @@ export class Polish {
     this.#cores[node] = this.#core(place.x, place.y);
   }
 
-  // Somewhere up to so far away, in its row if places are not free
+  // Somewhere up to so far away
   #near(from: Place, far: number): Place {
-    const { isAllowed } = this.#scene;
     const x = from.x + 3 * far * (this.#random() - 0.5);
-    if (!isAllowed) return { x, y: from.y + far * (this.#random() - 0.5) };
-    const place = { x, y: from.y };
-    return isAllowed(place) ? place : from;
+    return { x, y: from.y + far * (this.#random() - 0.5) };
   }
 
   /** Tries places for a node, in the first round far away and in later ones nearer, and keeps the best */
-  improve(node: number, round: number, tries = 10): void {
+  improve(node: number, round: number): void {
     const far = FAR * NEARER ** round + LAST;
     let best = this.#scene.at[node];
     let least = this.#cost(node);
-    for (let i = 0; i < tries; i += 1) {
+    for (let i = 0; i < TRIES; i += 1) {
       const place = this.#near(best, far);
       this.put(node, place);
       const cost = this.#cost(node, least);

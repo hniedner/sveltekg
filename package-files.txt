@@ -64,6 +64,8 @@ package/dist/layout/boxes.d.ts
 package/dist/layout/boxes.js
 package/dist/layout/columns.d.ts
 package/dist/layout/columns.js
+package/dist/layout/crown-rows.d.ts
+package/dist/layout/crown-rows.js
 package/dist/layout/crown.d.ts
 package/dist/layout/crown.js
 package/dist/layout/direction.d.ts

@@ -3,6 +3,7 @@
 import { expect, test } from "vitest";
 import { graph } from "../../test/graphs.ts";
 import {
+  scattered,
   SHAPES,
   VIEWS,
   type ShapeName,
@@ -254,6 +255,25 @@ test.each(Object.entries(DRAWN))(
 test("whatever `auto` chooses, every line leads from its source to its target", () => {
   expect(brokenIn(CLOSE, shown)).toEqual([]);
 }, 60_000);
+
+// Where shapes are regular, rows have room that they lack elsewhere
+test.each(["radial", "hierarchy"] as const)(
+  "%s: in graphs of no regular shape no dot lies on another, and every line leads from its source to its target",
+  (layout) => {
+    const wrong: string[] = [];
+    for (let seed = 1; seed <= 24; seed += 1)
+      for (const view of Object.values(VIEWS)) {
+        const { dots, lines } = wholeView(scattered(seed), { view, layout });
+        const through =
+          layout === "hierarchy" ? runThrough(lines(), dots()) : [];
+        const all = [apartDots(dots()), brokenLines(lines(), dots()), through];
+        for (const each of all.flat())
+          wrong.push(`${seed} at ${view.width}: ${each}`);
+      }
+    expect(wrong).toEqual([]);
+  },
+  20_000,
+);
 
 test("no name lies on a line that leads past the middle from one side to the other", () => {
   const edges =
