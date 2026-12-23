@@ -1,7 +1,7 @@
 // What a node or edge looks like in each state, as the drawing library asks for it.
 import { expect, test } from "vitest";
 import { toGraph } from "./graph.ts";
-import { depth, doubled, ofEdge, ofNode } from "./state-fields.ts";
+import { borderShare, depth, doubled, ofEdge, ofNode } from "./state-fields.ts";
 import { resolveStyles } from "./style.ts";
 import type { GraphStyle } from "./types.ts";
 import { graph } from "../../test/graphs.ts";
@@ -53,6 +53,12 @@ test.each([
   const fields = ["color", "size", "borderWidth"] as const;
   expect(fields.map((field) => ofNode(field)(node, state))).toEqual(look);
   expect(depth(node, state)).toBe(layer);
+});
+
+test("the border goes with its node: it is told as a share of the radius, and twice as wide as it is drawn", () => {
+  expect(borderShare(node, rest)).toBeCloseTo((2 * 1) / 11);
+  const chosen = { ...rest, muted: true, selected: true };
+  expect(borderShare(node, chosen)).toBeCloseTo((2 * 7) / 5);
 });
 
 test.each([
