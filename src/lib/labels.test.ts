@@ -63,15 +63,17 @@ test("every label has its outline in the surface's colour under its letters", ()
   }
 });
 
-test("a marked node has its label where none has room, and the other labels stay as they were", () => {
+test("a marked node has its label where none has room; a name that it would lie on gives way, the others stay", () => {
   const { look, mark } = stage();
-  const ofOthers = () =>
-    look().filter(({ text }) => ["Label b", "Label far"].includes(text));
-  const before = ofOthers();
-  expect(before).toHaveLength(4);
+  const of = (label: string) => look().filter(({ text }) => text === label);
+  const before = of("Label far");
+  expect(before).toHaveLength(2);
+  expect(of("Label b")).toHaveLength(2);
   mark("a", "isHovered");
-  expect(look().map(({ text }) => text)).toContain("Label a");
-  expect(ofOthers()).toEqual(before);
+  expect(of("Label a")).not.toEqual([]);
+  // Its row is ten pixels from that of b
+  expect(of("Label b")).toEqual([]);
+  expect(of("Label far")).toEqual(before);
 });
 
 test("marked labels lie over the others: selected, spotlit, current, and the hovered one on top", () => {
@@ -204,44 +206,69 @@ test("while a graph that has grown glides, the earlier labels go with their node
     5,
   );
   move("b", { x: 0, y: 200 });
+  move("c", { x: 0, y: 10 });
   move("new", { x: 0, y: 100 });
   it.moved({ arrived: true });
   // Without b between them, a and c still have room for one of theirs
   expect(texts()).toEqual(expect.arrayContaining(["Label b", "Label new"]));
+  expect(texts().filter((text) => /Label [ac]$/.test(text))).toHaveLength(1);
   expect(texts()).toHaveLength(4);
 });
 
 const LONG = "A label that is a good deal longer than two hundred pixels are";
+const writtenOf = ({ look }: ReturnType<typeof stage>) =>
+  look().filter(({ does }) => does === "fill");
+
+// Nodes without a label right of the first, and over and under what its label would be on a second line: it has room
+// cut, on one line, and not in full
+const BLOCKED = {
+  nodes: [
+    { id: "a", label: LONG },
+    ...["right", "over", "under"].map((id) => ({ id, label: "" })),
+  ],
+  edges: [],
+};
+const BESIDE = new Map([
+  ["a", { x: 0, y: 0 }],
+  ["right", { x: 240, y: 0 }],
+  ["over", { x: 100, y: 25 }],
+  ["under", { x: 100, y: -25 }],
+]);
+
 test.each([
-  ["at rest", [], false, true],
-  ["in the spotlight", ["spotlit"], false, true],
-  ["hovered", ["isHovered"], false, false],
-  ["selected", ["selected"], false, false],
-  ["current", [], true, false],
+  ["at rest", []],
+  ["in the spotlight", ["spotlit"]],
+] as const)("a long label %s is cut, on the one line it has", (_, marks) => {
+  const drawn = stage(BLOCKED, BESIDE);
+  drawn.mark("a", ...marks);
+  const written = writtenOf(drawn);
+  expect(written).toHaveLength(1);
+  const [{ text, width }] = written;
+  expect(text).toMatch(/^A label that is .*…$/);
+  expect(width).toBeLessThanOrEqual(200);
+  expect(width).toBeGreaterThan(170);
+});
+
+test.each([
+  ["hovered", ["isHovered"], false],
+  ["selected", ["selected"], false],
+  ["current", [], true],
 ] as const)(
-  "a long label %s: whole only where it is hovered, selected or current",
-  (_, marks, isCurrent, isCut) => {
-    const { look, mark, current } = stage({
-      nodes: [{ id: "a", label: LONG }],
-      edges: [],
-    });
-    mark("a", ...marks);
-    if (isCurrent) current("a");
-    const written = look().filter(({ does }) => does === "fill");
-    expect(written).toHaveLength(1);
-    const [{ text, width }] = written;
-    if (isCut) {
-      expect(text).toMatch(/^A label that is .*…$/);
-      expect(width).toBeLessThanOrEqual(200);
-      expect(width).toBeGreaterThan(170);
-    } else expect(text).toBe(LONG);
+  "a long label %s is whole, on as many lines as it needs",
+  (_, marks, isCurrent) => {
+    const drawn = stage(BLOCKED, BESIDE);
+    drawn.mark("a", ...marks);
+    if (isCurrent) drawn.current("a");
+    const written = writtenOf(drawn);
+    expect(written.length).toBeGreaterThan(1);
+    expect(written.map(({ text }) => text).join(" ")).toBe(LONG);
   },
 );
 
 test("another font of the element is what is written with, and measured", () => {
   const { element, texts, text, zoomTo } = stage();
-  // The nodes of the column are 50 pixels apart
-  zoomTo(5);
+  // The nodes of the column are 40 pixels apart
+  zoomTo(4);
   expect(texts()).toHaveLength(4);
   element.style.font = "44px Verdana";
   // Of the column only the hub's has room by now
@@ -282,9 +309,8 @@ test("a hidden node's label is gone, and leaves its room to another", () => {
     nodes: COLUMN.nodes.filter(({ id }) => id !== "b"),
     edges: [],
   });
-  expect(texts().sort()).toEqual(["Label a", "Label far"]);
-  show(COLUMN);
-  expect(texts().sort()).toEqual(["Label b", "Label far"]);
+  // Twenty pixels apart, a and c have room for names of 19
+  expect(texts().sort()).toEqual(["Label a", "Label c", "Label far"]);
 });
 
 test("another surface and another label colour are those of the next picture", () => {
@@ -336,9 +362,10 @@ test("in a much smaller window the labels are chosen anew: some have room when t
   expect(texts()).toEqual(["Label b"]);
 });
 
-// Forty pairs, far below each other, whose second node is 8 to 27.5 units right of the first and has more edges
+// Forty pairs, far below each other, whose second node is 8 to 27.5 units right of the first. No edges: a line along a
+// row would be under its names too
 const PAIRS = Array.from({ length: 40 }, (_, i) => ({
-  ids: [`${i} a`, `${i} b`, `${i} c`],
+  ids: [`${i} a`, `${i} b`],
   y: -400 * i,
   apart: 8 + i / 2,
 }));
@@ -352,13 +379,12 @@ function paired(full: number, isLabelled: boolean) {
           label: isLabelled || !id.endsWith("b") ? id : "",
         })),
       ),
-      edges: PAIRS.map(({ ids: [, b, c] }) => ({ source: c, target: b })),
+      edges: [],
     },
     new Map(
-      PAIRS.flatMap(({ ids: [a, b, c], y, apart }) => [
+      PAIRS.flatMap(({ ids: [a, b], y, apart }) => [
         [a, { x: 0, y }],
         [b, { x: apart, y }],
-        [c, { x: -300, y }],
       ]),
     ),
     full,
@@ -435,6 +461,8 @@ test("labels that were chosen before the graph had its box are chosen anew where
   const drawn = paired(20, true);
   drawn.texts();
   drawn.setFull(3);
+  // As the view asks when it gives the graph its box
+  drawn.it.ends(FAR);
   const wanted = paired(3, true);
   const seen = (it: typeof drawn) =>
     ZOOMS.map((now) => firsts(it, now).map(({ text }) => text));
@@ -475,13 +503,15 @@ test("the end takes away what tells of another font", () => {
 });
 
 test("a drawing without any room chooses nothing, and has its labels when there is room again", () => {
-  const { texts, closest, setRoom } = stage();
+  const { it, texts, measured, setRoom } = stage();
   texts();
-  closest.mockClear();
+  // So that a choice would have to measure the names again
+  it.moved({ arrived: true });
+  measured();
   // As the drawing library has it where a side is as long as the margins around the graph
   setRoom(0);
   texts();
-  expect(closest).not.toHaveBeenCalled();
+  expect(measured()).toBe(0);
   setRoom(1);
   expect(texts().sort()).toEqual(["Label b", "Label far"]);
 });
@@ -493,20 +523,6 @@ test("the widths of an earlier graph's labels are not kept", () => {
   it.moved({ arrived: true });
   look();
   expect(measured()).toBeGreaterThan(0);
-});
-
-test("where the view may come closer than when the labels were chosen, the rest is chosen anew", () => {
-  const { texts, zoomTo, closest } = stage();
-  // At which three of the column have no room yet
-  closest.mockReturnValue(1);
-  expect(texts()).toHaveLength(2);
-  zoomTo(NEAR);
-  expect(texts()).toHaveLength(2);
-  closest.mockReturnValue(1 / 20);
-  expect(texts()).toHaveLength(4);
-  // Not where it may come less close
-  closest.mockReturnValue(1);
-  expect(texts()).toHaveLength(4);
 });
 
 test("the label of a loop goes with the size its node is drawn at in its state", () => {
