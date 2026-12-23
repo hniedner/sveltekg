@@ -35,6 +35,7 @@ const shapeOf = (shape: NodeStyle["shape"]) => {
 const EIGHTH = 20 * OCTAGON.inradiusFactor;
 test.each([
   ["circle", 20, 20, 100 * Math.PI],
+  ["square", 20, 20, 400],
   ["diamond", 20, 20, 200],
   ["triangle", 10 * Math.sqrt(3), 15, 75 * Math.sqrt(3)],
   ["octagon", EIGHTH, EIGHTH, 200 * Math.SQRT2],
