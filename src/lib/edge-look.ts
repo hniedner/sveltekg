@@ -176,7 +176,9 @@ export function repeats(): (edge: GraphEdge) => boolean {
 const SPREAD = 0.25;
 const BESIDE = 5;
 
-// Beside its target a line that goes round is at least so far to the left, in units of the layout, as it is in one column
+// A line that goes round comes to its target from the left, in units of the layout: no nearer than the radius of a node,
+// where the target is dragged to it, and from there on further away, as beyond the dot its arrow is seen
+const NEAREST = 10;
 const LEFT = 26;
 
 function besideIn(ranks: Ranks, source: Place, target: Place): Ranks {
@@ -186,8 +188,12 @@ function besideIn(ranks: Ranks, source: Place, target: Place): Ranks {
 
 function roundIn(round: number, source: Place, target: Place): number {
   const high = Math.abs(target.y - source.y);
-  const least = high === 0 ? 0 : (source.x - target.x + LEFT) / high;
-  return Math.max(round, least);
+  if (high === 0) return round;
+  const beside = source.x - target.x;
+  const left = round * high - beside;
+  if (left >= NEAREST) return round;
+  const more = ((NEAREST - left) / NEAREST) * (LEFT - NEAREST);
+  return (beside + Math.min(LEFT, NEAREST + more)) / high;
 }
 
 // What a line is told is a share of its length along an axis, which is another one where its nodes stand elsewhere

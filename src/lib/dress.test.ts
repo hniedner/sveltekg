@@ -115,9 +115,15 @@ function cornersTo(x: number, y = -200) {
   return { sourceX, outX, outY, alongX, alongY, endX, endY };
 }
 
-test("a line that goes round has its outer edge where the layout says", () => {
-  expect(cornersTo(80)).toMatchObject({ outX: 40, alongX: 40, endX: 80 });
-});
+test.each([80, 60, 50])(
+  "a line that goes round to %d has its outer edge where the layout says, however near lines are to each other",
+  (x) => {
+    const { outX, alongX, endX } = cornersTo(x);
+    expect(outX).toBeCloseTo(40);
+    expect(alongX).toBeCloseTo(40);
+    expect(endX).toBe(x);
+  },
+);
 
 test.each([45, 40, 0, -500])(
   "the target of a line that goes round is dragged to %d, to its outer edge or beyond: the line still comes to it from the left",
@@ -126,10 +132,18 @@ test.each([45, 40, 0, -500])(
     expect([endX, endY]).toEqual([x, -200]);
     expect(alongX).toBeCloseTo(outX);
     expect(alongY).toBe(-200);
-    // As far as in the layout itself
-    expect(x - alongX).toBeCloseTo(26);
+    // Further than the radius of a node, without a leap from where it was
+    expect(x - alongX).toBeGreaterThan(10);
+    expect(x - alongX).toBeLessThan(27);
   },
 );
+
+test("while the target of a line that goes round is dragged on, the line leaps nowhere", () => {
+  const edges = Array.from({ length: 60 }, (_, i) => cornersTo(80 - i).alongX);
+  edges.slice(1).forEach((x, i) => {
+    expect(Math.abs(x - edges[i])).toBeLessThan(3);
+  });
+});
 
 test("the target of a line that goes round is dragged beside its source: the line has an end", () => {
   const corners = Object.values(cornersTo(-50, 0));
