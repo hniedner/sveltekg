@@ -24,6 +24,11 @@ test("an issue is told from another by its node, its field and its value", () =>
   expect(unheard([first], [issue("red"), ofNode])).toEqual([ofNode]);
 });
 
+test("the same fault of two nodes is an issue of each", () => {
+  const both = [issue("red", node), issue("red", other)];
+  expect(unheard([], both)).toEqual(both);
+});
+
 // As data may hold them: neither JSON.stringify nor String takes both
 const circular: Record<string, unknown> = {};
 circular.self = circular;
@@ -58,6 +63,14 @@ test("each node without a place is heard once for the same data, and again for o
   expect(hear({}, unplaced(node))).toEqual([unplaced(node)]);
 });
 
+test("with other data an issue of the data before is new again, also when it comes later", () => {
+  const fresh = listener();
+  const data = {};
+  expect(fresh({}, [unplaced(node)])).toEqual([unplaced(node)]);
+  expect(fresh(data, [])).toEqual([]);
+  expect(fresh(data, [unplaced(node)])).toEqual([unplaced(node)]);
+});
+
 // A function may throw anything
 test.each([
   ["an error", new Error("no arrangement")],
@@ -85,4 +98,18 @@ test("a warning of a node without a place names the node", () => {
   expect(warned.mock.calls).toEqual([
     [expect.stringContaining('"b"'), unplaced(other)],
   ]);
+});
+
+const edge = { source: "a", target: "nowhere" };
+test.each<[string, DataIssue, string[]]>([
+  ["a repeated node", { kind: "duplicate-node", node }, ['"a"']],
+  ["a dangling edge", { kind: "dangling-edge", edge }, ['"a"', '"nowhere"']],
+  ["a style of a text", issue("red"), ["color", '"red"']],
+  ["a style of a number", issue(-1), ["color", '"-1"']],
+  ["a style without a text form", issue(circular), ["color", "object"]],
+])("a warning of %s says what it is about", (_, one, words) => {
+  const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+  warn(one);
+  expect(warned).toHaveBeenCalledOnce();
+  for (const word of words) expect(warned.mock.calls[0][0]).toContain(word);
 });

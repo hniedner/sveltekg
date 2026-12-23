@@ -1,6 +1,6 @@
 // Which nodes and edges are selected, and which a spotlight mutes.
 import { expect, test } from "vitest";
-import { edgeMuted, nodeStates } from "./states.ts";
+import { edgeMuted, nodeStates, singlesOf } from "./states.ts";
 import { graph } from "../../test/graphs.ts";
 
 // a neighbour of b on each side (a into b, b into c), an edge between those two, and a chain beyond them
@@ -8,7 +8,7 @@ const data = graph("a b c d e", "a>b b>c a>c c>d d>e");
 
 const which = (
   states: ReturnType<typeof nodeStates>,
-  state: "selected" | "muted",
+  state: "selected" | "spotlit" | "muted",
 ) =>
   [...states]
     .filter(([, it]) => it[state])
@@ -38,7 +38,21 @@ test.each([
 ])(
   "a spotlight on %s keeps it, its neighbours either way and the edges among them",
   (spotlight, muted, edges) => {
-    expect(which(nodeStates(data, { spotlight }), "muted")).toBe(muted);
+    const states = nodeStates(data, { spotlight });
+    expect(which(states, "muted")).toBe(muted);
+    // It alone is in the spotlight, not the neighbours it keeps
+    expect(which(states, "spotlit")).toBe(
+      spotlight === "nobody" ? "" : spotlight,
+    );
     expect(edgeMuted(data, spotlight)).toEqual(edges);
   },
 );
+
+test("told from a crowd are the selected nodes and the one in the spotlight, and no other", () => {
+  const told = (marks: Parameters<typeof nodeStates>[1]) =>
+    singlesOf(nodeStates(data, marks));
+  expect(told({})).toEqual([]);
+  expect(told({ selected: ["d", "a"] })).toEqual(["a", "d"]);
+  expect(told({ spotlight: "b" })).toEqual(["b"]);
+  expect(told({ selected: ["a"], spotlight: "e" })).toEqual(["a", "e"]);
+});

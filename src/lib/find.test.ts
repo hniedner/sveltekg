@@ -52,6 +52,7 @@ test.each([
   ["a decomposed query", "\u00d6dem", "o\u0308dem"],
   ["a later accent", "Syndrome de Sjögren", "sjogren"],
   ["letters with a stroke", "Łódź, Smørrebrød, Đà", "lodz, smorrebrod, da"],
+  ["more letters with a stroke", "Ħamrun, Ŧávži", "hamrun, tavzi"],
   ["a sharp s, typed as two", "Straße", "STRASSE"],
   ["a capital sharp s", "STRAẞE", "straße"],
   ["Greek capitals", "Καρδιά", "ΚΑΡΔΙΑ"],
@@ -143,3 +144,17 @@ test.each([0, -1])(
     expect(findNodes(nodes, "cell", limit)).toEqual({ matches: [], total: 3 });
   },
 );
+
+test("a node without a label is found by no letter that its id has not", () => {
+  const nodes = [{ id: "7" }] as unknown as GraphNode[];
+  const letters = [..."abcdefghijklmnopqrstuvwxyz"];
+  expect(letters.filter((one) => findNodes(nodes, one).total > 0)).toEqual([]);
+  expect(findNodes(nodes, "7").total).toBe(1);
+});
+
+test.each([
+  ["in the label", "Aortic \t\n arch", "aortic arch"],
+  ["in the query", "Aortic arch", "aortic \t  arch"],
+])("any white space between two words is one space: %s", (_, label, query) => {
+  expect(found([node(label)], query)).toEqual([label]);
+});
