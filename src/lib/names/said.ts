@@ -44,13 +44,11 @@ export class Said {
   }
 
   /** Where a name would say what another one does it has its place in full, and waits there until it has the room */
-  toldApart<One extends Waiting>(all: readonly One[]): One[] {
-    const inFull = ({ name }: One, one: Candidate) =>
+  toldApart<One extends Waiting>(it: One): One {
+    const { name, candidates } = it;
+    if (!candidates.some((one) => this.has(name, one))) return it;
+    const inFull = (one: Candidate) =>
       this.has(name, one) ? wholesOf(name, one, this.#text) : [one];
-    return all.map((it) =>
-      it.candidates.some((one) => this.has(it.name, one))
-        ? { ...it, candidates: it.candidates.flatMap((one) => inFull(it, one)) }
-        : it,
-    );
+    return { ...it, candidates: candidates.flatMap(inFull) };
   }
 }

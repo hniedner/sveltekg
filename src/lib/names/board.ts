@@ -39,7 +39,7 @@ export const shownAs = (it: Waiting, candidate: Candidate): Shown => ({
 export class Board {
   readonly under: Under;
   // Room is made for names as their layout has it: one that is to wait needs none
-  readonly said: Said | undefined;
+  readonly #said: Said | undefined;
   /** What was found since it was last cleared, by the number of the name */
   readonly fresh = new Map<number, Standing>();
   readonly #zooms: Zooms;
@@ -59,12 +59,17 @@ export class Board {
     this.#text = text;
     this.#frame = frame;
     this.under = new Under(names, ways, marks, zooms.phases);
-    this.said = frame.isOpen ? undefined : new Said(names, text);
+    this.#said = frame.isOpen ? undefined : new Said(names, text);
   }
 
   /** How far the names reach that are tried */
   get reach(): Reach {
     return this.#reach;
+  }
+
+  /** A name that would be cut to what another one says, with its places in full */
+  toldApart(it: Waiting): Waiting {
+    return this.#said?.toldApart(it) ?? it;
   }
 
   /** To be told of all places that are tried, before they are */
@@ -87,7 +92,7 @@ export class Board {
   }
 
   #fits({ name }: Waiting, one: Candidate, zoom: number): boolean {
-    if (this.said?.has(name, one)) return false;
+    if (this.#said?.has(name, one)) return false;
     return zoom > this.#zooms.whole || this.isSeen(name, one.spot, zoom);
   }
 
@@ -140,7 +145,7 @@ export class Board {
     const name = shownAs(it, candidate);
     crowd.add(name);
     this.#shown.push(name);
-    this.said?.say(it.name, candidate);
+    this.#said?.say(it.name, candidate);
     const { spot, look, cut } = candidate;
     const ground = cut > 0 || !look.heads;
     this.fresh.set(it.index, { ...spot, ground, from: zoom });
@@ -157,7 +162,7 @@ export class Board {
 
   remove(name: Shown, crowd: Crowd<Shown>): void {
     crowd.remove(name);
-    this.said?.say(name.it.name, name.candidate, false);
+    this.#said?.say(name.it.name, name.candidate, false);
     this.#shown.splice(this.#shown.indexOf(name), 1);
     this.#cut = this.#cut.filter((one) => one.name !== name);
     this.fresh.delete(name.it.index);
@@ -175,13 +180,13 @@ export class Board {
     const mine = shownAs(it, candidate);
     crowd.remove(other);
     crowd.add(mine);
-    this.said?.say(other.it.name, other.candidate, false);
+    this.#said?.say(other.it.name, other.candidate, false);
     const { candidates } = other.it;
     const next = this.firstWith(other.it, candidates, whole, crowd);
     crowd.remove(mine);
     if (!next) {
       crowd.add(other);
-      this.said?.say(other.it.name, other.candidate);
+      this.#said?.say(other.it.name, other.candidate);
       return false;
     }
     this.remove(other, crowd);

@@ -309,8 +309,13 @@ test("names in one narrow column that would all be cut to the same text stand in
     id,
     label: `A name of quite some length, as the node ${id} has it`,
   }));
-  const edges = ids.slice(1).map((source, i) => ({
-    ...{ source, target: ids[i], type: "is_a" },
+  // The third is joined to three, and would be named in any case, also above its row
+  const links = [
+    ...ids.slice(1).map((id, i) => [id, ids[i]]),
+    ["third", "top"],
+  ];
+  const edges = links.map(([source, target]) => ({
+    ...{ source, target, type: "is_a" },
   }));
   const it = wholeView(
     { nodes, edges },
@@ -321,6 +326,7 @@ test("names in one narrow column that would all be cut to the same text stand in
   expect(names.map(({ lines }) => lines.join(" "))).toEqual(
     nodes.map(({ label }) => label),
   );
+  expect(names.map(({ side }) => side)).toEqual(ids.map(() => "right"));
   expect(onEachOther(names)).toEqual([]);
 });
 
