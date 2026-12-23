@@ -231,6 +231,8 @@ export class Pen {
     });
     context.lineWidth = BORDERS.pill.width;
     context.strokeStyle = this.#style.color;
+    // The letters' outline has round corners, this border has none
+    context.lineJoin = "miter";
     context.strokeRect(-width / 2, -height / 2, width, height);
     context.restore();
   }

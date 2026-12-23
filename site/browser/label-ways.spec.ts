@@ -146,7 +146,8 @@ test.describe("on a screen with four pixels to one", () => {
           middle(lettered.slice(0, third)) - middle(lettered.slice(-third))
         );
       };
-      await expect.poll(slant).toBeGreaterThan(3);
+      // By the font 2 to 3 pixels; upright letters give half of one at most (measured)
+      await expect.poll(slant).toBeGreaterThan(1);
       expect(errors).toEqual([]);
     });
 });
