@@ -274,3 +274,30 @@ test("null, as unchecked data may have it, is no style", () => {
   expect(resolveEdgeStyle(edge, { graphStyle: none }, report)).toEqual(EDGE);
   expect(report).not.toHaveBeenCalled();
 });
+
+test.each<Partial<NodeStyle>>([
+  { shape: "circle" },
+  { shape: "square" },
+  { shape: "diamond" },
+  { shape: "triangle" },
+  { shape: "octagon" },
+  { shape: "rectangle" },
+  { borderWidth: 0 },
+])("a node's own %j goes over the graph's", (own) => {
+  const under = own.shape === "square" ? "circle" : "square";
+  const graphStyle: GraphStyle = { node: { shape: under, borderWidth: 3 } };
+  const report = vi.fn();
+  const rules = { graphStyle, nodeStyle: () => own };
+  expect(resolveNodeStyle(node, rules, report)).toMatchObject(own);
+  expect(report).not.toHaveBeenCalled();
+});
+
+test("an edge's own width of 0 goes over the graph's", () => {
+  const rules = {
+    graphStyle: { edge: { width: 3 } },
+    edgeStyle: () => ({ width: 0 }),
+  };
+  const report = vi.fn();
+  expect(resolveEdgeStyle(edge, rules, report).width).toBe(0);
+  expect(report).not.toHaveBeenCalled();
+});
