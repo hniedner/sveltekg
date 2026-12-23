@@ -10,7 +10,7 @@ import type { Name } from "./named.ts";
 import type { Work } from "./parts.ts";
 import { Placing } from "./place.js";
 import { isSame, widthsOf, type By } from "./same.js";
-import { offOf, type Text } from "./spots.js";
+import { offOf, type Spot, type Text } from "./spots.js";
 import { phasesOf, shareIn } from "./swell.js";
 
 // Between a name and the edge of the view or what lies over it
@@ -54,6 +54,8 @@ export interface Parts {
   readonly letters: () => number;
   /** The middle of the view that shows the whole graph, in the graph */
   readonly middle: () => Place | undefined;
+  /** Whether names stand on pills */
+  readonly isPills?: () => boolean;
   /** What lies over the view, as its buttons do */
   readonly covers: () => readonly Cover[];
 }
@@ -64,6 +66,8 @@ export interface Choice {
   readonly placed: ReadonlyMap<string, Kept>;
   /** Adds those that show at a zoom that names are placed for: they are looked for only then */
   readonly find: (zoom: number) => Work;
+  /** Where a name has free ground at such a zoom, all of it, whatever other names there are */
+  readonly freeFor: (key: string, zoom: number) => readonly Spot[];
   /** The zoom at which the graph was whole then */
   readonly whole: number;
   /** Of their size, what nodes were drawn at where the graph was whole, and what letters were */
@@ -75,6 +79,7 @@ export const NOTHING: Choice = {
   by: undefined,
   placed: new Map(),
   *find() {},
+  freeFor: () => [],
   ...{ whole: 0, share: 1, letters: 1 },
 };
 
@@ -92,6 +97,8 @@ export interface Frame {
   readonly shows: (node: Place, name: Seated, zoom: number) => boolean;
   /** Room is still to be made for the names: they stand only where the layout has left it, or the graph gets smaller */
   readonly isOpen?: boolean;
+  /** Names stand on pills, which may cover lines where nothing is free */
+  readonly isPills?: boolean;
   /** Names that are not looked for */
   readonly isLeftOut?: (name: Name) => boolean;
   /** What it was made of: the same shows the same */
@@ -186,7 +193,10 @@ export function* choose(
     phases: phasesOf(share, seenAt, graph.size),
   };
   yield;
-  const rest = [graph.keys, zooms, text.most, text.height, frame.of ?? []];
+  const rest = [
+    ...[graph.keys, zooms, text.most, text.height],
+    ...[frame.of, frame.isPills],
+  ];
   if (!frame.isOpen && (yield* isSame(graph, rest, text, before.by)))
     return before;
   const placed = new Map<string, Kept>();
@@ -205,7 +215,12 @@ export function* choose(
   const by = frame.isOpen
     ? undefined
     : { graph, rest, widths: yield* widthsOf(graph, text) };
-  return { by, placed, find, whole: seenAt, share: drawn, letters };
+  const freeFor = (key: string, zoom: number) =>
+    placing.freeFor(graph.keys.indexOf(key), zoom);
+  return {
+    ...{ by, placed, find, freeFor },
+    ...{ whole: seenAt, share: drawn, letters },
+  };
 }
 
 // How far the names reach from their nodes
@@ -221,7 +236,9 @@ export const endsOf = ({ placed, share, letters }: Choice): End[] =>
   });
 
 // In pixels of the zoom that names are placed for
-export function frameIn({ sigma, middle, covers, letters }: Parts): Frame {
+export function frameIn(parts: Parts): Frame {
+  const { sigma, middle, covers, letters } = parts;
+  const isPills = parts.isPills?.() ?? false;
   const at = middle();
   const by = 1 / letters();
   const { width, height } = sigma.getDimensions();
@@ -230,6 +247,9 @@ export function frameIn({ sigma, middle, covers, letters }: Parts): Frame {
     ...{ width: cover.width * by, height: cover.height * by },
   }));
   return at
-    ? frameOf({ width: width * by, height: height * by }, at, grown)
-    : { shows: () => true };
+    ? {
+        ...frameOf({ width: width * by, height: height * by }, at, grown),
+        isPills,
+      }
+    : { shows: () => true, isPills };
 }

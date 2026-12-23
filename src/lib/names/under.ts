@@ -78,6 +78,7 @@ export class Under {
   readonly #reach: number;
   readonly #phases: readonly Phase[];
   readonly #marks: Mark[][];
+  readonly #beside: number;
   #looked = 0;
 
   constructor(
@@ -85,7 +86,10 @@ export class Under {
     ways: readonly Way[],
     marks: readonly Mark[],
     phases: readonly Phase[],
+    /** How far the ground of a name reaches beside it, in pixels: no further than what is free around most things */
+    beside = 0,
   ) {
+    this.#beside = beside;
     this.#phases = phases;
     this.#nodes = nodes;
     // A name is no nearer to another node than to its own
@@ -147,7 +151,8 @@ export class Under {
     look: Look,
   ): readonly number[] {
     const at = this.#nodes[node];
-    const search = new Search(spots, floor, this.#phases);
+    const boxes = look.near ? spots.map((it) => this.#withGround(it)) : spots;
+    const search = new Search(boxes, floor, this.#phases);
     const count = look.heads ? this.#discs.length : this.#nodes.length;
     const more = this.#reach + look.beyond;
     this.#discCells.around(
@@ -182,6 +187,11 @@ export class Under {
       },
     );
     return found.size;
+  }
+
+  // Where nothing is free around other things, what the name stands on must be so by itself
+  #withGround(spot: Spot): Spot {
+    return { ...spot, w: spot.w + 2 * this.#beside };
   }
 
   #discFor(index: number, { heads, near, beyond }: Look): Disc {

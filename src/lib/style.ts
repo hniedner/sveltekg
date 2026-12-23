@@ -162,29 +162,38 @@ export interface StateStyles {
   >;
 }
 
-const STATES: StateStyles = {
+/** Whether dark lines are seen better on what the graph is drawn on, or light ones */
+export type Ground = "light" | "dark";
+
+// What is under the pointer stands out most from the ground
+const statesOn = (hovered: string): StateStyles => ({
   node: {
-    hovered: { borderColor: "#111827", borderWidth: 2 },
+    hovered: { borderColor: hovered, borderWidth: 2 },
     selected: { borderColor: "#f59e0b", borderWidth: 4 },
     muted: { color: "#e5e7eb" },
   },
   edge: {
-    hovered: { color: "#111827" },
+    hovered: { color: hovered },
     muted: { color: "#e5e7eb" },
   },
+});
+const STATES: Record<Ground, StateStyles> = {
+  light: statesOn("#111827"),
+  dark: statesOn("#f9fafb"),
 };
 
 // Each state's fields over its default ones
 function resolveStates(
   { node, edge }: NonNullable<GraphStyle["states"]>,
   report: Report,
+  own: StateStyles,
 ): StateStyles {
   const ofNode = (state: keyof StateStyles["node"]) => ({
-    ...STATES.node[state],
+    ...own.node[state],
     ...usable(fieldsOf(NODE), [node?.[state]], report),
   });
   const ofEdge = (state: keyof StateStyles["edge"]) => ({
-    ...STATES.edge[state],
+    ...own.edge[state],
     ...usable<Pick<EdgeStyle, "color" | "width">>(
       ["color", "width"],
       [edge?.[state]],
@@ -210,6 +219,8 @@ export interface Styles {
   /** The radius of a node without a style by its type or of its own */
   readonly size: number;
   readonly states: StateStyles;
+  /** The same on a dark ground */
+  readonly onDark: StateStyles;
   readonly issues: readonly DataIssue[];
 }
 
@@ -220,6 +231,7 @@ export function resolveStyles(
   const issues: DataIssue[] = [];
   const report: Report = (field, value, of) =>
     issues.push({ kind: "unusable-style", field, value, of });
+  const states = rules.graphStyle?.states ?? {};
   const given = edges.map((edge) => givenEdgeStyle(edge, rules, report));
   return {
     nodes: nodes.map((node) => resolveNodeStyle(node, rules, report)),
@@ -227,7 +239,8 @@ export function resolveStyles(
     given,
     // What cannot be used in it is told for each node already
     size: merge(NODE, [[rules.graphStyle?.node]], () => undefined).size,
-    states: resolveStates(rules.graphStyle?.states ?? {}, report),
+    states: resolveStates(states, report, STATES.light),
+    onDark: resolveStates(states, () => undefined, STATES.dark),
     issues,
   };
 }

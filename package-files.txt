@@ -36,6 +36,8 @@ package/dist/drawing.d.ts
 package/dist/drawing.js
 package/dist/dress.d.ts
 package/dist/dress.js
+package/dist/edge-label.d.ts
+package/dist/edge-label.js
 package/dist/edge-line.d.ts
 package/dist/edge-line.js
 package/dist/edge-look.d.ts
@@ -54,6 +56,8 @@ package/dist/label-pen.d.ts
 package/dist/label-pen.js
 package/dist/label-text.d.ts
 package/dist/label-text.js
+package/dist/label-way.d.ts
+package/dist/label-way.js
 package/dist/labels.d.ts
 package/dist/labels.js
 package/dist/layout/auto.d.ts

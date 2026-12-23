@@ -3,26 +3,23 @@ import type { DrawnEdge, DrawnGraph, Ranks } from "./graph.ts";
 import type { Run } from "./layout/drawn.ts";
 import type { Line } from "./layout/line.ts";
 import type { Place } from "./layout/place.ts";
-import type { Styles } from "./style.ts";
+import type { Ground, StateStyles, Styles } from "./style.ts";
 import type { EdgeStyle, GraphEdge } from "./types.ts";
 
 type Look = Pick<EdgeStyle, "color" | "width">;
 
 // Where a layout puts each node under one other, the edges to those are the outline of the graph, and the others are
 // lighter: many of them cross. On white and on black ground each has the same contrast
-const WEIGHTS: Record<"light" | "dark", { main: Required<Look>; other: Look }> =
-  {
-    light: {
-      main: { color: "#4b5563", width: 2 },
-      other: { color: "#949494", width: 1 },
-    },
-    dark: {
-      main: { color: "#d1d5db", width: 2 },
-      other: { color: "#6f7785", width: 1 },
-    },
-  };
-
-type Ground = keyof typeof WEIGHTS;
+const WEIGHTS: Record<Ground, { main: Required<Look>; other: Look }> = {
+  light: {
+    main: { color: "#4b5563", width: 2 },
+    other: { color: "#949494", width: 1 },
+  },
+  dark: {
+    main: { color: "#d1d5db", width: 2 },
+    other: { color: "#6f7785", width: 1 },
+  },
+};
 
 /** What the graph is drawn on, and at which share of their size its lines are */
 export interface Sight {
@@ -30,6 +27,12 @@ export interface Sight {
   readonly share: number;
 }
 export const FULL: Sight = { ground: "light", share: 1 };
+
+/** What the states of nodes and edges change on this ground */
+export const statesIn = (
+  { states, onDark }: Pick<Styles, "states" | "onDark">,
+  { ground }: Sight,
+): StateStyles => (ground === "dark" ? onDark : states);
 
 // Lines are styled anew only from one such step to the next while the view is zoomed
 const stepOf = (share: number) =>
@@ -137,9 +140,10 @@ function weightOf({ isMain }: Run, { ground, share }: Sight): Partial<Look> {
 export function lookOf(
   index: number,
   run: Run,
-  { edges, given, states }: Pick<Styles, "edges" | "given" | "states">,
+  styles: Pick<Styles, "edges" | "given" | "states" | "onDark">,
   sight: Sight,
 ): Omit<DrawnEdge, "edge" | "label"> {
+  const { edges, given } = styles;
   const own = given[index];
   const lookAt = (seen: Sight) => ({
     ...edges[index],
@@ -158,7 +162,7 @@ export function lookOf(
     ranks: undefined,
     round: undefined,
     ...way,
-    states: states.edge,
+    states: statesIn(styles, sight).edge,
   };
 }
 

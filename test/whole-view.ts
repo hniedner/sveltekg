@@ -4,6 +4,7 @@
 import type { GraphData } from "../src/lib/data.ts";
 import { pointsOf } from "../src/lib/edge-line.ts";
 import { Keys, toGraph } from "../src/lib/graph.ts";
+import { labels } from "../src/lib/labels.ts";
 import { lettersOf, radiusIn } from "../src/lib/legible.ts";
 import { namingOf } from "../src/lib/layout/naming.ts";
 import { boxOf, type Place, type Places } from "../src/lib/layout/place.ts";
@@ -16,10 +17,12 @@ import { middleOf, PADDING, zoomOf } from "../src/lib/room.ts";
 import { resolveStyles } from "../src/lib/style.ts";
 import type { GraphLayout, LayoutOptions } from "../src/lib/types.ts";
 import { view } from "../src/lib/view.ts";
+import { recorder, wayOf, type Ink } from "./label-stage.ts";
 
 const FONT = 14;
 const LINE = 1.2 * FONT;
-const width = (text: string) => 0.55 * FONT * text.length;
+const CHARACTER = 0.55;
+const width = (text: string) => CHARACTER * FONT * text.length;
 
 interface Screen {
   readonly width: number;
@@ -31,6 +34,13 @@ export interface Asked {
   readonly layout?: GraphLayout;
   readonly options?: LayoutOptions;
   readonly covers?: readonly Cover[];
+  /**
+   * With a way of labels the names are written by the drawing's own writer, on a canvas that records, and are read by
+   * `drawn()`: it needs `withFonts()`
+   */
+  readonly way?: "off" | "plain" | "pills";
+  /** The states of nodes, by their ids */
+  readonly states?: Readonly<Record<string, Partial<typeof PLAIN>>>;
 }
 
 export interface Dot extends Place {
@@ -99,8 +109,21 @@ function camera(screen: Screen, places: Places) {
   };
 }
 
+// The writer of the drawing's labels, on a canvas of its own
+function writerOn(parts: Omit<Parameters<typeof labels>[1], "element">) {
+  const element = document.createElement("div");
+  element.style.font = `${FONT}px sans-serif`;
+  element.style.color = "rgb(1, 2, 3)";
+  element.style.backgroundColor = "rgb(250, 251, 252)";
+  const canvas = document.createElement("canvas");
+  element.append(canvas);
+  document.body.append(element);
+  const { drawn } = recorder(canvas, CHARACTER);
+  return { ...labels(canvas, { ...parts, element }), drawn };
+}
+
 export function wholeView(data: GraphData, asked: Asked) {
-  const { view: screen, covers = [] } = asked;
+  const { view: screen, covers = [], way, states = {} } = asked;
   const positions = placesOf(data, asked);
   const places = new Map(positions.follow());
   const { drawn, runOf, active } = positions;
@@ -124,7 +147,11 @@ export function wholeView(data: GraphData, asked: Asked) {
     setCustomBBox: seeing.setBox,
     refresh: () => undefined,
     setSetting: (_: string, ratio: number) => void (least = ratio),
-    getNodeState: () => ({ isHovered: false, spotlit: false, ...PLAIN }),
+    getNodeState: (key: string) => ({
+      ...PLAIN,
+      ...states[graph.getNodeAttribute(key, "node").id],
+    }),
+    getEdgeState: () => ({ isHovered: false, muted: false }),
     getCamera: () => ({
       get ratio() {
         return seeing.state.ratio;
@@ -137,7 +164,7 @@ export function wholeView(data: GraphData, asked: Asked) {
       setState: (to: object) => Object.assign(seeing.state, to),
     }),
   };
-  const it = view(sigma, keys, (...asked) => names.ends(...asked));
+  const it = view(sigma, keys, (...asked) => (writer ?? names).ends(...asked));
   const font = () => lettersOf(graph.order, screen, FONT);
   const names = new Chooser(
     {
@@ -149,10 +176,20 @@ export function wholeView(data: GraphData, asked: Asked) {
     },
     () => text(screen),
   );
+  const writer =
+    way &&
+    writerOn({
+      sigma,
+      share: it.share,
+      middle: () => middleOf(seeing.box()),
+      covers: () => covers,
+      redraw: () => undefined,
+    });
+  if (writer) wayOf(writer, way);
   const apart = drawn?.apart;
   const inPixels = active !== undefined;
   it.measure(10, graph, apart ?? null, inPixels);
-  names.moved({
+  (writer ?? names).moved({
     ...{ arrived: true, anew: true, inPixels, apart: apart ?? null },
     naming: namingOf(data, drawn),
   });
@@ -216,7 +253,8 @@ export function wholeView(data: GraphData, asked: Asked) {
       return {
         source: from.node.id,
         target: to.node.id,
-        width: edge.width,
+        // As it is drawn: no line is thinner than a pixel, and heads go by that too
+        width: Math.max(1, edge.width * it.share()),
         through,
       };
     });
@@ -231,6 +269,11 @@ export function wholeView(data: GraphData, asked: Asked) {
     closest: () => 1 / least,
     dots,
     names: namesAt,
+    /** What the writer of the labels has drawn where the whole graph is seen, in pixels of the view */
+    drawnLabels: (): Ink[] => {
+      writer!.draw();
+      return writer!.drawn();
+    },
     /** The names are chosen anew, as for another font: those that stood keep their places */
     choose: () => names.stale(),
     lines,
@@ -238,4 +281,9 @@ export function wholeView(data: GraphData, asked: Asked) {
   };
 }
 
-const PLAIN = { selected: false, muted: false };
+const PLAIN = {
+  isHovered: false,
+  spotlit: false,
+  selected: false,
+  muted: false,
+};

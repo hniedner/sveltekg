@@ -147,12 +147,20 @@ function onTwo(label: string, wide: number, text: Text): Block | undefined {
   return block && block.w <= mostOf(wide, text) ? block : undefined;
 }
 
-/** A name on so many lines as even as may be, broken between words; undefined where it has fewer */
+/** A text on so many lines as even as may be, broken between its `words`; undefined where it has fewer */
+export const brokenAt = (
+  words: RegExp,
+  text: string,
+  count: number,
+  width: (text: string) => number,
+) => evenly(text.match(words) ?? [], count, { width });
+
+/** The same of a name */
 export const foldOf = (
   label: string,
-  text: Pick<Text, "width">,
+  { width }: Pick<Text, "width">,
   count: number,
-) => evenly(wordsOf(label), count, text);
+) => brokenAt(WORDS, label, count, width);
 
 /** The one way to write a name where a layout has left room for it: cut only where that is too narrow */
 export function blockIn(

@@ -33,6 +33,18 @@ export async function pixels(
   return decode(drawing.page(), png.toString("base64"));
 }
 
+// The share of what is drawn that is another in the two: 0 where they are the same, over 1 where nothing is
+export function unlike(a: Pixels, b: Pixels): number {
+  if (a.width !== b.width || a.height !== b.height) return Infinity;
+  let [differs, drawn] = [0, 0];
+  for (let i = 0; i < b.data.length; i += 1) {
+    differs += Math.abs(a.data[i] - b.data[i]);
+    // The first pixel is the surface's
+    drawn += Math.abs(b.data[i] - b.data[i % 4]);
+  }
+  return differs / drawn;
+}
+
 // Without its outermost pixels: at a fractional position the screenshot takes in the page beside the drawing
 const EDGE = 3;
 
