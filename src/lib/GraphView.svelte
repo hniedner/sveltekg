@@ -6,6 +6,7 @@
   import { usableData } from "./data.js";
   import GraphControls from "./GraphControls.svelte";
   import GraphKeys from "./GraphKeys.svelte";
+  import GraphNotices from "./GraphNotices.svelte";
   import GraphText from "./GraphText.svelte";
   import type { Positions } from "./layout/positions.ts";
   import { listener, warn } from "./issues.js";
@@ -14,6 +15,7 @@
   import { DEFAULT_MESSAGES, mergeMessages } from "./messages.js";
   import { prefersStill } from "./motion.js";
   import { own } from "./own.js";
+  import { PicturesAsked } from "./pictures-asked.svelte.js";
   import { Pointer, type Handlers } from "./pointer.js";
   import { after, NO_WISH, present, type Shown, type Wish } from "./present.js";
   import { start, untracked, type Stage } from "./stage.js";
@@ -28,6 +30,7 @@
     GraphNode,
     LayoutFunction,
     NodeStyle,
+    PictureOptions,
     ResolvedLayout,
     SomeOf,
   } from "./types.ts";
@@ -156,6 +159,15 @@
     ask({ to: id });
   }
 
+  /**
+   * A PNG picture of the drawing as it is by then, or of the whole graph. Asked for while the drawing is loading, or while
+   * the nodes are on their way out of sight, it comes with the end of that. Where there can be none the promise is
+   * rejected, with an Error that says why
+   */
+  export function toPng(options?: PictureOptions): Promise<Blob> {
+    return pictures.ask(options);
+  }
+
   const clicks: Handlers = {
     click: (node, click) => onnodeclick?.(own<Node>(node), click),
     dblclick: (node, click) => {
@@ -203,14 +215,10 @@
 
   // Each issue once for the same data
   const unheard = listener();
-  function tell(issues: readonly DataIssue[]): void {
-    const fresh = unheard(data, issues);
-    untrack(() =>
-      fresh.forEach((issue) =>
-        (ondataissue ?? warn)(own<DataIssue<Node, Edge>>(issue)),
-      ),
-    );
-  }
+  const hear = (issue: DataIssue) =>
+    (ondataissue ?? warn)(own<DataIssue<Node, Edge>>(issue));
+  const tell = (issues: readonly DataIssue[]) =>
+    untrack(() => unheard(data, issues).forEach(hear));
 
   function report({ active, issues }: Positions): void {
     resolved = active ?? "own";
@@ -283,6 +291,12 @@
   });
   $effect(() => stage?.drawing.setDraggable(draggable));
 
+  const pictures = new PicturesAsked(() => ({
+    no: data.nodes.length === 0 ? "empty" : notice,
+    drawing: arranging ? undefined : stage?.drawing,
+    places: () => shown!.positions,
+  }));
+
   // Untracked, as below: a handler may read and change the application's state
   $effect(() => {
     const now = resolved;
@@ -296,16 +310,7 @@
   {#if data.nodes.length === 0}
     <p class="skg-notice">{words.empty}</p>
   {:else}
-    {#if notice}
-      <p class="skg-notice">{words[notice]}</p>
-    {:else if slow}
-      <p class="skg-notice">{words.slow}</p>
-    {/if}
-    <div role="status">
-      {#if arranging}
-        <p class="skg-notice">{words.arranging}</p>
-      {/if}
-    </div>
+    <GraphNotices {words} notice={notice ?? (slow && "slow")} {arranging} />
     {#if !without}
       <div class="skg-stage">
         <GraphKeys

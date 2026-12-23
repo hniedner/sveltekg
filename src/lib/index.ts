@@ -27,6 +27,7 @@ export type {
   GraphLegendMessages,
   GraphMenuItem,
   MenuPoint,
+  PictureOptions,
   NodeShape,
   NodeStyle,
   ResolvedLayout,

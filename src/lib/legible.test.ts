@@ -107,6 +107,7 @@ function staged(data: GraphData, places: Places, size = 10) {
       };
     },
     getDimensions: () => SCREEN,
+    getCustomBBox: () => box ?? null,
     setCustomBBox: (to: typeof box) => {
       box = to;
     },
@@ -121,6 +122,7 @@ function staged(data: GraphData, places: Places, size = 10) {
         return state.ratio;
       },
       getState: () => ({ ...state }),
+      getPreviousState: () => ({ ...state }),
       isAnimating: () => false,
       setState,
       animate: setState,
@@ -461,4 +463,23 @@ test("the nodes that are singled out are drawn anew when the share has changed, 
   share = 0.8;
   it.drawn();
   expect(drawn).toHaveLength(2);
+});
+
+test("a glimpse of the whole graph has the limits that it has when it is shown whole, and gives the view's back", () => {
+  const { data, places } = rows(10_000);
+  const { it, limits, show, now, wheel } = staged(data, places);
+  const grown = graph([...data.nodes.map(({ id }) => id), "far"].join(" "));
+  const there = new Map([...places, ["far", { x: 50_000, y: 0 }]]);
+  show(grown, there);
+  it.leave();
+  wheel(1000);
+  const [before, limit] = [now(), limits.at(-1)];
+  const back = it.glimpse(there);
+  const glimpsed = limits.at(-1);
+  expect(glimpsed).toBeLessThan(limit!);
+  back();
+  expect(now()).toEqual(before);
+  expect(limits.at(-1)).toBe(limit);
+  it.fit(there);
+  expect(limits.at(-1)).toBe(glimpsed);
 });

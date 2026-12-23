@@ -65,54 +65,69 @@ function zoomOf(sigma: Seen): number {
   return Math.hypot(to.x - from.x, to.y - from.y);
 }
 
-// From which zoom the label of each node shows, by its key
+// Which labels show, as they were chosen last
+interface Choice {
+  /** From which zoom that of each node shows, by its key */
+  readonly from: ReadonlyMap<string, number>;
+  /** The zoom at which the graph was whole then */
+  readonly whole: number;
+  /** How close the view could come then */
+  readonly nearest: number;
+}
+
+function choose(sigma: Seen, pen: Pen, whole: number, nearest: number): Choice {
+  const graph = sigma.getGraph();
+  const nodes = graph.mapNodes((key, { x, y, label, size }) => ({
+    x,
+    y,
+    label: pen.short(label),
+    size,
+    edges: graph.degree(key),
+  }));
+  const zooms = zoomsOf(nodes, ladderOf(whole / FURTHEST, whole / nearest), {
+    width: pen.width,
+    height: pen.height,
+  });
+  const from = new Map(
+    graph.mapNodes((key) => key).map((key, i) => [key, zooms[i]]),
+  );
+  return { from, whole, nearest };
+}
+
 function chooser(sigma: Seen, pen: Pen, closest: () => number) {
-  let from = new Map<string, number>();
-  // The zoom at which the graph was whole then
-  let whole = 0;
-  // How close the view could come then
-  let nearest = 0;
+  let choice: Choice = { from: new Map(), whole: 0, nearest: 0 };
   let isStale = true;
   let movement: Movement = { arrived: true };
-  const choose = (now: number) => {
-    whole = now;
-    nearest = closest();
-    const graph = sigma.getGraph();
-    const nodes = graph.mapNodes((key, { x, y, label, size }) => ({
-      x,
-      y,
-      label: pen.short(label),
-      size,
-      edges: graph.degree(key),
-    }));
-    const zooms = zoomsOf(nodes, ladderOf(whole / FURTHEST, whole / nearest), {
-      width: pen.width,
-      height: pen.height,
-    });
-    from = new Map(
-      graph.mapNodes((key) => key).map((key, i) => [key, zooms[i]]),
-    );
-    isStale = false;
+  const isOther = (now: number) => {
+    const { whole, nearest } = choice;
+    return now > whole * OTHER || now * OTHER < whole || closest() < nearest;
   };
-  const isOther = (now: number) =>
-    now > whole * OTHER || now * OTHER < whole || closest() < nearest;
   return {
+    /** Answers with what brings back those that are chosen now */
+    keep() {
+      const before = [choice, isStale] as const;
+      return () => {
+        [choice, isStale] = before;
+      };
+    },
     stale() {
       isStale = true;
     },
     moved(now: Movement) {
       movement = now;
       isStale = true;
-      if (now.settling) from = new Map();
+      if (now.settling) choice = { ...choice, from: new Map() };
     },
     /** Those chosen before go along while the nodes move */
     refresh(zoom: number): void {
       const now = zoom * sigma.getCamera().ratio;
       // It is 0 where a side is as long as the margins around the graph: no label has room, and to find that out takes long
-      if (now > 0 && movement.arrived && (isStale || isOther(now))) choose(now);
+      if (now <= 0 || !movement.arrived || !(isStale || isOther(now))) return;
+      choice = choose(sigma, pen, now, closest());
+      isStale = false;
     },
     shows: (key: string, zoom: number) =>
-      (from.get(key) ?? Infinity) <= zoom * NEARLY,
+      (choice.from.get(key) ?? Infinity) <= zoom * NEARLY,
   };
 }
 
@@ -224,6 +239,8 @@ export function labels(
       writeEdge(sigma, pen, share());
     },
     clear: () => pen.clear(),
+    /** Until what it answers with is called the graph may be drawn otherwise, without another choice of labels after it */
+    keep: () => choice.keep(),
     /** A node stands elsewhere */
     changed: () => choice.stale(),
     /** Other styles: `isOther` if a label or the size of a node is another one */

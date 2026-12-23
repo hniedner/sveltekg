@@ -40,3 +40,10 @@ button:not([class]) {
   overflow: hidden;
   transform: translateX(1px);
 }
+/* Its own size, wherever the window ends */
+.at-corner {
+  width: 600px;
+}
+.low {
+  --skg-height: 40px;
+}

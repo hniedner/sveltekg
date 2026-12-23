@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onMount, untrack } from "svelte";
   import {
     GraphView,
     type GraphEdge,
@@ -44,6 +44,8 @@
 
   let data = $state.raw(page === "settle-grown" ? grown : first);
   let graph = $state<{ fit(): void; flyTo(id: string): void }>();
+  // For the specs about the picture of the drawing
+  onMount(() => void Object.assign(window, { graph }));
   // The buttons over the drawing have words of this page, none like its own button's
   const words = { zoomIn: "Closer", fit: "All of it" };
 

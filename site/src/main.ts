@@ -13,6 +13,7 @@ import LegendPale from "./LegendPale.svelte";
 import Menu from "./Menu.svelte";
 import MenuAlone from "./MenuAlone.svelte";
 import OwnLayout from "./OwnLayout.svelte";
+import Png from "./Png.svelte";
 import Legible from "./Legible.svelte";
 import Restyle from "./Restyle.svelte";
 import Search from "./Search.svelte";
@@ -44,6 +45,8 @@ else if (page.startsWith("layout-"))
   mount(Layouts, { target: document.body, props: { page } });
 else if (page.startsWith("own-"))
   mount(OwnLayout, { target: document.body, props: { page } });
+else if (page.startsWith("png-"))
+  mount(Png, { target: document.body, props: { page } });
 else if (page.startsWith("settle-"))
   mount(Settle, { target: document.body, props: { page } });
 else if (page.startsWith("style-"))

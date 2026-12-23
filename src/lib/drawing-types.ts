@@ -5,7 +5,7 @@ import type { Movement } from "./labels.ts";
 import type { Target } from "./pointer.ts";
 import type { nodeStates } from "./states.ts";
 import type { Styles } from "./style.ts";
-import type { GraphEdge, GraphNode } from "./types.ts";
+import type { GraphEdge, GraphNode, PictureOptions } from "./types.ts";
 
 export interface Drawing {
   /** Replaces what is drawn, whose nodes are on their way or have arrived; the view stays where it is */
@@ -53,6 +53,8 @@ export interface Drawing {
   setDraggable(draggable: boolean): void;
   /** The node the keyboard is on keeps its label, whole */
   current(id: string | undefined): void;
+  /** Rejected with the reason where there can be none. The places are those of the whole graph */
+  picture(places: Places, options: PictureOptions): Promise<Blob>;
   destroy(): void;
 }
 

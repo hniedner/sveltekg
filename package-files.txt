@@ -10,6 +10,8 @@ package/dist/GraphLegend.svelte
 package/dist/GraphLegend.svelte.d.ts
 package/dist/GraphMenu.svelte
 package/dist/GraphMenu.svelte.d.ts
+package/dist/GraphNotices.svelte
+package/dist/GraphNotices.svelte.d.ts
 package/dist/GraphSample.svelte
 package/dist/GraphSample.svelte.d.ts
 package/dist/GraphSearch.svelte
@@ -94,6 +96,10 @@ package/dist/outline.d.ts
 package/dist/outline.js
 package/dist/own.d.ts
 package/dist/own.js
+package/dist/picture.d.ts
+package/dist/picture.js
+package/dist/pictures-asked.svelte.d.ts
+package/dist/pictures-asked.svelte.js
 package/dist/pinch.d.ts
 package/dist/pinch.js
 package/dist/pointer.d.ts

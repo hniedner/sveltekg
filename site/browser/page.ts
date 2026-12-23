@@ -3,34 +3,44 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 export type Rgb = readonly [number, number, number];
 
-// The drawing's screenshot as pixels, one per CSS pixel. It is decoded in the page from its bytes, which loads no URL,
-// so the policy has no say in it. The pixels come back as one string: as an array of numbers they take so long that a
-// poll runs out of time on a loaded machine.
-async function pixels(drawing: Locator) {
-  const png = await drawing.screenshot({ scale: "css" });
-  const { width, height, base64 } = await drawing
-    .page()
-    .evaluate(async (source) => {
-      const bytes = Uint8Array.from(atob(source), (c) => c.charCodeAt(0));
-      const image = await createImageBitmap(new Blob([bytes]));
-      const { width, height } = image;
-      const context = new OffscreenCanvas(width, height).getContext("2d")!;
-      context.drawImage(image, 0, 0);
-      const { data } = context.getImageData(0, 0, width, height);
-      let binary = "";
-      for (let i = 0; i < data.length; i += 0x8000)
-        binary += String.fromCharCode(...data.subarray(i, i + 0x8000));
-      return { width, height, base64: btoa(binary) };
-    }, png.toString("base64"));
+// A picture's pixels. It is decoded in the page from its bytes, which loads no URL, so the policy has no say in it. The
+// pixels come back as one string: as an array of numbers they take so long that a poll runs out of time on a loaded
+// machine.
+export async function decode(page: Page, png: string) {
+  const { width, height, base64 } = await page.evaluate(async (source) => {
+    const bytes = Uint8Array.from(atob(source), (c) => c.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes]));
+    const { width, height } = image;
+    const context = new OffscreenCanvas(width, height).getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    const { data } = context.getImageData(0, 0, width, height);
+    let binary = "";
+    for (let i = 0; i < data.length; i += 0x8000)
+      binary += String.fromCharCode(...data.subarray(i, i + 0x8000));
+    return { width, height, base64: btoa(binary) };
+  }, png);
   return { width, height, data: Buffer.from(base64, "base64") };
+}
+
+export type Pixels = Awaited<ReturnType<typeof decode>>;
+
+// The drawing's screenshot as pixels, one per CSS pixel, or as many as the screen has
+export async function pixels(
+  drawing: Locator,
+  scale: "css" | "device" = "css",
+): Promise<Pixels> {
+  const png = await drawing.screenshot({ scale });
+  return decode(drawing.page(), png.toString("base64"));
 }
 
 // Without its outermost pixels: at a fractional position the screenshot takes in the page beside the drawing
 const EDGE = 3;
 
 // `edge`: how many of the outermost pixels are left out of a search
-export async function picture(drawing: Locator, edge = EDGE) {
-  const { width, height, data } = await pixels(drawing);
+export const picture = async (drawing: Locator, edge = EDGE) =>
+  search(await pixels(drawing), edge);
+
+export function search({ width, height, data }: Pixels, edge = EDGE) {
   const at = (x: number, y: number): Rgb => {
     const i = (Math.round(y) * width + Math.round(x)) * 4;
     return [data[i], data[i + 1], data[i + 2]] as Rgb;
@@ -175,7 +185,14 @@ export async function spots<Id extends string>(
   colours: Record<Id, Rgb>,
   ids: readonly Id[],
 ) {
-  const shown = await picture(drawing);
+  return spotsIn(await picture(drawing), colours, ids);
+}
+
+export function spotsIn<Id extends string>(
+  shown: Picture,
+  colours: Record<Id, Rgb>,
+  ids: readonly Id[],
+) {
   const found: Partial<Record<Id, Spot>> = {};
   for (const id of ids) {
     const box = shown.find(like(colours[id]));

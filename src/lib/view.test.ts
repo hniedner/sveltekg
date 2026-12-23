@@ -13,6 +13,7 @@ const SCREEN = {
   getDimensions: () => ({ width: 800, height: 400 }),
   viewportToFramedGraph: ({ x, y }: { x: number; y: number }) => ({ x, y }),
   framedGraphToViewport: ({ x, y }: { x: number; y: number }) => ({ x, y }),
+  getCustomBBox: () => null,
   setSetting: () => undefined,
 };
 
@@ -24,11 +25,12 @@ function viewed(ratio = 1) {
     ...SCREEN,
     getGraph: () => graph,
     graphToFramedGraph: ({ x, y }) => ({ x, y }),
-    setCustomBBox: (box) => heard.push(`box from ${box.x[0]}`),
+    setCustomBBox: (box) => heard.push(`box from ${box?.x[0]}`),
     refresh: () => undefined,
     getCamera: () => ({
       ratio,
       getState: () => ({ x: 0.5, y: 0.5, angle: 0, ratio }),
+      getPreviousState: () => ({ x: 0.4, y: 0.4, angle: 0, ratio }),
       isAnimating: () => false,
       cancelAnimation: () => heard.push("stop"),
       setState: (to) => heard.push(`jump to ${to.x} at ${to.ratio}`),
@@ -76,6 +78,18 @@ test("a view that is closer already stays as close", () => {
   expect(since()).toEqual(["stop", "jump to 1 at 0.1"]);
 });
 
+test("a glimpse of the whole graph stops no glide, and leaves the view, how it moved last and the sizes as they were", () => {
+  const { it, since } = viewed(0.1);
+  const back = it.glimpse(later);
+  expect(since()).toEqual(["jump to 0.5 at 1", "box from 5"]);
+  back();
+  expect(since()).toEqual([
+    "box from undefined",
+    "jump to 0.4 at 0.1",
+    "jump to 0.5 at 0.1",
+  ]);
+});
+
 test("a zoom by the user leaves it to them, and goes on", () => {
   const { it, since } = viewed();
   it.fit(start);
@@ -111,6 +125,7 @@ function zoomable(ratio = 1) {
       return state.ratio;
     },
     getState: () => ({ ...state }),
+    getPreviousState: () => ({ ...state }),
     isAnimating: () => target !== undefined,
     setState: (to: Partial<typeof state>) => {
       state = { ...state, ...to };
@@ -301,6 +316,7 @@ function placed(ratio = 1) {
       return state.ratio;
     },
     getState: () => ({ ...state }),
+    getPreviousState: () => ({ ...state }),
     isAnimating: () => target !== undefined,
     setState: (to: Partial<typeof state>) => {
       state = { ...state, ...to };
@@ -325,6 +341,7 @@ function placed(ratio = 1) {
     viewportToGraph: framed,
     framedGraphToViewport: onScreen,
     graphToViewport: onScreen,
+    getCustomBBox: () => null,
     setSetting: () => undefined,
   };
   return {
@@ -528,6 +545,7 @@ test("in a large graph the view comes as close to a node as the nodes need to be
       viewportToFramedGraph: ({ x, y }) => ({ x: x / 580, y: y / 580 }),
       getDimensions: () => ({ width: 600, height: 600 }),
       setCustomBBox: () => undefined,
+      getCustomBBox: () => null,
       refresh: () => undefined,
       setSetting: () => undefined,
       getCamera: () => ({
@@ -535,6 +553,7 @@ test("in a large graph the view comes as close to a node as the nodes need to be
           return ratio;
         },
         getState: () => ({ x: 0.5, y: 0.5, angle: 0, ratio }),
+        getPreviousState: () => ({ x: 0.5, y: 0.5, angle: 0, ratio }),
         isAnimating: () => false,
         cancelAnimation: () => undefined,
         setState: (to) => (ratio = to.ratio ?? ratio),
