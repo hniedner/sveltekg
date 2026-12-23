@@ -1,7 +1,17 @@
 // The drawing in a real browser, against the site's build under its strict policy. No reference images: the
 // drawing's own screenshot is compared with its corner, where nothing is drawn.
-import { expect, test } from "@playwright/test";
-import { clicks, look, picture, settle, watch } from "./page.ts";
+import { expect, test, type Locator } from "@playwright/test";
+import { atRest, clicks, like, look, picture, settle, watch } from "./page.ts";
+
+// A click on the only node, where it has come to rest: beside the middle, at whose other side its name is
+async function clickNode(drawing: Locator) {
+  const spot = async () => (await picture(drawing)).find(like([37, 99, 235]));
+  await expect.poll(async () => (await spot()).count).toBeGreaterThan(100);
+  const { left, top, width, height } = await atRest(drawing.page(), spot);
+  await drawing.click({
+    position: { x: left + width / 2, y: top + height / 2 },
+  });
+}
 
 for (const [query, name, expected] of [
   ["?case=sample", "Anatomy sample: 3 nodes, 2 edges", { anywhere: true }],
@@ -37,7 +47,7 @@ test("a click on a node hands over the application's object, a click on empty ca
   await drawing.click({ position: { x: 5, y: 5 } });
   // Two clicks in quick succession are a double click to the drawing, so the second would be no click
   await page.clock.fastForward(1000);
-  await drawing.click();
+  await clickNode(drawing);
   await expect(clicks(page)).toHaveText(["Heart: the application's object"]);
 });
 
@@ -65,7 +75,7 @@ test("new data replaces the drawing and the text, and no data removes both", asy
   await replace.click();
   await expect(drawing).toHaveAccessibleName("Changing data: 1 node, 0 edges");
   await expect.poll(() => look(drawing)).toMatchObject({ middle: true });
-  await drawing.click();
+  await clickNode(drawing);
   await expect(clicks(page)).toHaveText(["Lung: the application's object"]);
 
   await replace.click();
@@ -100,7 +110,7 @@ test("the drawing follows its element's size, also when the window keeps its own
   await page.getByRole("button", { name: "Narrow the graph" }).click();
   await expect(drawing).toHaveCSS("width", "298px");
   await expect.poll(() => look(drawing)).toMatchObject({ middle: true });
-  await drawing.click();
+  await clickNode(drawing);
   await expect(clicks(page)).toHaveText(["Heart: the application's object"]);
 });
 
@@ -130,7 +140,7 @@ test("ids named like an object's own properties are drawn, and so is the data af
   await expect.poll(() => look(drawing)).toMatchObject({ anywhere: true });
   await page.getByRole("button", { name: "Replace the data" }).click();
   await expect.poll(() => look(drawing)).toMatchObject({ middle: true });
-  await drawing.click();
+  await clickNode(drawing);
   await expect(clicks(page)).toHaveText(["Heart: the application's object"]);
   expect(errors).toEqual([]);
 });
