@@ -430,3 +430,49 @@ test("many nodes on one place, as those a layout knows nothing of, are looked at
   expect(from.slice(0, 9)).not.toEqual(zooms(labelled, [1, 2]));
   expect(comparisons).toBeLessThan(1000);
 });
+
+// Boxes of 20 by 10 whose nodes are at these places, and whose middles are so far right of them
+const box = (x: number, y: number, shift = 0) => ({
+  x,
+  y,
+  shift,
+  width: 20,
+  height: 10,
+});
+test.each([
+  ["side by side, as far apart as the room", box(25, 0), false],
+  ["side by side, a little closer", box(24.9, 0), true],
+  ["one below the other, as far apart as the room", box(0, 15), false],
+  ["one below the other, a little closer", box(0, 14.9), true],
+  ["of nodes on one place, as far apart", box(0, 0, 25), false],
+  ["of nodes on one place, a little closer", box(0, 0, 24.9), true],
+])(
+  "two labels meet where they are closer than the room: %s",
+  (_, other, is) => {
+    expect(meets(box(0, 0), other, 1, 5)).toBe(is);
+    expect(meets(other, box(0, 0), 1, 5)).toBe(is);
+  },
+);
+
+test("a label keeps off the largest node of a place whichever is the first there, and off one of half a pixel", () => {
+  const label = at(0, 0, "abcd");
+  const [small, large] = [5, 40].map((size) => at(30, 0, "", { size }));
+  const wanted = clearing([label, large], LADDER, 0)[0];
+  expect(wanted).toBeGreaterThan(clearing([label, small], LADDER, 0)[0]);
+  expect(clearing([label, small, large], LADDER, 0)[0]).toBe(wanted);
+  expect(clearing([label, large, small], LADDER, 0)[0]).toBe(wanted);
+  const speck = at(10, 0, "", { size: 0.5 });
+  expect(clearing([label, speck], [1, 2, 4, 8], 0)[0]).toBe(8);
+});
+
+test("a tiny node under the very end of a label is found, wherever the two stand", () => {
+  // The label of 28 px begins 5 px from its node
+  const found = Array.from({ length: 40 }, (_, x) =>
+    clearing(
+      [at(x, 0, "abcd", { size: 1 }), at(x + 33, 0, "", { size: 1 })],
+      [1, 8],
+      0,
+    ),
+  );
+  expect(found.filter(([from]) => from !== 8)).toEqual([]);
+});

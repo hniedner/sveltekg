@@ -28,7 +28,15 @@ test.each([
     data,
     { positions: moved, fit: false },
     { ...no, still: true },
-    ["show", "arrived"],
+    ["show", "arrived still"],
+  ],
+  [
+    "also in a drawing that is a new one for places that are known",
+    undefined,
+    data,
+    stay,
+    { ...no, still: true },
+    ["show", "arrived still"],
   ],
   ["else only the styles change", shown, data, stay, no, ["restyle"]],
   [
@@ -111,8 +119,10 @@ test.each([
     show: call("show"),
     restyle: call("restyle"),
     fit: call("fit"),
-    place: (_: unknown, arrived: boolean) =>
-      void calls.push(arrived ? "arrived" : "place"),
+    place: (_: unknown, arrived: boolean, still: boolean) =>
+      void calls.push(
+        `${arrived ? "arrived" : "on the way"}${still ? " still" : ""}`,
+      ),
     jumpTo: (id: string) => void calls.push(`jump to ${id}`),
     glideTo: (id: string) => void calls.push(`glide to ${id}`),
     zoom: (steps: number, still: boolean) =>

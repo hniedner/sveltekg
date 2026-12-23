@@ -62,11 +62,12 @@ function freeFor(box: Box, view: Sides, { x, reach }: End): number {
   const wide = lengthOf(box.x);
   const right = x - box.x[0];
   const zoom = height / lengthOf(box.y);
-  const beyond = right * zoom + reach + FREE - view.width / 2;
-  const moved = (2 * beyond) / zoom - wide;
-  if ((wide + moved) * zoom <= inner) return moved;
-  // From the left edge on
+  // Where its node may be at most, from the left edge on
   const left = (view.width + inner) / 2 - FREE - reach;
+  if (right * zoom <= left) {
+    const beyond = right * zoom + reach + FREE - view.width / 2;
+    return (2 * beyond) / zoom - wide;
+  }
   return left > 0
     ? Math.max(inner / zoom, (inner * right) / left) - wide
     : Infinity;
@@ -106,13 +107,15 @@ function tighten(neededAt: Needed, enough: number): number {
   return most;
 }
 
-/** The box with room at its right for the labels that show where all of it is seen, which `ends` tells for a zoom */
+/**
+ * The box with room at its right for the labels that show where all of it is seen, which `ends` tells for a zoom. The view
+ * has room for the box itself
+ */
 export function withRoom(
   box: Box,
   view: Sides,
   ends: (whole: number) => readonly End[],
 ): Box {
-  if (innerOf(view).width <= 0) return box;
   const most = mostFor(box, view);
   // What the labels need that show where so much is free
   const neededAt = (free: number) => {
