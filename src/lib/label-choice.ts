@@ -29,6 +29,8 @@ interface Box {
   readonly height: number;
 }
 
+/** Between a node at its full size and its label, in pixels */
+export const GAP = 4;
 const STEPS = 12;
 // Between two labels in pixels, at the furthest step and at the closest: a graph seen whole is no wall of text
 const FAR_ROOM = 40;
@@ -125,15 +127,43 @@ function widestReach(boxes: readonly Box[]): number {
   return width + most - least;
 }
 
+type Meets = typeof meets;
+
+// Whether a label would lie over a node, there or closer
+function overNodes(nodes: readonly Labelled[], text: TextSize, meet: Meets) {
+  const discs = nodes.map(({ x, y, size }) => ({
+    x,
+    y,
+    shift: 0,
+    width: 2 * size,
+    height: 2 * size,
+  }));
+  const largest = discs.reduce((most, { width }) => Math.max(most, width), 0);
+  return (zoom: number, reach: number) => {
+    const squares = new Squares(
+      zoom,
+      reach + GAP + largest,
+      (text.height + largest) / 2,
+    );
+    discs.forEach((disc) => squares.add(disc));
+    return (box: Box) => {
+      const label = { ...box, shift: box.shift + GAP };
+      return squares.some(label, (disc) => meet(label, disc, zoom, 0));
+    };
+  };
+}
+
 /**
  * The zoom of the ladder from which each node's label shows; Infinity for one that never does. From far to near, a label
- * that shows stays, and those that fit are added, of the nodes with the most edges first
+ * that shows stays, and those that fit are added, of the nodes with the most edges first. Those that begin at the zoom
+ * `clear` or closer lie over no node either
  */
 export function zoomsOf(
   nodes: readonly Labelled[],
   ladder: readonly number[],
   text: TextSize,
   meet = meets,
+  clear = Infinity,
 ): number[] {
   const from = nodes.map(() => Infinity);
   let waiting = nodes
@@ -142,15 +172,22 @@ export function zoomsOf(
     .sort((a, b) => b.edges - a.edges)
     .map(({ index }) => ({ index, box: boxOf(nodes[index], text) }));
   const reach = widestReach(waiting.map(({ box }) => box));
+  const furthest = waiting.reduce(
+    (most, { box }) => Math.max(most, box.shift + box.width / 2),
+    0,
+  );
+  const over = overNodes(nodes, text, meet);
   const shown: Box[] = [];
   ladder.forEach((zoom, step) => {
     const share = step / Math.max(1, ladder.length - 1);
     const room = FAR_ROOM + (NEAR_ROOM - FAR_ROOM) * share;
     const squares = new Squares(zoom, reach + room, text.height + room);
     shown.forEach((box) => squares.add(box));
+    const isOver = zoom >= clear ? over(zoom, furthest) : () => false;
+    const isTaken = (box: Box) =>
+      squares.some(box, (other) => meet(box, other, zoom, room)) || isOver(box);
     waiting = waiting.filter(({ index, box }) => {
-      if (squares.some(box, (other) => meet(box, other, zoom, room)))
-        return true;
+      if (isTaken(box)) return true;
       from[index] = zoom;
       squares.add(box);
       shown.push(box);

@@ -18,6 +18,17 @@ const at = (
 const zooms = (nodes: readonly Labelled[], ladder: readonly number[]) =>
   zoomsOf(nodes, ladder, text);
 
+// The zoom from which a label that begins to show must be clear of the nodes, as the last argument: 0 in a graph that has
+// room when it is whole; in a crowd the zoom from which its nodes have their full size
+const choose: (
+  ...asks: [...Parameters<typeof zoomsOf>, clear?: number]
+) => number[] = zoomsOf;
+const clearing = (
+  nodes: readonly Labelled[],
+  ladder: readonly number[],
+  clear: number,
+) => choose(nodes, ladder, text, meets, clear);
+
 /** The labels that show at a zoom, as their boxes without any margin: to the right of the node at its full size */
 const boxes = (
   nodes: readonly Labelled[],
@@ -51,6 +62,35 @@ const overlaps = (shown: Box[]) =>
       .slice(index + 1)
       .filter((other) => overlap(one, other))
       .map((other) => `${one.label} over ${other.label}`),
+  );
+
+// Less its first pixels, which may be left free between a node and its label
+const FREE = 4;
+
+/** Which labels cover a node other than their own at a zoom, where all nodes have their full size */
+const covers = (
+  nodes: readonly Labelled[],
+  from: readonly number[],
+  zoom: number,
+) =>
+  boxes(nodes, from, zoom).flatMap(({ label, left, right, top, bottom }) =>
+    nodes
+      .filter((node) => {
+        const [x, y] = [node.x * zoom, node.y * zoom];
+        const beside = Math.max(left + FREE - x, x - right, 0);
+        const above = Math.max(top - y, y - bottom, 0);
+        return (
+          node.label !== label && Math.hypot(beside, above) < node.size - 1e-6
+        );
+      })
+      .map((node) => `${label} over the node ${node.label}`),
+  );
+
+/** From one zoom to another, by 3 % each time */
+const onTheWay = (far: number, near: number) =>
+  Array.from(
+    { length: Math.ceil(Math.log(near / far) / Math.log(1.03)) + 1 },
+    (_, step) => Math.min(near, far * 1.03 ** step),
   );
 
 // Nodes of any size strewn over 1000 units, a few with many edges
@@ -234,26 +274,134 @@ test("a long label takes the room of what is drawn of it, 200 px", () => {
   expect(beside(300)).toBe(1);
 });
 
-test("four times as many nodes take about four times the comparisons, not sixteen times", () => {
-  // As far apart in both graphs
-  const compared = (count: number) => {
-    const next = random(count);
-    const side = 30 * Math.sqrt(count);
-    const nodes = Array.from({ length: count }, (_, index) =>
-      at(next() * side, next() * side, `Concept ${index}`, {
-        size: 4 + next() * 20,
-        edges: Math.floor(next() * 9),
-      }),
+test.each(SEEDS)(
+  "in a graph with room no label covers a node, from where it shows to the closest view (seed %i)",
+  (seed) => {
+    const nodes = strewn(seed);
+    const from = clearing(nodes, LADDER, 0);
+    // Most still show in the end
+    expect(boxes(nodes, from, 20).length).toBeGreaterThan(75);
+    const seen = onTheWay(LADDER[0], 20);
+    expect(
+      seen.flatMap((zoom) => covers(nodes, from, zoom)).slice(0, 3),
+    ).toEqual([]);
+    expect(seen.flatMap((zoom) => overlaps(boxes(nodes, from, zoom)))).toEqual(
+      [],
     );
-    let comparisons = 0;
-    zoomsOf(nodes, ladderOf(0.05, 5), text, (...pair) => {
+  },
+);
+
+test.each(SEEDS)(
+  "in a crowd the labels that show from far away are as they were, and those that begin where nodes have their size cover none (seed %i)",
+  (seed) => {
+    const nodes = strewn(seed);
+    // A step of the ladder: those that begin right there are among the latter
+    const full = LADDER[5];
+    const before = zooms(nodes, LADDER);
+    const from = clearing(nodes, LADDER, full);
+    const far = (all: number[]) => all.map((zoom) => zoom < full && zoom);
+    expect(far(from)).toEqual(far(before));
+    const seen = onTheWay(full, 20);
+    // Some of them lie over nodes
+    expect(
+      seen.flatMap((zoom) =>
+        covers(
+          nodes,
+          from.map((it) => (it < full ? it : Infinity)),
+          zoom,
+        ),
+      ).length,
+    ).toBeGreaterThan(0);
+    const late = from.map((it) => (it < full ? Infinity : it));
+    expect(boxes(nodes, late, 20).length).toBeGreaterThan(20);
+    expect(
+      seen.flatMap((zoom) => covers(nodes, late, zoom)).slice(0, 3),
+    ).toEqual([]);
+  },
+);
+
+// The label is 28 px wide and begins 10 px from its node
+test.each<[string, Labelled, number]>([
+  ["on its line, until it is beyond the label", at(10, 0, ""), 8],
+  ["with a label of its own", at(10, 0, "b"), 8],
+  ["on its line to the left", at(-10, 0, ""), 1],
+  ["a little below, until it is below the label", at(3, 5, ""), 4],
+  ["far below", at(3, 40, ""), 1],
+  ["on the same place, no larger", at(0, 0, ""), 1],
+  ["on the same place, larger", at(0, 0, "", { size: 30 }), Infinity],
+])(
+  "a label shows from the first step at which it is clear of the other node: %s",
+  (_, other, expected) => {
+    const nodes = [at(0, 0, "abcd"), other];
+    expect(clearing(nodes, [1, 2, 4, 8], 0)[0]).toBe(expected);
+  },
+);
+
+test("a label that would cover a node only between two steps waits for the second", () => {
+  // At 1 the small node is within the large one, at 3.2 under its label, at 8 beyond that
+  const nodes = [at(0, 0, "abcd", { size: 300 }), at(100, 0, "", { size: 5 })];
+  expect(clearing(nodes, [1, 8], 0)[0]).toBe(8);
+});
+
+// So many nodes, as far apart in each graph, and what is compared to choose their labels
+function compared(
+  count: number,
+  ladder = ladderOf(0.05, 5),
+  clear?: number,
+): number {
+  const next = random(count);
+  const side = 30 * Math.sqrt(count);
+  const nodes = Array.from({ length: count }, (_, index) =>
+    at(next() * side, next() * side, `Concept ${index}`, {
+      size: 4 + next() * 20,
+      edges: Math.floor(next() * 9),
+    }),
+  );
+  let comparisons = 0;
+  choose(
+    nodes,
+    ladder,
+    text,
+    (...pair) => {
       comparisons += 1;
       return meets(...pair);
-    });
-    return comparisons;
-  };
+    },
+    clear,
+  );
+  return comparisons;
+}
+
+test("four times as many nodes take about four times the comparisons, not sixteen times", () => {
   const [few, many] = [compared(1250), compared(5000)];
   // They are counted at all
   expect(few).toBeGreaterThan(1250);
   expect(many / few).toBeLessThan(7);
 });
+
+test.each([
+  // Neighbours are usually 14 units apart. With room those are 50 px where the graph is whole
+  ["with room", ladderOf(3.5 / 4, 3.5 * 20), 0],
+  ["in a crowd", ladderOf(0.05, 12), 3.5],
+])(
+  "to keep the labels off the nodes takes a few comparisons for each node, in a large graph too: %s",
+  (_, ladder, clear) => {
+    // All go through `meet`, or they would not be counted: where nothing meets, every label shows at once
+    expect(
+      choose(
+        [at(0, 0, "abcd"), at(10, 0, "b")],
+        [1, 8],
+        text,
+        () => false,
+        clear,
+      ),
+    ).toEqual([1, 1]);
+    const [few, many] = [1250, 5000].map((count) =>
+      compared(count, ladder, clear),
+    );
+    // The nodes have been looked at too
+    expect(many).toBeGreaterThan(compared(5000, ladder));
+    expect(many / few).toBeLessThan(7);
+    // What the labels of a crowd take among themselves
+    expect(many / compared(5000)).toBeLessThan(4);
+  },
+);

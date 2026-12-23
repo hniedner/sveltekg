@@ -276,7 +276,7 @@
     const { drawing, positions } = stage;
     return follow(positions, FRAMES, (places, done) => {
       // Behind the notice only the end is to be seen
-      if (done || !still) drawing.place(places, done);
+      if (done || !still) drawing.place(places, done, still);
       if (done) arrived();
     });
   });

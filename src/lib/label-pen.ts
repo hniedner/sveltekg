@@ -98,10 +98,11 @@ export class Pen {
     context.lineJoin = "round";
     context.lineWidth = OUTLINE;
     context.strokeStyle = this.#style.backgroundColor;
-    return this.#takeFont();
+    return this.takeFont();
   }
 
-  #takeFont(): boolean {
+  /** Of the element, as it is by now. Answers whether it is another one than before */
+  takeFont(): boolean {
     const { fontStyle, fontWeight, fontSize, fontFamily } = this.#style;
     const font = `${fontStyle} ${fontWeight} ${fontSize} ${fontFamily}`;
     this.#context.font = font;

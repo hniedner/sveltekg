@@ -1,4 +1,5 @@
-// How large things are drawn, and how close the view comes, by how far apart the nodes are on the screen. The drawing
+// How large things are drawn, how close the view comes, by how far apart the nodes are on the screen, and what room the
+// labels have beside a graph that is shown whole. The drawing
 // library is a fake that scales and limits as it does; what is drawn is for the browser specs.
 import { expect, test } from "vitest";
 import type { GraphData } from "./data.ts";
@@ -54,11 +55,28 @@ test.each([
 const SCREEN = { width: 1000, height: 600 };
 // What the drawing library leaves free around the whole graph
 const PADDING = 30;
+// Of this one beside the graph
+const BESIDE = (PADDING * SCREEN.width) / SCREEN.height;
 type State = { x: number; y: number; angle: number; ratio: number };
+
+// What the view is told of the labels as its last argument, given how many pixels one unit of the graph has where the
+// whole graph is seen without room for them: where each node is, how many pixels right of it its label ends, and the zoom
+// from which that shows
+type Ends = (
+  whole: number,
+) => readonly { x: number; reach: number; from: number }[];
+const viewing: (
+  ...asks: [...Parameters<typeof view>, ends?: Ends]
+) => ReturnType<typeof view> = view;
 
 // The view over a fake of the drawing library that scales the graph to its box and holds the camera to its limits,
 // anew with each setting, as sigma 4.1.2 does
-function staged(data: GraphData, places: Places, size = 10) {
+function staged(
+  data: GraphData,
+  places: Places,
+  size = 10,
+  { screen = SCREEN, ends }: { screen?: typeof SCREEN; ends?: Ends } = {},
+) {
   const keys = new Keys();
   const drawn = (of: GraphData, at: Places) =>
     toGraph(of, resolveStyles(of, {}), at, keys);
@@ -78,13 +96,16 @@ function staged(data: GraphData, places: Places, size = 10) {
   const longest = () => Math.max(...sides());
   const pixels = () => {
     const [width, height] = sides().map((side) => side / longest());
-    return Math.min(
-      (SCREEN.width - 2 * PADDING) / width,
-      (SCREEN.height - 2 * PADDING) / height,
+    // In proportion to the view, which has a pixel where it is hidden
+    const [across, down] = [screen.width, screen.height].map((side) =>
+      Math.max(1, side),
     );
+    const inner = 1 - (2 * PADDING) / Math.min(across, down);
+    return Math.min((inner * across) / width, (inner * down) / height);
   };
   const shares: number[] = [];
   const settings: number[] = [];
+  const glides: Places[] = [];
   type Seen = { cameraState: State };
   const sigma: Parameters<typeof view>[0] = {
     getGraph: () => shown,
@@ -95,18 +116,18 @@ function staged(data: GraphData, places: Places, size = 10) {
     framedGraphToViewport: ({ x, y }: Place, seen?: Seen) => {
       const from = seen?.cameraState ?? state;
       return {
-        x: SCREEN.width / 2 + ((x - from.x) * pixels()) / from.ratio,
-        y: SCREEN.height / 2 - ((y - from.y) * pixels()) / from.ratio,
+        x: screen.width / 2 + ((x - from.x) * pixels()) / from.ratio,
+        y: screen.height / 2 - ((y - from.y) * pixels()) / from.ratio,
       };
     },
     viewportToFramedGraph: ({ x, y }: Place, seen?: Seen) => {
       const from = seen?.cameraState ?? state;
       return {
-        x: from.x + ((x - SCREEN.width / 2) * from.ratio) / pixels(),
-        y: from.y - ((y - SCREEN.height / 2) * from.ratio) / pixels(),
+        x: from.x + ((x - screen.width / 2) * from.ratio) / pixels(),
+        y: from.y - ((y - screen.height / 2) * from.ratio) / pixels(),
       };
     },
-    getDimensions: () => SCREEN,
+    getDimensions: () => screen,
     getCustomBBox: () => box ?? null,
     setCustomBBox: (to: typeof box) => {
       box = to;
@@ -125,11 +146,14 @@ function staged(data: GraphData, places: Places, size = 10) {
       getPreviousState: () => ({ ...state }),
       isAnimating: () => false,
       setState,
-      animate: setState,
+      animate: (to) => {
+        glides.push(it.spots());
+        setState(to);
+      },
       cancelAnimation: () => undefined,
     }),
   };
-  const it = view(sigma, keys);
+  const it = viewing(sigma, keys, ends);
   it.measure(size);
   it.fit(places);
   return {
@@ -137,6 +161,8 @@ function staged(data: GraphData, places: Places, size = 10) {
     /** The share of the whole graph each time it was drawn, and what the camera was limited to */
     drawn: shares,
     limits: settings,
+    /** Where the nodes were seen as each glide of the view began */
+    glides,
     /** The nodes have moved, and are still on their way */
     move: (to: Places) => {
       putNodes(shown, to);
@@ -152,9 +178,9 @@ function staged(data: GraphData, places: Places, size = 10) {
       it.measure(size);
     },
     /** The nodes have moved to where they stay, as the drawing shows it */
-    arrive: (at: Places) => {
+    arrive: (at: Places, still?: boolean) => {
       putNodes(shown, at);
-      it.follow(at, true);
+      it.follow(at, true, still);
     },
     /** How far apart two places are on the screen */
     apart: (a: Place, b: Place) =>
@@ -482,4 +508,290 @@ test("a glimpse of the whole graph has the limits that it has when it is shown w
   expect(limits.at(-1)).toBe(limit);
   it.fit(there);
   expect(limits.at(-1)).toBe(glimpsed);
+});
+
+// Twelve nodes in three ranks: one, three and eight, whose eight are `aside` apart and whose ranks are `apart`
+function ranks(aside: number, apart: number) {
+  const row = (count: number, rank: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      x: aside * (i - (count - 1) / 2) * (7 / Math.max(1, count - 1)),
+      y: -apart * rank,
+    }));
+  const spots = [...row(1, 0), ...row(3, 1), ...row(8, 2)];
+  return {
+    data: isolated(12),
+    places: new Map(spots.map((place, i) => [`n${i}`, place])),
+  };
+}
+// The same with the ranks one beside the other
+function lying(aside: number, apart: number) {
+  const { data, places } = ranks(aside, apart);
+  const turned = [...places].map(
+    ([id, { x, y }]) => [id, { x: -y, y: x }] as const,
+  );
+  return { data, places: new Map(turned) };
+}
+type Shape = { readonly data: GraphData; readonly places: Places };
+// So many in one row
+const inLine = (count: number): Shape => ({
+  data: isolated(count),
+  places: new Map(
+    Array.from({ length: count }, (_, i) => [`n${i}`, { x: i, y: 0 }]),
+  ),
+});
+
+// A label beside each node, as many pixels long as `long` says of it
+const beside =
+  ({ places }: Shape, long: (index: number) => number, from = 0): Ends =>
+  () =>
+    [...places.values()].map(({ x }, i) => ({ x, reach: 14 + long(i), from }));
+// Between 60 and 130 pixels, the longest at the right edge
+const ordinary = (index: number) => 60 + (index % 8) * 10;
+
+type Seen = ReturnType<typeof staged>;
+/** How far the nodes are from each edge */
+function margins({ it }: Seen, { width, height } = SCREEN) {
+  const { x, y } = boxOf(it.spots());
+  return {
+    left: x[0],
+    right: width - x[1],
+    top: y[0],
+    bottom: height - y[1],
+  };
+}
+/** The furthest right a label ends that shows at the zoom the graph has now */
+function lastEnd(seen: Seen, { places }: Shape, ends: Ends, whole: number) {
+  const zoom = seen.apart({ x: 0, y: 0 }, { x: 1, y: 0 });
+  const drawn = new Map(
+    [...places].map(([id, { x }]) => [x, seen.it.spot(id)!.x]),
+  );
+  return Math.max(
+    ...ends(whole)
+      .filter(({ from }) => from <= zoom)
+      .map(({ x, reach }) => drawn.get(x)! + reach),
+  );
+}
+const zoomOf = ({ apart }: Seen) => apart({ x: 0, y: 0 }, { x: 1, y: 0 });
+
+const SHAPED: Record<string, Shape> = {
+  "wider than the view": ranks(130, 140),
+  "with ranks from left to right": lying(35, 220),
+  "higher than the view": ranks(90, 400),
+  // Neighbours are 53 px apart and need 50: once there is room for the labels they are closer than that
+  "with just room for its nodes": inLine(18),
+};
+
+test.each(Object.entries(SHAPED))(
+  "a graph with room, shown whole, has its labels end inside the view, a little from the edge: %s",
+  (_, shape) => {
+    const { data, places } = shape;
+    const before = staged(data, places);
+    expect(before.it.share()).toBe(1);
+    // By what is missing they would be cut
+    const ends = beside(shape, (i) =>
+      Math.max(ordinary(i), margins(before).right + i),
+    );
+    const whole = zoomOf(before);
+    expect(lastEnd(before, shape, ends, whole)).toBeGreaterThan(SCREEN.width);
+    const seen = staged(data, places, 10, { ends });
+    const end = lastEnd(seen, shape, ends, whole);
+    expect(end).toBeLessThanOrEqual(SCREEN.width - 2);
+    // And the graph is no smaller than that needs
+    expect(end).toBeGreaterThan(SCREEN.width - 40);
+  },
+);
+
+test.each(Object.entries(SHAPED))(
+  "the nodes stay as far from the top and the bottom as without labels, and inside the margin at the left: %s",
+  (_, shape) => {
+    const { data, places } = shape;
+    const before = margins(staged(data, places));
+    const ends = beside(shape, () => before.right + 20);
+    const now = margins(staged(data, places, 10, { ends }));
+    expect(now.right).toBeGreaterThan(before.right + 10);
+    for (const edge of ["top", "bottom"] as const)
+      expect(now[edge]).toBeGreaterThanOrEqual(before[edge] - 1e-6);
+    // What is free there is taken before the graph gets smaller
+    expect(now.left).toBeGreaterThanOrEqual(BESIDE - 1e-6);
+    if (before.left > BESIDE + 20) expect(now.top).toBeCloseTo(before.top, 6);
+  },
+);
+
+test("in a narrow view at most a third of the width goes to the labels", () => {
+  const screen = { width: 360, height: 384 };
+  const shape = ranks(20, 100);
+  const { data, places } = shape;
+  const before = staged(data, places, 4, { screen });
+  expect(before.it.share()).toBe(1);
+  const ends = beside(shape, () => 200);
+  const seen = staged(data, places, 4, { screen, ends });
+  const more = margins(seen, screen).right - margins(before, screen).right;
+  expect(more).toBeLessThanOrEqual(120 + 1e-6);
+  // Most of it is given
+  expect(more).toBeGreaterThan(72);
+});
+
+test("a label that shows only from closer than the whole is given no room", () => {
+  const shape = SHAPED["wider than the view"];
+  const { data, places } = shape;
+  const before = staged(data, places);
+  const all = beside(shape, ordinary);
+  const ends: Ends = (whole) =>
+    all(whole).map((end) => ({ ...end, from: 1.1 * whole }));
+  const seen = staged(data, places, 10, { ends });
+  expect(seen.it.spots()).toEqual(before.it.spots());
+});
+
+test("where a label shows no more once there is room for another, those that do show end inside", () => {
+  const shape = SHAPED["wider than the view"];
+  const { data, places } = shape;
+  const whole = zoomOf(staged(data, places));
+  const right = Math.max(...[...places.values()].map(({ x }) => x));
+  // At the right edge a long label shows from just below the whole; the others show from far away
+  const ends: Ends = (now) => [
+    ...beside(shape, (i) => 60 + i)(now),
+    { x: right, reach: 160, from: 0.97 * now },
+  ];
+  const seen = staged(data, places, 10, { ends });
+  const end = lastEnd(seen, shape, ends, whole);
+  expect(end).toBeLessThanOrEqual(SCREEN.width - 2);
+  expect(end).toBeGreaterThan(SCREEN.width - 160);
+});
+
+test.each<[string, Shape]>([
+  ["a crowd", rows(2500)],
+  // 47 px between neighbours, which need 50
+  ["a graph that has nearly room", inLine(20)],
+])("%s is shown whole as it is without labels", (_, shape) => {
+  const { data, places } = shape;
+  const before = staged(data, places);
+  expect(before.it.share()).toBeLessThan(1);
+  const ends = beside(shape, () => 200);
+  const { it } = staged(data, places, 10, { ends });
+  expect(it.spots()).toEqual(before.it.spots());
+});
+
+const REACHED: Record<string, (seen: Seen, at: Places) => void> = {
+  "shown whole again after a zoom": (seen, at) => {
+    seen.move(at);
+    seen.it.zoom(3, true);
+    seen.it.pan(0.2, 0, true);
+    seen.it.fit(at);
+  },
+  "laid out anew": (seen, at) => {
+    seen.move(at);
+    seen.it.fit(at);
+  },
+  "at the end of a layout that settles": (seen, at) => {
+    seen.move(at);
+    seen.arrive(at);
+  },
+};
+test.each(Object.entries(REACHED))(
+  "the labels end inside the view of a graph %s",
+  (_, reach) => {
+    const shape = SHAPED["wider than the view"];
+    const { data, places } = shape;
+    // Where the nodes are first: as wide as high, with all labels inside
+    const first = ranks(60, 210).places;
+    const whole = zoomOf(staged(data, places));
+    const ends = beside(shape, ordinary);
+    const seen = staged(data, first, 10, { ends });
+    reach(seen, places);
+    const end = lastEnd(seen, shape, ends, whole);
+    expect(end).toBeLessThanOrEqual(SCREEN.width - 2);
+    expect(end).toBeGreaterThan(SCREEN.width - 40);
+  },
+);
+
+test.each([
+  ["glides to where its labels have room", false],
+  ["is there at once for who prefers no motion", true],
+])("a graph that has settled in view %s", (_, still) => {
+  const shape = SHAPED["wider than the view"];
+  const { data, places } = shape;
+  let isArrived = false;
+  const all = beside(shape, ordinary);
+  const seen = staged(data, ranks(60, 210).places, 10, {
+    ends: (whole) => (isArrived ? all(whole) : []),
+  });
+  seen.move(places);
+  const before = seen.it.spots();
+  isArrived = true;
+  seen.arrive(places, still);
+  expect(seen.it.spots()).not.toEqual(before);
+  expect(seen.glides).toHaveLength(still ? 0 : 1);
+  // It begins with what was seen
+  for (const [id, { x, y }] of seen.glides[0] ?? []) {
+    expect(x).toBeCloseTo(before.get(id)!.x, 6);
+    expect(y).toBeCloseTo(before.get(id)!.y, 6);
+  }
+});
+
+test("a graph with just room for its nodes looks the same each time it is shown whole", () => {
+  const shape = SHAPED["with just room for its nodes"];
+  const { data, places } = shape;
+  const ends = beside(shape, ordinary);
+  const { it } = staged(data, places, 10, { ends });
+  const first = it.spots();
+  expect(first).not.toEqual(staged(data, places).it.spots());
+  it.fit(places);
+  expect(it.spots()).toEqual(first);
+  it.follow(places, true);
+  expect(it.spots()).toEqual(first);
+});
+
+test("in a view of another size a graph that is shown whole has its labels inside too, and one the user has moved stays", () => {
+  const shape = SHAPED["wider than the view"];
+  const { data, places } = shape;
+  const ends = beside(shape, ordinary);
+  // As a drawing that is hidden at first
+  const screen = { width: 1, height: 1 };
+  const seen = staged(data, places, 10, { screen, ends });
+  const whole = zoomOf(staged(data, places));
+  Object.assign(screen, SCREEN);
+  seen.it.resized();
+  const end = lastEnd(seen, shape, ends, whole);
+  expect(end).toBeLessThanOrEqual(SCREEN.width - 2);
+  expect(end).toBeGreaterThan(SCREEN.width - 40);
+  seen.it.zoom(1, true);
+  const zoomed = seen.now();
+  Object.assign(screen, { width: 700 });
+  seen.it.resized();
+  expect(seen.now()).toEqual(zoomed);
+});
+
+test("other labels or styles do not move a graph that was shown whole, until it is shown whole again", () => {
+  const shape = SHAPED["wider than the view"];
+  const { data, places } = shape;
+  let ends = beside(shape, () => 40);
+  const seen = staged(data, places, 10, { ends: (whole) => ends(whole) });
+  const before = seen.it.spots();
+  ends = beside(shape, ordinary);
+  seen.it.measure(10);
+  expect(seen.it.spots()).toEqual(before);
+  seen.it.fit(places);
+  const whole = zoomOf(staged(data, places));
+  expect(lastEnd(seen, shape, ends, whole)).toBeLessThanOrEqual(
+    SCREEN.width - 2,
+  );
+});
+
+test.each([
+  ["no size, as one that is hidden", 0],
+  ["less than its margins", 40],
+  ["just its margins", 60],
+])("in a view of %s the nodes still have finite places", (_, width) => {
+  const shape = SHAPED["wider than the view"];
+  const { data, places } = shape;
+  const { it, now } = staged(data, places, 10, {
+    screen: { width, height: 384 },
+    ends: beside(shape, ordinary),
+  });
+  expect(Object.values(now()).every(Number.isFinite)).toBe(true);
+  expect(
+    [...it.spots().values()].every(
+      ({ x, y }) => Number.isFinite(x) && Number.isFinite(y),
+    ),
+  ).toBe(true);
 });

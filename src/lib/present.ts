@@ -99,7 +99,7 @@ function show(
 ): void {
   if (whole) drawing.fit(positions);
   else if (still && positions !== shown?.positions)
-    drawing.place(positions, true);
+    drawing.place(positions, true, true);
 }
 
 /** Brings the drawing to `view`. Where neither the data nor a place has changed, only the styles do. */

@@ -47,3 +47,13 @@ button:not([class]) {
 .low {
   --skg-height: 40px;
 }
+.larger {
+  font-size: 24px;
+}
+/* As wide as most windows, and as a phone */
+.wide {
+  width: 1000px;
+}
+.phone {
+  width: 360px;
+}

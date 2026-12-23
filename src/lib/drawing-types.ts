@@ -42,10 +42,10 @@ export interface Drawing {
   /** Calls `listener` after each time the graph is drawn, until what it returns is called */
   onDrawn(listener: () => void): () => void;
   /**
-   * Moves the nodes that are drawn. The view goes with what it was last sent to, unless the user has moved it since; after
-   * `stay` only once they have arrived
+   * Moves the nodes that are drawn. The view goes with what it was last sent to, unless the user has moved it since;
+   * after `stay` only once they have arrived. `still`: it does not glide
    */
-  place(places: Places, arrived: boolean): void;
+  place(places: Places, arrived: boolean, still: boolean): void;
   /** The nodes will move by a change of the graph: the view stays, and goes with nothing it was sent to before */
   stay(): void;
   /** Puts a node elsewhere, if it is drawn */

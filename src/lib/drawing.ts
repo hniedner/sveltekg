@@ -30,7 +30,9 @@ import { labels } from "./labels.js";
 import { CLOSEST, DOT, FURTHEST, keepSingles, radiusIn } from "./legible.js";
 import { borderShare, depth, doubled, ofEdge, ofNode } from "./state-fields.js";
 import { OCTAGON } from "./octagon.js";
+import type { Ends } from "./measure.ts";
 import { pictures } from "./picture.js";
+import { PADDING } from "./room.js";
 import { singlesOf } from "./states.js";
 import { resolveStyles } from "./style.js";
 import { view } from "./view.js";
@@ -113,6 +115,7 @@ const newSigma = (
       itemSizesReference: "screen",
       zoomToSizeRatioFunction: (ratio) => 1 / share(ratio),
       minNodeSize: DOT,
+      stagePadding: PADDING,
       // Of which sigma draws half
       minEdgeThickness: 1,
       enableEdgeEvents: true,
@@ -144,7 +147,12 @@ function listenForSingles(sigma: Drawn, singles: Singles): void {
 }
 
 // The library's drawing with the view over it, by which it draws things larger and smaller
-function make(graph: DrawnGraph, container: HTMLElement, keys: Keys) {
+function make(
+  graph: DrawnGraph,
+  container: HTMLElement,
+  keys: Keys,
+  ends: Ends,
+) {
   // Sigma asks for it when it is made, before there is a view
   let share: (ratio?: number) => number = () => 1;
   const singles = keepSingles(
@@ -163,7 +171,7 @@ function make(graph: DrawnGraph, container: HTMLElement, keys: Keys) {
     (ratio) => share(ratio),
     singles.size,
   );
-  const seen = view(sigma, keys);
+  const seen = view(sigma, keys, ends);
   share = seen.share;
   listenForSingles(sigma, singles);
   return { sigma, singles, seen };
@@ -184,12 +192,13 @@ const marker =
 function write(
   sigma: Drawn,
   container: HTMLElement,
-  share: () => number,
+  { share, hasRoom }: Pick<ReturnType<typeof view>, "share" | "hasRoom">,
 ): ReturnType<typeof labels> {
   const written = labels(sigma.createCanvas("labels"), {
     element: container,
     sigma,
     share,
+    hasRoom,
     closest: () => sigma.getSetting("minCameraRatio")!,
     redraw: () => sigma.scheduleRender(),
   });
@@ -215,8 +224,15 @@ const picturing = (
   });
 
 // Sigma itself follows only the window. The sample tells of another font, for which there is no event
-function followSize(sigma: Drawn, ...elements: HTMLElement[]): ResizeObserver {
-  const observer = new ResizeObserver(() => sigma.resize().scheduleRefresh());
+function followSize(
+  sigma: Drawn,
+  { resized }: Pick<ReturnType<typeof view>, "resized">,
+  ...elements: HTMLElement[]
+): ResizeObserver {
+  const observer = new ResizeObserver(() => {
+    sigma.resize().scheduleRefresh();
+    resized();
+  });
   elements.forEach((element) => observer.observe(element));
   return observer;
 }
@@ -229,14 +245,16 @@ export function createDrawing(
   const keys = new Keys();
   const empty = { nodes: [], edges: [] };
   let graph = toGraph(empty, resolveStyles(empty, {}), new Map());
-  const { sigma, singles, seen } = make(graph, container, keys);
+  // The labels are over the view and come after it
+  const ends: Ends = (whole) => written.ends(whole);
+  const { sigma, singles, seen } = make(graph, container, keys, ends);
   const nodeAt = (key: string) => nodeOf(graph, key);
   const { follow, leave, release, pinch, measure, ...camera } = seen;
   listen(sigma, events, nodeAt, { leave, release, pinch });
   listenToDrags(sigma, events, nodeAt);
-  const written = write(sigma, container, () => camera.share());
+  const written = write(sigma, container, seen);
   const { quiet, take } = picturing(sigma, seen, written);
-  const observer = followSize(sigma, container, written.sample);
+  const observer = followSize(sigma, seen, container, written.sample);
   return {
     show(data, styles, places, movement) {
       graph = toGraph(data, styles, places, keys);
@@ -253,17 +271,13 @@ export function createDrawing(
     radius: (id) => radiusIn(sigma, keys.of(id), camera.share()),
     onDrawn: (listener) => drawn(sigma)(quiet(listener)),
     picture: take,
-    place(places, arrived) {
+    place(places, arrived, still) {
       putNodes(graph, places);
       written.arrive(arrived);
-      follow(places, arrived);
+      follow(places, arrived, still);
     },
-    put(id, place) {
-      putNode(graph, keys.of(id), place);
-    },
-    setDraggable(draggable) {
-      sigma.setSetting("enableNodeDrag", draggable);
-    },
+    put: (id, place) => putNode(graph, keys.of(id), place),
+    setDraggable: (is) => void sigma.setSetting("enableNodeDrag", is),
     current: (id) => written.current(keyOf(keys, id)),
     destroy() {
       observer.disconnect();
