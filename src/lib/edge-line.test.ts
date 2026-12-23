@@ -6,18 +6,35 @@ const from = { x: 0, y: 100 };
 const to = { x: 200, y: 100 };
 
 test.each([
-  ["a straight one", { path: "line", curvature: 0.4 }, false, 100],
-  ["a curved one", { path: "curved", curvature: 0.4 }, false, 60],
-  [
-    "one of several, whatever its path",
-    { path: "line", curvature: 0.4 },
-    true,
-    60,
-  ],
-  ["one the library does not know yet", {}, false, 100],
-])("the middle of an edge: %s", (_, line, isOneOfMany, y) => {
-  expect(middleOf(from, to, line, isOneOfMany)).toEqual({ x: 100, y });
+  ["a straight one", { path: "line", curvature: 0.4 }, 100],
+  ["a curved one", { path: "curved", curvature: 0.4 }, 60],
+  ["one that says nothing of its line", {}, 100],
+] as const)("the middle of an edge: %s", (_, line, y) => {
+  expect(middleOf(from, to, line)).toEqual({ x: 100, y });
 });
+
+// As a layout draws them
+test.each([
+  [
+    "along the ranks, over to the other side in its second half",
+    { path: "ranks", ranks: { along: "x", from: 0.5, to: 1, aside: 0 } },
+    { x: 200, y: 100 },
+    { x: 100, y: 0 },
+  ],
+  [
+    "round what stands between, to the left by half its height",
+    { path: "round", round: 0.5 },
+    { x: 0, y: 100 },
+    { x: -50, y: 50 },
+  ],
+] as const)(
+  "the middle of an edge is on the layout's line: %s",
+  (_, line, end, middle) => {
+    const at = middleOf({ x: 0, y: 0 }, end, line);
+    expect(at.x).toBeCloseTo(middle.x, 10);
+    expect(at.y).toBeCloseTo(middle.y, 10);
+  },
+);
 
 // Left of its way there, whichever way that is: the two edges between two nodes are bent apart
 test.each([
@@ -26,8 +43,8 @@ test.each([
   ["right", { x: 50, y: 10 }, { x: 250, y: 10 }, { x: 150, y: -30 }],
   ["left", { x: 250, y: 10 }, { x: 50, y: 10 }, { x: 150, y: 50 }],
 ])("the middle of a curved edge that goes %s", (_, start, end, middle) => {
-  const line = { path: "curved", curvature: 0.4 };
-  expect(middleOf(start, end, line, false)).toEqual(middle);
+  const line = { path: "curved", curvature: 0.4 } as const;
+  expect(middleOf(start, end, line)).toEqual(middle);
 });
 
 test("the tip of a loop is up and to the right of its node", () => {

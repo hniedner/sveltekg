@@ -96,6 +96,9 @@ test("a graph that is at its places at once is at rest, and asks for no frame", 
   expect(waiting()).toBe(0);
 });
 
+// With the drawn graph's two edges from a: no tree
+const closed = [...edges, { source: "b", target: "c", type: "is_a" }];
+
 test.each([
   ["no type of a hierarchy is named", undefined, "force"],
   ["one is", { hierarchyTypes: ["is_a"] }, "hierarchy"],
@@ -103,7 +106,12 @@ test.each([
   "without a layout, where %s, the graph has the one that fits it",
   async (_, layoutOptions, name) => {
     const onlayout = vi.fn();
-    await drawnGraph({ layout: undefined, layoutOptions, onlayout });
+    await drawnGraph({
+      edges: closed,
+      layout: undefined,
+      layoutOptions,
+      onlayout,
+    });
     expect(onlayout.mock.calls).toEqual([[name]]);
   },
 );

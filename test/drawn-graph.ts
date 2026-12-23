@@ -40,6 +40,8 @@ export function browser({ slow = false, still = false }: Browser = {}): void {
   vi.stubGlobal("WebGL2RenderingContext", class {});
   const context = {
     getExtension: () => null,
+    // The layouts measure names
+    measureText: (text: string) => ({ width: 7 * text.length }),
     // For the overview map
     scale: () => undefined,
   };

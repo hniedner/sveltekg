@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import type { ForceRun } from "./layout/force.ts";
+import type { SeenForce } from "./layout/force-seen.ts";
 import { after, NO_WISH, present } from "./present.ts";
 import { resolveStyles } from "./style.ts";
 
@@ -222,7 +222,7 @@ test.each([
       forget: nothing,
       update: () => stay,
       settle: () => false,
-      ...(movement as { moving?: object; run?: ForceRun }),
+      ...(movement as { moving?: object; run?: SeenForce }),
     };
     const view = {
       data,
@@ -232,6 +232,6 @@ test.each([
       styles: resolveStyles(data, {}),
     };
     present(drawing, places, undefined, view, no);
-    expect(heard).toEqual([expected]);
+    expect(heard).toMatchObject([expected]);
   },
 );
