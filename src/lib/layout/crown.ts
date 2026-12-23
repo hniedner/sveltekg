@@ -112,15 +112,11 @@ export interface Descent {
 
 type Overs = (id: string) => readonly string[];
 
-/** The middle and all it leads to */
-function ledFrom(
-  middle: readonly string[],
-  above: readonly Kin[],
-  overs: Overs,
-): Set<string> {
+/** The middle and all it leads to: so none of them hangs under one that hangs under it where it was reached */
+function ledFrom(middle: readonly string[], overs: Overs): Set<string> {
+  // Grows while it is walked
   const led = new Set(middle);
-  for (const { id, parent } of above)
-    if (led.has(parent!.id) && overs(parent!.id).includes(id)) led.add(id);
+  for (const id of led) for (const over of overs(id)) led.add(over);
   return led;
 }
 
@@ -139,7 +135,7 @@ function overOf(
       .map(([, to]) => to)
       .sort((a, b) => rowOf(a) - rowOf(b));
   const over = new Map(above.map(({ id, parent }) => [id, parent!.id]));
-  for (const id of ledFrom(middle, above, overs)) {
+  for (const id of ledFrom(middle, overs)) {
     const [nearest] = overs(id);
     if (nearest) over.set(id, nearest);
     else over.delete(id);

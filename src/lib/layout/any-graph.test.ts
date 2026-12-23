@@ -4,6 +4,7 @@ import { graph, random } from "../../../test/graphs.ts";
 import type { GraphData } from "../data.ts";
 import type { LayoutOptions } from "../types.ts";
 import { arrange, type LayoutName } from "./layout.ts";
+import { Positions } from "./positions.ts";
 import { UNSEEN } from "./seen.ts";
 
 const view = { width: 1000, height: 600 };
@@ -28,6 +29,26 @@ test("lines whose goals are equal but for the last digit keep one order through 
   ];
   const nodes = numbers.map((n) => ({ id: `n${n}`, label: `node ${n}` }));
   expect(lostIn({ nodes, edges }, "hierarchy", {})).toEqual([]);
+});
+
+// `b`, `c`, `e` and `f` lead to each other in a circle: some of that is above `a`, and some is only reached from there
+test("a radial graph with a circle above its middle grows: each node hangs under others up to one that hangs under none", () => {
+  const edges = "a>c b>c b>a";
+  const more = `${edges} f>b c>i c>e h>e e>f i>j e>j d>k k>j`;
+  const positions = new Positions();
+  positions.seen = () => ({ ...UNSEEN, view: { width: 200, height: 300 } });
+  positions.update(graph("a b c", edges), "radial", { center: ["a"] });
+  const grown = graph("a b c d e f h i j k", more);
+  positions.update(grown, "radial", { center: ["a"] });
+  const { parents } = positions.drawn!;
+  const steps = ({ id }: { id: string }) => {
+    let count = 0;
+    for (let at = parents!.get(id); at && count < 99; at = parents!.get(at))
+      count += 1;
+    return count;
+  };
+  expect(Math.max(...grown.nodes.map(steps))).toBeLessThan(10);
+  expect(grown.nodes.every(({ id }) => positions.of(id))).toBe(true);
 });
 
 function anyGraph(seed: number): GraphData {
