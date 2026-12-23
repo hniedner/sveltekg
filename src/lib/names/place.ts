@@ -286,7 +286,7 @@ export class Placing {
 
   readonly #isFree = (index: number, spot: Standing, zoom: number) =>
     this.#board.isSeen(this.#graph.names[index], spot, zoom) &&
-    isClear(this.#board.under, index, spot, zoom, this.#board.most);
+    isClear(this.#board.under, index, spot, zoom, this.#board.mostUnder(spot));
 
   // Where it stands once its node is singled out
   #hide({ name, index, candidates }: Waiting): void {

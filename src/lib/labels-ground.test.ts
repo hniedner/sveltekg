@@ -126,6 +126,9 @@ test("a hub that is not marked has its pill over any number of its own lines", (
   });
   it.way("pills");
   expect(it.texts()).toEqual([NAME]);
+  // Also somewhat further out
+  it.zoomTo(0.75);
+  expect(it.texts()).toEqual([NAME]);
 });
 
 // A made-up graph of which one node is singled out at a time, in the middle of the view
@@ -219,6 +222,44 @@ test("with labels off free ground is as large as the name is written, though nam
   expect(plate.width).toBeGreaterThan(160);
   const dot = it.spot("beside").x;
   expect(plate.x < dot + 10 && plate.x + plate.width > dot - 10).toBe(false);
+});
+
+test("a node that was selected out of view has its name on free ground once it comes into view", () => {
+  // Of two on one place, so that it has no name at rest whose place it could take
+  const ids = ["first", "a", "beside"];
+  const nodes = ids.map((id) => ({ id, label: id === "beside" ? "" : NAME }));
+  const places = new Map([
+    ["first", { x: 0, y: 0 }],
+    ["a", { x: 0, y: 0 }],
+    ["beside", { x: 32, y: 0 }],
+  ]);
+  const it = stage({ nodes, edges: [] }, places);
+  const naming = { order: ids, ranks: new Map(), parents: new Map() };
+  it.it.moved({ arrived: true, naming });
+  it.way("off");
+  it.pan(-300, 0);
+  it.mark("a", "selected");
+  it.look();
+  it.pan(600, 0);
+  const [plate] = it.look().filter(({ does }) => does === "plate");
+  const dot = it.spot("beside").x;
+  expect(plate.x < dot + 10 && plate.x + plate.width > dot - 10).toBe(false);
+});
+
+test("with labels off a spotlit node has all of its name where that has free ground, though at rest it would be cut", () => {
+  // The names of the rows over and under it leave it one line, which is too short
+  const nodes = ["over", "a", "under"].map((id) => ({
+    id,
+    label: `The name of ${id} is longer than its room in the column`,
+  }));
+  const places = new Map(
+    nodes.map(({ id }, i) => [id, { x: 0, y: -18 * i }] as const),
+  );
+  const it = stage({ nodes, edges: [] }, places);
+  expect(it.texts().join(" ")).toContain("…");
+  it.way("off");
+  it.mark("a", "spotlit");
+  expect(it.texts().join(" ")).toBe(nodes[1].label);
 });
 
 test("a node that shares its place with another has its name on free ground too when it is singled out", () => {

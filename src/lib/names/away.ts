@@ -6,7 +6,7 @@ import type { Under } from "./under.ts";
 
 const STEPS = 4;
 
-/** Whether no node, no arrow head and, but for `most` under a name on a ground, no line is under it at a zoom and closer */
+/** Whether no node, no arrow head and no more than `most` lines are under it at a zoom and closer */
 export function isClear(
   under: Under,
   index: number,
@@ -16,11 +16,10 @@ export function isClear(
 ): boolean {
   const look = { heads: true, beyond: 0, most: 0 };
   const [last] = under.until(index, [spot], zoom, look);
-  const lines = spot.ground ? most : 0;
   return (
     last <= zoom &&
-    (lines === Infinity ||
-      under.linesUnder(index, spot, zoom, lines + 1, lines > 0) <= lines)
+    (most === Infinity ||
+      under.linesUnder(index, spot, zoom, most + 1, most > 0) <= most)
   );
 }
 

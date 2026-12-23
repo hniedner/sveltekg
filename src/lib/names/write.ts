@@ -210,13 +210,15 @@ export class Writer {
   // elsewhere closer up
   #standOf(key: string, isWhole: boolean, shows: Shows): Stand {
     const kept = this.#now.placed().get(key);
-    const rest = restOf(kept, isWhole, shows);
-    const own = rest ?? closerUp(kept);
-    if (!this.#isNear(key)) return own;
     // With labels off nobody sees where it is at rest
-    const shown = this.#now.way() === "off" ? undefined : rest;
-    const first = this.#stands.of(key, () => shown ?? this.#freeOf(key) ?? own);
-    return own.side === first.side ? own : first;
+    const isOff = this.#now.way() === "off";
+    const rest = isOff ? undefined : restOf(kept, isWhole, shows);
+    if (!this.#isNear(key)) return closerUp(kept);
+    const first = this.#stands.of(
+      key,
+      () => rest ?? this.#freeOf(key) ?? closerUp(kept),
+    );
+    return rest?.side === first.side ? rest : first;
   }
 
   // Whether some of its name may be in view
@@ -226,17 +228,19 @@ export class Writer {
     return isIn(at, this.#sigma.getDimensions(), 2 * REACH, 2 * REACH);
   }
 
-  // Rather where all of it is in view
+  // Rather where all of it is in view, but its node may still be out of view and come into it
   #freeOf(key: string): Stand | undefined {
     const sigma = this.#sigma;
     const node = sigma.getGraph().getNodeAttributes(key);
     const [view, text] = [sigma.getDimensions(), this.#now.text()];
     const own = [size(node, sigma.getNodeState(key)), this.#ownShare(key)];
-    return this.#now.freeFor(key, node.label).find(({ side, lines }) => {
+    const free = this.#now.freeFor(key, node.label);
+    const seen = free.find(({ side, lines }) => {
       const spot = spotAt(side, blockOf(lines, text), own[0]);
       const at = placeOf(sigma, node, spot, own[1]);
       const { x, y } = inside(at, view, spot.w, spot.h);
       return x === at.x && y === at.y;
     });
+    return seen ?? free[0];
   }
 }

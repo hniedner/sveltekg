@@ -70,6 +70,11 @@ export class Board {
     return this.#frame.isPills ? PILL : Infinity;
   }
 
+  /** The same of one that stands there: a pill has its ground whatever is under it, a plain name only over lines */
+  mostUnder({ ground }: Standing): number {
+    return this.#frame.isPills || ground ? this.most : 0;
+  }
+
   /** How far the names reach that are tried */
   get reach(): Reach {
     return this.#reach;
