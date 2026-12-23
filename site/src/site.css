@@ -69,3 +69,15 @@ button:not([class]) {
   color: CanvasText;
   background: Canvas;
 }
+/* The page in the README's picture */
+.readme {
+  max-width: 960px;
+  margin: 16px;
+  font-family: system-ui, sans-serif;
+}
+.readme-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+  margin-bottom: 12px;
+}
