@@ -1,3 +1,7 @@
+<!--
+@component
+A field that finds nodes by their label or id. Its props are {@link GraphSearchProps}.
+-->
 <script lang="ts" generics="Node extends GraphNode = GraphNode">
   import { on } from "svelte/events";
   import { findNodes } from "./find.js";

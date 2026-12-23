@@ -132,8 +132,7 @@ The application holds the state and passes it in: a click selects nothing by its
 
 - [The guide](docs/guide.md): data, styles, layouts, state, keyboard and text, menus, pictures, tokens, content-security
   policy.
-- The types say what each prop, method and message does: [props](src/lib/props.ts), [types](src/lib/types.ts), [the default
-  words](src/lib/messages.ts).
+- [The API reference](docs/api/README.md): every component, prop and type. [The default words](src/lib/messages.ts).
 - [Why it is built as it is](docs/decisions).
 
 ## Development

@@ -3,18 +3,27 @@
  * pass nodes of a type of its own that has these fields: every callback hands them back as that type.
  */
 export interface GraphNode {
+  /** Names the node; no other has it */
   readonly id: string;
+  /** Its text in the drawing, for its button and in the graph as text */
   readonly label: string;
+  /** Selects its style and its legend entry */
   readonly type?: string | undefined;
+  /** The application's own; the component does not read it */
   readonly data?: unknown;
 }
 
 /** A directed edge between two nodes, named by their ids. `type` selects its style. */
 export interface GraphEdge {
+  /** The `id` of the node it comes from */
   readonly source: string;
+  /** The `id` of the node it leads to */
   readonly target: string;
+  /** Its text; the graph as text names the relation by it, or by `type` without one */
   readonly label?: string | undefined;
+  /** Selects its style and its legend entry, and what `hierarchy` ranks along */
   readonly type?: string | undefined;
+  /** The application's own; the component does not read it */
   readonly data?: unknown;
 }
 
@@ -37,8 +46,11 @@ export interface GraphViewMessages {
   readonly arranging: string;
   /** The name of the group of buttons over the drawing, and theirs */
   readonly controls: string;
+  /** The button that brings the view closer */
   readonly zoomIn: string;
+  /** The button that takes the view further away */
   readonly zoomOut: string;
+  /** The button that shows the whole graph */
   readonly fit: string;
   /** The accessible name of the drawing; `label` is the graph's own */
   readonly drawing: (
@@ -64,6 +76,7 @@ export interface GraphViewMessages {
   readonly arriving: (relation: string | undefined) => string;
 }
 
+/** The shape of a node */
 export type NodeShape =
   | "circle"
   | "square"
@@ -78,7 +91,9 @@ export type NodeShape =
  * drawing is no HTML, so CSS variables, names and other functions mean nothing to it.
  */
 export interface NodeStyle {
+  /** Its outline */
   readonly shape: NodeShape;
+  /** What fills it */
   readonly color: string;
   /**
    * The radius in pixels, more than 0. Where neighbours usually stand closer than 2.5 times the graph's own node style is
@@ -86,6 +101,7 @@ export interface NodeStyle {
    * hovered or in the spotlight stay near their size
    */
   readonly size: number;
+  /** The colour of its border, seen where `borderWidth` is more than 0 */
   readonly borderColor: string;
   /** In pixels, inside the shape; 0 is no border */
   readonly borderWidth: number;
@@ -93,6 +109,7 @@ export interface NodeStyle {
 
 /** How an edge is drawn. Its colour is written as a node's. */
 export interface EdgeStyle {
+  /** The colour of its line and arrow */
   readonly color: string;
   /** In pixels, where there is room, as the `size` of a node */
   readonly width: number;
@@ -110,9 +127,11 @@ export type SomeOf<Style> = {
  * another object.
  */
 export interface GraphStyle {
+  /** For all nodes */
   readonly node?: SomeOf<NodeStyle> | undefined;
   /** By the `type` of a node */
   readonly nodeTypes?: Readonly<Record<string, SomeOf<NodeStyle>>> | undefined;
+  /** For all edges */
   readonly edge?: SomeOf<EdgeStyle> | undefined;
   /** By the `type` of an edge */
   readonly edgeTypes?: Readonly<Record<string, SomeOf<EdgeStyle>>> | undefined;
@@ -199,6 +218,7 @@ export type ResolvedLayout = Exclude<GraphLayout, "auto">;
 
 /** The words of the part that chooses the layout */
 export interface GraphLayoutChooserMessages {
+  /** The label of the choice */
   readonly label: string;
   /** Those that are missing keep their own */
   readonly names: Readonly<Partial<Record<GraphLayout, string>>>;
@@ -208,22 +228,29 @@ export interface GraphLayoutChooserMessages {
 
 /** A type in the legend */
 export interface GraphLegendEntry {
+  /** Whether it is a type of nodes or of edges */
   readonly kind: "node" | "edge";
+  /** The type itself, not its text */
   readonly type: string;
 }
 
 /** The words of the legend: its name, and that of each list */
 export interface GraphLegendMessages {
+  /** The accessible name of the legend */
   readonly label: string;
+  /** The heading of the node types */
   readonly nodes: string;
+  /** The heading of the edge types */
   readonly edges: string;
 }
 
 /** The words of the search */
 export interface GraphSearchMessages {
+  /** The label of the field */
   readonly label: string;
   /** Announced: how many matches are shown, of how many */
   readonly count: (shown: number, total: number) => string;
+  /** Announced and shown where nothing matches */
   readonly none: string;
 }
 
@@ -245,7 +272,9 @@ export interface MenuPoint {
 
 /** What a menu offers */
 export interface GraphMenuItem {
+  /** Its text */
   readonly label: string;
+  /** It was chosen: called after the menu's `onclose`, with the focus back where it was */
   readonly onselect: () => void;
   /** It is shown, and does nothing */
   readonly disabled?: boolean | undefined;

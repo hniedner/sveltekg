@@ -1,3 +1,7 @@
+<!--
+@component
+The overview map: the whole graph and the part in view. A child of {@link GraphView}; it takes no props.
+-->
 <script lang="ts">
   import { untrack } from "svelte";
   import { on } from "svelte/events";

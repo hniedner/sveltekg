@@ -42,6 +42,7 @@ export interface GraphViewProps<
    * the graph grows. While its first answer is awaited a notice stands in place of the graph
    */
   layout?: GraphLayout | LayoutFunction<Node, Edge> | undefined;
+  /** What the layouts read besides the graph */
   layoutOptions?: LayoutOptions | undefined;
   /**
    * Hears which layout the nodes stand in, first and whenever it changes: what `auto` stands for, or the one named.
@@ -110,11 +111,13 @@ export interface GraphViewProps<
   messages?: Partial<GraphViewMessages> | undefined;
 }
 
+/** What `GraphLegend` takes */
 export interface GraphLegendProps {
   /** The same as `GraphView` has */
   graphStyle?: GraphStyle | undefined;
   /** What is listed, in this order. By default the types that `graphStyle` has a style for */
   nodeTypes?: readonly string[] | undefined;
+  /** As `nodeTypes`, for edges */
   edgeTypes?: readonly string[] | undefined;
   /** The text of a type, which is the type itself where there is none */
   labels?:
@@ -136,6 +139,7 @@ export interface GraphLegendProps {
   messages?: Partial<GraphLegendMessages> | undefined;
 }
 
+/** What `GraphLayoutChooser` takes */
 export interface GraphLayoutChooserProps {
   /** What is offered, in this order; the current layout belongs to it */
   layouts: readonly GraphLayout[];
@@ -146,12 +150,15 @@ export interface GraphLayoutChooserProps {
   layout: GraphLayout | undefined;
   /** What `auto` stands for, as `GraphView` reports it by `onlayout` */
   resolved?: ResolvedLayout | undefined;
+  /** A layout was chosen: the application passes it on as `layout` */
   onchoose: (layout: GraphLayout) => void;
   /** Replaces the component's own words, each on its own */
   messages?: Partial<GraphLayoutChooserMessages> | undefined;
 }
 
+/** What `GraphSearch` takes */
 export interface GraphSearchProps<Node extends GraphNode = GraphNode> {
+  /** What is searched: usually the array `GraphView` has */
   nodes: readonly Node[];
   /** Hears of the application's own node. What follows, as to select it and to fly to it, is the application's */
   onchoose: (node: Node) => void;
@@ -161,9 +168,11 @@ export interface GraphSearchProps<Node extends GraphNode = GraphNode> {
   messages?: Partial<GraphSearchMessages> | undefined;
 }
 
+/** What `GraphMenu` takes */
 export interface GraphMenuProps {
   /** Where it opens; undefined while it is closed */
   at: MenuPoint | undefined;
+  /** What it offers, in this order */
   items: readonly GraphMenuItem[];
   /** The accessible name of the menu, as the node's it is for */
   label: string;

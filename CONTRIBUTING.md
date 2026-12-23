@@ -63,6 +63,7 @@ branch in such a clone.
   check is a standard tool called from a `package.json` script or a CI step.
 - A new dependency gets a one-page evaluation in `docs/decisions/` first: need, candidates, licence, maintenance,
   size, security history, fit, the cost of building it ourselves and the cost of leaving it.
+- A change to the public types or their descriptions changes the API reference: run `pnpm run api` and commit `docs/api/`.
 - A new file in `src/lib` changes the tarball: run `pnpm run package` and commit `package-files.txt`.
 
 ## Release
