@@ -144,28 +144,27 @@ test("the selected nodes have the selected border, also under the pointer, until
   expect(errors).toEqual([]);
 });
 
-test("the node under the pointer has a border and its whole label, which is cut again when the pointer leaves", async ({
+test("the node under the pointer has a border and its label, which goes when the pointer leaves", async ({
   page,
 }) => {
+  // The second has no room for its label among the others
   const { drawing, errors, home } = await open(page, "act-hover", ["a", "b"]);
-  // Cut, a label is at most about 200 px wide, and this one's node is 4 px large
   const marks = async () => {
     const shown = await picture(drawing);
-    const beyond = { x: home.a!.x + 260, y: home.a!.y };
     let count = 0;
     for (let y = -10; y <= 10; y += 1)
-      for (let x = 0; x < 40; x += 1)
-        if (orange(shown.at(beyond.x + x, beyond.y + y))) count += 1;
+      for (let x = 10; x < 70; x += 1)
+        if (orange(shown.at(home.b!.x + x, home.b!.y + y))) count += 1;
     return {
-      border: around(shown, home.a!, HOVERED, 8) > 10,
-      whole: count > 20,
+      border: around(shown, home.b!, HOVERED, 8) > 10,
+      named: count > 20,
     };
   };
-  await expect.poll(marks).toEqual({ border: false, whole: false });
-  await drawing.hover({ position: home.a! });
-  await expect.poll(marks).toEqual({ border: true, whole: true });
+  await expect.poll(marks).toEqual({ border: false, named: false });
+  await drawing.hover({ position: home.b! });
+  await expect.poll(marks).toEqual({ border: true, named: true });
   await drawing.hover({ position: { x: 5, y: 5 } });
-  await expect.poll(marks).toEqual({ border: false, whole: false });
+  await expect.poll(marks).toEqual({ border: false, named: false });
   expect(errors).toEqual([]);
 });
 
@@ -179,12 +178,13 @@ test("the edge under the pointer is darkened and shows its label or type", async
     const shown = await picture(drawing);
     const rows = new Set<number>();
     for (let y = -20; y <= 20; y += 1)
-      for (let x = -40; x <= 40; x += 1)
+      // Short of the dots and the arrow head at its ends
+      for (let x = -15; x <= 15; x += 1)
         if (shown.at(at.x + x, at.y + y).some((value) => value < 200))
           rows.add(y);
     return {
       // Beside its label, which may cover it
-      dark: around(shown, { x: at.x - 60, y: at.y }, HOVERED, 3) > 0,
+      dark: around(shown, { x: at.x - 30, y: at.y }, HOVERED, 3) > 0,
       written: rows.size > 7,
     };
   };
@@ -206,8 +206,9 @@ test("a spotlight mutes all but the node, its neighbours and their edges, in the
     const edge = (from: Id, to: Id, colour: Rgb) =>
       around(shown, middle(home[from]!, home[to]!), colour, 2) > 0;
     return {
-      own: ALL.filter((id) => around(shown, home[id]!, COLOURS[id]) > 100),
-      muted: ALL.filter((id) => around(shown, home[id]!, muted) > 100),
+      // Within the node: beside it run the edges, muted or not
+      own: ALL.filter((id) => around(shown, home[id]!, COLOURS[id], 14) > 100),
+      muted: ALL.filter((id) => around(shown, home[id]!, muted, 14) > 100),
       keptEdge: edge("a", "b", EDGE),
       mutedEdge: edge("b", "c", MUTED),
     };

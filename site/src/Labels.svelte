@@ -44,6 +44,27 @@
     layout?: "grid" | "force" | "hierarchy" | LayoutFunction;
   }
   const node = (id: string, label = ""): GraphNode => ({ id, label });
+  // Places of the application's own, with a node without a label far to the right: so that the others are about as many
+  // pixels apart as units
+  const spread = (
+    near: Record<string, [number, number]>,
+  ): { nodes: GraphNode[]; layout: LayoutFunction } => ({
+    nodes: [...Object.keys(near), "far"].map((id) => node(id)),
+    layout: () =>
+      new Map(
+        Object.entries({ ...near, far: [1200, 0] }).map(([id, [x, y]]) => [
+          id,
+          { x, y },
+        ]),
+      ),
+  });
+  const named = (
+    { nodes, layout }: ReturnType<typeof spread>,
+    labels: Record<string, string>,
+  ) => ({
+    nodes: nodes.map(({ id }) => node(id, labels[id])),
+    layout,
+  });
   const under = (parent: string, ...ids: string[]): GraphEdge[] =>
     ids.map((id) => ({ source: id, target: parent }));
   const numbered = (count: number, name: string) =>
@@ -59,34 +80,46 @@
     nodes: [node("n0", "Zero"), node("n1", "One"), node("n2"), node("n3")],
     edges: [...under("n0", "n1", "n2"), ...under("n1", "n3")],
   };
+  // Two nodes that fill the width of the view
+  const apart: LayoutFunction = () =>
+    new Map([
+      ["n0", { x: 0, y: 0 }],
+      ["n1", { x: 1, y: 0 }],
+    ]);
   const pages: Record<string, Data> = {
     crowd: {
       nodes: numbered(400, "Concept"),
       edges: under("n0", "n1", "n2", "n3"),
       layout: "grid",
     },
+    // No side of the first has room for its label: singled out, it lies over the node at its right
     pair: {
-      nodes: [node("n0", "MMMMMMMM"), node("n1"), node("n2")],
+      ...named(
+        spread({
+          n0: [0, 0],
+          n1: [60, 0],
+          left: [-60, 0],
+          over: [0, 30],
+          under: [0, -30],
+        }),
+        { n0: "MMMMMMMM" },
+      ),
       edges: [],
       style: { node: { size: 20 } },
-      layout: () =>
-        new Map([
-          ["n0", { x: 0, y: 0 }],
-          ["n1", { x: 60, y: 0 }],
-          // By which the others are about as many pixels apart as units
-          ["n2", { x: 1200, y: 0 }],
-        ]),
     },
+    // Nor of the second here, until it is taken away from the others
     drop: {
-      nodes: [node("n0", "MMMMMMMM"), node("n1", "MMMMMMMM"), node("n2")],
+      ...named(
+        spread({
+          n0: [60, 0],
+          n1: [0, 0],
+          left: [-60, 0],
+          over: [0, 30],
+          under: [0, -30],
+        }),
+        { n0: "MMMMMMMM", n1: "MMMMMMMM" },
+      ),
       edges: [],
-      layout: () =>
-        new Map([
-          // The label of the second would lie over the first, and that of the first over no node
-          ["n0", { x: 60, y: 0 }],
-          ["n1", { x: 0, y: 0 }],
-          ["n2", { x: 1200, y: 0 }],
-        ]),
     },
     parallel: {
       nodes: [node("n0"), node("n1")],
@@ -96,7 +129,8 @@
         label,
       })),
       style: { edge: { width: 6, color: "#999999" } },
-      layout: "grid",
+      // Far apart, so that the edges are well beside the straight line
+      layout: apart,
     },
     loop: {
       nodes: [node("n0"), node("n1")],
@@ -104,12 +138,26 @@
       edges: [{ source: "n0", target: "n0", label: "MMMM" }],
       style: { edge: { width: 6, color: "#999999" } },
     },
-    long: { nodes: [node("n0", LONG)], edges: [] },
+    // Its label is too long for two lines, and nodes beside, over and under those leave no room for more: at rest it is
+    // cut
+    long: {
+      ...named(
+        spread({
+          n0: [0, 0],
+          right: [235, 0],
+          over: [100, 40],
+          under: [100, -40],
+          left: [-45, 0],
+        }),
+        { n0: `${LONG}, and ${LONG.toLowerCase()} too` },
+      ),
+      edges: [],
+    },
     curve: {
       nodes: [node("n0"), node("n1")],
       edges: [{ source: "n0", target: "n1", label: "MMMM" }],
       style: { edge: { curved: true, width: 6, color: "#999999" } },
-      layout: "grid",
+      layout: apart,
     },
     force: {
       nodes: numbered(40, "Node"),

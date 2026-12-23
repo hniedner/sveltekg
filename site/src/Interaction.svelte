@@ -25,7 +25,7 @@
     e: "#00a0a0",
     added: "#806040",
   };
-  // Two small nodes with labels that are cut, but for the one of a node under the pointer
+  // Nine small nodes in a grid with labels for which there is no room, but for that of a node under the pointer
   const small = page === "act-hover";
   const node = (id: string): GraphNode => ({
     id,
@@ -40,7 +40,7 @@
   });
 
   let nodes = $state.raw(
-    (small ? ["a", "b"] : ["a", "b", "c", "d", "e"]).map(node),
+    (small ? [..."abcdefghi"] : ["a", "b", "c", "d", "e"]).map(node),
   );
   const edges = small
     ? [link("a", "b")]
