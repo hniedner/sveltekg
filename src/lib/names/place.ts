@@ -12,6 +12,7 @@ import {
 import { isClear, showFromAway } from "./away.js";
 import { Crowd, furthestOf, type Reach } from "./crowd.js";
 import type { Graph, Name, Standing, Zooms } from "./named.ts";
+import { givesWay } from "./named.js";
 import { isCut, offOf, type Spot, type Text } from "./spots.js";
 import { Said } from "./said.js";
 import { shareIn } from "./swell.js";
@@ -41,7 +42,8 @@ const CLOSE = 2;
 const LATE = 4;
 // And so much closer it takes one over the heads of arrows
 const OVER_HEADS = 8;
-// How often names make way for others: more changes little, and so it does in a crowd, where it takes long
+// How often names make way for others: more changes little, and so it does in a crowd, where it takes long and only those
+// have others make way that are named in any case
 const ROUNDS = 3;
 const CROWD = 400;
 // So many of the most important names are tried at every side, whatever room the layout has left
@@ -178,14 +180,15 @@ export class Placing {
     const { whole } = this.#zooms;
     const crowd = this.#crowdAt(whole);
     this.#step(whole, crowd);
-    const rounds = this.#graph.names.length > CROWD ? 0 : ROUNDS;
-    for (let round = 0; round < rounds; round += 1) {
+    const isCrowd = this.#graph.names.length > CROWD;
+    const waits = (it: Waiting) =>
+      (isCrowd && !it.name.marked) ||
+      (!this.#squeeze(it, crowd) && !this.#oust(it, crowd));
+    for (let round = 0; round < ROUNDS; round += 1) {
       const before = this.#waiting;
       // Those that have to give way come back into it
       this.#waiting = [];
-      const left = before.filter(
-        (it) => !this.#squeeze(it, crowd) && !this.#oust(it, crowd),
-      );
+      const left = before.filter(waits);
       this.#waiting = [...left, ...this.#waiting].sort(byIndex);
       if (left.length === before.length) break;
       this.#step(whole, crowd);
@@ -300,14 +303,12 @@ export class Placing {
     });
   }
 
-  // Shows a name where only such of lower ranks are in the way. They wait then, or find another place
+  // Shows a name where only such are in the way that count for less. They wait then, or find another place
   #oust(it: Waiting, crowd: Crowd<Shown>): boolean {
-    const isLower = ({ it: { name } }: Shown) =>
-      !name.kept && name.rank > it.name.rank;
+    const goes = ({ it: { name } }: Shown) => givesWay(name, it.name);
     return it.candidates.some((candidate) => {
       const others = crowd.meeting(shownAs(it, candidate));
-      if (!others.every(isLower) || !this.#mayStand(it, candidate))
-        return false;
+      if (!others.every(goes) || !this.#mayStand(it, candidate)) return false;
       others.forEach((other) => this.#remove(other, crowd));
       this.#waiting = [...this.#waiting, ...others.map((other) => other.it)];
       this.#put(it, candidate, this.#zooms.whole, crowd);

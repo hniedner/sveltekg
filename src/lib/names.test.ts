@@ -182,17 +182,18 @@ test("no name is on more than three lines: a longer one is cut until so many hav
   expect(saidIn(at(8))).toEqual([label]);
 });
 
+// Round a node, many lines at each side but the right one
+const WALLED = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((more) => [
+  line(-9 - more, -200, -9 - more, 200),
+  ...[-11 - more, 11 + more].map((y) => line(-200, y, 200, y)),
+]);
+
 test("no name waits for one of a lower rank: that one goes if it can stand nowhere else", () => {
   const over = name("Upper kind", 0, 0, { rank: 1 });
   // It is alone in having a room, and rooms are given first
   const room = { side: "left", lines: 1, width: 100, only: true } as const;
   const under = name("Lower kind", 80, 0, { rank: 2, room });
-  // Many lines at each side but the right one
-  const walls = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((more) => [
-    line(-9 - more, -200, -9 - more, 200),
-    ...[-11 - more, 11 + more].map((y) => line(-200, y, 200, y)),
-  ]);
-  const shown = named([over, under], walls)(1);
+  const shown = named([over, under], WALLED)(1);
   expect(shown.map(([i]) => i)).toEqual([0]);
 });
 
@@ -204,4 +205,18 @@ test("a name does not lie on a line that runs through its own node from one othe
   )(1);
   const { dy } = offOf(spot, 1);
   expect(Math.abs(dy)).toBeGreaterThanOrEqual(spot.h / 2 - 1);
+});
+
+test("a node that is named in any case, as when it is shown again, has its name rather than one that was there before", () => {
+  const room = { side: "left", lines: 1, width: 100, only: true } as const;
+  const other = name("Blorptine", 80, 0, { room });
+  const [[, before]] = named([other], WALLED)(1);
+  const hub = name("Heart", 0, 0, { room: beside(100), marked: true });
+  const both = named([hub, { ...other, kept: before }], WALLED)(1);
+  expect(both.map(([i]) => i)).toEqual([0]);
+  const usual = [
+    { ...hub, marked: false },
+    { ...other, kept: before },
+  ];
+  expect(named(usual, WALLED)(1).map(([i]) => i)).toEqual([1]);
 });

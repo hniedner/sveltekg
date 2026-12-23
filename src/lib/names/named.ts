@@ -36,3 +36,7 @@ export interface Zooms {
   /** How nodes grow from the one to the other */
   readonly phases: readonly Phase[];
 }
+
+/** Whether a name makes way for another one. Where it was it stays, but for one that is to be there in any case */
+export const givesWay = (it: Name, other: Name): boolean =>
+  (other.marked && !it.marked) || (!it.kept && it.rank > other.rank);
