@@ -6,7 +6,8 @@
   the package check (`scripts/pack.sh`: publint and the tarball's file list against `package-files.txt`) and the
   browser specs. The browsers are installed once with `pnpm exec playwright install`.
 - `pnpm run consumer` installs the packed package into a copy of `consumer/`, a SvelteKit application on the oldest
-  Svelte of the peer range, builds it, checks its types and opens it in the browsers. CI runs it for each engine.
+  Svelte of the peer range, outside of the repository, builds it, checks its types and opens it in the browsers. CI runs
+  it for each engine.
 - `pnpm run mutation` runs StrykerJS on the library's code. It gates nothing. Before a release it is run on main's head,
   and each mutant that survives is killed by a test or named equivalent, with its reason, in the release's pull request.
 - CI also scans a pull request's commits and their messages for secrets with gitleaks, pinned in
@@ -69,3 +70,10 @@ branch in such a clone.
 A pull request runs `pnpm changeset version`, which sets the version and writes `CHANGELOG.md`. Once it is on `main`, CI
 tags the commit, drafts the GitHub release and starts `.github/workflows/release.yml`, which waits for the maintainer's
 approval in the `npm` environment, publishes by npm's trusted publishing and makes the release public.
+
+Once, before the first release, in this order:
+
+1. The repository's environment `npm`: the maintainer as required reviewer, deployment from tags `v*` only, and no
+   bypass for administrators. The workflow stops where it asks nobody.
+2. npm's trusted publisher for the package: this repository, the workflow `release.yml` and the environment `npm`. With
+   the environment left empty any branch with a workflow of that name could publish.

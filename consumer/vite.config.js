@@ -14,6 +14,11 @@ export default {
           "default-src": ["self"],
           "script-src": ["self"],
           "style-src": ["self"],
+          // Of SvelteKit's own element that tells of a new route, by the hash of its style: nothing of the package's
+          "style-src-attr": [
+            "unsafe-hashes",
+            "sha256-S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo=",
+          ],
         },
       },
     }),

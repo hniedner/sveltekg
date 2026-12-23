@@ -108,8 +108,7 @@ jobs:
           ENGINE: ${{ matrix.engine }}
         run: |
           pnpm run package
-          sh scripts/consumer.sh reports/pack/*.tgz reports/consumer
-          xvfb-run -a pnpm exec playwright test --config playwright.consumer.config.ts --project "${ENGINE}"
+          xvfb-run -a sh scripts/consumer.sh reports/pack/*.tgz --project "${ENGINE}"
       - name: Upload the engine's results
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -138,8 +137,9 @@ jobs:
   # On a push to main, after gate: tags a release when one is due and starts it (held by the review of each change). It tags
   # exactly when package.json's version has no tag v<version> yet: it creates the tag on the run's commit and the
   # draft release with that version's CHANGELOG.md section as its notes, and starts release.yml on the tag. It
-  # releases nothing while main has moved past the run's commit, a release run is open or a draft release exists, and
-  # stops when CHANGELOG.md has no section for the version.
+  # releases nothing while main has moved past the run's commit, a changeset waits for the next version, a release run
+  # is open or another draft release exists, and stops when CHANGELOG.md has no section for the version. A run that
+  # failed after the tag goes on when it is run again.
   release:
     needs: [gate]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -172,21 +172,34 @@ jobs:
           # Before the first release
           if [ "${version}" = 0.0.0 ]; then echo "Nothing is released yet."; exit 0; fi
           tag="v${version}"
-          if git ls-remote --exit-code --tags origin "refs/tags/${tag}" > /dev/null; then
+          tagged=$(git ls-remote origin "refs/tags/${tag}" | cut -f1)
+          # On this commit it is a run that failed half way: it goes on from there
+          if [ -n "${tagged}" ] && [ "${tagged}" != "${SHA}" ]; then
             echo "${tag} is tagged already: no release." | tee -a "${GITHUB_STEP_SUMMARY}"
             exit 0
           fi
-          [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "${SHA}" ] || { echo "main moved on: no tag."; exit 1; }
+          draft=$(gh release view "${tag}" --json isDraft --jq .isDraft 2> /dev/null || echo none)
+          if [ "${draft}" = false ]; then echo "${tag} is released already."; exit 0; fi
+          [ -n "${tagged}" ] || [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "${SHA}" ] ||
+            { echo "main moved on: no tag."; exit 1; }
+          # A change that came after the version was set is not in its changelog
+          pending=$(find .changeset -name '*.md' ! -name README.md)
+          if [ -f .changeset/pre.json ]; then
+            pending=$(for file in ${pending}; do jq -e --arg id "$(basename "${file}" .md)" '.changesets | index($id)' .changeset/pre.json > /dev/null || echo "${file}"; done)
+          fi
+          [ -z "${pending}" ] || { echo "Not in ${version}'s changelog, set the version again: ${pending}"; exit 1; }
           active=$(gh run list --workflow release.yml --limit 100 --json status --jq '[.[] | select(.status != "completed")] | length')
           [ "${active}" = 0 ] || { echo "A release run is still open: approve or reject it first."; exit 1; }
-          drafts=$(gh release list --limit 100 --json isDraft --jq '[.[] | select(.isDraft)] | length')
-          [ "${drafts}" = 0 ] || { echo "A draft release is open: publish it, or delete it."; exit 1; }
+          drafts=$(gh release list --limit 100 --json isDraft,tagName | jq --arg tag "${tag}" '[.[] | select(.isDraft and .tagName != $tag)] | length')
+          [ "${drafts}" = 0 ] || { echo "Another draft release is open: publish it, or delete it."; exit 1; }
           # The notes: CHANGELOG.md's section of this version, from its heading to the next
           awk -v h="## ${version}" '$0 == h { on = 1; next } /^## / && on { exit } on' CHANGELOG.md > "${RUNNER_TEMP}/notes.md"
           [ -s "${RUNNER_TEMP}/notes.md" ] || { echo "CHANGELOG.md has no section ## ${version}."; exit 1; }
-          gh api -X POST "repos/${GH_REPO}/git/refs" -f ref="refs/tags/${tag}" -f sha="${SHA}" --jq .ref
+          [ -n "${tagged}" ] ||
+            gh api -X POST "repos/${GH_REPO}/git/refs" -f ref="refs/tags/${tag}" -f sha="${SHA}" --jq .ref
           flags=()
           if [[ "${version}" == *-* ]]; then flags+=(--prerelease); fi
-          gh release create "${tag}" --draft --verify-tag --title "${tag}" --notes-file "${RUNNER_TEMP}/notes.md" "${flags[@]}"
+          [ "${draft}" = true ] ||
+            gh release create "${tag}" --draft --verify-tag --title "${tag}" --notes-file "${RUNNER_TEMP}/notes.md" "${flags[@]}"
           gh workflow run release.yml --ref "${tag}"
           echo "Tagged ${tag} on ${SHA}, drafted its release and started release.yml on it." | tee -a "${GITHUB_STEP_SUMMARY}"

@@ -67,7 +67,7 @@
     "test:browser": "playwright test",
     "site:build": "vite build --config site/vite.config.ts",
     "site:serve": "node site/server.ts",
-    "consumer": "pnpm run package && sh scripts/consumer.sh reports/pack/*.tgz reports/consumer && playwright test --config playwright.consumer.config.ts",
+    "consumer": "pnpm run package && sh scripts/consumer.sh reports/pack/*.tgz",
     "mutation": "stryker run",
     "package": "rm -rf reports/pack && sh scripts/pack.sh reports/pack"
   },

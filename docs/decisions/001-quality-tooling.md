@@ -96,9 +96,9 @@ MIT, have no install script (`npm view`), and are the versions already in use in
   not covered is killed by a test in a pull request merged before the release, or named equivalent with its reason in the
   release's pull request, which also names the run. The run is repeated, also after library code merges, until one of
   main's head leaves no such mutant but those named equivalent.
-- The tool comes with the first release candidate.
+- The tool is StrykerJS (003-mutation-testing.md).
 
 ## Not taken yet
 
-A size budget, a consumer install test and an API reference (with the first release candidate). Each is added when the
+An API reference (with the first release candidate). Each is added when the
 code it protects exists.

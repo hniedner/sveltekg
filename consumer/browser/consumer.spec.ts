@@ -14,6 +14,14 @@ test("the application draws the graph, and its parts work together", async ({
 }) => {
   const errors: string[] = [];
   page.on("pageerror", ({ message }) => errors.push(message));
+  // What the strict policy refuses is no error of the page
+  await page.addInitScript(() => {
+    const refused: string[] = [];
+    Object.assign(window, { refused });
+    document.addEventListener("securitypolicyviolation", (event) =>
+      refused.push(`${event.violatedDirective} ${event.sourceFile}`),
+    );
+  });
   await page.goto("/");
   const drawing = page.getByRole("img", { name: "Anatomy: 3 nodes, 2 edges" });
   await expect(drawing.locator("canvas").first()).toBeAttached();
@@ -32,4 +40,8 @@ test("the application draws the graph, and its parts work together", async ({
   await page.getByRole("menuitem", { name: "Show all" }).click();
   await expect(page.getByText("Shown whole: 1")).toBeVisible();
   expect(errors).toEqual([]);
+  const refused = await page.evaluate(
+    () => (window as unknown as { refused: string[] }).refused,
+  );
+  expect(refused).toEqual([]);
 });

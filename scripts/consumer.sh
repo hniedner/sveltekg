@@ -1,18 +1,25 @@
 #!/bin/sh
 # Installs the packed package into a copy of consumer/, a SvelteKit application on the oldest Svelte of the peer range,
-# builds the copy and checks its types, as an adopter does. playwright.consumer.config.ts then opens it.
-#   sh scripts/consumer.sh <tarball> <dir>     <dir> is made anew
+# builds the copy, checks its types and opens it (playwright.consumer.config.ts), as an adopter does. The copy lies
+# outside of the repository: in it, what the package forgets to declare would be found in the repository's node_modules.
+#   sh scripts/consumer.sh <tarball> [arguments for playwright]
 set -eu
 tgz=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
-dir=$2
+shift
+repo=$PWD
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+up=$dir
+while [ "$up" != / ]; do
+  up=$(dirname "$up")
+  if [ -d "$up/node_modules" ]; then echo "$up/node_modules would be found from $dir."; exit 1; fi
+done
 name=@coding_doc/sveltekg
 # Only the copy names the package: a committed version of it would be installed from the registry
 if grep -F -l "$name" consumer/package.json consumer/pnpm-lock.yaml; then
   echo "A committed file above names $name."
   exit 1
 fi
-rm -rf "$dir"
-mkdir -p "$dir"
 git ls-files -z consumer > "$dir/.files"
 tar -cf "$dir/.tar" --null -T "$dir/.files"
 tar -xf "$dir/.tar" -C "$dir" --strip-components 1
@@ -33,3 +40,5 @@ for way in "ESNext Bundler" "NodeNext NodeNext"; do
     "${way% *}" "${way#* }" > tsconfig.way.json
   node_modules/.bin/svelte-check --tsconfig ./tsconfig.way.json --fail-on-warnings
 done
+cd "$repo"
+SKG_CONSUMER_DIR=$dir pnpm exec playwright test --config playwright.consumer.config.ts "$@"
