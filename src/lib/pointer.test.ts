@@ -117,6 +117,13 @@ test.each<[Target, string[]]>([
   expect(heard).toEqual(expected);
 });
 
+test("two quick drags are no double click, and zoom nothing", () => {
+  const { it: pointed, heard, double } = pointer();
+  pointed.press(here);
+  double(heart, here, { x: 40, y: 10 });
+  expect(heard).toEqual(["no zoom"]);
+});
+
 test("a node is the same one in new data, as when the application answers the first click with a change", () => {
   const { heard, click, double } = pointer();
   click(heart);

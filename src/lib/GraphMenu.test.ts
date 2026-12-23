@@ -47,6 +47,10 @@ test("it is a menu with the application's name and its items, only while it has 
       label === "Cut" ? "true" : (expect.not.stringMatching("true") as unknown),
     ),
   );
+  // By which the stylesheet strikes it through
+  expect(items.map((one) => one.classList.contains("skg-disabled"))).toEqual(
+    LABELS.map((label) => label === "Cut"),
+  );
   for (const element of [menu, ...menu.querySelectorAll("*")])
     for (const name of element.classList) expect(name).toMatch(/^skg/);
   expect(menu.classList.length).toBeGreaterThan(0);
@@ -93,6 +97,35 @@ test("a letter goes to the next item that begins with it, whatever its case and 
   }
 });
 
+test("a letter goes by the first one that is seen of a label, and a key that writes none goes nowhere", async () => {
+  await open([], ["Expand", " Copy", "Shift it"]);
+  await press("Shift");
+  expect(focused()).toBe("Expand");
+  await press("c");
+  expect(focused()).toBe("Copy");
+});
+
+test("from the second item an arrow goes to the first, and from the menu itself, as after a press at its edge, to the last or the first", async () => {
+  await open([], ["Expand", "Copy", "Cut"]);
+  const menu = screen.getByRole("menu");
+  await press("ArrowDown");
+  await press("ArrowUp");
+  expect(focused()).toBe("Expand");
+  menu.focus();
+  await press("ArrowUp");
+  expect(focused()).toBe("Cut");
+  menu.focus();
+  await press("ArrowDown");
+  expect(focused()).toBe("Expand");
+});
+
+test("an arrow that is held goes on from item to item", async () => {
+  await open();
+  await press("ArrowDown", { repeat: true });
+  await press("ArrowDown", { repeat: true });
+  expect(focused()).toBe("Cut");
+});
+
 test("items with the same label are items of their own", async () => {
   const { chosen } = await open([], ["Open", "Open"]);
   await fireEvent.click(screen.getAllByRole("menuitem")[1]);
@@ -106,6 +139,14 @@ test("a click on an item chooses it once, closes the menu once and gives the foc
   expect(onclose).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole("menu")).toBeNull();
   await vi.waitFor(() => expect(document.activeElement).toBe(opener));
+});
+
+test("Space chooses the item that has the focus", async () => {
+  const { chosen, onclose } = await open();
+  await press("ArrowDown");
+  expect(await press(" ")).toBe(false);
+  expect(chosen).toEqual(["Copy 1"]);
+  expect(onclose).toHaveBeenCalledTimes(1);
 });
 
 test("a click on a disabled item does nothing", async () => {

@@ -68,10 +68,12 @@ test("what the drawing tells of a drag puts the node under the pointer", () => {
   expect(put).toEqual([["b", { x: start.x + 3, y: start.y }]]);
 });
 
-test("a press on a node that is gone cancels the drag", () => {
+test("a press on a node that is gone cancels the drag, and what the pointer meets after it stays", () => {
   const { positions } = dragged();
-  let cancelled = 0;
-  const { onDragStart } = dragging(positions, () => undefined);
-  onDragStart(undefined, { x: 0, y: 0 }, () => (cancelled += 1));
-  expect(cancelled).toBe(1);
+  const put: string[] = [];
+  const { onDragStart, onDrag } = dragging(positions, (id) => put.push(id));
+  onDragStart(undefined, { x: 0, y: 0 }, () => put.push("cancelled"));
+  // Another has come under the pointer
+  onDrag(data.nodes[0], { x: 9, y: 9 });
+  expect(put).toEqual(["cancelled"]);
 });
