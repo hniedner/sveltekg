@@ -25,7 +25,7 @@ function crossed(): GraphData {
 // By seat: in how many ranks its line keeps a place free
 function keptIn(data: GraphData, seatsOf: typeof apart): number[] {
   const seats = seatsOf(
-    netOf(data),
+    netOf(data, undefined),
     data.nodes.map((_, i) => i),
   );
   return seats.map(({ first, own }) => own - first);
@@ -52,7 +52,7 @@ test.each([
 
 test("200 nodes with three edges to each: every line keeps its places free", () => {
   const data = SHAPES.dense(200);
-  const { rank, up } = netOf(data);
+  const { rank, up } = netOf(data, undefined);
   const kept = data.nodes.map((_, at) =>
     Math.max(0, ...up[at].map((over) => rank[at] - rank[over] - 1)),
   );
