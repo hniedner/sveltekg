@@ -2,6 +2,7 @@
 // Plain Node, as a server render runs: no DOM and no WebGL.
 import { render } from "svelte/server";
 import { expect, test } from "vitest";
+import MapHost from "../../test/MapHost.svelte";
 import { unusable } from "../../test/unusable-words.ts";
 import { DEFAULT_MESSAGES } from "./messages.ts";
 
@@ -120,4 +121,15 @@ test("a server render of the menu has nothing of it while it is closed, and no s
     }).body;
   expect(rendered()).not.toContain("Expand");
   expect(rendered({ x: 1, y: 2 })).not.toMatch(/\sstyle=/);
+});
+
+test("a server render of a graph with an overview map has what else lies over the drawing, but no map, and no style attribute", async () => {
+  await expect(import("./index.ts")).resolves.toHaveProperty("GraphMinimap");
+  const { body } = render(MapHost, {
+    props: { nodes: [{ id: "a", label: "Heart" }] },
+  });
+  expect(body).toContain("Words of its own");
+  expect(body).not.toContain("Overview of the graph");
+  expect(body).not.toContain("skg-minimap");
+  expect(body).not.toMatch(/\sstyle=/);
 });
