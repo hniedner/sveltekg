@@ -8,45 +8,15 @@ import {
   isLike,
   wholesOf,
   type Candidate,
-  type Named,
 } from "./candidates.js";
+import { isClear, showFromAway } from "./away.js";
 import { Crowd, furthestOf, type Reach } from "./crowd.js";
+import type { Graph, Name, Standing, Zooms } from "./named.ts";
 import { isCut, offOf, type Spot, type Text } from "./spots.js";
 import { Said } from "./said.js";
-import { shareIn, type Phase } from "./swell.js";
+import { shareIn } from "./swell.js";
 import type { Placed } from "./through.ts";
-import { Under, type Mark, type Way } from "./under.js";
-
-export interface Name extends Named {
-  readonly x: number;
-  readonly y: number;
-  /** Where it stood before the graph changed */
-  readonly kept?: Standing | undefined;
-}
-
-/** Where a name stands and from which zoom it shows; Infinity: only where its node is singled out */
-export interface Standing extends Spot {
-  readonly from: number;
-  readonly ground: boolean;
-  /** Further away than that it is written like this: it is cut there */
-  readonly short?: Standing | undefined;
-}
-
-export interface Graph {
-  /** The most important first */
-  readonly names: readonly Name[];
-  readonly ways: readonly Way[];
-  readonly marks: readonly Mark[];
-}
-
-/** Zooms, in pixels to a unit of the graph */
-export interface Zooms {
-  readonly far: number;
-  /** Where the whole graph is seen */
-  readonly whole: number;
-  /** How nodes grow from the one to the other */
-  readonly phases: readonly Phase[];
-}
+import { Under } from "./under.js";
 
 interface Waiting {
   readonly index: number;
@@ -62,13 +32,15 @@ interface Cut {
   readonly whole: readonly Candidate[];
 }
 
-// From one zoom that is looked at to the next: closer than whole, where one comes just before twice and four times as
-// close, and how many further away
+// From one zoom that is looked at to the next, closer than whole: one comes just before twice and four times as close
 const STEP = 1.185;
-const FAR_STEPS = 4;
 const NEARLY = 1 + 1e-6;
 // So many times closer than whole one reads names, and looks less at the picture
 const CLOSE = 2;
+// So much closer a name that has found no place where its layout has left room takes any other
+const LATE = 4;
+// And so much closer it takes one over the heads of arrows
+const OVER_HEADS = 8;
 // How often names make way for others: more changes little, and so it does in a crowd, where it takes long
 const ROUNDS = 3;
 const CROWD = 400;
@@ -84,6 +56,8 @@ const shownAs = (it: Waiting, candidate: Candidate): Shown => ({
 const roomsOf = ({ candidates }: Waiting) =>
   candidates.filter(({ promised }) => promised);
 
+const byIndex = (a: Waiting, b: Waiting) => a.index - b.index;
+
 /**
  * Places the names of a graph, by their number: at first those that show when it is whole, and closer ones only when the
  * view comes so close. Those that are found later stand where they would if all were found at once
@@ -96,12 +70,14 @@ export class Placing {
   readonly #shown: Shown[] = [];
   // By the number of their name
   readonly #fresh = new Map<number, Standing>();
-  #reach: Reach;
+  #reach: Reach = furthestOf([]);
   #waiting: readonly Waiting[];
   #cut: Cut[] = [];
   readonly #text: Text;
   // Room is made for names as their layout has it: one that is to wait needs none
   readonly #said: Said | undefined;
+  // So many of the first may stand anywhere, though their layout has left room for them
+  #opened = 0;
   // The next zoom to look at
   #next = 0;
 
@@ -112,15 +88,18 @@ export class Placing {
     this.#text = text;
     this.#under = new Under(graph.names, graph.ways, graph.marks, zooms.phases);
     const isFirst = (index: number) => index < FIRST && !frame.isOpen;
-    const waiting = graph.names.flatMap((name, index) => {
-      if (name.label.trim() === "") return [];
+    this.#waiting = graph.names.flatMap((name, index) => {
+      if (name.label.trim() === "" || frame.isLeftOut?.(name)) return [];
       const own = [name, index, this.#under, text, isFirst(index)] as const;
       return [{ name, index, candidates: candidatesOf(...own) }];
     });
-    this.#waiting = waiting;
     this.#said = frame.isOpen ? undefined : new Said(graph.names, text);
-    const all = this.#waiting.flatMap(({ candidates }) => candidates);
-    this.#reach = furthestOf(all.map(({ spot }) => spot));
+    this.#widen(this.#waiting.flatMap(({ candidates }) => candidates));
+  }
+
+  #widen(all: readonly Candidate[]): void {
+    const spots = all.map(({ spot }) => spot);
+    this.#reach = furthestOf(spots, this.#reach);
   }
 
   /** Finds the names that show at a zoom or further away, and answers with those that it had not found before */
@@ -134,22 +113,49 @@ export class Placing {
 
   #begin(): void {
     this.#next = this.#zooms.whole * STEP;
-    this.#inFull(this.#zooms.whole, this.#atWhole());
+    this.#atWhole();
+    this.#inFull(this.#zooms.whole);
     if (this.#frame.isOpen) return;
-    this.#lower();
+    const { names } = this.#graph;
+    showFromAway(names, this.#fresh, this.#zooms, this.#reach, this.#isFree);
     this.#waiting.forEach((it) => this.#hide(it));
   }
 
   #closer(zoom: number): void {
+    if (zoom > LATE * this.#zooms.whole) this.#anyPlace();
+    this.#step(zoom, this.#crowdAt(zoom));
+    this.#inFull(zoom);
+  }
+
+  // Those that show, in cells as large as the places by now need
+  #crowdAt(zoom: number): Crowd<Shown> {
     const crowd = new Crowd<Shown>(zoom, this.#reach, this.#zooms.phases);
     this.#shown.forEach((name) => crowd.add(name));
-    this.#step(zoom, crowd);
-    this.#inFull(zoom, crowd);
+    return crowd;
+  }
+
+  // As one that is named in any case: with lines and arrows on all sides it would have no name at any zoom. Only so many
+  // at each step, as it takes long
+  #anyPlace(): void {
+    const from = this.#opened;
+    this.#opened += FIRST;
+    this.#waiting = this.#waiting.map((it) => {
+      if (it.index < from || it.index >= this.#opened) return it;
+      const free = { ...it.name, room: undefined, marked: true };
+      const all = candidatesOf(free, it.index, this.#under, this.#text, true);
+      this.#widen(all);
+      const late = OVER_HEADS * this.#zooms.whole;
+      const others = all.map((one) =>
+        one.look.heads ? one : { ...one, taken: late },
+      );
+      return { ...it, candidates: [...it.candidates, ...others] };
+    });
   }
 
   // Those that are cut and have the room for all of them, once the others stand
-  #inFull(zoom: number, crowd: Crowd<Shown>): void {
+  #inFull(zoom: number): void {
     if (this.#frame.isOpen) return;
+    const crowd = this.#crowdAt(zoom);
     this.#cut = this.#cut.filter((one) => !this.#unfold(one, zoom, crowd));
   }
 
@@ -168,18 +174,22 @@ export class Placing {
   }
 
   // The picture that is seen first: here names make way for each other
-  #atWhole(): Crowd<Shown> {
-    const { whole, phases } = this.#zooms;
-    const crowd = new Crowd<Shown>(whole, this.#reach, phases);
+  #atWhole(): void {
+    const { whole } = this.#zooms;
+    const crowd = this.#crowdAt(whole);
     this.#step(whole, crowd);
     const rounds = this.#graph.names.length > CROWD ? 0 : ROUNDS;
     for (let round = 0; round < rounds; round += 1) {
-      const before = this.#waiting.length;
-      this.#waiting = this.#waiting.filter((it) => !this.#squeeze(it, crowd));
-      if (this.#waiting.length === before) break;
+      const before = this.#waiting;
+      // Those that have to give way come back into it
+      this.#waiting = [];
+      const left = before.filter(
+        (it) => !this.#squeeze(it, crowd) && !this.#oust(it, crowd),
+      );
+      this.#waiting = [...left, ...this.#waiting].sort(byIndex);
+      if (left.length === before.length) break;
       this.#step(whole, crowd);
     }
-    return crowd;
   }
 
   // First those that stood somewhere before, then those that the layout has left room for, then the others
@@ -205,8 +215,8 @@ export class Placing {
 
   // Closer than whole a name waits for the room that the layout has left
   #wanted(it: Waiting, zoom: number): readonly Candidate[] {
-    const waits = zoom > this.#zooms.whole && roomsOf(it).length > 0;
-    return waits ? [] : it.candidates;
+    const waits = zoom > this.#zooms.whole && it.index >= this.#opened;
+    return waits && roomsOf(it).length > 0 ? [] : it.candidates;
   }
 
   #free(it: Waiting, among: readonly Candidate[], zoom: number) {
@@ -269,25 +279,48 @@ export class Placing {
     this.#fresh.set(it.index, { ...spot, ground, from: zoom });
     if (!isCut(it.name.label, spot.lines)) return;
     const whole = wholesOf(it.name, candidate, this.#text);
-    this.#reach = furthestOf(
-      whole.map(({ spot }) => spot),
-      this.#reach,
-    );
+    this.#widen(whole);
     this.#cut.push({ name, whole });
+  }
+
+  // Whether nothing but a name may be in the way where the graph is whole
+  #mayStand(it: Waiting, one: Candidate): boolean {
+    const { whole } = this.#zooms;
+    return this.#fits(it, one, whole) && !!this.#free(it, [one], whole);
   }
 
   // Shows a name where one other is in the way that can stand elsewhere
   #squeeze(it: Waiting, crowd: Crowd<Shown>): boolean {
-    const { whole } = this.#zooms;
     return it.candidates.some((candidate) => {
-      if (!this.#fits(it, candidate, whole)) return false;
       const [other, ...more] = crowd.meeting(shownAs(it, candidate));
-      if (more.length > 0) return false;
-      if (!this.#free(it, [candidate], whole)) return false;
+      if (more.length > 0 || !this.#mayStand(it, candidate)) return false;
       if (other) return this.#swap(it, candidate, other, crowd);
-      this.#put(it, candidate, whole, crowd);
+      this.#put(it, candidate, this.#zooms.whole, crowd);
       return true;
     });
+  }
+
+  // Shows a name where only such of lower ranks are in the way. They wait then, or find another place
+  #oust(it: Waiting, crowd: Crowd<Shown>): boolean {
+    const isLower = ({ it: { name } }: Shown) =>
+      !name.kept && name.rank > it.name.rank;
+    return it.candidates.some((candidate) => {
+      const others = crowd.meeting(shownAs(it, candidate));
+      if (!others.every(isLower) || !this.#mayStand(it, candidate))
+        return false;
+      others.forEach((other) => this.#remove(other, crowd));
+      this.#waiting = [...this.#waiting, ...others.map((other) => other.it)];
+      this.#put(it, candidate, this.#zooms.whole, crowd);
+      return true;
+    });
+  }
+
+  #remove(name: Shown, crowd: Crowd<Shown>): void {
+    crowd.remove(name);
+    this.#said?.say(name.it.name, name.candidate, false);
+    this.#shown.splice(this.#shown.indexOf(name), 1);
+    this.#cut = this.#cut.filter((one) => one.name !== name);
+    this.#fresh.delete(name.it.index);
   }
 
   #swap(
@@ -310,50 +343,21 @@ export class Placing {
       this.#said?.say(other.it.name, other.candidate);
       return false;
     }
-    this.#shown.splice(this.#shown.indexOf(other), 1);
+    this.#remove(other, crowd);
     this.#put(it, candidate, whole, crowd);
     this.#put(other.it, next, whole, crowd);
     return true;
   }
 
-  // Those that show when the graph is whole may show from further away too, where they stand
-  #lower(): void {
-    const { far, whole, phases } = this.#zooms;
-    const steps = Array.from(
-      { length: FAR_STEPS },
-      (_, k) => far * (whole / far) ** (k / FAR_STEPS),
-    );
-    const crowds = steps.map((zoom) => new Crowd(zoom, this.#reach, phases));
-    this.#graph.names.forEach((name, index) => {
-      const spot = this.#fresh.get(index);
-      if (!spot) return;
-      const box = { ...name, ...spot };
-      const step = steps.findIndex(
-        (zoom, k) =>
-          this.#isSeen(name, spot, zoom) &&
-          this.#isFree(index, spot, zoom) &&
-          !crowds.slice(k).some((crowd) => crowd.meets(box) > 0),
-      );
-      if (step < 0) return;
-      crowds.slice(step).forEach((crowd) => crowd.add(box));
-      this.#fresh.set(index, { ...spot, from: steps[step] });
-    });
-  }
-
-  #isFree(index: number, spot: Standing, zoom: number): boolean {
-    const look = { heads: true, beyond: 0, most: 0 };
-    const [last] = this.#under.until(index, [spot], zoom, look);
-    return (
-      last <= zoom &&
-      (spot.ground || this.#under.linesUnder(index, spot, zoom, 1) === 0)
-    );
-  }
+  readonly #isFree = (index: number, spot: Standing, zoom: number) =>
+    this.#isSeen(this.#graph.names[index], spot, zoom) &&
+    isClear(this.#under, index, spot, zoom);
 
   // Where it stands once its node is singled out
   #hide({ name, index, candidates }: Waiting): void {
     const { whole } = this.#zooms;
-    const seen = candidates.find(({ spot }) => this.#isSeen(name, spot, whole));
-    const found = seen ?? candidates[0];
+    const isSeen = ({ spot }: Candidate) => this.#isSeen(name, spot, whole);
+    const found = candidates.find(isSeen) ?? candidates[0];
     if (found)
       this.#fresh.set(index, { ...found.spot, ground: true, from: Infinity });
   }

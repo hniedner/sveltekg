@@ -2,7 +2,7 @@
 import { pointsOf } from "../edge-line.js";
 import type { DrawnGraph, DrawnNode } from "../graph.ts";
 import type { Naming } from "../layout/naming.ts";
-import type { Graph, Name, Standing } from "./place.ts";
+import type { Graph, Name, Standing } from "./named.ts";
 import type { Disc } from "./through.ts";
 import type { Mark, Way } from "./under.ts";
 
@@ -125,6 +125,7 @@ export function readGraph(
       heads: heads.get(key) ?? 0,
       marked: marked.has(key),
       leads: leading.has(node.node.id),
+      rank: naming.ranks.get(node.node.id) ?? 0,
       kept: kept.get(key)?.spot,
     };
   });

@@ -6,6 +6,8 @@ import { neighbours } from "./place.js";
 export interface Naming {
   /** The ids of all nodes, the most important first */
   readonly order: readonly string[];
+  /** By id, how many nodes are above it in the picture; without them no name counts for more than another */
+  readonly ranks: ReadonlyMap<string, number>;
   /** The node through which another one hangs in the picture */
   readonly parents: ReadonlyMap<string, string>;
   /** By id, where the layout has left room for a name: it stands there and nowhere else */
@@ -37,17 +39,18 @@ function levels(
 
 // By their levels, and of one level those first that have the most below them. Parents come first in it already
 function sorted(order: string[], parents: ReadonlyMap<string, string>) {
-  const [level, size] = [levels(order, parents), sizes(order, parents)];
-  return order.sort(
-    (a, b) => level.get(a)! - level.get(b)! || size.get(b)! - size.get(a)!,
+  const [ranks, size] = [levels(order, parents), sizes(order, parents)];
+  order.sort(
+    (a, b) => ranks.get(a)! - ranks.get(b)! || size.get(b)! - size.get(a)!,
   );
+  return { order, ranks };
 }
 
 // The nodes of a layout that has put each under one other, those before what stands under them
 function along(
   { nodes }: GraphData,
   parents: ReadonlyMap<string, string>,
-): string[] {
+): Pick<Naming, "order" | "ranks"> {
   const under = new Map(nodes.map(({ id }) => [id, [] as string[]]));
   parents.forEach((parent, id) => under.get(parent)?.push(id));
   // It grows while it is walked
@@ -67,11 +70,11 @@ export function namingOf(
     const order = [...near.keys()].sort(
       (a, b) => near.get(b)!.length - near.get(a)!.length,
     );
-    return { order, parents: new Map() };
+    return { order, ranks: new Map(), parents: new Map() };
   }
   const there = new Set(data.nodes.map(({ id }) => id));
   const parents = new Map(
     [...drawn].filter(([id, parent]) => there.has(id) && there.has(parent)),
   );
-  return { order: along(data, parents), parents, rooms: names };
+  return { ...along(data, parents), parents, rooms: names };
 }

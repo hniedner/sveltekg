@@ -187,6 +187,9 @@ function approach(
 
 const nowhere = () => undefined;
 
+// In frames, a quarter of a second: nobody has yet looked at a picture that moved for less
+const SHORT = 15;
+
 // Has the view go along with the nodes, which stand at these places by now
 function follower(sigma: Seen, moves: Mover, measured: Scaled) {
   const { jump, glide, aim } = moves;
@@ -194,11 +197,14 @@ function follower(sigma: Seen, moves: Mover, measured: Scaled) {
   let shown: Places = new Map();
   const sides = () => Object.values(sigma.getDimensions()).join(" ");
   let seenIn = "";
+  // Since the graph was first shown whole
+  let frames = 0;
   const draw = (places: Places, isWhole: boolean) => {
     measured.prepare(places, isWhole);
     sigma.refresh();
   };
   const whole = (places: Places) => {
+    frames += 1;
     shown = places;
     seenIn = sides();
     draw(places, true);
@@ -214,11 +220,19 @@ function follower(sigma: Seen, moves: Mover, measured: Scaled) {
   return {
     toNode,
     whole,
-    /** The labels of nodes that have arrived need room beside the graph: from where it is whole without that it glides there */
+    first(this: void, places: Places) {
+      frames = 0;
+      whole(places);
+    },
+    /**
+     * The labels of nodes that have arrived need room beside the graph: from where it is whole without that it glides
+     * there, if the nodes have moved for long enough to be looked at
+     */
     glideWhole(this: void, places: Places) {
       const plain = measured.prepare(places, false);
       whole(places);
-      if (sigma.getCustomBBox()?.x[1] === plain.x[1]) return;
+      const isSame = sigma.getCustomBBox()?.x[1] === plain.x[1];
+      if (isSame || frames <= SHORT) return;
       const [x, y] = [plain.x, plain.y].map(([from, to]) => (from + to) / 2);
       const ratio = unit() / zoomOf(plain, sigma.getDimensions());
       jump({ ...sigma.graphToFramedGraph({ x, y }), ratio });
@@ -268,7 +282,7 @@ function sender(sigma: Seen, keys: Keys, moves: Mover, measured: Scaled) {
       stop();
       held = false;
       follow = whole;
-      whole(places);
+      goes.first(places);
       measured.limit();
     },
     jumpTo: goTo(jump),

@@ -5,7 +5,8 @@ import type { Place } from "../layout/place.ts";
 import { FURTHEST, lettersAt } from "../legible.js";
 import type { End } from "../room.ts";
 import { readGraph, type Kept } from "./graph.js";
-import { Placing, type Standing } from "./place.js";
+import type { Name, Standing } from "./named.ts";
+import { Placing } from "./place.js";
 import { offOf, type Text } from "./spots.js";
 import { phasesOf, shareIn } from "./swell.js";
 
@@ -76,6 +77,7 @@ const NOTHING: Choice = {
 };
 const BY_EDGES: Naming = {
   order: [],
+  ranks: new Map(),
   parents: new Map(),
 };
 
@@ -93,6 +95,8 @@ export interface Frame {
   readonly shows: (node: Place, name: Seated, zoom: number) => boolean;
   /** Room is still to be made for the names: they stand only where the layout has left it, or the graph gets smaller */
   readonly isOpen?: boolean;
+  /** Names that are not looked for */
+  readonly isLeftOut?: (name: Name) => boolean;
 }
 
 // The box of a name on the screen, from the middle of the view
@@ -142,8 +146,15 @@ const MANY = 150;
 const isCrowd = ({ order, rooms }: Naming) =>
   order.length > MANY && !rooms?.size;
 
+const isColumn = ({ rooms }: Naming) =>
+  [...(rooms?.values() ?? [])].some(({ only }) => only);
+// Whether there is no name to make room for
+const isNone = (naming: Naming, isAgain: boolean) =>
+  isAgain ? !isColumn(naming) : isCrowd(naming);
+
 // Before the view has room for the names
 const ANY: Frame = { shows: () => true, isOpen: true };
+const SURE: Frame = { ...ANY, isLeftOut: ({ marked }) => !marked };
 
 // Where letters are smaller all is as it would be with letters of full size that much closer: names are placed for that
 function choose(
@@ -224,9 +235,7 @@ export function chooser(parts: Parts, textIn: () => Text) {
     /** Answers with what brings back those that are chosen now */
     keep() {
       const before = [choice, isStale] as const;
-      return () => {
-        [choice, isStale] = before;
-      };
+      return () => void ([choice, isStale] = before);
     },
     stale() {
       isStale = true;
@@ -246,12 +255,16 @@ export function chooser(parts: Parts, textIn: () => Text) {
       if (isStale || isOther(now)) again(now);
       choice.find(zoom / letters());
     },
-    /** How far the names reach that would show in a view that has room for them; none while the nodes are on their way */
-    ends(this: void, whole: number): End[] {
+    /**
+     * How far the names reach that would show in a view that has room for them; none while the nodes are on their way.
+     * `isAgain`: only of those in one column that show in any case
+     */
+    ends(this: void, whole: number, isAgain = false): End[] {
       // Those that are drawn then fit into the view
       [isStale, isUnseen] = [true, false];
-      if (!movement.arrived || isCrowd(naming)) return [];
-      return endsOf(choose(parts, textIn(), naming, whole, ANY, choice));
+      const frame = isAgain ? SURE : ANY;
+      if (!movement.arrived || isNone(naming, isAgain)) return [];
+      return endsOf(choose(parts, textIn(), naming, whole, frame, choice));
     },
     placed: () => choice.placed,
     letters,

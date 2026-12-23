@@ -1,5 +1,6 @@
 import type { GraphData } from "../data.ts";
 import type { GraphEdge, LayoutOptions } from "../types.ts";
+import { bendsOf } from "./bends.js";
 import type { Drawn, NameRoom } from "./drawn.ts";
 import { usualDistance } from "./place-new.js";
 import type { Line } from "./line.ts";
@@ -141,6 +142,33 @@ function apartIn(places: Places, { lies, isFolded }: ReturnType<typeof draw>) {
   return Math.min(past, GRANTED * usualDistance(places, NEAREST));
 }
 
+// How far aside the middle of an edge goes that joins two of one rank, in its lengths, the best first
+const ARCS = [0.25, 0.2, 0.3, 0.15, 0.35, 0.1, 0.45, 0.05, 0.6, 0.8].flatMap(
+  (bend) => [bend, -bend],
+);
+// Of what dots are granted: the largest dot (legible.ts) and half a line
+const REACH = 0.32;
+
+// The lines that join two of one rank are led beside the dots
+function arched(
+  data: GraphData,
+  drawn: Pick<Drawn, "places" | "lines"> & { apart: number },
+  isTurned: boolean,
+): Line[] {
+  const { places, lines, apart } = drawn;
+  const within = lines.flatMap((line, i) => ("bend" in line ? [i] : []));
+  const edges = within.map((i) => data.edges[i]);
+  const bends = bendsOf({ ...data, edges }, places, {
+    clear: REACH * apart,
+    bends: isTurned ? ARCS.map((bend) => -bend) : ARCS,
+  });
+  const bent = new Map(within.map((edge, i) => [edge, bends.get(i)]));
+  return lines.map((line, i) => {
+    const bend = bent.get(i);
+    return bend === undefined ? line : { bend };
+  });
+}
+
 /**
  * Ranks along the edges, every parent before all its children: side by side in columns as wide as their names, or one
  * below the other; `auto` is the way in which it is seen larger. `before`: where nodes stood in the same direction,
@@ -171,10 +199,12 @@ export function drawHierarchy(
     const back = line(early, late);
     return "bend" in back ? { bend: -back.bend } : back;
   };
+  const lines = pairs.map(lineOf);
+  const apart = apartIn(placed.places, all);
   return {
     ...placed,
-    apart: apartIn(placed.places, all),
+    apart,
     direction: wanted ?? (lies ? "RL" : "BT"),
-    lines: pairs.map(lineOf),
+    lines: arched(data, { ...placed, lines, apart }, isDown(direction)),
   };
 }

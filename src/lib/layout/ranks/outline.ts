@@ -94,15 +94,15 @@ export function lanesFor(spans: readonly Span[]): string[][] {
 }
 
 function lanesOf(
-  { up }: Net,
+  { up, beside }: Net,
   rows: ReturnType<typeof rowsOf>,
   parents: Parents,
 ) {
   const at = new Map(rows.map(({ node }, i) => [node, i]));
   return lanesFor(
     rows.flatMap(({ node }, i) => {
-      const others = up[node].filter((over) => over !== parents.get(node));
-      return others.map((over) => {
+      const second = up[node].filter((over) => over !== parents.get(node));
+      return [...second, ...new Set(beside[node])].map((over) => {
         const [from, to] = endsOf([i, at.get(over)!]);
         return { key: pairOf(node, over), from, to };
       });

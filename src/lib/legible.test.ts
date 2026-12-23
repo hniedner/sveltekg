@@ -472,9 +472,10 @@ test.each(Object.entries(REACHED))(
 );
 
 test.each([
-  ["glides to where its labels have room", false],
-  ["is there at once for who prefers no motion", true],
-])("a graph that has settled in view %s", (_, still) => {
+  ["glides to where its labels have room", 20, false, 1],
+  ["is there at once for who prefers no motion", 20, true, 0],
+  ["for a few frames only is there at once", 5, false, 0],
+])("a graph that has settled in view %s", (_, frames, still, glides) => {
   const shape = SHAPED["wider than the view"];
   const { data, places } = shape;
   let isArrived = false;
@@ -482,12 +483,12 @@ test.each([
   const seen = staged(data, ranks(60, 210).places, 10, {
     ends: (whole) => (isArrived ? all(whole) : []),
   });
-  seen.move(places);
+  for (let frame = 0; frame < frames; frame += 1) seen.move(places);
   const before = seen.it.spots();
   isArrived = true;
   seen.arrive(places, still);
   expect(seen.it.spots()).not.toEqual(before);
-  expect(seen.glides).toHaveLength(still ? 0 : 1);
+  expect(seen.glides).toHaveLength(glides);
   // It begins with what was seen
   for (const [id, { x, y }] of seen.glides[0] ?? []) {
     expect(x).toBeCloseTo(before.get(id)!.x, 6);
@@ -580,7 +581,7 @@ test("a view that was sent to a node while the graph settled stays as close when
 test("a graph that needs no room glides nowhere when it has settled, also where the last step has moved it", () => {
   const { data, places } = inLine(1);
   const seen = staged(data, places);
-  seen.move(places);
+  for (let frame = 0; frame < 20; frame += 1) seen.move(places);
   seen.arrive(new Map([["n0", { x: 2, y: 1 }]]));
   expect(seen.glides).toEqual([]);
   expect(seen.it.spot("n0")!.x).toBeCloseTo(SCREEN.width / 2, 3);
@@ -595,7 +596,7 @@ test("a graph that only has to move for its labels when it has settled glides th
       isArrived ? beside(shape, () => margins(first).right + 20)(whole) : [],
   });
   const first = staged(data, places);
-  seen.move(places);
+  for (let frame = 0; frame < 20; frame += 1) seen.move(places);
   isArrived = true;
   seen.arrive(places);
   expect(seen.glides).toHaveLength(1);

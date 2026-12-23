@@ -12,6 +12,8 @@ export interface Net {
   readonly rank: readonly number[];
   /** By node: how many of `up`, the first of them, it hangs under by edges that rank */
   readonly ranked: readonly number[];
+  /** By node, those of its rank that it is joined with, of each two at the later one in the data */
+  readonly beside: readonly number[][];
   /** By node: the type of the edge that holds it, where that does not rank */
   readonly held: readonly (string | undefined)[];
 }
@@ -73,15 +75,16 @@ function ranksIn({ up, down }: Links): number[] {
   return rank;
 }
 
-// Links along the other pairs too, from the earlier rank to the later. Answers with the types of those that hold a node
-function linkOthers(
+// Links along the pairs that have none, from the earlier rank to the later: those that do not rank, and those that would
+// close a cycle. Answers with the types of those that hold a node
+function linkRest(
   { up, down }: Links,
   rank: readonly number[],
-  others: readonly Pair[],
+  pairs: readonly Pair[],
 ): (string | undefined)[] {
   const held: (string | undefined)[] = up.map(() => undefined);
   const isAlone = up.map((over, at) => over.length + down[at].length === 0);
-  others.forEach(([source, target, type]) => {
+  pairs.forEach(([source, target, type]) => {
     const [over, under] = [source, target].sort((a, b) => rank[a] - rank[b]);
     const isNew = rank[over] < rank[under] && !up[under].includes(over);
     if (!isNew) return;
@@ -101,5 +104,10 @@ export function netOf(
   const links = acyclic(data.nodes.length, ranking);
   const rank = parts(links, ranksIn(links), others);
   const ranked = links.up.map(({ length }) => length);
-  return { ...links, rank, ranked, held: linkOthers(links, rank, others) };
+  const held = linkRest(links, rank, [...ranking, ...others]);
+  const beside = listsFor(rank.length);
+  for (const [source, target] of others)
+    if (rank[source] === rank[target])
+      beside[Math.max(source, target)].push(Math.min(source, target));
+  return { ...links, rank, ranked, beside, held };
 }

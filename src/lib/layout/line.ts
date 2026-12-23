@@ -29,10 +29,9 @@ function pointAlong(corners: readonly Place[], share: number): Place {
     .slice(1)
     .map(({ x, y }, i) => Math.hypot(x - corners[i].x, y - corners[i].y));
   let left = share * long.reduce((sum, each) => sum + each, 0);
-  const part = Math.max(
-    0,
-    long.findIndex((each) => (left -= each) <= 0),
-  );
+  // At the very end what is left may be a trifle more than nothing
+  const found = long.findIndex((each) => (left -= each) <= 0);
+  const part = found < 0 ? long.length - 1 : found;
   const [from, to] = corners.slice(part, part + 2);
   const back = 1 + left / (long[part] || 1);
   return { x: mix(from.x, to.x, back), y: mix(from.y, to.y, back) };

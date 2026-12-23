@@ -5,7 +5,7 @@ import type { Place } from "../layout/place.ts";
 import { ofNode, type NodeState } from "../state-fields.js";
 import type { Sides } from "./choice.ts";
 import type { Kept } from "./graph.ts";
-import type { Standing } from "./place.ts";
+import type { Standing } from "./named.ts";
 import { radiusIn } from "../legible.js";
 import {
   blockOf,

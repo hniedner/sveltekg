@@ -8,7 +8,6 @@ import {
   blocksOf,
   spotAt,
   spotsOf,
-  wholeOf,
   type Side,
   type Spot,
   type Text,
@@ -55,6 +54,8 @@ export interface Candidate {
   cut: number;
 }
 
+// No name is on more: it would be read as a text, or as several names
+const LINES = [1, 2, 3];
 const CLEAR: Look = { heads: true, beyond: 0, most: 0 };
 const IN_ROOM: Look = { ...CLEAR, near: true };
 // A name over more lines cuts a whole fan of them
@@ -161,11 +162,9 @@ export function candidatesOf(
 ): Candidate[] {
   const { room } = name;
   const there = inRoom(name, room, text);
+  if (room?.only) return [...there, ...raised(name, text)];
   if (room && !isFirst) return there;
-  const others = room?.only
-    ? raised(name, text)
-    : anywhere(name, index, under, text);
-  return [...there, ...others];
+  return [...there, ...anywhere(name, index, under, text)];
 }
 
 /** Whether a name stands there as it did before */
@@ -175,20 +174,19 @@ export const isLike = ({ spot }: Candidate, before: Spot): boolean =>
   spot.y1 === before.y1 &&
   spot.lines.join("\n") === before.lines.join("\n");
 
-/** All of a name that is cut, at the same side: on one line, on two, or on as many as it needs */
+/** All of a name that is cut, at the same side: on one line, on two or on three */
 export function wholesOf(
   { label, size }: Named,
   { spot, look }: Candidate,
   text: Text,
 ): Candidate[] {
-  const lines = [[label], foldOf(label, text, 2) ?? []];
-  const blocks = lines.filter(({ length }) => length > 0);
-  const all = [
-    ...blocks.map((one) => blockOf(one, text)),
-    wholeOf(label, text),
-  ];
-  const spots = all.map((one) => spotAt(spot.side, one, size, look.beyond));
-  return at(spots, look);
+  const blocks = LINES.map((count) => foldOf(label, text, count))
+    .filter((lines) => lines !== undefined)
+    .map((lines) => blockOf(lines, text));
+  return at(
+    blocks.map((one) => spotAt(spot.side, one, size, look.beyond)),
+    look,
+  );
 }
 
 const NEARLY = 1 + 1e-6;

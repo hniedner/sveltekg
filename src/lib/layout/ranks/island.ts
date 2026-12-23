@@ -103,13 +103,15 @@ function finish(laid: Laid, { net: { rank }, seen }: Asks): Island {
     puts.map((put) => [put.node, { ...put, aside: put.aside - least }]),
   );
   const line: Island["line"] = (source, target) => {
-    const [over, under] = [source, target].sort((a, b) => rank[a] - rank[b]);
-    if (rank[over] === rank[under]) return { bend: BEND };
+    const [over, under] = [source, target].sort(
+      (a, b) => rank[a] - rank[b] || a - b,
+    );
+    const lane = round.get(pairOf(under, over));
     const from = spots.get(source)!;
     const long = spots.get(target)!.along - from.along;
-    const lane = round.get(pairOf(under, over));
     if (lane !== undefined)
       return { round: (from.aside + least - lane) / Math.abs(long) };
+    if (rank[over] === rank[under]) return { bend: BEND };
     const crossing = spots.get(under)!.hook ?? ways[rank[over]];
     const [first, last] = endsOf(
       crossing.map((at) => (at - from.along) / long),

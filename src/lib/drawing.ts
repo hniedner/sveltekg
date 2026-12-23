@@ -278,7 +278,7 @@ export function createDrawing(
   const dress = dressed(container, keys, () => seen.share());
   const { graph } = dress;
   // The labels are over the view and come after it
-  const ends: Ends = (whole) => written.ends(whole);
+  const ends: Ends = (whole, isAgain) => written.ends(whole, isAgain);
   const { sigma, singles, seen } = make(graph(), container, keys, ends);
   const nodeAt = (key: string) => nodeOf(graph(), key);
   const { follow, leave, release, pinch, measure, ...camera } = seen;

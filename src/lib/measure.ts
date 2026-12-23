@@ -3,7 +3,7 @@ import type { DrawnGraph } from "./graph.ts";
 import { boxOf, type Place, type Places } from "./layout/place.js";
 import { usualDistance } from "./layout/place-new.js";
 import { closestAt, dottedAt, mostAt, shareAt } from "./legible.js";
-import { withRoom, type End } from "./room.js";
+import { withRoom, zoomOf, type End } from "./room.js";
 
 /** Sigma's own state for the whole of its box */
 export const WHOLE: CameraState = { x: 0.5, y: 0.5, angle: 0, ratio: 1 };
@@ -16,7 +16,7 @@ const SAME = 1e-6;
 
 type Box = ReturnType<typeof boxOf>;
 /** Where the labels end that show once the whole graph is seen at a zoom */
-export type Ends = (whole: number) => readonly End[];
+export type Ends = (whole: number, isAgain?: boolean) => readonly End[];
 
 interface Seen {
   getGraph(): DrawnGraph;
@@ -113,6 +113,26 @@ function ruler(sigma: Seen) {
 const mostFor = (inPixels: boolean | undefined, before: number) =>
   inPixels === undefined ? before : inPixels ? 1 : Infinity;
 
+// `measure`: how large things are drawn in a box. In the one with room for the names they may have other sizes than in
+// the one without, and so some may need other places
+function roomyFor(
+  box: Box,
+  view: Parameters<typeof withRoom>[1],
+  ends: Ends,
+  most: number,
+  measure: (box: Box) => void,
+): Box {
+  let shown: readonly End[] = [];
+  const roomy = withRoom(box, view, (at) => (shown = ends(at)), most);
+  if (roomy === box) return box;
+  measure(roomy);
+  const moved = ends(zoomOf(roomy, view), true);
+  if (moved.length === 0) return roomy;
+  const both = withRoom(box, view, () => [...shown, ...moved], most);
+  measure(both);
+  return both;
+}
+
 /** How much room there is between the nodes, by which things are drawn smaller and the view comes closer */
 export function measurer(sigma: Seen): Measured {
   const camera = sigma.getCamera();
@@ -135,10 +155,9 @@ export function measurer(sigma: Seen): Measured {
     scale(box, ends) {
       const view = sigma.getDimensions();
       measure(placesIn(sigma.getGraph()), box);
-      const roomy = withRoom(box, view, ends, most);
-      if (roomy === box) return box;
-      measure(placesIn(sigma.getGraph()), roomy);
-      return roomy;
+      return roomyFor(box, view, ends, most, (now) =>
+        measure(placesIn(sigma.getGraph()), now),
+      );
     },
     measure(now = size, graph = sigma.getGraph(), apart, inPixels) {
       size = now;

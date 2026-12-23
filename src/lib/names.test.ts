@@ -1,7 +1,8 @@
 // Which names show where all of a graph is seen, and closer: for nodes and lines whose places are given.
 import { expect, test } from "vitest";
 import { shorten } from "./label-text.ts";
-import { Placing, type Name, type Standing } from "./names/place.ts";
+import type { Name, Standing } from "./names/named.ts";
+import { Placing } from "./names/place.ts";
 import { offOf, spotAt } from "./names/spots.ts";
 import type { Way } from "./names/under.ts";
 
@@ -9,7 +10,7 @@ const width = (of: string) => 6 * of.length;
 const cut = (of: string, most: number) => shorten(of, width, most);
 const TEXT = { width, height: 16, cut, most: 200 };
 const PHASES = [{ from: 0, to: Infinity, at: 1, by: 0 }];
-const NODE = { size: 3, heads: 0, marked: false, leads: false };
+const NODE = { size: 3, heads: 0, marked: false, leads: false, rank: 0 };
 
 const name = (label: string, x: number, y: number, more: Partial<Name> = {}) =>
   ({ label, x, y, ...NODE, ...more }) satisfies Name;
@@ -18,12 +19,12 @@ const name = (label: string, x: number, y: number, more: Partial<Name> = {}) =>
 const line = (...points: number[]): Way => ({ points, from: 9, to: 9 });
 
 /** Answers with the names that show at a zoom, where at 1 all of the graph is seen */
-function named(names: readonly Name[], ways: readonly Way[] = []) {
+function named(names: readonly Name[], ways: readonly Way[] = [], text = TEXT) {
   const far = Array.from({ length: 10 }, () => name("", 1e4, 1e4));
   const placing = new Placing(
     { names: [...names, ...far], ways, marks: [] },
     { far: 0.25, whole: 1, phases: PHASES },
-    TEXT,
+    text,
     { shows: () => true },
   );
   const all = new Map<number, Standing>();
@@ -80,7 +81,21 @@ test("in one column a node that is named in any case has its name over the rows 
   expect(waiting.map(([i]) => i)).toEqual([1]);
 });
 
-const TWINS = ["Blorption sodium", "Blorption potassium"];
+test("room is made for a name that stands over its row in one column, as it stands there once the graph is whole", () => {
+  const under = name("Lower kind", 15, -6, { room: beside(200) });
+  const top = name("Upper kind", 0, 0, { room: beside(200), marked: true });
+  const placing = new Placing(
+    { names: [under, top], ways: [], marks: [] },
+    { far: 0.25, whole: 1, phases: PHASES },
+    TEXT,
+    { shows: () => true, isOpen: true },
+  );
+  const [, spot] = [...placing.to(1)].find(([i]) => i === 1)!;
+  expect(spot.from).toBe(1);
+  expect(spot.y0 - spot.h / 2).toBeGreaterThan(-3);
+});
+
+const TWINS = ["Blorptine sodium", "Blorptine potassium"];
 
 test("two names are never cut to the same text, and close enough both are there in full", () => {
   const rooms = TWINS.map((label, i) =>
@@ -89,7 +104,7 @@ test("two names are never cut to the same text, and close enough both are there 
   // Beyond their rooms nothing is free but closer
   const wall = line(75, -200, 75, 200);
   const at = named(rooms, [wall, ...between(0, 30)]);
-  expect(saidIn(at(1))).toEqual(["Blorption…"]);
+  expect(saidIn(at(1))).toEqual(["Blorptine…"]);
   for (const zoom of [1.5, 2, 4]) {
     const said = saidIn(at(zoom));
     expect(new Set(said).size).toBe(said.length);
@@ -97,21 +112,21 @@ test("two names are never cut to the same text, and close enough both are there 
   expect(saidIn(at(8)).sort()).toEqual([...TWINS].sort());
 });
 
-// Cut to "Blorption…" and to "Blorptio…"
+// Cut to "Blorptine…" and to "Blorptin…"
 test.each([64, 58])(
   "no name is cut to what another says in full, or all but its last letters: it waits until all of it has room (%i px)",
   (width) => {
-    const short = name("Blorption", 0, 0, { room: beside(64) });
+    const short = name("Blorptine", 0, 0, { room: beside(64) });
     const long = name(TWINS[0], 0, 40, { room: beside(width) });
     const wall = line(80, 20, 80, 60);
     const at = named([long, short], [wall, ...between(40)]);
-    expect(saidIn(at(1))).toEqual(["Blorption"]);
-    expect(saidIn(at(2)).sort()).toEqual(["Blorption", TWINS[0]].sort());
+    expect(saidIn(at(1))).toEqual(["Blorptine"]);
+    expect(saidIn(at(2)).sort()).toEqual(["Blorptine", TWINS[0]].sort());
   },
 );
 
 test("a name may be cut by its own last letters", () => {
-  const cut = name("Blorption", 0, 0, { room: beside(50) });
+  const cut = name("Blorptine", 0, 0, { room: beside(50) });
   const at = named([cut], [line(60, -200, 60, 200)]);
   expect(saidIn(at(1))).toEqual(["Blorpti…"]);
 });
@@ -148,8 +163,35 @@ test("a name that its room would cut is there in full where more is free, on two
   const wall = [line(75, -200, 75, 200)];
   const alone = named([name(TWINS[0], 0, 0, { room })], wall)(1);
   expect(alone.map(([, { lines }]) => lines)).toEqual([
-    ["Blorption", "sodium"],
+    ["Blorptine", "sodium"],
   ]);
   const rows = [name(TWINS[0], 0, 0, { room }), name("Heart", 0, 18, { room })];
-  expect(saidIn(named(rows, wall)(1)).sort()).toEqual(["Heart", "Blorption…"]);
+  expect(saidIn(named(rows, wall)(1)).sort()).toEqual(["Blorptine…", "Heart"]);
+});
+
+test("no name is on more than three lines: a longer one is cut until so many have the room", () => {
+  const label = "Kind of a made up thing with a name of very many short words";
+  const room = beside(60);
+  const long = name(label, 0, 0, { room });
+  const narrow = { ...TEXT, most: 60 };
+  const at = named([long], [line(75, -200, 75, 200)], narrow);
+  expect(saidIn(at(1))[0]).toMatch(/…$/);
+  for (const zoom of [1, 2, 4, 8])
+    for (const [, { lines }] of at(zoom))
+      expect(lines.length).toBeLessThanOrEqual(3);
+  expect(saidIn(at(8))).toEqual([label]);
+});
+
+test("no name waits for one of a lower rank: that one goes if it can stand nowhere else", () => {
+  const over = name("Upper kind", 0, 0, { rank: 1 });
+  // It is alone in having a room, and rooms are given first
+  const room = { side: "left", lines: 1, width: 100, only: true } as const;
+  const under = name("Lower kind", 80, 0, { rank: 2, room });
+  // Many lines at each side but the right one
+  const walls = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((more) => [
+    line(-9 - more, -200, -9 - more, 200),
+    ...[-11 - more, 11 + more].map((y) => line(-200, y, 200, y)),
+  ]);
+  const shown = named([over, under], walls)(1);
+  expect(shown.map(([i]) => i)).toEqual([0]);
 });

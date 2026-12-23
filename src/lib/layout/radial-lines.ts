@@ -6,6 +6,7 @@ import { pointOn, type Line } from "./line.js";
 import type { NameRoom } from "./drawn.ts";
 import type { Place, Places } from "./place.ts";
 import type { Sizes } from "./radial-size.ts";
+import { RADIUS } from "./seen.js";
 
 // A line leaves the node nearer to the middle level for so much of its way: the name below or above it has room there, or
 // all that stands above the middle
@@ -39,6 +40,20 @@ export function besideLine(a: Place, b: Place, next: number): Line {
   return { bend: (a.x >= 0 === b.y > a.y ? -far : far) / long };
 }
 
+// How high above the middle, at 0, 0, a line passes it that leads from one side to the other, and how low: past its name
+const [HIGH, LOW] = [2.2 * RADIUS, -4.5 * RADIUS];
+// So those that come from higher up pass higher
+const KEPT = 0.3;
+
+// How a line is bent that would else come near the middle or its name
+function pastMiddle(a: Place, b: Place): number {
+  const share = a.x / (a.x - b.x);
+  const at = a.y + (b.y - a.y) * share;
+  if (a.x * b.x >= 0 || at >= HIGH || at <= LOW) return 0;
+  const to = (2 * at > HIGH + LOW ? HIGH : LOW) + KEPT * at;
+  return (at - to) / ((b.x - a.x) * 4 * share * (1 - share));
+}
+
 /** By the edges' order: along the tree in an S beside the middle, elsewhere straight or round a node that is in the way */
 export function linesOf(
   data: GraphData,
@@ -47,7 +62,9 @@ export function linesOf(
   beside: Beside,
   { isUp, row }: Sizes,
 ): Line[] {
-  const bends = bendsOf(data, places);
+  const bends = bendsOf(data, places, {
+    wish: (a, b) => [pastMiddle(a, b)],
+  });
   const levelOf = (parent: string) =>
     isUp && !beside.has(parent) ? LONG_LEVEL : LEVEL;
   // Of an edge along the tree
@@ -61,9 +78,8 @@ export function linesOf(
   const other = (source: string, target: string, edge: number): Line => {
     const [a, b] = [places.get(source)!, places.get(target)!];
     const isColumn = beside.has(source) && beside.has(target);
-    return isColumn && Math.abs(a.x - b.x) < 1
-      ? besideLine(a, b, 1.1 * row)
-      : { bend: bends.get(edge) ?? 0 };
+    if (isColumn && Math.abs(a.x - b.x) < 1) return besideLine(a, b, 1.1 * row);
+    return { bend: bends.get(edge) ?? 0 };
   };
   return data.edges.map(
     ({ source, target }, edge) =>
