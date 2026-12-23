@@ -12,10 +12,9 @@ export interface Mark {
 const AROUND = 30;
 const LEAST = 100;
 
-// Where the names alone take more than the view it is the least: others are divided by it, and in one column the rows
-// are as much farther apart
+// Where the names alone take more it is none, but for what others are divided by
 const LARGEST = 8;
-const SMALLEST = 0.1;
+const SMALLEST = 1e-5;
 
 const furthest = (marks: readonly Mark[], far: (mark: Mark) => number): Mark =>
   marks.reduce((most, next) => (far(next) > far(most) ? next : most));
@@ -39,9 +38,9 @@ export function scaleOf(
     const most = furthest(marks, ({ at, wide }) => at * last + wide[1]);
     const least = furthest(marks, ({ at, wide }) => wide[0] - at * last);
     const free = pixels - most.wide[1] - least.wide[0];
-    scale = free > 0 ? Math.min(last, free / (most.at - least.at)) : 0;
+    scale = free > 0 ? Math.min(last, free / (most.at - least.at)) : SMALLEST;
   }
-  if (isColumn) return Math.max(SMALLEST, scale);
+  if (isColumn) return scale;
   const [first, last] = endsOf(marks.map(({ at }) => at));
   const bare = (SMALLER * pixels) / Math.max(1, last - first);
   return Math.max(scale, Math.min(CROWDED, bare));
