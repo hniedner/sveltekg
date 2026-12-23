@@ -12,5 +12,6 @@ Evaluated 2026-12-22. "Measured" means run here on that day.
 - **Security:** TypeDoc resolves `minimatch` 10.2.6, which has two moderate advisories: GHSA-g3hv-75wg-m249 (denial of service
   by a crafted pattern) and GHSA-c859-jr93-m5j4 (`escape()` output). There is no fixed 10.x, and TypeDoc fails with 11
   (measured: `matchOne is not a function`). It reads the patterns of `typedoc.json` alone, and nothing of it ships.
+  The owner accepted both on 2026-12-22; `dependency-review.yml` allows them by their ids.
 - **Leaving it:** delete the two packages, `typedoc.json`, `tsconfig.api.json`, the script and `docs/api/`.
 - **Reopens when:** TypeDoc takes a fixed `minimatch`: then the exception for the two advisories goes.
