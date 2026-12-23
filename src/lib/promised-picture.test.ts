@@ -18,6 +18,7 @@ import {
   saidTwice,
 } from "../../test/picture-checks.ts";
 import { wholeView, type Written } from "../../test/whole-view.ts";
+import type { Cover } from "./names/choice.ts";
 
 type Case = readonly [shape: ShapeName, size: number, view: ViewName];
 
@@ -301,6 +302,28 @@ test("no name lies on a line that leads past the middle from one side to the oth
     for (const { x, y } of through)
       if (x > middle.x && x < middle.x + middle.width)
         expect(y < middle.y || y > middle.y + middle.height).toBe(true);
+});
+
+test("names go out from under a part that is laid over the view later, when they are chosen anew", () => {
+  const covers: Cover[] = [];
+  const { names, choose } = wholeView(SHAPES.wide(99), {
+    ...{ view: VIEWS.middle, covers },
+  });
+  names();
+  const map = { x: 652, y: 448, width: 160, height: 104 };
+  covers.push(map);
+  const under = () =>
+    names().filter(
+      ({ x, y, width, height }) =>
+        x < map.x + map.width &&
+        x + width > map.x &&
+        y < map.y + map.height &&
+        y + height > map.y,
+    );
+  // They stand still for as long as nothing asks for another choice
+  expect(under()).not.toEqual([]);
+  choose();
+  expect(under()).toEqual([]);
 });
 
 test("names in one narrow column that would all be cut to the same text stand in full, each beside its node", () => {

@@ -93,7 +93,11 @@ export class Chooser {
     return isAll || this.#isAtOnce() ? this.go(Infinity) : this.#start();
   }
 
-  /** Goes on with it, and answers whether all is done */
+  /**
+   * Goes on with it, and answers whether all is done. In a page that is hidden the browser lets the timer that calls this
+   * run seldom: the choice then goes on slowly, or is done as soon as the page is seen again. The names before stay until
+   * then, and a picture that is asked for meanwhile has all of them, as `refresh` does the rest at once for it
+   */
   go(most = PART): boolean {
     if (this.#next && !doPart(this.#next.work, most)) return false;
     this.#next = undefined;
