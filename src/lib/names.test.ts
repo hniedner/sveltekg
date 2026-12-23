@@ -2,8 +2,9 @@
 import { expect, test } from "vitest";
 import { shorten } from "./label-text.ts";
 import type { Name, Standing } from "./names/named.ts";
+import { finished } from "./names/parts.ts";
 import { Placing } from "./names/place.ts";
-import { offOf, spotAt } from "./names/spots.ts";
+import { foldOf, offOf, spotAt } from "./names/spots.ts";
 import type { Way } from "./names/under.ts";
 
 const width = (of: string) => 6 * of.length;
@@ -29,7 +30,7 @@ function named(names: readonly Name[], ways: readonly Way[] = [], text = TEXT) {
   );
   const all = new Map<number, Standing>();
   return (zoom: number) => {
-    placing.to(zoom).forEach((spot, i) => all.set(i, spot));
+    finished(placing.to(zoom)).forEach((spot, i) => all.set(i, spot));
     return [...all].filter(([, { from }]) => from <= zoom);
   };
 }
@@ -90,7 +91,7 @@ test("room is made for a name that stands over its row in one column, as it stan
     TEXT,
     { shows: () => true, isOpen: true },
   );
-  const [, spot] = [...placing.to(1)].find(([i]) => i === 1)!;
+  const [, spot] = [...finished(placing.to(1))].find(([i]) => i === 1)!;
   expect(spot.from).toBe(1);
   expect(spot.y0 - spot.h / 2).toBeGreaterThan(-3);
 });
@@ -141,7 +142,7 @@ test("the picture gets no smaller for a name that waits: room is made for it as 
     TEXT,
     { shows: () => true, isOpen: true },
   );
-  const wide = [...placing.to(1).values()].map(({ w }) => w);
+  const wide = [...finished(placing.to(1)).values()].map(({ w }) => w);
   expect(wide).toHaveLength(2);
   expect(Math.max(...wide)).toBeLessThanOrEqual(64);
 });
@@ -219,4 +220,30 @@ test("a node that is named in any case, as when it is shown again, has its name 
     { ...other, kept: before },
   ];
   expect(named(usual, WALLED)(1).map(([i]) => i)).toEqual([1]);
+});
+
+// The lower kind was hidden before, or there only closer than the whole graph
+test.each([Infinity, 2])(
+  "a name that was not there in the whole view before makes way as any other (there from %f times as close)",
+  (from) => {
+    const over = name("Upper kind", 0, 0, { rank: 1 });
+    const room = { side: "left", lines: 1, width: 100, only: true } as const;
+    const under = name("Lower kind", 80, 0, { rank: 2, room });
+    const [[, spot]] = named([under], WALLED)(1);
+    const kept = { ...spot, from };
+    const shown = named([over, { ...under, kept }], WALLED)(1);
+    expect(shown.map(([i]) => i)).toEqual([0]);
+  },
+);
+
+// Two joined nodes on one place
+test("a line without a length is under no name", () => {
+  const point = { points: [0, 0, 0, 0], from: 0, to: 1 };
+  const [[, spot]] = named([name("Heart", 0, 0), name("", 0, 0)], [point])(1);
+  expect(spot.ground).toBe(false);
+});
+
+test("a text of very many words is broken into lines as even as may be, and soon", () => {
+  const lines = foldOf("word ".repeat(3000), TEXT, 3)!;
+  expect(lines.map(({ length }) => length)).toEqual([4999, 4999, 4999]);
 });

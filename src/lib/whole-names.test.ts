@@ -7,6 +7,7 @@ import { runsOf } from "./layout/drawn.ts";
 import { drawHierarchy } from "./layout/hierarchy.ts";
 import { namingOf } from "./layout/naming.ts";
 import { readGraph } from "./names/graph.ts";
+import { finished } from "./names/parts.ts";
 import { Placing } from "./names/place.ts";
 import { phasesOf } from "./names/swell.ts";
 import { resolveStyles } from "./style.ts";
@@ -43,7 +44,7 @@ test("a small graph whose names fit a narrow view at full size is drawn at that,
     const phases = phasesOf(share, whole, names.size);
     const zooms = { far: whole / 4, whole, phases };
     const frame = { shows: () => true, isOpen: true };
-    const all = new Placing(names, zooms, text, frame).to(whole);
+    const all = finished(new Placing(names, zooms, text, frame).to(whole));
     const shown = [...all].map(([i, spot]) => ({ ...names.names[i], ...spot }));
     seen.named = shown.length;
     return shown.map(({ x, y, side, w, h, from }) => ({

@@ -2,6 +2,7 @@
 import { pointsOf } from "../edge-line.js";
 import type { DrawnGraph, DrawnNode } from "../graph.ts";
 import type { Naming } from "../layout/naming.ts";
+import type { Place } from "../layout/place.ts";
 import type { Graph, Name, Standing } from "./named.ts";
 import type { Disc } from "./through.ts";
 import type { Mark, Way } from "./under.ts";
@@ -105,6 +106,15 @@ export interface Kept {
   readonly spot: Standing;
 }
 
+// Whether a node is the first on its place: a name beside several would be read as that of any
+function firstOnes(): (place: Place) => boolean {
+  const taken = new Set<string>();
+  return ({ x, y }) => {
+    const { size } = taken;
+    return taken.add(`${x} ${y}`).size > size;
+  };
+}
+
 /** Answers with the keys of the nodes in the order of the names too */
 export function readGraph(
   graph: DrawnGraph,
@@ -116,11 +126,14 @@ export function readGraph(
   const index = new Map(order.map((key, i) => [key, i]));
   const { ways, marks, heads } = readWays(graph, index);
   const leading = new Set(naming.parents.values());
+  const isFirst = firstOnes();
+  const said = (node: DrawnNode) => (isFirst(node) ? node.label : "");
   const names = order.map((key): Name => {
     const node = graph.getNodeAttributes(key);
-    const { x, y, label, size } = node;
+    const { x, y, size } = node;
     return {
-      ...{ x, y, label, size },
+      ...{ x, y, size },
+      label: said(node),
       room: naming.rooms?.get(node.node.id),
       heads: heads.get(key) ?? 0,
       marked: marked.has(key),

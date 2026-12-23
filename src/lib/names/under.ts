@@ -1,5 +1,5 @@
 // What lies under the names of a graph: its lines, its nodes and the heads of its arrows.
-import { Cells } from "./cells.js";
+import { linesIn, placesIn, sizingOf, type Sizes } from "./cells.js";
 import { around, Search, strikes } from "./search.js";
 import { GAP, type Spot } from "./spots.js";
 import type { Phase } from "./swell.ts";
@@ -41,25 +41,22 @@ interface Part extends Piece {
   readonly to: number;
 }
 
-type Range = [number, number];
-
-function boxOf(nodes: readonly Node[]): { x: Range; y: Range } {
-  const range = (values: number[]) =>
-    values.reduce<Range>(
-      ([least, most], value) => [Math.min(least, value), Math.max(most, value)],
-      [Infinity, -Infinity],
-    );
-  return {
-    x: range(nodes.map(({ x }) => x)),
-    y: range(nodes.map(({ y }) => y)),
-  };
+// The numbers of the discs without those that are as one before, as on nodes that share their place
+function apart(discs: readonly Disc[]): number[] {
+  const known = new Set<string>();
+  return [...discs.keys()].filter((i) => {
+    const { x, y, ox, oy, r } = discs[i];
+    const { size } = known;
+    return known.add(`${x} ${y} ${ox} ${oy} ${r}`).size > size;
+  });
 }
 
+// Without those that have no length, as between nodes that share their place
 const partsOf = ({ points, from, to }: Way, way: number): Part[] =>
   Array.from({ length: Math.max(0, points.length / 2 - 1) }, (_, i) => {
     const [px, py, qx, qy] = points.slice(2 * i, 2 * i + 4);
     return { px, py, qx, qy, from, to, way };
-  });
+  }).filter(({ px, py, qx, qy }) => px !== qx || py !== qy);
 
 const from = (
   { px, py, qx, qy }: Piece,
@@ -74,13 +71,14 @@ export class Under {
   readonly #nodes: readonly Node[];
   readonly #parts: readonly Part[];
   readonly #discs: readonly Disc[];
-  readonly #lineCells: Cells;
-  readonly #discCells: Cells;
+  readonly #lineCells: Sizes;
+  readonly #discCells: Sizes;
   readonly #own: Part[][];
   // How far the discs reach from their places, at most
   readonly #reach: number;
   readonly #phases: readonly Phase[];
   readonly #marks: Mark[][];
+  #looked = 0;
 
   constructor(
     nodes: readonly Node[],
@@ -104,16 +102,23 @@ export class Under {
       this.#own[part.from].push(part);
       this.#own[part.to].push(part);
     }
-    const box = boxOf(nodes);
-    this.#lineCells = new Cells(box, nodes.length);
-    this.#parts.forEach((part, i) => this.#lineCells.addLine(part, i));
-    this.#discCells = new Cells(box, nodes.length);
-    this.#discs.forEach(({ x, y }, i) => this.#discCells.add(x, y, i));
+    const sizing = sizingOf(nodes);
+    this.#lineCells = linesIn(this.#parts, sizing);
+    this.#discCells = placesIn(
+      this.#discs,
+      sizing,
+      sizing.isEven ? undefined : apart(this.#discs),
+    );
     this.#reach = this.#discs.reduce(
       (most, { ox, oy, r, free }) =>
         Math.max(most, Math.hypot(ox, oy) + r + free),
       0,
     );
+  }
+
+  /** How many things were looked at so far, which is what takes the time */
+  get looked(): number {
+    return this.#looked;
   }
 
   /** Whether a line of the node itself, or the head of an arrow there, is under a place at every zoom */
@@ -150,6 +155,7 @@ export class Under {
       around(at, spots, floor, more),
       () => search.reach(more),
       (index) => {
+        this.#looked += 1;
         if (index !== node && index < count)
           search.disc(this.#discFor(index, look), at, more);
         return search.isDone;
@@ -168,6 +174,7 @@ export class Under {
       around(at, [spot], zoom, 0),
       () => Infinity,
       (index) => {
+        this.#looked += 1;
         const part = this.#parts[index];
         const piece = from(part, at, part.to === node);
         if (!found.has(part.way) && isUnder(piece)) found.add(part.way);

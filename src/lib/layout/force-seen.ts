@@ -1,6 +1,7 @@
 // The force layout as it is seen: its forces say how near the nodes stand to each other; how they are turned, how large
 // they are and where names have room comes after.
 import type { GraphData } from "../data.ts";
+import { written } from "../label-text.js";
 import { ForceRun } from "./force.js";
 import {
   frameOf,
@@ -89,6 +90,10 @@ export class SeenForce {
     if (isFew(length)) this.#begin(this.places());
   }
 
+  #wide(label: string): number {
+    return label === "" ? 0 : this.#seen.width(label);
+  }
+
   #begin(places: Places): void {
     const { nodes } = this.#data;
     this.#at = nodes.map(({ id }) => places.get(id)!);
@@ -96,7 +101,7 @@ export class SeenForce {
       {
         at: this.#at,
         radius: RADIUS,
-        names: nodes.map(({ label }) => (label ? this.#seen.width(label) : 0)),
+        names: nodes.map(({ label }) => this.#wide(written(label))),
         edges: edgesOf(this.#data),
         long: longIn(nodes.length, this.#seen),
       },

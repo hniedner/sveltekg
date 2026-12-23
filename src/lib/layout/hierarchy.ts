@@ -1,4 +1,5 @@
 import type { GraphData } from "../data.ts";
+import { written } from "../label-text.js";
 import type { GraphEdge, LayoutOptions } from "../types.ts";
 import { bendsOf } from "./bends.js";
 import type { Drawn, NameRoom } from "./drawn.ts";
@@ -87,7 +88,7 @@ function draw(
   before: Places | undefined,
   direction: Direction | undefined,
 ) {
-  const labels = data.nodes.map(({ label }) => label ?? "");
+  const labels = data.nodes.map(({ label }) => written(label));
   const names = namesOf(labels, seen);
   let lies = direction && isLying(direction);
   const isFolded = lies !== true && isNarrow(net, names, USUAL);

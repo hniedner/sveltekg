@@ -74,6 +74,18 @@ test.each(ALL)(
   },
 );
 
+test.each(ALL)(
+  "%s of %i nodes, %s view: names that are chosen anew are the same",
+  (shape, size, view) => {
+    const { names, choose } = wholeView(SHAPES[shape](size), {
+      view: VIEWS[view],
+    });
+    const before = names();
+    choose();
+    expect(names()).toEqual(before);
+  },
+);
+
 // As far as the view comes closer, by the steps of its button and in between
 const closerIn = (closest: number) =>
   [1, 1.1, 1.5, 2.25, 3.4, 5, 7.6, 11.4, closest].filter((z) => z <= closest);
@@ -290,3 +302,53 @@ test("no name lies on a line that leads past the middle from one side to the oth
       if (x > middle.x && x < middle.x + middle.width)
         expect(y < middle.y || y > middle.y + middle.height).toBe(true);
 });
+
+test("names in one narrow column that would all be cut to the same text stand in full, each beside its node", () => {
+  const ids = ["top", "second", "third", "fourth", "fifth"];
+  const nodes = ids.map((id) => ({
+    id,
+    label: `A name of quite some length, as the node ${id} has it`,
+  }));
+  // The third is joined to three, and would be named in any case, also above its row
+  const links = [
+    ...ids.slice(1).map((id, i) => [id, ids[i]]),
+    ["third", "top"],
+  ];
+  const edges = links.map(([source, target]) => ({
+    ...{ source, target, type: "is_a" },
+  }));
+  const it = wholeView(
+    { nodes, edges },
+    { view: { width: 300, height: 400 }, layout: "hierarchy" },
+  );
+  const names = it.names();
+  expect(names.map(({ id }) => id)).toEqual(ids);
+  expect(names.map(({ lines }) => lines.join(" "))).toEqual(
+    nodes.map(({ label }) => label),
+  );
+  expect(names.map(({ side }) => side)).toEqual(ids.map(() => "right"));
+  expect(onEachOther(names)).toEqual([]);
+});
+
+// Of about 100 characters
+const LONG =
+  "with a lid of brass and two handles of cedar for long journeys to the north in the first weeks of winter";
+
+test.each(crossed(["centred", "wide", "dense"], [200]))(
+  "%s of %i nodes, %s view: very long names stand in full at the closest view, and only there on more than three lines",
+  (shape, size, view) => {
+    const { nodes, edges } = SHAPES[shape](size);
+    const long = nodes.map((node, i) =>
+      i % 3 === 0 ? { ...node, label: `${i} ${LONG}` } : node,
+    );
+    const layout = "radial";
+    const it = wholeView({ nodes: long, edges }, { view: VIEWS[view], layout });
+    const high = (closer: number) =>
+      it.names(closer).filter(({ lines }) => lines.length > 3);
+    expect([1, 2, 5, 10].flatMap(high)).toEqual([]);
+    const cut = it
+      .names(it.closest())
+      .filter(({ lines }) => lines[lines.length - 1].endsWith("…"));
+    expect(cut).toEqual([]);
+  },
+);

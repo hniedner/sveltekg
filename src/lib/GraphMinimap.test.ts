@@ -88,7 +88,11 @@ function shown(dots = TWO) {
       return () => (draw = () => {});
     },
   } as unknown as Drawing;
-  const over: Over = { drawing: () => drawing, words: () => DEFAULT_MESSAGES };
+  const over: Over = {
+    drawing: () => drawing,
+    unseen: () => false,
+    words: () => DEFAULT_MESSAGES,
+  };
   const view = render(OverHost, { over });
   const map = screen.getByRole("img", { name: DEFAULT_MESSAGES.overview });
   resize();

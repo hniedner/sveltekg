@@ -231,11 +231,6 @@
     else drawing.zoom(zoom, still);
   }
 
-  function arrived(): void {
-    moving = undefined;
-    if (wish.zoom !== 0) asked += 1;
-  }
-
   $effect(() => {
     void asked;
     // A drawing that is taken away measures nothing: what changes meanwhile is drawn when it is back
@@ -276,7 +271,9 @@
     return follow(positions, FRAMES, (places, done, runOf) => {
       // Behind the notice only the end is to be seen
       if (done || !still) drawing.place(places, done, still, runOf);
-      if (done) arrived();
+      if (!done) return;
+      moving = undefined;
+      if (wish.zoom !== 0) asked += 1;
     });
   });
 
@@ -291,7 +288,8 @@
   $effect(() => stage?.drawing.setDraggable(draggable));
 
   const toBeSeen = $derived(arranging || lost ? undefined : stage?.drawing);
-  setOver({ drawing: () => toBeSeen, words: () => words });
+  const unseen = () => !toBeSeen;
+  setOver({ drawing: () => stage?.drawing, unseen, words: () => words });
 
   const pictures = new PicturesAsked(() => ({
     no: data.nodes.length === 0 ? "empty" : notice,

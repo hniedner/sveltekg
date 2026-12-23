@@ -8,7 +8,8 @@ import { lettersOf, radiusIn } from "../src/lib/legible.ts";
 import { namingOf } from "../src/lib/layout/naming.ts";
 import { boxOf, type Place, type Places } from "../src/lib/layout/place.ts";
 import { Positions } from "../src/lib/layout/positions.ts";
-import { chooser, type Cover } from "../src/lib/names/choice.ts";
+import type { Cover } from "../src/lib/names/choice.ts";
+import { Chooser } from "../src/lib/names/chooser.ts";
 import { offOf, type Text } from "../src/lib/names/spots.ts";
 import { shorten, WIDEST } from "../src/lib/label-text.ts";
 import { middleOf, PADDING, zoomOf } from "../src/lib/room.ts";
@@ -138,7 +139,7 @@ export function wholeView(data: GraphData, asked: Asked) {
   };
   const it = view(sigma, keys, (...asked) => names.ends(...asked));
   const font = () => lettersOf(graph.order, screen, FONT);
-  const names = chooser(
+  const names = new Chooser(
     {
       sigma,
       share: it.share,
@@ -176,10 +177,10 @@ export function wholeView(data: GraphData, asked: Asked) {
   // The names that show where the view is `closer` times as close as whole, with `at` in its middle
   const namesIn = (): Written[] => {
     const zoom = seeing.scale();
-    names.refresh(zoom);
-    const letters = names.letters();
+    names.refresh(zoom, true);
+    const letters = names.letters;
     const written = graph.mapNodes((key, node) => {
-      const kept = names.placed().get(key);
+      const kept = names.placed.get(key);
       const spot = [kept?.spot, kept?.spot.short].find(
         (one) => one && names.shows(one, zoom),
       );
@@ -230,6 +231,8 @@ export function wholeView(data: GraphData, asked: Asked) {
     closest: () => 1 / least,
     dots,
     names: namesAt,
+    /** The names are chosen anew, as for another font: those that stood keep their places */
+    choose: () => names.stale(),
     lines,
     padding: PADDING,
   };
