@@ -1,13 +1,13 @@
 // What the package's own styles give where the application's say nothing: of each state, and of a node's size.
 import { expect, test, vi } from "vitest";
-import { resolveEdgeStyle, resolveNodeStyle, resolveStyles } from "./style.ts";
+import { resolveNodeStyle, resolveStyles } from "./style.ts";
 import type { GraphStyle } from "./types.ts";
 
 const node = { id: "a", label: "Heart", type: "organ" };
 const edge = { source: "a", target: "b", type: "part_of" };
 const NODE = resolveNodeStyle(node, {}, vi.fn());
-const EDGE = resolveEdgeStyle(edge, {}, vi.fn());
-const { states } = resolveStyles({ nodes: [], edges: [] }, {});
+const atRest = resolveStyles({ nodes: [], edges: [edge] }, {});
+const { states } = atRest;
 
 test.each(["hovered", "selected", "muted"] as const)(
   "a node that is %s looks unlike one at rest without a style of the application's, in values that can be drawn",
@@ -22,10 +22,10 @@ test.each(["hovered", "selected", "muted"] as const)(
 test.each(["hovered", "muted"] as const)(
   "an edge that is %s looks unlike one at rest without a style of the application's, in values that can be drawn",
   (state) => {
-    const report = vi.fn();
     const edgeStyle = () => states.edge[state];
-    expect(resolveEdgeStyle(edge, { edgeStyle }, report)).not.toEqual(EDGE);
-    expect(report).not.toHaveBeenCalled();
+    const styles = resolveStyles({ nodes: [], edges: [edge] }, { edgeStyle });
+    expect(styles.edges).not.toEqual(atRest.edges);
+    expect(styles.issues).toEqual([]);
   },
 );
 
