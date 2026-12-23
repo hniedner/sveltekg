@@ -26,6 +26,8 @@ interface Cut {
   readonly whole: readonly Candidate[];
 }
 
+// So many times closer than whole a name that is cut may take more lines than a name does
+const LATE = 16;
 // So many times closer than whole one reads names, and looks less at the picture
 const CLOSE = 2;
 
@@ -143,7 +145,12 @@ export class Board {
     const ground = cut > 0 || !look.heads;
     this.fresh.set(it.index, { ...spot, ground, from: zoom });
     if (!isCut(it.name.label, spot.lines)) return;
-    const whole = wholesOf(it.name, candidate, this.#text);
+    const whole = wholesOf(
+      it.name,
+      candidate,
+      this.#text,
+      LATE * this.#zooms.whole,
+    );
     this.widen(whole);
     this.#cut.push({ name, whole });
   }

@@ -64,6 +64,8 @@ export interface Waiting {
 
 // No name is on more: it would be read as a text, or as several names
 const LINES = [1, 2, 3];
+// But one that has no room for that, not even in the closest views, is read there rather than cut
+const MORE_LINES = [4, 5, 6];
 const CLEAR: Look = { heads: true, beyond: 0, most: 0 };
 const IN_ROOM: Look = { ...CLEAR, near: true };
 // A name over more lines cuts a whole fan of them
@@ -182,18 +184,21 @@ export const isLike = ({ spot }: Candidate, before: Spot): boolean =>
   spot.y1 === before.y1 &&
   spot.lines.join("\n") === before.lines.join("\n");
 
-/** All of a name that is cut, at the same side: on one line, on two or on three */
+/** All of a name that is cut, at the same side: on up to three lines, and from the zoom `late` on also on more */
 export function wholesOf(
   { label, size }: Named,
   { spot, look }: Candidate,
   text: Text,
+  late = Infinity,
 ): Candidate[] {
-  const blocks = LINES.map((count) => foldOf(label, text, count))
-    .filter((lines) => lines !== undefined)
-    .map((lines) => blockOf(lines, text));
-  return at(
-    blocks.map((one) => spotAt(spot.side, one, size, look.beyond)),
-    look,
+  const all = [...LINES, ...MORE_LINES].flatMap((count) => {
+    const lines = foldOf(label, text, count);
+    if (!lines) return [];
+    const one = spotAt(spot.side, blockOf(lines, text), size, look.beyond);
+    return at([one], look);
+  });
+  return all.map((one) =>
+    one.spot.lines.length > LINES.length ? { ...one, taken: late } : one,
   );
 }
 

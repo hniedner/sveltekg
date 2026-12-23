@@ -247,3 +247,26 @@ test("no name lies on a line that leads past the middle from one side to the oth
       if (x > middle.x && x < middle.x + middle.width)
         expect(y < middle.y || y > middle.y + middle.height).toBe(true);
 });
+
+// Of about 100 characters
+const LONG =
+  "with a lid of brass and two handles of cedar for long journeys to the north in the first weeks of winter";
+
+test.each(crossed(["centred", "wide", "dense"], [200]))(
+  "%s of %i nodes, %s view: very long names stand in full at the closest view, and only there on more than three lines",
+  (shape, size, view) => {
+    const { nodes, edges } = SHAPES[shape](size);
+    const long = nodes.map((node, i) =>
+      i % 3 === 0 ? { ...node, label: `${i} ${LONG}` } : node,
+    );
+    const layout = "radial";
+    const it = wholeView({ nodes: long, edges }, { view: VIEWS[view], layout });
+    const high = (closer: number) =>
+      it.names(closer).filter(({ lines }) => lines.length > 3);
+    expect([1, 2, 5, 10].flatMap(high)).toEqual([]);
+    const cut = it
+      .names(it.closest())
+      .filter(({ lines }) => lines[lines.length - 1].endsWith("…"));
+    expect(cut).toEqual([]);
+  },
+);
