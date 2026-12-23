@@ -1,5 +1,7 @@
 import type { GraphData } from "./data.ts";
 import type { Drawing } from "./drawing.ts";
+import { runsOf } from "./layout/drawn.js";
+import { namingOf } from "./layout/naming.js";
 import type { Places } from "./layout/place.ts";
 import type { Positions } from "./layout/positions.ts";
 import type { Styles } from "./style.ts";
@@ -73,21 +75,31 @@ function move(
 const isShown = (shown: Shown | undefined, now: Shown) =>
   shown?.data === now.data && shown.positions === now.positions;
 
-type Moving = Partial<Pick<Positions, "run" | "moving">>;
+type Moving = Partial<Pick<Positions, "run" | "moving" | "drawn" | "active">>;
 
 function draw(
   drawing: Pick<Drawing, "show" | "restyle">,
   shown: Shown | undefined,
   now: Shown,
-  styles: Styles,
-  { run, moving }: Moving,
+  { data, styles }: View,
+  { run, moving, drawn, active }: Moving,
+  anew: boolean,
 ): void {
   if (isShown(shown, now)) drawing.restyle(styles);
   else
-    drawing.show(now.data, styles, now.positions, {
-      arrived: moving === undefined,
-      settling: run !== undefined,
-    });
+    drawing.show(
+      now.data,
+      styles,
+      now.positions,
+      {
+        arrived: moving === undefined,
+        settling: run !== undefined,
+        ...{ anew, apart: drawn?.apart ?? null },
+        inPixels: active !== undefined,
+        ...{ naming: namingOf(now.data, drawn) },
+      },
+      runsOf(data, drawn),
+    );
 }
 
 // Where the nodes move the view goes with them later, as it does here where they are at their places at once
@@ -117,14 +129,15 @@ export function present(
   >,
   places: Pick<Positions, "forget" | "update" | "settle"> & Moving,
   shown: Shown | undefined,
-  { data, visible, layout, layoutOptions, styles }: View,
+  view: View,
   wish: Wish,
 ): Shown {
+  const { data, visible, layout, layoutOptions } = view;
   if (wish.anew) places.forget();
   const { positions, fit } = places.update(data, layout, layoutOptions);
   if (places.settle(wish.still)) drawing.stay();
   const now = { data: visible, positions };
-  draw(drawing, shown, now, styles, places);
+  draw(drawing, shown, now, view, places, fit);
   show(drawing, shown, now, { ...wish, whole: fit || wish.whole });
   move(drawing, visible, wish);
   return now;

@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import type { GraphData } from "../data.ts";
 import { ForceRun } from "./force.ts";
 import { layOut } from "./layout.ts";
-import { forceAtlas2, noverlap } from "./libraries.js";
+import { forceAtlas2 } from "./libraries.js";
 import { onCircle, type Place } from "./place.ts";
 import { FRAMES, glide, settle } from "./settle.ts";
 import { frames, runFrames } from "../../../test/frames.ts";
@@ -20,8 +20,8 @@ const tree = graph(
     .join(" "),
 );
 
-// What the libraries' own whole runs give, with the start, sizes and settings of the force layout
-function byTheLibraries({ nodes, edges }: GraphData): [string, Place][] {
+// What the library's own whole run gives, with the start, sizes and settings of the force layout
+function byTheLibrary({ nodes, edges }: GraphData): [string, Place][] {
   const own = new UndirectedGraph<{ x: number; y: number; size: number }>();
   const keys = new Map(nodes.map(({ id }, index) => [id, String(index)]));
   onCircle({ x: 0, y: 0 }, 10 * Math.sqrt(nodes.length), nodes.length).forEach(
@@ -36,10 +36,6 @@ function byTheLibraries({ nodes, edges }: GraphData): [string, Place][] {
       barnesHutOptimize: false,
       adjustSizes: false,
     },
-  });
-  noverlap.assign(own, {
-    maxIterations: 50,
-    settings: { margin: 4, ratio: 1, expansion: 1.1 },
   });
   return nodes.map(({ id }, index) => {
     const { x, y } = own.getNodeAttributes(String(index));
@@ -58,16 +54,42 @@ function toEnd(run: ForceRun, after: (steps: number) => void = () => {}) {
   return steps;
 }
 
-test("a run in single steps ends where the libraries' own whole runs do, and does nothing further", () => {
+test("the forces in single steps end where the library's own whole run does", () => {
   const run = new ForceRun(tree);
+  for (let step = 0; step < 250; step += 1) run.step();
   expect(run.done).toBe(false);
-  // The iterations are steps of their own
-  expect(toEnd(run)).toBeGreaterThan(250);
-  expect([...run.places()]).toEqual(byTheLibraries(tree));
+  expect([...run.places()]).toEqual(byTheLibrary(tree));
+});
+
+test("a run that is done does nothing further", () => {
+  const run = new ForceRun(tree);
+  toEnd(run);
+  const places = [...run.places()];
   run.step();
   expect(run.done).toBe(true);
-  expect([...run.places()]).toEqual(byTheLibraries(tree));
+  expect([...run.places()]).toEqual(places);
 });
+
+const nearest = (places: Place[]) =>
+  Math.min(
+    ...places.flatMap((a, i) => places.slice(0, i).map((b) => distance(a, b))),
+  );
+
+test.each([60, 99, 300])(
+  "of %i nodes round one no two are left on each other",
+  (count) => {
+    const star = Array.from({ length: count }, (_, i) => `n${i}`);
+    const run = new ForceRun(
+      graph(
+        ["middle", ...star].join(" "),
+        star.map((id) => `${id}>middle`).join(" "),
+      ),
+    );
+    toEnd(run);
+    // Two nodes of size 10 and some room
+    expect(nearest([...run.places().values()])).toBeGreaterThan(24);
+  },
+);
 
 test("a run over no nodes is done at once", () => {
   const run = new ForceRun({ nodes: [], edges: [] });
@@ -166,7 +188,8 @@ test("a large graph is laid out in fewer steps, also where two of its nodes neve
     for (const id of ["n0", "n1"]) run.hold(id, at.get("n0")!);
     return run;
   };
-  expect(toEnd(again(3000))).toBeLessThan(toEnd(again(1000)));
+  // Those two alone would never let it end before its time
+  expect(toEnd(again(1000))).toBeLessThan(100);
 }, 20_000);
 
 // A run of `length` steps, each of which takes `cost` ms

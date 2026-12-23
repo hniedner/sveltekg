@@ -1,9 +1,12 @@
 import { MultiDirectedGraph } from "graphology";
 import type { GraphData } from "./data.ts";
 import { reachOf } from "./edge-line.js";
+import { lookOf, repeats, spreadEdges, type Sight, FULL } from "./edge-look.js";
+import type { Run, RunOf } from "./layout/drawn.ts";
+import type { Line } from "./layout/line.ts";
 import type { Place, Places } from "./layout/place.ts";
 import type { StateStyles, Styles } from "./style.ts";
-import type { EdgeStyle, GraphEdge, GraphNode, NodeStyle } from "./types.ts";
+import type { GraphEdge, GraphNode, NodeStyle } from "./types.ts";
 
 /** What the drawing reads from a node. `node` is the application's own object, handed back in events. */
 export interface DrawnNode extends NodeStyle {
@@ -14,14 +17,27 @@ export interface DrawnNode extends NodeStyle {
   readonly states: StateStyles["node"];
 }
 
+/** Straight along an axis but between two shares of the way; beside the edges with the same ends by a share of its length */
+export interface Ranks extends Extract<Line, { readonly along: unknown }> {
+  readonly aside: number;
+}
+
 /** What the drawing reads from an edge */
 export interface DrawnEdge {
   readonly edge: GraphEdge;
   readonly label: string;
   readonly color: string;
   readonly width: number;
-  readonly path: "line" | "curved";
-  readonly curvature?: number;
+  /** Its width where nodes have their size; `width` may be more, where all is drawn smaller */
+  readonly full: number;
+  readonly path: "line" | "curved" | "ranks" | "round";
+  readonly curvature?: number | undefined;
+  /** Of an edge along the ranks of a layout (path-ranks.ts) */
+  readonly ranks?: Ranks | undefined;
+  /** Of an edge that goes round others: how far to the left, in its heights (path-round.ts) */
+  readonly round?: number | undefined;
+  /** What the layout says of it */
+  readonly run: Run;
   /** Of a loop, in radii of its node. The drawing library takes it for the diameter */
   readonly loopRadius?: number;
   readonly states: StateStyles["edge"];
@@ -43,19 +59,6 @@ const nodeLook = (node: GraphNode, style: NodeStyle, { states }: Styles) => ({
   label: written(node.label),
   states: states.node,
 });
-const edgeLook = (
-  edge: GraphEdge,
-  { color, width, curved }: EdgeStyle,
-  { states }: Styles,
-): DrawnEdge => ({
-  edge,
-  label: written(edge.label ?? edge.type),
-  color,
-  width,
-  ...(curved ? { path: "curved", curvature: 0.25 } : { path: "line" }),
-  states: states.edge,
-});
-
 /**
  * The keys of the drawn nodes: numbers, not ids. graphology and sigma look keys up in plain objects, where an id such
  * as "__proto__" would reach the built-in ones. A node keeps its key through changes of the data, by which sigma knows
@@ -87,12 +90,56 @@ function sizeLoops(graph: DrawnGraph): void {
   });
 }
 
-/** The data as the graph the drawing reads. The key of an edge is its place in the data. */
+/** How the edges are drawn, by the layout and by what they are on */
+export interface Lines {
+  readonly runOf: RunOf;
+  readonly sight: Sight;
+}
+
+const PLAIN: Lines = { runOf: () => ({}), sight: FULL };
+
+// Those that are lighter first, under the others
+const under = (a: Pick<DrawnEdge, "run">, b: Pick<DrawnEdge, "run">) =>
+  Number(a.run.isMain ?? false) - Number(b.run.isMain ?? false);
+
+function addEdges(
+  graph: DrawnGraph,
+  edges: readonly GraphEdge[],
+  styles: Styles,
+  { runOf, sight }: Lines,
+  keys: Keys,
+): void {
+  const isRepeated = repeats();
+  edges
+    .map((edge, index) => ({ edge, index, run: runOf(edge) }))
+    .filter(({ edge }) => !isRepeated(edge))
+    .sort(under)
+    .forEach(({ edge, index, run }) =>
+      graph.addEdgeWithKey(
+        String(index),
+        keys.of(edge.source),
+        keys.of(edge.target),
+        {
+          edge,
+          label: written(edge.label ?? edge.type),
+          ...lookOf(index, run, styles, sight),
+        },
+      ),
+    );
+  sizeLoops(graph);
+  spreadEdges(graph);
+}
+
+/**
+ * The data as the graph the drawing reads. The key of an edge is its place in the data; the same edge several times is
+ * drawn once
+ */
 export function toGraph(
   { nodes, edges }: GraphData,
   styles: Styles,
   places: Places,
   keys = new Keys(),
+  lines = PLAIN,
 ): DrawnGraph {
   const graph: DrawnGraph = new MultiDirectedGraph();
   nodes.forEach((node, index) =>
@@ -102,15 +149,7 @@ export function toGraph(
       node,
     }),
   );
-  edges.forEach((edge, index) =>
-    graph.addEdgeWithKey(
-      String(index),
-      keys.of(edge.source),
-      keys.of(edge.target),
-      edgeLook(edge, styles.edges[index], styles),
-    ),
-  );
-  sizeLoops(graph);
+  addEdges(graph, edges, styles, lines, keys);
   return graph;
 }
 
@@ -135,10 +174,15 @@ export function putNode(graph: DrawnGraph, key: string, place: Place): void {
 }
 
 /**
- * Gives the nodes and edges of a graph other styles, where they are, and the labels they have now. Answers whether a
- * label or the size of a node is another one
+ * Gives the nodes and edges of a graph other styles, or other lines, where they are, and the labels they have now.
+ * Answers whether a label or the size of a node is another one
  */
-export function restyle(graph: DrawnGraph, styles: Styles): boolean {
+export function restyle(
+  graph: DrawnGraph,
+  styles: Styles,
+  sight: Sight = FULL,
+  runOf: (edge: GraphEdge, run: Run) => Run = (_, run) => run,
+): boolean {
   // The graph holds its nodes in the order of the data
   let index = 0;
   let isOther = false;
@@ -148,10 +192,15 @@ export function restyle(graph: DrawnGraph, styles: Styles): boolean {
     return { ...drawn, ...look };
   });
   graph.updateEachEdgeAttributes(
-    (key, { edge }) => edgeLook(edge, styles.edges[Number(key)], styles),
+    (key, drawn) => ({
+      ...drawn,
+      label: written(drawn.edge.label ?? drawn.edge.type),
+      ...lookOf(Number(key), runOf(drawn.edge, drawn.run), styles, sight),
+    }),
     // The hint has sigma index the edges anew, as it does the nodes: else it throws where it has not yet drawn them
     { attributes: ["zIndex" as never] },
   );
   sizeLoops(graph);
+  spreadEdges(graph);
   return isOther;
 }

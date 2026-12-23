@@ -1,0 +1,249 @@
+// Where a name can stand beside its node, and how it is broken into lines.
+import type { NameRoom } from "../layout/drawn.ts";
+
+/** The sides of a node, y upwards */
+export type Side =
+  | "right"
+  | "left"
+  | "below"
+  | "above"
+  | "right down"
+  | "right up"
+  | "left down"
+  | "left up"
+  | "above right"
+  | "above left"
+  | "below right"
+  | "below left";
+
+/** Measures a text in pixels */
+export interface Text {
+  readonly width: (text: string) => number;
+  /** Of a line */
+  readonly height: number;
+  /** As much of a text as fits into a width, with an ellipsis */
+  readonly cut: (text: string, most: number) => string;
+  /** The widest line there may be: less in a narrow view */
+  readonly most: number;
+}
+
+interface Block {
+  readonly lines: readonly string[];
+  readonly w: number;
+  readonly h: number;
+}
+
+/**
+ * A name beside its node: its middle is `x0` and `y0` pixels from the node's, y upwards, and as much of `x1` and `y1`
+ * further as the node has of its size
+ */
+export interface Spot extends Block {
+  readonly side: Side;
+  readonly x0: number;
+  readonly y0: number;
+  readonly x1: number;
+  readonly y1: number;
+}
+
+/** Between a node and its name, in pixels */
+export const GAP = 4;
+// A name on two lines is hardly wider than this
+const WRAPPED = 150;
+// One that is no wider than this stays on one: broken it would hardly take less room
+const SHORT = 80;
+// So much wider than one line two may be, rather than that a name is cut
+const WIDER = 1.2;
+
+/** Lines as they are written one under the other */
+export const blockOf = (lines: readonly string[], text: Text): Block => ({
+  lines,
+  w: Math.max(...lines.map(text.width)),
+  h: lines.length * text.height,
+});
+
+// Where a name may be broken: after a space or a slash
+const WORDS = /[^\s/]*[/\s]+|[^\s/]+$/g;
+
+const joined = (words: readonly string[]) => words.join("").trim();
+
+/** Where lines end, and how wide the widest of them is */
+interface Ends {
+  readonly at: readonly number[];
+  readonly wide: number;
+}
+
+// The words from one on in so many lines as even as may be
+function endsOf(widths: readonly number[], from: number, count: number): Ends {
+  const wideTo = (to: number) =>
+    widths.slice(from, to).reduce((sum, wide) => sum + wide, 0);
+  if (count === 1) return { at: [widths.length], wide: wideTo(widths.length) };
+  const last = widths.length - count + 1;
+  return Array.from({ length: last - from }, (_, i): Ends => {
+    const to = from + i + 1;
+    const rest = endsOf(widths, to, count - 1);
+    return { at: [to, ...rest.at], wide: Math.max(wideTo(to), rest.wide) };
+  }).reduce((best, next) => (next.wide < best.wide ? next : best));
+}
+
+// Nothing where there are fewer words than lines
+function evenly(
+  words: readonly string[],
+  count: number,
+  { width }: Pick<Text, "width">,
+): string[] | undefined {
+  if (words.length < count) return undefined;
+  // Word by word: a graph has far fewer words than names, and measuring takes long
+  const { at } = endsOf(
+    words.map((word) => width(word)),
+    0,
+    count,
+  );
+  return at.map((to, i) => joined(words.slice(at[i - 1] ?? 0, to)));
+}
+
+// Too long for so many lines: each is as full as may be and the last is cut
+function cutLines(
+  words: readonly string[],
+  text: Text,
+  count: number,
+): string[] {
+  const first = (to: number) => joined(words.slice(0, to));
+  const fits = words.findIndex((_, i) => text.width(first(i + 1)) > text.most);
+  if (count === 1 || fits < 1) return [text.cut(joined(words), text.most)];
+  return [first(fits), ...cutLines(words.slice(fits), text, count - 1)];
+}
+
+// How wide two lines may be, rather than one that is so wide
+const mostOf = (wide: number, { most }: Text): number =>
+  wide <= most ? Math.min(most, Math.max(WRAPPED, wide * 0.8)) : WIDER * most;
+
+// On two lines, unless they are wider than two may be
+function onTwo(label: string, wide: number, text: Text): Block | undefined {
+  const lines = wide > SHORT ? foldOf(label, text, 2) : undefined;
+  const block = lines && blockOf(lines, text);
+  return block && block.w <= mostOf(wide, text) ? block : undefined;
+}
+
+/** A name on so many lines as even as may be, broken between words; undefined where it has fewer */
+export const foldOf = (
+  label: string,
+  text: Pick<Text, "width">,
+  count: number,
+) => evenly(label.match(WORDS) ?? [], count, text);
+
+/** The one way to write a name where a layout has left room for it: cut only where that is too narrow */
+export function blockIn(
+  label: string,
+  { lines, width }: NameRoom,
+  text: Text,
+): Block {
+  // What was measured before comes back with other last digits
+  const most = width + 0.5;
+  const folded = [1, 2, 3]
+    .slice(0, lines)
+    .map((count) => foldOf(label, text, count))
+    .find((all) => all?.every((line) => text.width(line) <= most));
+  const words = label.match(WORDS) ?? [];
+  return blockOf(folded ?? cutLines(words, { ...text, most }, lines), text);
+}
+
+/** All of a name that is singled out, on as many lines as it needs */
+export function wholeOf(label: string, text: Text): Block {
+  const lines: string[] = [""];
+  for (const word of label.match(WORDS) ?? []) {
+    const longer = `${lines[lines.length - 1]}${word}`;
+    if (text.width(longer.trim()) <= text.most)
+      lines[lines.length - 1] = longer;
+    else lines.push(word);
+  }
+  const written = lines
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+  return blockOf(written, text);
+}
+
+const bare = (text: string) => text.replace(/\s+/g, "");
+
+/** What of a name is read, without the sign that it is cut */
+export const saidBy = (lines: readonly string[]): string =>
+  bare(lines.join("")).replace(/…$/, "");
+
+/** Whether these lines are not all of a name; no lines are not */
+export const isCut = (label: string, lines: readonly string[]): boolean =>
+  (lines.length === 0 || lines[lines.length - 1].endsWith("…")) &&
+  bare(lines.join("")) !== bare(label);
+
+/** The ways to write a name, the best first: on one line, on two, or cut where it is too long for both */
+export function blocksOf(label: string, text: Text): Block[] {
+  const wide = text.width(label);
+  const two = onTwo(label, wide, text);
+  const all = [...(wide <= text.most ? [blockOf([label], text)] : [])];
+  if (two) all.push(two);
+  if (all.length > 0) return all;
+  return [blockOf(cutLines(label.match(WORDS) ?? [], text, 2), text)];
+}
+
+// From the middle of a node with this radius to that of the name: right and up are positive
+const OFF: Record<
+  Side,
+  (size: number, w: number, h: number) => [number, number]
+> = {
+  right: (size, w) => [size + GAP + w, 0],
+  left: (size, w) => [-size - GAP - w, 0],
+  below: (size, _, h) => [0, -size - GAP / 2 - h],
+  above: (size, _, h) => [0, size + GAP / 2 + h],
+  "above right": (size, w, h) => [w / 4, size + GAP / 2 + h],
+  "above left": (size, w, h) => [-w / 4, size + GAP / 2 + h],
+  "below right": (size, w, h) => [w / 4, -size - GAP / 2 - h],
+  "below left": (size, w, h) => [-w / 4, -size - GAP / 2 - h],
+  "right down": (size, w, h) => corner(size, w, -h),
+  "right up": (size, w, h) => corner(size, w, h),
+  "left down": (size, w, h) => corner(size, -w, -h),
+  "left up": (size, w, h) => corner(size, -w, h),
+};
+const corner = (size: number, w: number, h: number): [number, number] => [
+  w + Math.sign(w) * (0.75 * size + GAP / 2),
+  h + Math.sign(h) * 0.6 * size,
+];
+
+// Past the head of an arrow a name keeps so far from it, in pixels: small ones are drawn longer than nodes grow
+const PAST = 4.5;
+
+/** A block at a side of a node; `beyond`: past the heads of arrows, which are so many pixels long */
+export function spotAt(
+  side: Side,
+  block: Block,
+  size: number,
+  beyond = 0,
+): Spot {
+  const at = (far: number) => OFF[side](far, block.w / 2, block.h / 2);
+  const [[x, y], [x0, y0], [x1, y1]] = [
+    0,
+    beyond > 0 ? PAST : 0,
+    size + beyond,
+  ].map(at);
+  return { ...block, side, x0, y0, x1: x1 - x, y1: y1 - y };
+}
+
+/** From the node's middle to the name's, where the node has this share of its size */
+export const offOf = (
+  { x0, y0, x1, y1 }: Omit<Spot, keyof Block | "side">,
+  share: number,
+): { readonly dx: number; readonly dy: number } => ({
+  dx: x0 + share * x1,
+  dy: y0 + share * y1,
+});
+
+const isAside = (side: Side) => !/^(above|below)/.test(side);
+
+/** All the places of a name, by its sides in their order. Over and under a node it is rather on two lines */
+export function spotsOf(
+  blocks: readonly Block[],
+  size: number,
+  sides: readonly Side[],
+): Spot[] {
+  const high = [...blocks].reverse();
+  return sides.flatMap((side) =>
+    (isAside(side) ? blocks : high).map((block) => spotAt(side, block, size)),
+  );
+}

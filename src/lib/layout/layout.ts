@@ -1,10 +1,14 @@
 // Where the nodes stand, by layout. No module here knows the drawing library or needs a browser.
 import type { GraphData } from "../data.ts";
 import type { GraphLayout, LayoutOptions, ResolvedLayout } from "../types.ts";
-import { force } from "./force.js";
-import { hierarchy } from "./hierarchy.js";
+import { automatic } from "./auto.js";
+import type { Drawn } from "./drawn.ts";
+import { force } from "./force-seen.js";
+import { drawHierarchy, type DrawnHierarchy } from "./hierarchy.js";
 import { inRows, type Places } from "./place.js";
-import { concentric, radial } from "./rings.js";
+import { drawRadial, type Before } from "./radial.js";
+import { concentric } from "./rings.js";
+import type { Seen } from "./seen.ts";
 
 export type LayoutName = ResolvedLayout;
 
@@ -13,29 +17,47 @@ function grid({ nodes }: GraphData): Places {
   return new Map(nodes.map(({ id }, index) => [id, places[index]]));
 }
 
-const LAYOUTS: Record<
-  LayoutName,
-  (data: GraphData, options: LayoutOptions) => Places
-> = { force, hierarchy, radial, concentric, grid };
-
 /** The layout that `name` stands for with this data */
-export function resolve(
-  { edges }: GraphData,
-  name: GraphLayout,
-  { hierarchyTypes = [] }: LayoutOptions,
-): LayoutName {
-  if (name !== "auto") return name;
-  const types = new Set(hierarchyTypes);
-  return edges.some(({ type }) => type !== undefined && types.has(type))
-    ? "hierarchy"
-    : "force";
-}
-
-/** A finite place of its own for every node; the same for the same data and options */
-export function layOut(
+export const resolve = (
   data: GraphData,
   name: GraphLayout,
   options: LayoutOptions,
-): Places {
-  return LAYOUTS[resolve(data, name, options)](data, options);
-}
+): LayoutName => (name === "auto" ? automatic(data, options) : name);
+
+/** The places, and where a layout says it how the edges between them are drawn */
+export type Arranged = Pick<Drawn, "places"> &
+  Partial<Drawn> &
+  Partial<Pick<DrawnHierarchy, "direction">>;
+
+type Draws = (
+  data: GraphData,
+  options: LayoutOptions,
+  seen?: Seen,
+  before?: Before,
+) => Arranged;
+
+const LAYOUTS: Record<LayoutName, Draws> = {
+  hierarchy: (data, options, seen, before) =>
+    drawHierarchy(data, options, seen, before?.places),
+  radial: drawRadial,
+  force: (data, _, seen) => ({ places: force(data, seen) }),
+  concentric: (data) => ({ places: concentric(data) }),
+  grid: (data) => ({ places: grid(data) }),
+};
+
+/** `before`: what was drawn of a graph that has grown, whose order `hierarchy` and `radial` keep */
+export const arrange = (
+  data: GraphData,
+  name: LayoutName,
+  options: LayoutOptions,
+  seen?: Seen,
+  before?: Before,
+): Arranged => LAYOUTS[name](data, options, seen, before);
+
+/** A finite place of its own for every node; the same for the same data, options and view */
+export const layOut = (
+  data: GraphData,
+  name: GraphLayout,
+  options: LayoutOptions,
+  seen?: Seen,
+): Places => arrange(data, resolve(data, name, options), options, seen).places;

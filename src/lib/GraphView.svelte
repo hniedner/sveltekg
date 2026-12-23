@@ -273,9 +273,9 @@
   $effect(() => {
     if (!stage || lost || !moving) return;
     const { drawing, positions } = stage;
-    return follow(positions, FRAMES, (places, done) => {
+    return follow(positions, FRAMES, (places, done, runOf) => {
       // Behind the notice only the end is to be seen
-      if (done || !still) drawing.place(places, done, still);
+      if (done || !still) drawing.place(places, done, still, runOf);
       if (done) arrived();
     });
   });

@@ -24,8 +24,8 @@ function toNearest(place: Place, all: readonly Place[]): number {
   return least;
 }
 
-/** What usually lies between a node and the one nearest to it; 0 where no two nodes stand apart */
-export function usualDistance(places: Places): number {
+/** What lies between a node and the one nearest to it, usually or for a lower `share` of nodes; 0 where no two stand apart */
+export function usualDistance(places: Places, share = 0.5): number {
   const all = [...places.values()];
   if (all.length < 2) return 0;
   const step = Math.ceil(all.length / SAMPLE);
@@ -33,7 +33,7 @@ export function usualDistance(places: Places): number {
     .filter((_, index) => index % step === 0)
     .map((place) => toNearest(place, all))
     .sort((a, b) => a - b);
-  return Math.sqrt(nearest[Math.floor(nearest.length / 2)]);
+  return Math.sqrt(nearest[Math.floor(nearest.length * share)]);
 }
 
 /**

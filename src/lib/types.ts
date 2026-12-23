@@ -175,7 +175,10 @@ export type DataIssue<
       readonly of?: Node | Edge | undefined;
     };
 
-/** `auto` is `hierarchy` when `hierarchyTypes` names types of the data's edges, otherwise `force` */
+/**
+ * `auto` is `radial` where one node is joined to more than half of the others, three at least; otherwise `hierarchy`
+ * where most edges are of the `hierarchyTypes` or all of them are nearly a tree; else `force`
+ */
 export type GraphLayout =
   "auto" | "force" | "hierarchy" | "radial" | "concentric" | "grid";
 
@@ -184,10 +187,11 @@ export interface LayoutOptions {
   /** For `hierarchy` and `auto`: the types of the edges that rank. Without it `hierarchy` ranks along every edge. */
   readonly hierarchyTypes?: readonly string[] | undefined;
   /**
-   * For `hierarchy`: where an edge leads, from its source to its target. `BT`, bottom to top, is the default: with
-   * edges from child to parent the parents are on top.
+   * For `hierarchy`: where an edge leads, from its source to its target. With edges from child to parent `BT`, bottom to
+   * top, has the parents on top, and `RL` has them at the left. `auto`, the default, is the one of these two in which
+   * the graph is seen larger. With edges from parent to child `TB` and `LR` draw the same pictures.
    */
-  readonly direction?: "BT" | "TB" | "LR" | "RL" | undefined;
+  readonly direction?: "auto" | "BT" | "TB" | "LR" | "RL" | undefined;
   /**
    * For `radial`: the ids of the nodes in the middle. Unknown ids are left out; without a known one it is the node
    * with the most edges.

@@ -1,8 +1,12 @@
 import { DEV } from "esm-env";
 import { untrack } from "svelte";
+import type { GraphData } from "./data.ts";
 import { dragging } from "./drag.js";
 import type { Drawing, DrawingEvents, Under } from "./drawing-types.ts";
 import type { Positions } from "./layout/positions.ts";
+import { Pen } from "./label-pen.js";
+import type { Seen } from "./layout/seen.ts";
+import { lettersOf } from "./legible.js";
 import { MenuPress, type Tell } from "./menu-press.js";
 import type { Pointer } from "./pointer.ts";
 import type { GraphLayout, GraphNode, LayoutFunction } from "./types.ts";
@@ -25,6 +29,17 @@ interface Hears {
   /** A layout of the application's own has answered */
   answered(): void;
 }
+
+// The names in the element's font, and its size
+const seenIn =
+  (element: HTMLElement) =>
+  ({ nodes }: GraphData): Seen => {
+    const pen = new Pen(document.createElement("canvas"), element);
+    pen.takeFont();
+    const view = { width: element.clientWidth, height: element.clientHeight };
+    const letters = lettersOf(nodes.length, view, pen.font);
+    return { width: pen.width, line: pen.height, view, letters };
+  };
 
 // The layouts apart from the library that draws: together they are nearly as large as Vite lets one part be without a
 // warning
@@ -81,6 +96,7 @@ export function start(
     .then(([{ createDrawing }, { Positions }]) => {
       if (ended) return;
       const positions = new Positions(() => hears.answered());
+      positions.seen = seenIn(element);
       own = createDrawing(element, {
         ...pressing(
           pointer,

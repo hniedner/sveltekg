@@ -1,3 +1,4 @@
+import type { RunOf } from "./drawn.ts";
 import type { Places } from "./place.ts";
 import type { Positions } from "./positions.ts";
 
@@ -62,15 +63,20 @@ export function glide(
   });
 }
 
-/** Moves the nodes in frames to where they go; `onframe` hears where they are, and whether they have arrived */
+/**
+ * Moves the nodes in frames to where they go; `onframe` hears where they are, and whether they have arrived. What settles
+ * tells only then how the edges run
+ */
 export function follow(
   positions: Positions,
   clock: Clock,
-  onframe: (places: Places, done: boolean) => void,
+  onframe: (places: Places, done: boolean, runOf?: RunOf) => void,
 ): () => void {
   const { run } = positions;
   return run
-    ? settle(run, clock, (done) => onframe(positions.follow()!, done))
+    ? settle(run, clock, (done) =>
+        onframe(positions.follow()!, done, done ? positions.runOf : undefined),
+      )
     : glide(clock, (share) => onframe(positions.glide(share)!, share === 1));
 }
 

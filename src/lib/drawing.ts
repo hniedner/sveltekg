@@ -14,29 +14,23 @@ import {
   sdfSquare,
   sdfTriangle,
 } from "sigma/rendering";
-import {
-  Keys,
-  keyOf,
-  nodeOf,
-  putNode,
-  putNodes,
-  restyle,
-  toGraph,
-  type DrawnGraph,
-} from "./graph.js";
+import { Keys, keyOf, nodeOf, putNode, type DrawnGraph } from "./graph.js";
 import { drawn, listen, listenToDrags } from "./drawing-events.js";
 import type { Drawing, DrawingEvents } from "./drawing-types.ts";
 import { labels } from "./labels.js";
-import { CLOSEST, DOT, FURTHEST, keepSingles, radiusIn } from "./legible.js";
+import { CLOSEST, FURTHEST, keepSingles, radiusIn } from "./legible.js";
 import { borderShare, depth, doubled, ofEdge, ofNode } from "./state-fields.js";
 import { OCTAGON } from "./octagon.js";
 import type { Place } from "./layout/place.ts";
 import type { Dot } from "./minimap.ts";
 import type { Ends } from "./measure.ts";
+import { coversOf } from "./covers.js";
+import { dressed } from "./dress.js";
+import { pathRanks, RANKS } from "./path-ranks.js";
+import { pathRound, ROUND } from "./path-round.js";
 import { pictures } from "./picture.js";
-import { PADDING } from "./room.js";
+import { middleOf, PADDING } from "./room.js";
 import { singlesOf } from "./states.js";
-import { resolveStyles } from "./style.js";
 import { view } from "./view.js";
 
 const PRIMITIVES = {
@@ -69,8 +63,14 @@ const PRIMITIVES = {
     ],
   },
   edges: {
-    // The size of a loop is an attribute of the edge, also of one of several
-    paths: [pathLine(), pathCurved(), { ...pathLoop(), spread: undefined }],
+    // The size of a loop and the bend of a curve are attributes of the edge, also of one of several
+    paths: [
+      pathLine(),
+      { ...pathCurved(), spread: undefined },
+      pathRanks(),
+      pathRound(),
+      { ...pathLoop(), spread: undefined },
+    ],
     extremities: [extremityArrow()],
   },
 } as const;
@@ -98,7 +98,8 @@ const stylesWith = (size: Singles["size"]) =>
       size: doubled(ofEdge("width")),
       path: { attribute: "path" },
       curvature: { attribute: "curvature" },
-      parallelPath: "curved",
+      ...RANKS,
+      ...ROUND,
       selfLoopPath: "loop",
       head: "arrow",
     },
@@ -119,7 +120,7 @@ const newSigma = (
       // Sizes are pixels and do not depend on the layout's scale
       itemSizesReference: "screen",
       zoomToSizeRatioFunction: (ratio) => 1 / share(ratio),
-      minNodeSize: DOT,
+      minNodeSize: 0,
       stagePadding: PADDING,
       // Of which sigma draws half
       minEdgeThickness: 1,
@@ -204,23 +205,26 @@ const marker =
   (nodes, edgeMuted) => {
     nodes.forEach((state, id) => sigma.setNodeState(keys.of(id), state));
     singles.mark(singlesOf(nodes).map((id) => keys.of(id)));
-    edgeMuted.forEach((muted, index) =>
-      sigma.setEdgeState(String(index), { muted }),
-    );
+    // An edge that is there several times is drawn once
+    sigma
+      .getGraph()
+      .forEachEdge((key) =>
+        sigma.setEdgeState(key, { muted: edgeMuted[Number(key)] }),
+      );
   };
 
 // The labels over the library's drawing, written after each time it draws
 function write(
   sigma: Drawn,
   container: HTMLElement,
-  { share, hasRoom }: Pick<ReturnType<typeof view>, "share" | "hasRoom">,
+  { share }: Pick<ReturnType<typeof view>, "share">,
 ): ReturnType<typeof labels> {
   const written = labels(sigma.createCanvas("labels"), {
     element: container,
     sigma,
     share,
-    hasRoom,
-    closest: () => sigma.getSetting("minCameraRatio")!,
+    middle: () => middleOf(sigma.getCustomBBox()),
+    covers: () => coversOf(container),
     redraw: () => sigma.scheduleRender(),
   });
   sigma.on("afterRender", () => written.draw());
@@ -271,28 +275,29 @@ export function createDrawing(
   events: DrawingEvents,
 ): Drawing {
   const keys = new Keys();
-  const empty = { nodes: [], edges: [] };
-  let graph = toGraph(empty, resolveStyles(empty, {}), new Map());
+  const dress = dressed(container, keys, () => seen.share());
+  const { graph } = dress;
   // The labels are over the view and come after it
   const ends: Ends = (whole) => written.ends(whole);
-  const { sigma, singles, seen } = make(graph, container, keys, ends);
-  const nodeAt = (key: string) => nodeOf(graph, key);
+  const { sigma, singles, seen } = make(graph(), container, keys, ends);
+  const nodeAt = (key: string) => nodeOf(graph(), key);
   const { follow, leave, release, pinch, measure, ...camera } = seen;
   listen(sigma, events, nodeAt, { leave, release, pinch });
   listenToDrags(sigma, events, nodeAt);
   const written = write(sigma, container, seen);
   const { quiet, take } = picturing(sigma, seen, written);
+  sigma.on("afterRender", dress.sight);
   const leaveSize = followSize(sigma, seen, container, written.sample);
   return {
-    show(data, styles, places, movement) {
-      graph = toGraph(data, styles, places, keys);
-      measure(styles.size, graph);
+    show(data, styles, places, movement, runOf) {
+      const made = dress.make(data, styles, places, runOf);
+      measure(styles.size, made, movement.apart, movement.inPixels);
       written.moved(movement);
-      sigma.setGraph(graph);
+      sigma.setGraph(made);
     },
     restyle(styles) {
       measure(styles.size);
-      written.restyled(restyle(graph, styles));
+      written.restyled(dress.again(styles));
     },
     mark: marker(sigma, keys, singles),
     ...camera,
@@ -301,12 +306,12 @@ export function createDrawing(
     corners: () => cornersOf(sigma),
     onDrawn: (listener) => drawn(sigma)(quiet(listener)),
     picture: take,
-    place(places, arrived, still) {
-      putNodes(graph, places);
+    place(places, arrived, still, runOf) {
+      dress.place(places, runOf);
       written.arrive(arrived);
       follow(places, arrived, still);
     },
-    put: (id, place) => putNode(graph, keys.of(id), place),
+    put: (id, place) => putNode(graph(), keys.of(id), place),
     setDraggable: (is) => void sigma.setSetting("enableNodeDrag", is),
     current: (id) => written.current(keyOf(keys, id)),
     destroy() {

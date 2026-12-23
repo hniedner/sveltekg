@@ -1,18 +1,21 @@
 import { UndirectedGraph } from "graphology";
 import type { GraphData } from "../data.ts";
-import { forceAtlas2, forceStep, MARGIN, noverlapStep } from "./libraries.js";
-import { boxOf, onCircle, type Place, type Places } from "./place.js";
+import { forceAtlas2, forceStep } from "./libraries.js";
+import { onCircle, type Place, type Places } from "./place.js";
 
 // Beyond these a layout would take many seconds (docs/decisions/002-graph-stack.md)
 const iterations = (order: number) => (order > 2000 ? 120 : 250);
 // To settle what has changed in a graph that stood already (docs/decisions/002-graph-stack.md)
 const AGAIN = 30;
-const overlapPasses = (order: number) => Math.min(50, Math.ceil(1e5 / order));
+const overlapPasses = (order: number) =>
+  Math.min(200, Math.ceil(1.4e5 / order));
 
 const SIZE = 10;
-// Where two nodes no longer overlap, with the passes' margin around each
-const REACH = 2 * (SIZE + MARGIN);
-// The fields of a node in the array of ForceAtlas2: x and y come first, as in that of the passes, which has a size after
+// Nodes that are nearer than the first are pushed to the second, so that a pass that moves few is the last
+const [NEAR, REACH] = [27, 28];
+// So much further than that: then it takes fewer passes
+const MORE = 1.3;
+// The fields of a node in the array of ForceAtlas2: x and y come first
 const FIELDS = 10;
 const FIXED = 9;
 
@@ -86,39 +89,36 @@ export class ForceRun {
     this.#iterations -= 1;
   }
 
-  // The library moves the later of two nodes that overlap, so the held ones come first; they stay where they are
+  // The library for this never comes to an end on trees: a node between two others goes to and fro. By x only those next
+  // to a node in the order can be near
   #part(): void {
-    const free = [...this.#index.values()].filter(
-      (node) => !this.#held.has(node),
+    const order = [...this.#index.values()].sort(
+      (a, b) => this.#place(a)[0] - this.#place(b)[0],
     );
-    const held = this.#heldAmong(free);
-    const places = new Float32Array(
-      [...held, ...free].flatMap((node) => [...this.#place(node), SIZE]),
-    );
-    const parted = noverlapStep(places);
-    free.forEach((node, index) => {
-      const at = (held.length + index) * 3;
-      this.#nodes.set(places.subarray(at, at + 2), node * FIELDS);
+    let isDone = true;
+    order.forEach((node, at) => {
+      const [x] = this.#place(node);
+      for (let i = at + 1; i < order.length; i += 1) {
+        if (this.#place(order[i])[0] - x >= REACH) break;
+        if (this.#push(node, order[i])) isDone = false;
+      }
     });
-    this.#passes = parted ? 0 : this.#passes - 1;
+    this.#passes = isDone ? 0 : this.#passes - 1;
   }
 
-  // The held nodes that can overlap a free one. One far out would make a pass many times slower
-  #heldAmong(free: number[]): number[] {
-    const { x, y } = boxOf(
-      new Map(
-        free.map((node) => {
-          const [x, y] = this.#place(node);
-          return [String(node), { x, y }];
-        }),
-      ),
-    );
-    const within = ([low, high]: [number, number], value: number) =>
-      value > low - REACH && value < high + REACH;
-    return [...this.#held.keys()].filter((node) => {
-      const [atX, atY] = this.#place(node);
-      return within(x, atX) && within(y, atY);
-    });
+  // Two nodes away from each other, if they are too near; one that is held stays, and the other goes all the way
+  #push(one: number, other: number): boolean {
+    const [a, b] = [this.#place(one), this.#place(other)];
+    const [x, y] = [b[0] - a[0], b[1] - a[1]];
+    const far = Math.sqrt(x * x + y * y);
+    const [first, second] = [one, other].map((n) => +!this.#held.has(n));
+    if (far >= NEAR || first + second === 0) return false;
+    // From one point they part to the sides
+    const [right, up] = far > 0 ? [x / far, y / far] : [1, 0];
+    const by = (MORE * (REACH - far)) / (first + second);
+    a.set([a[0] - first * by * right, a[1] - first * by * up]);
+    b.set([b[0] + second * by * right, b[1] + second * by * up]);
+    return true;
   }
 
   #place(node: number): Float32Array {
@@ -142,11 +142,4 @@ export class ForceRun {
     };
     return new Map([...this.#index].map(([id, node]) => [id, at(node)]));
   }
-}
-
-/** The whole run at once */
-export function force(data: GraphData): Places {
-  const run = new ForceRun(data);
-  while (!run.done) run.step();
-  return run.places();
 }

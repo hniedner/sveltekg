@@ -8,7 +8,7 @@ import { centre } from "./rings.js";
 export function asked(
   name: GraphLayout,
   active: LayoutName,
-  { hierarchyTypes, direction = "BT", center }: LayoutOptions,
+  { hierarchyTypes, direction = "auto", center }: LayoutOptions,
 ): string {
   const read = {
     force: [],

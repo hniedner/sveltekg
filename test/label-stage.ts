@@ -285,7 +285,9 @@ export function stage(data = COLUMN, places: Places = PLACES, full = 0) {
     // As the view answers it: now, or at another ratio of the camera
     share: (ratio = whole / zoom) =>
       full === 0 ? share : Math.min(1, whole / ratio / full),
-    hasRoom: () => full === 0,
+    // Of a view that shows only a part
+    middle: () => undefined,
+    covers: () => [],
     redraw,
   });
   const look = () => {

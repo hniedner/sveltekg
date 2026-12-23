@@ -6,7 +6,14 @@ The overview map: the whole graph and the part in view. A child of {@link GraphV
   import { untrack } from "svelte";
   import { on } from "svelte/events";
   import type { Drawing } from "./drawing-types.ts";
-  import { isSame, paint, wayOf, type Dot, type Way } from "./minimap.js";
+  import {
+    isSame,
+    isSameWay,
+    paint,
+    wayOf,
+    type Dot,
+    type Way,
+  } from "./minimap.js";
   import { getOver } from "./over.js";
 
   const { drawing, words } = getOver("GraphMinimap");
@@ -18,16 +25,20 @@ The overview map: the whole graph and the part in view. A child of {@link GraphV
   let dots: readonly Dot[] = [];
   let way: Way | undefined;
   let ratio = 0;
+  // How it lies while the pointer holds it: else the place under that would run away
+  let held: Way | undefined;
 
-  function repaint(now: readonly Dot[]): void {
+  // The graph and what is in view are both whole in the map
+  function repaint(now: readonly Dot[], drawn: Drawing, isOther: boolean) {
     const { clientWidth: width, clientHeight: height } = map!;
-    dots = now;
-    ratio = window.devicePixelRatio;
-    way = wayOf(dots, { width, height });
+    const all = [...now, ...drawn.corners()];
+    const next = held ?? wayOf(all, { width, height });
+    if (!isOther && isSameWay(way, next) && isSame(now, dots)) return;
+    [dots, way, ratio] = [now, next, window.devicePixelRatio];
     paint(canvas!, dots, way, { width, height });
   }
 
-  // Whole pixels, or a line of one would be pale. It is cut off by the map
+  // Whole pixels, or a line of one would be pale
   function put({ style }: HTMLElement, drawn: Drawing): void {
     const [from, to] = drawn.corners().map((corner) => way!.to(corner));
     style.left = `${Math.round(from.x)}px`;
@@ -36,12 +47,12 @@ The overview map: the whole graph and the part in view. A child of {@link GraphV
     style.height = `${Math.round(to.y) - Math.round(from.y)}px`;
   }
 
-  // After each frame of the drawing: the dots only where one is another, or the page is zoomed
-  function follow(drawn: Drawing): void {
+  // After each frame of the drawing. It is painted where it is new, has another size, or the page is zoomed
+  function follow(drawn: Drawing, isOther = false): void {
     const now = drawn.dots();
+    repaint(now, drawn, isOther || ratio !== window.devicePixelRatio);
     frame!.hidden = now.length === 0;
-    if (!isSame(now, dots) || ratio !== window.devicePixelRatio) repaint(now);
-    if (now.length > 0) put(frame!, drawn);
+    put(frame!, drawn);
   }
 
   $effect(() => {
@@ -50,10 +61,7 @@ The overview map: the whole graph and the part in view. A child of {@link GraphV
     // Untracked: the drawing may be drawn within an effect
     const leave = drawn.onDrawn(() => untrack(() => follow(drawn)));
     // Once at first, and for another size
-    const observer = new ResizeObserver(() => {
-      repaint(drawn.dots());
-      follow(drawn);
-    });
+    const observer = new ResizeObserver(() => follow(drawn, true));
     observer.observe(map);
     return () => {
       leave();
@@ -75,11 +83,13 @@ The overview map: the whole graph and the part in view. A child of {@link GraphV
       on(element, "pointerdown", (event) => {
         if (event.button !== 0 || !event.isPrimary) return;
         element.setPointerCapture(event.pointerId);
+        held = way;
         go(event);
       }),
       on(element, "pointermove", (event) => {
         if (element.hasPointerCapture(event.pointerId)) go(event);
       }),
+      on(element, "lostpointercapture", () => (held = undefined)),
       // The focus stays where it is
       on(element, "mousedown", (event) => event.preventDefault()),
     ];

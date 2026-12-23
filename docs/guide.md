@@ -39,28 +39,47 @@ answer for a single one, and `graphStyle.states` sets how muted, hovered and sel
 - What a colour says must also be in the data as text. A style reaches neither the graph as text nor a reader who cannot
   tell the colours apart.
 
-Labels have the font of the element around the graph and the colour of `--skg-label`. The nodes with the most edges have
-theirs first, and more appear as the view comes closer. Hovered, selected, spotlit and current nodes always have theirs. A
-label wider than 200 pixels is cut, and whole on a node that is hovered, selected or current. An edge shows its label or
+Labels have the font of the element around the graph and the colour of `--skg-label`. A label stands where nothing else is:
+beside, over or under its node, on up to three lines. The nodes that matter most in the layout have theirs first, and more
+appear as the view comes closer. Hovered, selected, spotlit and current nodes always have theirs. A label that is too long
+is cut, and whole on a node that is hovered, selected or current. An edge shows its label or
 type while it is hovered. When a token changes its colour, the labels take it with the next change of the drawing: pass
 another `graphStyle` with it.
 
 ## Layouts
 
-| `layout`     | What it is for                                                                                          |
-| ------------ | ------------------------------------------------------------------------------------------------------- |
-| `auto`       | `hierarchy` where `hierarchyTypes` names types of your edges, else `force`                              |
-| `force`      | any graph; it settles before the user's eyes, about two seconds for 2,000 nodes on a fast computer      |
-| `hierarchy`  | ranks, as a tidy tree. It routes no edge around a node; a large one is a long strip, read from close by |
-| `radial`     | the outline of a hierarchy in a square, children beside their parent, a ring further out                |
-| `concentric` | the nodes with the most edges in the middle                                                             |
-| `grid`       | rows and columns                                                                                        |
+| `layout`     | What it is for                                                                                     |
+| ------------ | -------------------------------------------------------------------------------------------------- |
+| `auto`       | the one of the next three that fits the data, see below                                            |
+| `force`      | any graph; it settles before the user's eyes, about two seconds for 2,000 nodes on a fast computer |
+| `hierarchy`  | ranks, each parent beyond its children, with the edges led between the nodes                       |
+| `radial`     | one node in the middle and the others around it by their steps, children beside their parent       |
+| `concentric` | the nodes with the most edges in the middle                                                        |
+| `grid`       | rows and columns                                                                                   |
 
-`auto` is the default, and `onlayout` tells which layout it stands for. The same data give the same picture. `layoutOptions` has:
+`auto` is the default, and chooses by the data alone:
+
+1. Where one node is joined to more than half of the others, three at least, it is `radial`.
+2. Otherwise it is `hierarchy` where most edges are of the `hierarchyTypes` or all of them are nearly a tree, and `force`
+   for everything else.
+3. The view only turns the picture, and one too narrow for two columns of names gets a single column.
+
+`onlayout` tells which layout `auto` stands for, by the same name in a wide view and in a narrow one, and
+`GraphLayoutChooser` shows it. The same data in the same view give the same picture.
+
+`radial` is for one node and its surroundings, and at its best up to about 100 nodes. Up to 100 nodes around the middle,
+each neighbour has a row of its own in a column at the left or at the right, with what ranks above the middle over it. Where
+the view would cut more than seven of ten names in two columns, the same stands in one, and what ranks above the middle in
+steps that lead down to it. With more than 100 nodes that can be reached from the middle, they stand on rings around it, and
+the whole view is an overview. A graph that grows keeps its columns up to 120 nodes, and one that shrinks its rings down to
+80, so that one node more does not turn the picture.
+
+`layoutOptions` has:
 
 - `hierarchyTypes`: the types of the edges that rank. Without it `hierarchy` ranks along every edge.
-- `direction`: where an edge leads, from its source to its target. `BT`, bottom to top, is the default: with edges from child to
-  parent the parents are on top. With edges from parent to child take `TB`. `LR` and `RL` lay the tree on its side.
+- `direction`: where an edge leads, from its source to its target. With edges from child to parent `BT`, bottom to top, has the
+  parents on top, and `RL` has them at the left; the default, `auto`, is the one of these two in which the graph is seen
+  larger. With edges from parent to child take `TB` or `LR`.
 - `center`: the ids in the middle of `radial`; without it the node with the most edges.
 
 A graph that grows or shrinks keeps its picture, as long as at least two of its nodes stay: else it is another graph, which is laid out from the start. `hierarchy` and `radial` are laid out again around the node that got the most

@@ -96,19 +96,22 @@ function usable<Style extends object>(
 const fieldsOf = <Style extends object>(style: Style) =>
   Object.keys(style) as (keyof Style & string)[];
 
-// Field by field, the highest layer that gives a usable value
+// Field by field, the highest layer that gives a usable value; a field that none gives is left out
+const given = <Style extends object>(
+  fields: readonly (keyof Style & string)[],
+  layers: Layers<Style>,
+  report: Report,
+): Partial<Style> =>
+  layers.reduce<Partial<Style>>(
+    (merged, layer) => ({ ...merged, ...usable(fields, layer, report) }),
+    {},
+  );
+
 const merge = <Style extends object>(
   lowest: Style,
   layers: Layers<Style>,
   report: Report,
-): Style =>
-  layers.reduce<Style>(
-    (merged, layer) => ({
-      ...merged,
-      ...usable(fieldsOf(lowest), layer, report),
-    }),
-    lowest,
-  );
+): Style => ({ ...lowest, ...given(fieldsOf(lowest), layers, report) });
 
 // Only an entry of the application's own: a type may be named as something every object has
 const ofType = <Style>(
@@ -133,13 +136,14 @@ export function resolveNodeStyle(
   );
 }
 
-export function resolveEdgeStyle(
+/** What the application says of an edge, without what is so by default */
+export const givenEdgeStyle = (
   edge: GraphEdge,
   { graphStyle, edgeStyle }: StyleRules,
   report: Report,
-): EdgeStyle {
-  return merge(
-    EDGE,
+): Partial<EdgeStyle> =>
+  given<EdgeStyle>(
+    fieldsOf(EDGE),
     [
       [graphStyle?.edge],
       [ofType(graphStyle?.edgeTypes, edge.type)],
@@ -147,7 +151,12 @@ export function resolveEdgeStyle(
     ],
     report,
   );
-}
+
+export const resolveEdgeStyle = (
+  edge: GraphEdge,
+  rules: StyleRules,
+  report: Report,
+): EdgeStyle => ({ ...EDGE, ...givenEdgeStyle(edge, rules, report) });
 
 /** What each state changes */
 export interface StateStyles {
@@ -202,6 +211,8 @@ function resolveStates(
 export interface Styles {
   readonly nodes: readonly NodeStyle[];
   readonly edges: readonly EdgeStyle[];
+  /** What of the edges' styles is the application's own */
+  readonly given: readonly Partial<EdgeStyle>[];
   /** The radius of a node without a style by its type or of its own */
   readonly size: number;
   readonly states: StateStyles;
@@ -215,9 +226,11 @@ export function resolveStyles(
   const issues: DataIssue[] = [];
   const report: Report = (field, value, of) =>
     issues.push({ kind: "unusable-style", field, value, of });
+  const given = edges.map((edge) => givenEdgeStyle(edge, rules, report));
   return {
     nodes: nodes.map((node) => resolveNodeStyle(node, rules, report)),
-    edges: edges.map((edge) => resolveEdgeStyle(edge, rules, report)),
+    edges: given.map((own) => ({ ...EDGE, ...own })),
+    given,
     // What cannot be used in it is told for each node already
     size: merge(NODE, [[rules.graphStyle?.node]], () => undefined).size,
     states: resolveStates(rules.graphStyle?.states ?? {}, report),

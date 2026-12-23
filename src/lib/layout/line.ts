@@ -1,0 +1,54 @@
+import type { Place } from "./place.ts";
+
+/**
+ * How an edge is drawn from its source to its target. An S runs straight along one axis, goes over to the other place
+ * between the shares `from` and `to` of its way, and runs straight on. A bent one has its middle so many lengths aside.
+ * One that goes round leads to the left by `round` of its height first, then up or down, and back to its target
+ */
+export type Line =
+  | { readonly along: "x" | "y"; readonly from: number; readonly to: number }
+  | { readonly bend: number }
+  | { readonly round: number };
+
+const eased = (t: number): number => {
+  const share = Math.min(1, Math.max(0, t));
+  return share * share * (3 - 2 * share);
+};
+
+const mix = (a: number, b: number, share: number) => a + (b - a) * share;
+
+/** The corners of a line that goes round */
+export function cornersOf(round: number, a: Place, b: Place): Place[] {
+  const x = a.x - round * Math.abs(b.y - a.y);
+  return [a, { x, y: a.y }, { x, y: b.y }, b];
+}
+
+// The place at a share of the length of what joins these
+function pointAlong(corners: readonly Place[], share: number): Place {
+  const long = corners
+    .slice(1)
+    .map(({ x, y }, i) => Math.hypot(x - corners[i].x, y - corners[i].y));
+  let left = share * long.reduce((sum, each) => sum + each, 0);
+  const part = Math.max(
+    0,
+    long.findIndex((each) => (left -= each) <= 0),
+  );
+  const [from, to] = corners.slice(part, part + 2);
+  const back = 1 + left / (long[part] || 1);
+  return { x: mix(from.x, to.x, back), y: mix(from.y, to.y, back) };
+}
+
+/** The place at a share of the way */
+export function pointOn(line: Line, a: Place, b: Place, share: number): Place {
+  if ("round" in line) return pointAlong(cornersOf(line.round, a, b), share);
+  const x = mix(a.x, b.x, share);
+  const y = mix(a.y, b.y, share);
+  if ("bend" in line) {
+    const aside = 4 * share * (1 - share) * line.bend;
+    return { x: x + (b.y - a.y) * aside, y: y - (b.x - a.x) * aside };
+  }
+  const over = eased((share - line.from) / (line.to - line.from));
+  return line.along === "x"
+    ? { x, y: mix(a.y, b.y, over) }
+    : { x: mix(a.x, b.x, over), y };
+}
