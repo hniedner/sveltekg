@@ -2,6 +2,7 @@
 import type { GraphData } from "../data.ts";
 import type { LayoutOptions } from "../types.ts";
 import { bent } from "./bends.js";
+import { runsOf, type RunOf } from "./drawn.js";
 import { SeenForce } from "./force-seen.js";
 import { PLAIN, type Frame } from "./frame.js";
 import { around, fromOrigin, originOf, startsOf } from "./growth.js";
@@ -32,9 +33,20 @@ export interface State {
   readonly origin?: Place;
   /** What the layout says besides the places */
   readonly drawn?: Arranged | undefined;
+  /** And of the edges that were there then */
+  readonly runOf?: RunOf | undefined;
   /** How the force layout was turned and stretched, which a graph that grows keeps */
   readonly frame?: Frame | undefined;
 }
+
+/** What a layout of these data says, if it has ended */
+export const saidOf = (
+  data: GraphData,
+  drawn: Arranged | undefined,
+): Pick<State, "drawn" | "runOf"> => ({
+  drawn,
+  runOf: drawn && runsOf(data, drawn),
+});
 
 /** Nodes that go to the places of another layout around the same node */
 export interface Glide {
@@ -83,25 +95,26 @@ export function ended(
   const { data, positions, gap } = state;
   return {
     ...{ ...state, frame },
-    drawn: { places: positions, lines: bent(data, positions) },
+    ...saidOf(data, { places: positions, lines: bent(data, positions) }),
     // Measured anew after each change, the gap would shrink with every step
     gap: isAgain ? gap : usualGap(positions),
   };
 }
 
-/** The way from where the nodes of `last` are to places around the node that was changed since `before` */
+/** The way from where the nodes of `last` are to where they are drawn, around the node that was changed since `before` */
 export function glideOf(
   last: State,
   before: GraphData,
-  places: Places,
+  drawn: Arranged,
   dragged: Places,
 ): { readonly glide: Glide; readonly state: State } {
   const { data, positions, center } = last;
+  const { places } = drawn;
   const to = around(places, { data: before, positions }, data, dragged, center);
   return {
     glide: { from: startsOf(data, positions, to), to },
     state: {
-      ...last,
+      ...{ ...last, ...saidOf(data, drawn) },
       positions: new Map(to),
       origin: originOf(places, to, dragged),
     },
