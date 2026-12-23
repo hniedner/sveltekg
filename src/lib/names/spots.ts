@@ -72,17 +72,20 @@ interface Ends {
   readonly wide: number;
 }
 
-// The words from one on in so many lines as even as may be
-function endsOf(widths: readonly number[], from: number, count: number): Ends {
-  const wideTo = (to: number) =>
-    widths.slice(from, to).reduce((sum, wide) => sum + wide, 0);
-  if (count === 1) return { at: [widths.length], wide: wideTo(widths.length) };
-  const last = widths.length - count + 1;
-  return Array.from({ length: last - from }, (_, i): Ends => {
-    const to = from + i + 1;
-    const rest = endsOf(widths, to, count - 1);
-    return { at: [to, ...rest.at], wide: Math.max(wideTo(to), rest.wide) };
-  }).reduce((best, next) => (next.wide < best.wide ? next : best));
+// The words from one on in so many lines as even as may be. `sums`: how wide all words before each are, and then all
+function endsOf(sums: readonly number[], from: number, count: number): Ends {
+  const wideTo = (to: number) => sums[to] - sums[from];
+  const end = sums.length - 1;
+  if (count === 1) return { at: [end], wide: wideTo(end) };
+  let best: Ends = { at: [], wide: Infinity };
+  // With each word more the first line only gets wider
+  for (let to = from + 1; wideTo(to) < best.wide; to += 1) {
+    if (to > end - count + 1) break;
+    const rest = endsOf(sums, to, count - 1);
+    const wide = Math.max(wideTo(to), rest.wide);
+    if (wide < best.wide) best = { at: [to, ...rest.at], wide };
+  }
+  return best;
 }
 
 // Nothing where there are fewer words than lines
@@ -93,11 +96,9 @@ function evenly(
 ): string[] | undefined {
   if (words.length < count) return undefined;
   // Word by word: a graph has far fewer words than names, and measuring takes long
-  const { at } = endsOf(
-    words.map((word) => width(word)),
-    0,
-    count,
-  );
+  const sums = [0];
+  words.forEach((word, i) => sums.push(sums[i] + width(word)));
+  const { at } = endsOf(sums, 0, count);
   return at.map((to, i) => joined(words.slice(at[i - 1] ?? 0, to)));
 }
 

@@ -2,6 +2,7 @@ import { MultiDirectedGraph } from "graphology";
 import type { GraphData } from "./data.ts";
 import { reachOf } from "./edge-line.js";
 import { lookOf, repeats, spreadEdges, type Sight, FULL } from "./edge-look.js";
+import { written } from "./label-text.js";
 import type { Run, RunOf } from "./layout/drawn.ts";
 import type { Line } from "./layout/line.ts";
 import type { Place, Places } from "./layout/place.ts";
@@ -44,14 +45,6 @@ export interface DrawnEdge {
 }
 
 export type DrawnGraph = MultiDirectedGraph<DrawnNode, DrawnEdge>;
-
-// A label can be a whole text by mistake, and each is measured. Not half of a character of two code units
-const LONGEST = 200;
-const HALF = /[\uD800-\uDBFF]$/;
-const written = (label: string | null | undefined) =>
-  label && label.length > LONGEST
-    ? `${label.slice(0, LONGEST - 1).replace(HALF, "")}…`
-    : (label ?? "");
 
 // What the styles may change of a node and of an edge, and an application that changes a label in place
 const nodeLook = (node: GraphNode, style: NodeStyle, { states }: Styles) => ({

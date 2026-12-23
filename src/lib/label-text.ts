@@ -3,6 +3,21 @@
 /** The largest width of a label, in pixels */
 export const WIDEST = 200;
 
+const LONGEST = 200;
+// Not half of a character of two code units
+const HALF = /[\uD800-\uDBFF]$/;
+
+/**
+ * As much of a label as is ever drawn and measured: by mistake it can be a whole text, or in unchecked data a number or
+ * missing
+ */
+export function written(label: string | null | undefined): string {
+  const text = String(label ?? "");
+  return text.length > LONGEST
+    ? `${text.slice(0, LONGEST - 1).replace(HALF, "")}…`
+    : text;
+}
+
 // Of what a reader takes for one character, and not of its parts
 const characters = new Intl.Segmenter();
 

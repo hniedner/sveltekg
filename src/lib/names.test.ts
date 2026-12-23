@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { shorten } from "./label-text.ts";
 import type { Name, Standing } from "./names/named.ts";
 import { Placing } from "./names/place.ts";
-import { offOf, spotAt } from "./names/spots.ts";
+import { foldOf, offOf, spotAt } from "./names/spots.ts";
 import type { Way } from "./names/under.ts";
 
 const width = (of: string) => 6 * of.length;
@@ -240,4 +240,9 @@ test("a line without a length is under no name", () => {
   const point = { points: [0, 0, 0, 0], from: 0, to: 1 };
   const [[, spot]] = named([name("Heart", 0, 0), name("", 0, 0)], [point])(1);
   expect(spot.ground).toBe(false);
+});
+
+test("a text of very many words is broken into lines as even as may be, and soon", () => {
+  const lines = foldOf("word ".repeat(3000), TEXT, 3)!;
+  expect(lines.map(({ length }) => length)).toEqual([4999, 4999, 4999]);
 });

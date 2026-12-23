@@ -1,4 +1,5 @@
 import type { GraphData } from "../data.ts";
+import { written } from "../label-text.js";
 import type { LayoutOptions } from "../types.ts";
 import { columnsOf, type Columns, type Slot } from "./columns.js";
 import { crowned, crownOf, descentTo, type Crown, type Lead } from "./crown.js";
@@ -58,7 +59,7 @@ interface Scene {
 }
 
 function widthsOf({ data: { nodes }, seen }: Scene) {
-  const labels = new Map(nodes.map(({ id, label }) => [id, label]));
+  const labels = new Map(nodes.map(({ id, label }) => [id, written(label)]));
   const full = (id: string) => seen.width(labels.get(id)!);
   return { full, cut: (id: string) => Math.min(WIDEST, full(id)) };
 }
