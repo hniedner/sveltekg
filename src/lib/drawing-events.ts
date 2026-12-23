@@ -35,9 +35,8 @@ export function listenToDrags(
     events.onDrag(nodeAt(node), sigma.viewportToGraph(event)),
   );
   const [mouse, fingers] = [sigma.getMouseCaptor(), sigma.getTouchCaptor()];
-  // Also where the browser has not told that it was lifted
-  mouse.on("mousedown", () => held.lift());
-  fingers.on("touchdown", () => held.lift());
+  mouse.on("mousedown", () => held.press());
+  fingers.on("touchdown", () => held.press());
   mouse.on("mousemovebody", (event) => held.move(event));
   mouse.on("mouseup", () => held.lift());
   fingers.on("touchmove", (event) => held.move(event));

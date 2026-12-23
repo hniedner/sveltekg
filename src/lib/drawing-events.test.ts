@@ -71,6 +71,14 @@ test.each(["lift", "liftFinger", "pressAgain", "touchAgain"] as const)(
   },
 );
 
+test("a second finger comes while a node is dragged, and then a graph without the node: it leaves the graph that is shown", () => {
+  const { left, next, moves, touchAgain } = setup();
+  touchAgain();
+  next(graphOf("1"));
+  expect(left()).toEqual(["1"]);
+  expect(moves()).toEqual([true, true]);
+});
+
 test("a graph that still has the dragged node changes nothing", () => {
   const { left, next, moves } = setup();
   next(graphOf("0", "2"));

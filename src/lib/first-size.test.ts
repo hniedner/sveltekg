@@ -1,7 +1,9 @@
 // A graph that is drawn while it is hidden, as on a tab that is not open, and then seen. With a real drawing:
 // site/browser/first-size.spec.ts
+import { flushSync } from "svelte";
 import { afterEach, expect, test, vi } from "vitest";
 import { drawnGraph } from "../../test/drawn-graph.ts";
+import type { LayoutFunction } from "./index.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -114,7 +116,7 @@ test("the last node that is flown to while the graph is hidden is where the view
 
 test.each([
   ["a panel that opens", { width: 6, height: 480 }],
-  ["a view that changes a little at first", { width: 1265, height: 480 }],
+  ["a view that is narrower at first", { width: 1100, height: 480 }],
 ])(
   "%s: the node that is flown to before its size is at rest is where the view goes then",
   async (_, first) => {
@@ -146,8 +148,9 @@ test("laid out anew while the view is on its way to another size, it is so again
   it.wait();
   it.open([[1200, 720]]);
   expect(it.after(() => it.graph.relayout())).toEqual(LAID_OUT);
+  it.after(() => it.graph.flyTo("d"));
   expect(it.open([[300, 480]])).toEqual([]);
-  expect(it.wait()).toEqual(LAID_OUT);
+  expect(it.wait()).toEqual([...LAID_OUT, "glide to d"]);
   expect(form(it)).toBe("one column");
 });
 
@@ -163,6 +166,156 @@ test("a zoom that is asked for while the graph is hidden and settles out of sigh
   while (it.waiting()) it.frame();
   expect(it.since()).toEqual(["place arrived at once", "zoom 1 at once"]);
 });
+
+// What comes of a picture and of what was asked for in it, once a size is at rest. Whether anybody could look at it is a
+// matter of the size it was drawn in, and of a layout of the application's own that has yet to answer:
+// - laid out: again, for that size, and shown whole; then what was asked for
+// - whole: as it was laid out, but shown whole again, and then what was asked for
+// - stays: also where the view is; a view that is whole is fitted into the new size by the drawing itself
+type Outcome = "laid out" | "whole" | "stays";
+const [LAID, WHOLE, STAYS] = ["laid out", "whole", "stays"] as const;
+type Outcomes = readonly [nothing: Outcome, flight: Outcome, step: Outcome];
+type BySize = Record<"other" | "alike", Outcomes>;
+const DRAWN: Record<string, Record<"named" | "own" | "awaited", BySize>> = {
+  "without a size": {
+    named: { other: [LAID, LAID, LAID], alike: [LAID, LAID, LAID] },
+    own: { other: [STAYS, WHOLE, WHOLE], alike: [STAYS, WHOLE, WHOLE] },
+    awaited: { other: [STAYS, WHOLE, WHOLE], alike: [STAYS, WHOLE, WHOLE] },
+  },
+  "in a size on its way": {
+    named: { other: [LAID, LAID, LAID], alike: [STAYS, STAYS, STAYS] },
+    own: { other: [STAYS, WHOLE, WHOLE], alike: [STAYS, STAYS, STAYS] },
+    awaited: { other: [STAYS, WHOLE, WHOLE], alike: [STAYS, STAYS, STAYS] },
+  },
+  "in a size at rest": {
+    named: { other: [STAYS, STAYS, STAYS], alike: [STAYS, STAYS, STAYS] },
+    own: { other: [STAYS, STAYS, STAYS], alike: [STAYS, STAYS, STAYS] },
+    awaited: { other: [STAYS, STAYS, STAYS], alike: [STAYS, STAYS, STAYS] },
+  },
+  // The user has seen it: what was asked for since was done where nobody saw it. A step closer stays one
+  "at rest, and hidden since": {
+    named: { other: [STAYS, WHOLE, STAYS], alike: [STAYS, WHOLE, STAYS] },
+    own: { other: [STAYS, WHOLE, STAYS], alike: [STAYS, WHOLE, STAYS] },
+    awaited: { other: [STAYS, WHOLE, WHOLE], alike: [STAYS, WHOLE, WHOLE] },
+  },
+  // For the size it had before
+  "of other data while it was hidden": {
+    named: { other: [LAID, LAID, LAID], alike: [STAYS, WHOLE, WHOLE] },
+    own: { other: [STAYS, WHOLE, WHOLE], alike: [STAYS, WHOLE, WHOLE] },
+    awaited: { other: [STAYS, WHOLE, WHOLE], alike: [STAYS, WHOLE, WHOLE] },
+  },
+};
+
+const ASKED = {
+  nothing: { ask: () => undefined, heard: [] },
+  "a flight": {
+    ask: ({ graph }: Graph) => graph.flyTo("d"),
+    heard: ["glide to d"],
+  },
+  "a step closer": {
+    ask: ({ graph }: Graph) => graph.zoomIn(),
+    heard: ["zoom 1"],
+  },
+};
+const FIRST = { width: 1280, height: 720 };
+const SIZES: Record<string, [width: number, height: number]> = {
+  other: [300, 480],
+  // As a scrollbar comes or goes
+  alike: [1250, 720],
+};
+
+const inRow = (ids: readonly { id: string }[]) =>
+  new Map(ids.map(({ id }, x) => [id, { x: 100 * x, y: 0 }]));
+
+function layoutOf(name: string) {
+  const answers: (() => void)[] = [];
+  const own = vi.fn<LayoutFunction>(({ nodes }) =>
+    name === "own"
+      ? inRow(nodes)
+      : new Promise((done) => answers.push(() => done(inRow(nodes)))),
+  );
+  const answer = async () => {
+    answers.forEach((each) => each());
+    for (let i = 0; i < 9; i += 1) await Promise.resolve();
+    flushSync();
+  };
+  return {
+    layout: name === "named" ? ("hierarchy" as const) : own,
+    own,
+    answer,
+  };
+}
+
+// None of the first nodes: another graph
+const others = nodes.map(({ id, label }) => ({
+  id: id === "d" ? id : `${id}2`,
+  label,
+}));
+
+const ALL = Object.entries(DRAWN).flatMap(([drawn, layouts]) =>
+  Object.entries(layouts).flatMap(([layout, sizes]) =>
+    Object.entries(sizes).flatMap(([size, outcomes]) =>
+      Object.entries(ASKED).map(([asked, how], i) => ({
+        ...{ drawn, layout, size, asked, how },
+        outcome: outcomes[i],
+      })),
+    ),
+  ),
+);
+
+test.each(ALL)(
+  "drawn $drawn, by a layout that is $layout, and $asked asked for: $outcome with the $size size",
+  async ({ drawn, layout: name, size, how, outcome }) => {
+    const { layout, own, answer } = layoutOf(name);
+    const isUnsized = drawn === "without a size";
+    const isOther = drawn === "of other data while it was hidden";
+    const it = await hidden(isUnsized ? HIDDEN : FIRST, {
+      ...HIERARCHY,
+      layout,
+    });
+    if (!isUnsized && drawn !== "in a size on its way") {
+      it.open([[1280, 720]]);
+      it.wait();
+    }
+    if (drawn.includes("hidden")) {
+      it.open([[0, 0]]);
+      it.wait();
+    }
+    if (isOther) await it.change({ nodes: others, edges: [] });
+    const ids = (isOther ? others : nodes).map(({ id }) => id).join(" ");
+    expect(it.after(() => how.ask(it))).toEqual(how.heard);
+    const heard = [...it.open([SIZES[size]]), ...it.wait()];
+    const before = {
+      [LAID]: [`show ${ids}`, "fit", ...how.heard],
+      [WHOLE]: ["fit", ...how.heard],
+      [STAYS]: [],
+    };
+    expect(heard).toEqual(before[outcome]);
+    if (name === "named") return;
+    // The application is asked once for each graph
+    expect(own).toHaveBeenCalledTimes(isOther ? 2 : 1);
+    if (name === "own") return;
+    await answer();
+    expect(it.since()).toEqual([`show ${ids}`, "fit", ...how.heard]);
+  },
+);
+
+test.each(["named", "own"])(
+  "a layout that is %s takes the place of one that has not answered: the flight on what stood for it is made once more, and once",
+  async (name) => {
+    const it = await hidden(FIRST, {
+      ...HIERARCHY,
+      layout: layoutOf("awaited").layout,
+    });
+    it.open([[1280, 720]]);
+    it.wait();
+    it.after(() => it.graph.flyTo("d"));
+    await it.change({ layout: layoutOf(name).layout });
+    expect(it.since()).toEqual([...LAID_OUT, "glide to d"]);
+    it.after(() => it.graph.relayout());
+    expect([...it.open([[300, 480]]), ...it.wait()]).toEqual([]);
+  },
+);
 
 test("a graph that is taken away before its size is at rest is not laid out again", async () => {
   const it = await hidden();

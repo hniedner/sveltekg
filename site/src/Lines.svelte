@@ -4,6 +4,7 @@
     GraphView,
     type GraphEdge,
     type GraphNode,
+    type LayoutFunction,
   } from "@coding_doc/sveltekg";
 
   // The pages about the lines of a graph that changes, synthetic data. ?case=lines-… chooses one. Each node has a
@@ -67,13 +68,36 @@
     "lines-opening": column,
     "lines-ground": large,
     "lines-far": thirty,
+    "lines-own": thirty,
+    "lines-own-hidden": thirty,
+    "lines-own-opening": thirty,
   };
   let { nodes, edges } = $state.raw(start[page] ?? small);
   let isDark = $state(false);
   let isHidden = $state(
-    ["lines-hidden", "lines-opening", "lines-far"].includes(page),
+    [
+      "lines-hidden",
+      "lines-opening",
+      "lines-far",
+      "lines-own-hidden",
+      "lines-own-opening",
+    ].includes(page),
   );
   let graph = $state<{ flyTo(id: string): void }>();
+
+  // The application's own layout: six in a row
+  const inRows: LayoutFunction = (data) =>
+    new Map(
+      data.nodes.map(({ id }, i) => [
+        id,
+        { x: 100 * (i % 6), y: -100 * Math.floor(i / 6) },
+      ]),
+    );
+  const layout = page.startsWith("lines-own")
+    ? inRows
+    : page === "lines-radial"
+      ? "radial"
+      : "hierarchy";
 
   // Two relations between each new node and the one it comes to
   function grow(): void {
@@ -114,7 +138,10 @@
   </button>
   <div
     hidden={isHidden}
-    class={[page === "lines-opening" && !isHidden && "opening"]}
+    class={[
+      page === "lines-opening" && !isHidden && "opening",
+      page === "lines-own-opening" && "sliding",
+    ]}
   >
     <GraphView
       bind:this={graph}
@@ -122,7 +149,7 @@
       {edges}
       label="Lines"
       controls={false}
-      layout={page === "lines-radial" ? "radial" : "hierarchy"}
+      {layout}
       graphStyle={{ node: { size: 12 } }}
       nodeStyle={({ id }: GraphNode) => ({ color: COLOURS[id] ?? "#d000d0" })}
     />
