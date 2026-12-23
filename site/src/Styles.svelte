@@ -5,6 +5,7 @@
     type GraphEdge,
     type GraphNode,
     type GraphStyle,
+    type LayoutFunction,
     type NodeStyle,
   } from "@coding_doc/sveltekg";
 
@@ -76,18 +77,24 @@
     },
     "edge-parallel": {
       ...two,
-      edges: [link, { ...link }],
+      edges: [link, { ...link, type: "part_of" }],
       graphStyle: { edge: { color: red, width: 4 } },
     },
     "edge-parallel-curved": {
       ...two,
-      edges: [link, { ...link }],
+      edges: [link, { ...link, type: "part_of" }],
       graphStyle: { edge: { color: red, width: 4, curved: true } },
     },
     "label-colour": {
       nodes: [{ id: "heart", label: "MMMMMMMM" }],
     },
   };
+  // Two nodes are far apart, left and right: a layout of the application's own fills the view
+  const apart: LayoutFunction = () =>
+    new Map([
+      ["heart", { x: 0, y: 0 }],
+      ["organ", { x: 1, y: 0 }],
+    ]);
   const shape = $derived(page.replace("style-shape-", ""));
   const shown = $derived<Case>(
     cases[page.replace("style-", "")] ?? {
@@ -101,10 +108,12 @@
 
 <main>
   <h1>SvelteKG test site: styles</h1>
-  <div class="red-labels">
+  <!-- Narrow for the two curved edges, which would leave a wide drawing at the top -->
+  <div class={["red-labels", { phone: page === "style-edge-parallel-curved" }]}>
     <GraphView
       nodes={shown.nodes}
       edges={shown.edges ?? []}
+      layout={shown.edges ? apart : "auto"}
       label="Styles"
       controls={false}
       graphStyle={shown.graphStyle}

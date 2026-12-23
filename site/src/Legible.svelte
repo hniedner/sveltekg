@@ -45,11 +45,13 @@
     return { row, column, node: { id, label: "" } };
   });
   const all: GraphNode[] = rows.map(({ node }) => node);
-  // The node below the middle, and every fourth of every fourth row, of which the middle is one
+  // The node below the middle, and every so many-th of every so many-th row, of which the middle is one: in the middle
+  // graph every second, which leaves more nodes than are drawn smaller so that names have room
+  const every = page === "legible-middle" ? 2 : 4;
   const thin = rows
     .filter(
       ({ row, column, node }) =>
-        node.id === "below" || (row % 4 === 0 && column % 4 === 0),
+        node.id === "below" || (row % every === 0 && column % every === 0),
     )
     .map(({ node }) => node);
   const edges: GraphEdge[] = [

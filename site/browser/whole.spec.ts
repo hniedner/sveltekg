@@ -22,7 +22,8 @@ const COLOURS: Rgb[] = [
 // The labels' colour on these pages, also where thin strokes mix it with white
 const orange = ([r, g, b]: Rgb) => r > 200 && g - b > 40;
 
-async function open(page: Page, query: string) {
+// The crowd of the large graph has no names: no ground is free between its dots
+async function open(page: Page, query: string, named = true) {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const { errors } = watch(page);
   await page.goto(`/?case=whole-${query}`);
@@ -32,7 +33,7 @@ async function open(page: Page, query: string) {
     .poll(async () => (await picture(drawing, 0)).find(orange).count, {
       timeout: 20_000,
     })
-    .toBeGreaterThan(100);
+    .toBeGreaterThan(named ? 100 : -1);
   await expect(drawing).not.toHaveAttribute("aria-busy", "true");
   return { drawing, errors };
 }
@@ -60,42 +61,46 @@ async function look(drawing: Locator) {
 const placesOf = async (drawing: Locator) =>
   (await look(drawing)).nodes.map(({ index, left, top }) => [index, left, top]);
 
-// Whether the node furthest to the right has a label, and how far the labels end from the edge of the view
+// Whether the node furthest to the right has a label beside, over or under it, and how far the labels end from the edge
+// of the view
 async function atTheEdge(drawing: Locator) {
   const { shown, nodes } = await look(drawing);
-  const { right, y } = nodes.at(-1)!;
+  const { left: from, right, y } = nodes.at(-1)!;
   let ink = 0;
-  for (let dy = -7; dy <= 7; dy += 1)
-    for (let x = Math.ceil(right); x < shown.width; x += 1)
-      if (orange(shown.at(x, y + dy))) ink += 1;
+  for (let dy = -30; dy <= 30; dy += 1)
+    for (let x = Math.floor(from) - 60; x < right + 60; x += 1)
+      if (x < shown.width && orange(shown.at(x, y + dy))) ink += 1;
   const { left, width } = shown.find(orange);
   return { isLabelled: ink > 30, free: shown.width - left - width };
 }
-// Inside the view and near its edge: a label that had made the graph smaller and then shows no more leaves more free
+// Inside the view. A small graph is not enlarged to reach its edge
 const endsInside = (drawing: Locator) =>
   expect
     .poll(async () => {
       const { isLabelled, free } = await atTheEdge(drawing);
-      return isLabelled && free >= 2 && free <= 40
-        ? "as it should"
-        : { isLabelled, free };
+      return isLabelled && free >= 2 ? "as it should" : { isLabelled, free };
     })
     .toBe("as it should");
 
-// The nodes a part of which is missing, of those that are not at the edge of the view: all are discs of one size
+// The nodes that a label lies on, of those that are in view: they are discs, so its letters show within their box's
+// middle circle
 async function covered(drawing: Locator) {
   const { shown, nodes } = await look(drawing);
-  const inside = nodes.filter(
-    ({ left, right, top, y }) =>
-      left > 1 &&
-      right < shown.width - 1 &&
-      top > 1 &&
-      2 * y - top < shown.height - 1,
-  );
-  const whole = Math.max(...inside.map(({ count }) => count));
-  return inside
-    .filter(({ count }) => count < 0.94 * whole)
-    .map(({ index, count }) => `n${index}: ${count} of ${whole} pixels`);
+  return nodes
+    .filter(({ left, right, top, y }) => {
+      const radius = (right - left) / 2;
+      if (left <= 1 || right >= shown.width - 1 || top <= 1) return false;
+      if (y + radius >= shown.height - 1) return false;
+      for (let dy = 1 - radius; dy < radius; dy += 1)
+        for (let dx = 1 - radius; dx < radius; dx += 1)
+          if (
+            Math.hypot(dx, dy) < radius - 1 &&
+            orange(shown.at(left + radius + dx, y + dy))
+          )
+            return true;
+      return false;
+    })
+    .map(({ index }) => `n${index}`);
 }
 
 test.beforeEach(() => test.slow());
@@ -133,7 +138,7 @@ for (const query of ["force", "narrow"])
 test("a crowd is shown whole in the middle of the view, as large as it can be", async ({
   page,
 }) => {
-  const { drawing, errors } = await open(page, "large");
+  const { drawing, errors } = await open(page, "large", false);
   // 30 px beside it, less a dot's radius; the grid is as high as it is wide, and the view a little higher
   await expect
     .poll(async () => {
