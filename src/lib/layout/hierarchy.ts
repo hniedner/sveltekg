@@ -14,7 +14,7 @@ import { split } from "./ranks/parts.js";
 import { startOf } from "./ranks/start.js";
 import { USUAL } from "./ranks/tries.js";
 import { clearOf } from "./ranks/upright.js";
-import { UNSEEN, type Seen } from "./seen.js";
+import { sidesOf, UNSEEN, type Seen } from "./seen.js";
 
 export type Direction = "BT" | "TB" | "LR" | "RL";
 
@@ -110,13 +110,14 @@ function place(
   { nodes }: GraphData,
   { of }: Islands,
   { drawn, lies, isFolded }: ReturnType<typeof draw>,
-  { view }: Seen,
+  seen: Seen,
 ): Pick<Drawn, "places" | "parents" | "names"> {
+  const { width, height } = sidesOf(seen);
   const corners = pack(
     drawn.map(({ along, aside }) =>
       lies ? { width: along, height: aside } : { width: aside, height: along },
     ),
-    view.width / view.height || 1,
+    width / height,
   );
   const places = new Map<string, Place>();
   const parents = new Map<string, string>();
