@@ -71,7 +71,7 @@
     <GraphLayoutChooser
       layouts={["hierarchy", "radial", "force"]}
       {layout}
-      onchoose={(chosen) => (layout = chosen)}
+      onchoose={(chosen: GraphLayout) => (layout = chosen)}
     />
   </div>
   <GraphView
