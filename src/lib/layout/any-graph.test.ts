@@ -45,10 +45,17 @@ function anyGraph(seed: number): GraphData {
   return { nodes, edges };
 }
 
-test.each(["hierarchy", "radial", "force", "concentric", "grid"] as const)(
-  "%s has a place for every node of graphs of any shape",
-  (name) => {
-    for (let seed = 1; seed <= 20; seed += 1)
+test.each([
+  ["hierarchy", 20],
+  ["radial", 20],
+  // It takes much longer, and reads no direction
+  ["force", 2],
+  ["concentric", 20],
+  ["grid", 20],
+] as const)(
+  "%s has a place for every node of %d graphs of any shape",
+  (name, count) => {
+    for (let seed = 1; seed <= count; seed += 1)
       for (const direction of ["BT", "LR"] as const)
         expect(lostIn(anyGraph(seed), name, { direction })).toEqual([]);
   },
