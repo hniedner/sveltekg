@@ -182,11 +182,9 @@ jobs:
           if [ "${draft}" = false ]; then echo "${tag} is released already."; exit 0; fi
           [ -n "${tagged}" ] || [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "${SHA}" ] ||
             { echo "main moved on: no tag."; exit 1; }
-          # A change that came after the version was set is not in its changelog
-          pending=$(find .changeset -name '*.md' ! -name README.md)
-          if [ -f .changeset/pre.json ]; then
-            pending=$(for file in ${pending}; do jq -e --arg id "$(basename "${file}" .md)" '.changesets | index($id)' .changeset/pre.json > /dev/null || echo "${file}"; done)
-          fi
+          # A change that came after the version was set is not in its changelog. Changesets moves those of a prerelease
+          # into a folder of their own
+          pending=$(find .changeset -maxdepth 1 -name '*.md' ! -name README.md)
           [ -z "${pending}" ] || { echo "Not in ${version}'s changelog, set the version again: ${pending}"; exit 1; }
           active=$(gh run list --workflow release.yml --limit 100 --json status --jq '[.[] | select(.status != "completed")] | length')
           [ "${active}" = 0 ] || { echo "A release run is still open: approve or reject it first."; exit 1; }

@@ -75,5 +75,8 @@ Once, before the first release, in this order:
 
 1. The repository's environment `npm`: the maintainer as required reviewer, deployment from tags `v*` only, and no
    bypass for administrators. The workflow stops where it asks nobody.
-2. npm's trusted publisher for the package: this repository, the workflow `release.yml` and the environment `npm`. With
-   the environment left empty any branch with a workflow of that name could publish.
+2. A first version of the package by hand, `0.0.0`, since npm sets a trusted publisher in the settings of a package that
+   exists: the maintainer packs `main` (`pnpm run package`) and publishes the tarball.
+3. npm's trusted publisher in the package's settings: this repository, the workflow `release.yml`, the environment `npm`,
+   and `npm publish` allowed. With the environment left empty any branch with a workflow of that name could publish. It
+   expires unless it publishes within two days, so it is set up when the release is ready to be approved.
