@@ -112,3 +112,27 @@ export function saidTwice(
     })
     .map(({ label, says }) => `${label} as ${says}`);
 }
+
+/** The lines with a point that is no place, or with an end that is not on the dot of its node */
+export function brokenLines(
+  lines: readonly {
+    readonly source: string;
+    readonly target: string;
+    readonly through: readonly Point[];
+  }[],
+  dots: readonly Dot[],
+): string[] {
+  const at = new Map(dots.map((dot) => [dot.id, dot]));
+  const isOn = ({ x, y }: Point, id: string) => {
+    const dot = at.get(id)!;
+    return Math.hypot(x - dot.x, y - dot.y) < dot.r;
+  };
+  const isPlace = ({ x, y }: Point) => Number.isFinite(x) && Number.isFinite(y);
+  return lines
+    .filter(({ source, target, through }) => {
+      const isWhole =
+        isOn(through[0], source) && isOn(through[through.length - 1], target);
+      return !isWhole || !through.every(isPlace);
+    })
+    .map(({ source, target }) => `${source} to ${target}`);
+}
