@@ -220,3 +220,24 @@ test("a node that is named in any case, as when it is shown again, has its name 
   ];
   expect(named(usual, WALLED)(1).map(([i]) => i)).toEqual([1]);
 });
+
+// The lower kind was hidden before, or there only closer than the whole graph
+test.each([Infinity, 2])(
+  "a name that was not there in the whole view before makes way as any other (there from %f times as close)",
+  (from) => {
+    const over = name("Upper kind", 0, 0, { rank: 1 });
+    const room = { side: "left", lines: 1, width: 100, only: true } as const;
+    const under = name("Lower kind", 80, 0, { rank: 2, room });
+    const [[, spot]] = named([under], WALLED)(1);
+    const kept = { ...spot, from };
+    const shown = named([over, { ...under, kept }], WALLED)(1);
+    expect(shown.map(([i]) => i)).toEqual([0]);
+  },
+);
+
+// Two joined nodes on one place
+test("a line without a length is under no name", () => {
+  const point = { points: [0, 0, 0, 0], from: 0, to: 1 };
+  const [[, spot]] = named([name("Heart", 0, 0), name("", 0, 0)], [point])(1);
+  expect(spot.ground).toBe(false);
+});

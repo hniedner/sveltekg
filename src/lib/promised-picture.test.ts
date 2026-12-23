@@ -71,6 +71,18 @@ test.each(ALL)(
   },
 );
 
+test.each(ALL)(
+  "%s of %i nodes, %s view: names that are chosen anew are the same",
+  (shape, size, view) => {
+    const { names, choose } = wholeView(SHAPES[shape](size), {
+      view: VIEWS[view],
+    });
+    const before = names();
+    choose();
+    expect(names()).toEqual(before);
+  },
+);
+
 // As far as the view comes closer, by the steps of its button and in between
 const closerIn = (closest: number) =>
   [1, 1.1, 1.5, 2.25, 3.4, 5, 7.6, 11.4, closest].filter((z) => z <= closest);

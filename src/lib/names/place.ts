@@ -12,7 +12,7 @@ import {
 import { isClear, showFromAway } from "./away.js";
 import { Crowd, furthestOf, type Reach } from "./crowd.js";
 import type { Graph, Name, Standing, Zooms } from "./named.ts";
-import { givesWay } from "./named.js";
+import { firstOf, givesWay, isThere, NEARLY } from "./named.js";
 import { isCut, offOf, type Spot, type Text } from "./spots.js";
 import { Said } from "./said.js";
 import { shareIn } from "./swell.js";
@@ -35,7 +35,6 @@ interface Cut {
 
 // From one zoom that is looked at to the next, closer than whole: one comes just before twice and four times as close
 const STEP = 1.185;
-const NEARLY = 1 + 1e-6;
 // So many times closer than whole one reads names, and looks less at the picture
 const CLOSE = 2;
 // So much closer a name that has found no place where its layout has left room takes any other
@@ -210,10 +209,9 @@ export class Placing {
     show((it) => this.#wanted(it, zoom));
   }
 
-  #keptOf({ name: { kept }, candidates }: Waiting, zoom: number) {
-    const before = kept?.short ?? kept;
-    if (!before || before.from > zoom * NEARLY) return [];
-    return candidates.filter((one) => isLike(one, before));
+  #keptOf({ name, candidates }: Waiting, zoom: number) {
+    if (!isThere(name, zoom)) return [];
+    return candidates.filter((one) => isLike(one, firstOf(name)!));
   }
 
   // Closer than whole a name waits for the room that the layout has left
@@ -305,13 +303,14 @@ export class Placing {
 
   // Shows a name where only such are in the way that count for less. They wait then, or find another place
   #oust(it: Waiting, crowd: Crowd<Shown>): boolean {
-    const goes = ({ it: { name } }: Shown) => givesWay(name, it.name);
+    const { whole } = this.#zooms;
+    const goes = (other: Shown) => givesWay(other.it.name, it.name, whole);
     return it.candidates.some((candidate) => {
       const others = crowd.meeting(shownAs(it, candidate));
       if (!others.every(goes) || !this.#mayStand(it, candidate)) return false;
       others.forEach((other) => this.#remove(other, crowd));
       this.#waiting = [...this.#waiting, ...others.map((other) => other.it)];
-      this.#put(it, candidate, this.#zooms.whole, crowd);
+      this.#put(it, candidate, whole, crowd);
       return true;
     });
   }
@@ -330,8 +329,8 @@ export class Placing {
     other: Shown,
     crowd: Crowd<Shown>,
   ): boolean {
-    if (other.it.name.kept) return false;
     const { whole } = this.#zooms;
+    if (isThere(other.it.name, whole)) return false;
     const mine = shownAs(it, candidate);
     crowd.remove(other);
     crowd.add(mine);

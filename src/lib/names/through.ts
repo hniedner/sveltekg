@@ -58,7 +58,7 @@ const last = (at: number, from: number, to: number): number => {
   return at > 0 ? to / at : from / at;
 };
 
-// The largest factor by which a point comes to lie in the box; 0 if none does
+// The largest factor by which a point comes to lie in the box; 0 if none does, as for the node itself beside it
 function furthest(x: number, y: number, box: Bounds): number {
   const into = Math.max(
     first(x, box.left, box.right),
@@ -68,7 +68,7 @@ function furthest(x: number, y: number, box: Bounds): number {
     last(x, box.left, box.right),
     last(y, box.low, box.high),
   );
-  return into <= out ? out : 0;
+  return into < Infinity && into <= out ? out : 0;
 }
 
 /** Whether a line that leaves the node this way runs through its own name, where nodes have this share of their size */

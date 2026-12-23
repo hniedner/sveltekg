@@ -230,6 +230,8 @@ export function wholeView(data: GraphData, asked: Asked) {
     closest: () => 1 / least,
     dots,
     names: namesAt,
+    /** The names are chosen anew, as for another font: those that stood keep their places */
+    choose: () => names.stale(),
     lines,
     padding: PADDING,
   };

@@ -4,6 +4,9 @@ import type { Spot } from "./spots.ts";
 import type { Phase } from "./swell.ts";
 import type { Mark, Way } from "./under.ts";
 
+// A zoom that is told again may have other last digits
+export const NEARLY = 1 + 1e-6;
+
 export interface Name extends Named {
   readonly x: number;
   readonly y: number;
@@ -37,6 +40,19 @@ export interface Zooms {
   readonly phases: readonly Phase[];
 }
 
-/** Whether a name makes way for another one. Where it was it stays, but for one that is to be there in any case */
-export const givesWay = (it: Name, other: Name): boolean =>
-  (other.marked && !it.marked) || (!it.kept && it.rank > other.rank);
+/** As a name stood where it showed first */
+export const firstOf = ({ kept }: Name): Standing | undefined =>
+  kept?.short ?? kept;
+
+/**
+ * Whether a name makes way for another one, where the graph is whole at a zoom. If it was there it stays, but for one that
+ * is to be there in any case
+ */
+export function givesWay(it: Name, other: Name, whole: number): boolean {
+  if (other.marked && !it.marked) return true;
+  return !isThere(it, whole) && it.rank > other.rank;
+}
+
+/** Whether a name was there at a zoom, and not only closer or where its node was singled out */
+export const isThere = (name: Name, zoom: number): boolean =>
+  (firstOf(name)?.from ?? Infinity) <= zoom * NEARLY;
