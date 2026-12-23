@@ -24,8 +24,12 @@ export function hearSizes(
   };
 }
 
+// By as much a picture is another one. For less, as where a scrollbar comes, it is no more than fitted into the view
+const OTHER = 0.05;
+const isFar = (one: number, other: number) =>
+  Math.abs(one - other) >= OTHER * Math.max(one, other);
 const isOther = (one: Size, other: Size) =>
-  one.width !== other.width || one.height !== other.height;
+  isFar(one.width, other.width) || isFar(one.height, other.height);
 
 function sizeOf(element: HTMLElement): Size | undefined {
   const { clientWidth: width, clientHeight: height } = element;
@@ -35,33 +39,54 @@ function sizeOf(element: HTMLElement): Size | undefined {
 const NONE: Size = { width: 0, height: 0 };
 const orUsual = (size: Size) => (size === NONE ? UNSEEN.view : size);
 
+/** What a size that has come to rest is another one than: that of the layout, and any in which something was drawn */
+export interface Rested {
+  readonly isLayout: boolean;
+  readonly isDrawing: boolean;
+}
+
 /**
- * The element's size for a layout. One from scratch is for the size of now, and if that does not stay, or there is none
- * yet, for no longer than until a size is at rest: `again` hears of that. A graph that has grown keeps to the size that
- * was at rest, also while the element is hidden or on its way to another one
+ * The element's size. A layout from scratch is for the size of now, and if that does not stay, or there is none, for no
+ * longer than until one is at rest: `rested` hears of each. A graph that has grown keeps to the size that was at rest,
+ * also while the element is hidden or on its way to another one. All cases: first-size.test.ts
  */
-export function sizing(element: HTMLElement, again: () => void) {
+export function sizing(element: HTMLElement, rested: (than: Rested) => void) {
   let rest: Size | undefined;
-  // For which the graph was laid out while it was not at rest
+  // For which the graph was laid out while the element was not at rest
   let passing: Size | undefined;
+  // In which something was drawn meanwhile
+  let drawn: Size[] = [];
   const isAtRest = (size: Size) => rest !== undefined && !isOther(rest, size);
+  const isSeen = (size: Size) =>
+    size !== NONE && rest !== undefined && !passing && drawn.length === 0;
   const end = hearSizes([element], {
     calm() {
       const size = sizeOf(element);
       if (!size) return;
-      const isDue = passing !== undefined && isOther(passing, size);
-      rest = size;
-      passing = undefined;
-      if (isDue) again();
+      const than = {
+        isLayout: passing !== undefined && isOther(passing, size),
+        isDrawing: drawn.some((each) => isOther(each, size)),
+      };
+      [rest, passing, drawn] = [size, undefined, []];
+      rested(than);
     },
   });
   return {
     anew(this: void): Size {
-      const size = sizeOf(element) ?? rest ?? NONE;
-      passing = isAtRest(size) ? undefined : size;
+      const now = sizeOf(element);
+      const size = now ?? rest ?? NONE;
+      passing = now && isAtRest(now) ? undefined : size;
       return orUsual(size);
     },
     grown: (): Size => orUsual(rest ?? sizeOf(element) ?? NONE),
+    /** To be called when something was drawn. Answers whether it can be looked at in a size that stays */
+    drew(this: void): boolean {
+      const size = sizeOf(element) ?? NONE;
+      if (isSeen(size)) return true;
+      // Each once: a graph may change for long while it is hidden
+      if (!drawn.some((each) => !isOther(each, size))) drawn.push(size);
+      return false;
+    },
     end,
   };
 }
