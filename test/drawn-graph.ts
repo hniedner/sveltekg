@@ -147,6 +147,8 @@ function noting(heard: string[]) {
     fit: () => void heard.push("fit"),
     jumpTo: note("jump to"),
     glideTo: note("glide to"),
+    fitTo: (some, still) =>
+      void heard.push(`fit ${some.join(" ")}${how(still)}`),
     zoom: (steps, still) => void heard.push(`zoom ${steps}${how(still)}`),
     pan: note("pan"),
     reveal: () => undefined,

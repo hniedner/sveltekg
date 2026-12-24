@@ -6,10 +6,12 @@ import type { End } from "../room.ts";
 import {
   ANY,
   choose,
+  endAt,
   endsOf,
   frameIn,
   isNone,
   NOTHING,
+  shownOf,
   SURE,
   type Choice,
   type Frame,
@@ -92,11 +94,8 @@ export class Chooser {
    * `isAll`: all is to be done now
    */
   refresh(zoom: number, isAll = false): boolean {
-    const whole = zoom * this.#parts.sigma.getCamera().ratio;
-    if (this.#isEarly(whole)) return true;
-    this.#zoom = zoom;
-    this.#next = this.#nextFor(whole);
-    return isAll || this.#isAtOnce() ? this.go(Infinity) : this.#start();
+    const { ratio } = this.#parts.sigma.getCamera();
+    return this.#refresh(zoom, ratio, isAll);
   }
 
   /**
@@ -122,6 +121,24 @@ export class Chooser {
     return endsOf(finished(this.#chosen(whole, isAgain ? SURE : ANY)));
   }
 
+  /**
+   * How far the names of some nodes reach that show at a zoom, at which the camera has this ratio: of a large graph those
+   * that are chosen by now. None while the nodes are on their way
+   */
+  reach(keys: readonly string[], zoom: number, ratio: number): End[] {
+    if (this.#isAtOnce()) this.#refresh(zoom, ratio);
+    if (!this.#movement.arrived || this.#isHidden) return [];
+    const letters = lettersAt(this.#choice.letters, ratio);
+    const share = this.#parts.share(ratio) / letters;
+    const isShown = ({ from }: Standing) => from <= (zoom / letters) * NEARLY;
+    return keys.flatMap((key) => {
+      const kept = this.placed.get(key);
+      const spot = kept && shownOf(kept, isShown);
+      const node = this.#parts.sigma.getGraph().getNodeAttributes(key);
+      return spot ? endAt(node, spot, share, letters) : [];
+    });
+  }
+
   get placed(): Choice["placed"] {
     return this.#choice.placed;
   }
@@ -140,6 +157,15 @@ export class Chooser {
 
   shows({ from }: Standing, zoom: number): boolean {
     return !this.#isHidden && from <= (zoom / this.letters) * NEARLY;
+  }
+
+  // As the camera has this ratio at the zoom
+  #refresh(zoom: number, ratio: number, isAll = false): boolean {
+    const whole = zoom * ratio;
+    if (this.#isEarly(whole)) return true;
+    this.#zoom = zoom;
+    this.#next = this.#nextFor(whole);
+    return isAll || this.#isAtOnce() ? this.go(Infinity) : this.#start();
   }
 
   // Where no name is to be seen yet they are not to come later than the nodes

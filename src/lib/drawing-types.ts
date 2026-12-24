@@ -31,6 +31,11 @@ export interface Drawing {
   /** Moves the view to a node that is drawn, at once or in a glide */
   jumpTo(id: string): void;
   glideTo(id: string): void;
+  /**
+   * Moves the view so that these nodes, which are drawn, are in it with their names: no closer than to one node, and no
+   * further than the whole graph is seen. It keeps them there, as `fit` does the whole, until the user moves it
+   */
+  fitTo(ids: readonly string[], still: boolean): void;
   /** So many steps closer, or further when negative, about the middle of the view */
   zoom(steps: number, still: boolean): void;
   /** Moves the view by a share of itself; up and right are positive */

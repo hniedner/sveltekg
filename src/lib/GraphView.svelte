@@ -258,7 +258,7 @@
     void asked;
     if (!without || !text) return;
     const { to } = wishes.take();
-    if (to !== undefined) void untrack(() => text!.goTo(to));
+    if (typeof to === "string") void untrack(() => text!.goTo(to));
   });
 
   // On its own: a style that changes with every frame would take each frame back

@@ -382,6 +382,8 @@ export function stage(data = COLUMN, places: Places = PLACES, full = 0) {
   it.moved({ arrived: true, naming: inColumn(data) });
   return {
     it,
+    /** The keys of nodes, by which the drawing knows them */
+    keys: (...ids: string[]) => ids.map((id) => keys.of(id)),
     element,
     canvas,
     redraw,

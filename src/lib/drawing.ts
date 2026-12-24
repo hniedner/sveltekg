@@ -31,7 +31,6 @@ import { marking } from "./marking.js";
 import { OCTAGON } from "./octagon.js";
 import type { Place } from "./layout/place.ts";
 import type { Dot } from "./minimap.ts";
-import type { Ends } from "./measure.ts";
 import { coversOf } from "./covers.js";
 import { dressed } from "./dress.js";
 import { pathRanks, RANKS } from "./path-ranks.js";
@@ -160,7 +159,7 @@ function make(
   graph: DrawnGraph,
   container: HTMLElement,
   keys: Keys,
-  ends: Ends,
+  written: () => Pick<ReturnType<typeof labels>, "ends" | "reach">,
 ) {
   // Sigma asks for it when it is made, before there is a view
   let share: (ratio?: number) => number = () => 1;
@@ -180,7 +179,12 @@ function make(
     (ratio) => share(ratio),
     singles.size,
   );
-  const seen = view(sigma, keys, ends);
+  const seen = view(
+    sigma,
+    keys,
+    (...asked) => written().ends(...asked),
+    (...asked) => written().reach(...asked),
+  );
   share = seen.share;
   sigma.on("afterRender", () => singles.drawn());
   return { sigma, singles, seen };
@@ -275,8 +279,8 @@ export function createDrawing(
   const dress = dressed(container, keys, () => seen.share());
   const { graph } = dress;
   // The labels are over the view and come after it
-  const ends: Ends = (whole, isAgain) => written.ends(whole, isAgain);
-  const { sigma, singles, seen } = make(graph(), container, keys, ends);
+  const made = make(graph(), container, keys, () => written);
+  const { sigma, singles, seen } = made;
   const nodeAt = (key: string) => nodeOf(graph(), key);
   const { follow, leave, release, pinch, measure, ...camera } = seen;
   listen(sigma, events, nodeAt, { leave, release, pinch });

@@ -4,7 +4,7 @@ import type { Pen, Under } from "../label-pen.ts";
 import type { LabelWay } from "../label-way.ts";
 import type { Place } from "../layout/place.ts";
 import { ofNode, type NodeState } from "../state-fields.js";
-import type { Sides } from "./choice.ts";
+import { shownOf, type Shows, type Sides } from "./choice.js";
 import type { Kept } from "./graph.ts";
 import type { Standing } from "./named.ts";
 import { isIn, inside } from "../in-view.js";
@@ -52,11 +52,6 @@ const rankOf = (
 // Of these a name that is cut at rest is written whole
 const isRead = ({ pointed, selected }: NodeState, isCurrent: boolean) =>
   pointed || selected || isCurrent;
-
-type Shows = (spot: Standing) => boolean;
-// As a name is written now: closer it may be there in full
-const shownOf = ({ spot }: Kept, shows: Shows): Standing | undefined =>
-  [spot, spot.short].find((one) => one && shows(one));
 
 // The same of one that is singled out: all of it may be there closer up
 function restOf(
