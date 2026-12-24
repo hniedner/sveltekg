@@ -22,6 +22,8 @@ package/dist/GraphText.svelte
 package/dist/GraphText.svelte.d.ts
 package/dist/GraphView.svelte
 package/dist/GraphView.svelte.d.ts
+package/dist/arrow-head.d.ts
+package/dist/arrow-head.js
 package/dist/covers.d.ts
 package/dist/covers.js
 package/dist/data.d.ts
