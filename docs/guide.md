@@ -116,7 +116,7 @@ are written:
   name of a node has. Where many edges share a line, as in a large hierarchy, the pointer often meets another one than you
   meant; the one it met is drawn over the others from node to node. Closer up they can be told apart. The keyboard does not
   reach edges; the graph as text tells every relation.
-- When a token changes its colour, the labels take it with the next change of the drawing: pass another `graphStyle` with it.
+- When a token changes its colour, the labels take it by themselves.
 
 ## Layouts
 
@@ -555,25 +555,39 @@ component is mounted anew, by a `{#key}` around it for example.
 `--skg-height` is the height of the drawing; it is as wide as the element around it. Set the tokens on that element, or on
 `:root` for all graphs:
 
-| Token                              | What it colours                                | Default                       |
-| ---------------------------------- | ---------------------------------------------- | ----------------------------- |
-| `--skg-height`                     | nothing: the height of the drawing             | `24rem`                       |
-| `--skg-drawing`                    | the drawing's surface                          | `#ffffff`                     |
-| `--skg-label`                      | the labels, and the frame of the overview map  | `#1f2937`                     |
-| `--skg-surface`                    | the surface of buttons, fields and menus       | the page's (`Canvas`)         |
-| `--skg-text`                       | their text                                     | the page's (`CanvasText`)     |
-| `--skg-border`                     | their borders                                  | from the text and the surface |
-| `--skg-hover`                      | a button or an item under the pointer          | from the text and the surface |
-| `--skg-link`                       | the buttons in the text                        | the page's (`LinkText`)       |
-| `--skg-focus`, `--skg-focus-inner` | the two lines of the focus ring in the drawing | `#000000`, `#ffffff`          |
+| Token                              | What it colours                                | Default                         |
+| ---------------------------------- | ---------------------------------------------- | ------------------------------- |
+| `--skg-height`                     | nothing: the height of the drawing             | `24rem`                         |
+| `--skg-drawing`                    | the drawing's surface                          | `#ffffff`, dark on a dark page  |
+| `--skg-label`                      | the labels, and the frame of the overview map  | `#1f2937`, white on a dark page |
+| `--skg-surface`                    | the surface of buttons, fields and menus       | the page's (`Canvas`)           |
+| `--skg-text`                       | their text                                     | the page's (`CanvasText`)       |
+| `--skg-border`                     | their borders                                  | from the text and the surface   |
+| `--skg-hover`                      | a button or an item under the pointer          | from the text and the surface   |
+| `--skg-link`                       | the buttons in the text                        | the page's (`LinkText`)         |
+| `--skg-focus`, `--skg-focus-inner` | the two lines of the focus ring in the drawing | `#000000`, `#ffffff`            |
 
 **A graph that is hidden, or gets another shape.** Hide it by CSS, as with `display: none`, and not by `{#if}`, which forgets where
 nodes were dragged to, the view, the node the keyboard was on and whether the text is open. When the drawing gets another shape, a graph
 that is shown whole is so again, but its nodes keep their arrangement. `relayout()` makes one for the new shape, and takes
 dragged nodes back.
 
-The parts follow the page's `color-scheme`; a page that sets none is light. The drawing stays light, because its colours come
-from `graphStyle`: for a dark one set `--skg-drawing`, `--skg-label` and another `graphStyle` together.
+The graph and its parts follow the page's `color-scheme`, also when it changes while they are shown; a page that sets none is
+light, whatever the reader's system says. On a dark page the drawing, the overview map and the samples of the legend have a
+dark surface, `#181818`, and the labels are white. The default colours of nodes and edges are the same on both: they stand
+out from either by more than 3 to 1. What you set stays as you set it:
+
+- The colours of `graphStyle`, `nodeStyle` and `edgeStyle` are the same on both surfaces. Choose some that show on both, or
+  pass another `graphStyle` on a dark page.
+- `--skg-drawing: #ffffff` alone keeps the whole drawing light on a dark page: labels that you do not set are then black.
+  They are black or white on a dark page, whichever is read better on your surface.
+- `--skg-label` alone has a dark page's drawing white under dark labels and dark under light ones.
+- On a light page neither token changes the other: for a dark drawing there set both.
+- `--skg-drawing: Canvas` is the page's own surface. With `transparent` the drawing cannot tell what is under it: nodes that
+  are hovered or muted, and the edges, then look as on a light one, and the labels are white on a dark page: set `--skg-label`
+  with it. So they are too in a picture of `toPng` without its surface.
+
+In Chrome and Edge before 123 and Safari before 17.5, which lack CSS `light-dark()`, the drawing stays light.
 
 The class `skg-minimap` is for you, to put the overview map elsewhere or give it another size. Set its width and its height: with one
 of them the other goes with it, in the proportion of 20 to 13. The other `skg-*` classes are the

@@ -305,7 +305,7 @@ const sample = async (page: Page) => {
 };
 
 for (const colorScheme of ["light", "dark"] as const) {
-  test(`in the ${colorScheme} colour scheme axe finds no violation, the package's parts take the scheme and the drawing stays light`, async ({
+  test(`in the ${colorScheme} colour scheme axe finds no violation, the package's parts and the drawing take the scheme`, async ({
     page,
   }) => {
     await page.emulateMedia({ colorScheme });
@@ -321,7 +321,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         ),
       }))
       .toEqual({
-        drawing: "light",
+        drawing: colorScheme,
         text: colorScheme,
         buttons: [colorScheme, colorScheme, colorScheme],
       });
