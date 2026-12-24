@@ -214,6 +214,10 @@ The application owns the state and passes it in: `selected` (ids), `spotlight` (
 neighbours is muted), `showNode` and `showEdge` (what they hide keeps its place). It hears of `onnodeclick`,
 `onnodedblclick` and `onbackgroundclick`. The second argument of a click on a node says whether it is `additive`, with Ctrl, Cmd or Shift: for a selection of several. A node can be dragged and stays there until the next layout, unless `draggable={false}`. `controls={false}` takes the buttons to zoom away.
 
+The wheel and one finger belong to the drawing: over it they zoom and move the view, and the page does not scroll. In a page
+that scrolls leave a margin beside the drawing, or make it lower than the window; else a finger on a phone never gets past
+one that is as wide as the screen. A prop that leaves both to the page is planned.
+
 `onnodecontextmenu`, `onedgecontextmenu` and `onbackgroundcontextmenu` ask for a menu, by a secondary click or a long press, and
 on a node also by the menu key, Shift+F10 or its button in the graph as text. They hand over your object and the point in the
 window. The browser's own menu then stays away.
