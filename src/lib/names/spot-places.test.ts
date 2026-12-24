@@ -39,8 +39,8 @@ test.each(SIDES)(
       if (side.includes("right")) expect(box.x).toBeGreaterThan(0);
       else if (side.includes("left")) expect(box.x).toBeLessThan(0);
       else expect(box.x).toBe(0);
-      if (/above|up$/.test(side)) expect(box.low).toBeGreaterThan(0);
-      else if (/below|down$/.test(side)) expect(box.high).toBeLessThan(0);
+      if (/above|up/.test(side)) expect(box.low).toBeGreaterThan(0);
+      else if (/below|down/.test(side)) expect(box.high).toBeLessThan(0);
       else expect(box.y).toBe(0);
     }
   },
