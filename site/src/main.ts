@@ -18,6 +18,7 @@ import MenuAlone from "./MenuAlone.svelte";
 import OverviewMap from "./OverviewMap.svelte";
 import OwnLayout from "./OwnLayout.svelte";
 import Pointing from "./Pointing.svelte";
+import Panes from "./Panes.svelte";
 import Png from "./Png.svelte";
 import Props from "./Props.svelte";
 import Legible from "./Legible.svelte";
@@ -70,6 +71,8 @@ else if (page.startsWith("map"))
 else if (page === "props")
   mount(Props, { target: document.body, props: { page } });
 else if (page === "readme") mount(Readme, { target: document.body });
+else if (page.startsWith("pane-"))
+  mount(Panes, { target: document.body, props: { page } });
 else if (page.startsWith("png-"))
   mount(Png, { target: document.body, props: { page } });
 else if (page.startsWith("served"))

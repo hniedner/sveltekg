@@ -13,7 +13,7 @@
   import type { Positions } from "./layout/positions.ts";
   import { teller } from "./issues.js";
   import { labelWayOf } from "./label-way.js";
-  import { follow, FRAMES } from "./layout/settle.js";
+  import { follow } from "./layout/settle.js";
   import { menuOf, type Menus } from "./menu-press.js";
   import { prefersStill } from "./motion.js";
   import { setOver } from "./over.js";
@@ -266,8 +266,8 @@
   // On its own: a style that changes with every frame would take each frame back
   $effect(() => {
     if (!stage || lost || !moving) return;
-    const { drawing, positions } = stage;
-    return follow(positions, FRAMES, (places, done, runOf) => {
+    const { drawing, positions, clock } = stage;
+    return follow(positions, clock, (places, done, runOf) => {
       // Behind the notice only the end is to be seen
       if (done || !still) drawing.place(places, done, still, runOf);
       if (!done) return;

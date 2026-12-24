@@ -189,8 +189,9 @@ may stay up to half as large again as it has to be, so that one node more or les
 
 - `hierarchyTypes`: the types of the edges that rank. Without it `hierarchy` ranks along every edge.
 - `direction`: where an edge leads, from its source to its target. With edges from child to parent `BT`, bottom to top, has the
-  parents on top, and `RL` has them at the left; the default, `auto`, is the one of these two that shows more names, or of
-  two alike in that the larger one. With edges from parent to child take `TB` or `LR`.
+  parents on top, and `RL` has them at the left. The default, `auto`, goes by the shape of the view that the graph is laid out
+  in: it is the one of these two in which the whole graph with room for its names is seen larger there, and `RL` where they
+  are alike. A low and wide view so rather has the parents on top. With edges from parent to child take `TB` or `LR`.
 - `center`: the ids in the middle of `radial`; without it the node with the most edges.
 
 Which way your edges lead decides `direction`. Both of these draw the organ above the heart:
@@ -209,7 +210,7 @@ A graph that grows or shrinks keeps its picture, also where its nodes and edges 
 new neighbours, or else lost the most: it stays where it is, and the others glide to their places. `force` settles from
 where the nodes are. Under `concentric` and `grid` the nodes stay, and new ones go near their neighbours. `relayout()` lays
 all out from the start. While `force` settles for the first time, nodes that are added start it again, so pass a graph that
-arrives in parts in few steps.
+arrives in parts in few steps. While the graph is hidden, as by `display: none`, `force` waits, and goes on when it is shown.
 
 ## A layout of your own
 
@@ -522,7 +523,8 @@ They are reached through `bind:this`, in TypeScript with `let graph = $state<Gra
 - `toPng({ whole, scale, surface })` promises a `Blob`, a PNG picture of what is in view with its labels, or with `whole: true`
   of the whole graph. `scale` is its pixels to one of the page, 2 if it is not given, and `surface: false` leaves the
   background out. It is rejected with an `Error` that says why where there can be none: without WebGL2, without nodes, while the
-  browser has taken the drawing away, or in a size that the browser cannot make.
+  browser has taken the drawing away, or in a size that the browser cannot make. While the notice stands that the
+  graph is being arranged it waits for the end of that, which for a graph that is hidden comes only once it is shown.
 
 ```js
 const picture = await graph.toPng({ whole: true });
@@ -554,7 +556,7 @@ counterpart there, so offer what it does in another way as well, as in the menu.
 
 The open text is as long as it takes, so that the page's own search and scrolling work as in any text; it is closed at first where
 there is a drawing. Where that makes a page too long, `--skg-text-height`, such as `24rem`, is the largest height of its list,
-which then scrolls in itself. On paper it is whole in any case.
+which then scrolls in itself. On paper it is whole, but in a pane that the graph fills.
 
 With `prefers-reduced-motion` nothing glides, and a notice stands until a `force` layout is at its end.
 
@@ -591,13 +593,15 @@ component is mounted anew, by a `{#key}` around it for example.
 
 ## Size, tokens and classes
 
-`--skg-height` is the height of the drawing; it is as wide as the element around it. Set the tokens on `:root` for all graphs, or
+`--skg-height` is the height of the drawing; it is as wide as the element around it. As a percentage it is the height of the
+graph with the line of its text, as a share of the element around it.
+Set the tokens on `:root` for all graphs, or
 on an element that holds the other parts of the graph too: the samples of `GraphLegend` stand on `--skg-drawing`, and on another
 surface than the drawing's they may not be seen.
 
 | Token                              | What it colours                                | Default                         |
 | ---------------------------------- | ---------------------------------------------- | ------------------------------- |
-| `--skg-height`                     | nothing: the height of the drawing             | `24rem`                         |
+| `--skg-height`                     | nothing: the height of the drawing, or a share | `24rem`                         |
 | `--skg-drawing`                    | the drawing's surface                          | `#ffffff`, dark on a dark page  |
 | `--skg-label`                      | the labels, and the frame of the overview map  | `#1f2937`, white on a dark page |
 | `--skg-surface`                    | the surface of buttons, fields and menus       | the page's (`Canvas`)           |
@@ -606,6 +610,41 @@ surface than the drawing's they may not be seen.
 | `--skg-hover`                      | a button or an item under the pointer          | from the text and the surface   |
 | `--skg-link`                       | the buttons in the text                        | the page's (`LinkText`)         |
 | `--skg-focus`, `--skg-focus-inner` | the two lines of the focus ring in the drawing | `#000000`, `#ffffff`            |
+
+**In a pane whose size the user sets**, as beside or above a table with a divider between them, give the graph all of the
+pane's height:
+
+```css
+/* The divider sets the height, as one of its own, by flex or by a grid */
+.pane {
+  --skg-height: 100%;
+  height: 40vh;
+}
+```
+
+```svelte
+<div class="pane">
+  <GraphView
+    bind:this={graph}
+    {nodes}
+    {edges}
+    label="Anatomy"
+    layout="hierarchy"
+  />
+</div>
+```
+
+- The line "Graph as text" is within the pane, and the open text takes up to half of it and scrolls there. In a flex or grid
+  pane, a line of your own above the graph has its room first.
+- Write the percentage alone. A share of an element that has no height of its own, or one in a `calc()` with a length, counts as
+  not set: the drawing then has 24rem.
+- While the divider moves, the graph is drawn for each size and laid out for none. The whole stays in view until the user
+  moves the view; then theirs is kept.
+- `direction` is `auto` if you leave it out of `layoutOptions`: a hierarchy is laid out for the shape the pane has at that
+  moment, and is not turned later by itself.
+- When your application switches the arrangement, as from beside the table to above it, call `graph.relayout()` in the same
+  step. The graph is then laid out for the new shape and shown whole. That gives up where nodes were dragged to and the
+  view that the user had, so do not call it for each step of a divider.
 
 **A graph that is hidden, or gets another shape.** Hide it by CSS, as with `display: none`, and not by `{#if}`, which forgets where
 nodes were dragged to, the view, the node the keyboard was on and whether the text is open. When the drawing gets another shape, a graph

@@ -1,4 +1,5 @@
 // The size of the view: a page may hide it, and open it in steps.
+import { FRAMES, type Clock } from "./layout/settle.js";
 import { UNSEEN, type Seen } from "./layout/seen.js";
 
 type Size = Seen["view"];
@@ -6,15 +7,24 @@ type Size = Seen["view"];
 // For how long a size stays before anything is made for it, in milliseconds
 const CALM = 150;
 
-/** Tells of each change of a size, and of the last one of several in a row. What it returns ends that */
+function sizeOf(element: HTMLElement): Size | undefined {
+  const { clientWidth: width, clientHeight: height } = element;
+  return width > 0 && height > 0 ? { width, height } : undefined;
+}
+
+/**
+ * Tells of each change of a size, before the browser shows it, and of the last one of several in a row. While the first
+ * element is hidden it tells nothing, and of the size it has once it is shown. What it returns ends that
+ */
 export function hearSizes(
-  elements: readonly HTMLElement[],
+  elements: readonly [HTMLElement, ...HTMLElement[]],
   heard: { readonly each?: () => void; readonly calm: () => void },
 ): () => void {
   let waiting: ReturnType<typeof setTimeout> | undefined;
   const observer = new ResizeObserver(() => {
-    heard.each?.();
     clearTimeout(waiting);
+    if (!sizeOf(elements[0])) return;
+    heard.each?.();
     waiting = setTimeout(heard.calm, CALM);
   });
   elements.forEach((element) => observer.observe(element));
@@ -24,17 +34,28 @@ export function hearSizes(
   };
 }
 
+/** The browser's frames while an element is seen. What is asked for while it is hidden comes once it is shown */
+export const framesOf = (element: HTMLElement): Clock => ({
+  now: FRAMES.now,
+  frame(next) {
+    if (sizeOf(element)) return FRAMES.frame(next);
+    let cancel = () => observer.disconnect();
+    const observer = new ResizeObserver(() => {
+      if (!sizeOf(element)) return;
+      observer.disconnect();
+      cancel = FRAMES.frame(next);
+    });
+    observer.observe(element);
+    return () => cancel();
+  },
+});
+
 // By as much a picture is another one. For less, as where a scrollbar comes, it is no more than fitted into the view
 const OTHER = 0.05;
 const isFar = (one: number, other: number) =>
   Math.abs(one - other) >= OTHER * Math.max(one, other);
 const isOther = (one: Size, other: Size) =>
   isFar(one.width, other.width) || isFar(one.height, other.height);
-
-function sizeOf(element: HTMLElement): Size | undefined {
-  const { clientWidth: width, clientHeight: height } = element;
-  return width > 0 && height > 0 ? { width, height } : undefined;
-}
 
 const NONE: Size = { width: 0, height: 0 };
 const orUsual = (size: Size) => (size === NONE ? UNSEEN.view : size);
@@ -76,6 +97,10 @@ export function sizing(element: HTMLElement, rested: (than: Rested) => void) {
       const now = sizeOf(element);
       const size = now ?? rest ?? NONE;
       passing = now && isAtRest(now) ? undefined : size;
+      // In the same step the application may yet give the element another size, as by an effect of its own
+      queueMicrotask(() => {
+        if (isOther(sizeOf(element) ?? size, size)) passing ??= size;
+      });
       return orUsual(size);
     },
     grown: (): Size => orUsual(rest ?? sizeOf(element) ?? NONE),
