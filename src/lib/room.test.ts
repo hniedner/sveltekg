@@ -146,13 +146,13 @@ test("a view that follows a node has another limit only where it could not come 
 
 const WIDE = SHAPED["wider than the view"];
 const wideWith = (ends: Ends) => staged(WIDE.data, WIDE.places, 10, { ends });
-const WHOLE = seenZoom(wideWith(() => []));
 test("a label that shows from the zoom of the whole graph on has room", () => {
   const all = beside(WIDE, ordinary);
   const seen = wideWith((whole) =>
     all(whole).map((end) => ({ ...end, from: whole })),
   );
-  const end = lastEnd(seen, WIDE, all, WHOLE);
+  const whole = seenZoom(wideWith(() => []));
+  const end = lastEnd(seen, WIDE, all, whole);
   expect(end).toBeLessThanOrEqual(SCREEN.width - 2);
   expect(end).toBeGreaterThan(SCREEN.width - 40);
 });
