@@ -48,21 +48,29 @@ function stage() {
   // All is at rest at first
   vi.advanceTimersByTime(LONG);
   // The library tells of a node that is left and of the next one together
-  const over = (key?: string) => {
+  // Where the mouse is
+  let spot = { x: 0, y: 0 };
+  const move = () => {
+    spot = { x: spot.x + 1, y: 0 };
+    mouse.emit("mousemove", spot);
+  };
+  const over = (key?: string, event = spot) => {
     if (key === under) return;
     if (under !== undefined) sigma.emit("leaveNode", { node: under });
     under = key;
-    if (key !== undefined) sigma.emit("enterNode", { node: key });
+    if (key !== undefined) sigma.emit("enterNode", { node: key, event });
   };
   return {
     ...{ it, over, hear, deaf },
     /** The mouse comes to a node, or beside them */
     point: (key?: string) => {
-      mouse.emit("mousemove");
+      move();
       over(key);
     },
     /** The mouse moves, and the library has yet to look what is there */
-    move: () => void mouse.emit("mousemove"),
+    move,
+    /** Where the mouse is by now */
+    spot: () => spot,
     /** The browser takes the pointer for itself, as to scroll the page by it */
     cancel: () => void container.dispatchEvent(new Event("pointercancel")),
     /** So many pictures are drawn */
@@ -215,6 +223,30 @@ test("a mouse that moves once a node has passed under it is on what the library 
   move();
   over("b");
   expect(await told()).toEqual(["b"]);
+});
+
+test("what the library finds late, where the mouse had rested before it moved, is not pointed at; where it is now, that is", async () => {
+  const { draw, point, over, frames, move, spot, told, looks } = stage();
+  point();
+  draw(["a", "b", "c"], false);
+  frames(10);
+  const rested = spot();
+  move();
+  over("c", rested);
+  expect(await told()).toEqual([]);
+  expect(looks()).toEqual([]);
+  over("b");
+  expect(await told()).toEqual(["b"]);
+  // Moved on the node that has come there
+  frames(10);
+  over();
+  await told();
+  const there = spot();
+  move();
+  over("c", there);
+  expect(await told()).toEqual([]);
+  over("c");
+  expect(await told()).toEqual(["c"]);
 });
 
 test("what the library finds a few pictures after the mouse has moved is where the mouse has come to", async () => {
