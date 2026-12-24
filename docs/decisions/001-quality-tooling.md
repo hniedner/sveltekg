@@ -80,7 +80,7 @@ MIT, have no install script (`npm view`), and are the versions already in use in
 - **Decision:** stylelint 18.2.0 (MIT) with stock rules only (`stylelint.config.mjs`): one class of the `skg-` family to a
   selector, every colour read from a token with a default, no `!important`, layer, import or `url()`.
 - **Colours:** the defaults are the system's (`Canvas`, `CanvasText`), so the parts follow the page's `color-scheme`. The
-  drawing keeps a light surface, since the colours in it are the application's.
+  drawing has colours of its own on a light and on a dark page, by `light-dark()`; the application's colours in it stay.
 
 ## Licences
 
