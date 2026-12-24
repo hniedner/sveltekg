@@ -43,8 +43,6 @@ export class Positions {
   // The run settles a change, and there are places already
   #again = false;
   #glide: Glide | undefined;
-  // The data as they were handed over last, where the state has them in the order of the picture
-  #given: GraphData | undefined;
   // A change has begun that nobody has drawn
   #begun = false;
   // It has the places it leads to
@@ -199,8 +197,6 @@ export class Positions {
       !this.#stays(last, data, asked(name, last.active, options))
     )
       return this.#layOut(data, name, options);
-    if (this.#given === data) return { positions: last.positions, fit: false };
-    this.#given = data;
     const next = asBefore(last, data);
     if (!sameShape(last.data, next, readsTypes(last.active)))
       return {
@@ -370,7 +366,6 @@ export class Positions {
     positions: Map<string, Place>,
   ): void {
     this.#layout += 1;
-    this.#given = data;
     this.#run = this.#glide = undefined;
     this.#again = this.#begun = this.#arrived = false;
     this.#dragged.clear();

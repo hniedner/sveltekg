@@ -109,16 +109,26 @@ const nodeKey = ({ id }: GraphNode) => id;
 const edgeKey = ({ source, target, type }: GraphEdge) =>
   JSON.stringify([source, target, type]);
 
+function inOrder(before: GraphData, now: GraphData): GraphData {
+  const nodes = inOrderOf(before.nodes, now.nodes, nodeKey);
+  const edges = inOrderOf(before.edges, now.edges, edgeKey);
+  // The same object is known at once for the same graph
+  return nodes === now.nodes && edges === now.edges ? now : { nodes, edges };
+}
+
+// How data in the order of a picture were handed over: known at once when they come again, as with another style
+const given = new WeakMap<GraphData, GraphData>();
+
 /**
  * The data as they are laid out where the picture is to stay. The layouts with ranks take from the order of the data what
  * nothing else tells, as that of leaves, and a server that is asked anew may answer in another
  */
 export function asBefore({ active, data }: State, now: GraphData): GraphData {
+  if (given.get(data) === now) return data;
   if (data === now || !RANKED.has(active!)) return now;
-  const nodes = inOrderOf(data.nodes, now.nodes, nodeKey);
-  const edges = inOrderOf(data.edges, now.edges, edgeKey);
-  // The same object is known at once for the same graph
-  return nodes === now.nodes && edges === now.edges ? now : { nodes, edges };
+  const next = inOrder(data, now);
+  given.set(next, now);
+  return next;
 }
 
 /** A hierarchy that has grown runs the same way as before, also where that was chosen for it */
