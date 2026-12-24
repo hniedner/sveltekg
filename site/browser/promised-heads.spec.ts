@@ -83,6 +83,45 @@ test.describe("on a fine screen", () => {
     });
 });
 
+// The side of the largest square that is all over red, or blue
+function largest(shown: Pixels, colour: "red" | "blue") {
+  let side = 1;
+  while (solid(shown, side + 1, colour).length > 0) side += 1;
+  return side;
+}
+
+test.describe("on a fine screen with many nodes", () => {
+  test.use({ deviceScaleFactor: FINE });
+  test("where nodes are drawn as dots the heads of arrows are no larger than those", async ({
+    page,
+  }) => {
+    await openProps(
+      page,
+      "layout=hierarchy&shape=twoParents&size=99&view=narrow",
+    );
+    await expect(async () => {
+      const shown = await pixels(drawingOf(page), "device");
+      const [head, dot] = [largest(shown, "red"), largest(shown, "blue")];
+      expect(head).toBeGreaterThan(FINE);
+      // But for how the machine rounds
+      expect(head).toBeLessThanOrEqual(dot + 1);
+    }).toPass({ timeout: 20_000 });
+  });
+});
+
+test("with room for them the heads of edges are four times as wide as their lines", async ({
+  page,
+}) => {
+  await openProps(page, "layout=hierarchy&edges=b>a&view=wide&width=4");
+  await expect(async () => {
+    const shown = await pixels(drawingOf(page), "device");
+    const [head, dot] = [largest(shown, "red"), largest(shown, "blue")];
+    // A dot is 20 pixels wide and a square in it 14; a head is 16 wide and 20 long, and one of half the width has room for 4
+    expect(dot).toBeGreaterThanOrEqual(12);
+    expect(head).toBeGreaterThanOrEqual(7);
+  }).toPass({ timeout: 20_000 });
+});
+
 // The middle of each dot
 function dots(shown: Pixels) {
   return blobs(solid(shown, 3, "blue")).map((blob) => ({

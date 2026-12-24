@@ -153,6 +153,14 @@ export default [
       "@typescript-eslint/no-restricted-imports": [
         "error",
         {
+          paths: [
+            {
+              name: "esm-env",
+              importNames: ["BROWSER"],
+              message:
+                "it is true also on a server whose bundler takes the modules for browsers, as for a worker: ask typeof document",
+            },
+          ],
           patterns: [
             {
               regex: "^sigma(/|$)|^@sigma/|/drawing\\.[jt]s$",

@@ -47,6 +47,8 @@
   const BEYOND = 5;
 
   const uid = $props.id();
+  // Until the drawing is there no key does anything
+  const isUsable = $derived(drawing !== undefined && nodes.length > 0);
   const byId = $derived(new Map(nodes.map((node) => [node.id, node])));
   let box = $state<HTMLElement>();
   let button = $state<HTMLButtonElement>();
@@ -318,13 +320,13 @@
 
 <div
   class="skg-keys"
-  role={nodes.length > 0 ? "application" : undefined}
-  aria-label={nodes.length > 0 ? label : undefined}
-  aria-describedby={nodes.length > 0 ? uid : undefined}
+  role={isUsable ? "application" : undefined}
+  aria-label={isUsable ? label : undefined}
+  aria-describedby={isUsable ? uid : undefined}
   bind:this={box}
 >
   {@render children()}
-  {#if nodes.length > 0}
+  {#if isUsable}
     <p id={uid} hidden>{words.keys} {onmenu && words.menuKeys}</p>
     {#if current}
       <button

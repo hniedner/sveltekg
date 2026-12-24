@@ -3,6 +3,7 @@
 import { render, screen, waitFor } from "@testing-library/svelte";
 import { expect, test } from "vitest";
 import { edges, nodes } from "../../test/drawn-graph.ts";
+import { ownButton } from "../../test/text-buttons.ts";
 import { GraphView } from "./index.ts";
 
 const graph = { nodes, edges, label: "Anatomy", selected: ["a", "c"] };
@@ -53,7 +54,7 @@ test("with onnodeclick the pressed button alone says that its node is selected",
     messages: { selected: (name: string) => `${name} is chosen` },
   });
   expect((await entries()).map(own)).toEqual(["Heart", "Organ", "Chest"]);
-  const heart = screen.getByRole("button", { name: "Heart" });
+  const heart = ownButton("Heart")!;
   expect(heart.getAttribute("aria-pressed")).toBe("true");
   const page = document.body.innerHTML;
   expect(page).not.toMatch(/selected|is chosen/i);

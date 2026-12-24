@@ -50,12 +50,17 @@ const ROUND = [
 ];
 const over = { side: "above", lines: 1, width: 80 } as const;
 
-test("with lines on all sides a node that others stand under is named over few of them, and a leaf waits", () => {
+test("with lines on all sides a node that others stand under is named over few of them, and a leaf waits where they are more", () => {
   const place = [0, 0] as const;
   const lead = name("Upper kind", ...place, { room: over, leads: true });
   const [[, spot]] = named([lead], ROUND)(1);
   expect(spot.ground).toBe(true);
-  expect(named([{ ...lead, leads: false }], ROUND)(1)).toEqual([]);
+  const more = [0, 1, 2, 3].flatMap((i) =>
+    ROUND.map(({ points }) =>
+      line(...points.map((at) => (Math.abs(at) < 20 ? at * (1 + i / 20) : at))),
+    ),
+  );
+  expect(named([{ ...lead, leads: false }], more)(1)).toEqual([]);
 });
 
 test("a name over its node goes somewhat aside where a line runs at one side", () => {

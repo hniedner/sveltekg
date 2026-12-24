@@ -7,7 +7,7 @@ export interface GraphNode {
   readonly id: string;
   /** Its text in the drawing, for its button and in the graph as text */
   readonly label: string;
-  /** Selects its style and its legend entry */
+  /** Selects its style and its legend entry. The words for it are in `typeLabels` */
   readonly type?: string | undefined;
   /** The application's own; the component does not read it */
   readonly data?: unknown;
@@ -19,7 +19,7 @@ export interface GraphEdge {
   readonly source: string;
   /** The `id` of the node it leads to */
   readonly target: string;
-  /** Its text; the graph as text names the relation by it, or by `type` without one */
+  /** Its text; the graph as text names the relation by it, or without one by the words for its `type` in `typeLabels` */
   readonly label?: string | undefined;
   /** Selects its style and its legend entry, and what `hierarchy` ranks along */
   readonly type?: string | undefined;
@@ -27,7 +27,10 @@ export interface GraphEdge {
   readonly data?: unknown;
 }
 
-/** The component's own words. An application replaces any of them, for example to translate them. */
+/**
+ * The component's own words. An application replaces any of them, for example to translate them. The English ones, and those
+ * of the other parts, are in `dist/messages.js` of the package
+ */
 export interface GraphViewMessages {
   /** In place of a graph without nodes. This and the next five are told by a screen reader when they come */
   readonly empty: string;
@@ -62,7 +65,10 @@ export interface GraphViewMessages {
   readonly keys: string;
   /** Follows `keys` where the application listens to `onnodecontextmenu` */
   readonly menuKeys: string;
-  /** The name of the button over the current node. Never answer an empty text: a node's label may be empty */
+  /**
+   * The name of the button over the current node, and in the text that of a node with its type where not all have the same.
+   * `type` is given as `typeLabels` has it. Never answer an empty text: a node's label may be empty
+   */
   readonly node: (label: string, type: string | undefined) => string;
   /** The name of `GraphMinimap` */
   readonly overview: string;
@@ -72,7 +78,14 @@ export interface GraphViewMessages {
   readonly selected: (label: string) => string;
   /** The summary of the graph as text */
   readonly asText: (nodeCount: number, edgeCount: number) => string;
-  /** In the text, before the nodes to which edges with this relation lead: their label or type, if they have one */
+  /** The button before a long text, which leads past all of its buttons */
+  readonly toEnd: string;
+  /** The button after a long text, which leads back to its summary, where it can be closed */
+  readonly toStart: string;
+  /**
+   * In the text, before the nodes to which edges with this relation lead: their label, or their type as `typeLabels` has
+   * it, if they have one
+   */
   readonly leaving: (relation: string | undefined) => string;
   /** As `leaving`, before the nodes from which such edges come */
   readonly arriving: (relation: string | undefined) => string;
@@ -230,6 +243,14 @@ export interface GraphLayoutChooserMessages {
   readonly names: SomeOf<Record<GraphLayout, string>>;
   /** The option for `auto` once it is known which layout that is, of that one's name and its own */
   readonly automatic: (name: string, auto: string) => string;
+}
+
+/** The words for the types of nodes and edges, by the types. One without any is called as it is */
+export interface GraphTypeLabels {
+  /** By the `type` of a node */
+  readonly node?: Readonly<Record<string, string>> | undefined;
+  /** By the `type` of an edge */
+  readonly edge?: Readonly<Record<string, string>> | undefined;
 }
 
 /** A type in the legend */

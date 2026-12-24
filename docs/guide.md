@@ -38,7 +38,37 @@ answer for a single one, and `graphStyle.states` sets how muted, hovered and sel
 - Sizes are pixels wherever there is room. In a crowd all things are drawn smaller together, down to dots, and grow to
   their size as the view comes closer. Hovered, selected and spotlit nodes stay large.
 - What a colour says must also be in the data as text. A style reaches neither the graph as text nor a reader who cannot
-  tell the colours apart.
+  tell the colours apart. A `type` does: see below.
+
+### Types in words
+
+`typeLabels` says what the types are called. Give the same object to the legend:
+
+```svelte
+<script lang="ts">
+  import { GraphLegend, GraphView } from "@coding_doc/sveltekg";
+
+  let { nodes, edges } = $props();
+  const graphStyle = {
+    nodeTypes: { organ: { shape: "square" }, region: { shape: "diamond" } },
+    edgeTypes: { part_of: { width: 3 } },
+  } as const;
+  const typeLabels = {
+    node: { organ: "Organ", region: "Body region" },
+    edge: { part_of: "part of" },
+  };
+</script>
+
+<GraphView {nodes} {edges} label="Anatomy" {graphStyle} {typeLabels} />
+<GraphLegend {graphStyle} {typeLabels} />
+```
+
+- They stand on the edge that is hovered, in the name of the button over the current node, and in the graph as text, before the
+  nodes that an edge leads to and after the name of each node: "Heart, Organ". A type without words is called as it is.
+- Where all nodes have one type, or none has any, the entries of the text leave it out. What `showNode` hides counts too, so that
+  hiding changes no name.
+- An edge with a `label` of its own keeps that.
+- `messages.node`, `messages.leaving` and `messages.arriving` are given these words, not the type itself.
 
 ### By the properties of nodes and edges
 
@@ -105,8 +135,11 @@ are written:
   a part of any number of lines, on a ground, those of other nodes too. The same holds in every layout for the root and for
   nodes that you draw larger. With `pills` it holds for such families in `hierarchy` too. No name covers a node or another
   name, and the head of an arrow only where a name that is to be there in any case has no other place.
-- `pills` name more nodes where edges are dense, from about 80 nodes on, in `hierarchy` and `radial`. In a graph with much
-  room they bring nothing, and under `force` little, since there nodes are in the way, which no name covers.
+- With `plain`, a dozen names at most, those that matter most of the ones that find no free ground where the whole graph is
+  seen, stand over up to three lines each, also over those of their own node. The others show as the view comes closer.
+- `pills` name more nodes where lines are in the way, in a small graph as in a large one, and most in `hierarchy`. Where
+  every name finds free ground they bring nothing, and under `force` little, since there nodes are in the way, which no name
+  covers.
 - A change of `labels` moves nothing in the drawing, and leaves the graph as text and the names for assistive technology as
   they are. A PNG shows what the drawing shows.
 - A name is on up to three lines. The nodes that matter most in the layout have theirs first, and more appear as the view
@@ -315,7 +348,7 @@ passed over, and is marked again when it is back. Clear it yourself where a pane
 - **`GraphSearch`** finds nodes by label or id as the user types and hands the chosen one to `onchoose`.
   `findNodes(nodes, query, limit)` is the search alone.
 - **`GraphLegend`** lists the types with samples from the same `graphStyle`. With `ontoggle` its entries are buttons; you hold
-  what is hidden, pass it to `hidden` and leave it out by `showNode` and `showEdge`. `typeLabels` gives the types other words, and `nodeTypes` and `edgeTypes` say which are listed.
+  what is hidden, pass it to `hidden` and leave it out by `showNode` and `showEdge`. `typeLabels` gives the types [other words](#types-in-words), and `nodeTypes` and `edgeTypes` say which are listed.
 - **`GraphLayoutChooser`** is a select of the `layouts` you offer. Pass what `onlayout` reports as `resolved`, and it names the layout that `auto` stands for.
 - **`GraphMinimap`**, between the tags of `GraphView`, is an overview in the corner of the drawing: each node is a dot, and a
   frame shows what is in view. A press or a drag in it moves the view.
@@ -512,10 +545,16 @@ select too. `+`, `-` and
 `0` zoom, and Shift with an arrow key moves the view. The focus is on a button over the current node, and `oncurrent` hears
 which that is.
 
-"Graph as text" under the drawing lists every node with the edges that leave it and those that arrive, by relation. The node at
-the other end is a button that goes to its entry. With `onnodeclick` a node's name is a button too; without it the entry of a
+"Graph as text" under the drawing lists every node with its [type](#types-in-words) and the edges that leave it and those that arrive, by relation. The node at
+the other end is a button that goes to its entry. It is called by that node alone, in a group that is called by the relation. Each
+of these buttons is a Tab stop, so a text with more than 20 has one before it that leads past them all, and one after it that
+leads back to the summary, which opens and closes the text. With `onnodeclick` a node's name is a button too; without it the entry of a
 node that is `selected` says so in words. A double click has no
 counterpart there, so offer what it does in another way as well, as in the menu.
+
+The open text is as long as it takes, so that the page's own search and scrolling work as in any text; it is closed at first where
+there is a drawing. Where that makes a page too long, `--skg-text-height`, such as `24rem`, is the largest height of its list,
+which then scrolls in itself. On paper it is whole in any case.
 
 With `prefers-reduced-motion` nothing glides, and a notice stands until a `force` layout is at its end.
 
@@ -552,8 +591,9 @@ component is mounted anew, by a `{#key}` around it for example.
 
 ## Size, tokens and classes
 
-`--skg-height` is the height of the drawing; it is as wide as the element around it. Set the tokens on that element, or on
-`:root` for all graphs:
+`--skg-height` is the height of the drawing; it is as wide as the element around it. Set the tokens on `:root` for all graphs, or
+on an element that holds the other parts of the graph too: the samples of `GraphLegend` stand on `--skg-drawing`, and on another
+surface than the drawing's they may not be seen.
 
 | Token                              | What it colours                                | Default                         |
 | ---------------------------------- | ---------------------------------------------- | ------------------------------- |
@@ -595,15 +635,49 @@ package's own and may change in any version.
 
 ## Words
 
-`messages` replaces any of the component's words, each on its own, as to translate them. The defaults are English
-([messages.ts](../src/lib/messages.ts)). `GraphSearch`, `GraphLegend` and `GraphLayoutChooser` take `messages` of their
+`messages` replaces any of the component's words, each on its own, as to translate them. The defaults are English;
+all of them stand in one file, to translate from: `node_modules/@coding_doc/sveltekg/dist/messages.js` of your installed version, or
+[messages.ts](../src/lib/messages.ts) here. The [API reference](api/README.md#graphviewmessages) says where each is used. `GraphSearch`, `GraphLegend` and `GraphLayoutChooser` take `messages` of their
 own; the name of the overview map is `overview` in those of `GraphView`, and a menu's words are its `label` and `items`.
 
 ## Content-security policy and server render
 
 The package adds no style attribute, inline style or script, worker or `blob:` source, and its tests run under
 `default-src 'self'; script-src 'self'; style-src 'self'`. SvelteKit itself has an element with a style attribute, which tells
-assistive technology of a new route. Allow it in `style-src-attr` by its hash together with `'unsafe-hashes'`, as the [application of the install
-test](../consumer/vite.config.js) does.
+assistive technology of a new route. This lets it have that style and no other:
 
-The drawing library is loaded in the browser only. A server's page has the graph's name and the summary of its text.
+```js
+// vite.config.js of an application with SvelteKit 3
+import adapter from "@sveltejs/adapter-node";
+import { sveltekit } from "@sveltejs/kit/vite";
+
+export default {
+  plugins: [
+    sveltekit({
+      adapter: adapter(),
+      csp: {
+        directives: {
+          "default-src": ["self"],
+          "script-src": ["self"],
+          "style-src": ["self"],
+          "style-src-attr": [
+            "unsafe-hashes",
+            "sha256-S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo=",
+          ],
+        },
+      },
+    }),
+  ],
+};
+```
+
+It takes both: without `unsafe-hashes` a hash holds for `<style>` elements only, and browsers go on refusing the attribute.
+Tried with SvelteKit 3.7 in Chromium, Firefox and WebKit. Where another version has another style, the browser's console
+names its hash. If you leave the style refused, there is a message in the console, and in Firefox the page's title stands in the
+page after a change of route.
+
+The drawing library is loaded in the browser only. A server's page has the graph as text, under its summary and in words alone,
+up to 5,000 nodes and edges together, whose names take up to 500,000 letters there: each stands in its own entry, and once more for each end of an edge, by its first 200 letters; with 2,000 nodes and 3,000 edges that is about 30 kB, compressed. A larger graph has its
+summary there, so put what matters of it in a `<noscript>` of your own if it is to be read without a script. The buttons over the
+drawing come with the script, the room for it is kept from the start, and the drawing is `aria-busy` until it is there. Where
+scripts are off the drawing, the search and the choice of layouts are hidden, and the text can be opened.

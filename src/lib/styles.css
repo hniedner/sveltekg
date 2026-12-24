@@ -423,6 +423,20 @@
     );
 }
 
+/* As long as it is, unless the application says how high it may be. At its end the page scrolls on */
+.skg-list {
+  max-height: var(--skg-text-height, none);
+  overflow: auto;
+}
+
+/* Paper does not scroll */
+@media print {
+  .skg-list {
+    max-height: none;
+    overflow: visible;
+  }
+}
+
 .skg-item:focus {
   outline: 2px solid var(--skg-text, CanvasText);
   outline-offset: -2px;
@@ -552,4 +566,13 @@
 .skg-disabled {
   text-decoration-line: line-through;
   cursor: default;
+}
+
+/* What does nothing on a page that runs no script. The graph as text is there to read */
+@media (scripting: none) {
+  .skg-stage,
+  .skg-search,
+  .skg-chooser {
+    display: none;
+  }
 }
