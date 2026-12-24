@@ -11,7 +11,7 @@
   import GraphNotices from "./GraphNotices.svelte";
   import GraphText from "./GraphText.svelte";
   import type { Positions } from "./layout/positions.ts";
-  import { listener, warn } from "./issues.js";
+  import { teller } from "./issues.js";
   import { labelWayOf } from "./label-way.js";
   import { follow, FRAMES } from "./layout/settle.js";
   import { menuOf, type Menus } from "./menu-press.js";
@@ -27,7 +27,6 @@
   import { resolveStyles } from "./style.js";
   import type { GraphViewProps } from "./props.ts";
   import type {
-    DataIssue,
     GraphEdge,
     GraphNode,
     PictureOptions,
@@ -221,16 +220,11 @@
     without = "unsupported";
   });
 
-  // Each issue once for the same data
-  const unheard = listener();
-  const hear = (issue: DataIssue) =>
-    (ondataissue ?? warn)(own<DataIssue<Node, Edge>>(issue));
-  const tell = (issues: readonly DataIssue[]) =>
-    untrack(() => unheard(data, issues).forEach(hear));
+  const tell = teller(() => own(ondataissue));
 
   function report({ active, issues }: Positions): void {
     resolved = active ?? "own";
-    tell(issues);
+    tell(data, issues);
   }
 
   // Before the effect below: the first picture has them that way
@@ -307,7 +301,7 @@
     if (now) untrack(() => onlayout?.(now === "own" ? undefined : now));
   });
 
-  $effect(() => tell([...data.issues, ...styles.issues]));
+  $effect(() => tell(data, [...data.issues, ...styles.issues]));
 
   // With the last node that is shown, or with the drawing, goes what may hold the focus. It hears of both at any time, but
   // not of other data, for which the text itself passes it on
