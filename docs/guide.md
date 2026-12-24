@@ -216,7 +216,7 @@ neighbours is muted), `showNode` and `showEdge` (what they hide keeps its place)
 
 Over the drawing the wheel zooms and one finger moves the view, and the page does not scroll. Where the view lies in a page
 that scrolls, above all on a phone, give it `gestures="shared"`, or a finger that comes down on the drawing never gets past
-it. The wheel and one finger then scroll the page; the wheel zooms with Ctrl or Cmd held, two fingers move and zoom the view,
+it. The wheel, one finger and a pen then scroll the page; the wheel zooms with Ctrl or Cmd held, two fingers move and zoom the view,
 and nodes are dragged with the mouse only. The buttons, the keyboard, a tap and a long press do what they do in any case.
 
 `onnodecontextmenu`, `onedgecontextmenu` and `onbackgroundcontextmenu` ask for a menu, by a secondary click or a long press, and

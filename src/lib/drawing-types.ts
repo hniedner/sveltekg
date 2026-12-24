@@ -79,9 +79,15 @@ export interface Under {
 }
 
 export interface DrawingEvents {
-  onPress(at: Place, under: Under, event: MouseEvent | TouchEvent): void;
-  /** Fingers move. `keep` has them move nothing */
-  onFingers(at: readonly Place[], keep: () => void): void;
+  /** `waits`: it may yet be the page's */
+  onPress(
+    at: Place,
+    under: Under,
+    event: MouseEvent | TouchEvent,
+    waits: boolean,
+  ): void;
+  /** Fingers move. `keep` has them move nothing, and `stay` keeps the page from scrolling by them */
+  onFingers(at: readonly Place[], keep: () => void, stay: () => void): void;
   /** As `onFingers`, of the mouse or a pen */
   onPointer(keep: () => void): void;
   onLift(): void;

@@ -7,11 +7,18 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 const at = { x: 5, y: 6 };
-const touch = (...fingers: [number, number][]) =>
-  ({
-    touches: fingers.map(([clientX, clientY]) => ({ clientX, clientY })),
+const touchOf = (came: number, fingers: [number, number][]) => {
+  const touches = fingers.map(([clientX, clientY]) => ({ clientX, clientY }));
+  const changedTouches = touches.slice(-came);
+  return {
+    ...{ touches, changedTouches },
     preventDefault: vi.fn(),
-  }) as unknown as TouchEvent;
+  } as unknown as TouchEvent;
+};
+// The last of them has just come
+const touch = (...fingers: [number, number][]) => touchOf(1, fingers);
+const together = (...fingers: [number, number][]) =>
+  touchOf(fingers.length, fingers);
 const mouse = (button: number) =>
   new MouseEvent("mousedown", {
     button,
@@ -20,7 +27,7 @@ const mouse = (button: number) =>
     cancelable: true,
   });
 
-test("a finger that the browser takes to scroll the page asks for nothing and clicks nothing, until the next one comes alone", () => {
+test("a finger that the browser takes to scroll the page asks for nothing and clicks nothing, nor does one that comes beside it, until fingers come anew", () => {
   const press = new MenuPress();
   const tell = vi.fn();
   press.down(touch([50, 60]), at, tell);
@@ -34,8 +41,36 @@ test("a finger that the browser takes to scroll the page asks for nothing and cl
   press.down(touch([50, 60]), at, tell);
   expect(press.isOther).toBe(false);
   press.cancel();
+  // It has been lifted, and two come at once
+  press.down(together([50, 60], [70, 60]), at, tell);
+  expect(press.isOther).toBe(false);
+  press.cancel();
   press.down(mouse(0), at, tell);
   expect(press.isOther).toBe(false);
+});
+
+test("a press is told of at once, and one that may yet be the page's when it has clicked or asked for a menu, once", () => {
+  const press = new MenuPress();
+  const heard: string[] = [];
+  const pressed = () => void heard.push("press");
+  const menu = () => void heard.push("menu");
+  press.tell(pressed, false);
+  press.taken();
+  expect(heard.splice(0)).toEqual(["press"]);
+  press.tell(pressed, true);
+  expect(heard).toEqual([]);
+  press.taken();
+  press.taken();
+  expect(heard.splice(0)).toEqual(["press"]);
+  press.down(touch([50, 60]), at, menu);
+  press.tell(pressed, true);
+  vi.advanceTimersByTime(1000);
+  expect(heard.splice(0)).toEqual(["press", "menu"]);
+  // The browser asks for its menu, which it opens where the application has none
+  press.down(touch([50, 60]), at, undefined);
+  press.tell(pressed, true);
+  press.menu(touch([50, 60]), undefined);
+  expect(heard).toEqual(["press"]);
 });
 
 test("a finger that stays asks after half a second, where it is in the window, and then clicks and moves nothing until the next press", () => {
@@ -47,10 +82,10 @@ test("a finger that stays asks after half a second, where it is in the window, a
   expect(press.isStill).toBe(true);
   vi.advanceTimersByTime(499);
   expect(tell).not.toHaveBeenCalled();
-  expect(press.isOther).toBe(false);
+  expect([press.isOther, press.isMenu]).toEqual([false, false]);
   vi.advanceTimersByTime(1);
   expect(tell.mock.calls).toEqual([[{ x: 50, y: 60 }]]);
-  expect(press.isOther).toBe(true);
+  expect([press.isOther, press.isMenu]).toEqual([true, true]);
   expect(press.move([{ x: 90, y: 6 }])).toBe(true);
   // The browser would open its own by now
   const own = touch([50, 60]);
@@ -58,7 +93,7 @@ test("a finger that stays asks after half a second, where it is in the window, a
   expect(vi.mocked(own).preventDefault.mock.calls).toHaveLength(1);
   expect(tell).toHaveBeenCalledTimes(1);
   press.down(touch([50, 60]), at, undefined);
-  expect(press.isOther).toBe(false);
+  expect([press.isOther, press.isMenu]).toEqual([false, false]);
 });
 
 test.each<[string, (press: MenuPress) => void]>([

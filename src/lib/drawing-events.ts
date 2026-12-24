@@ -7,6 +7,7 @@ import type { Drawn } from "./drawing.ts";
 import type { Drawing, DrawingEvents, Under } from "./drawing-types.ts";
 import type { Target } from "./pointer.ts";
 import type { DrawnGraph } from "./graph.ts";
+import type { Place } from "./layout/place.ts";
 import type { GraphNode } from "./types.ts";
 import type { View } from "./view.ts";
 
@@ -57,23 +58,30 @@ function listenToPresses(
   nodeAt: NodeAt,
   events: Pick<
     DrawingEvents,
-    "onPress" | "onFingers" | "onPointer" | "onLift" | "onCancel" | "onMenu"
-  >,
+    "onFingers" | "onPointer" | "onLift" | "onCancel" | "onMenu"
+  > & {
+    onPress(at: Place, under: Under, event: MouseEvent | TouchEvent): void;
+  },
 ): void {
   const fingers = sigma.getTouchCaptor();
   // Before sigma, which drags a node with the same event
   fingers.prependListener("touchmove", (event) =>
-    events.onFingers(event.touches, () => event.preventSigmaDefault()),
+    events.onFingers(
+      event.touches,
+      () => event.preventSigmaDefault(),
+      () => event.original.preventDefault(),
+    ),
   );
-  sigma
-    .getMouseCaptor()
-    .on("mousemovebody", (event) =>
-      events.onPointer(() => event.preventSigmaDefault()),
-    );
+  const mouse = sigma.getMouseCaptor();
+  mouse.on("mousemovebody", (event) =>
+    events.onPointer(() => event.preventSigmaDefault()),
+  );
   fingers.on("touchup", () => events.onLift());
-  sigma
-    .getContainer()
-    .addEventListener("pointercancel", () => events.onCancel());
+  sigma.getContainer().addEventListener("pointercancel", (event) => {
+    events.onCancel();
+    // Of a pen sigma does not hear it (4.1.2), and the mouse would drag on. A copy, which is on nothing, is no click
+    mouse.handleUp(new PointerEvent("pointerup", event));
+  });
   const edgeOf = (key: string) =>
     sigma.getGraph().getEdgeAttribute(key, "edge");
   const press = ({ event }: SigmaEventPayload, under: Under) =>
@@ -91,22 +99,23 @@ function listenToPresses(
 // What the wheel and fingers do to the view
 function shareGestures(
   sigma: Drawn,
-  { leave, pinch }: Pick<View, "leave" | "pinch">,
+  view: Pick<View, "leave" | "pinch">,
 ): Gestures {
   const gestures = new Gestures((settings) => sigma.setSettings(settings));
+  const [container, mouse] = [sigma.getContainer(), sigma.getMouseCaptor()];
   // Before sigma, whose canvases lie in the container
-  sigma
-    .getContainer()
-    .addEventListener(
-      "pointerdown",
-      ({ pointerType }) => gestures.pointer(pointerType),
-      { capture: true },
-    );
+  container.addEventListener(
+    "pointerdown",
+    (event) => gestures.pointer(event),
+    { capture: true },
+  );
   // Not stopped: sigma leaves out some of the wheel's events and lets the zoom of an earlier one go on
-  sigma.getMouseCaptor().on("wheel", (event) => gestures.take(event, leave));
+  mouse.on("wheel", (event) => gestures.take(event, view.leave));
+  // A pen. The view has heard of the mouse by its press
+  mouse.on("mousemovebody", (event) => gestures.take(event, () => undefined));
   sigma
     .getTouchCaptor()
-    .on("touchmove", (event) => gestures.take(event, () => pinch(event)));
+    .on("touchmove", (event) => gestures.fingers(event, view));
   return gestures;
 }
 
@@ -122,8 +131,8 @@ export function listen(
   listenToPresses(sigma, nodeAt, {
     ...events,
     onPress(at, under, original) {
-      gestures.hold({ original }, view.release);
-      events.onPress(at, under, original);
+      const waits = gestures.hold({ original }, view.release);
+      events.onPress(at, under, original, waits);
     },
   });
   const click =

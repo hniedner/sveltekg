@@ -28,7 +28,10 @@ const mouse = (init: MouseEventInit = {}) =>
   });
 // As much of a touch as is read of it: jsdom makes none
 const finger = () =>
-  ({ touches: [{ clientX: 7, clientY: 8 }] }) as unknown as TouchEvent;
+  ({
+    touches: [{ clientX: 7, clientY: 8 }],
+    changedTouches: [{ clientX: 7, clientY: 8 }],
+  }) as unknown as TouchEvent;
 
 /** A graph whose application listens to everything but what it is told not to, with what a user does to its drawing */
 async function pressed(props: Partial<GraphViewProps<GraphNode>> = {}) {
@@ -50,8 +53,11 @@ async function pressed(props: Partial<GraphViewProps<GraphNode>> = {}) {
     act(keep);
     return keep.mock.calls.length > 0;
   };
-  const press = (event: MouseEvent | TouchEvent = mouse(), under = HEART) =>
-    events.onPress(AT, under, event);
+  const press = (
+    event: MouseEvent | TouchEvent = mouse(),
+    under = HEART,
+    waits = false,
+  ) => events.onPress(AT, under, event, waits);
   return {
     ...drawn,
     on,
@@ -185,7 +191,7 @@ test("a finger that stays on a node asks for its menu, and is no click", async (
   press(finger());
   // It trembles
   expect(
-    kept((keep) => events.onFingers([{ x: AT.x + 3, y: AT.y }], keep)),
+    kept((keep) => events.onFingers([{ x: AT.x + 3, y: AT.y }], keep, vi.fn())),
   ).toBe(true);
   expect(on.onnodecontextmenu).not.toHaveBeenCalled();
   vi.advanceTimersByTime(LONG);
@@ -199,7 +205,9 @@ test("a finger that moves drags the node, not before it has moved further than i
   press(finger());
   expect(drag()).toEqual([]);
   expect(
-    kept((keep) => events.onFingers([{ x: AT.x + 50, y: AT.y }], keep)),
+    kept((keep) =>
+      events.onFingers([{ x: AT.x + 50, y: AT.y }], keep, vi.fn()),
+    ),
   ).toBe(false);
   expect(drag()).toHaveLength(1);
   vi.advanceTimersByTime(LONG);
@@ -216,4 +224,40 @@ test.each([
   else events[end]();
   vi.advanceTimersByTime(LONG);
   expect(on.onnodecontextmenu).not.toHaveBeenCalled();
+});
+
+test("a finger that may yet be the page's makes its node the current one, and takes the focus, once it has tapped or asked for a menu", async () => {
+  const { on, press, events } = await pressed();
+  const field = document.body.appendChild(document.createElement("input"));
+  const current = (): unknown[] => on.oncurrent.mock.calls.splice(0).flat();
+  field.focus();
+  press(finger(), HEART, true);
+  events.onCancel();
+  events.onClick(heart, AT, finger());
+  expect(current()).toEqual([]);
+  expect(document.activeElement).toBe(field);
+  press(finger(), HEART, true);
+  events.onClick(heart, AT, finger());
+  expect(current()).toEqual([heart]);
+  expect(document.activeElement).not.toBe(field);
+  press(finger(), { node: organ }, true);
+  events.onDouble(organ, AT, finger(), vi.fn());
+  expect(current()).toEqual([organ]);
+  press(finger(), HEART, true);
+  vi.advanceTimersByTime(LONG);
+  expect(current()).toEqual([heart]);
+  field.remove();
+});
+
+test("a finger that has asked for a menu scrolls nothing any more", async () => {
+  const { press, events, kept } = await pressed();
+  const move = () =>
+    kept((stay) =>
+      events.onFingers([{ x: AT.x, y: AT.y + 50 }], vi.fn(), stay),
+    );
+  press(finger());
+  vi.advanceTimersByTime(LONG);
+  expect(move()).toBe(true);
+  press(finger());
+  expect(move()).toBe(false);
 });

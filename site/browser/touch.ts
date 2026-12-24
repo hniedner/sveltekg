@@ -5,16 +5,17 @@ import type { Spot } from "./page.ts";
 
 export type Phase = "start" | "move" | "end" | "cancel";
 
-// The fingers that are down, in the drawing's pixels, and the one the event is about. Answers whether the browser's own
+// The fingers that are down, in the drawing's pixels, the one the event is about and how many it is about. Answers whether the browser's own
 // action for the touch event, scrolling among them, was prevented
 export const finger = (
   drawing: Locator,
   kind: Phase,
   down: Spot[],
   of: Spot = down.at(-1)!,
+  count = 1,
 ) =>
   drawing.evaluate(
-    (element, { kind, down, of }) => {
+    (element, { kind, down, of, count }) => {
       const { left, top } = element.getBoundingClientRect();
       const target = element.querySelector(".sigma-mouse")!;
       const at = ({ x, y }: { x: number; y: number }) => ({
@@ -46,7 +47,10 @@ export const finger = (
         bubbles: true,
         cancelable: true,
       });
-      const changedTouches = [{ identifier: 0, target, ...at(of) }];
+      const changedTouches =
+        count > 1
+          ? touches.slice(-count)
+          : [{ identifier: 0, target, ...at(of) }];
       Object.assign(event, {
         touches,
         targetTouches: touches,
@@ -54,7 +58,7 @@ export const finger = (
       });
       return !target.dispatchEvent(event);
     },
-    { kind, down, of },
+    { kind, down, of, count },
   );
 
 // Chromium's own fingers, which scroll the page as a hand's do: each step is where all of them are by then
@@ -76,3 +80,23 @@ export async function swipe(drawing: Locator, steps: Spot[][]) {
   await send("touchEnd", []);
   await session.detach();
 }
+
+// A pen, which has no touch events, as the browser that scrolls by it tells: it takes the pen after a few pixels
+export const penScrolls = (drawing: Locator, from: Spot) =>
+  drawing.evaluate((element, { x, y }) => {
+    const { left, top } = element.getBoundingClientRect();
+    const target = element.querySelector(".sigma-mouse")!;
+    ["down", "move", "move", "cancel"].forEach((kind, step) =>
+      target.dispatchEvent(
+        new PointerEvent(`pointer${kind}`, {
+          clientX: left + x,
+          clientY: top + y - 4 * step,
+          pointerType: "pen",
+          pointerId: 20,
+          isPrimary: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      ),
+    );
+  }, from);

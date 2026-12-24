@@ -63,13 +63,14 @@ const pressing = (
   press: MenuPress,
   drags: Pick<Presses, "onDragStart" | "onDrag">,
 ): Presses => ({
-  onPress(at, under, event) {
+  onPress(at, under, event, waits) {
     pointer.press(at);
     press.down(event, at, hears.menu(under));
-    hears.press(under.node);
+    press.tell(() => hears.press(under.node), waits);
   },
-  onFingers(at, keep) {
+  onFingers(at, keep, stay) {
     if (press.move(at)) keep();
+    if (press.isMenu) stay();
   },
   onPointer(keep) {
     if (press.isOther) keep();
@@ -78,11 +79,14 @@ const pressing = (
   onCancel: () => press.cancel(),
   onMenu: (under, event) => press.menu(event, hears.menu(under)),
   onClick(...what) {
-    if (!press.isOther) pointer.click(...what);
+    if (press.isOther) return;
+    press.taken();
+    pointer.click(...what);
   },
   onDouble(target, at, event, keep) {
-    if (press.isOther) keep();
-    else pointer.double(target, at, event, keep);
+    if (press.isOther) return keep();
+    press.taken();
+    pointer.double(target, at, event, keep);
   },
   onDragStart(node, at, cancel) {
     drags.onDragStart(press.isOther ? undefined : node, at, cancel);

@@ -1,5 +1,7 @@
 // Whose the wheel and the fingers on the drawing are: the drawing's, or first the page's around it, which scrolls by
-// them.
+// them. A pen is as a finger there.
+import type { Touches } from "./pinch.ts";
+import type { View } from "./view.ts";
 
 /** What the drawing library is told */
 export interface Settings {
@@ -21,6 +23,10 @@ const isPlainWheel = ({ type, ctrlKey, metaKey }: MouseEvent | TouchEvent) =>
   type === "wheel" && !ctrlKey && !metaKey;
 const isOneFinger = (event: MouseEvent | TouchEvent) =>
   "touches" in event && event.touches.length === 1;
+const isPen = (event: MouseEvent | TouchEvent) =>
+  "pointerType" in event && event.pointerType === "pen";
+const isPages = (event: MouseEvent | TouchEvent) =>
+  [isPlainWheel, isOneFinger, isPen].some((is) => is(event));
 
 export class Gestures {
   readonly #tell: (settings: Settings) => void;
@@ -42,10 +48,13 @@ export class Gestures {
 
   /**
    * To be called when a pointer comes down, before the library hears of it: with a node under a finger it would keep the
-   * page from scrolling, to drag that
+   * page from scrolling, to drag that. A node under another button of the mouse it would keep for the next finger
    */
-  pointer(type: string): void {
-    this.#isMouse = type === "mouse";
+  pointer({
+    pointerType,
+    button,
+  }: Pick<PointerEvent, "pointerType" | "button">): void {
+    this.#isMouse = pointerType === "mouse" && button === 0;
     this.#update();
   }
 
@@ -67,7 +76,7 @@ export class Gestures {
   }
 
   #isPages(original: MouseEvent | TouchEvent): boolean {
-    return this.#isShared && (isPlainWheel(original) || isOneFinger(original));
+    return this.#isShared && isPages(original);
   }
 
   /** `view` hears of a movement that is for it. The library does nothing with any other, nor hints at what would be */
@@ -76,9 +85,22 @@ export class Gestures {
     else view();
   }
 
-  /** The same of a press, which may yet be a tap in any case */
-  hold({ original }: Pick<Told, "original">, view: () => void): void {
-    if (!this.#isPages(original)) view();
+  /** The same of a press, which may yet be a tap in any case. Answers whether it may yet be the page's */
+  hold({ original }: Pick<Told, "original">, view: () => void): boolean {
+    const isPages = this.#isPages(original);
+    if (!isPages) view();
+    return isPages;
+  }
+
+  /** The same of fingers. One that came down beside the drawing has told of no press that would have taken the view */
+  fingers(
+    event: Told & Touches,
+    { leave, pinch }: Pick<View, "leave" | "pinch">,
+  ): void {
+    this.take(event, () => {
+      if (this.#isShared && !event.sigmaDefaultPrevented) leave();
+      pinch(event);
+    });
   }
 
   /** By a second tap the library zooms, unless it is told not to */

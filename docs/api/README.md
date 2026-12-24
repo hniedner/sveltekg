@@ -910,7 +910,7 @@ An edge's own style, over the graph's, as `nodeStyle`
 > `optional` **gestures?**: `"drawing"` \| `"shared"`
 
 Whose the wheel and one finger are. `drawing`, the default: they zoom and move the view, and over it the page does
-not scroll. `shared`: they scroll the page; the wheel zooms with Ctrl or Cmd held, two fingers move and zoom the
+not scroll. `shared`: they scroll the page, as a pen does; the wheel zooms with Ctrl or Cmd held, two fingers move and zoom the
 view, and nodes are dragged with the mouse only. Choose `shared` where the view lies in a page that scrolls, above
 all on a phone: one finger that comes down on the drawing would not get past it. It may change at any time
 
