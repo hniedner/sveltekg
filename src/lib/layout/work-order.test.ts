@@ -6,10 +6,10 @@ import { apart, type Seat } from "./ranks/seats.ts";
 import { startOf } from "./ranks/start.ts";
 import { graph, random } from "../../../test/graphs.ts";
 
-const WIDE = 200;
-const PARENTS = 60;
+const WIDE = 1000;
+const PARENTS = 25;
 
-// Under one root a rank of 200, and under that another, each of which hangs on 60 of the first: once through all
+// Under one root a rank of 1,000, and under that another, each of which hangs on 25 of the first: once through all
 // neighbours is more work than the search may take
 function dense() {
   const next = random(1);
@@ -49,8 +49,8 @@ function counted(hasStood: boolean) {
   return { ranks, reads, seats: seats.length };
 }
 
-// As the code is, about 8 readings of the nodes and 36 of the first rank for each seat and way that it sets out; with a
-// search that does not end there, over 80 and over 45
+// How often a seat is read is no promise, but tells of the work without a clock. As the code is, about 19 readings of the
+// first rank for each seat and way that it sets out, and 31 with a search that does not end there
 test.each([
   ["that stood, which it sets out on one way", true, 1],
   ["that is new, which it sets out on two ways", false, 2],
@@ -59,7 +59,7 @@ test.each([
   (_, hasStood, ways) => {
     const { ranks, reads, seats } = counted(hasStood);
     expect(ranks.flat()).toHaveLength(seats);
-    expect(reads.nodes).toBeLessThan(25 * ways * seats);
-    expect(reads.first).toBeLessThan(43 * ways * seats);
+    expect(reads.nodes).toBeLessThan(40 * ways * seats);
+    expect(reads.first).toBeLessThan(25 * ways * seats);
   },
 );
