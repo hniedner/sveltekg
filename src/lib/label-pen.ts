@@ -106,6 +106,8 @@ export class Pen {
     this.#context.restore();
     return width;
   });
+  // Names are cut to the same twice: when room is made for them, and for the picture
+  readonly #cuts = new Map<string, string>();
   #font = "";
   #slantedFont = "";
   #height = 0;
@@ -128,13 +130,22 @@ export class Pen {
   }
 
   /** As much of a text as fits into a width. What is tried on the way there is not remembered */
-  readonly cut = (text: string, most: number): string =>
-    shorten(text, this.#measure, most);
+  readonly cut = (text: string, most: number): string => {
+    const asked = `${most} ${text}`;
+    const cut = this.#cuts.get(asked) ?? shorten(text, this.#measure, most);
+    this.#cuts.set(asked, cut);
+    return cut;
+  };
+
+  #forgetOwn(): void {
+    this.#slanted.forget();
+    this.#cuts.clear();
+  }
 
   /** The texts are to be measured anew */
   forget(): void {
     this.#widths.forget();
-    this.#slanted.forget();
+    this.#forgetOwn();
   }
 
   /** Texts are measured from now on for a graph that is to be drawn next */
@@ -146,7 +157,7 @@ export class Pen {
 
   /** Another graph is drawn: what was measured is forgotten, but for what was so for this one */
   next(): void {
-    this.#slanted.forget();
+    this.#forgetOwn();
     if (!this.#known.isAhead) this.#widths.forget();
     this.#known.isAhead = false;
   }
@@ -180,7 +191,7 @@ export class Pen {
     this.#font = font;
     this.#slantedFont = `italic ${fontWeight} ${fontSize} ${fontFamily}`;
     this.#height = LINE * parseFloat(fontSize);
-    this.#slanted.forget();
+    this.#forgetOwn();
     if (font !== this.#known.font) this.#widths.forget();
     this.#known.font = font;
     return true;
