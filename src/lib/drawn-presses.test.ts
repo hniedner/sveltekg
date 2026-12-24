@@ -64,15 +64,15 @@ async function pressed(props: Partial<GraphViewProps<GraphNode>> = {}) {
     events,
     kept,
     press,
-    /** Pressed and let go, a little beside where it was pressed */
+    /** Pressed and let go */
     click: (target: GraphNode | "background", event = mouse()) => {
       press(event, typeof target === "string" ? {} : { node: target });
-      events.onClick(target, { x: AT.x + 1, y: AT.y }, event);
+      events.onClick(target, event);
     },
     double: (target: GraphNode, event = mouse()) =>
       kept((keep) => {
         press(event, { node: target });
-        events.onDouble(target, AT, event, keep);
+        events.onDouble(target, event, keep);
       }),
     /** Drags the node by 5 along x, and answers what the drawing was asked for */
     drag: (cancel = () => {}) =>
@@ -99,7 +99,7 @@ test("a click hands over the application's own node and whether it adds, and one
 test("a press that is let go elsewhere is no click", async () => {
   const { on, press, events } = await pressed();
   press();
-  events.onClick(heart, { x: AT.x + 50, y: AT.y }, mouse());
+  events.onClick(heart, mouse({ clientX: 57 }));
   expect(on.onnodeclick).not.toHaveBeenCalled();
 });
 
@@ -196,7 +196,7 @@ test("a finger that stays on a node asks for its menu, and is no click", async (
   expect(on.onnodecontextmenu).not.toHaveBeenCalled();
   vi.advanceTimersByTime(LONG);
   expect(on.onnodecontextmenu.mock.calls).toEqual([[heart, { x: 7, y: 8 }]]);
-  events.onClick(heart, AT, finger());
+  events.onClick(heart, finger());
   expect(on.onnodeclick).not.toHaveBeenCalled();
 });
 
@@ -233,15 +233,15 @@ test("a finger that may yet be the page's makes its node the current one, and ta
   field.focus();
   press(finger(), HEART, true);
   events.onCancel();
-  events.onClick(heart, AT, finger());
+  events.onClick(heart, finger());
   expect(current()).toEqual([]);
   expect(document.activeElement).toBe(field);
   press(finger(), HEART, true);
-  events.onClick(heart, AT, finger());
+  events.onClick(heart, finger());
   expect(current()).toEqual([heart]);
   expect(document.activeElement).not.toBe(field);
   press(finger(), { node: organ }, true);
-  events.onDouble(organ, AT, finger(), vi.fn());
+  events.onDouble(organ, finger(), vi.fn());
   expect(current()).toEqual([organ]);
   press(finger(), HEART, true);
   vi.advanceTimersByTime(LONG);

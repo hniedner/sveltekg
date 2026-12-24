@@ -89,7 +89,10 @@ function listenToPresses(
     events.onPress(event, under, event.original);
   const menu = ({ event }: SigmaEventPayload, under: Under) =>
     events.onMenu(under, event.original);
-  sigma.on("downNode", (on) => press(on, { node: nodeAt(on.node) }));
+  sigma.on("downNode", (on) => {
+    const now = () => nodeAt(on.node);
+    press(on, { node: now(), now });
+  });
   sigma.on("downEdge", (on) => press(on, { edge: edgeOf(on.edge) }));
   sigma.on("downStage", (on) => press(on, {}));
   sigma.on("rightClickNode", (on) => menu(on, { node: nodeAt(on.node) }));
@@ -154,12 +157,12 @@ export function listen(
   const click =
     <Payload extends SigmaEventPayload>(target: (payload: Payload) => Target) =>
     (payload: Payload) =>
-      events.onClick(target(payload), payload.event, payload.event.original);
+      events.onClick(target(payload), payload.event.original);
   const double =
     <Payload extends SigmaEventPayload>(target: (payload: Payload) => Target) =>
     (payload: Payload) => {
       const { event } = payload;
-      events.onDouble(target(payload), event, event.original, () =>
+      events.onDouble(target(payload), event.original, () =>
         payload.preventSigmaDefault(),
       );
       gestures.double(event, view.leave);

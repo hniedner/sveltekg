@@ -8,9 +8,10 @@ type Press = MouseEvent | TouchEvent;
 const LONG = 500;
 const STILL = 10;
 
-const pointOf = (event: Press): MenuPoint => {
+/** Where in the window it is; of a finger that is lifted, where that was */
+export const pointOf = (event: Press): MenuPoint => {
   const { clientX: x, clientY: y } =
-    "touches" in event ? event.touches[0] : event;
+    "touches" in event ? (event.touches[0] ?? event.changedTouches[0]) : event;
   return { x, y };
 };
 

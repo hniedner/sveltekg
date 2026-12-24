@@ -147,3 +147,10 @@ button:not([class]) {
   align-items: center;
   gap: 8px;
 }
+
+.about {
+  height: 30px;
+}
+.about-far {
+  height: 80px;
+}

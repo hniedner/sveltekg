@@ -90,6 +90,8 @@ export interface Drawing {
 export interface Under {
   readonly node?: GraphNode | undefined;
   readonly edge?: GraphEdge | undefined;
+  /** The node as it is later on, if it is still drawn */
+  readonly now?: () => GraphNode | undefined;
 }
 
 export interface DrawingEvents {
@@ -111,11 +113,10 @@ export interface DrawingEvents {
   onCancel(): void;
   /** The browser is about to open its own menu there */
   onMenu(under: Under, event: MouseEvent | TouchEvent): void;
-  onClick(target: Target, at: Place, event: MouseEvent | TouchEvent): void;
+  onClick(target: Target, event: MouseEvent | TouchEvent): void;
   /** `keep` stops the zoom that sigma does */
   onDouble(
     target: Target,
-    at: Place,
     event: MouseEvent | TouchEvent,
     keep: () => void,
   ): void;

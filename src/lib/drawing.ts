@@ -126,6 +126,8 @@ const newSigma = (
       itemSizesReference: "screen",
       zoomToSizeRatioFunction: (ratio) => 1 / share(ratio),
       minNodeSize: 0,
+      // Pointer decides what is a tap: sigma measures in the drawing, which may have moved under the finger
+      tapMoveTolerance: Infinity,
       stagePadding: PADDING,
       // Of which sigma draws half
       minEdgeThickness: 1,
