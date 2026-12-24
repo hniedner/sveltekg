@@ -102,7 +102,8 @@ are written:
 
 - In `radial`, a node with three or more under it is read by all that hangs on it. Where nothing else is free its name covers
   a part of any number of lines, on a ground, those of other nodes too. The same holds in every layout for the root and for
-  nodes that you draw larger. No name covers a node, the head of an arrow or another name.
+  nodes that you draw larger. With `pills` it holds for such families in `hierarchy` too. No name covers a node or another
+  name, and the head of an arrow only where a name that is to be there in any case has no other place.
 - `pills` name more nodes where edges are dense, from about 80 nodes on, in `hierarchy` and `radial`. In a graph with much
   room they bring nothing, and under `force` little, since there nodes are in the way, which no name covers.
 - A change of `labels` moves nothing in the drawing, and leaves the graph as text and the names for assistive technology as
