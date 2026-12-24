@@ -116,10 +116,16 @@ package/dist/layout/polish.d.ts
 package/dist/layout/polish.js
 package/dist/layout/positions.d.ts
 package/dist/layout/positions.js
+package/dist/layout/radial-calm.d.ts
+package/dist/layout/radial-calm.js
+package/dist/layout/radial-directions.d.ts
+package/dist/layout/radial-directions.js
 package/dist/layout/radial-fold.d.ts
 package/dist/layout/radial-fold.js
 package/dist/layout/radial-lines.d.ts
 package/dist/layout/radial-lines.js
+package/dist/layout/radial-needs.d.ts
+package/dist/layout/radial-needs.js
 package/dist/layout/radial-rings.d.ts
 package/dist/layout/radial-rings.js
 package/dist/layout/radial-size.d.ts

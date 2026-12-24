@@ -23,7 +23,8 @@ function openedOf(slots: readonly Slot[], before: Places): Slot | undefined {
   return best;
 }
 
-const middleOf = (values: number[]): number =>
+/** The one in the middle by size, or 0 */
+export const middleOf = (values: number[]): number =>
   values.sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
 
 /** So that the node that was opened stays, and at the other side most of the nodes. `placeOf`: where a slot would be */
