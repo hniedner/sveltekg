@@ -648,7 +648,8 @@ By the `type` of a node
 
 ### GraphViewMessages
 
-The component's own words. An application replaces any of them, for example to translate them.
+The component's own words. An application replaces any of them, for example to translate them. The English ones, and those
+of the other parts, are in `dist/messages.js` of the package
 
 #### Properties
 

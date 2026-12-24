@@ -27,7 +27,10 @@ export interface GraphEdge {
   readonly data?: unknown;
 }
 
-/** The component's own words. An application replaces any of them, for example to translate them. */
+/**
+ * The component's own words. An application replaces any of them, for example to translate them. The English ones, and those
+ * of the other parts, are in `dist/messages.js` of the package
+ */
 export interface GraphViewMessages {
   /** In place of a graph without nodes. This and the next five are told by a screen reader when they come */
   readonly empty: string;

@@ -518,8 +518,9 @@ component is mounted anew, by a `{#key}` around it for example.
 
 ## Size, tokens and classes
 
-`--skg-height` is the height of the drawing; it is as wide as the element around it. Set the tokens on that element, or on
-`:root` for all graphs:
+`--skg-height` is the height of the drawing; it is as wide as the element around it. Set the tokens on `:root` for all graphs, or
+on an element that holds the other parts of the graph too: the samples of `GraphLegend` stand on `--skg-drawing`, and on another
+surface than the drawing's they may not be seen.
 
 | Token                              | What it colours                                | Default                       |
 | ---------------------------------- | ---------------------------------------------- | ----------------------------- |
@@ -541,16 +542,46 @@ package's own and may change in any version.
 
 ## Words
 
-`messages` replaces any of the component's words, each on its own, as to translate them. The defaults are English
-([messages.ts](../src/lib/messages.ts)). `GraphSearch`, `GraphLegend` and `GraphLayoutChooser` take `messages` of their
+`messages` replaces any of the component's words, each on its own, as to translate them. The defaults are English;
+all of them stand in one file, to translate from: `node_modules/@coding_doc/sveltekg/dist/messages.js` of your installed version, or
+[messages.ts](../src/lib/messages.ts) here. The [API reference](api/README.md#graphviewmessages) says where each is used. `GraphSearch`, `GraphLegend` and `GraphLayoutChooser` take `messages` of their
 own; the name of the overview map is `overview` in those of `GraphView`, and a menu's words are its `label` and `items`.
 
 ## Content-security policy and server render
 
 The package adds no style attribute, inline style or script, worker or `blob:` source, and its tests run under
 `default-src 'self'; script-src 'self'; style-src 'self'`. SvelteKit itself has an element with a style attribute, which tells
-assistive technology of a new route. Allow it in `style-src-attr` by its hash together with `'unsafe-hashes'`, as the [application of the install
-test](../consumer/vite.config.js) does.
+assistive technology of a new route. This lets it have that style and no other:
+
+```js
+// vite.config.js of an application with SvelteKit 3
+import adapter from "@sveltejs/adapter-node";
+import { sveltekit } from "@sveltejs/kit/vite";
+
+export default {
+  plugins: [
+    sveltekit({
+      adapter: adapter(),
+      csp: {
+        directives: {
+          "default-src": ["self"],
+          "script-src": ["self"],
+          "style-src": ["self"],
+          "style-src-attr": [
+            "unsafe-hashes",
+            "sha256-S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo=",
+          ],
+        },
+      },
+    }),
+  ],
+};
+```
+
+It takes both: without `unsafe-hashes` a hash holds for `<style>` elements only, and browsers go on refusing the attribute.
+Tried with SvelteKit 3.7 in Chromium, Firefox and WebKit. Where another version has another style, the browser's console
+names its hash. If you leave the style refused, there is a message in the console, and in Firefox the page's title stands in the
+page after a change of route.
 
 The drawing library is loaded in the browser only. A server's page has the graph as text, under its summary and in words alone,
 up to 5,000 nodes and edges together; with 2,000 nodes and 3,000 edges that is about 30 kB, compressed. A larger graph has its
