@@ -41,3 +41,19 @@ test.each<[string, string[], string[][]]>([
 ])("%s", (_, lines, lanes) => {
   expect(lanesFor(spans(...lines))).toEqual(lanes);
 });
+
+// A thousand lines round each other, and four thousand
+test("four times as many lines are not sixteen times the work", () => {
+  const looks = (count: number) => {
+    let reads = 0;
+    const lines = Array.from({ length: count }, (_, i) => {
+      const line = { key: String(i), from: count - i };
+      return Object.defineProperty(line, "to", {
+        get: () => ((reads += 1), count + i),
+      }) as typeof line & { to: number };
+    });
+    lanesFor(lines);
+    return reads;
+  };
+  expect(looks(4_000) / looks(1_000)).toBeLessThan(8);
+});

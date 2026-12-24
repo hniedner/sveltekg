@@ -1,5 +1,4 @@
 import type { GraphData } from "./data.ts";
-import { written } from "./label-text.js";
 import { textOfType } from "./type-labels.js";
 import type { GraphNode } from "./types.ts";
 
@@ -59,21 +58,29 @@ export function graphAsText(
   }));
 }
 
-// So many letters of names, or a server's page is larger than what it is for
+// So many letters, or a server's page is larger than what it is for
 const MOST_LETTERS = 500_000;
 
-const lettersOf = (groups: readonly TextGroup[]): number =>
-  groups
-    .flatMap(({ nodes }) => nodes)
-    .reduce((sum, { label }) => sum + written(label).length, 0);
+const lengthOf = (text: string | undefined): number =>
+  String(text ?? "").length;
 
-/** Whether a server's page is to have them. The name of a node is in its own entry in full, and once for each edge */
-export const isShort = (entries: readonly TextEntry[]): boolean =>
-  entries.reduce(
-    (sum, { node, leaving, arriving }) =>
-      sum +
-      String(node.label ?? "").length +
-      lettersOf(leaving) +
-      lettersOf(arriving),
-    0,
-  ) <= MOST_LETTERS;
+const lettersOf = (
+  { node, leaving, arriving }: TextEntry,
+  links: ReadonlyMap<GraphNode, string>,
+): number => {
+  const groups = [...leaving, ...arriving];
+  const texts = [
+    ...[node.label, node.type],
+    ...groups.map(({ relation }) => relation),
+    ...groups.flatMap(({ nodes }) => nodes.map((other) => links.get(other))),
+  ];
+  return texts.reduce((sum, text) => sum + lengthOf(text), 0);
+};
+
+/** Whether a server's page is to have them. `links`: what a node is called at the other end of an edge */
+export const isShort = (
+  entries: readonly TextEntry[],
+  links: ReadonlyMap<GraphNode, string>,
+): boolean =>
+  entries.reduce((sum, entry) => sum + lettersOf(entry, links), 0) <=
+  MOST_LETTERS;

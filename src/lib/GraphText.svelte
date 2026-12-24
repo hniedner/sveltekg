@@ -55,7 +55,6 @@
   const isFew = $derived(IS_SERVER && size <= MOST_SENT);
 
   const entries = $derived(open || isFew ? graphAsText(data, edgeLabels) : []);
-  const sent = $derived(isFew && isShort(entries));
   const chosen = $derived(new Set(selected));
   let list = $state<HTMLElement>();
   let summary = $state<HTMLElement>();
@@ -75,8 +74,17 @@
   const nameOf = (node: GraphNode) =>
     labelOf(node) || words.node("", node.type);
 
-  // At the other end of an edge: as much as a drawing writes, for a node can be in the entries of thousands
-  const linkOf = (node: GraphNode) => written(nameOf(node));
+  // At the other end of an edge: as much as a drawing writes, and made once, for a node can be in the entries of thousands
+  const links = $derived(
+    new Map(
+      entries.map(({ node }) => {
+        const type = node.type && written(node.type);
+        return [node, written(labelOf(node) || words.node("", type))];
+      }),
+    ),
+  );
+  const linkOf = (node: GraphNode) => links.get(node)!;
+  const sent = $derived(isFew && isShort(entries, links));
 
   // In its own entry
   const titleOf = (node: GraphNode) =>

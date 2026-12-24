@@ -1,7 +1,7 @@
 // @vitest-environment node
 // Plain Node, as a server render runs: no DOM and no WebGL.
 import { render } from "svelte/server";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import MapHost from "../../test/MapHost.svelte";
 import { unusable } from "../../test/unusable-words.ts";
 import type { GraphViewProps } from "./index.ts";
@@ -144,6 +144,33 @@ test.each([
     expect(markup.length).toBeLessThan(1_500_000);
   },
 );
+
+// A node that is told by its type alone is named by the words for that
+test("the words for a node are asked for a few times, however many edges it has, and with no more of a long type than is read", async () => {
+  const node = vi.fn(DEFAULT_MESSAGES.node);
+  const nodes = [
+    { id: "a", label: "", type: "x".repeat(50_000) },
+    { id: "b", label: "Heart" },
+  ];
+  const edges = Array.from({ length: 4_000 }, () => ({
+    source: "b",
+    target: "a",
+  }));
+  const markup = await markupOf({ nodes, edges, messages: { node } });
+  expect(node.mock.calls.length).toBeLessThan(20);
+  expect(markup.length).toBeLessThan(1_500_000);
+});
+
+test("long relations count for how large a server's page is", async () => {
+  const relations = async (letters: number) =>
+    read(
+      await markupOf({
+        edges: [{ source: "a", target: "b", label: "&".repeat(letters) }],
+      }),
+    ).length;
+  expect(await relations(100)).toBeGreaterThan(1);
+  expect(await relations(600_000)).toBe(1);
+});
 
 test.each(unusable(DEFAULT_MESSAGES))(
   "%s leave the drawing and the text their own names",

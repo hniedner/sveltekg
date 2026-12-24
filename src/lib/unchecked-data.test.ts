@@ -209,6 +209,24 @@ test("options that hold no null reach an own layout as the application's own obj
   expect(optionsOf(undefined)).toEqual({});
 });
 
+test.each(["", 0, NaN, "sideways", "toString"])(
+  "a direction of %s, as from an address, is taken for auto",
+  (direction) => {
+    const data = graph("a b c d", "a>b b>c b>d");
+    expect(
+      layOut(data, "hierarchy", { direction: direction as "auto" }),
+    ).toEqual(layOut(data, "hierarchy", {}));
+  },
+);
+
+test("a label that is a list is made into text a few times, however many edges its node has", async () => {
+  const label = ["Heart"];
+  const text = vi.spyOn(label, "toString");
+  const edges = Array.from({ length: 500 }, () => ({ ...GOOD.edges[0] }));
+  await shown([{ id: "a", label }, GOOD.nodes[1]], edges);
+  expect(text.mock.calls.length).toBeLessThan(50);
+});
+
 test.each(["force", "hierarchy", "radial", "auto"] as const)(
   "options of null, as from a stored setting, are those by default in %s",
   (layout) => {

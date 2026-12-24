@@ -26,6 +26,7 @@ export interface DrawnHierarchy extends Drawn {
 
 type Pair = readonly [source: number, target: number];
 
+const WAYS: readonly Direction[] = ["BT", "TB", "LR", "RL"];
 const isLying = (direction: Direction) =>
   direction === "LR" || direction === "RL";
 
@@ -183,7 +184,8 @@ export function drawHierarchy(
   before?: Places,
 ): DrawnHierarchy {
   const { hierarchyTypes, direction } = options;
-  const wanted = direction === "auto" ? undefined : direction;
+  // Any other, as from an address, is `auto`
+  const wanted = WAYS.find((way) => way === direction);
   const edges = edgesOf(data, options);
   const numbers = new Map(data.nodes.map(({ id }, index) => [id, index]));
   const pairs = edges.map(({ source, target }): Pair => [
