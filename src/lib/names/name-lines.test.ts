@@ -170,3 +170,7 @@ test("spaces side by side are one place to break, so that no line of a name is e
   expect(foldOf("amber   kettle", TEXT, 2)).toEqual(["amber", "kettle"]);
   expect(foldOf("amber   kettle", TEXT, 3)).toBeUndefined();
 });
+
+test("a name of a long word and a short one, longer than a short name, can be written on two lines", () => {
+  expect(ways(`${"amber".repeat(3)} ab`)).toEqual([1, 2]);
+});
