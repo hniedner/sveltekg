@@ -62,7 +62,7 @@ export function browser({ slow = false, still = false }: Browser = {}): void {
 }
 
 /** The browser's frames, which come when the test has them come */
-function frames() {
+export function frames() {
   const waiting = new Map<number, () => void>();
   let count = 0;
   let time = 0;
@@ -89,7 +89,7 @@ function frames() {
 }
 
 /** Gives all elements a size, which none has in jsdom, and tells those who asked for it */
-function sizes({ width, height }: Seen["view"]) {
+export function sizes({ width, height }: Seen["view"]) {
   const told = new Set<() => void>();
   vi.stubGlobal(
     "ResizeObserver",
