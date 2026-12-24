@@ -145,6 +145,17 @@ test("the frame is what is seen of the graph, and it and the dots are put anew w
   expect(painted).toEqual([RED, BLUE]);
 });
 
+test("a map that changes its size while the pointer holds it is painted sharp for the new one", async () => {
+  const { map } = shown();
+  await fireEvent.pointerDown(map, { button: 0, isPrimary: true });
+  size(300, 200);
+  resize();
+  expect(map.querySelector("canvas")).toMatchObject({
+    width: 300,
+    height: 200,
+  });
+});
+
 test("without a drawing there is no map, and with the next one it is back", async () => {
   const { over, rerender, draw, center } = shown();
   const isThere = () => screen.queryByRole("img") !== null;

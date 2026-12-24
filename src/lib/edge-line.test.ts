@@ -119,3 +119,15 @@ test("between two loops of a node there is no less room with wide lines than wit
   expect(room(1)).toBeGreaterThan(0);
   expect(room(6)).toBeGreaterThanOrEqual(room(1));
 });
+
+// The names are kept clear of each piece of a line that is told: one that is straight is one piece
+test.each([
+  ["a straight one", { path: "line" }],
+  [
+    "a straight one that still has the bend of a curve",
+    { path: "line", curvature: 0.4 },
+  ],
+  ["a curve that does not bend", { path: "curved", curvature: 0 }],
+] as const)("%s is told by its two ends and no point between", (_, line) => {
+  expect(pointsOf(from, to, line)).toEqual([0, 100, 200, 100]);
+});
