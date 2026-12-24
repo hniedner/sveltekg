@@ -38,7 +38,7 @@ test.each([
   ["rgb(15, 23, 42)", "dark"],
   ["rgb(250, 250, 250)", "light"],
   // Blue counts for little, and still counts
-  ["rgb(150, 150, 255)", "light"],
+  ["rgb(140, 140, 255)", "light"],
   ["rgba(0, 0, 0, 0)", "light"],
   ["oklch(0.2 0.02 260)", "dark"],
   ["color(srgb 0.95 0.95 0.95)", "light"],

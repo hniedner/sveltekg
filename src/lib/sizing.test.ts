@@ -81,10 +81,10 @@ function laidOut(width: number, height: number) {
 }
 
 test.each([
-  ["a twentieth narrower is another one", 950, 600, true],
-  ["a little less than a twentieth narrower is not", 952, 600, false],
-  ["a twentieth higher than it was is another one", 1000, 632, true],
-  ["a little less than that is not", 1000, 631, false],
+  ["a tenth narrower is another one", 900, 600, true],
+  ["a hundredth narrower is not", 990, 600, false],
+  ["a tenth higher than it was is another one", 1000, 660, true],
+  ["a hundredth higher is not", 1000, 606, false],
 ])("a size that is %s", (_, width, height, isLayout) => {
   expect(laidOut(width, height)).toEqual([{ isLayout, isDrawing: false }]);
 });

@@ -125,17 +125,19 @@ test("outside of a graph the map says where it belongs", () => {
   expect(() => render(GraphMinimap)).toThrow(/GraphMinimap.*GraphView/);
 });
 
-const CORNER = wayOf([dot(0, 0), dot(140, 84)], MAP).from({ x: 0, y: 0 });
-const scaled = (by: number, down = 0) =>
-  wayOf(
-    [dot(0, 0), dot(140, 84)].map(({ x, y }) =>
+function scaled(by: number, down = 0) {
+  const corners = [dot(0, 0), dot(140, 84)];
+  const corner = wayOf(corners, MAP).from({ x: 0, y: 0 });
+  return wayOf(
+    corners.map(({ x, y }) =>
       dot(
-        CORNER.x + by * (x - CORNER.x),
-        CORNER.y + by * (y - CORNER.y) + down,
+        corner.x + by * (x - corner.x),
+        corner.y + by * (y - corner.y) + down,
       ),
     ),
     MAP,
   );
+}
 
 test("the graph lies the same way in the map until it has another scale or another place, also along one side only", () => {
   expect(isSameWay(scaled(1), scaled(1))).toBe(true);

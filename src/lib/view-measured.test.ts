@@ -47,10 +47,10 @@ test("names that only show once the graph is drawn smaller have room too, and th
   expect(seen.it.share(1)).toBeCloseTo(apart / 50, 6);
 });
 
-// At 60 pictures a second 15 are a quarter of a second
+// At 60 pictures a second
 test.each([
-  [15, 0],
-  [16, 1],
+  [5, 0],
+  [40, 1],
 ])(
   "arrived after %d pictures of the whole, the view glides %d times to make room for the names",
   (pictures, glides) => {

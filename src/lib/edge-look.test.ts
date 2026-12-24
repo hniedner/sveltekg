@@ -137,6 +137,21 @@ test.each([
   },
 );
 
+test.each([
+  ["with the curve first", ["own", "", "other"]],
+  ["with the curve last", ["", "other", "own"]],
+])("each two of three edges lie apart, %s", (_, types) => {
+  const edges = types.map((type) => ({ source: "a", target: "b", type }));
+  const { graph } = drawn(edges, undefined, curvedOwn);
+  const [one, two, three] = middles(graph);
+  for (const pair of [
+    [one, two],
+    [two, three],
+    [three, one],
+  ])
+    expect(apart(pair)).toBeGreaterThan(10);
+});
+
 const PAIR = [
   { source: "a", target: "b" },
   { source: "a", target: "b", type: "other" },

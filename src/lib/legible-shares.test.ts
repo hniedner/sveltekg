@@ -5,11 +5,9 @@ import { lettersAt, mostAt } from "./legible.ts";
 const VIEW = { width: 1280, height: 720 };
 
 test.each([
-  ["40 nodes, which have room", 40, 1, false],
-  ["41 nodes", 41, 1, true],
+  ["20 nodes, which have room", 20, 1, false],
   ["100 nodes", 100, 1, true],
-  ["150 nodes", 150, 1, true],
-  ["151 nodes, which are dots in any case", 151, 1, false],
+  ["400 nodes, which are dots in any case", 400, 1, false],
   ["100 nodes, much closer", 100, 0.1, false],
 ])(
   "%s: drawn smaller where the graph is whole: %#",

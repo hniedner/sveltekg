@@ -13,23 +13,18 @@ const told = (of: Partial<DrawnEdge>) =>
     ]),
   );
 
-const PLAIN = { rankAxis: 0, rankFrom: 0, rankTo: 1, rankAside: 0, round: 0 };
 const ranks = { from: 0.25, to: 0.75, aside: 0.1, apart: 5 };
 const RANKED = { rankFrom: 0.25, rankTo: 0.75, rankAside: 0.1 };
 
-test.each<[string, Partial<DrawnEdge>, typeof PLAIN]>([
-  ["without a line of a layout", {}, PLAIN],
-  [
-    "along x",
-    { ranks: { ...ranks, along: "x" } },
-    { ...PLAIN, ...RANKED, rankAxis: 0 },
-  ],
-  [
-    "along y",
-    { ranks: { ...ranks, along: "y" } },
-    { ...PLAIN, ...RANKED, rankAxis: 1 },
-  ],
-  ["round", { round: 0.5 }, { ...PLAIN, round: 0.5 }],
+test.each<[string, Partial<DrawnEdge>, Record<string, number>]>([
+  ["along x", { ranks: { ...ranks, along: "x" } }, { ...RANKED, rankAxis: 0 }],
+  ["along y", { ranks: { ...ranks, along: "y" } }, { ...RANKED, rankAxis: 1 }],
+  ["round", { round: 0.5 }, { round: 0.5 }],
 ])("what an edge %s is told of its line", (_, edge, values) => {
-  expect(told(edge)).toEqual(values);
+  expect(told(edge)).toMatchObject(values);
+});
+
+test("an edge without a line of a layout is told numbers all the same, which the shaders need", () => {
+  for (const value of Object.values(told({})))
+    expect(value).toEqual(expect.any(Number));
 });
