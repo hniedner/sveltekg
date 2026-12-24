@@ -61,9 +61,8 @@ const markupOf = async (props: Partial<GraphViewProps> = {}) => {
 // What is there to read, element by element
 const read = (markup: string) =>
   markup
-    .replace(/<!--.*?-->/g, "")
-    .split(/<[^>]*>/)
-    .map((words) => words.trim())
+    .split("<")
+    .map((part) => part.slice(part.indexOf(">") + 1).trim())
     .filter(Boolean);
 
 test("a server's page has the whole graph as text, each node with its type and its edges, in a part that is closed", async () => {
