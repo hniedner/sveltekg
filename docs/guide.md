@@ -115,14 +115,14 @@ are written:
 
 ## Layouts
 
-| `layout`     | What it is for                                                                                     |
-| ------------ | -------------------------------------------------------------------------------------------------- |
-| `auto`       | the one of the next three that fits the data, see below                                            |
-| `force`      | any graph; it settles before the user's eyes, about two seconds for 2,000 nodes on a fast computer |
-| `hierarchy`  | ranks, each parent beyond its children, with the edges led between the nodes                       |
-| `radial`     | one node in the middle and the others around it by their steps, children beside their parent       |
-| `concentric` | the nodes with the most edges in the middle                                                        |
-| `grid`       | rows and columns                                                                                   |
+| `layout`     | What it is for                                                                                       |
+| ------------ | ---------------------------------------------------------------------------------------------------- |
+| `auto`       | the one of the next three that fits the data, see below                                              |
+| `force`      | any graph; it settles before the user's eyes, about three seconds for 2,000 nodes on a fast computer |
+| `hierarchy`  | ranks, each parent beyond its children, with the edges led between the nodes                         |
+| `radial`     | one node in the middle and the others around it by their steps, children beside their parent         |
+| `concentric` | the nodes with the most edges in the middle                                                          |
+| `grid`       | rows and columns                                                                                     |
 
 `auto` is the default, and chooses by the data alone:
 
@@ -214,6 +214,10 @@ The application owns the state and passes it in: `selected` (ids), `spotlight` (
 neighbours is muted), `showNode` and `showEdge` (what they hide keeps its place). It hears of `onnodeclick`,
 `onnodedblclick` and `onbackgroundclick`. The second argument of a click on a node says whether it is `additive`, with Ctrl, Cmd or Shift: for a selection of several. A node can be dragged and stays there until the next layout, unless `draggable={false}`. `controls={false}` takes the buttons to zoom away.
 
+The wheel and one finger belong to the drawing: over it they zoom and move the view, and the page does not scroll. In a page
+that scrolls leave a margin beside the drawing, or make it lower than the window; else a finger on a phone never gets past
+one that is as wide as the screen. A prop that leaves both to the page is planned.
+
 `onnodecontextmenu`, `onedgecontextmenu` and `onbackgroundcontextmenu` ask for a menu, by a secondary click or a long press, and
 on a node also by the menu key, Shift+F10 or its button in the graph as text. They hand over your object and the point in the
 window. The browser's own menu then stays away.
@@ -266,7 +270,8 @@ They are reached through `bind:this`, in TypeScript with `let graph = $state<Gra
 
 - `fit()` shows the graph whole, `zoomIn()` and `zoomOut()` go a step, `flyTo(id)` goes to a node, and `relayout()` lays the
   graph out anew. While the drawing is loading or taken away they wait for it. Where there is none `flyTo(id)` goes to the
-  node's entry in the text and the others do nothing.
+  node's entry in the text and the others do nothing. `relayout()` takes the size that the drawing has at that moment: where a
+  CSS transition changes it, call it at the end.
 - `toPng({ whole, scale, surface })` promises a `Blob`, a PNG picture of what is in view with its labels, or with `whole: true`
   of the whole graph. `scale` is its pixels to one of the page, 2 if it is not given, and `surface: false` leaves the
   background out. It is rejected with an `Error` that says why where there can be none: without WebGL2, without nodes, while the
@@ -335,7 +340,8 @@ package's own and may change in any version.
 ## Words
 
 `messages` replaces any of the component's words, each on its own, as to translate them. The defaults are English
-([messages.ts](../src/lib/messages.ts)). Each part takes `messages` of its own.
+([messages.ts](../src/lib/messages.ts)). `GraphSearch`, `GraphLegend` and `GraphLayoutChooser` take `messages` of their
+own; the name of the overview map is `overview` in those of `GraphView`, and a menu's words are its `label` and `items`.
 
 ## Content-security policy and server render
 

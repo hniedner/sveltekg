@@ -50,7 +50,7 @@
     },
     edgeTypes: {
       "part of": { color: "#6b7280" },
-      drains: { color: "#15803d", curved: true },
+      drains: { color: "#15803d" },
     },
   };
 

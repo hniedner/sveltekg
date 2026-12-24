@@ -751,9 +751,11 @@ test("pictures that are asked for while the drawing is loading come with it, eac
   await expect(page.getByLabel("Asked")).toHaveText("1");
 });
 
-test("without a drawing that could be loaded a picture is refused, for calls before and after", async ({
+test("without a drawing that could be loaded a picture is refused, for calls before and after, and a production build says nothing in the console", async ({
   page,
 }) => {
+  const said: string[] = [];
+  page.on("console", (message) => said.push(message.text()));
   const { go, early } = await loading(page);
   go("abort");
   expect(unrefused(await early, /load|start|fail|could not be drawn/i)).toEqual(
@@ -762,6 +764,7 @@ test("without a drawing that could be loaded a picture is refused, for calls bef
   expect(
     unrefused(await ask(page, {}), /load|start|fail|could not be drawn/i),
   ).toEqual([]);
+  expect(said.filter((text) => text.includes("SvelteKG"))).toEqual([]);
 });
 
 test("a graph that is taken off the page refuses the pictures that wait for its drawing, and later ones", async ({
