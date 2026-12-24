@@ -4,7 +4,7 @@ import type { GraphData } from "./data.ts";
 import { dragging } from "./drag.js";
 import type { Drawing, DrawingEvents, Under } from "./drawing-types.ts";
 import type { Positions } from "./layout/positions.ts";
-import { Pen } from "./label-pen.js";
+import { layoutPen } from "./label-pen.js";
 import type { Seen } from "./layout/seen.ts";
 import { lettersOf } from "./legible.js";
 import { MenuPress, type Tell } from "./menu-press.js";
@@ -42,8 +42,7 @@ interface Hears {
 const seenIn =
   (element: HTMLElement, size: ReturnType<typeof sizing>) =>
   ({ nodes }: GraphData, isGrown: boolean): Seen => {
-    const pen = new Pen(document.createElement("canvas"), element);
-    pen.takeFont();
+    const pen = layoutPen(element);
     const view = isGrown ? size.grown() : size.anew();
     const letters = lettersOf(nodes.length, view, pen.font);
     return { width: pen.width, line: pen.height, view, letters };

@@ -128,8 +128,7 @@ const changesOf = (choice: Chooser, pen: Pen) => ({
   },
   /** Another graph, whose nodes begin to move or are where they belong */
   moved(movement: Movement): void {
-    // Those of the graph before
-    pen.forget();
+    pen.next();
     choice.moved(movement);
   },
   /** They have moved; at the end the labels are chosen anew */
