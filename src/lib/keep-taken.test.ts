@@ -68,6 +68,15 @@ test.each(TAKES)(
   },
 );
 
+test("after a node was dragged, one that comes far outside moves nothing: the user has put it there on the screen", async () => {
+  const it = await realGraph(SQUARE);
+  it.dragNode("b", -60, 40);
+  const [before, glides] = [it.spots(), it.glides()];
+  await it.change(FAR);
+  expect(moved(before, it.spots())).toEqual([]);
+  expect(it.glides()).toBe(glides);
+});
+
 test("after the wheel a graph that shrinks to a tenth moves nothing", async () => {
   const it = await realGraph(around(0.1));
   it.wheel(0.8);

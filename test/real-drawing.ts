@@ -158,6 +158,23 @@ export async function realGraph(at: At, props: Props = {}, on: Browser = {}) {
       sigma.mouse.emit("mouseup", told(20 + dx, 20 + dy, "mouseup"));
       settle();
     },
+    /** A node is taken elsewhere, so many pixels away */
+    dragNode(id: string, dx: number, dy: number): void {
+      const node = sigma.graph.findNode((_, drawn) => drawn.node.id === id);
+      const from = spots()[id];
+      const at = (x: number, y: number, type: string) => ({
+        ...{ node, event: told(x, y, type) },
+        preventSigmaDefault: () => undefined,
+      });
+      sigma.events.emit("downNode", at(from.x, from.y, "mousedown"));
+      sigma.mouse.emit("mousedown", told(from.x, from.y, "mousedown"));
+      const [x, y] = [from.x + dx, from.y + dy];
+      sigma.events.emit("nodeDragStart", at(from.x, from.y, "mousemove"));
+      sigma.events.emit("nodeDrag", at(x, y, "mousemove"));
+      sigma.events.emit("nodeDragEnd", at(x, y, "mouseup"));
+      sigma.mouse.emit("mouseup", told(x, y, "mouseup"));
+      settle();
+    },
     /** A press and release on a node, which does not move */
     click(id: string): void {
       const key = sigma.graph.findNode((_, drawn) => drawn.node.id === id);

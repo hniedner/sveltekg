@@ -290,8 +290,8 @@ that is still loading.
 />
 ```
 
-As long as the view shows the whole graph it goes on doing so by itself. Once the user has moved it, or `flyTo` or `fitNodes`
-has, it stays where it is when the graph changes, and what is new may be out of sight: that is what `fitNodes` is for.
+As long as the view shows the whole graph it goes on doing so by itself. Once the user has moved it, or a node in it, or `flyTo` or
+`fitNodes` has moved it, it stays where it is when the graph changes, and what is new may be out of sight: that is what `fitNodes` is for.
 
 **Only a node and its neighbours.** There are two ways, and they keep different things:
 
@@ -502,7 +502,7 @@ URL.revokeObjectURL(link.href);
 ```
 
 The view goes with the graph while it settles, until the user presses the drawing or the overview map, or zooms, and again
-after `fit()`. When it has settled, or has grown or shrunk, a view that showed all of it and that nobody has moved since glides to
+after `fit()`. When it has settled, or has grown or shrunk, a view that showed all of it and in which nobody has moved anything since glides to
 the whole again if some of the graph is out of sight by then, or if it takes up less than a quarter of the room it could have.
 Otherwise the view stays where it is, as it does when nodes are hidden.
 

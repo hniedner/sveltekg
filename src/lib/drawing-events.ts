@@ -170,6 +170,8 @@ export function listen(
   const node = (payload: SigmaNodeEventPayload) => nodeAt(payload.node)!;
   const onEdge = () => "edge" as const;
   const beside = () => "background" as const;
+  // Or the view might take away what the user has put there
+  sigma.on("nodeDrag", view.leave);
   sigma.on("clickNode", click(node));
   sigma.on("clickEdge", click(onEdge));
   sigma.on("clickStage", click(beside));
