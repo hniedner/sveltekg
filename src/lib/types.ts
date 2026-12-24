@@ -192,7 +192,7 @@ export type DataIssue<
       readonly of: Node | Edge;
       readonly error: unknown;
     }
-  /** A colour that cannot be read, a size of 0 or over 1,000, an unknown shape: the next lower style's value is used */
+  /** A colour that cannot be read, a size of 0, under 0.01 or over 1,000, an unknown shape: the next lower style's value is used */
   | {
       readonly kind: "unusable-style";
       readonly field: string;

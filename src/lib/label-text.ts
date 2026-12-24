@@ -20,13 +20,17 @@ export function written(label: string | null | undefined): string {
     : text;
 }
 
-// Spaces, and characters that are not seen
-const UNSEEN = /[\p{Z}\p{C}]+/gu;
+// What a font shows nothing of, whatever it stands between
+const UNSEEN = /[\p{Default_Ignorable_Code_Point}\p{Cf}]/gu;
+const SPACES = /[\p{Z}\p{Cc}\u2800]+/gu;
+const READ = 1000;
 
-/** What a reader sees of a label: empty where that is nothing, and the same for labels that look the same but for these */
+/** What a reader sees of the beginning of a label: empty where that is nothing, and the same for labels that look the same */
 export const seenIn = (label: string | null | undefined): string =>
   String(label ?? "")
-    .replace(UNSEEN, " ")
+    .slice(0, READ)
+    .replace(UNSEEN, "")
+    .replace(SPACES, " ")
     .trim();
 
 // Of what a reader takes for one character, and not of its parts

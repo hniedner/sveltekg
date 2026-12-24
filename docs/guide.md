@@ -36,7 +36,7 @@ have both.
 answer for a single one, and `graphStyle.states` sets how muted, hovered and selected ones look. Field by field the later of these wins: for all, by type, the function's answer, then muted, hovered and selected.
 
 - Shapes are `circle`, `square`, `diamond`, `triangle`, `octagon` and `rectangle`.
-- `size` is a node's radius. It, `borderWidth` and `width` are used up to 1,000 pixels.
+- `size` is a node's radius. It, `borderWidth` and `width` are used from 0.01 to 1,000 pixels, the latter two also as 0.
 - Colours are hex, or `rgb()` with commas: the drawing is no HTML and knows no CSS variable.
 - Sizes are pixels wherever there is room. In a crowd all things are drawn smaller together, down to dots, and grow to
   their size as the view comes closer. Hovered, selected and spotlit nodes stay large.

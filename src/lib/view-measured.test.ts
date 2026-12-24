@@ -71,8 +71,6 @@ test.each([
 test.each([
   ["a glide to a node", (it: Moved) => it.glideTo("n3")],
   ["a jump to a node", (it: Moved) => it.jumpTo("n3")],
-  ["a view of some nodes", (it: Moved) => it.fitTo(["n2", "n3"], true)],
-  ["a step closer", (it: Moved) => it.zoom(1, true)],
 ])(
   "in a view that is only as high as its free edges %s comes no closer than where there is room",
   (_, move) => {

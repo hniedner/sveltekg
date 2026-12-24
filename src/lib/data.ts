@@ -7,6 +7,7 @@ export interface GraphData {
 
 // Unchecked data may hold an object of which no text can be made
 function isTextual(value: unknown): boolean {
+  if (typeof value === "string") return true;
   try {
     [value].join();
     return true;

@@ -1,16 +1,33 @@
 // Data that nobody has checked, as from JSON: one odd record, number or answer costs itself, is told, and leaves the rest
 // of the graph as it is. Without WebGL2 the text says what is drawn.
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
-import { expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
+import { drawnGraph } from "../../test/drawn-graph.ts";
 import { graph } from "../../test/graphs.ts";
 import { findNodes } from "./find.ts";
 import GraphSearch from "./GraphSearch.svelte";
 import GraphView from "./GraphView.svelte";
 import { Requests } from "./layout/request.ts";
 import { layOut } from "./layout/layout.ts";
+import { namingOf } from "./layout/naming.ts";
+import { toGraph } from "./graph.ts";
+import { readGraph } from "./names/graph.ts";
+import { Placing } from "./names/place.ts";
+import { phasesOf } from "./names/swell.ts";
 import { optionsOf } from "./stage.ts";
+import { DEFAULT_MESSAGES } from "./messages.ts";
 import { resolveStyles } from "./style.ts";
-import type { DataIssue, GraphEdge, GraphNode } from "./types.ts";
+import type {
+  DataIssue,
+  GraphEdge,
+  GraphNode,
+  LayoutFunction,
+} from "./types.ts";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 // What JSON can say and no text can be made of
 const TEXTLESS = JSON.parse('{"toString":1,"valueOf":1}') as string;
@@ -92,6 +109,52 @@ test.each(["size", "borderWidth"] as const)(
   },
 );
 
+test.each<[string, number]>([
+  ["size", 1e-308],
+  ["size", 0.001],
+  ["borderWidth", 1e-308],
+])(
+  "a node's %s of %d pixels, which nobody could see, is not used, and told",
+  (field, value) => {
+    const { nodes, issues } = resolveStyles(GOOD, {
+      nodeStyle: () => ({ [field]: value }),
+    });
+    expect(nodes).toEqual(resolveStyles(GOOD, {}).nodes);
+    expect(issues).toHaveLength(2);
+  },
+);
+
+test("the smallest node with the widest loop has its name placed soon", () => {
+  const data = graph("a b", "a>a a>a a>b");
+  const styles = resolveStyles(data, {
+    graphStyle: { node: { size: 0.01 }, edge: { width: 1000 } },
+  });
+  expect(styles.issues).toEqual([]);
+  const places = new Map([
+    ["a", { x: 0, y: 0 }],
+    ["b", { x: 100, y: 50 }],
+  ]);
+  const names = readGraph(
+    toGraph(data, styles, places),
+    namingOf(data),
+    new Map(),
+  );
+  const placing = new Placing(
+    names,
+    { far: 0.25, whole: 1, phases: phasesOf(() => 1, 1, 2) },
+    {
+      ...{ width: (of: string) => 7 * of.length, height: 16, most: 200 },
+      cut: (of: string) => of,
+    },
+    { shows: () => true },
+  );
+  const work = placing.to(20);
+  const until = performance.now() + 3_000;
+  let step = work.next();
+  while (!step.done && performance.now() < until) step = work.next();
+  expect(step.done).toBe(true);
+}, 30_000);
+
 test("an edge's width of more than 1,000 pixels is not used, and told", () => {
   const { edges, issues } = resolveStyles(GOOD, {
     edgeStyle: () => ({ width: 1e307 }),
@@ -139,6 +202,13 @@ test("a layout function that sorts and empties what it is given changes nothing 
   expect([data.nodes, data.edges]).toEqual(before);
 });
 
+test("options that hold no null reach an own layout as the application's own object", () => {
+  const given = { direction: "LR", rankSep: 40 } as const;
+  expect(optionsOf(given)).toBe(given);
+  expect(optionsOf({ ...given, center: null } as never)).toStrictEqual(given);
+  expect(optionsOf(undefined)).toEqual({});
+});
+
 test.each(["force", "hierarchy", "radial", "auto"] as const)(
   "options of null, as from a stored setting, are those by default in %s",
   (layout) => {
@@ -175,20 +245,61 @@ test("in the search a name that turns the direction of reading leaves the id bes
   await fireEvent.input(field, { target: { value: "ab" } });
   const options = [...container.querySelectorAll("[role=option]")];
   expect(options).toHaveLength(2);
-  for (const option of options)
-    expect(option.querySelector("bdi")!.textContent).toBe(TURNED);
+  expect(
+    options.map((option) =>
+      [...option.querySelectorAll("bdi")].map(({ textContent }) => textContent),
+    ),
+  ).toEqual([
+    [TURNED, "rl"],
+    [TURNED, "xy"],
+  ]);
 });
 
-test("in the text a relation or a name that turns the direction of reading keeps that to itself", async () => {
-  await shown(
-    [{ id: "a", label: TURNED }, GOOD.nodes[1]],
-    [{ ...GOOD.edges[0], label: TURNED }],
-  );
-  const isolated = [...document.querySelectorAll("details bdi")].map(
-    ({ textContent }) => textContent,
-  );
-  expect(isolated.filter((text) => text.includes(TURNED)).length).toBe(3);
+test("a chosen node whose name shows nothing leaves its id in the field", async () => {
+  render(GraphSearch, {
+    nodes: [{ id: "x3", label: "\u200B" }],
+    onchoose: () => undefined,
+  });
+  const field = screen.getByRole<HTMLInputElement>("combobox");
+  await fireEvent.input(field, { target: { value: "x" } });
+  await fireEvent.keyDown(field, { key: "Enter" });
+  expect(field.value).toBe("x3");
 });
+
+test("the button on the current node says so where its name shows nothing", () => {
+  expect(DEFAULT_MESSAGES.node("\u200B", "organ")).toBe(
+    "Node without a label, organ",
+  );
+});
+
+test("options of null reach the application's own layout as none", async () => {
+  const heard: object[] = [];
+  const layout: LayoutFunction = ({ nodes }, options) => {
+    heard.push(options);
+    return new Map(nodes.map(({ id }, i) => [id, { x: 100 * i, y: 0 }]));
+  };
+  const layoutOptions = { center: null, direction: "LR" } as never;
+  await drawnGraph({ layout, layoutOptions });
+  expect(heard[0]).toStrictEqual({ direction: "LR" });
+});
+
+test.each([
+  ["", {}],
+  [", also as a button", { onnodeclick: () => undefined }],
+])(
+  "in the text a relation or a name that turns the direction of reading keeps that to itself%s",
+  async (_, more) => {
+    await shown(
+      [{ id: "a", label: TURNED }, GOOD.nodes[1]],
+      [{ ...GOOD.edges[0], label: TURNED }],
+      more,
+    );
+    const isolated = [...document.querySelectorAll("details bdi")].map(
+      ({ textContent }) => textContent,
+    );
+    expect(isolated.filter((text) => text.includes(TURNED)).length).toBe(3);
+  },
+);
 
 test("names that look the same have their ids beside them in the search, and one that shows nothing is its id", async () => {
   const { container } = render(GraphSearch, {
@@ -196,6 +307,10 @@ test("names that look the same have their ids beside them in the search, and one
       { id: "x1", label: "Anna" },
       { id: "x2", label: "Anna\u200B" },
       { id: "x3", label: "\u200B \u2060" },
+      // In the middle, and of the sorts that are no spaces and no controls
+      { id: "x4", label: "An\u200Bna" },
+      { id: "x5", label: "An\u034Fna\u3164" },
+      { id: "x6", label: "Ann" },
     ],
     onchoose: () => undefined,
   });
@@ -205,7 +320,14 @@ test("names that look the same have their ids beside them in the search, and one
   const texts = [...container.querySelectorAll("[role=option]")].map(
     ({ textContent }) => textContent.replace(/\s+/g, " ").trim(),
   );
-  expect(texts).toEqual(["Anna (x1)", "Anna\u200B (x2)", "x3"]);
+  expect(texts).toEqual([
+    "Anna (x1)",
+    "Anna\u200B (x2)",
+    "x3",
+    "An\u200Bna (x4)",
+    "An\u034Fna\u3164 (x5)",
+    "Ann",
+  ]);
 });
 
 test("the search passes over records that are no nodes", () => {

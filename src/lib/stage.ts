@@ -185,14 +185,16 @@ export const untracked = (layout: GraphLayout | LayoutFunction) =>
     ? (...asks: Parameters<LayoutFunction>) => untrack(() => layout(...asks))
     : layout;
 
-/** The options with what is null in them, as from a stored setting, left to its default */
+/**
+ * The options with what is null in them, as from a stored setting, left out. A layout of the application's own finds its
+ * object as it is where there is none
+ */
 export function optionsOf(
   given: LayoutOptions | null | undefined,
 ): LayoutOptions {
-  const { hierarchyTypes, direction, center } = given ?? {};
-  return {
-    hierarchyTypes: hierarchyTypes ?? undefined,
-    direction: direction ?? undefined,
-    center: center ?? undefined,
-  };
+  if (!given) return {};
+  if (!Object.values(given).includes(null)) return given;
+  return Object.fromEntries(
+    Object.entries(given).filter(([, value]) => value !== null),
+  );
 }
