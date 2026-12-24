@@ -1,6 +1,8 @@
 // One graph that hangs together, drawn in ranks.
-import { RADIUS } from "../seen.js";
+import { RADIUS, sidesOf } from "../seen.js";
+import { scaleOf } from "./fit.js";
 import {
+  BESIDE,
   FREE,
   LINE,
   gapsIn,
@@ -179,8 +181,33 @@ function inRanks(tried: Tried, { net }: Asks): Laid {
 
 // For lines beside the outermost nodes, in pixels
 const EDGE = 20;
+// What the whole view keeps free at the left of the outermost node and at the right of a name (room.ts), and at the least
+// beside these lines, in pixels
+const [BEFORE, AFTER, INSIDE] = [30, 8, 3];
 // The rows are farther apart where names have little room aside, but no more than ten times: a name may have none
 const NARROWEST = 0.1;
+
+// How far the whole view reaches at the left of a column that is all of the graph. It shows that larger than the names
+// have full room, where their letters are smaller
+function freeBeside(
+  puts: readonly Put[],
+  along: number,
+  { seen, count }: Names,
+): number {
+  // Several parts are seen smaller, and have their room
+  if (puts.length < count) return Infinity;
+  const { width } = sidesOf(seen);
+  const { letters = 1 } = seen;
+  const marks = puts.map((put) => ({
+    at: put.aside,
+    wide: [BEFORE, BESIDE + letters * put.width + AFTER] as const,
+  }));
+  const scale = Math.min(1, along, scaleOf(marks, width, true));
+  const right = largestOf(marks.map(({ at, wide }) => scale * at + wide[1]));
+  // It stands in the middle of what is left over
+  const over = Math.max(0, width - BEFORE - right);
+  return (BEFORE + over / 2 - INSIDE) / scale;
+}
 
 // The same order as in ranks, down one column of leaves and on down the next
 function inRows(tried: Tried, asks: Asks): Laid {
@@ -207,7 +234,8 @@ function inRows(tried: Tried, asks: Asks): Laid {
   const scale = Math.min(1, outline.along, outline.aside);
   // A dot reaches further in units where all is seen smaller, but not beyond the first lane (`clearOf` in upright.ts)
   const dot = Math.min(2 * RADIUS, RADIUS / scale);
-  const free = EDGE / scale + RADIUS - dot;
+  const most = freeBeside(puts, outline.along / longer, asks);
+  const free = Math.min(EDGE / scale + RADIUS, most) - dot;
   const lane = Math.min(LINE, free / outline.lanes.length);
   const round = new Map(
     outline.lanes.flatMap((pairs, i) =>

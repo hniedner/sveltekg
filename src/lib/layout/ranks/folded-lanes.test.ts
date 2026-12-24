@@ -23,7 +23,7 @@ function underSeveral(parents: number) {
   };
 }
 
-test.each([3, 12])(
+test.each([3, 6, 12])(
   "%i parents of one node: their lines run side by side in the view, left of all dots",
   (parents) => {
     const drawn = wholeView(underSeveral(parents), {
