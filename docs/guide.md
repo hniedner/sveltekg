@@ -560,7 +560,7 @@ counterpart there, so offer what it does in another way as well, as in the menu.
 
 The open text is as long as it takes, so that the page's own search and scrolling work as in any text; it is closed at first where
 there is a drawing. Where that makes a page too long, `--skg-text-height`, such as `24rem`, is the largest height of its list,
-which then scrolls in itself. On paper it is whole in any case.
+which then scrolls in itself. On paper it is whole, but in a pane that the graph fills.
 
 With `prefers-reduced-motion` nothing glides, and a notice stands until a `force` layout is at its end.
 
