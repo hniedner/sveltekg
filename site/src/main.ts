@@ -24,6 +24,7 @@ import Props from "./Props.svelte";
 import Legible from "./Legible.svelte";
 import Readme from "./Readme.svelte";
 import Restyle from "./Restyle.svelte";
+import Scheme from "./Scheme.svelte";
 import Search from "./Search.svelte";
 import Settle from "./Settle.svelte";
 import Styles from "./Styles.svelte";
@@ -39,6 +40,8 @@ else if (page.startsWith("menu"))
   mount(Menu, { target: document.body, props: { page } });
 else if (page.startsWith("gestures-"))
   mount(Gestures, { target: document.body, props: { page } });
+else if (page.startsWith("scheme"))
+  mount(Scheme, { target: document.body, props: { page } });
 else if (page === "chooser") mount(Chooser, { target: document.body });
 else if (page.startsWith("focus"))
   mount(Focus, { target: document.body, props: { page } });

@@ -50,8 +50,8 @@
   min-height: calc(0 * var(--skg-own-share));
 }
 
-/* The drawing library places its canvases absolutely in this element. Its surface stays light in every scheme and in
-   forced colours, because the colours in the drawing are the application's and do not change with them */
+/* The drawing library places its canvases absolutely in this element. Its colours are not the system's, also where those
+   are forced: what is drawn on it does not change with them */
 .skg-drawing {
   --skg-own-length: var(--skg-height, 24rem);
   position: relative;
@@ -59,20 +59,52 @@
   min-height: calc(100% + 0 * var(--skg-own-share));
   max-height: calc(100% + 0 * var(--skg-own-share));
   overflow: hidden;
-  /* Of the labels, whose font is the element's too */
+  forced-color-adjust: none;
+}
+
+/* The colour is the labels', whose font is the element's too, and that of the map's frame */
+.skg-drawing,
+.skg-minimap,
+.skg-sample {
   color: var(--skg-label, #1f2937);
   background-color: var(--skg-drawing, #ffffff);
-  forced-color-adjust: none;
+}
+
+/* On a dark page each is dark or light by the other, if the application sets that alone: 50 is the lightness on which
+   black and white are read equally well. Browsers without light-dark() stay light. In var() it also gets through build
+   tools that would replace it by what does not follow a scheme set from script */
+@supports (color: light-dark(white, lab(from black calc(l + 1) 0 0))) {
+  .skg-drawing,
+  .skg-minimap,
+  .skg-sample {
+    color: var(
+      --skg-label,
+      light-dark(
+        #1f2937,
+        lab(
+          from var(--skg-drawing, black) clamp(0, (50 - l) * 999, 100) 0 0 / 1
+        )
+      )
+    );
+    background-color: var(
+      --skg-drawing,
+      light-dark(
+        #ffffff,
+        lab(from var(--skg-label, white) clamp(8, (50 - l) * 999, 100) 0 0 / 1)
+      )
+    );
+  }
 }
 
 .skg-labels {
   pointer-events: none;
 }
 
-/* Not seen: its size tells of another font */
+/* Not seen: its size tells of another font, and its transitions of other colours, for which there is no event */
 .skg-font {
   position: absolute;
   visibility: hidden;
+  background-color: inherit;
   pointer-events: none;
 }
 
@@ -126,9 +158,7 @@
   width: 10rem;
   height: 6.5rem;
   overflow: hidden;
-  /* The dots have the colours that are chosen for the drawing's surface */
-  background-color: var(--skg-drawing, #ffffff);
-  border: 1px solid var(--skg-label, #1f2937);
+  border: 1px solid var(--skg-label, currentcolor);
   forced-color-adjust: none;
   cursor: pointer;
   /* A finger moves the view, not the page */
@@ -148,7 +178,7 @@
 .skg-minimap-frame {
   position: absolute;
   box-sizing: border-box;
-  border: 1px solid var(--skg-label, #1f2937);
+  border: 1px solid var(--skg-label, currentcolor);
 }
 
 .skg-button {
@@ -293,7 +323,6 @@
 /* On the drawing's surface, since its colours are the drawing's */
 .skg-sample {
   flex: none;
-  background-color: var(--skg-drawing, #ffffff);
   forced-color-adjust: none;
 }
 
