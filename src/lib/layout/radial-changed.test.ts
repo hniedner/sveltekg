@@ -85,6 +85,23 @@ test("where the middle is hidden another node takes its place, and all others st
   expect(Math.hypot(x, y)).toBeCloseTo(0);
 });
 
+// How far from the middle its own neighbours stand
+function nearRing({ places, parents }: ReturnType<typeof drawnOf>[number]) {
+  const middle = [...places.keys()].find((id) => !parents.has(id));
+  const near = [...places].filter(([id]) => parents.get(id) === middle);
+  return median(near.map(([, { x, y }]) => Math.hypot(x, y)));
+}
+
+test("where the middle is hidden the neighbours of the new one do not stand far off round an empty disc", () => {
+  const shares = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => {
+    const before = terminology(150 + 30 * seed);
+    const after = without(before, (id) => id === "n0");
+    const [fresh] = drawnOf(after);
+    return nearRing(drawnOf(before, after)[1]) / nearRing(fresh);
+  });
+  expect(Math.max(...shares)).toBeLessThan(1.6);
+});
+
 const freshRadius = (data: GraphData) =>
   radiusOf(arrange(data, "radial", options).places);
 
