@@ -2,6 +2,7 @@
 // browsers.
 import { Held } from "./drag.js";
 import { Gestures } from "./gestures.js";
+import { PenTouches } from "./pen-touches.js";
 import type { SigmaEventPayload, SigmaNodeEventPayload } from "sigma/types";
 import type { Drawn } from "./drawing.ts";
 import type { Drawing, DrawingEvents, Under } from "./drawing-types.ts";
@@ -96,6 +97,20 @@ function listenToPresses(
   sigma.on("rightClickStage", (on) => menu(on, {}));
 }
 
+// Before sigma, whose canvases lie in the container
+function listenToPens(sigma: Drawn, again: () => void): void {
+  const pens = new PenTouches((pen) => {
+    // A copy, which is on nothing, is no click
+    sigma.getMouseCaptor().handleUp(new PointerEvent("pointerup", pen));
+    again();
+  });
+  const container = sigma.getContainer();
+  const first = { capture: true };
+  container.addEventListener("pointerdown", (event) => pens.down(event), first);
+  container.addEventListener("pointerup", () => pens.up(), first);
+  container.addEventListener("touchstart", (event) => pens.touch(event), first);
+}
+
 // What the wheel and fingers do to the view
 function shareGestures(
   sigma: Drawn,
@@ -127,6 +142,7 @@ export function listen(
   view: Pick<View, "leave" | "release" | "pinch">,
 ): Gestures {
   const gestures = shareGestures(sigma, view);
+  listenToPens(sigma, () => events.onAgain());
   keepFocus(sigma.getContainer());
   listenToPresses(sigma, nodeAt, {
     ...events,

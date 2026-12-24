@@ -69,6 +69,11 @@ export class Pointer {
     this.#clicked = undefined;
   }
 
+  /** The press that was told last is told once more: it is one */
+  again(): void {
+    this.#clicked = this.#before;
+  }
+
   click(target: Target, at: Place, event: Click): void {
     if (this.#dragged(at)) return;
     this.#clicked = nameOf(target);

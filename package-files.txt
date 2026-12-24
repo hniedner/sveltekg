@@ -242,6 +242,8 @@ package/dist/path-ranks.d.ts
 package/dist/path-ranks.js
 package/dist/path-round.d.ts
 package/dist/path-round.js
+package/dist/pen-touches.d.ts
+package/dist/pen-touches.js
 package/dist/picture.d.ts
 package/dist/picture.js
 package/dist/pictures-asked.svelte.d.ts

@@ -163,3 +163,18 @@ test("a finger that rolls by 9 pixels still taps", () => {
   click(heart, here, { x: 19, y: 10 });
   expect(heard).toEqual(["click heart"]);
 });
+
+test("a press that is told once more is one: the click after it is the second of a double click", () => {
+  const { it, heard, click } = pointer();
+  click(heart);
+  it.press(here);
+  it.again();
+  it.press(here);
+  it.double(heart, here, event, () => heard.push("no zoom"));
+  expect(heard).toEqual([
+    "click heart",
+    "click heart",
+    "double click heart",
+    "no zoom",
+  ]);
+});
