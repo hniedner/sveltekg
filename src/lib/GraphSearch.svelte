@@ -5,6 +5,7 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
 <script lang="ts" generics="Node extends GraphNode = GraphNode">
   import { on } from "svelte/events";
   import { findNodes } from "./find.js";
+  import { seenIn } from "./label-text.js";
   import { DEFAULT_SEARCH_MESSAGES, mergeMessages } from "./messages.js";
   import type { GraphSearchProps } from "./props.ts";
   import type { GraphNode } from "./types.ts";
@@ -31,8 +32,10 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
   const at = $derived(active ? found.matches.indexOf(active) : -1);
   const idOf = (index: number) => `${id}-${index}`;
 
+  // To the eye
   const ambiguous = ({ label }: Node) =>
-    found.matches.filter((one) => one.label === label).length > 1;
+    found.matches.filter((one) => seenIn(one.label) === seenIn(label)).length >
+    1;
 
   let list = $state<HTMLElement>();
 
@@ -45,7 +48,7 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
 
   function choose(node: Node | undefined): void {
     if (!node) return;
-    query = String(node.label || node.id);
+    query = String(seenIn(node.label) ? node.label : node.id);
     asking = false;
     onchoose(node);
   }
@@ -134,8 +137,13 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
             aria-selected={index === at}
             {@attach pressed(() => choose(node))}
           >
-            {node.label || node.id}
-            {#if node.label && ambiguous(node)}<small>({node.id})</small>{/if}
+            <!-- Each by itself: a character in a name may turn how what follows is read -->
+            {#if seenIn(node.label)}
+              <bdi>{node.label}</bdi>
+              {#if ambiguous(node)}<small>(<bdi>{node.id}</bdi>)</small>{/if}
+            {:else}
+              <bdi>{node.id}</bdi>
+            {/if}
           </li>
         {/each}
       </ul>

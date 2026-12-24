@@ -20,6 +20,15 @@ export function written(label: string | null | undefined): string {
     : text;
 }
 
+// Spaces, and characters that are not seen
+const UNSEEN = /[\p{Z}\p{C}]+/gu;
+
+/** What a reader sees of a label: empty where that is nothing, and the same for labels that look the same but for these */
+export const seenIn = (label: string | null | undefined): string =>
+  String(label ?? "")
+    .replace(UNSEEN, " ")
+    .trim();
+
 // Of what a reader takes for one character, and not of its parts
 const characters = new Intl.Segmenter();
 

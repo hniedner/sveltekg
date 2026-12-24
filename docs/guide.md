@@ -22,8 +22,11 @@ own types: `GraphView<Concept, Relation>` hands them back as they are.
 Another array is other data. Keep one array while the data stays: an inline `[]` is another on every update. The same holds
 for `graphStyle`, `layoutOptions` and the functions that answer for a node or an edge.
 
-`ondataissue` hears of what is not drawn as given: a repeated id, an edge without both its nodes, a style value that cannot
-be used, a layout that failed. Without it a development build warns in the console.
+`ondataissue` hears of what is not drawn as given: a record without an id or with a field of which no text can be made, a
+repeated id, an edge without both its nodes, a style value that cannot be used, a style function or a layout that failed. Without it a development build warns in the console.
+
+Two edges with the same ends, `type` and `label` are drawn as one line, in the style of the first; the text and the counts
+have both.
 
 ## Styles
 
@@ -32,7 +35,7 @@ be used, a layout that failed. Without it a development build warns in the conso
 answer for a single one, and `graphStyle.states` sets how muted, hovered and selected ones look. Field by field the later of these wins: for all, by type, the function's answer, then muted, hovered and selected.
 
 - Shapes are `circle`, `square`, `diamond`, `triangle`, `octagon` and `rectangle`.
-- `size` is a node's radius.
+- `size` is a node's radius. It, `borderWidth` and `width` are used up to 1,000 pixels.
 - Colours are hex, or `rgb()` with commas: the drawing is no HTML and knows no CSS variable.
 - Sizes are pixels wherever there is room. In a crowd all things are drawn smaller together, down to dots, and grow to
   their size as the view comes closer. Hovered, selected and spotlit nodes stay large.
@@ -219,7 +222,7 @@ told to `ondataissue`. The package does not test or maintain other layouts.
 ## State and events
 
 The application owns the state and passes it in: `selected` (ids), `spotlight` (the id of a node: all but it and its
-neighbours is muted), `pointedNode` (the id of a node that looks as if the pointer were over it), `showNode` and `showEdge` (what they hide keeps its place; they answer true or false at once, and protect nothing, since the page has all the data). It hears of `onnodeclick`,
+neighbours is muted), `pointedNode` (the id of a node that looks as if the pointer were over it), `showNode` and `showEdge` (what they hide keeps its place; they answer true or false at once, or the view ends in an error, and protect nothing, since the page has all the data). It hears of `onnodeclick`,
 `onnodedblclick` and `onbackgroundclick`. The second argument of a click on a node says whether it is `additive`, with Ctrl, Cmd or Shift: for a selection of several. A node can be dragged and stays there until the next layout, unless `draggable={false}`. `controls={false}` takes the buttons to zoom away.
 
 Over the drawing the wheel zooms and one finger moves the view, and the page does not scroll. Where the view lies in a page

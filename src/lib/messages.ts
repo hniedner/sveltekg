@@ -1,3 +1,4 @@
+import { seenIn } from "./label-text.js";
 import type {
   GraphViewMessages,
   GraphLayoutChooserMessages,
@@ -29,7 +30,9 @@ export const DEFAULT_MESSAGES: GraphViewMessages = {
   keys: "Arrow keys go from node to node. Space is a click on the node, Enter a double click. Plus and minus zoom, 0 shows the whole graph. Shift with an arrow key moves the view.",
   menuKeys: "The menu key, or Shift with F10, opens the node's menu.",
   node: (label, type) =>
-    [label.trim() || "Node without a label", type].filter(Boolean).join(", "),
+    [(seenIn(label) && label.trim()) || "Node without a label", type]
+      .filter(Boolean)
+      .join(", "),
   overview: "Overview of the graph",
   actions: (label) => `Actions for ${label}`,
   selected: (label) => `${label}, selected`,

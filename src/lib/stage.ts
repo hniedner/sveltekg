@@ -10,7 +10,12 @@ import { lettersOf } from "./legible.js";
 import { MenuPress, type Tell } from "./menu-press.js";
 import type { Pointer } from "./pointer.ts";
 import { sizing } from "./sizing.js";
-import type { GraphLayout, GraphNode, LayoutFunction } from "./types.ts";
+import type {
+  GraphLayout,
+  GraphNode,
+  LayoutFunction,
+  LayoutOptions,
+} from "./types.ts";
 
 /** The drawing and where its nodes stand, once the library is loaded */
 export interface Stage {
@@ -151,3 +156,15 @@ export const untracked = (layout: GraphLayout | LayoutFunction) =>
   typeof layout === "function"
     ? (...asks: Parameters<LayoutFunction>) => untrack(() => layout(...asks))
     : layout;
+
+/** The options with what is null in them, as from a stored setting, left to its default */
+export function optionsOf(
+  given: LayoutOptions | null | undefined,
+): LayoutOptions {
+  const { hierarchyTypes, direction, center } = given ?? {};
+  return {
+    hierarchyTypes: hierarchyTypes ?? undefined,
+    direction: direction ?? undefined,
+    center: center ?? undefined,
+  };
+}

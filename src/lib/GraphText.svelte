@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import type { GraphData } from "./data.ts";
-  import { written } from "./label-text.js";
+  import { seenIn, written } from "./label-text.js";
   import { passFocusOn } from "./focus.js";
   import { isAdditive, type NodeClick } from "./pointer.js";
   import { graphAsText } from "./text.js";
@@ -39,7 +39,7 @@
   // Unchecked data may have no label
   // In full in its own entry; elsewhere as much as a drawing writes, for a node can be in the entries of thousands
   const nameOf = ({ label, type }: GraphNode) =>
-    String(label ?? "").trim() || words.node("", type);
+    (seenIn(label) && String(label).trim()) || words.node("", type);
 
   const indexOf = (id: string) =>
     data.nodes.findIndex((node) => node.id === id);
@@ -90,7 +90,7 @@
 
 {#snippet group(heading: string, nodes: readonly GraphNode[])}
   <li>
-    <span>{heading}</span>
+    <bdi>{heading}</bdi>
     {#each nodes as node, index (index)}
       {@const name = written(nameOf(node))}
       <button
@@ -128,10 +128,14 @@
               onclick={(event) =>
                 onclick(node, { additive: isAdditive(event) })}
             >
-              {nameOf(node)}
+              <bdi>{nameOf(node)}</bdi>
             </button>
           {:else}
-            {chosen.has(node.id) ? words.selected(nameOf(node)) : nameOf(node)}
+            <bdi>
+              {chosen.has(node.id)
+                ? words.selected(nameOf(node))
+                : nameOf(node)}
+            </bdi>
           {/if}
           {#if onmenu}
             <button

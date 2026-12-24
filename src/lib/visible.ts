@@ -3,11 +3,11 @@ import type { GraphEdge, GraphNode } from "./types.ts";
 
 const always = () => true;
 
-// A promise would pass for true, whatever it is about to say
+// A promise, or the text "false", would pass for true
 function said(answer: unknown): boolean {
-  if (answer instanceof Object)
+  if (typeof answer === "string" || answer instanceof Object)
     throw new TypeError(
-      "SvelteKG: showNode and showEdge answer true or false at once, not with a promise or another object.",
+      "SvelteKG: showNode and showEdge answer true or false at once, not with a promise, a text or another object.",
     );
   return Boolean(answer);
 }

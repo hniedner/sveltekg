@@ -22,7 +22,7 @@
   import { PicturesAsked } from "./pictures-asked.svelte.js";
   import { handlersOf, Pointer } from "./pointer.js";
   import { present, type Shown, type Wish } from "./present.js";
-  import { start, untracked, type Stage } from "./stage.js";
+  import { optionsOf, start, untracked, type Stage } from "./stage.js";
   import { marksOf } from "./states.js";
   import { resolveStyles } from "./style.js";
   import type { GraphViewProps } from "./props.ts";
@@ -91,7 +91,7 @@
       edgeStyle: own(sameEdgeStyle),
     }),
   );
-  const options = $derived(layoutOptions ?? {});
+  const options = $derived(optionsOf(layoutOptions));
   const givenLayout = $derived(layout ?? "auto");
   const sameLayout = $derived(untracked(own(givenLayout)));
   let container = $state<HTMLElement>();
