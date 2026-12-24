@@ -6,6 +6,7 @@ How to use the parts of `@coding_doc/sveltekg`. The [README](../README.md) has t
 - [Styles](#styles)
 - [Layouts](#layouts) and [a layout of your own](#a-layout-of-your-own)
 - [State and events](#state-and-events)
+- [Opening nodes and other data](#opening-nodes-and-other-data)
 - [Parts](#parts)
 - [Methods](#methods)
 - [Keyboard and text](#keyboard-and-text)
@@ -166,7 +167,9 @@ are written:
 3. The view only turns the picture, and one too narrow for two columns of names gets a single column.
 
 `onlayout` tells which layout `auto` stands for, by the same name in a wide view and in a narrow one, and
-`GraphLayoutChooser` shows it. The same data in the same view give the same picture.
+`GraphLayoutChooser` shows it. The same data in the same view give the same picture where a graph is laid out from the start.
+One that grows or shrinks keeps the layout that `auto` chose at first, or each node that is opened might turn the whole picture;
+`relayout()` has it choose again.
 
 `radial` is for one node and its surroundings, and at its best up to about 100 nodes. Up to 100 nodes around the middle,
 each neighbour has a row of its own in a column at the left or at the right, with what ranks above the middle over it. Where
@@ -250,7 +253,7 @@ told to `ondataissue`. The package does not test or maintain other layouts.
 
 The application owns the state and passes it in: `selected` (ids), `spotlight` (the id of a node: all but it and its
 neighbours is muted), `pointedNode` (the id of a node that looks as if the pointer were over it), `showNode` and `showEdge` (what they hide keeps its place). It hears of `onnodeclick`,
-`onnodedblclick` and `onbackgroundclick`. The second argument of a click on a node says whether it is `additive`, with Ctrl, Cmd or Shift: for a selection of several. A node can be dragged and stays there until the next layout, unless `draggable={false}`. `controls={false}` takes the buttons to zoom away.
+`onnodedblclick` and `onbackgroundclick`. The second argument of a click on a node says whether it is `additive`, with Ctrl, Cmd or Shift: for a selection of several. On a Mac a click with Ctrl is the secondary one, which asks for a menu: there it is Cmd or Shift. A node can be dragged and stays there until the next layout, unless `draggable={false}`. `controls={false}` takes the buttons to zoom away.
 
 Over the drawing the wheel zooms and one finger moves the view, and the page does not scroll. Where the view lies in a page
 that scrolls, above all on a phone, give it `gestures="shared"`, or a finger that comes down on the drawing never gets past
@@ -263,7 +266,8 @@ window. The browser's own menu then stays away.
 
 Two callbacks tell of the node a user is at, and they are not the same:
 
-- `oncurrent` hears of the node that the keys act on. It stays that when the focus leaves the drawing.
+- `oncurrent` hears of the node that the keys act on. It stays that when the focus leaves the drawing. A press tells of it too,
+  before its click. The click, or the menu it asks for, is that of what was pressed, also when what you show then moves the drawing.
 - `onnodepoint` hears of the node that is pointed at by now, and of `undefined` when none is: the one that the mouse or a pen
   has come to, or that got the visible focus of the keyboard, whichever was last, and the other one when that ends. It is for a
   passing mark in another view, which hands its own to `pointedNode`. `pointedNode` mutes nothing, moves no view, and
@@ -272,6 +276,69 @@ Two callbacks tell of the node a user is at, and they are not the same:
 A finger points at nothing, nor does a pen that scrolls the page, so let nothing depend on `onnodepoint`. It also hears of a node without a move of the user: when
 a layout or a move of the view has ended with another node under a pointer that rests, and of none when the node goes. So do
 not move the view from it.
+
+## Opening nodes and other data
+
+An explorer starts small and adds what the user asks for. Change the data and, in the same step, say what is to be in view:
+nothing has to be awaited. The methods act on the data as they are once your change is on the page, and wait for a drawing
+that is still loading.
+
+```svelte
+<script lang="ts">
+  import {
+    GraphView,
+    type GraphEdge,
+    type GraphNode,
+  } from "@coding_doc/sveltekg";
+
+  let { load } = $props();
+  // `.raw`: another array is other data, and your objects stay yours
+  let nodes = $state.raw<GraphNode[]>([{ id: "heart", label: "Heart" }]);
+  let edges = $state.raw<GraphEdge[]>([]);
+  let graph = $state<GraphView>();
+
+  const keyOf = ({ source, target, type }: GraphEdge) =>
+    `${source} ${type} ${target}`;
+
+  async function open({ id }: GraphNode) {
+    const more: { nodes: GraphNode[]; edges: GraphEdge[] } = await load(id);
+    // A node may be opened twice, and a neighbour be there already
+    const ids = new Set(nodes.map((node) => node.id));
+    const keys = new Set(edges.map(keyOf));
+    nodes = [...nodes, ...more.nodes.filter((node) => !ids.has(node.id))];
+    edges = [...edges, ...more.edges.filter((edge) => !keys.has(keyOf(edge)))];
+    graph?.fitNodes([id, ...more.nodes.map((node) => node.id)]);
+  }
+</script>
+
+<GraphView
+  bind:this={graph}
+  {nodes}
+  {edges}
+  label="Anatomy"
+  onnodedblclick={open}
+/>
+```
+
+The view stays where it is when the graph changes, and what is new may be out of sight: that is what `fitNodes` is for.
+
+**Only a node and its neighbours.** There are two ways, and they keep different things:
+
+|                       | Hide the others: `showNode`                             | Hand in fewer nodes and edges                                                                                  |
+| --------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| The nodes that remain | stay where they are, so they may be far apart           | come close together, as the layout is made again; with `concentric` and `grid` they stay                       |
+| In view               | call `fitNodes(ids)` with the change                    | call `fit()` with the change                                                                                   |
+| On the way back       | the picture is as before; call `fit()` to see all of it | the graph has grown, and its picture is another one than before; `relayout()` makes it as if it were the first |
+
+To point the neighbours out and leave the rest there, `spotlight` is enough.
+
+**Another data set.** When two or more nodes are in both, as in another extract of the same terminology, the graph takes it for
+one that has grown or shrunk, and keeps its picture and the layout that `auto` has chosen. Call `relayout()` in the same step as
+you hand it in: it is then laid out as if it were the first. A `{#key}` around `GraphView` does so too, and makes everything
+anew: the drawing, the focus in it and whether the text is open.
+
+**What is hidden or gone** stays in what you hold. A node in `selected` or `spotlight` that is hidden or no longer there is
+passed over, and is marked again when it is back. Clear it yourself where a panel beside the graph would go on showing it.
 
 ## Parts
 
@@ -468,8 +535,10 @@ after `fit()`. After a graph has grown or shrunk the view stays where it is.
 
 ## Keyboard and text
 
-The drawing is one Tab stop. Arrow keys go to the nearest node that way, Space is a click, Enter a double click, without the clicks that come before one of the mouse: where a click selects and a double
-click opens, let the double click select too. `+`, `-` and
+The drawing is one Tab stop. Arrow keys go to the nearest node that way. Space is a click. With Shift, Ctrl or Cmd held it is one that adds to a
+selection (`additive`); a Mac may keep Space with Ctrl or Cmd for itself, so name Shift to your users. Enter is a double click,
+without the clicks that come before one of the mouse: where a click selects and a double click opens, let the double click
+select too. `+`, `-` and
 `0` zoom, and Shift with an arrow key moves the view. The focus is on a button over the current node, and `oncurrent` hears
 which that is.
 
@@ -490,6 +559,7 @@ With `prefers-reduced-motion` nothing glides, and a notice stands until a `force
 
 Without a graphics card some browsers draw WebGL2 in software. Where they tell of it, as Chrome and Edge do and Firefox does not,
 the graph is drawn without animation, and a sentence says so.
+A headless Chromium that a test tool starts may draw in software too and not tell.
 Where there is no WebGL2 there is no drawing. The text is then open from the start, up to 10,000 nodes and edges together, and
 the search and the legend work with it.
 
@@ -534,6 +604,11 @@ surface than the drawing's they may not be seen.
 | `--skg-link`                       | the buttons in the text                        | the page's (`LinkText`)         |
 | `--skg-focus`, `--skg-focus-inner` | the two lines of the focus ring in the drawing | `#000000`, `#ffffff`            |
 
+**A graph that is hidden, or gets another shape.** Hide it by CSS, as with `display: none`, and not by `{#if}`, which forgets where
+nodes were dragged to, the view, the node the keyboard was on and whether the text is open. When the drawing gets another shape, a graph
+that is shown whole is so again, but its nodes keep their arrangement. `relayout()` makes one for the new shape, and takes
+dragged nodes back.
+
 The graph and its parts follow the page's `color-scheme`, also when it changes while they are shown; a page that sets none is
 light, whatever the reader's system says. On a dark page the drawing, the overview map and the samples of the legend have a
 dark surface, `#181818`, and the labels are white. The default colours of nodes and edges are the same on both: they stand
@@ -551,7 +626,8 @@ out from either by more than 3 to 1. What you set stays as you set it:
 
 In Chrome and Edge before 123 and Safari before 17.5, which lack CSS `light-dark()`, the drawing stays light.
 
-The class `skg-minimap` is for you, to put the overview map elsewhere or give it another size. The other `skg-*` classes are the
+The class `skg-minimap` is for you, to put the overview map elsewhere or give it another size. Set its width and its height: with one
+of them the other goes with it, in the proportion of 20 to 13. The other `skg-*` classes are the
 package's own and may change in any version.
 
 ## Words
