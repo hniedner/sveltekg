@@ -17,6 +17,7 @@ import {
 import { Keys, nodeOf, putNode, type DrawnGraph } from "./graph.js";
 import { drawn, listen, listenToDrags } from "./drawing-events.js";
 import type { Drawing, DrawingEvents } from "./drawing-types.ts";
+import { noWiderThanDots } from "./arrow-head.js";
 import { labels } from "./labels.js";
 import { CLOSEST, FURTHEST, keepSingles, radiusIn } from "./legible.js";
 import {
@@ -78,7 +79,7 @@ const PRIMITIVES = {
       pathRound(),
       { ...pathLoop(), spread: undefined },
     ],
-    extremities: [extremityArrow()],
+    extremities: [noWiderThanDots(extremityArrow())],
   },
 } as const;
 

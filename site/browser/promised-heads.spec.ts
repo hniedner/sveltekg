@@ -83,6 +83,32 @@ test.describe("on a fine screen", () => {
     });
 });
 
+// The side of the largest square that is all over red, or blue
+function largest(shown: Pixels, colour: "red" | "blue") {
+  let side = 1;
+  while (solid(shown, side + 1, colour).length > 0) side += 1;
+  return side;
+}
+
+test.describe("on a fine screen with many nodes", () => {
+  test.use({ deviceScaleFactor: FINE });
+  test("where nodes are drawn as dots the heads of arrows are no larger than those", async ({
+    page,
+  }) => {
+    await openProps(
+      page,
+      "layout=hierarchy&shape=twoParents&size=99&view=narrow",
+    );
+    await expect(async () => {
+      const shown = await pixels(drawingOf(page), "device");
+      const [head, dot] = [largest(shown, "red"), largest(shown, "blue")];
+      expect(head).toBeGreaterThan(FINE);
+      // But for how the machine rounds
+      expect(head).toBeLessThanOrEqual(dot + 1);
+    }).toPass({ timeout: 20_000 });
+  });
+});
+
 // The middle of each dot
 function dots(shown: Pixels) {
   return blobs(solid(shown, 3, "blue")).map((blob) => ({
