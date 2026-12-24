@@ -2,7 +2,9 @@
 // module when it is in one (docs/decisions/002-graph-stack.md).
 import { layerBorder } from "@sigma/node-border";
 import Sigma from "sigma";
+import { generateEdgeProgram, generateNodeProgram } from "sigma/primitives";
 import {
+  Program,
   extremityArrow,
   layerFill,
   pathCurved,
@@ -18,8 +20,9 @@ import { Keys, nodeOf, putNode, type DrawnGraph } from "./graph.js";
 import { drawn, listen, listenToDrags } from "./drawing-events.js";
 import type { Drawing, DrawingEvents } from "./drawing-types.ts";
 import { noWiderThanDots } from "./arrow-head.js";
+import { labelsLater } from "./label-programs.js";
 import { labels } from "./labels.js";
-import { CLOSEST, FURTHEST, keepSingles, radiusIn } from "./legible.js";
+import { CLOSEST, FURTHEST, keepSingles } from "./legible.js";
 import {
   borderShare,
   depth,
@@ -30,13 +33,13 @@ import {
 } from "./state-fields.js";
 import { marking } from "./marking.js";
 import { OCTAGON } from "./octagon.js";
-import type { Place } from "./layout/place.ts";
-import type { Dot } from "./minimap.ts";
 import { coversOf } from "./covers.js";
 import { dressed } from "./dress.js";
 import { pathRanks, RANKS } from "./path-ranks.js";
 import { pathRound, ROUND } from "./path-round.js";
 import { pictures } from "./picture.js";
+import { beginAll } from "./programs.js";
+import { mapped } from "./mapped.js";
 import { middleOf, PADDING } from "./room.js";
 import { hearSizes } from "./sizing.js";
 import { view } from "./view.js";
@@ -113,46 +116,73 @@ const stylesWith = (size: Singles["size"]) =>
 
 export type { Drawing, DrawingEvents };
 
+// Sigma, which has the programs that it needs begun with its context. In its own order: it numbers the shapes of nodes as it
+// comes to them, and the programs of the edges have those numbers
+function begun<Made>(make: (Ahead: typeof Sigma) => Made): Made {
+  let end = () => {};
+  const { nodes, edges } = PRIMITIVES;
+  class Ahead extends Sigma {
+    override createWebGLContext(
+      ...asks: Parameters<Sigma["createWebGLContext"]>
+    ) {
+      const gl = super.createWebGLContext(...asks);
+      end = beginAll(gl, (it) => {
+        generateNodeProgram(it, null, this, nodes, true);
+        generateEdgeProgram(it, null, this, edges, true, nodes);
+      });
+      return gl;
+    }
+  }
+  try {
+    return labelsLater(Program.prototype, () => make(Ahead as typeof Sigma));
+  } finally {
+    end();
+  }
+}
+
 const newSigma = (
   graph: DrawnGraph,
   container: HTMLElement,
   share: (ratio?: number) => number,
   size: Singles["size"],
 ) =>
-  new Sigma(graph, container, {
-    settings: {
-      // A container that is hidden or not laid out yet has no size; an observer follows it
-      allowInvalidContainer: true,
-      // Sizes are pixels and do not depend on the layout's scale
-      itemSizesReference: "screen",
-      zoomToSizeRatioFunction: (ratio) => 1 / share(ratio),
-      minNodeSize: 0,
-      stagePadding: PADDING,
-      // Of which sigma draws half
-      minEdgeThickness: 1,
-      enableEdgeEvents: true,
-      // Two fingers never move without turning, and labels that have room side by side have none when the graph is turned
-      enableCameraRotation: false,
-      // With the secondary button, which would also keep the browser's menu away
-      enableCameraMouseRotation: false,
-      // The package writes them itself (labels.ts)
-      renderLabels: false,
-      renderEdgeLabels: false,
-      // For the wheel and fingers too
-      minCameraRatio: CLOSEST,
-      maxCameraRatio: FURTHEST,
-      // Dragged nodes are moved in `put`
-      getNodeDragPosition: () => ({ x: 0, y: 0 }),
-      setNodeDragPosition: () => undefined,
-    },
-    primitives: PRIMITIVES,
-    styles: stylesWith(size),
-    customNodeState: {
-      ...{ selected: false, spotlit: false },
-      ...{ muted: false, pointed: false },
-    },
-    customEdgeState: { muted: false },
-  });
+  begun(
+    (Ahead) =>
+      new Ahead(graph, container, {
+        settings: {
+          // A container that is hidden or not laid out yet has no size; an observer follows it
+          allowInvalidContainer: true,
+          // Sizes are pixels and do not depend on the layout's scale
+          itemSizesReference: "screen",
+          zoomToSizeRatioFunction: (ratio) => 1 / share(ratio),
+          minNodeSize: 0,
+          stagePadding: PADDING,
+          // Of which sigma draws half
+          minEdgeThickness: 1,
+          enableEdgeEvents: true,
+          // Two fingers never move without turning, and labels that have room side by side have none when the graph is turned
+          enableCameraRotation: false,
+          // With the secondary button, which would also keep the browser's menu away
+          enableCameraMouseRotation: false,
+          // The package writes them itself (labels.ts)
+          renderLabels: false,
+          renderEdgeLabels: false,
+          // For the wheel and fingers too
+          minCameraRatio: CLOSEST,
+          maxCameraRatio: FURTHEST,
+          // Dragged nodes are moved in `put`
+          getNodeDragPosition: () => ({ x: 0, y: 0 }),
+          setNodeDragPosition: () => undefined,
+        },
+        primitives: PRIMITIVES,
+        styles: stylesWith(size),
+        customNodeState: {
+          ...{ selected: false, spotlit: false },
+          ...{ muted: false, pointed: false },
+        },
+        customEdgeState: { muted: false },
+      }),
+  );
 export type Drawn = ReturnType<typeof newSigma>;
 
 // The library's drawing with the view over it, by which it draws things larger and smaller
@@ -189,33 +219,6 @@ function make(
   share = seen.share;
   sigma.on("afterRender", () => singles.drawn());
   return { sigma, singles, seen };
-}
-
-const colorOf = ofNode("color");
-const dotsOf = (sigma: Drawn): Dot[] =>
-  sigma.getGraph().mapNodes((key, node) => ({
-    x: node.x,
-    y: node.y,
-    color: colorOf(node, sigma.getNodeState(key)),
-  }));
-
-// What is seen of the graph, for the overview map and the keyboard's button
-const mapped = (
-  sigma: Drawn,
-  keys: Keys,
-  { share }: Pick<ReturnType<typeof view>, "share">,
-): Pick<Drawing, "dots" | "corners" | "radius"> => ({
-  radius: (id) => radiusIn(sigma, keys.of(id), share()),
-  dots: () => dotsOf(sigma),
-  corners: () => cornersOf(sigma),
-});
-
-function cornersOf(sigma: Drawn): [Place, Place] {
-  const { width: x, height: y } = sigma.getDimensions();
-  return [
-    sigma.viewportToGraph({ x: 0, y: 0 }),
-    sigma.viewportToGraph({ x, y }),
-  ];
 }
 
 // The labels over the library's drawing, written after each time it draws
