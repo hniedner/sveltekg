@@ -1,0 +1,133 @@
+// When a size of the view is at rest, and which one is another than what was made for it. What a drawing then does is in
+// first-size.test.ts.
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { UNSEEN } from "./layout/seen.ts";
+import { hearSizes, sizing, type Rested } from "./sizing.ts";
+
+const told = new Set<() => void>();
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      readonly tell: () => void;
+      constructor(tell: () => void) {
+        this.tell = tell;
+      }
+      observe() {
+        told.add(this.tell);
+      }
+      disconnect() {
+        told.delete(this.tell);
+      }
+    },
+  );
+});
+afterEach(() => {
+  told.clear();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+function element(width = 1000, height = 600) {
+  const size = { width, height };
+  const it = document.createElement("div");
+  Object.defineProperties(it, {
+    clientWidth: { get: () => size.width },
+    clientHeight: { get: () => size.height },
+  });
+  const resize = (to: number, down = size.height) => {
+    Object.assign(size, { width: to, height: down });
+    told.forEach((tell) => tell());
+  };
+  return { it, resize, rest: () => vi.advanceTimersByTime(1000) };
+}
+
+test("of several changes in a row each is told, and only the last one as at rest", () => {
+  const { it, resize } = element();
+  const heard = { each: vi.fn(), calm: vi.fn() };
+  hearSizes([it], heard);
+  for (const width of [900, 800, 700]) {
+    resize(width);
+    vi.advanceTimersByTime(16);
+  }
+  vi.advanceTimersByTime(1000);
+  expect(heard.each).toHaveBeenCalledTimes(3);
+  expect(heard.calm).toHaveBeenCalledTimes(1);
+});
+
+test("once it is ended nothing more is told, neither of a change that was waited for nor of one since", () => {
+  const { it, resize, rest } = element();
+  const heard = { each: vi.fn(), calm: vi.fn() };
+  const end = hearSizes([it], heard);
+  resize(900);
+  end();
+  resize(800);
+  rest();
+  expect(heard.each).toHaveBeenCalledTimes(1);
+  expect(heard.calm).not.toHaveBeenCalled();
+});
+
+// Laid out while nothing was at rest yet, and at rest in another size
+function laidOut(width: number, height: number) {
+  const view = element(1000, 600);
+  const heard: Rested[] = [];
+  const size = sizing(view.it, (than) => heard.push(than));
+  size.anew();
+  view.resize(width, height);
+  view.rest();
+  return heard;
+}
+
+test.each([
+  ["a twentieth narrower is another one", 950, 600, true],
+  ["a little less than a twentieth narrower is not", 952, 600, false],
+  ["a twentieth higher than it was is another one", 1000, 632, true],
+  ["a little less than that is not", 1000, 631, false],
+])("a size that is %s", (_, width, height, isLayout) => {
+  expect(laidOut(width, height)).toEqual([{ isLayout, isDrawing: false }]);
+});
+
+test.each([
+  ["no width", 0, 600],
+  ["no height", 1000, 0],
+])(
+  "an element with %s has no size: the usual one stands for it, and it does not come to rest",
+  (_, width, height) => {
+    const view = element(width, height);
+    const rested = vi.fn();
+    const size = sizing(view.it, rested);
+    expect(size.anew()).toEqual(UNSEEN.view);
+    expect(size.grown()).toEqual(UNSEEN.view);
+    view.resize(width, height);
+    view.rest();
+    expect(rested).not.toHaveBeenCalled();
+  },
+);
+
+test("what was drawn while the graph was hidden is not looked at until the size is at rest again", () => {
+  const view = element();
+  const size = sizing(view.it, () => undefined);
+  view.resize(1000);
+  view.rest();
+  expect(size.drew()).toBe(true);
+  view.resize(0, 0);
+  expect(size.drew()).toBe(false);
+  view.resize(1000, 600);
+  expect(size.drew()).toBe(false);
+  view.rest();
+  expect(size.drew()).toBe(true);
+});
+
+test("something drawn in another size meanwhile is heard of, though the size at rest is the one drawn in first", () => {
+  const view = element();
+  const heard: Rested[] = [];
+  const size = sizing(view.it, (than) => heard.push(than));
+  size.drew();
+  view.resize(300);
+  size.drew();
+  view.resize(1000);
+  view.rest();
+  expect(heard).toEqual([{ isLayout: false, isDrawing: true }]);
+});
