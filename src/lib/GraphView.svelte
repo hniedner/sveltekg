@@ -5,7 +5,7 @@
 >
   import { untrack } from "svelte";
   import { usableData } from "./data.js";
-  import { focusView, passFocusOn } from "./focus.js";
+  import { passFocusOn } from "./focus.js";
   import GraphControls from "./GraphControls.svelte";
   import GraphKeys from "./GraphKeys.svelte";
   import GraphNotices from "./GraphNotices.svelte";
@@ -306,7 +306,7 @@
   // not of other data, for which the text itself passes it on
   const isBare = $derived(visible.nodes.length === 0);
   $effect.pre(() => {
-    if (view && (isBare || without)) passFocusOn(view, () => focusView(view!));
+    if (view && (isEmpty || isBare || without)) passFocusOn(view);
   });
 </script>
 

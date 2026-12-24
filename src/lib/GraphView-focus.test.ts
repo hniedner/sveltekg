@@ -240,3 +240,19 @@ test.each([
     expect(focused()).toBe(screen.getByRole("group", { name: "Anatomy" }));
   },
 );
+
+test("when all nodes are hidden under the focus, and then the graph is emptied, the focus is on the view in the end", async () => {
+  const change = await text(clicks);
+  button("Organ").focus();
+  await change({ showNode: () => false });
+  expect(on()).toBe("summary");
+  await change({ nodes: [], edges: [] });
+  expect(focused()).toBe(screen.getByRole("group", { name: "Anatomy" }));
+});
+
+test("the same with the focus in the drawing first", async () => {
+  const change = await inDrawing();
+  await change({ showNode: () => false });
+  await change({ nodes: [], edges: [] });
+  expect(focused()).toBe(screen.getByRole("group", { name: "Anatomy" }));
+});

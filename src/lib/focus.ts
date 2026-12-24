@@ -5,21 +5,6 @@ import { tick } from "svelte";
 export const isFocusLost = (): boolean =>
   document.activeElement === document.body;
 
-/**
- * To be called before the page changes. If the focus is in this element, in a shadow root too, and is lost with the
- * change, `to` is called with what had it, to give it to something else
- */
-export function passFocusOn(
-  element: HTMLElement,
-  to: (from: Element) => void,
-): void {
-  const { activeElement } = element.getRootNode() as Document | ShadowRoot;
-  if (!activeElement || !element.contains(activeElement)) return;
-  void tick().then(() => {
-    if (isFocusLost()) to(activeElement);
-  });
-}
-
 // To an element that has none of its own, and that a press does not give it to either. It keeps it while the window has none
 function lend(element: HTMLElement): void {
   element.tabIndex = -1;
@@ -38,4 +23,19 @@ export function focusView(view: HTMLElement): void {
   const summary = view.querySelector<HTMLElement>(".skg-text > summary");
   if (summary) summary.focus();
   else lend(view);
+}
+
+/**
+ * To be called before the page changes. If the focus is in this element, in a shadow root too, and is lost with the
+ * change, `to` is called with what had it, to give it to something else: in a view to what is left of that
+ */
+export function passFocusOn(
+  element: HTMLElement,
+  to: (from: Element) => void = () => focusView(element),
+): void {
+  const { activeElement } = element.getRootNode() as Document | ShadowRoot;
+  if (!activeElement || !element.contains(activeElement)) return;
+  void tick().then(() => {
+    if (isFocusLost()) to(activeElement);
+  });
 }
