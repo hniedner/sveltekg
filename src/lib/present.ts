@@ -95,16 +95,15 @@ function apartOf(
   return (apart * usualDistance(left)) / usualDistance(places);
 }
 
-type Moving = Partial<
-  Pick<Positions, "run" | "moving" | "drawn" | "active" | "runOf">
->;
+type Moving = Partial<Pick<Positions, "run" | "moving" | "drawn" | "active">> &
+  Pick<Positions, "runOf">;
 
 function draw(
   drawing: Pick<Drawing, "show" | "restyle">,
   shown: Shown | undefined,
   now: Shown,
   view: View,
-  { run, moving, drawn, active, runOf = () => ({}) }: Moving,
+  { run, moving, drawn, active, runOf }: Moving,
   anew: boolean,
 ): void {
   const { styles } = view;

@@ -39,7 +39,7 @@ function follower(sigma: Seen, { jump, glide }: Mover, measured: Scaled) {
     glideWhole(this: void, places: Places) {
       const plain = measured.prepare(places, false);
       whole(places);
-      const isSame = sigma.getCustomBBox()?.x[1] === plain.x[1];
+      const isSame = sigma.getCustomBBox()!.x[1] === plain.x[1];
       if (isSame || frames <= SHORT) return;
       const [x, y] = [plain.x, plain.y].map(([from, to]) => (from + to) / 2);
       const ratio = unitOf(sigma) / zoomOf(plain, sigma.getDimensions());

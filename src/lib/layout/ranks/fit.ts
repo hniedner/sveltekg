@@ -29,7 +29,7 @@ export function scaleOf(
   marks: readonly Mark[],
   pixels: number,
   /** In one column all names have the same room */
-  isColumn = false,
+  isColumn: boolean,
 ): number {
   let scale = LARGEST;
   // From one that is too large to the one at which the two outermost there just fit, until these stay the outermost

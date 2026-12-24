@@ -18,7 +18,7 @@ type Near = ReadonlyMap<string, ReadonlySet<string>>;
 function leads({ nodes }: GraphData, edges: readonly GraphEdge[]): Near {
   const to = new Map(nodes.map(({ id }) => [id, new Set<string>()]));
   for (const { source, target } of edges)
-    if (source !== target) to.get(source)?.add(target);
+    if (source !== target) to.get(source)!.add(target);
   return to;
 }
 

@@ -90,7 +90,7 @@ export function around(
   before: Before,
   data: GraphData,
   dragged: Places,
-  center: readonly string[] = [],
+  center: readonly string[],
 ): Map<string, Place> {
   const anchor = anchorOf(before.data, data);
   const stood = [...places.keys()].filter((id) => before.positions.has(id));

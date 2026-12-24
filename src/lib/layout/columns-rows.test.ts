@@ -45,6 +45,18 @@ test.each([
   },
 );
 
+test("in one column a kind with more nodes than all others together is set off from those before and after it", () => {
+  const edges = [...kind("large", 20), ...kind("a", 3), ...kind("b", 4)];
+  const [left, right] = columns(placesOf(edges, NARROW));
+  const rows = left.length > 0 ? left : right;
+  const kinds = rows.map(({ id }) => kindOf(id));
+  const between = steps(rows).filter((_, i) => kinds[i] !== kinds[i + 1]);
+  // The large kind has another before it and another after it, and is not broken up
+  expect(between).toHaveLength(2);
+  expect(kinds.indexOf("large")).toBeGreaterThan(0);
+  expect(Math.min(...between)).toBeGreaterThan(1);
+});
+
 /** Each of these has two that hang on it */
 const families = (name: string, count: number): GraphEdge[] => [
   ...kind(name, count),

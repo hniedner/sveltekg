@@ -103,10 +103,10 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
                 aria-pressed={!off}
                 onclick={() => ontoggle({ kind, type })}
               >
-                <GraphSample {...sample} />{text}
+                <GraphSample {sample} />{text}
               </button>
             {:else}
-              <span class="skg-entry"><GraphSample {...sample} />{text}</span>
+              <span class="skg-entry"><GraphSample {sample} />{text}</span>
             {/if}
           </li>
         {/each}

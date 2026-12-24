@@ -63,7 +63,7 @@ const partsOf = ({ points, from, to }: Way, way: number): Part[] =>
 const from = (
   { px, py, qx, qy }: Piece,
   { x, y }: Node,
-  isBack = false,
+  isBack: boolean,
 ): Piece =>
   isBack
     ? { px: qx - x, py: qy - y, qx: px - x, qy: py - y }

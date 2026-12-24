@@ -1,6 +1,7 @@
 // The chooser on its own. With a graph it is site/browser/chooser.spec.ts.
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { expect, test, vi } from "vitest";
+import OffersHost from "../../test/OffersHost.svelte";
 import { unusable } from "../../test/unusable-words.ts";
 import { GraphLayoutChooser, type GraphLayout } from "./index.ts";
 import { DEFAULT_LAYOUT_MESSAGES } from "./messages.ts";
@@ -190,6 +191,30 @@ test("without a layout every choice is heard, the first option's too, and none i
   expect(onchoose.mock.calls).toEqual([["grid"], ["grid"], ["force"]]);
   await rerender({ layout: "grid" });
   expect(chosen()).toEqual(["Grid"]);
+});
+
+test.each(["replace", "turn"] as const)(
+  "after a choice that was not taken up, the current layout is still shown when the list has another order (%s)",
+  async (change) => {
+    const { component } = render(OffersHost, { onchoose: vi.fn() });
+    const list = component as unknown as Record<typeof change, () => void>;
+    await choose("Grid");
+    list[change]();
+    await waitFor(() => expect(options()).toEqual(["Force", "Grid"]));
+    await waitFor(() => expect(current()).toEqual(["Force"]));
+  },
+);
+
+// A form around it may hear of the choice first, and hand everything on again
+test("a choice is heard also where the application hands in the same layouts anew on the select's own input event", async () => {
+  const onchoose = vi.fn();
+  const props = { layouts, layout: "force" as GraphLayout, onchoose };
+  const { rerender } = render(GraphLayoutChooser, props);
+  select().selectedIndex = layouts.indexOf("grid");
+  await rerender({ ...props, layouts: [...layouts] });
+  await fireEvent.change(select());
+  expect(onchoose.mock.calls).toEqual([["grid"]]);
+  expect(current()).toEqual(["Force"]);
 });
 
 test("a layout that the application takes back leaves none chosen", async () => {

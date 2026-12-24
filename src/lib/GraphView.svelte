@@ -28,25 +28,21 @@
   import type { GraphViewProps } from "./props.ts";
   import type {
     DataIssue,
-    EdgeStyle,
     GraphEdge,
-    GraphLayout,
     GraphNode,
-    LayoutFunction,
-    NodeStyle,
     PictureOptions,
     ResolvedLayout,
-    SomeOf,
   } from "./types.ts";
   import { visibleData } from "./visible.js";
   import { webGL2 } from "./webgl.js";
   import { Wishes } from "./wishes.js";
 
+  // Defaults are given where a value is read: given here, all props go through a part of Svelte that nothing else needs
   const {
     nodes,
     edges,
     label,
-    layout = "auto",
+    layout,
     labels,
     layoutOptions,
     onlayout,
@@ -58,8 +54,8 @@
     spotlight,
     showNode,
     showEdge,
-    draggable = true,
-    controls = true,
+    draggable,
+    controls,
     onnodeclick,
     onnodedblclick,
     onbackgroundclick,
@@ -71,31 +67,30 @@
     children,
   }: GraphViewProps<Node, Edge> = $props();
 
-  type Asks<Of, Answer> = ((of: Of) => Answer) | undefined;
-  type Styling<Of, Look> = Asks<Of, SomeOf<Look> | undefined>;
-
   const words = $derived(mergeMessages(DEFAULT_MESSAGES, messages));
   // Each on its own first: props that are spread all count as changed when one of them is, and only a derived value
   // that stays the same stops there
   const sameNodes = $derived(nodes);
   const sameEdges = $derived(edges);
   const data = $derived(usableData(sameNodes, sameEdges));
-  const sameShowNode = $derived(own<Asks<GraphNode, boolean>>(showNode));
-  const sameShowEdge = $derived(own<Asks<GraphEdge, boolean>>(showEdge));
-  const visible = $derived(visibleData(data, sameShowNode, sameShowEdge));
+  const sameShowNode = $derived(showNode);
+  const sameShowEdge = $derived(showEdge);
+  const visible = $derived(
+    visibleData(data, own(sameShowNode), own(sameShowEdge)),
+  );
   const sameGraphStyle = $derived(graphStyle);
-  const sameNodeStyle = $derived(own<Styling<GraphNode, NodeStyle>>(nodeStyle));
-  const sameEdgeStyle = $derived(own<Styling<GraphEdge, EdgeStyle>>(edgeStyle));
+  const sameNodeStyle = $derived(nodeStyle);
+  const sameEdgeStyle = $derived(edgeStyle);
   const styles = $derived(
     resolveStyles(visible, {
       graphStyle: sameGraphStyle,
-      nodeStyle: sameNodeStyle,
-      edgeStyle: sameEdgeStyle,
+      nodeStyle: own(sameNodeStyle),
+      edgeStyle: own(sameEdgeStyle),
     }),
   );
   const options = $derived(layoutOptions ?? {});
-  const givenLayout = $derived(own<GraphLayout | LayoutFunction>(layout));
-  const sameLayout = $derived(untracked(givenLayout));
+  const givenLayout = $derived(layout ?? "auto");
+  const sameLayout = $derived(untracked(own(givenLayout)));
   let container = $state<HTMLElement>();
   let keys = $state<{ press(node: GraphNode | undefined): void }>();
   // The drawing and where its nodes stand, once the library is loaded
@@ -282,7 +277,7 @@
       edgeMuted(visible, spotlight),
     );
   });
-  $effect(() => stage?.drawing.setDraggable(draggable));
+  $effect(() => stage?.drawing.setDraggable(draggable ?? true));
 
   const toBeSeen = $derived(arranging || lost ? undefined : stage?.drawing);
   const unseen = () => !toBeSeen;
@@ -342,7 +337,7 @@
             bind:this={container}
           ></div>
         </GraphKeys>
-        {#if controls}
+        {#if controls ?? true}
           <GraphControls {words} onzoom={zoomBy} onwhole={fit} />
         {/if}
         {@render children?.()}

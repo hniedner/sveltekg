@@ -293,9 +293,7 @@ export class Placing {
     const { whole } = this.#zooms;
     const isSeen = ({ spot }: Candidate) =>
       this.#board.isSeen(name, spot, whole);
-    const found = candidates.find(isSeen) ?? candidates[0];
-    if (!found) return;
-    const spot = { ...found.spot, ground: true, from: Infinity };
-    this.#board.fresh.set(index, spot);
+    const { spot } = candidates.find(isSeen) ?? candidates[0];
+    this.#board.fresh.set(index, { ...spot, ground: true, from: Infinity });
   }
 }

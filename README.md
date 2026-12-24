@@ -24,6 +24,9 @@ colours, joined by arrows, with buttons to zoom and an overview map over it, and
 - Selection, a spotlight on a node and its neighbours, hidden types, dragged nodes, menus by secondary click, long press
   and keyboard, and a PNG picture of the graph.
 - Parts to place where you like: a search, a legend, a choice of layouts and a menu; and an overview map over the drawing.
+- [Linked with a table](docs/guide.md#beside-a-table) of the same records: the two share what is selected and what is
+  shown, and the application holds it. For the table there is [SvelteDT](https://github.com/hniedner/sveltedt), a data
+  table for Svelte 5 by the same author.
 - The drawing works by keyboard, and below it the whole graph is there as text, also where a browser cannot draw it.
 - It needs no exception in a content-security policy of `default-src 'self'; script-src 'self'; style-src 'self'`.
 - A server render works. Every word can be replaced through `messages`.

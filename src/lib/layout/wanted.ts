@@ -38,8 +38,7 @@ export function sameShape(a: GraphData, b: GraphData, typed: boolean): boolean {
   return shape(a) === shape(b);
 }
 
-export const readsTypes = (active: LayoutName | undefined) =>
-  active === undefined || RANKED.has(active);
+export const readsTypes = (active: LayoutName) => RANKED.has(active);
 
 // The center that is asked for, or while none of it is in the data the one there was
 const centerOf = (
