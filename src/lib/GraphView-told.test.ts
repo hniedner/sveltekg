@@ -45,6 +45,20 @@ test("a graph that loses all its nodes says so in a status that was there, and n
   quiet();
 });
 
+test.each(["hierarchy", "radial", "force", "grid"] as const)(
+  "%s: a graph that is emptied and filled again is drawn anew, without an error",
+  async (layout) => {
+    const { change, loaded, since } = await drawnGraph({ layout });
+    since();
+    await change(NONE);
+    expect(since()).toEqual(["destroy"]);
+    await change({ nodes, edges });
+    await loaded(2);
+    expect(since()).toContain("show a b c");
+    quiet();
+  },
+);
+
 test("a drawing that the browser takes away is told of, and no more when it is back", async () => {
   const { events, after } = await drawnGraph();
   const before = statuses();

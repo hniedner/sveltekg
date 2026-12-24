@@ -1,5 +1,6 @@
 // The entries of the graph as text and how it opens by itself. What the text says: GraphView.test.ts
 import { fireEvent, render, screen } from "@testing-library/svelte";
+import { flushSync } from "svelte";
 import { expect, test, vi } from "vitest";
 import { edges, nodes } from "../../test/drawn-graph.ts";
 import type { GraphData } from "./data.ts";
@@ -66,4 +67,34 @@ test("a text that has opened by itself is not taken for one that the user has op
   text.open = false;
   await fireEvent(text, new Event("toggle"));
   expect(onask.mock.calls).toEqual([[false]]);
+});
+
+// An application that empties its graph and takes the view away in one go
+test("a text that is emptied under the focus and taken away at once gives the focus to nothing, without an error", async () => {
+  const unhandled: unknown[] = [];
+  const hear = (reason: unknown) => void unhandled.push(reason);
+  process.on("unhandledRejection", hear);
+  const { rerender, unmount } = render(GraphText, {
+    data: { nodes, edges },
+    words: DEFAULT_MESSAGES,
+    selected: undefined,
+    onclick: () => {},
+    onmenu: undefined,
+    asked: true,
+    onask: () => {},
+    alone: true,
+  });
+  document.querySelector<HTMLElement>(".skg-name")!.focus();
+  try {
+    const gone = rerender({ data: { nodes: [], edges: [] } });
+    flushSync();
+    unmount();
+    await gone;
+    // What was handed on runs after the update, and a rejection is told of in a later task
+    await new Promise((done) => setTimeout(done));
+  } finally {
+    process.off("unhandledRejection", hear);
+  }
+  expect(unhandled).toEqual([]);
+  expect(document.activeElement).toBe(document.body);
 });
