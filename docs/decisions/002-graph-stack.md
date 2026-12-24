@@ -32,6 +32,10 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
     the rule cannot be met without contortion, Vitest's browser mode is the next step.
   - It needs WebGL 2, which every browser of the support floor has. Where it is switched off, the component shows a
     notice, and the graph as text stays.
+  - Sigma makes its twelve shader programs one after the other and waits for the browser at each part of them, 36 times.
+    The package has all of them begun together when the context is made, by sigma's own generators, and hands them to sigma
+    as it asks (`src/lib/programs.ts`), which leaves 12 waits (counted, 4.1.2). Only the first drawing of a context is made
+    so. A program whose source is not foreseen is made as before, and a browser spec fails when an update brings one.
   - A browser keeps only so many WebGL contexts and takes the oldest away for a new one: of 21 graphs on one page,
     Chromium and WebKit left the oldest without a drawing (measured). The component then shows a notice.
   - graphology and sigma look keys up in plain objects, so the graph's keys are numbers of ours, never ids from data.

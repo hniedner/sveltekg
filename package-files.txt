@@ -168,6 +168,8 @@ package/dist/layout/wanted.d.ts
 package/dist/layout/wanted.js
 package/dist/legible.d.ts
 package/dist/legible.js
+package/dist/mapped.d.ts
+package/dist/mapped.js
 package/dist/measure.d.ts
 package/dist/measure.js
 package/dist/menu-place.d.ts
@@ -244,6 +246,8 @@ package/dist/pointer.d.ts
 package/dist/pointer.js
 package/dist/present.d.ts
 package/dist/present.js
+package/dist/programs.d.ts
+package/dist/programs.js
 package/dist/props.d.ts
 package/dist/props.js
 package/dist/room.d.ts

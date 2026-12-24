@@ -2,6 +2,7 @@
 // module when it is in one (docs/decisions/002-graph-stack.md).
 import { layerBorder } from "@sigma/node-border";
 import Sigma from "sigma";
+import { generateEdgeProgram, generateNodeProgram } from "sigma/primitives";
 import {
   extremityArrow,
   layerFill,
@@ -28,14 +29,14 @@ import {
   ofNode,
 } from "./state-fields.js";
 import { OCTAGON } from "./octagon.js";
-import type { Place } from "./layout/place.ts";
-import type { Dot } from "./minimap.ts";
 import type { Ends } from "./measure.ts";
 import { coversOf } from "./covers.js";
 import { dressed } from "./dress.js";
 import { pathRanks, RANKS } from "./path-ranks.js";
 import { pathRound, ROUND } from "./path-round.js";
 import { pictures } from "./picture.js";
+import { beginAll } from "./programs.js";
+import { mapped } from "./mapped.js";
 import { middleOf, PADDING } from "./room.js";
 import { hearSizes } from "./sizing.js";
 import { singlesOf } from "./states.js";
@@ -113,43 +114,68 @@ const stylesWith = (size: Singles["size"]) =>
 
 export type { Drawing, DrawingEvents };
 
+// Sigma, which has all of its programs begun with its context. In its own order: it numbers the shapes of nodes as it
+// comes to them, and the programs of the edges have those numbers
+function begun<Made>(make: (Ahead: typeof Sigma) => Made): Made {
+  let end: () => void;
+  const { nodes, edges } = PRIMITIVES;
+  class Ahead extends Sigma {
+    override createWebGLContext(
+      ...asks: Parameters<Sigma["createWebGLContext"]>
+    ) {
+      const gl = super.createWebGLContext(...asks);
+      end = beginAll(gl, (it) => {
+        generateNodeProgram(it, null, this, nodes, true);
+        generateEdgeProgram(it, null, this, edges, true, nodes);
+      });
+      return gl;
+    }
+  }
+  const made = make(Ahead as typeof Sigma);
+  end!();
+  return made;
+}
+
 const newSigma = (
   graph: DrawnGraph,
   container: HTMLElement,
   share: (ratio?: number) => number,
   size: Singles["size"],
 ) =>
-  new Sigma(graph, container, {
-    settings: {
-      // A container that is hidden or not laid out yet has no size; an observer follows it
-      allowInvalidContainer: true,
-      // Sizes are pixels and do not depend on the layout's scale
-      itemSizesReference: "screen",
-      zoomToSizeRatioFunction: (ratio) => 1 / share(ratio),
-      minNodeSize: 0,
-      stagePadding: PADDING,
-      // Of which sigma draws half
-      minEdgeThickness: 1,
-      enableEdgeEvents: true,
-      // Two fingers never move without turning, and labels that have room side by side have none when the graph is turned
-      enableCameraRotation: false,
-      // With the secondary button, which would also keep the browser's menu away
-      enableCameraMouseRotation: false,
-      // The package writes them itself (labels.ts)
-      renderLabels: false,
-      renderEdgeLabels: false,
-      // For the wheel and fingers too
-      minCameraRatio: CLOSEST,
-      maxCameraRatio: FURTHEST,
-      // Dragged nodes are moved in `put`
-      getNodeDragPosition: () => ({ x: 0, y: 0 }),
-      setNodeDragPosition: () => undefined,
-    },
-    primitives: PRIMITIVES,
-    styles: stylesWith(size),
-    customNodeState: { selected: false, spotlit: false, muted: false },
-    customEdgeState: { muted: false },
-  });
+  begun(
+    (Ahead) =>
+      new Ahead(graph, container, {
+        settings: {
+          // A container that is hidden or not laid out yet has no size; an observer follows it
+          allowInvalidContainer: true,
+          // Sizes are pixels and do not depend on the layout's scale
+          itemSizesReference: "screen",
+          zoomToSizeRatioFunction: (ratio) => 1 / share(ratio),
+          minNodeSize: 0,
+          stagePadding: PADDING,
+          // Of which sigma draws half
+          minEdgeThickness: 1,
+          enableEdgeEvents: true,
+          // Two fingers never move without turning, and labels that have room side by side have none when the graph is turned
+          enableCameraRotation: false,
+          // With the secondary button, which would also keep the browser's menu away
+          enableCameraMouseRotation: false,
+          // The package writes them itself (labels.ts)
+          renderLabels: false,
+          renderEdgeLabels: false,
+          // For the wheel and fingers too
+          minCameraRatio: CLOSEST,
+          maxCameraRatio: FURTHEST,
+          // Dragged nodes are moved in `put`
+          getNodeDragPosition: () => ({ x: 0, y: 0 }),
+          setNodeDragPosition: () => undefined,
+        },
+        primitives: PRIMITIVES,
+        styles: stylesWith(size),
+        customNodeState: { selected: false, spotlit: false, muted: false },
+        customEdgeState: { muted: false },
+      }),
+  );
 export type Drawn = ReturnType<typeof newSigma>;
 
 function listenForSingles(sigma: Drawn, singles: Singles): void {
@@ -187,28 +213,6 @@ function make(
   share = seen.share;
   listenForSingles(sigma, singles);
   return { sigma, singles, seen };
-}
-
-const colorOf = ofNode("color");
-const dotsOf = (sigma: Drawn): Dot[] =>
-  sigma.getGraph().mapNodes((key, node) => ({
-    x: node.x,
-    y: node.y,
-    color: colorOf(node, sigma.getNodeState(key)),
-  }));
-
-// What the overview map shows
-const mapped = (sigma: Drawn): Pick<Drawing, "dots" | "corners"> => ({
-  dots: () => dotsOf(sigma),
-  corners: () => cornersOf(sigma),
-});
-
-function cornersOf(sigma: Drawn): [Place, Place] {
-  const { width: x, height: y } = sigma.getDimensions();
-  return [
-    sigma.viewportToGraph({ x: 0, y: 0 }),
-    sigma.viewportToGraph({ x, y }),
-  ];
 }
 
 // Marks nodes and edges with their states, by id and by the edges' order
