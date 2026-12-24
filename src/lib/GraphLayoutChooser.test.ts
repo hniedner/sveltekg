@@ -1,6 +1,7 @@
 // The chooser on its own. With a graph it is site/browser/chooser.spec.ts.
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { expect, test, vi } from "vitest";
+import OffersHost from "../../test/OffersHost.svelte";
 import { unusable } from "../../test/unusable-words.ts";
 import { GraphLayoutChooser, type GraphLayout } from "./index.ts";
 import { DEFAULT_LAYOUT_MESSAGES } from "./messages.ts";
@@ -192,18 +193,16 @@ test("without a layout every choice is heard, the first option's too, and none i
   expect(chosen()).toEqual(["Grid"]);
 });
 
-test("when other layouts are offered the current one is still shown, also after a choice", async () => {
-  const props = { layout: "force" as GraphLayout, onchoose: vi.fn() };
-  const { rerender } = render(GraphLayoutChooser, {
-    ...props,
-    layouts: ["grid", "force"],
-  });
-  await choose("Grid");
-  await rerender({ layouts: ["auto", "grid", "force"] });
-  await waitFor(() => expect(current()).toEqual(["Force"]));
-  await rerender({ layouts: ["force", "grid"] });
-  await waitFor(() => expect(current()).toEqual(["Force"]));
-});
+test.each(["replace", "turn"] as const)(
+  "after a choice that was not taken up, the current layout is still shown when the list has another order (%s)",
+  async (change) => {
+    const { component } = render(OffersHost, { onchoose: vi.fn() });
+    await choose("Grid");
+    component[change]();
+    await waitFor(() => expect(options()).toEqual(["Force", "Grid"]));
+    await waitFor(() => expect(current()).toEqual(["Force"]));
+  },
+);
 
 test("a layout that the application takes back leaves none chosen", async () => {
   const props = { layouts, onchoose: vi.fn() };
