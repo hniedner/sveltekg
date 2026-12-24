@@ -180,18 +180,18 @@ const shown = (data: GraphData, width: number, height: number) =>
   });
 
 test.each([
-  ["nineteen in one graph", underSeveral(20), 390, 800],
-  ["twelve in a low view", underSeveral(12), 390, 480],
-  ["two in each of two graphs", twice(3), 390, 480],
+  ["nineteen in one graph", 19, underSeveral(20), 390, 800],
+  ["eleven in a low view", 11, underSeveral(12), 390, 480],
+  ["two in each of two graphs", 2, twice(3), 390, 480],
 ])(
   "lines side by side stand at least a pixel apart: %s",
-  (_, data, width, height) => {
+  (_, count, data, width, height) => {
     const lanes = shown(data, width, height)
       .lines()
       .filter(({ through }) => through.length === 4)
       .map(({ through }) => through[1].x.toFixed(2));
     const each = [...new Set(lanes)].map(Number).sort((a, b) => a - b);
-    expect(each.length).toBeGreaterThan(1);
+    expect(each.length).toBe(count);
     each.slice(1).forEach((x, i) => expect(x - each[i]).toBeGreaterThan(1));
   },
 );

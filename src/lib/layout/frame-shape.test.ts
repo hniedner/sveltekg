@@ -105,4 +105,5 @@ test("a graph of a few nodes takes less of the view than one of many", () => {
 test("a broad graph whose edges lead one way fills the view too", () => {
   const { wide, high } = asSeen(broad(30, 1200, 480));
   expect(Math.max(wide / 1280, high / 720)).toBeGreaterThan(0.7);
+  expect(Math.max(wide / 1280, high / 720)).toBeLessThan(1.2);
 });

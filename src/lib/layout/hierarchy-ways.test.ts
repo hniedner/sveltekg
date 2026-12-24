@@ -42,15 +42,23 @@ test.each<[Direction, number]>([
   ["LR", 1280],
   ["BT", 390],
 ])(
-  "%s in a view %i wide: separate graphs stand clear of each other",
+  "%s in a view %i wide: separate graphs stand clear of each other, with their names",
   (direction, width) => {
-    const { places } = drawHierarchy(
+    const { places, names } = drawHierarchy(
       data(APART.flat()),
       { direction },
       seen(width),
     );
     const boxes = APART.map((edges) => {
-      const own = data(edges).nodes.map(({ id }) => places.get(id)!);
+      const own = data(edges).nodes.flatMap(({ id }) => {
+        const [{ x, y }, { side, width: long }] = [
+          places.get(id)!,
+          names.get(id)!,
+        ];
+        const to =
+          side === "left" ? [-1] : side === "right" ? [1] : [-0.5, 0.5];
+        return [{ x, y }, ...to.map((share) => ({ x: x + share * long, y }))];
+      });
       const [xs, ys] = [own.map(({ x }) => x), own.map(({ y }) => y)];
       return {
         ...{ left: Math.min(...xs), right: Math.max(...xs) },
@@ -133,12 +141,14 @@ test.each<[Direction, Direction]>([
             places.get(target)!,
             share(i / 4),
           );
-          return [Math.round(x), Math.round(y)];
+          return [x, y];
         }),
       );
     const there = points(one, JOINED, (share) => share);
     expect(there.every(Number.isFinite)).toBe(true);
-    expect(points(other, turned, (share) => 1 - share)).toEqual(there);
+    points(other, turned, (share) => 1 - share).forEach((at, i) => {
+      expect(at).toBeCloseTo(there[i], 0);
+    });
   },
 );
 
@@ -146,7 +156,7 @@ test.each<Direction>(["BT", "LR"])(
   "%s: the highest of separate graphs stands above all the others",
   (direction) => {
     const { places } = drawHierarchy(
-      data([under("low", 1), family("high", 6, 2), under("other", 1)].flat()),
+      data([under("low", 1), under("high", 8), under("other", 1)].flat()),
       { direction },
       seen(1280),
     );
@@ -166,18 +176,24 @@ const CROSSED: GraphEdge[] = "b>a c>b d>b e>b d>a e>a d>c d>f"
     return { source, target };
   });
 
-test("nodes that stood keep their order, also where a new drawing would cross fewer lines", () => {
-  const draw = (before?: Places) =>
-    drawHierarchy(data(CROSSED), { direction: "BT" }, seen(1280), before)
-      .places;
-  const order = (places: Places) =>
-    ["b", "d", "e"].sort((a, b) => places.get(a)!.x - places.get(b)!.x);
-  const stood = new Map(
-    ["a", "b", "c", "d", "e", "f"].map((id, i) => [id, { x: 100 * i, y: 0 }]),
-  );
-  expect(order(draw(stood))).toEqual(["b", "d", "e"]);
-  expect(order(draw())).not.toEqual(["b", "d", "e"]);
-});
+test.each([
+  ["a b c d e f", ["b", "d", "e"]],
+  ["a d b e c f", ["d", "b", "e"]],
+])(
+  "nodes that stood as %s stay in this order, also where a new drawing would cross fewer lines",
+  (before, kept) => {
+    const draw = (before?: Places) =>
+      drawHierarchy(data(CROSSED), { direction: "BT" }, seen(1280), before)
+        .places;
+    const order = (places: Places) =>
+      ["b", "d", "e"].sort((a, b) => places.get(a)!.x - places.get(b)!.x);
+    const stood = new Map(
+      before.split(" ").map((id, i) => [id, { x: 100 * i, y: 0 }]),
+    );
+    expect(order(draw(stood))).toEqual(kept);
+    expect(order(draw())).not.toEqual(["b", "d", "e"]);
+  },
+);
 
 test("a direction that is chosen is one of the two that have parents on top or at the left", () => {
   for (const width of [1280, 390])
