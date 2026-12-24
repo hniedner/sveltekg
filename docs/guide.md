@@ -444,12 +444,13 @@ With `prefers-reduced-motion` nothing glides, and a notice stands until a `force
 
 ## Where a browser draws slowly or not at all
 
-Without a graphics card some browsers draw WebGL2 in software. The graph is then drawn without animation, and a sentence says so.
+Without a graphics card some browsers draw WebGL2 in software. Where they tell of it, as Chrome and Edge do and Firefox does not,
+the graph is drawn without animation, and a sentence says so.
 Where there is no WebGL2 there is no drawing. The text is then open from the start, up to 10,000 nodes and edges together, and
 the search and the legend work with it.
 
-Which of the two a machine without a graphics card gets depends on its browser. As they were installed, in December 2026, on
-machines with four processors, with the pictures a second while the view was dragged:
+Which of the two a machine without a graphics card gets depends on its browser. As they come, tried in December 2026 on the
+hosted machines of GitHub, with the pictures a second while the view was dragged:
 
 | Browser     | Windows                                 | Linux                                   |
 | ----------- | --------------------------------------- | --------------------------------------- |
@@ -465,8 +466,8 @@ For those who look after such machines, as virtual desktops often are:
   to false, take WebGL away: the graph is then text.
 - Chrome's policy [`EnableUnsafeSwiftShader`](https://chromeenterprise.google/policies/enable-unsafe-swift-shader/) brings the
   drawing back where Chrome gives none, as on Linux. Chrome calls it unsafe and is going to remove it, so weigh that first.
-- Products that show a remote desktop have settings of their own and were not tried. The sentence over the graph says what a
-  user gets.
+- Products that show a remote desktop have settings of their own and were not tried. Where the graph is text, a sentence
+  over it says so.
 
 A drawing that could not be loaded, as when the network failed for a moment, is not tried again by itself. It is when the
 component is mounted anew, by a `{#key}` around it for example.
