@@ -146,7 +146,8 @@ test("the open list lies over the page and the graph, moving neither, with every
 
 for (const [width, query] of [
   [1000, "search-bar"],
-  [320, "search-bar"],
+  // The field gives way to the button beside it
+  [280, "search-bar"],
   [320, "search"],
 ] as const)
   test(`while one types nothing beside or below the field moves, on ?case=${query} ${width} px wide, and what is said has all of it to be read`, async ({
@@ -189,6 +190,11 @@ for (const [width, query] of [
         onTop: true,
         ground: "rgb(255, 255, 255)",
       });
+      // A press on it closes nothing
+      await said.click();
+      await expect(field).toBeFocused();
+      await expect(said).toHaveText(words);
+      await expect(options).toHaveCount(matches);
       // Nor does it lie over a match
       for (const option of await options.all())
         await option.click({ trial: true, timeout: 5000 });
