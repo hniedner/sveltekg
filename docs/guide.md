@@ -354,8 +354,10 @@ A box in the table marks its node, and a click on a node checks the box of its r
 `isShown` leaves out is gone from both, and the other nodes keep their places. The ids are compared as text, so they must be the
 same in both.
 
-For the row under the pointer give its id to `spotlight`, which mutes all but that node and its neighbours. The other way
-round the graph tells through `oncurrent` which node the keyboard is on, but not which one is under the pointer.
+The row under the pointer can be shown too: with `onpointrow={(id) => (pointed = id === null ? undefined : String(id))}` on
+the table and `spotlight={pointed}` on the graph all but its node and the neighbours are muted. The other way round the
+graph tells through `oncurrent` to which node the keyboard or a press has gone, for the table's `pointedRow`, but not when
+the focus leaves, nor which node is under the pointer.
 SvelteDT's guide [Link the table with a second view](https://github.com/hniedner/sveltedt/blob/main/docs/guides/linked-views.md)
 goes on from here, with a server's rows and a search that both follow.
 
