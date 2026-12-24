@@ -24,8 +24,7 @@ const GRAPHS = {
   ),
 };
 
-const seen = (data: GraphData, way?: "plain") =>
-  wholeView(data, { view: VIEWS.wide, layout: "radial", way });
+const ASKED = { view: VIEWS.wide, layout: "radial" } as const;
 
 // By the ids of all that have some, how many stand under each
 function childrenIn({ drawn }: ReturnType<typeof wholeView>) {
@@ -50,7 +49,7 @@ const crosses = (
   );
 
 describe.each(Object.entries(GRAPHS))("on rings, %s", (_, data) => {
-  const it = seen(data);
+  const it = wholeView(data, ASKED);
   const names = it.names();
   const children = childrenIn(it);
 
@@ -97,7 +96,7 @@ describe.each(Object.entries(GRAPHS))("on rings, %s", (_, data) => {
   });
 
   test("the names of families that lie over their fans stand on a ground", () => {
-    const plates = seen(data, "plain")
+    const plates = wholeView(data, { ...ASKED, way: "plain" })
       .drawnLabels()
       .filter(({ does }) => does === "plate");
     const lines = it.lines();
