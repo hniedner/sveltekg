@@ -38,6 +38,8 @@ export function mover(camera: Camera, closest: () => number) {
     ratio: camera.ratio,
     ...(camera.isAnimating() && goal),
   });
+  /** All of that */
+  const state = () => ({ ...camera.getState(), ...aim() });
   const zoom = (steps: number, still: boolean) => {
     const from = aim();
     const ratio = from.ratio / STEP ** steps;
@@ -48,5 +50,5 @@ export function mover(camera: Camera, closest: () => number) {
     if (still) jump(to);
     else glide(to);
   };
-  return { aim, jump, glide, zoom, forget };
+  return { aim, state, jump, glide, zoom, forget };
 }

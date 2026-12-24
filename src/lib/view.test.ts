@@ -288,9 +288,10 @@ test.each([
   },
 );
 
-test("after stay the view goes with nothing, not even its scale, and to a node it is sent to once that has arrived", () => {
+test("after stay a view that the user has taken goes with nothing, not even its scale, and to a node it is sent to once that has arrived", () => {
   const { it, since } = viewed();
   it.fit(start);
+  it.leave();
   it.stay();
   since();
   it.follow(later);

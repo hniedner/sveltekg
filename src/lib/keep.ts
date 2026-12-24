@@ -1,0 +1,71 @@
+// Whether a view that has shown the whole graph still does after a change of it.
+import type { CameraState } from "sigma/types";
+import { unitOf } from "./fit-some.js";
+import { boxOf, type Place, type Places } from "./layout/place.js";
+import { middleOf, withSides, zoomOf, type End } from "./room.js";
+import type { Scaled, Seen } from "./view.ts";
+
+// So much of the length that it would have the graph has at least: less is a quarter of the area
+const LEAST = 1 / 2;
+
+/** What a view shows: the place in its middle, and how many pixels one unit of the graph has */
+export interface Look {
+  readonly middle: Place;
+  readonly zoom: number;
+}
+
+/** As if the camera were there */
+export function lookOf(sigma: Seen, cameraState: CameraState): Look {
+  const seen = { cameraState };
+  const { width, height } = sigma.getDimensions();
+  const zoom = unitOf(sigma, seen);
+  const zero = sigma.graphToFramedGraph({ x: 0, y: 0 });
+  const { x, y } = sigma.framedGraphToViewport(zero, seen);
+  return {
+    middle: { x: (width / 2 - x) / zoom, y: (y - height / 2) / zoom },
+    zoom,
+  };
+}
+
+const isBeyond =
+  (
+    { middle, zoom }: Look,
+    { width, height }: ReturnType<Seen["getDimensions"]>,
+  ) =>
+  ({ x, y, left, right, up, down }: End): boolean => {
+    const [across, above] = [(x - middle.x) * zoom, (y - middle.y) * zoom];
+    return (
+      Math.max(left - across, across + right) > width / 2 ||
+      Math.max(down - above, above + up) > height / 2
+    );
+  };
+
+/** Whether the graph is partly out of sight, with the names that have room where it is whole, or small by now */
+export function isLost(
+  sigma: Seen,
+  measured: Scaled,
+  places: Places,
+  look: Look,
+): boolean {
+  const view = sigma.getDimensions();
+  const share = measured.share();
+  const nodes = sigma.getGraph().mapNodes((_, { x, y, size }) => {
+    const radius = size * share;
+    const [left, right, up, down] = Array<number>(4).fill(radius);
+    return { x, y, left, right, up, down, from: 0 };
+  });
+  const areNamesOut = (at: Look) =>
+    measured
+      .ends(at.zoom)
+      .filter(({ from }) => from <= at.zoom)
+      .some(isBeyond(at, view));
+  if (nodes.some(isBeyond(look, view))) return true;
+  const isOut = areNamesOut(look);
+  const isSmall = (whole: number) => look.zoom < whole * LEAST;
+  // The names only make it smaller
+  if (!isOut && !isSmall(zoomOf(withSides(boxOf(places)), view))) return false;
+  return measured.asWhole(places, (box) => {
+    const whole = { middle: middleOf(box)!, zoom: zoomOf(box, view) };
+    return isSmall(whole.zoom) || (isOut && !areNamesOut(whole));
+  });
+}

@@ -19,11 +19,10 @@ function toInside(at: number, side: number): number {
 export function panner(
   sigma: Seen,
   keys: Keys,
-  { aim, jump, glide }: Mover,
+  { aim, state, jump, glide }: Mover,
   leave: () => void,
 ): Pick<View, "pan" | "center" | "reveal"> {
-  const camera = sigma.getCamera();
-  const goal = () => ({ cameraState: { ...camera.getState(), ...aim() } });
+  const goal = () => ({ cameraState: state() });
   const by = (x: number, y: number, still: boolean) => {
     const seen = goal();
     const from = sigma.viewportToFramedGraph({ x: 0, y: 0 }, seen);

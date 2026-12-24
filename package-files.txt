@@ -58,6 +58,8 @@ package/dist/index.d.ts
 package/dist/index.js
 package/dist/issues.d.ts
 package/dist/issues.js
+package/dist/keep.d.ts
+package/dist/keep.js
 package/dist/keys.d.ts
 package/dist/keys.js
 package/dist/label-pen.d.ts
