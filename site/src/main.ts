@@ -1,4 +1,4 @@
-import { mount } from "svelte";
+import { hydrate, mount } from "svelte";
 import "@coding_doc/sveltekg/styles.css";
 import "./site.css";
 import App from "./App.svelte";
@@ -25,6 +25,7 @@ import Readme from "./Readme.svelte";
 import Restyle from "./Restyle.svelte";
 import Scheme from "./Scheme.svelte";
 import Search from "./Search.svelte";
+import Served from "./Served.svelte";
 import Settle from "./Settle.svelte";
 import Styles from "./Styles.svelte";
 import Text from "./Text.svelte";
@@ -71,6 +72,11 @@ else if (page === "props")
 else if (page === "readme") mount(Readme, { target: document.body });
 else if (page.startsWith("png-"))
   mount(Png, { target: document.body, props: { page } });
+else if (page.startsWith("served"))
+  hydrate(Served, {
+    target: document.querySelector("#served")!,
+    props: { page },
+  });
 else if (page.startsWith("settle-"))
   mount(Settle, { target: document.body, props: { page } });
 else if (page.startsWith("style-"))

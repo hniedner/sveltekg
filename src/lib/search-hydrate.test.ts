@@ -5,7 +5,7 @@ import { expect, test, vi } from "vitest";
 import { GraphSearch } from "./index.ts";
 
 // What `render` of svelte/server makes of the search, whose modules cannot be had beside the browser's
-const MARKUP = `<!--[--><!--$s1--><div class="skg-search"><label for="s1">Find a node</label> <div class="skg-search-field"><input id="s1" class="skg-input" type="text" role="combobox" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-expanded="false" value=""/> <!--[-1--><!--]--></div> <span class="skg-said" role="status"></span></div><!--]-->`;
+const MARKUP = `<!--[--><!--$s1--><div class="skg-search"><label for="s1">Find a node</label> <div class="skg-search-field"><input id="s1" class="skg-input" type="text" role="combobox" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-expanded="false" value=""/> <div class="skg-found"><div class="skg-said" role="status"></div> <!--[-1--><!--]--></div></div></div><!--]-->`;
 
 test("a text that is in the field before the script is stays there, and opens no list by itself", async () => {
   const page = new DOMParser().parseFromString(

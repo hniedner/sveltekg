@@ -1,4 +1,5 @@
 import { DEV } from "esm-env";
+import { untrack } from "svelte";
 import type { DataIssue } from "./types.ts";
 
 // What an issue without a node or edge is about. The graph's style is no such object: an application may build it anew
@@ -76,4 +77,18 @@ export function listener(): (
     of = data;
     return fresh;
   };
+}
+
+/**
+ * Tells `to`, whoever that is by then, of each issue once for the same data, and warns where nobody listens. Untracked: a
+ * handler may read and change the application's state
+ */
+export function teller(
+  to: () => ((issue: DataIssue) => void) | undefined,
+): (data: object, now: readonly DataIssue[]) => void {
+  const fresh = listener();
+  return (data, now) =>
+    untrack(() => {
+      for (const issue of fresh(data, now)) (to() ?? warn)(issue);
+    });
 }

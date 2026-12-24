@@ -27,7 +27,11 @@ test("axe finds no violation with the drawing and its text open", async ({
     page.getByRole("img", { name: "Anatomy sample: 3 nodes, 2 edges" }),
   ).toBeVisible();
   await page.getByText("Graph as text: 3 nodes, 2 edges").click();
-  await expect(page.getByRole("button", { name: /is_a.*Organ/ })).toBeVisible();
+  await expect(
+    page
+      .getByRole("group", { name: "is_a:" })
+      .getByRole("button", { name: "Organ" }),
+  ).toBeVisible();
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations).toEqual([]);
 });
