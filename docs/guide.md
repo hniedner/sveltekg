@@ -598,7 +598,7 @@ names its hash. If you leave the style refused, there is a message in the consol
 page after a change of route.
 
 The drawing library is loaded in the browser only. A server's page has the graph as text, under its summary and in words alone,
-up to 5,000 nodes and edges together with up to 500,000 letters in their names; with 2,000 nodes and 3,000 edges that is about 30 kB, compressed. A larger graph has its
+up to 5,000 nodes and edges together, whose names take up to 500,000 letters there: each stands in its own entry, and once more for each end of an edge, by its first 200 letters; with 2,000 nodes and 3,000 edges that is about 30 kB, compressed. A larger graph has its
 summary there, so put what matters of it in a `<noscript>` of your own if it is to be read without a script. The buttons over the
 drawing come with the script, the room for it is kept from the start, and the drawing is `aria-busy` until it is there. Where
 scripts are off the drawing, the search and the choice of layouts are hidden, and the text can be opened.
