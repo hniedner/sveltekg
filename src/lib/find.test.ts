@@ -1,5 +1,5 @@
 // findNodes on its own, for an application with a search field of its own.
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { findNodes, type GraphNode } from "./index.ts";
 
 const node = (label: string, id = `#${label}`): GraphNode => ({ id, label });
@@ -129,6 +129,24 @@ test("a label or id of thousands of accents, as hostile data may have, is search
   const start = performance.now();
   expect(findNodes(nodes, "heart").matches).toEqual([nodes[1]]);
   expect(performance.now() - start).toBeLessThan(500);
+});
+
+test("no more than thirty marks on one letter are put in order, in a label, an id or a query", () => {
+  const sorted = vi.spyOn(String.prototype, "normalize");
+  const marks = `a${"\u0301\u0316".repeat(400)}b`;
+  const nodes = [node(marks, marks)];
+  expect(findNodes(nodes, marks).matches).toEqual(nodes);
+  expect(findNodes(nodes, "ab").matches).toEqual(nodes);
+  const longest = sorted.mock.contexts.map((text) =>
+    Math.max(
+      ...String(text)
+        .split(/\P{M}/u)
+        .map((run) => run.length),
+    ),
+  );
+  sorted.mockRestore();
+  expect(longest.length).toBeGreaterThan(3);
+  expect(Math.max(...longest)).toBeLessThanOrEqual(30);
 });
 
 test("a label or id that is a number, as unchecked data may have, is found as it is written", () => {

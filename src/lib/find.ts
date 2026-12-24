@@ -1,7 +1,10 @@
 import type { GraphNode } from "./types.ts";
 
-// To put a character's accents in order takes the square of their number, and data may hold any number of them
 const READ = 1000;
+
+// To put a character's accents in order takes the square of their number, and data may hold any number of them. Unicode
+// has no text with more than thirty in its safe form (UAX 15)
+const MARKS = /(\p{M}{30})\p{M}+/gu;
 
 // A stroke is no accent that a character could be taken apart into
 const STROKED: Readonly<Record<string, string>> = {
@@ -17,6 +20,7 @@ const STROKED: Readonly<Record<string, string>> = {
 const fold = (text: string | null | undefined): string =>
   String(text ?? "")
     .slice(0, READ)
+    .replace(MARKS, "$1")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
