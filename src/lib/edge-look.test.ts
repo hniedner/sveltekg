@@ -105,7 +105,8 @@ const MANY: Places = new Map(
 test.each([
   ["one there and one back", "a b", "b a", PLACES],
   ["a straight one and a curve of the application's", "a b", "a b own", PLACES],
-  ["the same among many nodes", "n10 n11", "n10 n11 own", MANY],
+  ["there and back among many nodes", "n10 n11", "n11 n10", MANY],
+  ["straight and curved among many nodes", "n10 n11", "n10 n11 own", MANY],
   ["both the other way round", "b a", "b a own", PLACES],
   ["the curve first, the other way round", "b a own", "b a", PLACES],
   [
