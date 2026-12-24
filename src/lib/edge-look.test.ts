@@ -211,9 +211,12 @@ test("with other styles an edge keeps what is written on it, and two stay apart"
 
 // Layouts that bend some edges say of the others that they bend by nothing
 test.each([
-  ["by nothing is drawn as a straight line", 0, "line"],
-  ["by something is drawn as a curve", 0.25, "curved"],
-])("an edge that a layout bends %s", (_, bend, path) => {
+  ["by nothing runs straight", 0, 0, 0.001],
+  ["by a quarter runs well beside the straight way", 0.25, 20, Infinity],
+])("an edge that a layout bends %s", (_, bend, least, most) => {
   const { graph } = drawn([PAIR[0]], () => ({ line: { bend } }));
-  expect(graph.mapEdges((_, edge) => edge.path)).toEqual([path]);
+  // The straight way is from (10, 10) to (110, 110)
+  const [far] = middles(graph).map(({ x, y }) => Math.abs(x - y) / Math.SQRT2);
+  expect(far).toBeGreaterThanOrEqual(least);
+  expect(far).toBeLessThanOrEqual(most);
 });

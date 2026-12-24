@@ -85,12 +85,16 @@ test("a text that is emptied under the focus and taken away at once gives the fo
     alone: true,
   });
   document.querySelector<HTMLElement>(".skg-name")!.focus();
-  const gone = rerender({ data: { nodes: [], edges: [] } });
-  flushSync();
-  unmount();
-  await gone;
-  // What was handed on runs after the update, and a rejection is told of in a later task
-  await new Promise((done) => setTimeout(done));
-  process.off("unhandledRejection", hear);
+  try {
+    const gone = rerender({ data: { nodes: [], edges: [] } });
+    flushSync();
+    unmount();
+    await gone;
+    // What was handed on runs after the update, and a rejection is told of in a later task
+    await new Promise((done) => setTimeout(done));
+  } finally {
+    process.off("unhandledRejection", hear);
+  }
   expect(unhandled).toEqual([]);
+  expect(document.activeElement).toBe(document.body);
 });
