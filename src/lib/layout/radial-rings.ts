@@ -4,117 +4,104 @@ import type { GraphData } from "../data.ts";
 import type { LayoutOptions } from "../types.ts";
 import { bent } from "./bends.js";
 import type { Drawn } from "./drawn.ts";
-import { familyOf, parentsOf, type Kin } from "./kin.js";
+import { familyOf, parentsOf, type Family, type Kin } from "./kin.js";
 import type { Place, Places } from "./place.ts";
+import { calmest, stoodRadii, type Stood } from "./radial-calm.js";
 import { directionsOf } from "./radial-directions.js";
-import { TURN, widened, type Rings } from "./radial-needs.js";
+import {
+  needsOf,
+  TURN,
+  widened,
+  type Rings,
+  type Wide,
+} from "./radial-needs.js";
 import { radiiOf, ROOM } from "./rings.js";
 
 // Where the rings have too little room all grow by so much, and that is halved so often to come near the least
 const [FURTHER, HALVED] = [1.5, 5];
+// Rings that were so many times as large as they have to be are drawn anew
+const FAR = 1.5;
+// Rather than make the rings so many times as large as their nodes need them, the lines of a node far out with a very large
+// family cross those in the middle
+const MOST = 2.5;
 
-/** A node with the one it hangs on, and how many places it is from the middle of its siblings */
-interface Twig {
-  readonly kin: Pick<Kin, "id" | "children">;
-  readonly parent?: string;
-  readonly off: number;
+/** By number: the nodes, and how many places each is from the middle of its siblings */
+interface Tree extends Rings {
+  readonly ids: readonly string[];
+  readonly offs: readonly number[];
 }
 
+const NOWHERE = { x: 0, y: 0 };
 // From -half a turn to below half a turn
 const within = (angle: number) => angle - TURN * Math.round(angle / TURN);
-const NOWHERE = { x: NaN, y: NaN };
 const angleOf = ({ x, y }: Place) => within(Math.atan2(y, x));
 
-// The nodes that hang on one, in the order in which they stood round it, new ones last
-function beyond({ kin }: Twig, before?: Places): Twig[] {
-  const own = before?.get(kin.id);
-  const from = own ? angleOf(own) : 0;
-  const turnOf = ({ id }: Kin) => {
-    const stood = before?.get(id);
-    if (!stood) return TURN;
-    return within(angleOf(stood) - from);
+// Siblings are in the order in which they stood round their parent, new ones last
+function treeOf({ middle, rest }: Family, before?: Places): Tree {
+  const all: Pick<Kin, "id" | "children">[] = [];
+  const offs: number[] = [];
+  const parents: number[] = [];
+  const angleAt = (id: string) => angleOf(before?.get(id) ?? NOWHERE);
+  const add = (kin: readonly (typeof all)[number][], parent = -1, from = 0) => {
+    const turnOf = ({ id }: (typeof all)[number]) =>
+      before?.has(id) ? within(angleAt(id) - from) : TURN;
+    const siblings = [...kin].sort((a, b) => turnOf(a) - turnOf(b));
+    siblings.forEach((one, i) => {
+      all.push(one);
+      offs.push(i - (kin.length - 1) / 2);
+      parents.push(parent);
+    });
   };
-  const children = [...kin.children].sort((a, b) => turnOf(a) - turnOf(b));
-  return children.map((child, i) => {
-    return { kin: child, parent: kin.id, off: i - (children.length - 1) / 2 };
-  });
-}
-
-// A ring that hangs on none: in the order in which it stood, new ones last, as a circle is walked from its left
-function ringOf(all: readonly Twig["kin"][], before?: Places): Twig[] {
-  const stood = ({ id }: Twig["kin"]) => {
-    const place = before!.get(id);
-    return place ? angleOf(place) : TURN;
-  };
-  const ring = before ? [...all].sort((a, b) => stood(a) - stood(b)) : all;
-  return ring.map((kin) => ({ kin, off: 0 }));
-}
-
-function stepsOf(middle: readonly Kin[], before?: Places): Twig[][] {
-  const steps: Twig[][] = [];
-  let step = ringOf(middle, before);
-  while (step.length > 0) {
-    steps.push(step);
-    step = step.flatMap((twig) => beyond(twig, before));
+  add(middle);
+  const starts = [0];
+  // Grows while it is walked
+  for (const [node, { id, children }] of all.entries()) {
+    if (node === starts.at(-1)) starts.push(all.length);
+    add(children, node, angleAt(id));
   }
-  return steps;
+  // What nothing leads to is outermost
+  add(rest.map((id) => ({ id, children: [] })));
+  if (rest.length > 0) starts.push(all.length);
+  return { ids: all.map(({ id }) => id), offs, starts, parents };
 }
 
-// The first ring that goes round is even, or as it stood with new nodes after the others, and so is one that hangs on
-// none. Of the others each stands beside its siblings beyond their parent
+// Where it stood. A new node stands beside its siblings beyond their parent; the first ring that goes round is even, with
+// new nodes after the others, and so is one that hangs on none
 function wishesOf(
-  rings: readonly Twig[][],
-  { parents }: Rings,
+  { starts, parents, offs }: Tree,
   radii: readonly number[],
-  before?: Places,
+  stood?: Stood,
 ): number[] {
   const wishes: number[] = [];
-  const evenly = (id: string, share: number) => {
-    const stood = before?.get(id);
-    if (stood) return angleOf(stood);
-    return before ? TURN / 2 : TURN * share;
-  };
-  rings.forEach((twigs, ring) =>
-    twigs.forEach(({ kin, off }, i) => {
-      const parent = parents[wishes.length];
-      const isFirst = parent < 0 || radii[ring - 1] === 0;
-      wishes.push(
-        isFirst
-          ? evenly(kin.id, i / twigs.length)
-          : wishes[parent] + (off * ROOM) / radii[ring],
-      );
-    }),
-  );
+  const evenly = (share: number) => TURN * (stood ? 0.5 : share);
+  const near = (wish: number, place: Place | undefined, from = 0) =>
+    place ? from + within(angleOf(place) - from) : wish;
+  radii.forEach((radius, ring) => {
+    const [start, end] = starts.slice(ring);
+    // One in the middle has no direction
+    const inside = radii[ring - 1] ? wishes : [];
+    for (let node = start; node < end; node += 1) {
+      const from = inside[parents[node]] as number | undefined;
+      const wish =
+        from === undefined
+          ? evenly((node - start) / (end - start))
+          : from + (offs[node] * ROOM) / radius;
+      wishes.push(near(wish, stood?.[node], from));
+    }
+  });
   return wishes;
 }
 
-function numbered(rings: readonly Twig[][]): Rings {
-  const starts = [0];
-  for (const { length } of rings) starts.push(starts.at(-1)! + length);
-  const numbers = new Map(rings.flat().map(({ kin }, i) => [kin.id, i]));
-  const parents = rings
-    .flat()
-    .map(({ parent }) => (parent === undefined ? -1 : numbers.get(parent)!));
-  return { starts, parents };
-}
-
-interface Turned {
+/** Rings of a size, and where the nodes stand on them, at a share of the way between all pushed one way and the other */
+interface Fit {
   readonly radii: readonly number[];
-  readonly angles: Float64Array;
+  readonly placesFor: (share: number) => Place[];
 }
 
-// Turned as a whole so that most nodes stay where they were, or have what they wished
-function turnedBack(angles: Float64Array, wished: readonly number[]) {
-  const by = [...angles]
-    .map((angle, i) => within(angle - wished[i]))
-    .filter((turn) => !Number.isNaN(turn))
-    .sort((a, b) => a - b);
-  const usual = by[Math.floor(by.length / 2)] ?? 0;
-  return angles.map((angle) => angle - usual);
-}
+const rimOf = ({ radii }: Fit): number => radii.at(-1)!;
 
-// The least of the sizes at which all have room
-function fitted(at: (size: number) => Turned | undefined): Turned {
+/** Of the least of the sizes at which all have room */
+function fitted(at: (size: number) => Fit | undefined): Fit {
   let [small, size] = [1, 1];
   let found = at(size);
   while (!found) {
@@ -131,7 +118,50 @@ function fitted(at: (size: number) => Turned | undefined): Turned {
   return found;
 }
 
-/** `before`: where the nodes stood on such rings; most of them keep their directions */
+// On rings of the least of the sizes at which all have room, but at least as large as `kept`
+function fitOf(tree: Tree, kept: readonly number[], stood?: Stood): Fit {
+  const { starts } = tree;
+  const counts = starts.slice(1).map((end, ring) => end - starts[ring]);
+  const on = (radii: readonly number[], wide: Wide): Fit | undefined => {
+    const wishes = wishesOf(tree, radii, stood);
+    const found = directionsOf(tree, needsOf(tree, radii, wide), wishes);
+    if (!found) return undefined;
+    const [one, other] = found;
+    const placesFor = (share: number) =>
+      radii.flatMap((radius, ring) =>
+        Array.from({ length: counts[ring] }, (_, i) => {
+          const node = starts[ring] + i;
+          const angle = share * one[node] + (1 - share) * other[node];
+          return { x: radius * Math.cos(angle), y: radius * Math.sin(angle) };
+        }),
+      );
+    return { radii, placesFor };
+  };
+  const sized = (size: number) =>
+    radiiOf(counts, size).map((radius, ring) =>
+      Math.max(radius, kept[ring] ?? 0),
+    );
+  const clear = fitted(
+    (size) =>
+      // What grows would soon have to make way for families that need more
+      (stood ? undefined : on(sized(size), "close")) ??
+      on(widened(tree, sized(size)), "apart"),
+  );
+  if (rimOf(clear) <= MOST * radiiOf(counts).at(-1)!) return clear;
+  const across = fitted((size) => on(sized(size), "across"));
+  return rimOf(across) < rimOf(clear) ? across : clear;
+}
+
+// The rings are as large as they were, or larger where that is too small, unless much smaller ones do
+function grown(tree: Tree, stood: Stood): readonly Place[] {
+  const kept = stoodRadii(tree, stood);
+  const less = fitOf(tree, [], stood);
+  const isFar = rimOf(less) * FAR < Math.max(...kept);
+  const fit = isFar ? less : fitOf(tree, kept, stood);
+  return calmest(fit.placesFor, tree, stood);
+}
+
+/** `before`: where the nodes stood on such rings; most of them keep their places */
 export function drawRings(
   data: GraphData,
   center: readonly string[],
@@ -139,28 +169,14 @@ export function drawRings(
   before?: Places,
 ): Drawn {
   const family = familyOf(data, center, options, false);
-  // What nothing leads to is outermost
-  const rest = family.rest.map((id) => ({ id, children: [] }));
-  const rings = [...stepsOf(family.middle, before), ringOf(rest, before)];
-  const ids = rings.flat().map(({ kin }) => kin.id);
-  const tree = numbered(rings);
-  const counts = rings.map(({ length }) => length);
-  const { radii, angles } = fitted((size) => {
-    const radii = widened(tree, radiiOf(counts, size));
-    const wishes = wishesOf(rings, tree, radii, before);
-    const found = directionsOf(tree, radii, wishes);
-    if (!found) return undefined;
-    const stood = before && ids.map((id) => angleOf(before.get(id) ?? NOWHERE));
-    return { radii, angles: turnedBack(found, stood ?? wishes) };
-  });
-  const places = new Map<string, Place>();
-  radii.forEach((radius, ring) => {
-    for (let i = tree.starts[ring]; i < tree.starts[ring + 1]; i += 1)
-      places.set(ids[i], {
-        x: radius * Math.cos(angles[i]),
-        y: radius * Math.sin(angles[i]),
-      });
-  });
+  const tree = treeOf(family, before);
+  const found = before
+    ? grown(
+        tree,
+        tree.ids.map((id) => before.get(id)),
+      )
+    : fitOf(tree, []).placesFor(0.5);
+  const places = new Map(tree.ids.map((id, node) => [id, found[node]]));
   return {
     ...{ places, apart: ROOM, names: new Map() },
     ...{ lines: bent(data, places), parents: parentsOf(family) },

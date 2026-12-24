@@ -50,34 +50,47 @@ const endOf = (turn: number, radius: number, outer: number) =>
 const turnOf = (end: number, radius: number, outer: number) =>
   Math.atan2(outer * Math.sin(end), outer * Math.cos(end) - radius) - TURN / 4;
 
-// The children of a node stand so far from its direction that their lines pass the next node of the ring. Where they need
-// more, that one has to be further away
-export function needsOf(rings: Rings, radii: readonly number[]): Needs {
+/** What families may need round their parent: only what is free there, room of their own, or to go across the middle */
+export type Wide = "close" | "apart" | "across";
+
+/**
+ * The children of a node stand so far from its direction that their lines pass the next node of the ring. Where they need
+ * more, that one has to be further away
+ */
+export function needsOf(
+  rings: Rings,
+  radii: readonly number[],
+  wide: Wide,
+): Needs {
   const { starts, parents } = rings;
   const { all, half } = widthsOf(rings, radii);
   const rooms = new Float64Array(parents.length);
   const reaches = new Float64Array(parents.length).fill(Infinity);
-  radii.slice(0, -1).forEach((radius, ring) => {
-    if (radius === 0) return;
-    const outer = radii[ring + 1];
+  let inner = 0;
+  radii.forEach((radius, ring) => {
     const room = ROOM / radius;
+    rooms.fill(room, starts[ring], starts[ring + 1]);
+    const outer = radii[ring + 1];
+    if (radius === 0 || !outer) return;
     const next = 2 * radius * Math.sin(room / 2);
     const usual = endOf(room / 2 - Math.asin(CLEAR / next), radius, outer);
     // Not into the ring inside
-    const least = Math.min(radius, (radii[ring - 1] ?? 0) + CLEAR);
-    const most = endOf(Math.acos(least / radius), radius, outer);
-    for (let node = starts[ring]; node < starts[ring + 1]; node += 1) {
-      const nested = Math.max(half[node], (NESTED * all[node]) / 2);
-      const wide = Math.min(most, nested, MOST_WIDE * half[node]);
-      reaches[node] = Math.max(usual, wide);
-      if (wide <= usual) continue;
-      const turn = turnOf(wide, radius, outer);
-      rooms[node] = turn + Math.acos(Math.cos(turn) - CLEAR / radius);
-    }
-  });
-  radii.forEach((radius, ring) => {
+    const most = endOf(Math.acos((inner + CLEAR) / radius), radius, outer);
+    inner = radius;
+    const reachFor = {
+      close: () => usual,
+      apart: (node: number) => {
+        const nested = Math.max(half[node], (NESTED * all[node]) / 2);
+        const own = Math.min(most, nested, MOST_WIDE * half[node]);
+        if (own <= usual) return usual;
+        const turn = turnOf(own, radius, outer);
+        rooms[node] = turn + Math.acos(Math.cos(turn) - CLEAR / radius);
+        return own;
+      },
+      across: (node: number) => (half[node] > usual ? Infinity : usual),
+    }[wide];
     for (let node = starts[ring]; node < starts[ring + 1]; node += 1)
-      rooms[node] = Math.max(rooms[node], ROOM / radius);
+      reaches[node] = reachFor(node);
   });
   return { rooms, reaches };
 }
@@ -96,7 +109,7 @@ export function widened(rings: Rings, radii: readonly number[]): number[] {
   const { starts } = rings;
   let found = [...radii];
   for (let step = 0; step < STEPS; step += 1) {
-    const { rooms } = needsOf(rings, found);
+    const { rooms } = needsOf(rings, found, "apart");
     let last = -Infinity;
     found = found.map((radius, ring) => {
       const own = rooms.subarray(starts[ring], starts[ring + 1]);

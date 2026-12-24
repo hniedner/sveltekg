@@ -2,7 +2,7 @@
 // room that it needs, and near the one it hangs on. Lines from ring to ring in one order that go round no other node cannot
 // cross. (d3-hierarchy packs branches by their outlines at any width, Graphviz' twopi shares the circle out by leaves: neither
 // says how large the rings have to be.)
-import { needsOf, TURN, type Needs, type Rings } from "./radial-needs.js";
+import { TURN, type Needs, type Rings } from "./radial-needs.js";
 
 // A round of all rings carries a push from the middle to the rim and back: a few do, but where there is no room
 const MOST_ROUNDS = 8;
@@ -59,14 +59,13 @@ function pushed(
   return at.map((angle) => way * angle);
 }
 
-/** Undefined where the rings are too small. Midway between all pushed one way and all pushed the other */
+/** All pushed one way, and all pushed the other; undefined where the rings are too small. Between them all fits as well */
 export function directionsOf(
   rings: Rings,
-  radii: readonly number[],
+  needs: Needs,
   wishes: readonly number[],
-): Float64Array | undefined {
-  const needs = needsOf(rings, radii);
+): readonly [Float64Array, Float64Array] | undefined {
   const one = pushed(rings, needs, wishes, 1);
   const other = one && pushed(rings, needs, wishes, -1);
-  return other && one.map((at, node) => (at + other[node]) / 2);
+  return other && [one, other];
 }

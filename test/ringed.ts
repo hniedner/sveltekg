@@ -55,6 +55,10 @@ export const TREES: Record<string, (size: number) => GraphData> = {
   },
 };
 
+/** Four long chains round the middle, and all others on the end of one of them, `n120` */
+export const farHub = (size: number): GraphData =>
+  treeOf(size, (i) => (i <= 120 ? Math.max(0, i - 4) : 120));
+
 /** One to three parents to a node, and circles by them */
 export function manyParents(size: number, seed = 4): GraphData {
   const next = random(seed);

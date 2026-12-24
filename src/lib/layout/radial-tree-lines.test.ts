@@ -9,6 +9,7 @@ import {
   spot,
 } from "../../../test/graphs.ts";
 import {
+  farHub,
   manyParents,
   nearest,
   overDots,
@@ -77,6 +78,17 @@ test.each([
     }
   },
 );
+
+test("only the lines of a very large family far out may cross others, and only where the picture would be more than two and a half times as large as its rings", () => {
+  const data = farHub(520);
+  const { places } = lay(data);
+  expect(radiusOf(places) / leastRadius(data)).toBeLessThan(2.5);
+  expect(crossings(data, places)).toBeGreaterThan(0);
+  const edges = data.edges.filter(({ target }) => target !== "n120");
+  expect(edges).toHaveLength(120);
+  expect(crossings({ nodes: data.nodes, edges }, places)).toBe(0);
+  expect(nearest(places)).toBeGreaterThan(59);
+});
 
 // The edges by which each node hangs on the one that reaches it first
 const treeIn = (data: GraphData, parents: ReadonlyMap<string, string>) => ({

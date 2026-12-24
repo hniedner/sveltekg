@@ -197,14 +197,14 @@ test("radial: the centre stays the node it was while that is there, also when ot
 
 // The first is opened as in a browser of concepts; the others are larger by then
 test.each([
-  [10, 100],
-  [30, 200],
-  [100, 400],
+  [10, 100, 20],
+  [30, 200, 20],
+  [100, 400, 5],
 ])(
   "radial: while a graph of %i nodes is opened to %i, few nodes go far in any step",
-  (base, nodes) => {
+  (base, nodes, seeds) => {
     const far: number[] = [];
-    for (let seed = 1; seed <= 5; seed += 1) {
+    for (let seed = 1; seed <= seeds; seed += 1) {
       const at = expansions(base, 6, nodes, seed);
       const positions = new Positions();
       const options = { center: ["n0"] };
@@ -219,16 +219,15 @@ test.each([
         before = places;
       }
     }
-    // Steps in which more than half of them do. One is where the columns turn to rings
+    // Steps in which more than half of them do
     const wild = far.filter((share) => share > 0.5).length;
-    expect(wild / far.length).toBeLessThan(0.1);
+    expect(wild / far.length).toBeLessThan(0.05);
   },
 );
 
 test.each([
   ["before", ["n0"]],
   ["after", ["n0"]],
-  ["before", ["n0", "n7"]],
 ])(
   "radial: new neighbours of a centre, %s the others in the data, do not swing the picture (centre %j)",
   (where, center) => {
@@ -247,21 +246,37 @@ test.each([
       "radial",
       options,
     );
-    const direction = (all: Places, id: string) => {
-      const middle = center.map(spot(all));
-      const x = middle.reduce((sum, place) => sum + place.x, 0);
-      const y = middle.reduce((sum, place) => sum + place.y, 0);
-      const at = spot(all)(id);
-      return Math.atan2(at.y - y / center.length, at.x - x / center.length);
-    };
-    // The rings grow with them, but hardly turn: a twentieth of the way round
-    const far = nodes.filter(({ id }) => {
-      const turn = direction(places, id) - direction(next.places, id);
-      return Math.cos(turn) < Math.cos(Math.PI / 10);
-    });
-    expect(far.length / nodes.length).toBeLessThan(0.1);
+    const far = nodes.filter(
+      ({ id }) => distance(spot(places)(id), spot(next.places)(id)) > 120,
+    );
+    expect(far.length / nodes.length).toBeLessThan(0.5);
   },
 );
+
+test("radial: new neighbours of one of two centres turn few of the others by more than a twentieth of the way round", () => {
+  const { nodes, edges } = terminology(300);
+  const positions = new Positions();
+  const options = { center: ["n0", "n7"] };
+  const look = (data: GraphData) => {
+    const at = spot(update(positions, data, "radial", options).places);
+    const [a, b] = options.center.map(at);
+    const middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    return nodes.map(({ id }) =>
+      Math.atan2(at(id).y - middle.y, at(id).x - middle.x),
+    );
+  };
+  const before = look({ nodes, edges });
+  // All that hang on the first have to stand at its side, so the rings grow by a tenth
+  const added = Array.from({ length: 6 }, (_, i) => `new${i}`);
+  const after = look({
+    nodes: [...nodes, ...added.map((id) => ({ id, label: id }))],
+    edges: [...added.map((source) => ({ source, target: "n0" })), ...edges],
+  });
+  const far = after.filter(
+    (angle, i) => Math.cos(angle - before[i]) < Math.cos(Math.PI / 10),
+  );
+  expect(far.length / nodes.length).toBeLessThan(0.1);
+});
 
 test("radial: a dragged node does not have the others turn with it", () => {
   const positions = new Positions();
@@ -325,7 +340,7 @@ test("radial: two edges to the only neighbour of a dragged centre count as one",
   expect(Math.max(...far)).toBeLessThan(1);
 });
 
-test("radial: nodes opened away from the centre leave the first ring about where it is, also after the centre was opened", () => {
+test("radial: nodes opened away from the centre leave the first ring where it is, also after the centre was opened, or turn it by a hair where a branch needs room", () => {
   const positions = new Positions();
   const options = { center: ["n0"] };
   const { nodes, edges } = expansions(120, 6, 126, 1)(120);
@@ -341,23 +356,26 @@ test("radial: nodes opened away from the centre leave the first ring about where
     ],
     edges: [...more, ...edges],
   });
-  const look = (data: GraphData) => {
-    const all = update(positions, data, "radial", options).places;
+  const ring = (all: Places) => {
     const middle = spot(all)("n0");
     return ["n1", "n2", "n3"].map((id) => {
       const { x, y } = spot(all)(id);
-      return Math.atan2(y - middle.y, x - middle.x);
+      return [x - middle.x, y - middle.y].map(
+        (value) => Math.round(value * 1e6) / 1e6 + 0,
+      );
     });
   };
-  // The furthest that one turns, as the cosine
-  const turned = (before: number[], after: number[]) =>
-    Math.min(...after.map((angle, i) => Math.cos(angle - before[i])));
+  const look = (data: GraphData) =>
+    ring(update(positions, data, "radial", options).places);
   const first = look({ nodes, edges });
-  const about = Math.cos(Math.PI / 6);
-  expect(turned(first, look(grown(...added("n9", 7))))).toBeGreaterThan(about);
+  expect(look(grown(...added("n9", 7)))).toEqual(first);
   const opened = look(grown(...added("n0", 2), ...added("n9", 7)));
   const further = [...added("n0", 2), ...added("n9", 7), ...added("n12", 5)];
-  expect(turned(opened, look(grown(...further)))).toBeGreaterThan(about);
+  // A sixtieth of the way round, at 120 from the middle
+  look(grown(...further)).forEach(([x, y], i) => {
+    const moved = Math.hypot(x - opened[i][0], y - opened[i][1]);
+    expect(moved).toBeLessThan(12);
+  });
 });
 
 test("hierarchy: through many expansions every child stays beyond its parent, no two nodes share a place, and the expanded node stays", () => {
