@@ -109,13 +109,15 @@ test.each([6, 9, 30])(
       }
     }
     expect(rounds.length).toBeGreaterThanOrEqual(count);
-    // Those that pass the same rows run beside each other, not on each other
+    // Those that pass the same rows run beside each other, not on each other: to be told
+    // apart where they are few
+    const apart = count < 10 ? 0.5 : 0.001;
     const onEachOther = rounds.filter((one, i) =>
       rounds
         .slice(i + 1)
         .some(
           (other) =>
-            Math.abs(one.at - other.at) < 0.001 &&
+            Math.abs(one.at - other.at) < apart &&
             one.low < other.high - 0.001 &&
             other.low < one.high - 0.001,
         ),

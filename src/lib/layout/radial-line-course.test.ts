@@ -150,7 +150,5 @@ test("a link that skips a node of the middle's column passes it clear", () => {
   for (const { source, target, on } of skips)
     for (const id of column.filter((id) => id !== source && id !== target))
       for (const { x, y } of along(on, 999))
-        expect(Math.hypot(x - at(id).x, y - at(id).y)).toBeGreaterThan(
-          0.8 * RADIUS,
-        );
+        expect(Math.hypot(x - at(id).x, y - at(id).y)).toBeGreaterThan(RADIUS);
 });

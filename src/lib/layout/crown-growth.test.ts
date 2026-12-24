@@ -30,12 +30,12 @@ test.each([
       [...first].sort((a, b) => places.get(a)!.x - places.get(b)!.x);
     expect(order(after)).toEqual(order(before));
     for (const id of then) expect(after.get(id)!.x).not.toBeNaN();
-    // None moves as far as the next one stood
+    // None moves much more than half the way to the next one
     const xs = first.map((id) => before.get(id)!.x).sort((a, b) => a - b);
     const next = Math.min(...xs.slice(1).map((x, i) => x - xs[i]));
     for (const id of first) {
       const moved = Math.abs(after.get(id)!.x - before.get(id)!.x);
-      expect(moved).toBeLessThan(next);
+      expect(moved).toBeLessThan(0.6 * next);
     }
   },
 );
