@@ -71,19 +71,62 @@ const from = (
 
 const isOf = ({ from, to }: Part, node: number) => from === node || to === node;
 
-export class Under {
-  readonly #nodes: readonly Node[];
-  readonly #parts: readonly Part[];
-  readonly #discs: readonly Disc[];
+/** What there is, and where: the same at every zoom, however large the nodes are drawn and whatever names stand on */
+export class Things {
+  readonly nodes: readonly Node[];
+  readonly parts: readonly Part[];
+  readonly discs: readonly Disc[];
   // The same with nothing free around them: made once, as so many are looked at
-  readonly #bare: readonly Disc[];
-  readonly #lineCells: Sizes;
-  readonly #discCells: Sizes;
-  readonly #own: Part[][];
-  // How far the discs reach from their places, at most
-  readonly #reach: number;
+  readonly bare: readonly Disc[];
+  readonly lineCells: Sizes;
+  readonly discCells: Sizes;
+  /** By the number of the node */
+  readonly own: readonly Part[][];
+  readonly marks: readonly Mark[][];
+  /** How far the discs reach from their places, at most */
+  readonly reach: number;
+
+  constructor(
+    nodes: readonly Node[],
+    ways: readonly Way[],
+    marks: readonly Mark[],
+  ) {
+    this.nodes = nodes;
+    // A name is no nearer to another node than to its own
+    const around = nodes.map(({ x, y, size }) => ({
+      ...{ x, y, ox: 0, oy: 0 },
+      ...{ r: size, free: GAP },
+    }));
+    this.discs = [...around, ...marks];
+    this.bare = this.discs.map((disc) => ({ ...disc, free: 0 }));
+    const at: Mark[][] = nodes.map(() => []);
+    for (const mark of marks) at[mark.at].push(mark);
+    this.marks = at;
+    this.parts = ways.flatMap(partsOf);
+    const own: Part[][] = nodes.map(() => []);
+    for (const part of this.parts) {
+      own[part.from].push(part);
+      own[part.to].push(part);
+    }
+    this.own = own;
+    const sizing = sizingOf(nodes);
+    this.lineCells = linesIn(this.parts, sizing);
+    this.discCells = placesIn(
+      this.discs,
+      sizing,
+      sizing.isEven ? undefined : apart(this.discs),
+    );
+    this.reach = this.discs.reduce(
+      (most, { ox, oy, r, free }) =>
+        Math.max(most, Math.hypot(ox, oy) + r + free),
+      0,
+    );
+  }
+}
+
+export class Under {
+  readonly #all: Things;
   readonly #phases: readonly Phase[];
-  readonly #marks: Mark[][];
   readonly #beside: number;
   #looked = 0;
 
@@ -94,37 +137,11 @@ export class Under {
     phases: readonly Phase[],
     /** How far the ground of a name reaches beside it, in pixels: no further than what is free around most things */
     beside = 0,
+    all = new Things(nodes, ways, marks),
   ) {
     this.#beside = beside;
     this.#phases = phases;
-    this.#nodes = nodes;
-    // A name is no nearer to another node than to its own
-    const around = nodes.map(({ x, y, size }) => ({
-      ...{ x, y, ox: 0, oy: 0 },
-      ...{ r: size, free: GAP },
-    }));
-    this.#discs = [...around, ...marks];
-    this.#bare = this.#discs.map((disc) => ({ ...disc, free: 0 }));
-    this.#marks = nodes.map(() => []);
-    for (const mark of marks) this.#marks[mark.at].push(mark);
-    this.#parts = ways.flatMap(partsOf);
-    this.#own = nodes.map(() => []);
-    for (const part of this.#parts) {
-      this.#own[part.from].push(part);
-      this.#own[part.to].push(part);
-    }
-    const sizing = sizingOf(nodes);
-    this.#lineCells = linesIn(this.#parts, sizing);
-    this.#discCells = placesIn(
-      this.#discs,
-      sizing,
-      sizing.isEven ? undefined : apart(this.#discs),
-    );
-    this.#reach = this.#discs.reduce(
-      (most, { ox, oy, r, free }) =>
-        Math.max(most, Math.hypot(ox, oy) + r + free),
-      0,
-    );
+    this.#all = all;
   }
 
   /** How many things were looked at so far, which is what takes the time */
@@ -134,13 +151,13 @@ export class Under {
 
   /** Whether a line of the node itself, or the head of an arrow there, is under a place at every zoom */
   isStuck(node: number, spot: Spot): boolean {
-    const at = this.#nodes[node];
+    const at = this.#all.nodes[node];
     const [grown] = this.#phases;
     return (
-      this.#marks[node].some(
+      this.#all.marks[node].some(
         (mark) => lastOver(mark, at.x, at.y, spot, grown) === Infinity,
       ) ||
-      this.#own[node].some((part) => {
+      this.#all.own[node].some((part) => {
         const { px, py, qx, qy } = from(part, at, part.from !== node);
         return px === 0 && py === 0 && leavesThrough(qx, qy, spot, 1);
       })
@@ -157,12 +174,12 @@ export class Under {
     floor: number,
     look: Look,
   ): readonly number[] {
-    const at = this.#nodes[node];
+    const at = this.#all.nodes[node];
     const boxes = look.near ? spots.map((it) => this.#withGround(it)) : spots;
     const search = new Search(boxes, floor, this.#phases);
-    const count = look.heads ? this.#discs.length : this.#nodes.length;
-    const more = this.#reach + look.beyond;
-    this.#discCells.around(
+    const count = look.heads ? this.#all.discs.length : this.#all.nodes.length;
+    const more = this.#all.reach + look.beyond;
+    this.#all.discCells.around(
       at,
       around(at, spots, floor, more),
       () => search.reach(more),
@@ -184,16 +201,16 @@ export class Under {
     most: number,
     others = false,
   ): number {
-    const at = this.#nodes[node];
+    const at = this.#all.nodes[node];
     const found = new Set<number>();
     const isUnder = strikes(spot, zoom, this.#phases);
-    this.#lineCells.around(
+    this.#all.lineCells.around(
       at,
       around(at, [spot], zoom, 0),
       () => Infinity,
       (index) => {
         this.#looked += 1;
-        const part = this.#parts[index];
+        const part = this.#all.parts[index];
         if (others && isOf(part, node)) return false;
         const piece = from(part, at, part.to === node);
         if (!found.has(part.way) && isUnder(piece)) found.add(part.way);
@@ -209,9 +226,9 @@ export class Under {
   }
 
   #discFor(index: number, { heads, near, beyond }: Look): Disc {
-    if (!heads || near) return this.#bare[index];
-    const disc = this.#discs[index];
-    return beyond > 0 && index < this.#nodes.length
+    if (!heads || near) return this.#all.bare[index];
+    const disc = this.#all.discs[index];
+    return beyond > 0 && index < this.#all.nodes.length
       ? { ...disc, r: disc.r + beyond }
       : disc;
   }

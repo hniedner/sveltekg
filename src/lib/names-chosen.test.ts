@@ -1,5 +1,5 @@
 // Which names room is made for, what a label that is singled out may take, and when the work is done in parts.
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { Keys, toGraph } from "./graph.ts";
 import type { NameRoom } from "./layout/drawn.ts";
 import type { Naming } from "./layout/naming.ts";
@@ -86,6 +86,35 @@ test.each([
   const ends = chooserOf(count, namingOf(count, rooms)).ends(1);
   expect(ends.length > 0).toBe(isMade);
 });
+
+test.each([
+  // There names that must be there are given room once more
+  ["in one column", true],
+  ["where the layout has left it", false],
+])(
+  "the graph is read once for the room and the names of a picture %s, and again once something has changed",
+  (_, only) => {
+    const { parts } = partsOf(100);
+    const drawn = parts.sigma.getGraph();
+    const read = vi.spyOn(drawn, "forEachEdge");
+    const chooser = new Chooser(parts, () => TEXT);
+    const picture = () => {
+      chooser.ends(1);
+      chooser.ends(1, true);
+      chooser.refresh(1, true);
+      const times = read.mock.calls.length;
+      read.mockClear();
+      return times;
+    };
+    chooser.moved({ arrived: true, naming: namingOf(100, roomFor(100, only)) });
+    expect(picture()).toBe(1);
+    expect(picture()).toBe(1);
+    chooser.ends(1);
+    chooser.stale();
+    chooser.refresh(1, true);
+    expect(read).toHaveBeenCalledTimes(2);
+  },
+);
 
 test("made again, room is only for names that must be there, where all stand in one column", () => {
   const column = chooserOf(5, namingOf(5, roomFor(5, true)));
