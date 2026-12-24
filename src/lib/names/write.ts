@@ -45,13 +45,13 @@ const REACH = 1.5 * WIDEST;
 
 // The states of a node whose name shows in any case, from the lowest to the highest, which is written last; -1 for none
 const rankOf = (
-  { isHovered, spotlit, selected }: NodeState,
+  { pointed, spotlit, selected }: NodeState,
   isCurrent: boolean,
-): number => [selected, spotlit, isCurrent, isHovered].lastIndexOf(true);
+): number => [selected, spotlit, isCurrent, pointed].lastIndexOf(true);
 
 // Of these a name that is cut at rest is written whole
-const isRead = ({ isHovered, selected }: NodeState, isCurrent: boolean) =>
-  isHovered || selected || isCurrent;
+const isRead = ({ pointed, selected }: NodeState, isCurrent: boolean) =>
+  pointed || selected || isCurrent;
 
 type Shows = (spot: Standing) => boolean;
 // As a name is written now: closer it may be there in full

@@ -64,8 +64,16 @@ export interface Drawing {
   setDraggable(draggable: boolean): void;
   /** How the names of the nodes are written from now on. Moves neither them nor the view */
   setLabels(way: LabelWay): void;
-  /** The node the keyboard is on keeps its label, whole */
+  /** The node with the keyboard's ring keeps its label, whole, and is pointed at */
   current(id: string | undefined): void;
+  /** This node looks as if the pointer were over it, as soon as it is drawn. `onPoint` hears nothing of that */
+  point(id: string | undefined): void;
+  /**
+   * Calls `listener` with the node that is pointed at by now, or with none, once for each change, until what it returns
+   * is called: the one under the mouse or a pen, or the one with the keyboard's ring, whichever came last. What passes
+   * under the pointer while the picture moves is not told
+   */
+  onPoint(listener: (node: GraphNode | undefined) => void): () => void;
   /** Rejected with the reason where there can be none. The places are those of the whole graph */
   picture(places: Places, options: PictureOptions): Promise<Blob>;
   destroy(): void;

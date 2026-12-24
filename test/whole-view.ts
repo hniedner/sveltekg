@@ -282,7 +282,7 @@ export function wholeView(data: GraphData, asked: Asked) {
 }
 
 const PLAIN = {
-  isHovered: false,
+  pointed: false,
   spotlit: false,
   selected: false,
   muted: false,

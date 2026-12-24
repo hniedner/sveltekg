@@ -18,7 +18,6 @@ export function listenToDrags(
   nodeAt: NodeAt,
 ): (next: DrawnGraph) => void {
   const held = new Held();
-  letGoOutside(sigma);
   // Sigma would move a dragged node in the graph it was made with, not in the one it shows since (4.1.2). It is told to
   // leave the node alone (newSigma), and the node is moved by its id
   sigma.on("nodeDragStart", (payload) => {
@@ -46,17 +45,6 @@ export function listenToDrags(
     held.leave(sigma.getGraph(), next);
     sigma.setGraph(next);
   };
-}
-
-// Sigma (4.1.2) has a dragged node hovered to the end of the drag, and looks for what is under the pointer no more once
-// that has left the drawing: let go out there, the node would stay hovered
-function letGoOutside(sigma: Drawn): void {
-  let isOutside = false;
-  sigma.on("leaveStage", () => (isOutside = true));
-  sigma.on("enterStage", () => (isOutside = false));
-  sigma.on("nodeDragEnd", ({ node }) => {
-    if (isOutside) sigma.setNodeState(node, { isHovered: false });
-  });
 }
 
 // Or the browser would take the focus away after a press has given it

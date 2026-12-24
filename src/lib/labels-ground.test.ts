@@ -217,7 +217,7 @@ test("with labels off free ground is as large as the name is written, though nam
   const naming = { order: ids, ranks: new Map(), parents: new Map() };
   it.it.moved({ arrived: true, naming });
   it.way("off");
-  it.mark("a", "isHovered");
+  it.mark("a", "pointed");
   const [plate] = it.look().filter(({ does }) => does === "plate");
   expect(plate.width).toBeGreaterThan(160);
   const dot = it.spot("beside").x;
@@ -277,7 +277,7 @@ test("a node that shares its place with another has its name on free ground too 
   const naming = { order, ranks: new Map(), parents: new Map() };
   it.it.moved({ arrived: true, naming });
   it.way("off");
-  it.mark("two", "isHovered");
+  it.mark("two", "pointed");
   const [plate] = it.look().filter(({ does }) => does === "plate");
   const dot = it.spot("beside");
   expect(plate.x < dot.x + 10 && plate.x + plate.width > dot.x - 10).toBe(

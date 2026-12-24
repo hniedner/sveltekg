@@ -174,6 +174,8 @@ function noting(heard: string[]) {
     },
     setDraggable: (is) => (draggable = is),
     current: () => undefined,
+    point: () => undefined,
+    onPoint: () => () => undefined,
     picture: (of, options) =>
       Promise.resolve(
         new Blob([JSON.stringify({ of: [...of.keys()], ...options })]),

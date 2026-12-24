@@ -272,12 +272,12 @@ export function recorder(canvas: HTMLCanvasElement, share = 0.5) {
   };
 }
 
-type Mark = "selected" | "spotlit" | "muted" | "isHovered";
+type Mark = "selected" | "spotlit" | "muted" | "pointed";
 const REST = {
   selected: false,
   spotlit: false,
   muted: false,
-  isHovered: false,
+  pointed: false,
 };
 
 /** The way of labels, told as the drawing is told it */

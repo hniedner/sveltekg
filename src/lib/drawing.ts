@@ -14,7 +14,7 @@ import {
   sdfSquare,
   sdfTriangle,
 } from "sigma/rendering";
-import { Keys, keyOf, nodeOf, putNode, type DrawnGraph } from "./graph.js";
+import { Keys, nodeOf, putNode, type DrawnGraph } from "./graph.js";
 import { drawn, listen, listenToDrags } from "./drawing-events.js";
 import type { Drawing, DrawingEvents } from "./drawing-types.ts";
 import { labels } from "./labels.js";
@@ -27,6 +27,7 @@ import {
   ofEdge,
   ofNode,
 } from "./state-fields.js";
+import { marking } from "./marking.js";
 import { OCTAGON } from "./octagon.js";
 import type { Place } from "./layout/place.ts";
 import type { Dot } from "./minimap.ts";
@@ -38,7 +39,6 @@ import { pathRound, ROUND } from "./path-round.js";
 import { pictures } from "./picture.js";
 import { middleOf, PADDING } from "./room.js";
 import { hearSizes } from "./sizing.js";
-import { singlesOf } from "./states.js";
 import { view } from "./view.js";
 
 const PRIMITIVES = {
@@ -147,16 +147,13 @@ const newSigma = (
     },
     primitives: PRIMITIVES,
     styles: stylesWith(size),
-    customNodeState: { selected: false, spotlit: false, muted: false },
+    customNodeState: {
+      ...{ selected: false, spotlit: false },
+      ...{ muted: false, pointed: false },
+    },
     customEdgeState: { muted: false },
   });
 export type Drawn = ReturnType<typeof newSigma>;
-
-function listenForSingles(sigma: Drawn, singles: Singles): void {
-  sigma.on("enterNode", ({ node }) => singles.hover(node));
-  sigma.on("leaveNode", () => singles.hover());
-  sigma.on("afterRender", () => singles.drawn());
-}
 
 // The library's drawing with the view over it, by which it draws things larger and smaller
 function make(
@@ -185,7 +182,7 @@ function make(
   );
   const seen = view(sigma, keys, ends);
   share = seen.share;
-  listenForSingles(sigma, singles);
+  sigma.on("afterRender", () => singles.drawn());
   return { sigma, singles, seen };
 }
 
@@ -197,8 +194,13 @@ const dotsOf = (sigma: Drawn): Dot[] =>
     color: colorOf(node, sigma.getNodeState(key)),
   }));
 
-// What the overview map shows
-const mapped = (sigma: Drawn): Pick<Drawing, "dots" | "corners"> => ({
+// What is seen of the graph, for the overview map and the keyboard's button
+const mapped = (
+  sigma: Drawn,
+  keys: Keys,
+  { share }: Pick<ReturnType<typeof view>, "share">,
+): Pick<Drawing, "dots" | "corners" | "radius"> => ({
+  radius: (id) => radiusIn(sigma, keys.of(id), share()),
   dots: () => dotsOf(sigma),
   corners: () => cornersOf(sigma),
 });
@@ -210,20 +212,6 @@ function cornersOf(sigma: Drawn): [Place, Place] {
     sigma.viewportToGraph({ x, y }),
   ];
 }
-
-// Marks nodes and edges with their states, by id and by the edges' order
-const marker =
-  (sigma: Drawn, keys: Keys, singles: Singles): Drawing["mark"] =>
-  (nodes, edgeMuted) => {
-    nodes.forEach((state, id) => sigma.setNodeState(keys.of(id), state));
-    singles.mark(singlesOf(nodes).map((id) => keys.of(id)));
-    // An edge that is there several times is drawn once
-    sigma
-      .getGraph()
-      .forEachEdge((key) =>
-        sigma.setEdgeState(key, { muted: edgeMuted[Number(key)] }),
-      );
-  };
 
 // The labels over the library's drawing, written after each time it draws
 function write(
@@ -254,16 +242,15 @@ const picturing = (
   sigma: Drawn,
   { glimpse }: Pick<ReturnType<typeof view>, "glimpse">,
   { keep, forPicture }: ReturnType<typeof labels>,
-) => {
+): Pick<Drawing, "onDrawn" | "picture"> => {
   const taken = pictures(sigma, (places) => {
     // The glimpse has the labels chosen
     const back = [keep(), glimpse(places)];
     return () => back.forEach((put) => put());
   });
   return {
-    quiet: taken.quiet,
-    take: (...asked: Parameters<typeof taken.take>) =>
-      forPicture(() => taken.take(...asked)),
+    onDrawn: (listener) => drawn(sigma)(taken.quiet(listener)),
+    picture: (...asked) => forPicture(() => taken.take(...asked)),
   };
 };
 
@@ -295,7 +282,8 @@ export function createDrawing(
   listen(sigma, events, nodeAt, { leave, release, pinch });
   const showGraph = listenToDrags(sigma, events, nodeAt);
   const written = write(sigma, container, seen);
-  const { quiet, take } = picturing(sigma, seen, written);
+  const { marks, pointed } = marking(sigma, keys, nodeAt, singles, written);
+  const pictured = picturing(sigma, seen, written);
   sigma.on("afterRender", dress.sight);
   const leaveSize = followSize(sigma, seen, container, written.sample);
   return {
@@ -304,26 +292,25 @@ export function createDrawing(
       measure(styles.size, made, movement.apart, movement.inPixels);
       written.moved(movement);
       showGraph(made);
+      pointed.shown(movement.arrived);
     },
     restyle(styles) {
       measure(styles.size);
       written.restyled(dress.again(styles));
     },
-    mark: marker(sigma, keys, singles),
+    ...marks,
     ...camera,
-    radius: (id) => radiusIn(sigma, keys.of(id), camera.share()),
-    ...mapped(sigma),
-    onDrawn: (listener) => drawn(sigma)(quiet(listener)),
-    picture: take,
+    ...mapped(sigma, keys, seen),
+    ...pictured,
     place(places, arrived, still, runOf) {
       dress.place(places, runOf);
       written.arrive(arrived);
+      pointed.moved(arrived);
       follow(places, arrived, still);
     },
     put: (id, place) => putNode(graph(), keys.of(id), place),
     setLabels: (way) => written.setLabels(way),
     setDraggable: (is) => void sigma.setSetting("enableNodeDrag", is),
-    current: (id) => written.current(keyOf(keys, id)),
     destroy() {
       leaveSize();
       written.destroy();
