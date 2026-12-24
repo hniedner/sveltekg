@@ -262,10 +262,16 @@ export function spreadEdges(graph: DrawnGraph): void {
   for (const [pair, keys] of pairs) {
     if (keys.length < 2) continue;
     const [first] = pair.split(" ");
+    const isBack = (key: string) => graph.source(key) !== first;
+    // How far each is curved already, to one side of both: a step the other way could put it on the next one
+    const bent = (key: string) => {
+      const { curvature = 0 } = graph.getEdgeAttributes(key);
+      return isBack(key) ? -curvature : curvature;
+    };
+    keys.sort((a, b) => bent(a) - bent(b));
     keys.forEach((key, index) => {
       const steps = index - (keys.length - 1) / 2;
-      const isBack = graph.source(key) !== first;
-      graph.mergeEdgeAttributes(key, aside(graph, key, steps, isBack));
+      graph.mergeEdgeAttributes(key, aside(graph, key, steps, isBack(key)));
     });
   }
   keepLines(graph);
