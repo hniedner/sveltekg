@@ -62,6 +62,8 @@ package/dist/keys.d.ts
 package/dist/keys.js
 package/dist/label-pen.d.ts
 package/dist/label-pen.js
+package/dist/label-programs.d.ts
+package/dist/label-programs.js
 package/dist/label-text.d.ts
 package/dist/label-text.js
 package/dist/label-way.d.ts
@@ -178,6 +180,8 @@ package/dist/layout/wanted.d.ts
 package/dist/layout/wanted.js
 package/dist/legible.d.ts
 package/dist/legible.js
+package/dist/mapped.d.ts
+package/dist/mapped.js
 package/dist/marking.d.ts
 package/dist/marking.js
 package/dist/measure.d.ts
@@ -262,6 +266,8 @@ package/dist/pointing.d.ts
 package/dist/pointing.js
 package/dist/present.d.ts
 package/dist/present.js
+package/dist/programs.d.ts
+package/dist/programs.js
 package/dist/props.d.ts
 package/dist/props.js
 package/dist/room.d.ts
