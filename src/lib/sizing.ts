@@ -6,15 +6,24 @@ type Size = Seen["view"];
 // For how long a size stays before anything is made for it, in milliseconds
 const CALM = 150;
 
-/** Tells of each change of a size, and of the last one of several in a row. What it returns ends that */
+function sizeOf(element: HTMLElement): Size | undefined {
+  const { clientWidth: width, clientHeight: height } = element;
+  return width > 0 && height > 0 ? { width, height } : undefined;
+}
+
+/**
+ * Tells of each change of a size, before the browser shows it, and of the last one of several in a row. While the first
+ * element is hidden it tells nothing, and of the size it has once it is shown. What it returns ends that
+ */
 export function hearSizes(
-  elements: readonly HTMLElement[],
+  elements: readonly [HTMLElement, ...HTMLElement[]],
   heard: { readonly each?: () => void; readonly calm: () => void },
 ): () => void {
   let waiting: ReturnType<typeof setTimeout> | undefined;
   const observer = new ResizeObserver(() => {
-    heard.each?.();
     clearTimeout(waiting);
+    if (!sizeOf(elements[0])) return;
+    heard.each?.();
     waiting = setTimeout(heard.calm, CALM);
   });
   elements.forEach((element) => observer.observe(element));
@@ -30,11 +39,6 @@ const isFar = (one: number, other: number) =>
   Math.abs(one - other) >= OTHER * Math.max(one, other);
 const isOther = (one: Size, other: Size) =>
   isFar(one.width, other.width) || isFar(one.height, other.height);
-
-function sizeOf(element: HTMLElement): Size | undefined {
-  const { clientWidth: width, clientHeight: height } = element;
-  return width > 0 && height > 0 ? { width, height } : undefined;
-}
 
 const NONE: Size = { width: 0, height: 0 };
 const orUsual = (size: Size) => (size === NONE ? UNSEEN.view : size);

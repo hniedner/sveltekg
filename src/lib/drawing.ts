@@ -261,15 +261,22 @@ const picturing = (
   };
 };
 
-// Sigma itself follows only the window. The sample tells of another font, for which there is no event. Room for labels
-// takes longer than a frame in a large graph, and a window has another size in each
+// Sigma itself follows only the window. The sample tells of another font, for which there is no event. Another size empties
+// sigma's canvases and stretches the one of the labels, so all is drawn at once, before the browser shows that; first the
+// edges have the width for this size. Room for labels takes longer than a frame in a large graph, and a window has another
+// size in each
 const followSize = (
   sigma: Drawn,
   { resized }: Pick<ReturnType<typeof view>, "resized">,
-  ...elements: HTMLElement[]
+  { sight }: Pick<ReturnType<typeof dressed>, "sight">,
+  ...elements: Parameters<typeof hearSizes>[0]
 ) =>
   hearSizes(elements, {
-    each: () => void sigma.resize().scheduleRefresh(),
+    each() {
+      sigma.resize();
+      sight();
+      sigma.refresh();
+    },
     calm: resized,
   });
 
@@ -292,7 +299,7 @@ export function createDrawing(
   const { marks, pointed } = marking(sigma, keys, nodeAt, singles, written);
   const pictured = picturing(sigma, seen, written);
   sigma.on("afterRender", dress.sight);
-  const leaveSize = followSize(sigma, seen, container, written.sample);
+  const leaveSize = followSize(sigma, seen, dress, container, written.sample);
   return {
     show(data, styles, places, movement, runOf) {
       const made = dress.make(data, styles, places, runOf);
