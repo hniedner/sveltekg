@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import type { GraphData } from "./data.ts";
+  import { written } from "./label-text.js";
   import { passFocusOn } from "./focus.js";
   import { isAdditive, type NodeClick } from "./pointer.js";
   import { graphAsText } from "./text.js";
@@ -36,6 +37,7 @@
   let summary = $state<HTMLElement>();
 
   // Unchecked data may have no label
+  // In full in its own entry; elsewhere as much as a drawing writes, for a node can be in the entries of thousands
   const nameOf = ({ label, type }: GraphNode) =>
     String(label ?? "").trim() || words.node("", type);
 
@@ -90,7 +92,7 @@
   <li>
     <span>{heading}</span>
     {#each nodes as node, index (index)}
-      {@const name = nameOf(node)}
+      {@const name = written(nameOf(node))}
       <button
         type="button"
         class="skg-link"
@@ -136,7 +138,7 @@
               type="button"
               class="skg-actions"
               aria-haspopup="menu"
-              aria-label={words.actions(nameOf(node))}
+              aria-label={words.actions(written(nameOf(node)))}
               onclick={({ currentTarget }) => {
                 const { left, bottom } = currentTarget.getBoundingClientRect();
                 onmenu(node, { x: left, y: bottom });

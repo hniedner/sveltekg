@@ -58,6 +58,22 @@ test("many edges are enough for a graph not to open by itself", () => {
   expect(alone({ nodes, edges: many }).text.open).toBe(false);
 });
 
+test("a very long name is written out in its own entry, and not once more for every edge", () => {
+  const long = "Lymph node ".repeat(2_000).trim();
+  const rest = Array.from({ length: 300 }, (_, i) => ({
+    id: `n${i}`,
+    label: `Node ${i}`,
+  }));
+  const { text } = alone({
+    nodes: [{ id: "long", label: long }, ...rest],
+    edges: rest.map(({ id }) => ({ source: "long", target: id })),
+  });
+  expect(entries()[0].textContent).toContain(long);
+  // Of each of the others that lead to it, its beginning
+  expect(entries()[1].textContent).toContain("Lymph node Lymph node");
+  expect(text.outerHTML.length).toBeLessThan(20 * long.length);
+});
+
 test("a text that has opened by itself is not taken for one that the user has opened", async () => {
   const { onask, text } = alone();
   expect(text.open).toBe(true);
