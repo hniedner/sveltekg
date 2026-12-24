@@ -104,6 +104,7 @@ test.each(
 
 // Two names whose boxes reach towards each other as far as they go, so that their nodes are as far apart as those of
 // two names that meet can be: `across` 1 side by side, `up` 1 one over the other
+const FULL: Phase = { from: 0, to: Infinity, at: 1, by: 0 };
 function pair(shift: number, size: number, across: number, up: number) {
   const zoom = 1;
   const nameAt = (x: number, y: number, towards: number) => ({
@@ -111,14 +112,17 @@ function pair(shift: number, size: number, across: number, up: number) {
     ...{ x0: towards * across * 20, x1: towards * across * 90 },
     ...{ y0: towards * up * 20, y1: towards * up * 30 },
   });
-  // Just nearer than where they would no longer meet
-  const x = across * (220 + size + 8 - 0.5);
-  const y = up * (100 + 16 + 1 - 0.5);
-  return {
-    zoom,
-    one: nameAt(shift, shift, 1),
-    other: nameAt(shift + x, shift + y, -1),
-  };
+  const one = nameAt(shift, shift, 1);
+  const otherAt = (apart: number) =>
+    nameAt(
+      shift + across * (220 + size + apart),
+      shift + up * (100 + 16 + apart),
+      -1,
+    );
+  // The furthest at which they meet, from where they surely do not
+  let apart = 50;
+  while (lastMeeting(one, otherAt(apart), FULL) <= zoom) apart -= 0.5;
+  return { zoom, one, other: otherAt(apart) };
 }
 
 test.each([
@@ -132,9 +136,7 @@ test.each([
       for (const size of [20, 120, 400])
         for (const least of [1, 40, 150]) {
           const { zoom, one, other } = pair(shift, size, across, up);
-          const crowd = new Crowd(zoom, { x: least, y: least }, [
-            { from: 0, to: Infinity, at: 1, by: 0 },
-          ]);
+          const crowd = new Crowd(zoom, { x: least, y: least }, [FULL]);
           crowd.add(other);
           if (crowd.meeting(one).length !== 1)
             missed.push(`${shift} ${size} ${least}`);

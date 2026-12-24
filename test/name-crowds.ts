@@ -68,13 +68,11 @@ export interface Crowded {
   readonly marks?: readonly Mark[];
   /** Nodes keep their size at every zoom */
   readonly isGrown?: boolean;
-  /** Room is still to be made for the names */
-  readonly isOpen?: boolean;
 }
 
 /** Answers for a zoom, so many times as close as whole, with all that shows there. Zooms are asked for going closer */
 export function placedIn(
-  { names, ways, whole, isPills, isOpen, ...more }: Crowded,
+  { names, ways, whole, isPills, ...more }: Crowded,
   text = TEXT,
 ) {
   const { shows = () => true, isGrown, marks = [] } = more;
@@ -84,7 +82,7 @@ export function placedIn(
     { names, ways, marks },
     { far: whole / 4, whole, phases },
     text,
-    { shows, ...(isPills && { isPills }), ...(isOpen && { isOpen }) },
+    { shows, ...(isPills && { isPills }) },
   );
   const all = new Map<number, Standing>();
   return (closer: number) => {

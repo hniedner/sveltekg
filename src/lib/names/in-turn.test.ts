@@ -76,7 +76,7 @@ test("names that were looked for and left in the middle, wherever that was, are 
   expect(shown(whole)).not.toEqual(atWhole);
   const lost: number[] = [];
   let isDone = false;
-  for (let parts = 1; !isDone; parts += 17) {
+  for (let parts = 1; !isDone; parts += 3) {
     const left = chosen(strewn);
     const work = left.find(8);
     for (let part = 0; part < parts && !isDone; part += 1)
@@ -88,7 +88,8 @@ test("names that were looked for and left in the middle, wherever that was, are 
   expect(lost).toEqual([]);
 });
 
-// The names once a view, in which the whole graph was seen, has grown by a fifth: no other view, but closer
+// The names once a view, in which the whole graph was seen, has grown by a fifth: no other view, but closer. Two views
+// are others from a quarter on (OTHER in chooser.ts), and names are looked for again from a step in the zoom on: between
 function grown(parts: Parts, whole: number) {
   const chooser = new Chooser(parts, () => TEXT);
   chooser.moved({ arrived: true, naming: NAMING });

@@ -63,9 +63,9 @@ test.each([
 );
 
 test.each([
-  ["half of the others", "a>b a>c", false],
-  ["more than half of the others", "a>b a>c a>d", true],
-])("a node joined to %s is one to name: %s", (_, edges, ...[isMarked]) => {
+  ["half of the others", false, "a>b a>c"],
+  ["more than half of the others", true, "a>b a>c a>d"],
+])("a node joined to %s is one to name: %s", (_, isMarked, edges) => {
   // Five nodes, so that two are half of the others
   const { name } = read("a b c d e", edges);
   expect(name("a").marked).toBe(isMarked);
