@@ -114,7 +114,8 @@ button:not([class]) {
 /* The same by a transition, slow enough for something to be asked for on the way */
 .sliding {
   --skg-height: var(--opened);
-  transition: --opened 2s linear;
+  /* Long enough for a loaded machine to do something meanwhile */
+  transition: --opened 5s linear;
 }
 @starting-style {
   .sliding {

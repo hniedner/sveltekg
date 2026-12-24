@@ -37,7 +37,10 @@
   {#each graphs as { label, color, hidden } (label)}
     {@const isShown = ({ id }: GraphNode) => id !== hidden}
     <section aria-label={label}>
-      <GraphSearch nodes={nodes.filter(isShown)} onchoose={() => undefined} />
+      <GraphSearch
+        nodes={nodes.slice(0, 3).filter(isShown)}
+        onchoose={() => undefined}
+      />
       <GraphView
         {nodes}
         {edges}
