@@ -10,7 +10,7 @@ import { Writer } from "./write.ts";
 withFonts();
 afterEach(() => document.body.replaceChildren());
 
-const REST = { isHovered: false, spotlit: false, selected: false };
+const REST = { pointed: false, spotlit: false, selected: false };
 const place = (lines: string[], from: number): Standing => ({
   ...{ side: "right", lines, w: 60, h: 40 },
   ...{ x0: 44, y0: 0, x1: 0, y1: 0, from, ground: false },
@@ -64,7 +64,7 @@ function written(zoom: number, state: Partial<typeof REST>, current?: string) {
 }
 
 test.each([
-  ["hovered", { isHovered: true }, undefined],
+  ["hovered", { pointed: true }, undefined],
   ["selected", { selected: true }, undefined],
   ["current", {}, "a"],
 ])(

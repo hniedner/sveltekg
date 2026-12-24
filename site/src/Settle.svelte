@@ -8,7 +8,7 @@
 
   // The pages about a layout that settles before the eyes, synthetic data: a tree large enough to take many frames.
   // ?case=settle-tree shows it, settle-pulse changes a style with every frame, settle-grow can add to it, settle-grown has the added nodes from the start,
-  // settle-keys selects one node, which the focus then arrives at, settle-many has more than a thousand. A few
+  // settle-keys selects one node, which the focus then arrives at, settle-many has more than a thousand, settle-shared shares the gestures with the page. A few
   // nodes have a colour and a size of their own, by which the browser specs find them; no node has a label.
   interface Props {
     page: string;
@@ -74,6 +74,7 @@
     messages={words}
     selected={page === "settle-keys" ? ["n220"] : undefined}
     layout="force"
+    gestures={page === "settle-shared" ? "shared" : undefined}
     graphStyle={{ node: { size: 2 }, edge: { color: "#cccccc", width } }}
     nodeStyle={({ id }: GraphNode) =>
       id in COLOURS ? { color: COLOURS[id], size: 9 } : undefined}

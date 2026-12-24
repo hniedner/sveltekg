@@ -62,7 +62,7 @@ test("the drawing is told of the same lines when the edges come in another order
       told.push(linesOf({ runOf }, of));
     },
     ...{ restyle: nothing, fit: nothing, jumpTo: nothing, glideTo: nothing },
-    ...{ zoom: nothing, stay: nothing, place: nothing },
+    ...{ fitTo: nothing, zoom: nothing, stay: nothing, place: nothing },
   };
   const draw = (of: GraphData) =>
     present(

@@ -11,6 +11,7 @@ import {
   type Rgb,
   type Spot,
 } from "./page.ts";
+import { finger } from "./touch.ts";
 
 const COLOURS = {
   a: [208, 0, 0],
@@ -192,61 +193,17 @@ for (const [query, kind] of [
   });
 }
 
-// Fingers on the drawing. Not every engine has touch events to make on a desktop, so they are plain ones with the fields
-// of those, beside the pointer events a browser sends with them. The page's time stands still but for `runFor`
+// Fingers on the drawing (touch.ts). The page's time stands still but for `runFor`
 async function fingers(page: Page, query = "menu-heard") {
   await page.clock.install();
   const opened = await open(page, query);
   const { drawing } = opened;
   await page.clock.pauseAt(Date.now() + 60_000);
-  const fire = (
-    kind: "start" | "move" | "end",
-    down: Spot[],
-    of: Spot = down.at(-1)!,
-  ) =>
-    drawing.evaluate(
-      (element, { kind, down, of }) => {
-        const { left, top } = element.getBoundingClientRect();
-        const target = element.querySelector(".sigma-mouse")!;
-        const at = ({ x, y }: { x: number; y: number }) => ({
-          clientX: left + x,
-          clientY: top + y,
-        });
-        const name = { start: "down", move: "move", end: "up" }[kind];
-        target.dispatchEvent(
-          new PointerEvent(`pointer${name}`, {
-            ...at(of),
-            pointerType: "touch",
-            pointerId: 10 + Math.max(0, down.length - 1),
-            isPrimary: down.length < 2,
-            bubbles: true,
-            cancelable: true,
-          }),
-        );
-        const touches = down.map((one, identifier) => ({
-          identifier,
-          target,
-          ...at(one),
-        }));
-        const event = new Event(`touch${kind}`, {
-          bubbles: true,
-          cancelable: true,
-        });
-        const changedTouches = [{ identifier: 0, target, ...at(of) }];
-        Object.assign(event, {
-          touches,
-          targetTouches: touches,
-          changedTouches,
-        });
-        target.dispatchEvent(event);
-      },
-      { kind, down, of },
-    );
   return {
     ...opened,
-    down: (...at: Spot[]) => fire("start", at),
-    move: (...at: Spot[]) => fire("move", at),
-    up: (from: Spot) => fire("end", [], from),
+    down: (...at: Spot[]) => finger(drawing, "start", at),
+    move: (...at: Spot[]) => finger(drawing, "move", at),
+    up: (from: Spot) => finger(drawing, "end", [], from),
     // As a browser on a touch screen may ask for its menu
     asks: (at: Spot) =>
       drawing.evaluate((element, { x, y }) => {

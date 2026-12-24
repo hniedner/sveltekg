@@ -72,7 +72,7 @@ function told(positions: Positions, layout: GraphLayout | LayoutFunction) {
   const none = () => undefined;
   const drawing = {
     ...{ show, restyle: none, fit: none, place: none, stay: none },
-    ...{ jumpTo: none, glideTo: none, zoom: none },
+    ...{ fitTo: none, jumpTo: none, glideTo: none, zoom: none },
   };
   present(
     drawing,

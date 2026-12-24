@@ -20,10 +20,10 @@
   import { setOver } from "./over.js";
   import { own } from "./own.js";
   import { PicturesAsked } from "./pictures-asked.svelte.js";
-  import { Pointer, type Handlers } from "./pointer.js";
+  import { handlersOf, Pointer } from "./pointer.js";
   import { present, type Shown, type Wish } from "./present.js";
   import { start, untracked, type Stage } from "./stage.js";
-  import { edgeMuted, nodeStates } from "./states.js";
+  import { marksOf } from "./states.js";
   import { resolveStyles } from "./style.js";
   import type { GraphViewProps } from "./props.ts";
   import type {
@@ -52,9 +52,11 @@
     ondataissue,
     selected,
     spotlight,
+    pointedNode,
     showNode,
     showEdge,
     draggable,
+    gestures,
     controls,
     onnodeclick,
     onnodedblclick,
@@ -63,6 +65,7 @@
     onedgecontextmenu,
     onbackgroundcontextmenu,
     oncurrent,
+    onnodepoint,
     messages,
     children,
   }: GraphViewProps<Node, Edge> = $props();
@@ -159,6 +162,15 @@
   }
 
   /**
+   * Moves the view so that these nodes are in it with their names, no closer than to one node, and keeps them there until the
+   * user moves it or the graph gets other nodes or edges: then call it again. Ids that are unknown or hidden by then are
+   * passed over; without any other it moves nothing, nor where there is no drawing. All nodes are the whole graph
+   */
+  export function fitNodes(ids: readonly string[]): void {
+    ask({ to: ids, zoom: 0 });
+  }
+
+  /**
    * A PNG picture of the drawing as it is by then, or of the whole graph. Asked for while the drawing is loading, or while
    * the nodes are on their way out of sight, it comes with the end of that. Where there can be none the promise is
    * rejected, with an Error that says why
@@ -167,14 +179,11 @@
     return pictures.ask(options);
   }
 
-  const clicks: Handlers = {
-    click: (node, click) => onnodeclick?.(own<Node>(node), click),
-    dblclick: (node, click) => {
-      onnodedblclick?.(own<Node>(node), click);
-      return onnodedblclick !== undefined;
-    },
-    background: () => onbackgroundclick?.(),
-  };
+  const clicks = handlersOf(() => ({
+    onnodeclick: own(onnodeclick),
+    onnodedblclick: own(onnodedblclick),
+    onbackgroundclick,
+  }));
   const pointer = new Pointer(clicks);
 
   const menus = $derived<Menus>({
@@ -253,7 +262,7 @@
     void asked;
     if (!without || !text) return;
     const { to } = wishes.take();
-    if (to !== undefined) void untrack(() => text!.goTo(to));
+    if (typeof to === "string") void untrack(() => text!.goTo(to));
   });
 
   // On its own: a style that changes with every frame would take each frame back
@@ -271,16 +280,19 @@
 
   // After the effect above: it marks what that has drawn
   $effect(() => {
-    if (!stage || lost) return;
-    stage.drawing.mark(
-      nodeStates(visible, { selected, spotlight }),
-      edgeMuted(visible, spotlight),
-    );
+    if (stage && !lost)
+      stage.drawing.mark(...marksOf(visible, { selected, spotlight }));
   });
-  $effect(() => stage?.drawing.setDraggable(draggable ?? true));
+  $effect(() => stage?.drawing.point(pointedNode));
+  $effect(() =>
+    stage?.drawing.setGestures(gestures ?? "drawing", draggable ?? true),
+  );
 
   const toBeSeen = $derived(arranging || lost ? undefined : stage?.drawing);
   const unseen = () => !toBeSeen;
+  // The drawing itself, whichever callback it is
+  const heard = $derived(onnodepoint && toBeSeen);
+  $effect(() => heard?.onPoint((node) => onnodepoint?.(own(node))));
   setOver({ drawing: () => stage?.drawing, unseen, words: () => words });
 
   const pictures = new PicturesAsked(() => ({

@@ -167,6 +167,9 @@ export function labels(canvas: HTMLCanvasElement, parts: Parts) {
     },
     /** Where those end that show, once the whole graph is seen at this zoom */
     ends: (whole: number, isAgain?: boolean) => choice.ends(whole, isAgain),
+    /** The same of these nodes alone, by their keys, at a zoom that the camera has at this ratio */
+    reach: (keys: readonly string[], zoom: number, ratio: number) =>
+      choice.reach(keys, zoom, ratio),
     clear: () => pen.clear(),
     /** Until what it answers with is called the graph may be drawn otherwise, without another choice of labels after it */
     keep: () => choice.keep(),

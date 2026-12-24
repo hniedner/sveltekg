@@ -39,8 +39,10 @@ WebKit.
 
 **When to choose something else.** SvelteKG shows a graph; it does not edit one. Nodes are shapes with a label, not
 components of yours: for a flow chart or an editor take [Svelte Flow](https://svelteflow.dev/). For tens of thousands of
-nodes use sigma itself. The wheel and one finger belong to the drawing, and the page does not scroll over it, which matters
-[on a phone](docs/guide.md#state-and-events).
+nodes use sigma itself.
+
+**In a page that scrolls,** above all on a phone, give it `gestures="shared"`: else the wheel and one finger zoom and move the
+drawing, and the page [does not scroll](docs/guide.md#state-and-events) while they are over it.
 
 ## Install
 

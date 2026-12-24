@@ -2,6 +2,7 @@
 // it, so that a frame takes two steps and a settle more than a hundred frames on any machine. The specs can also hold
 // the page's frames back, so that nothing moves while they look and point.
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { wheel } from "./gestures.ts";
 import {
   STILL,
   atRest,
@@ -16,6 +17,7 @@ import {
   type Rgb,
   type Spot,
 } from "./page.ts";
+import { finger, penScrolls } from "./touch.ts";
 
 const COLOURS = {
   n0: [208, 0, 0],
@@ -164,6 +166,51 @@ test("a zoom while it settles leaves the view to the user", async ({
   await busy(drawing);
   // Without the pointer: a click waits for frames, which are held
   await page.getByRole("button", { name: "Closer" }).dispatchEvent("click");
+  await release(page);
+  await settled(drawing);
+  await expect
+    .poll(async () => apart(await spots(drawing), home))
+    .not.toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("a wheel, a finger and a pen that are the page's leave the view with the graph while it settles", async ({
+  page,
+  context,
+}) => {
+  const home = await undisturbed(await context.newPage());
+  const { drawing, errors } = await settling(page, "settle-shared");
+  await hold(page);
+  await busy(drawing);
+  await wheel(page, drawing);
+  const [from, to] = [
+    { x: 40, y: 200 },
+    { x: 40, y: 120 },
+  ];
+  await finger(drawing, "start", [from]);
+  await finger(drawing, "move", [to]);
+  await finger(drawing, "end", [], to);
+  await penScrolls(drawing, from);
+  await release(page);
+  await settled(drawing);
+  await expect.poll(async () => apart(await spots(drawing), home)).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("two fingers of which one is beside the drawing take the view from the graph while it settles", async ({
+  page,
+  context,
+}) => {
+  const home = await undisturbed(await context.newPage());
+  const { drawing, errors } = await settling(page, "settle-shared");
+  await hold(page);
+  await busy(drawing);
+  const inside = { x: 200, y: 100 };
+  // The drawing hears of no second finger before both move
+  await finger(drawing, "start", [inside]);
+  for (const y of [-20, 0, 20, 40])
+    await finger(drawing, "move", [inside, { x: 200, y }]);
+  await finger(drawing, "end", [], inside);
   await release(page);
   await settled(drawing);
   await expect

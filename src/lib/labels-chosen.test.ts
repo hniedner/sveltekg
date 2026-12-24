@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import {
   COLUMN,
   FAR,
+  NEAR,
   PLACES,
   stage,
   withFonts,
@@ -102,4 +103,30 @@ test("a label that shows from the very zoom the whole graph has is drawn there, 
   // And no sooner
   zoomTo(0.8 * FAR);
   expect(texts()).toEqual(["Label a"]);
+});
+
+test("the room that some nodes are said to take is that of their own names which show at a zoom, whatever the view shows now", () => {
+  const { it, keys, text, spot, texts, zoomTo } = stage();
+  expect(texts().sort()).toEqual(HUBS);
+  // From afar only the hub has its name among these
+  const rights = (zoom: number) =>
+    it.reach(keys("a", "b"), zoom, FAR / zoom).map(({ right }) => right);
+  const wanted = (id: string) => {
+    const { x, width } = text(`Label ${id}`)!;
+    return x + width - spot(id).x;
+  };
+  const far = rights(FAR);
+  expect(far).toHaveLength(1);
+  expect(far[0]).toBeCloseTo(wanted("b"), 10);
+  const near = rights(NEAR);
+  zoomTo(NEAR);
+  expect(near).toHaveLength(2);
+  ["a", "b"].forEach((id, i) => expect(near[i]).toBeCloseTo(wanted(id), 10));
+});
+
+test("while the nodes are on their way no name is said to take room", () => {
+  const { it, keys, texts } = stage();
+  texts();
+  it.moved({ arrived: false });
+  expect(it.reach(keys("b"), FAR, 1)).toEqual([]);
 });

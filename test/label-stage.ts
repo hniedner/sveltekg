@@ -272,12 +272,12 @@ export function recorder(canvas: HTMLCanvasElement, share = 0.5) {
   };
 }
 
-type Mark = "selected" | "spotlit" | "muted" | "isHovered";
+type Mark = "selected" | "spotlit" | "muted" | "pointed";
 const REST = {
   selected: false,
   spotlit: false,
   muted: false,
-  isHovered: false,
+  pointed: false,
 };
 
 /** The way of labels, told as the drawing is told it */
@@ -382,6 +382,8 @@ export function stage(data = COLUMN, places: Places = PLACES, full = 0) {
   it.moved({ arrived: true, naming: inColumn(data) });
   return {
     it,
+    /** The keys of nodes, by which the drawing knows them */
+    keys: (...ids: string[]) => ids.map((id) => keys.of(id)),
     element,
     canvas,
     redraw,
