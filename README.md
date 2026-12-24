@@ -15,7 +15,7 @@ colours, joined by arrows, with buttons to zoom and an overview map over it, and
 - Nodes in six shapes and directed edges, also curved, parallel and to the same node, styled for all, by type or one by
   one. Drawn with WebGL2 by [sigma](https://www.sigmajs.org/), for graphs of a few thousand nodes: on a fast Mac 2,000 are
   on the screen with their labels in less than half a second, 5,000 in less than one. On Windows the first graph that a browser
-  shows can take seconds, since the drawing's programs are made for it first. `force` then goes on settling, for
+  shows takes longer, about 1.4 seconds without a graphics card, since the drawing's programs are made for it first. `force` then goes on settling, for
   about 3 seconds at 2,000 and 7.5 at 5,000. The view moves smoothly at both; while it zooms, up to a third of the frames
   come late.
 - Labels in every script, written by the browser: [plain, on a ground of their own, or none](docs/guide.md#labels). Those of
