@@ -24,11 +24,20 @@ Chooses the layout. Its props are {@link GraphLayoutChooserProps}.
       ? words.automatic(names[resolved], names.auto)
       : names[one];
 
-  function choose(select: HTMLSelectElement): void {
-    // Without a layout the empty option is before them
-    const wanted = layouts[select.selectedIndex - (layout ? 0 : 1)];
+  let select = $state<HTMLSelectElement>();
+
+  // Not by a `value` in the markup, for which Svelte has a part that nothing else needs. Without a layout the empty
+  // option is before the others
+  function show(): void {
+    if (select) select.selectedIndex = layout ? layouts.indexOf(layout) : 0;
+  }
+  // Also when others are offered: once the user has chosen, the browser no longer follows the markup
+  $effect(show);
+
+  function choose({ selectedIndex }: HTMLSelectElement): void {
+    const wanted = layouts[selectedIndex - (layout ? 0 : 1)];
     // Until the application takes it up
-    select.value = layout ?? "";
+    show();
     onchoose(wanted);
   }
 </script>
@@ -37,7 +46,7 @@ Chooses the layout. Its props are {@link GraphLayoutChooserProps}.
   {words.label}
   <select
     class="skg-select"
-    value={layout ?? ""}
+    bind:this={select}
     onchange={({ currentTarget }) => choose(currentTarget)}
   >
     {#if !layout}

@@ -192,6 +192,19 @@ test("without a layout every choice is heard, the first option's too, and none i
   expect(chosen()).toEqual(["Grid"]);
 });
 
+test("when other layouts are offered the current one is still shown, also after a choice", async () => {
+  const props = { layout: "force" as GraphLayout, onchoose: vi.fn() };
+  const { rerender } = render(GraphLayoutChooser, {
+    ...props,
+    layouts: ["grid", "force"],
+  });
+  await choose("Grid");
+  await rerender({ layouts: ["auto", "grid", "force"] });
+  await waitFor(() => expect(current()).toEqual(["Force"]));
+  await rerender({ layouts: ["force", "grid"] });
+  await waitFor(() => expect(current()).toEqual(["Force"]));
+});
+
 test("a layout that the application takes back leaves none chosen", async () => {
   const props = { layouts, onchoose: vi.fn() };
   const { rerender } = render(GraphLayoutChooser, { ...props, layout: "grid" });

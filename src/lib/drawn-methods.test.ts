@@ -124,6 +124,28 @@ test("nodes can be dragged unless the application says otherwise", async () => {
   expect(draggable()).toBe(false);
 });
 
+test("the buttons are there unless the application says otherwise", async () => {
+  const buttons = () => screen.queryAllByRole("button", { name: "Zoom in" });
+  const { change } = await drawnGraph();
+  expect(buttons()).toHaveLength(1);
+  await change({ controls: false });
+  expect(buttons()).toEqual([]);
+});
+
+// Null is no value of theirs, but data from elsewhere may have it for nothing said
+test.each([undefined, null])(
+  "a layout, draggable and controls that are %s are as if they were left out",
+  async (none) => {
+    const heard = vi.fn();
+    const props = { layout: none, draggable: none, controls: none } as object;
+    const { draggable } = await drawnGraph({ ...props, onlayout: heard });
+    // Its edges rank, which only auto finds out
+    expect(heard.mock.calls).toEqual([["hierarchy"]]);
+    expect(draggable()).toBe(true);
+    expect(screen.getByRole("button", { name: "Zoom in" })).toBeTruthy();
+  },
+);
+
 test("the drawing marks the selection and what the spotlight mutes, and follows both", async () => {
   const { marked, change } = await drawnGraph({
     selected: ["a", "c"],
