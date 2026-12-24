@@ -32,7 +32,8 @@ function drawn(data: GraphData, layout: GraphLayout) {
     },
     restyle: () => seen.it.measure(size),
     fit: (at) => seen.it.fit(at),
-    place: (at, arrived, still) => seen.it.follow(at, arrived, still),
+    // Only told of the end here
+    place: (at, _, still) => seen.arrive(at, still),
     stay: () => seen.it.stay(),
     fitTo: () => undefined,
     jumpTo: () => undefined,
