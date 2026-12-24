@@ -13,7 +13,7 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
     graphStyle,
     nodeTypes,
     edgeTypes,
-    labels,
+    typeLabels,
     hidden,
     ontoggle,
     messages,
@@ -52,7 +52,7 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
         entries: nodes.map((type, index) => ({
           key: keyOf(nodes, index),
           type,
-          text: textOf(labels?.node, type),
+          text: textOf(typeLabels?.node, type),
           off: hidden?.node?.includes(type) ?? false,
           sample: { node: styles.nodes[index] },
         })),
@@ -63,7 +63,7 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
         entries: edges.map((type, index) => ({
           key: keyOf(edges, index),
           type,
-          text: textOf(labels?.edge, type),
+          text: textOf(typeLabels?.edge, type),
           off: hidden?.edge?.includes(type) ?? false,
           sample: { edge: styles.edges[index] },
         })),

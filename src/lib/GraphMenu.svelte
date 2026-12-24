@@ -4,6 +4,7 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
 -->
 <script lang="ts">
   import { flushSync } from "svelte";
+  import { isFocusLost } from "./focus.js";
   import { placeIn } from "./menu-place.js";
   import type { GraphMenuProps } from "./props.ts";
   import type { GraphMenuItem, MenuPoint } from "./types.ts";
@@ -25,17 +26,15 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
     return element;
   }
 
-  const isLost = () => document.activeElement === document.body;
-
   // To what had it before, without a scroll, unless the application has it elsewhere by now. A press that closes the menu
   // takes it once more after this, where it is on something that has no focus of its own
   function giveBack(element: HTMLElement, opener: Element | null): void {
-    if (!isLost() && !element.contains(focused())) return;
+    if (!isFocusLost() && !element.contains(focused())) return;
     const focus = () =>
       (opener as HTMLElement | null)?.focus({ preventScroll: true });
     focus();
     setTimeout(() => {
-      if (isLost()) focus();
+      if (isFocusLost()) focus();
     });
   }
 
@@ -84,7 +83,7 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
     void items.map((item) => item.label);
     if (!menu || !point) return;
     place(menu, point);
-    if (isLost()) enter();
+    if (isFocusLost()) enter();
   });
 
   function choose(item: GraphMenuItem): void {

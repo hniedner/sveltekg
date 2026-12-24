@@ -5,6 +5,7 @@
 >
   import { untrack } from "svelte";
   import { usableData } from "./data.js";
+  import { focusOn, passFocusOn } from "./focus.js";
   import GraphControls from "./GraphControls.svelte";
   import GraphKeys from "./GraphKeys.svelte";
   import GraphNotices from "./GraphNotices.svelte";
@@ -108,10 +109,12 @@
   let slow = $state(false);
   const isStill = () => slow || prefersStill();
   let lost = $state(false);
-  const notice = $derived(without ?? (lost ? "lost" : undefined));
   // What the user or `flyTo` has asked for. Kept here, where it outlasts data that are gone for a moment
   let textAsked = $state<boolean>();
-  let text = $state<{ goTo(id: string): Promise<void> }>();
+  let text = $state<{ goTo(id?: string): Promise<void> }>();
+  let view = $state<HTMLElement>();
+  const isEmpty = $derived(data.nodes.length === 0);
+  const notice = $derived(isEmpty ? "empty" : (without ?? (lost && "lost")));
   let shown: Shown | undefined;
   // The nodes are still on their way, which a user who prefers reduced motion is told instead of shown
   let moving = $state.raw<Positions["moving"]>();
@@ -286,7 +289,7 @@
   setOver({ drawing: () => stage?.drawing, unseen, words: () => words });
 
   const pictures = new PicturesAsked(() => ({
-    no: data.nodes.length === 0 ? "empty" : notice,
+    no: notice || undefined,
     drawing: toBeSeen,
     places: () => shown!.positions,
   }));
@@ -298,13 +301,17 @@
   });
 
   $effect(() => tell([...data.issues, ...styles.issues]));
+
+  // With the last node that is shown goes what may hold the focus: to the text, or where there is none to the view
+  $effect.pre(() => {
+    if (visible.nodes.length > 0) return;
+    passFocusOn(view, () => (isEmpty ? focusOn(view) : void text?.goTo()));
+  });
 </script>
 
-<div class="skg" role="group" aria-label={label}>
-  {#if data.nodes.length === 0}
-    <p class="skg-notice">{words.empty}</p>
-  {:else}
-    <GraphNotices {words} notice={notice ?? (slow && "slow")} {arranging} />
+<div bind:this={view} class="skg" role="group" aria-label={label}>
+  <GraphNotices {words} notice={notice || (slow && "slow")} {arranging} />
+  {#if !isEmpty}
     {#if !without}
       <div class="skg-stage">
         <GraphKeys

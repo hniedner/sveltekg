@@ -29,7 +29,7 @@ export interface GraphEdge {
 
 /** The component's own words. An application replaces any of them, for example to translate them. */
 export interface GraphViewMessages {
-  /** In place of a graph without nodes */
+  /** In place of a graph without nodes. This and the next five are told by a screen reader when they come */
   readonly empty: string;
   /** In place of the drawing in a browser without WebGL2 */
   readonly unsupported: string;
@@ -68,6 +68,8 @@ export interface GraphViewMessages {
   readonly overview: string;
   /** In the text, the name of the button for a node's menu, which `onnodecontextmenu` opens */
   readonly actions: (label: string) => string;
+  /** In the text, the name of a node that is selected, where it is no button, which says so itself */
+  readonly selected: (label: string) => string;
   /** The summary of the graph as text */
   readonly asText: (nodeCount: number, edgeCount: number) => string;
   /** In the text, before the nodes to which edges with this relation lead: their label or type, if they have one */
@@ -184,7 +186,7 @@ export type GraphLayout =
 
 /** Each option is read by the layouts it names, and a change of it moves nothing under the others. */
 export interface LayoutOptions {
-  /** For `hierarchy` and `auto`: the types of the edges that rank. Without it `hierarchy` ranks along every edge. */
+  /** For `hierarchy`, `radial` and `auto`: the types of the edges that rank. Without it `hierarchy` ranks along every edge. */
   readonly hierarchyTypes?: readonly string[] | undefined;
   /**
    * For `hierarchy`: where an edge leads, from its source to its target. With edges from child to parent `BT`, bottom to
@@ -225,7 +227,7 @@ export interface GraphLayoutChooserMessages {
   /** The label of the choice */
   readonly label: string;
   /** Those that are missing keep their own */
-  readonly names: Readonly<Partial<Record<GraphLayout, string>>>;
+  readonly names: SomeOf<Record<GraphLayout, string>>;
   /** The option for `auto` once it is known which layout that is, of that one's name and its own */
   readonly automatic: (name: string, auto: string) => string;
 }
