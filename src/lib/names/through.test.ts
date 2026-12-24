@@ -2,9 +2,11 @@
 // zoom a place of the graph is so many times as far from the node, and a name keeps its size on the screen.
 import { expect, test } from "vitest";
 import { random } from "../../../test/graphs.ts";
-import type { Phase } from "./swell.ts";
+import { lastIn, phasesFrom, type Phase } from "./swell.ts";
 import {
+  areApart,
   boundsIn,
+  isBeside,
   lastMeeting,
   lastOver,
   lastThrough,
@@ -176,6 +178,35 @@ test("two names meet up to the zoom that is answered, and never closer", () => {
     });
   };
   expect(failures(check)).toEqual([]);
+});
+
+test("what is quickly told to be beside a name is under it at no zoom from there on, as a closer look says it", () => {
+  // Nodes grow until they have their size at a zoom of 1
+  const phases = [
+    { from: 1, to: Infinity, at: 1, by: 0 },
+    { from: 0, to: 1, at: 0, by: 1 },
+  ];
+  let told = 0;
+  const check = (seed: number) => {
+    const { pick, whole, coordinate, box } = drawing(seed);
+    const placed = () => ({ ...box(), x: coordinate(), y: coordinate() });
+    const [name, other] = [placed(), placed()];
+    const { x, y } = other;
+    const [ox, oy] = [pick(0, whole(30)), pick(0, whole(30))];
+    const disc = { x, y, ox, oy, r: pick(0, 5, 10), free: pick(0, 4, 8) };
+    const zoom = pick(0.02, 0.3, 1, 3);
+    const until = (last: (phase: Phase) => number) =>
+      lastIn(phasesFrom(phases, zoom), zoom, last);
+    const isBy = isBeside(disc, name.x, name.y, name, zoom);
+    const isFar = areApart(name, other, zoom);
+    told += Number(isBy) + Number(isFar);
+    const over = until((at) => lastOver(disc, name.x, name.y, name, at));
+    if (isBy && over > zoom) return `a disc is under it until ${over}`;
+    const met = until((at) => lastMeeting(name, other, at));
+    return isFar && met > zoom ? `they meet until ${met}` : undefined;
+  };
+  expect(failures(check)).toEqual([]);
+  expect(told).toBeGreaterThan(CASES.length / 2);
 });
 
 // Beside its node, 40 to 100 pixels from it, and 16 high

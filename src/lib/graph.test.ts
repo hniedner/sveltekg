@@ -189,17 +189,18 @@ test("a label that is cut at 200 characters is not cut within one of two code un
   expect(graph.getNodeAttribute("0", "label")).toBe(`${"x".repeat(198)}…`);
 });
 
-test("other styles tell whether a label or a size is another one", () => {
+test("other styles tell whether a label, a size or the head of an arrow is another one", () => {
   const nodes = [{ id: "a", label: "a" }];
-  const data = { nodes, edges: [] };
-  const styled = (node: object) =>
-    resolveStyles(data, { graphStyle: { node } });
+  const data = { nodes, edges: [{ source: "a", target: "a" }] };
+  const styled = (node: object, edge = {}) =>
+    resolveStyles(data, { graphStyle: { node, edge } });
   const graph = drawn(data);
   expect(restyle(graph, styled({ color: "#ff0000" }))).toBe(false);
   expect(restyle(graph, styled({ size: 20 }))).toBe(true);
   nodes[0].label = "b";
   expect(restyle(graph, styled({ size: 20 }))).toBe(true);
   expect(restyle(graph, styled({ size: 20 }))).toBe(false);
+  expect(restyle(graph, styled({ size: 20 }, { width: 4 }))).toBe(true);
 });
 
 test("a label of 200 characters is whole, and one that begins with an emoji keeps it when it is cut", () => {

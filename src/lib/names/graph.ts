@@ -5,7 +5,7 @@ import type { Naming } from "../layout/naming.ts";
 import type { Place } from "../layout/place.ts";
 import type { Graph, Name, Standing } from "./named.ts";
 import type { Disc } from "./through.ts";
-import type { Mark, Way } from "./under.ts";
+import { Things, type Mark, type Way } from "./under.js";
 
 // A node larger than the usual one by this is one that the application points out
 const LARGER = 1.25;
@@ -117,12 +117,17 @@ function firstOnes(): (place: Place) => boolean {
   };
 }
 
-/** Answers with the keys of the nodes in the order of the names too */
+/** The graph with the keys of its nodes in the order of the names, and the usual size of a node */
+export interface Read extends Graph {
+  readonly keys: readonly string[];
+  readonly size: number;
+}
+
 export function readGraph(
   graph: DrawnGraph,
   naming: Naming,
   kept: ReadonlyMap<string, Kept>,
-): Graph & { readonly keys: readonly string[]; readonly size: number } {
+): Read {
   const keys = new Map(graph.mapNodes((key, { node }) => [node.id, key]));
   const { order, marked } = ordered(graph, keys, naming);
   const index = new Map(order.map((key, i) => [key, i]));
@@ -150,5 +155,6 @@ export function readGraph(
       kept: kept.get(key)?.spot,
     };
   });
-  return { names, ways, marks, keys: order, size: usualSize(graph) };
+  const things = new Things(names, ways, marks);
+  return { names, ways, marks, things, keys: order, size: usualSize(graph) };
 }
