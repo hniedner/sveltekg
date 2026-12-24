@@ -5,16 +5,19 @@ import type { GraphStyle } from "./types.ts";
 
 const node = { id: "a", label: "Heart", type: "organ" };
 const edge = { source: "a", target: "b", type: "part_of" };
-const NODE = resolveNodeStyle(node, {}, vi.fn());
-const atRest = resolveStyles({ nodes: [], edges: [edge] }, {});
-const { states } = atRest;
+// In each test: what runs while the file loads belongs to no test
+const nodeAtRest = () => resolveNodeStyle(node, {}, vi.fn());
+const atRest = () => resolveStyles({ nodes: [], edges: [edge] }, {});
 
 test.each(["hovered", "selected", "muted"] as const)(
   "a node that is %s looks unlike one at rest without a style of the application's, in values that can be drawn",
   (state) => {
     const report = vi.fn();
-    const nodeStyle = () => states.node[state];
-    expect(resolveNodeStyle(node, { nodeStyle }, report)).not.toEqual(NODE);
+    const own = atRest().states.node[state];
+    const nodeStyle = () => own;
+    expect(resolveNodeStyle(node, { nodeStyle }, report)).not.toEqual(
+      nodeAtRest(),
+    );
     expect(report).not.toHaveBeenCalled();
   },
 );
@@ -22,9 +25,10 @@ test.each(["hovered", "selected", "muted"] as const)(
 test.each(["hovered", "muted"] as const)(
   "an edge that is %s looks unlike one at rest without a style of the application's, in values that can be drawn",
   (state) => {
+    const { edges, states } = atRest();
     const edgeStyle = () => states.edge[state];
     const styles = resolveStyles({ nodes: [], edges: [edge] }, { edgeStyle });
-    expect(styles.edges).not.toEqual(atRest.edges);
+    expect(styles.edges).not.toEqual(edges);
     expect(styles.issues).toEqual([]);
   },
 );
@@ -33,6 +37,6 @@ test("the size of a node without a style of its own is the graph's, whatever its
   const sizeWith = (graphStyle: GraphStyle) =>
     resolveStyles({ nodes: [node], edges: [] }, { graphStyle }).size;
   const nodeTypes = { organ: { size: 30 } };
-  expect(sizeWith({ nodeTypes })).toBe(NODE.size);
+  expect(sizeWith({ nodeTypes })).toBe(nodeAtRest().size);
   expect(sizeWith({ node: { size: 20 }, nodeTypes })).toBe(20);
 });

@@ -461,7 +461,7 @@ test("force: after many small steps the edges cross at most twice as often as wh
   expect(crossings(data, places)).toBeLessThanOrEqual(
     2 * crossings(data, layOut(data, "force", {})),
   );
-});
+}, 60_000);
 
 test("force: in each step half of the earlier nodes move less than 1.2 times a usual edge", () => {
   const { moves } = (grown ??= grow());

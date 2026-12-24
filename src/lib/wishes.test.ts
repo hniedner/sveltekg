@@ -94,3 +94,29 @@ test("for another drawing a flight is kept and zooms are not, nor what was done 
   wishes.seen(true);
   expect(wishes.zoom).toBe(0);
 });
+
+test("what was done out of sight is not done again with a later change of the same picture, seen by then", () => {
+  const wishes = new Wishes();
+  wishes.ask({ to: "a" });
+  done(wishes, 1);
+  expect(done(wishes, 1, true).isAgain).toBe(false);
+  expect(wishes.take()).toEqual(NO_WISH);
+});
+
+test("what is owed is asked for again once: another size after that has nothing left to do", () => {
+  const wishes = new Wishes();
+  wishes.ask({ to: "a" });
+  done(wishes, 1);
+  expect(wishes.seen(true)).toBe(true);
+  expect(wishes.take()).toEqual({ ...NO_WISH, to: "a", whole: true });
+  expect(wishes.seen(false)).toBe(false);
+});
+
+test("another drawing owes nothing of what was done out of sight in the last one", () => {
+  const wishes = new Wishes();
+  wishes.ask({ to: "a" });
+  done(wishes, 1);
+  wishes.begin();
+  expect(wishes.seen(false)).toBe(false);
+  expect(wishes.take()).toEqual(NO_WISH);
+});

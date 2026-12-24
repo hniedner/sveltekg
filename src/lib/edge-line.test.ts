@@ -1,6 +1,6 @@
 // Against the drawing library's own lines: site/browser/labels.spec.ts
 import { expect, test } from "vitest";
-import { middleOf, reachOf, tipOf } from "./edge-line.ts";
+import { middleOf, pointsOf, reachOf, tipOf } from "./edge-line.ts";
 
 const from = { x: 0, y: 100 };
 const to = { x: 200, y: 100 };
@@ -9,6 +9,16 @@ test.each([
   ["a straight one", { path: "line", curvature: 0.4 }, 100],
   ["a curved one", { path: "curved", curvature: 0.4 }, 60],
   ["one that says nothing of its line", {}, 100],
+  ["one that goes round, without saying how far", { path: "round" }, 100],
+  [
+    "the application's curve, where a layout has ranks too",
+    {
+      path: "curved",
+      curvature: 0.4,
+      ranks: { along: "x", from: 0.5, to: 1, aside: 0.1, apart: 0 },
+    },
+    60,
+  ],
 ] as const)("the middle of an edge: %s", (_, line, y) => {
   expect(middleOf(from, to, line)).toEqual({ x: 100, y });
 });
@@ -30,6 +40,12 @@ test.each([
     { x: 0, y: 100 },
     { x: -50, y: 50 },
   ],
+  [
+    "straight, with what only a line that goes round needs",
+    { path: "line", round: 0.5 },
+    { x: 200, y: 100 },
+    { x: 100, y: 50 },
+  ],
 ] as const)(
   "the middle of an edge is on the layout's line: %s",
   (_, line, end, middle) => {
@@ -38,6 +54,37 @@ test.each([
     expect(at.y).toBeCloseTo(middle.y, 10);
   },
 );
+
+// One of several between two nodes: aside by a share of the way along the ranks
+test.each([
+  ["x", { x: 110, y: 100 }, { x: 110, y: 100 }],
+  ["y", { x: 90, y: 120 }, { x: 110, y: 120 }],
+] as const)(
+  "the middle of an edge along the ranks in %s keeps beside the others, across the ranks",
+  (along, plain, aside) => {
+    const ranks = { along, from: 0.4, to: 0.6, aside: 0.1, apart: 0 };
+    const start = { x: 10, y: 20 };
+    const end = { x: 210, y: 220 };
+    const at = middleOf(start, end, { path: "ranks", ranks });
+    // Beside the way of one that has no others: up on the screen along x, to the right along y
+    const alone = { x: 110, y: 120 };
+    const expected =
+      along === "x"
+        ? { x: plain.x, y: alone.y - 20 }
+        : { x: aside.x + 20, y: aside.y };
+    expect(at.x).toBeCloseTo(expected.x, 10);
+    expect(at.y).toBeCloseTo(expected.y, 10);
+  },
+);
+
+test.each([
+  ["a straight one", { path: "line", round: 0.5 }],
+  ["one that goes round, without saying how far", { path: "round" }],
+] as const)("the points of an edge's line are on it: %s", (_, line) => {
+  expect(pointsOf({ x: 0, y: 0 }, { x: 80, y: 40 }, line)).toEqual([
+    0, 0, 80, 40,
+  ]);
+});
 
 // Left of its way there, whichever way that is: the two edges between two nodes are bent apart
 test.each([
