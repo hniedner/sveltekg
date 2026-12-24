@@ -115,14 +115,14 @@ are written:
 
 ## Layouts
 
-| `layout`     | What it is for                                                                                     |
-| ------------ | -------------------------------------------------------------------------------------------------- |
-| `auto`       | the one of the next three that fits the data, see below                                            |
-| `force`      | any graph; it settles before the user's eyes, about two seconds for 2,000 nodes on a fast computer |
-| `hierarchy`  | ranks, each parent beyond its children, with the edges led between the nodes                       |
-| `radial`     | one node in the middle and the others around it by their steps, children beside their parent       |
-| `concentric` | the nodes with the most edges in the middle                                                        |
-| `grid`       | rows and columns                                                                                   |
+| `layout`     | What it is for                                                                                       |
+| ------------ | ---------------------------------------------------------------------------------------------------- |
+| `auto`       | the one of the next three that fits the data, see below                                              |
+| `force`      | any graph; it settles before the user's eyes, about three seconds for 2,000 nodes on a fast computer |
+| `hierarchy`  | ranks, each parent beyond its children, with the edges led between the nodes                         |
+| `radial`     | one node in the middle and the others around it by their steps, children beside their parent         |
+| `concentric` | the nodes with the most edges in the middle                                                          |
+| `grid`       | rows and columns                                                                                     |
 
 `auto` is the default, and chooses by the data alone:
 
@@ -161,7 +161,7 @@ is read closer up. A node with several parents hangs by a strong line under one 
 the ranks side by side, all nodes stand in one column, each some steps in under the parent it hangs by, as in an outline;
 another of its parents may stand further down there.
 
-A graph that grows or shrinks keeps its picture, as long as at least two of its nodes stay: else it is another graph, which is laid out from the start. `hierarchy` and `radial` are laid out again around the node that got the most
+A graph that grows or shrinks keeps its picture, also where its nodes and edges come in another order, as long as at least two of its nodes stay: else it is another graph, which is laid out from the start. `hierarchy` and `radial` are laid out again around the node that got the most
 new neighbours, or else lost the most: it stays where it is, and the others glide to their places. `force` settles from
 where the nodes are. Under `concentric` and `grid` the nodes stay, and new ones go near their neighbours. `relayout()` lays
 all out from the start. While `force` settles for the first time, nodes that are added start it again, so pass a graph that
@@ -265,13 +265,111 @@ window. The browser's own menu then stays away.
 
 - **What else you put between the tags** of `GraphView` lies over the drawing, positioned by your own rules.
 
+## Beside a table
+
+A graph and a table often show the same records. Neither needs to know the other: the application holds what is selected and
+what is shown, and gives it to both. With [SvelteDT](https://github.com/hniedner/sveltedt), a data table by the same author
+(`npm install @coding_doc/sveltedt`):
+
+```svelte
+<script lang="ts">
+  import {
+    DataTable,
+    Pagination,
+    type DataTableColumn,
+  } from "@coding_doc/sveltedt";
+  import { createLocalSource } from "@coding_doc/sveltedt/local";
+  import { GraphView, type GraphNode } from "@coding_doc/sveltekg";
+  import "@coding_doc/sveltedt/styles.css";
+  import "@coding_doc/sveltekg/styles.css";
+
+  const nodes: GraphNode[] = [
+    { id: "heart", label: "Heart", type: "organ" },
+    { id: "valve", label: "Heart valve", type: "part" },
+    { id: "chest", label: "Chest", type: "region" },
+  ];
+  const edges = [
+    { source: "valve", target: "heart", type: "part of" },
+    { source: "heart", target: "chest", type: "located in" },
+  ];
+
+  // What both show and what is selected in both: ids, held once
+  let withParts = $state(true);
+  let selected = $state<string[]>([]);
+  const isShown = ({ type }: GraphNode) => withParts || type !== "part";
+
+  function toggle(id: string) {
+    selected = selected.includes(id)
+      ? selected.filter((one) => one !== id)
+      : [...selected, id];
+  }
+
+  // The box in the table's head stands for the rows of its page
+  function selectPage(all: boolean) {
+    const page = (source.table.rows ?? []).map(({ id }) => id);
+    const others = selected.filter((id) => !page.includes(id));
+    selected = all ? [...others, ...page] : others;
+  }
+
+  const columns: DataTableColumn<GraphNode>[] = [
+    { id: "label", label: "Name", value: ({ row }) => row.label },
+    { id: "type", label: "Type", value: ({ row }) => row.type ?? "" },
+  ];
+  const source = createLocalSource<GraphNode>({
+    rows: () => nodes.filter(isShown),
+    columns: { label: {}, type: {} },
+    tableColumns: columns,
+    locale: "en",
+    query: { limit: 10 },
+  });
+</script>
+
+<label><input type="checkbox" bind:checked={withParts} /> Parts</label>
+<DataTable
+  {...source.table}
+  {columns}
+  getRowId={({ row }) => row.id}
+  caption="Anatomy"
+  regionLabel="Anatomy, as a table"
+  selection={{
+    isSelected: ({ row }) => selected.includes(row.id),
+    name: ({ row }) => row.label,
+  }}
+  onselectrow={({ rowId }) => toggle(String(rowId))}
+  onselectpage={selectPage}
+/>
+{#if source.pager}
+  <Pagination {...source.pager} label="Pages of the table" />
+{/if}
+<GraphView
+  {nodes}
+  {edges}
+  {selected}
+  showNode={isShown}
+  label="Anatomy"
+  onnodeclick={({ id }) => toggle(id)}
+/>
+```
+
+A box in the table marks its node, and a click on a node checks the box of its row, also on another page of the table. What
+`isShown` leaves out is gone from both, and the other nodes keep their places. The ids are compared as text, so they must be the
+same in both.
+
+The row under the pointer can be shown too: with `onpointrow={(id) => (pointed = id === null ? undefined : String(id))}` on
+the table and `spotlight={pointed}` on the graph all but its node and the neighbours are muted. The other way round the
+graph tells through `oncurrent` to which node the keyboard or a press has gone, for the table's `pointedRow`, but not when
+the focus leaves, nor which node is under the pointer.
+SvelteDT's guide [Link the table with a second view](https://github.com/hniedner/sveltedt/blob/main/docs/guides/linked-views.md)
+goes on from here, with a server's rows and a search that both follow.
+
 ## Methods
 
 They are reached through `bind:this`, in TypeScript with `let graph = $state<GraphView<Concept, Relation>>()`.
 
 - `fit()` shows the graph whole, `zoomIn()` and `zoomOut()` go a step, `flyTo(id)` goes to a node, and `relayout()` lays the
   graph out anew. While the drawing is loading or taken away they wait for it. Where there is none `flyTo(id)` goes to the
-  node's entry in the text and the others do nothing.
+  node's entry in the text and the others do nothing. `relayout()` takes the size that the drawing has at that moment: where a
+  CSS transition changes it, call it at the end.
 - `toPng({ whole, scale, surface })` promises a `Blob`, a PNG picture of what is in view with its labels, or with `whole: true`
   of the whole graph. `scale` is its pixels to one of the page, 2 if it is not given, and `surface: false` leaves the
   background out. It is rejected with an `Error` that says why where there can be none: without WebGL2, without nodes, while the
@@ -340,7 +438,8 @@ package's own and may change in any version.
 ## Words
 
 `messages` replaces any of the component's words, each on its own, as to translate them. The defaults are English
-([messages.ts](../src/lib/messages.ts)). Each part takes `messages` of its own.
+([messages.ts](../src/lib/messages.ts)). `GraphSearch`, `GraphLegend` and `GraphLayoutChooser` take `messages` of their
+own; the name of the overview map is `overview` in those of `GraphView`, and a menu's words are its `label` and `items`.
 
 ## Content-security policy and server render
 

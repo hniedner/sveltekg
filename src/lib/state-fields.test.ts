@@ -28,11 +28,16 @@ const graphStyle: GraphStyle = {
     },
   },
 };
-const data = graph("a b", "a>b");
-const places = new Map(data.nodes.map(({ id }, x) => [id, { x, y: 0 }]));
-const drawn = toGraph(data, resolveStyles(data, { graphStyle }), places);
-const node = drawn.getNodeAttributes("0");
-const edge = drawn.getEdgeAttributes("0");
+// Made in each test: what runs while the file loads belongs to no test
+function drawn() {
+  const data = graph("a b", "a>b");
+  const places = new Map(data.nodes.map(({ id }, x) => [id, { x, y: 0 }]));
+  const made = toGraph(data, resolveStyles(data, { graphStyle }), places);
+  return {
+    node: made.getNodeAttributes("0"),
+    edge: made.getEdgeAttributes("0"),
+  };
+}
 
 const rest = {
   isHovered: false,
@@ -57,12 +62,14 @@ test.each([
     "topNodes",
   ],
 ])("a node %s", (_, state, look, layer) => {
+  const { node } = drawn();
   const fields = ["color", "size", "borderWidth"] as const;
   expect(fields.map((field) => ofNode(field)(node, state))).toEqual(look);
   expect(depth(node, state)).toBe(layer);
 });
 
 test("the border goes with its node: it is told as a share of the radius, and twice as wide as it is drawn", () => {
+  const { node } = drawn();
   expect(borderShare(node, rest)).toBeCloseTo((2 * 1) / 11);
   const chosen = { ...rest, muted: true, selected: true };
   expect(borderShare(node, chosen)).toBeCloseTo((2 * 7) / 5);
@@ -77,6 +84,7 @@ test.each([
     ["#bbbbbb", 1],
   ],
 ])("an edge %s", (_, state, [color, width]) => {
+  const { edge } = drawn();
   expect(ofEdge("color")(edge, state)).toBe(color);
   expect(ofEdge("width")(edge, state)).toBe(width);
   // As the drawing library is told
@@ -84,6 +92,7 @@ test.each([
 });
 
 test("the edge under the pointer is drawn over the others, and a muted one is not", () => {
+  const { edge } = drawn();
   const [hovered, muted] = [true, false].map((isHovered) =>
     edgeDepth(edge, { isHovered, muted: !isHovered }),
   );

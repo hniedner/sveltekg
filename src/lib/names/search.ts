@@ -1,12 +1,11 @@
 import type { Place } from "../layout/place.ts";
 import type { Box } from "./cells.ts";
 import type { Spot } from "./spots.ts";
-import { lastIn, phasesFrom, shareIn, type Phase } from "./swell.js";
+import { lastIn, phasesFrom, type Phase } from "./swell.js";
 import {
   boundsIn,
   lastOver,
   lastThrough,
-  leavesThrough,
   reachOf,
   type Disc,
   type Piece,
@@ -44,14 +43,7 @@ export function strikes(
 ): (piece: Piece) => boolean {
   const phases = phasesFrom(all, zoom);
   const bounds = phases.map((phase) => boundsIn(spot, phase));
-  const share = shareIn(phases, zoom);
   return (piece) => {
-    const { px, py, qx, qy } = piece;
-    // One from the node itself leaves the name only as the node grows
-    if (px === 0 && py === 0)
-      return (
-        leavesThrough(qx, qy, spot, share) || leavesThrough(qx, qy, spot, 1)
-      );
     let at = 0;
     return lastIn(phases, zoom, () => lastThrough(piece, bounds[at++])) > zoom;
   };

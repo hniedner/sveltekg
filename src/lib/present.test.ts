@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import type { GraphData } from "./data.ts";
 import type { SeenForce } from "./layout/force-seen.ts";
 import { present } from "./present.ts";
 import { resolveStyles } from "./style.ts";
@@ -185,6 +186,37 @@ test.each([true, false])(
   },
 );
 
+// What the drawing is told of the movement with a graph that is new to it
+function heardOf(of: GraphData, places: object, fit = false): unknown[] {
+  const heard: unknown[] = [];
+  const nothing = () => undefined;
+  const drawing = {
+    stay: nothing,
+    show: (...[, , , movement]: unknown[]) => void heard.push(movement),
+    restyle: nothing,
+    fit: nothing,
+    place: nothing,
+    jumpTo: nothing,
+    glideTo: nothing,
+    zoom: nothing,
+  };
+  const view = {
+    data: of,
+    visible: of,
+    layout: "grid" as const,
+    layoutOptions: {},
+    styles: resolveStyles(of, {}),
+  };
+  const all = {
+    forget: nothing,
+    update: () => ({ positions, fit }),
+    settle: () => false,
+    ...places,
+  };
+  present(drawing, all, undefined, view, no);
+  return heard;
+}
+
 test.each([
   ["stand", {}, { arrived: true, settling: false }],
   ["glide", { moving: {} }, { arrived: false, settling: false }],
@@ -192,32 +224,22 @@ test.each([
 ])(
   "the drawing hears with the graph whether its nodes %s",
   (_, movement, expected) => {
-    const heard: unknown[] = [];
-    const nothing = () => undefined;
-    const drawing = {
-      stay: nothing,
-      show: (...[, , , movement]: unknown[]) => void heard.push(movement),
-      restyle: nothing,
-      fit: nothing,
-      place: nothing,
-      jumpTo: nothing,
-      glideTo: nothing,
-      zoom: nothing,
-    };
-    const places = {
-      forget: nothing,
-      update: () => stay,
-      settle: () => false,
-      ...(movement as { moving?: object; run?: SeenForce }),
-    };
-    const view = {
-      data,
-      visible: data,
-      layout: "grid" as const,
-      layoutOptions: {},
-      styles: resolveStyles(data, {}),
-    };
-    present(drawing, places, undefined, view, no);
-    expect(heard).toMatchObject([expected]);
+    const places = movement as { moving?: object; run?: SeenForce };
+    expect(heardOf(data, places)).toMatchObject([expected]);
+  },
+);
+
+test.each([
+  ["laid out anew with nodes that may be taken apart", true, 40],
+  ["changed, by a layout that says nothing of that", false, null],
+  ["changed, by a layout that says only where they are", false, "places"],
+] as const)(
+  "the drawing hears with a graph that is %s whether it is anew, how far apart its nodes are and which names come first",
+  (_, anew, apart) => {
+    const says = typeof apart === "number" ? { apart } : {};
+    const drawn = apart === null ? {} : { places: positions, ...says };
+    expect(heardOf(more, { drawn }, anew)).toMatchObject([
+      { anew, apart: says.apart ?? null, naming: { order: ["a", "b"] } },
+    ]);
   },
 );

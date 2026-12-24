@@ -6,20 +6,27 @@ knows no application concept; what a node or an edge means is the application's.
 ![SvelteKG on a page: a search field and a select for the layout, below them a tree of labelled nodes in several shapes and
 colours, joined by arrows, with buttons to zoom and an overview map over it, and a legend of the types](docs/images/graph.png)
 
-**Status:** 0.1.0 is being prepared and is not on npm yet. Nobody has tried the package with a screen reader by hand so
-far, so it makes no claim for them.
+**Status:** 0.1.0 is the first release. Before 1.0 a minor version may change the interface; the
+[changelog](CHANGELOG.md) says how. It was tried by hand with one screen reader, VoiceOver on a Mac, on a build of
+22 December 2026, and not with NVDA or JAWS.
 
 ## Features
 
 - Nodes in six shapes and directed edges, also curved, parallel and to the same node, styled for all, by type or one by
-  one. Drawn with WebGL2 by [sigma](https://www.sigmajs.org/), for graphs of a few thousand nodes.
+  one. Drawn with WebGL2 by [sigma](https://www.sigmajs.org/), for graphs of a few thousand nodes: on a fast laptop 2,000
+  are on the screen with their labels in less than half a second, 5,000 in less than one. `force` then goes on settling, for
+  about 3 seconds at 2,000 and 7.5 at 5,000. The view moves smoothly at both; while it zooms, up to a third of the frames
+  come late.
 - Labels in every script, written by the browser: [plain, on a ground of their own, or none](docs/guide.md#labels). Those of
   nodes at rest do not lie over each other, and more appear as the view comes closer.
 - Five layouts, `force`, `hierarchy`, `radial`, `concentric` and `grid`, a default, `auto`, that chooses among the first
   three by the data, or [one of your own](docs/guide.md#a-layout-of-your-own). A graph that grows keeps its picture.
 - Selection, a spotlight on a node and its neighbours, hidden types, dragged nodes, menus by secondary click, long press
   and keyboard, and a PNG picture of the graph.
-- Parts to place where you like: a search, a legend, a choice of layouts, an overview map and a menu.
+- Parts to place where you like: a search, a legend, a choice of layouts and a menu; and an overview map over the drawing.
+- [Linked with a table](docs/guide.md#beside-a-table) of the same records: the two share what is selected and what is
+  shown, and the application holds it. For the table there is [SvelteDT](https://github.com/hniedner/sveltedt), a data
+  table for Svelte 5 by the same author.
 - The drawing works by keyboard, and below it the whole graph is there as text, also where a browser cannot draw it.
 - It needs no exception in a content-security policy of `default-src 'self'; script-src 'self'; style-src 'self'`.
 - A server render works. Every word can be replaced through `messages`.
@@ -32,7 +39,8 @@ WebKit.
 
 **When to choose something else.** SvelteKG shows a graph; it does not edit one. Nodes are shapes with a label, not
 components of yours: for a flow chart or an editor take [Svelte Flow](https://svelteflow.dev/). For tens of thousands of
-nodes use sigma itself.
+nodes use sigma itself. The wheel and one finger belong to the drawing, and the page does not scroll over it, which matters
+[on a phone](docs/guide.md#state-and-events).
 
 ## Install
 

@@ -2,7 +2,7 @@
 import { render } from "@testing-library/svelte";
 import { afterEach, expect, test, vi } from "vitest";
 import { GraphMinimap } from "./index.ts";
-import { isSame, paint, wayOf, type Dot } from "./minimap.ts";
+import { isSame, isSameWay, paint, wayOf, type Dot } from "./minimap.ts";
 
 const MAP = { width: 160, height: 104 };
 const dot = (x: number, y: number, color = "#000000"): Dot => ({ x, y, color });
@@ -113,6 +113,7 @@ test("nodes are the same until one has moved, has another colour, is gone or is 
   expect(isSame(dots, [dot(0, 0), dot(1, 1)])).toBe(true);
   for (const other of [
     [dot(0, 0), dot(1, 2)],
+    [dot(0, 0), dot(2, 1)],
     [dot(0, 0), dot(1, 1, "#ff0000")],
     [dot(0, 0)],
     [...dots, dot(2, 2)],
@@ -122,4 +123,27 @@ test("nodes are the same until one has moved, has another colour, is gone or is 
 
 test("outside of a graph the map says where it belongs", () => {
   expect(() => render(GraphMinimap)).toThrow(/GraphMinimap.*GraphView/);
+});
+
+function scaled(by: number, down = 0) {
+  const corners = [dot(0, 0), dot(140, 84)];
+  const corner = wayOf(corners, MAP).from({ x: 0, y: 0 });
+  return wayOf(
+    corners.map(({ x, y }) =>
+      dot(
+        corner.x + by * (x - corner.x),
+        corner.y + by * (y - corner.y) + down,
+      ),
+    ),
+    MAP,
+  );
+}
+
+test("the graph lies the same way in the map until it has another scale or another place, also along one side only", () => {
+  expect(isSameWay(scaled(1), scaled(1))).toBe(true);
+  // The place at the top left of the map stays
+  expect(isSameWay(scaled(1), scaled(2))).toBe(false);
+  expect(isSameWay(scaled(1), scaled(1, 5))).toBe(false);
+  // Nothing has been painted yet
+  expect(isSameWay(undefined, scaled(1))).toBe(false);
 });
