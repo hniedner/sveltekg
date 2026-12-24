@@ -91,12 +91,27 @@ a size, and an edge is the wider the more it rests on:
 
 ### Labels
 
-Labels have the font of the element around the graph and the colour of `--skg-label`. A label stands where nothing else is:
-beside, over or under its node, on up to three lines. The nodes that matter most in the layout have theirs first, and more
-appear as the view comes closer. Hovered, selected, spotlit and current nodes always have theirs. A label that is too long
-is cut, and whole on a node that is hovered, selected or current. An edge shows its label or
-type while it is hovered. When a token changes its colour, the labels take it with the next change of the drawing: pass
-another `graphStyle` with it.
+Labels have the font of the element around the graph and the colour of `--skg-label`. `labels` says how the names of the nodes
+are written:
+
+| `labels` | What is written                                                                                               |
+| -------- | ------------------------------------------------------------------------------------------------------------- |
+| `plain`  | the default: a name stands where nothing else is, beside, over or under its node                              |
+| `pills`  | each name on a ground of its own, which may cover up to eight lines of other nodes where nothing free is left |
+| `off`    | the shape of the graph alone; only nodes that are hovered, selected, spotlit or current have their name       |
+
+- `pills` name more nodes where edges are dense, from about 80 nodes on, in `hierarchy` and `radial`. In a graph with much
+  room they bring nothing, and under `force` little, since there nodes are in the way, which no name covers.
+- A change of `labels` moves nothing in the drawing, and leaves the graph as text and the names for assistive technology as
+  they are. A PNG shows what the drawing shows.
+- A name is on up to three lines. The nodes that matter most in the layout have theirs first, and more appear as the view
+  comes closer. Hovered, selected, spotlit and current nodes always have theirs. A name that is too long is cut, and whole
+  on a node that is hovered, selected or current.
+- An edge shows its label, or its type without one, while it is hovered: slanted, on a ground with square corners, which no
+  name of a node has. Where many edges share a line, as in a large hierarchy, the pointer often meets another one than you
+  meant; the one it met is drawn over the others from node to node. Closer up they can be told apart. The keyboard does not
+  reach edges; the graph as text tells every relation.
+- When a token changes its colour, the labels take it with the next change of the drawing: pass another `graphStyle` with it.
 
 ## Layouts
 

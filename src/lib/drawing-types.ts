@@ -1,5 +1,6 @@
 // What the module that draws offers and tells, for those that must not import the drawing library.
 import type { GraphData } from "./data.ts";
+import type { LabelWay } from "./label-way.ts";
 import type { RunOf } from "./layout/drawn.ts";
 import type { Place, Places } from "./layout/place.ts";
 import type { Movement } from "./labels.ts";
@@ -61,6 +62,8 @@ export interface Drawing {
   /** Puts a node elsewhere, if it is drawn */
   put(id: string, place: Place): void;
   setDraggable(draggable: boolean): void;
+  /** How the names of the nodes are written from now on. Moves neither them nor the view */
+  setLabels(way: LabelWay): void;
   /** The node the keyboard is on keeps its label, whole */
   current(id: string | undefined): void;
   /** Rejected with the reason where there can be none. The places are those of the whole graph */

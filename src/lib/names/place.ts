@@ -4,7 +4,10 @@ import { isClear, showFromAway } from "./away.js";
 import { Board, shownAs, type Shown } from "./board.js";
 import {
   candidatesOf,
+  freeSpots,
+  pillsOf,
   placeBefore,
+  withPills,
   type Candidate,
   type Waiting,
 } from "./candidates.js";
@@ -13,7 +16,7 @@ import type { Crowd } from "./crowd.ts";
 import { firstOf, givesWay, isThere, NEARLY } from "./named.js";
 import type { Graph, Name, Standing, Zooms } from "./named.ts";
 import type { Work } from "./parts.ts";
-import type { Text } from "./spots.ts";
+import type { Spot, Text } from "./spots.ts";
 
 // From one zoom that is looked at to the next, closer than whole: one comes just before twice and four times as close
 const STEP = 1.185;
@@ -48,6 +51,8 @@ export class Placing {
   readonly #frame: Frame;
   readonly #board: Board;
   #waiting: readonly Waiting[] = [];
+  // Where names may stand on pills, by the number of the name
+  readonly #pills = new Map<number, readonly Candidate[]>();
   // So many of the first may stand anywhere, though their layout has left room for them
   #opened = 0;
   // The next zoom to look at
@@ -68,6 +73,17 @@ export class Placing {
     for (; this.#next <= zoom * NEARLY; this.#next *= STEP)
       yield* this.#closer(this.#next);
     return this.#board.fresh;
+  }
+
+  /** Where a label has free ground at a node at a zoom, all of it, whatever other names there are */
+  freeFor(
+    index: number,
+    label: string,
+    zoom: number,
+    text: Text,
+  ): readonly Spot[] {
+    const asked = { under: this.#board.under, index, zoom, close: 0 };
+    return freeSpots({ ...this.#graph.names[index], label }, asked, text);
   }
 
   *#begin(): Work {
@@ -92,7 +108,10 @@ export class Placing {
       yield;
       if (this.#isNameless(name)) continue;
       const isFirst = index < FIRST && !this.#frame.isOpen;
-      const candidates = candidatesOf(name, index, under, this.#text, isFirst);
+      const plain = candidatesOf(name, index, under, this.#text, isFirst);
+      const candidates = name.marked
+        ? withPills(plain, this.#pillsOf({ name, index }))
+        : plain;
       this.#board.widen(candidates);
       waiting.push({ name, index, candidates });
     }
@@ -105,7 +124,9 @@ export class Placing {
 
   *#closer(zoom: number): Work {
     if (zoom > LATE * this.#zooms.whole) this.#anyPlace();
-    yield* this.#step(zoom, this.#board.crowdAt(zoom));
+    const crowd = this.#board.crowdAt(zoom);
+    yield* this.#step(zoom, crowd);
+    yield* this.#onPills(zoom, crowd);
     yield* this.#board.inFull(zoom);
   }
 
@@ -116,9 +137,7 @@ export class Placing {
     this.#opened += FIRST;
     this.#waiting = this.#waiting.map((it) => {
       if (it.index < from || it.index >= this.#opened) return it;
-      const free = { ...it.name, room: undefined, marked: true };
-      const { under } = this.#board;
-      const all = candidatesOf(free, it.index, under, this.#text, true);
+      const all = this.#anyOf(it);
       this.#board.widen(all);
       const late = OVER_HEADS * this.#zooms.whole;
       const others = all.map((one) =>
@@ -126,6 +145,30 @@ export class Placing {
       );
       return { ...it, candidates: [...it.candidates, ...others] };
     });
+  }
+
+  #anyOf({ name, index }: Waiting): Candidate[] {
+    const free = { ...name, room: undefined, marked: true };
+    const { under } = this.#board;
+    return this.#frame.isPills && !name.marked
+      ? pillsOf(free, index, under, this.#text)
+      : candidatesOf(free, index, under, this.#text, true);
+  }
+
+  // None where names do not stand on pills
+  #pillsOf({ name, index }: Pick<Waiting, "name" | "index">) {
+    if (!this.#frame.isPills) return [];
+    const { under } = this.#board;
+    const all =
+      this.#pills.get(index) ?? pillsOf(name, index, under, this.#text);
+    this.#pills.set(index, all);
+    return all;
+  }
+
+  // Those that have found no free ground
+  *#onPills(zoom: number, crowd: Crowd<Shown>): Work {
+    if (this.#frame.isPills)
+      yield* this.#show((it) => this.#pillsOf(it), zoom, crowd);
   }
 
   // The picture that is seen first: here names make way for each other
@@ -140,6 +183,7 @@ export class Placing {
       if (left.length === before.length) break;
       yield* this.#step(whole, crowd);
     }
+    yield* this.#onPills(whole, crowd);
   }
 
   // Answers with those that others do not make way for
@@ -200,11 +244,12 @@ export class Placing {
     this.#waiting = left;
   }
 
-  #keptOf({ name, candidates }: Waiting, zoom: number) {
+  #keptOf(it: Waiting, zoom: number) {
+    const { name } = it;
     const before = firstOf(name);
-    return before && isThere(name, zoom)
-      ? placeBefore(name, candidates, before, this.#text)
-      : [];
+    if (!before || !isThere(name, zoom)) return [];
+    const candidates = [...it.candidates, ...this.#pillsOf(it)];
+    return placeBefore(name, candidates, before, this.#text);
   }
 
   // Closer than whole a name waits for the room that the layout has left
@@ -241,7 +286,7 @@ export class Placing {
 
   readonly #isFree = (index: number, spot: Standing, zoom: number) =>
     this.#board.isSeen(this.#graph.names[index], spot, zoom) &&
-    isClear(this.#board.under, index, spot, zoom);
+    isClear(this.#board.under, index, spot, zoom, this.#board.mostUnder(spot));
 
   // Where it stands once its node is singled out
   #hide({ name, index, candidates }: Waiting): void {

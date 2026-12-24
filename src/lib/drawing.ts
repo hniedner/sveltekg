@@ -19,7 +19,14 @@ import { drawn, listen, listenToDrags } from "./drawing-events.js";
 import type { Drawing, DrawingEvents } from "./drawing-types.ts";
 import { labels } from "./labels.js";
 import { CLOSEST, FURTHEST, keepSingles, radiusIn } from "./legible.js";
-import { borderShare, depth, doubled, ofEdge, ofNode } from "./state-fields.js";
+import {
+  borderShare,
+  depth,
+  doubled,
+  edgeDepth,
+  ofEdge,
+  ofNode,
+} from "./state-fields.js";
 import { OCTAGON } from "./octagon.js";
 import type { Place } from "./layout/place.ts";
 import type { Dot } from "./minimap.ts";
@@ -94,6 +101,7 @@ const stylesWith = (size: Singles["size"]) =>
     edges: {
       color: ofEdge("color"),
       size: doubled(ofEdge("width")),
+      depth: edgeDepth,
       path: { attribute: "path" },
       curvature: { attribute: "curvature" },
       ...RANKS,
@@ -188,6 +196,12 @@ const dotsOf = (sigma: Drawn): Dot[] =>
     y: node.y,
     color: colorOf(node, sigma.getNodeState(key)),
   }));
+
+// What the overview map shows
+const mapped = (sigma: Drawn): Pick<Drawing, "dots" | "corners"> => ({
+  dots: () => dotsOf(sigma),
+  corners: () => cornersOf(sigma),
+});
 
 function cornersOf(sigma: Drawn): [Place, Place] {
   const { width: x, height: y } = sigma.getDimensions();
@@ -298,8 +312,7 @@ export function createDrawing(
     mark: marker(sigma, keys, singles),
     ...camera,
     radius: (id) => radiusIn(sigma, keys.of(id), camera.share()),
-    dots: () => dotsOf(sigma),
-    corners: () => cornersOf(sigma),
+    ...mapped(sigma),
     onDrawn: (listener) => drawn(sigma)(quiet(listener)),
     picture: take,
     place(places, arrived, still, runOf) {
@@ -308,6 +321,7 @@ export function createDrawing(
       follow(places, arrived, still);
     },
     put: (id, place) => putNode(graph(), keys.of(id), place),
+    setLabels: (way) => written.setLabels(way),
     setDraggable: (is) => void sigma.setSetting("enableNodeDrag", is),
     current: (id) => written.current(keyOf(keys, id)),
     destroy() {

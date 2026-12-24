@@ -124,6 +124,8 @@ function noting(heard: string[]) {
   let marks: Parameters<Drawing["mark"]> | undefined;
   let draggable: boolean | undefined;
   let restyled = 0;
+  // As a drawing is before it is told anything
+  let way: unknown = "plain";
   const listeners = new Set<() => void>();
   const spotOf = (id: string) =>
     ids.includes(id) ? places.get(id) : undefined;
@@ -132,6 +134,8 @@ function noting(heard: string[]) {
     (...asked: unknown[]) =>
       void heard.push([what, ...asked].join(" "));
   const drawing: Drawing = {
+    // Spread, so that the fake does not depend on the drawing's type having it
+    ...{ setLabels: (now: unknown) => void (way = now) },
     show(data, _, at) {
       ids = data.nodes.map(({ id }) => id);
       places = new Map(at);
@@ -181,6 +185,8 @@ function noting(heard: string[]) {
     spot: spotOf,
     draggable: () => draggable,
     restyled: () => restyled,
+    /** The way of labels that the drawing was told last */
+    way: () => way,
     /** The ids of the nodes that are marked so, and the numbers of the edges that are muted */
     marked: () => ({
       selected: [...marks![0]]
@@ -234,6 +240,7 @@ export async function loadingGraph(props: Props = {}, on?: Browser) {
     /** How often the styles of what is drawn were gone through again */
     restyled: () => now().restyled(),
     marked: () => now().marked(),
+    way: () => now().way(),
     change: (more: Props) => view.rerender(more),
     leave: () => view.unmount(),
     loaded: async (count = 1): Promise<void> => {

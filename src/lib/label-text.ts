@@ -2,6 +2,8 @@
 
 /** The largest width of a label, in pixels */
 export const WIDEST = 200;
+/** How far the ground of a label reaches beside its text, in pixels */
+export const BEYOND = 3;
 
 const LONGEST = 200;
 // Not half of a character of two code units

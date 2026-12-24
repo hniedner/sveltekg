@@ -19,7 +19,7 @@ import {
 import { NEARLY } from "./named.js";
 import type { Standing } from "./named.ts";
 import { doPart, finished, type Work } from "./parts.js";
-import type { Text } from "./spots.ts";
+import type { Spot, Text } from "./spots.ts";
 
 // The names are chosen anew where the whole graph is drawn so many times larger or smaller, as in another window
 const OTHER = 1.25;
@@ -124,6 +124,13 @@ export class Chooser {
 
   get placed(): Choice["placed"] {
     return this.#choice.placed;
+  }
+
+  /** Where a label of full size has free ground at a node in this view, all of it, whatever other names there are */
+  freeFor(key: string, label: string): readonly Spot[] {
+    if (!this.#movement.arrived) return [];
+    const { letters } = this;
+    return this.#choice.freeFor(key, label, this.#zoom / letters, letters);
   }
 
   /** Of their size, what letters are drawn at */

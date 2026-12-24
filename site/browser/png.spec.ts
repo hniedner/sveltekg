@@ -20,6 +20,7 @@ import {
   settle,
   slowClockAndFrames,
   spotsIn,
+  unlike,
   watch,
   type Pixels,
   type Rgb,
@@ -147,18 +148,6 @@ const astray = (found: Spots, from: Spots, to: Spots, times = 1) =>
       Math.hypot(at.x / times - it.x, at.y / times - it.y);
     return far(a) + far(b) > Math.hypot(a.x - b.x, a.y - b.y) + 3;
   });
-
-// The share of what is drawn that is another in the two: 0 where they are the same, over 1 where nothing is
-function unlike(a: Pixels, b: Pixels): number {
-  if (a.width !== b.width || a.height !== b.height) return Infinity;
-  let [differs, drawn] = [0, 0];
-  for (let i = 0; i < b.data.length; i += 1) {
-    differs += Math.abs(a.data[i] - b.data[i]);
-    // The first pixel is the surface's
-    drawn += Math.abs(b.data[i] - b.data[i % 4]);
-  }
-  return differs / drawn;
-}
 
 async function open(page: Page, query: string, ids: Id[]) {
   const { errors, violations } = watch(page);

@@ -130,8 +130,8 @@ test.each([
     setLine(0, line);
     hoverEdge(0);
     const drawn = look();
-    const label = drawn.at(-1)!;
-    expect(label).toMatchObject({ does: "fill", text: "is_a" });
+    const [label] = drawn.filter(({ text }) => text === "is_a").slice(-1);
+    expect(label.does).toBe("fill");
     expect(label.x + label.width / 2).toBeCloseTo(spot("a").x + 40, 6);
     expect(label.y).toBeCloseTo(spot("a").y - above, 6);
     const plates = drawn.filter(({ does }) => does === "plate");
@@ -148,15 +148,16 @@ test("of two edges between the same nodes each has its label on its own side of 
       { source: "a", target: "b", type: "part_of" },
     ],
   });
-  move("b", { x: 10, y: 0 });
+  // So far away that both labels have room on one line
+  move("b", { x: 20, y: 0 });
   zoomTo(NEAR);
   const above = (index: number, type: string) => {
     hoverEdge(index);
     return spot("a").y - text(type)!.y;
   };
-  // Their control points are a quarter of their 80 pixels apart, and their middles half as far
+  // Their control points are a quarter of their 160 pixels apart, and their middles half as far
   const sides = [above(0, "is_a"), above(1, "part_of")];
-  expect(Math.abs(sides[0])).toBeCloseTo(5, 6);
+  expect(Math.abs(sides[0])).toBeCloseTo(10, 6);
   expect(sides[1]).toBeCloseTo(-sides[0], 6);
 });
 

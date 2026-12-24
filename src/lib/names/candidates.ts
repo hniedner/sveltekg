@@ -9,6 +9,7 @@ import {
   isCut,
   spotAt,
   spotsOf,
+  wholeOf,
   type Side,
   type Spot,
   type Text,
@@ -75,6 +76,9 @@ const IN_ROOM: Look = { ...CLEAR, near: true };
 const FEW = 2;
 // Of a node with lines on all sides
 const SOME = 6;
+// A pill covers so many lines of others at most, at any zoom
+export const PILL = 8;
+const ON_PILL: Look = { heads: true, beyond: 0, most: PILL, others: true };
 const OVER_LINES: Look = { heads: true, beyond: 0, most: FEW };
 const OVER_HEADS: Look = { heads: false, beyond: 0, most: Infinity };
 
@@ -180,6 +184,42 @@ export function candidatesOf(
   return [...there, ...anywhere(name, index, under, text)];
 }
 
+/** Where a name may cover lines of others on a pill: at its node, or past the heads of the arrows there */
+export function pillsOf(
+  name: Named,
+  index: number,
+  under: Under,
+  text: Text,
+): Candidate[] {
+  const { label, room, size, heads } = name;
+  if (room?.only)
+    return at([spotAt(room.side, blockIn(label, room, text), size)], {
+      ...{ ...ON_PILL, near: true },
+    });
+  const spots = spotsOf(blocksOf(label, text), size, SIDES);
+  return [
+    ...at(
+      spots.filter((spot) => !under.isStuck(index, spot)),
+      ON_PILL,
+    ),
+    ...at(beyond(name, text), { ...ON_PILL, beyond: heads }),
+  ];
+}
+
+/** Of a name that is to be there in any case: on a pill it covers no arrow head and no more lines, if that can be */
+export function withPills(
+  all: readonly Candidate[],
+  pills: readonly Candidate[],
+): readonly Candidate[] {
+  if (pills.length === 0) return all;
+  const isLast = ({ look }: Candidate) => !look.heads || look.most > PILL;
+  return [
+    ...all.filter((one) => !isLast(one)),
+    ...pills,
+    ...all.filter(isLast),
+  ];
+}
+
 /** Whether a name stands there as it did before */
 export const isLike = ({ spot }: Candidate, before: Spot): boolean =>
   spot.side === before.side &&
@@ -237,21 +277,22 @@ interface Asked {
   readonly under: Under;
   readonly index: number;
   readonly zoom: number;
-  /** It is close enough for a name to cut any number of lines: better than none, where one reads */
-  readonly isClose: boolean;
+  /** So many lines a name may cut at least, if any: close enough to read it that is better than none */
+  readonly close: number;
 }
 
 // The first that cuts no line, or else the one that cuts the fewest, if that are not too many
 function leastCut(
-  { under, index, zoom, isClose }: Asked,
+  { under, index, zoom, close }: Asked,
   free: readonly Candidate[],
 ): Candidate | undefined {
   const mostOf = ({ look: { most } }: Candidate) =>
-    isClose && most > 0 ? Infinity : most;
+    most > 0 ? Math.max(most, close) : most;
   let [best, least]: [Candidate | undefined, number] = [undefined, Infinity];
   for (const one of free) {
     const enough = Math.min(least, mostOf(one) + 1);
-    one.cut = under.linesUnder(index, one.spot, zoom, enough);
+    const { spot, look } = one;
+    one.cut = under.linesUnder(index, spot, zoom, enough, look.others);
     if (one.cut > mostOf(one)) one.taken = zoom * AGAIN;
     if (one.cut < enough) [best, least] = [one, one.cut];
     if (least === 0) break;
@@ -288,6 +329,21 @@ export function firstFree(
     if (found) return found;
   }
   return undefined;
+}
+
+/** Where all of a name has free ground at a zoom: no line, no node and no arrow head */
+export function freeSpots(
+  { label, size }: Named,
+  asked: Asked,
+  text: Text,
+): Spot[] {
+  const { under, index, zoom } = asked;
+  const spots = spotsOf([wholeOf(label, text)], size, SIDES).filter(
+    (spot) => !under.isStuck(index, spot),
+  );
+  return freeOf(asked, at(spots, CLEAR))
+    .map(({ spot }) => spot)
+    .filter((spot) => under.linesUnder(index, spot, zoom, 1) === 0);
 }
 
 // Rows of names on one line may be a little closer than the height of their lines where the layout has them so. Names on

@@ -1,15 +1,16 @@
 // The labels of the drawing, on a canvas of the package's own: the drawing library writes each character by itself, which
 // is wrong in many scripts, and lets labels lie over each other.
-import { middleOf, tipOf } from "./edge-line.js";
+import { writeEdge } from "./edge-label.js";
 import type { DrawnGraph } from "./graph.ts";
 import { Pen } from "./label-pen.js";
 import { WIDEST } from "./label-text.js";
+import type { LabelWay } from "./label-way.ts";
 import type { Place } from "./layout/place.ts";
-import { lettersOf, radiusIn } from "./legible.js";
+import { lettersOf } from "./legible.js";
 import type { Movement, Parts as Chooses } from "./names/choice.ts";
 import { Chooser } from "./names/chooser.js";
 import type { Text } from "./names/spots.ts";
-import { writer } from "./names/write.js";
+import { Writer } from "./names/write.js";
 import type { EdgeState, NodeState } from "./state-fields.js";
 
 export type { Movement };
@@ -24,7 +25,7 @@ interface Seen {
   getEdgeState(key: string): EdgeState;
 }
 
-interface Parts extends Omit<Chooses, "sigma" | "letters"> {
+interface Parts extends Omit<Chooses, "sigma" | "letters" | "isPills"> {
   /** Has the font and the colours */
   readonly element: HTMLElement;
   readonly sigma: Seen;
@@ -51,30 +52,6 @@ function textIn(pen: Pen, { width }: { width: number }): Text {
 function zoomOf(sigma: Seen): number {
   const [from, to] = [0, 1].map((x) => sigma.graphToViewport({ x, y: 0 }));
   return Math.hypot(to.x - from.x, to.y - from.y);
-}
-
-// Where the middle of an edge is on the screen
-function middleIn(sigma: Seen, key: string, share: number): Place {
-  const graph = sigma.getGraph();
-  const [from, to] = graph
-    .extremities(key)
-    .map((node) => sigma.graphToViewport(graph.getNodeAttributes(node)));
-  if (graph.isSelfLoop(key)) {
-    const { loopRadius = 0 } = graph.getEdgeAttributes(key);
-    const radius = radiusIn(sigma, graph.source(key), share);
-    return tipOf(from, (loopRadius / 2) * radius);
-  }
-  return middleOf(from, to, graph.getEdgeAttributes(key));
-}
-
-// The label of the hovered edge, over its middle: all of them would cover the graph
-function writeEdge(sigma: Seen, pen: Pen, share: number): void {
-  const graph = sigma.getGraph();
-  const key = graph.findEdge((edge) => sigma.getEdgeState(edge).isHovered);
-  const label = key && graph.getEdgeAttribute(key, "label");
-  if (!label) return;
-  const { x, y } = middleIn(sigma, key, share);
-  pen.write(label, { x: x - pen.width(label) / 2, y }, true);
 }
 
 // Is as large as a text in the element's font
@@ -125,26 +102,49 @@ function inParts(choice: Chooser, redraw: () => void) {
 }
 
 // The names of the nodes: which are chosen, and what writes them
-function namesIn(parts: Parts, pen: Pen) {
+function namesIn(parts: Parts, pen: Pen, way: () => LabelWay) {
   const { sigma, share } = parts;
   const text = () => textIn(pen, sigma.getDimensions());
+  const isPills = () => way() === "pills";
   const letters = () =>
     lettersOf(sigma.getGraph().order, sigma.getDimensions(), pen.font);
-  const choice = new Chooser({ ...parts, letters }, text);
-  const writeNodes = writer(sigma, pen, {
-    ...{ text, share },
+  const choice = new Chooser({ ...parts, letters, isPills }, text);
+  const names = new Writer(sigma, pen, {
+    ...{ text, share, way },
     letters: () => choice.letters,
     placed: () => choice.placed,
+    freeFor: (key, label) => choice.freeFor(key, label),
   });
-  return { choice, writeNodes };
+  return { choice, names };
 }
+
+// What becomes of the graph while it is drawn
+const changesOf = (choice: Chooser, pen: Pen) => ({
+  /** A node stands elsewhere */
+  changed: () => choice.stale(),
+  /** Other styles: `isOther` if a label or the size of a node is another one */
+  restyled(isOther: boolean): void {
+    if (isOther) choice.stale();
+  },
+  /** Another graph, whose nodes begin to move or are where they belong */
+  moved(movement: Movement): void {
+    // Those of the graph before
+    pen.forget();
+    choice.moved(movement);
+  },
+  /** They have moved; at the end the labels are chosen anew */
+  arrive(arrived: boolean): void {
+    if (arrived) choice.moved({ arrived });
+  },
+});
 
 /** Writes the labels of what the drawing library has drawn on a canvas over it */
 export function labels(canvas: HTMLCanvasElement, parts: Parts) {
   const { element, sigma, share, redraw } = parts;
   hide(canvas);
   const pen = new Pen(canvas, element);
-  const { choice, writeNodes } = namesIn(parts, pen);
+  let way: LabelWay = "plain";
+  const { choice, names } = namesIn(parts, pen, () => way);
   const sample = sampleIn(element);
   let current: string | undefined;
   const loaded = () => {
@@ -162,7 +162,7 @@ export function labels(canvas: HTMLCanvasElement, parts: Parts) {
       if (pen.begin(sigma.getDimensions())) choice.stale();
       const zoom = zoomOf(sigma);
       parted.refresh(zoom);
-      writeNodes((spot) => choice.shows(spot, zoom), current);
+      names.write((spot) => choice.shows(spot, zoom), current);
       writeEdge(sigma, pen, share());
     },
     /** Where those end that show, once the whole graph is seen at this zoom */
@@ -172,21 +172,13 @@ export function labels(canvas: HTMLCanvasElement, parts: Parts) {
     keep: () => choice.keep(),
     /** What is drawn while it takes a picture has all of the labels */
     forPicture: parted.forPicture,
-    /** A node stands elsewhere */
-    changed: () => choice.stale(),
-    /** Other styles: `isOther` if a label or the size of a node is another one */
-    restyled(isOther: boolean): void {
-      if (isOther) choice.stale();
-    },
-    /** Another graph, whose nodes begin to move or are where they belong */
-    moved(movement: Movement): void {
-      // Those of the graph before
-      pen.forget();
-      choice.moved(movement);
-    },
-    /** They have moved; at the end the labels are chosen anew */
-    arrive(arrived: boolean): void {
-      if (arrived) choice.moved({ arrived });
+    ...changesOf(choice, pen),
+    /** Names of nodes are written in another way from now on. The room for them stays, by which nothing moves */
+    setLabels(now: LabelWay): void {
+      if (now === way) return;
+      way = now;
+      choice.stale();
+      redraw();
     },
     /** The node the keyboard is on, by its key */
     current(key?: string): void {

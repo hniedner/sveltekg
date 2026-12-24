@@ -28,6 +28,8 @@ export interface Look {
   readonly beyond: number;
   /** So many lines at most: it is on a ground then, which cuts them */
   readonly most: number;
+  /** Those of the node itself are not counted */
+  readonly others?: boolean;
 }
 
 /** What else no name may cover, at a node by its number: the heads of arrows, and loops */
@@ -67,6 +69,8 @@ const from = (
     ? { px: qx - x, py: qy - y, qx: px - x, qy: py - y }
     : { px: px - x, py: py - y, qx: qx - x, qy: qy - y };
 
+const isOf = ({ from, to }: Part, node: number) => from === node || to === node;
+
 export class Under {
   readonly #nodes: readonly Node[];
   readonly #parts: readonly Part[];
@@ -78,6 +82,7 @@ export class Under {
   readonly #reach: number;
   readonly #phases: readonly Phase[];
   readonly #marks: Mark[][];
+  readonly #beside: number;
   #looked = 0;
 
   constructor(
@@ -85,7 +90,10 @@ export class Under {
     ways: readonly Way[],
     marks: readonly Mark[],
     phases: readonly Phase[],
+    /** How far the ground of a name reaches beside it, in pixels: no further than what is free around most things */
+    beside = 0,
   ) {
+    this.#beside = beside;
     this.#phases = phases;
     this.#nodes = nodes;
     // A name is no nearer to another node than to its own
@@ -147,7 +155,8 @@ export class Under {
     look: Look,
   ): readonly number[] {
     const at = this.#nodes[node];
-    const search = new Search(spots, floor, this.#phases);
+    const boxes = look.near ? spots.map((it) => this.#withGround(it)) : spots;
+    const search = new Search(boxes, floor, this.#phases);
     const count = look.heads ? this.#discs.length : this.#nodes.length;
     const more = this.#reach + look.beyond;
     this.#discCells.around(
@@ -164,8 +173,14 @@ export class Under {
     return search.last;
   }
 
-  /** How many lines run under a place at a zoom or closer, counted to `most` */
-  linesUnder(node: number, spot: Spot, zoom: number, most: number): number {
+  /** How many lines run under a place at a zoom or closer, counted to `most`. `others`: without those of the node itself */
+  linesUnder(
+    node: number,
+    spot: Spot,
+    zoom: number,
+    most: number,
+    others = false,
+  ): number {
     const at = this.#nodes[node];
     const found = new Set<number>();
     const isUnder = strikes(spot, zoom, this.#phases);
@@ -176,12 +191,18 @@ export class Under {
       (index) => {
         this.#looked += 1;
         const part = this.#parts[index];
+        if (others && isOf(part, node)) return false;
         const piece = from(part, at, part.to === node);
         if (!found.has(part.way) && isUnder(piece)) found.add(part.way);
         return found.size >= most;
       },
     );
     return found.size;
+  }
+
+  // Where nothing is free around other things, what the name stands on must be so by itself
+  #withGround(spot: Spot): Spot {
+    return { ...spot, w: spot.w + 2 * this.#beside };
   }
 
   #discFor(index: number, { heads, near, beyond }: Look): Disc {
