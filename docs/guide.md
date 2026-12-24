@@ -445,10 +445,28 @@ With `prefers-reduced-motion` nothing glides, and a notice stands until a `force
 ## Where a browser draws slowly or not at all
 
 Without a graphics card some browsers draw WebGL2 in software. The graph is then drawn without animation, and a sentence says so.
-Moving the view of a large graph is slow there: each frame takes about 50 ms with 300 nodes, and about 150 with 2,000.
-
 Where there is no WebGL2 there is no drawing. The text is then open from the start, up to 10,000 nodes and edges together, and
 the search and the legend work with it.
+
+Which of the two a machine without a graphics card gets depends on its browser. As they were installed, in December 2026, on
+machines with four processors, with the pictures a second while the view was dragged:
+
+| Browser     | Windows                                 | Linux                                   |
+| ----------- | --------------------------------------- | --------------------------------------- |
+| Chrome 159  | drawn: 46 with 500 nodes, 16 with 2,000 | text                                    |
+| Edge 159    | drawn: as Chrome                        | not tried                               |
+| Firefox 162 | text                                    | drawn: 59 with 500 nodes, 20 with 2,000 |
+
+For those who look after such machines, as virtual desktops often are:
+
+- On Windows, Chrome and Edge draw without any setting.
+- Chrome's policies [`Disable3DAPIs`](https://chromeenterprise.google/policies/#Disable3DAPIs), and
+  [`HardwareAccelerationModeEnabled`](https://chromeenterprise.google/policies/#HardwareAccelerationModeEnabled) when it is set
+  to false, take WebGL away: the graph is then text.
+- Chrome's policy [`EnableUnsafeSwiftShader`](https://chromeenterprise.google/policies/enable-unsafe-swift-shader/) brings the
+  drawing back where Chrome gives none, as on Linux. Chrome calls it unsafe and is going to remove it, so weigh that first.
+- Products that show a remote desktop have settings of their own and were not tried. The sentence over the graph says what a
+  user gets.
 
 A drawing that could not be loaded, as when the network failed for a moment, is not tried again by itself. It is when the
 component is mounted anew, by a `{#key}` around it for example.
