@@ -151,7 +151,9 @@ test.each([1, 0.5])(
 
 test("a node that the names know nothing of has no free ground for a label", () => {
   const { choice } = choiceFor(1);
-  expect(choice.freeFor("no such node", "Name", 1, 1)).toEqual([]);
+  const ask = () => choice.freeFor("no such node", "Name", 1, 1);
+  expect(ask).not.toThrow();
+  expect(ask()).toEqual([]);
 });
 
 test("names reach as far from their node as their box, as large as their letters", () => {
@@ -205,6 +207,6 @@ test("names are chosen also where no layout says anything of them", () => {
   const { parts, key } = partsOf(3);
   const chooser = new Chooser(parts, () => TEXT);
   chooser.moved({ arrived: true });
-  chooser.refresh(1, true);
+  expect(() => chooser.refresh(1, true)).not.toThrow();
   expect(chooser.placed.get(key("n0"))?.spot.lines).toEqual(["n0"]);
 });

@@ -59,7 +59,9 @@ test("of nodes that are drawn larger than most, the largest is named first", () 
 test("a node that the layout names others under, but that is not drawn, is passed over", () => {
   const it = drawn("a b");
   const told = naming("gone a b", [["a", "gone"]]);
-  const { names } = readGraph(it, told, new Map());
+  const read = () => readGraph(it, told, new Map());
+  expect(read).not.toThrow();
+  const { names } = read();
   expect(names.map(({ label }) => label)).toEqual(["a", "b"]);
 });
 
