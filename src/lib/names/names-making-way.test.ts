@@ -34,8 +34,8 @@ test("a name that is in another's only place goes elsewhere, and both show, clos
   expect([...at(4).keys()].sort()).toEqual([0, 1]);
 });
 
-// Three lines run by the upper one at the left, above and below: too many for its name to cut
-const HEMMED = [-12, -14, -16].flatMap((far) => [
+// Five lines run by the upper one at the left, above and below: too many for its name to cut
+const HEMMED = [-10, -11, -12, -14, -16].flatMap((far) => [
   wall(far, -300, far, 300),
   wall(-300, 2 - far, 300, 2 - far),
   wall(-300, far - 8, 300, far - 8),

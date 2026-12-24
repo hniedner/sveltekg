@@ -104,6 +104,11 @@ export class Board {
     this.#reach = furthestOf(spots, this.#reach);
   }
 
+  /** How many show that are like this */
+  countOf(isSo: (candidate: Candidate) => boolean): number {
+    return this.#shown.filter(({ candidate }) => isSo(candidate)).length;
+  }
+
   /** Those that show, in cells as large as the places by now need */
   crowdAt(zoom: number): Crowd<Shown> {
     const crowd = new Crowd<Shown>(zoom, this.#reach, this.#zooms.phases);

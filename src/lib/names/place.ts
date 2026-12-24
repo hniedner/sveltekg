@@ -6,6 +6,8 @@ import {
   candidatesOf,
   coversAny,
   freeSpots,
+  groundsOf,
+  isOnGround,
   pillsOf,
   placeBefore,
   withPills,
@@ -31,6 +33,8 @@ const ROUNDS = 3;
 const CROWD = 400;
 // How often names are placed once more after some came to stand in full
 const MORE = 3;
+// So many of those that find no free ground stand over lines instead, in a graph of any size: so nothing jumps as it grows
+const ON_GROUNDS = 12;
 // So many of the most important names are tried at every side, whatever room the layout has left
 const FIRST = 200;
 
@@ -96,6 +100,7 @@ export class Placing {
       yield* this.#atWhole();
     this.#next = whole * STEP;
     if (this.#frame.isOpen) return;
+    yield* this.#onGrounds(whole);
     const { names } = this.#graph;
     const { fresh, reach } = this.#board;
     yield* showFromAway(names, fresh, this.#zooms, reach, this.#isFree);
@@ -170,6 +175,17 @@ export class Placing {
   *#onPills(zoom: number, crowd: Crowd<Shown>): Work {
     if (this.#frame.isPills)
       yield* this.#show((it) => this.#pillsOf(it), zoom, crowd);
+  }
+
+  // The most important of those that are left out where the graph is whole may each cover a few lines
+  *#onGrounds(whole: number): Work {
+    if (this.#frame.isPills) return;
+    const { fresh } = this.#board;
+    const most = fresh.size + ON_GROUNDS - this.#board.countOf(isOnGround);
+    const among = ({ name, index }: Waiting) =>
+      index < FIRST && fresh.size < most ? groundsOf(name, this.#text) : [];
+    this.#board.widen(this.#waiting.flatMap(among));
+    yield* this.#show(among, whole, this.#board.crowdAt(whole));
   }
 
   // The picture that is seen first: here names make way for each other
@@ -249,8 +265,14 @@ export class Placing {
     const { name } = it;
     const before = firstOf(name);
     if (!before || !isThere(name, zoom)) return [];
-    const candidates = [...it.candidates, ...this.#pillsOf(it)];
+    const candidates = [...it.candidates, ...this.#lastOf(it, before)];
     return placeBefore(name, candidates, before, this.#text);
+  }
+
+  // Where a name may have stood that found no free ground
+  #lastOf(it: Waiting, { ground }: Standing): readonly Candidate[] {
+    if (this.#frame.isPills || !ground) return this.#pillsOf(it);
+    return groundsOf(it.name, this.#text);
   }
 
   // Closer than whole a name waits for the room that the layout has left
