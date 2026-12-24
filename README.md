@@ -4,10 +4,10 @@ A graph view for Svelte 5 that draws any graph-shaped ontology or terminology: l
 knows no application concept; what a node or an edge means is the application's.
 
 ![SvelteKG on a page: a search field and a select for the layout, below them a tree of labelled nodes in several shapes and
-colours, joined by arrows, with buttons to zoom and an overview map over it, and a legend of the types](docs/images/graph.png)
+colours, joined by arrows, with buttons to zoom and an overview map over it, and a legend of the types](https://raw.githubusercontent.com/hniedner/sveltekg/main/docs/images/graph.png)
 
 **Status:** 0.1.0 is the first release. Before 1.0 a minor version may change the interface; the
-[changelog](CHANGELOG.md) says how. It was tried by hand with one screen reader, VoiceOver on a Mac, on a build of
+[changelog](https://github.com/hniedner/sveltekg/blob/main/CHANGELOG.md) says how. It was tried by hand with one screen reader, VoiceOver on a Mac, on a build of
 22 December 2026, and not with NVDA or JAWS.
 
 ## Features
@@ -17,14 +17,14 @@ colours, joined by arrows, with buttons to zoom and an overview map over it, and
   are on the screen with their labels in less than half a second, 5,000 in less than one. `force` then goes on settling, for
   about 3 seconds at 2,000 and 7.5 at 5,000. The view moves smoothly at both; while it zooms, up to a third of the frames
   come late.
-- Labels in every script, written by the browser: [plain, on a ground of their own, or none](docs/guide.md#labels). Those of
+- Labels in every script, written by the browser: [plain, on a ground of their own, or none](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#labels). Those of
   nodes at rest do not lie over each other, and more appear as the view comes closer.
 - Five layouts, `force`, `hierarchy`, `radial`, `concentric` and `grid`, a default, `auto`, that chooses among the first
-  three by the data, or [one of your own](docs/guide.md#a-layout-of-your-own). A graph that grows keeps its picture.
+  three by the data, or [one of your own](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#a-layout-of-your-own). A graph that grows keeps its picture.
 - Selection, a spotlight on a node and its neighbours, hidden types, dragged nodes, menus by secondary click, long press
   and keyboard, and a PNG picture of the graph.
 - Parts to place where you like: a search, a legend, a choice of layouts and a menu; and an overview map over the drawing.
-- [Linked with a table](docs/guide.md#beside-a-table) of the same records: the two share what is selected and what is
+- [Linked with a table](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#beside-a-table) of the same records: the two share what is selected and what is
   shown, and the application holds it. For the table there is [SvelteDT](https://github.com/hniedner/sveltedt), a data
   table for Svelte 5 by the same author.
 - The drawing works by keyboard, and below it the whole graph is there as text, also where a browser cannot draw it.
@@ -42,7 +42,7 @@ components of yours: for a flow chart or an editor take [Svelte Flow](https://sv
 nodes use sigma itself.
 
 **In a page that scrolls,** above all on a phone, give it `gestures="shared"`: else the wheel and one finger zoom and move the
-drawing, and the page [does not scroll](docs/guide.md#state-and-events) while they are over it.
+drawing, and the page [does not scroll](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#state-and-events) while they are over it.
 
 ## Install
 
@@ -143,10 +143,10 @@ The application holds the state and passes it in: a click selects nothing by its
 
 ## More
 
-- [The guide](docs/guide.md): data, styles, layouts, state, keyboard and text, menus, pictures, tokens, content-security
+- [The guide](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md): data, styles, layouts, state, keyboard and text, menus, pictures, tokens, content-security
   policy.
-- [The API reference](docs/api/README.md): every component, prop and type. [The default words](src/lib/messages.ts).
-- [Why it is built as it is](docs/decisions).
+- [The API reference](https://github.com/hniedner/sveltekg/blob/main/docs/api/README.md): every component, prop and type. [The default words](https://github.com/hniedner/sveltekg/blob/main/src/lib/messages.ts).
+- [Why it is built as it is](https://github.com/hniedner/sveltekg/tree/main/docs/decisions).
 
 ## Development
 
@@ -155,8 +155,8 @@ pnpm install
 pnpm gate        # format, lint, types, the site's build, unit tests, the package check, then the browser tests
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](https://github.com/hniedner/sveltekg/blob/main/CONTRIBUTING.md).
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](https://github.com/hniedner/sveltekg/blob/main/LICENSE).

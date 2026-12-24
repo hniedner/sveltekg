@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds and packs the package into <dir>, and checks the tarball as it ships: publint, its file list against the
 # committed package-files.txt, the manifest's repository and private fields (npm's provenance needs them) and its
-# dependencies' specifiers (no local or workspace link).
+# dependencies' specifiers (no local or workspace link), and the README's links (all with https://: no doc is packed).
 #   sh scripts/pack.sh <dir>     the tarball stays in <dir>
 set -eu
 dir=$1
@@ -25,4 +25,7 @@ if (m.repository?.url !== "git+https://github.com/hniedner/sveltekg.git" || "pri
   throw new Error("the packed manifest lacks the repository URL or sets private");
 const local = Object.values(m.dependencies ?? {}).filter((v) => /^(file|link|workspace|portal):|^(\.|~?\/)/.test(v));
 if (local.length) throw new Error(`the packed manifest depends on a local or workspace link: ${local.join(", ")}`);
+const readme = readFileSync(`${dir}/README.md`, "utf8");
+const dead = [...readme.matchAll(/\]\((?!https:\/\/)([^)]*)\)/g)].map(([, to]) => to);
+if (dead.length) throw new Error(`the README links to what is not in the package: ${dead.join(", ")}`);
 ' "$(cd "$dir/unpacked/package" && pwd)"
