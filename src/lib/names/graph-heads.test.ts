@@ -1,0 +1,73 @@
+// What the names are told of a graph's arrows, and of a node that much of it is joined to.
+import { expect, test } from "vitest";
+import { Keys, toGraph } from "../graph.ts";
+import type { Naming } from "../layout/naming.ts";
+import { resolveStyles } from "../style.ts";
+import { readGraph } from "./graph.ts";
+import { graph } from "../../../test/graphs.ts";
+
+// The nodes in a row, 100 apart; `widths`: of the edges, in their order
+function read(ids: string, edges: string, widths: number[] = []) {
+  const data = graph(ids, edges);
+  const places = new Map(
+    data.nodes.map(({ id }, i) => [id, { x: 100 * i, y: 40 * i }]),
+  );
+  const drawn = toGraph(data, resolveStyles(data, {}), places, new Keys(), {
+    runOf: () => ({}),
+    sight: { ground: "light", share: 1 },
+  });
+  drawn.edges().forEach((key, i) => {
+    drawn.setEdgeAttribute(key, "full", widths[i] ?? 1);
+  });
+  const naming: Naming = {
+    order: ids.split(" "),
+    ranks: new Map(),
+    parents: new Map(),
+  };
+  const { names, marks } = readGraph(drawn, naming, new Map());
+  const byLabel = new Map(names.map((name) => [name.label, name]));
+  return { name: (id: string) => byLabel.get(id)!, marks };
+}
+
+test("what is kept free for the head of an arrow lies before its node, towards where the arrow comes from", () => {
+  const { name, marks } = read("a b", "a>b");
+  const [{ x, y, ox, oy, r }] = marks;
+  expect([x, y]).toEqual([name("b").x, name("b").y]);
+  const [dx, dy] = [name("a").x - x, name("a").y - y];
+  // On the line to the other node, clear of its own
+  expect(ox * dy - oy * dx).toBeCloseTo(0);
+  expect(ox * dx + oy * dy).toBeGreaterThan(0);
+  expect(Math.hypot(ox, oy) - r).toBeGreaterThanOrEqual(name("b").size - 0.001);
+});
+
+test("a wider line has a larger head, and its node is as far from it as that is long", () => {
+  const thin = read("a b", "a>b", [1]);
+  const wide = read("a b", "a>b", [4]);
+  expect(wide.marks[0].r).toBeCloseTo(4 * thin.marks[0].r);
+  expect(wide.name("b").heads).toBeCloseTo(4 * thin.name("b").heads);
+  expect(thin.name("b").heads).toBeGreaterThanOrEqual(2 * thin.marks[0].r);
+  expect(thin.name("a").heads).toBe(0);
+});
+
+test.each([
+  ["first", [4, 1]],
+  ["last", [1, 4]],
+])(
+  "of the arrows that end at a node the widest, here the %s, tells how far the heads reach",
+  (_, widths) => {
+    const { name } = read("a b c", "a>c b>c", widths);
+    expect(name("c").heads).toBeCloseTo(
+      read("a b", "a>b", [4]).name("b").heads,
+    );
+  },
+);
+
+test.each([
+  ["half of the others", "a>b a>c", false],
+  ["more than half of the others", "a>b a>c a>d", true],
+])("a node joined to %s is one to name: %s", (_, edges, ...[isMarked]) => {
+  // Five nodes, so that two are half of the others
+  const { name } = read("a b c d e", edges);
+  expect(name("a").marked).toBe(isMarked);
+  expect(name("b").marked).toBe(false);
+});

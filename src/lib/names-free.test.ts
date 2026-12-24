@@ -131,7 +131,7 @@ const AROUND: [number, number][] = [0, 10, 90, 160, 180, 225, 270, 315].map(
 test("with lines of its own to all sides, a node that others stand under is named over one, somewhat aside", () => {
   const lead = { ...NODE, leads: true, room: room("above") };
   const found = taken(lead, under([], AROUND));
-  expect(found?.spot.side).toMatch(/^above (left|right)$/);
+  expect(found?.spot.side ?? "none").toMatch(/^above (left|right)$/);
 });
 
 test("a name below its node goes somewhat aside where a line runs at one side of there", () => {
