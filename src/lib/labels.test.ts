@@ -2,7 +2,6 @@
 // what it is told, and the drawing library is a fake that says where things are (test/label-stage.ts). The pixels are for
 // site/browser/labels.spec.ts.
 import { expect, test, vi } from "vitest";
-import { layoutPen } from "./label-pen.ts";
 import { wordsOf } from "./names/spots.ts";
 import type { GraphNode } from "./types.ts";
 import {
@@ -11,7 +10,6 @@ import {
   INK,
   NEAR,
   PLACES,
-  recorder,
   SIZE,
   stage,
   SURFACE,
@@ -520,15 +518,13 @@ test("a drawing without any room chooses nothing, and has its labels when there 
 });
 
 test("what a layout has measured of the names is not measured again for its graph, but for the next one", () => {
-  const { it, look, measured, element } = stage();
+  const { it, look, measured } = stage();
   // Of the names, and of the words between which they may be broken
   const layOut = () => {
-    const made = document.createElement("canvas");
-    vi.spyOn(document, "createElement").mockReturnValueOnce(made);
-    recorder(made);
-    const { width } = layoutPen(element);
+    const { width } = it.ruler();
     for (const { label } of COLUMN.nodes)
       [label, ...wordsOf(label)].forEach(width);
+    measured();
   };
   const again = () => {
     it.moved({ arrived: true });
@@ -545,6 +541,7 @@ test("the widths of an earlier graph's labels are not kept", () => {
   const { it, look, measured } = stage();
   look();
   measured();
+  it.moved({ arrived: true });
   it.moved({ arrived: true });
   look();
   expect(measured()).toBeGreaterThan(0);

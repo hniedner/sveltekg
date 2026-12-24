@@ -242,6 +242,13 @@ function write(
   return written;
 }
 
+const named = (
+  written: ReturnType<typeof labels>,
+): Pick<Drawing, "ruler" | "setLabels"> => ({
+  ruler: () => written.ruler(),
+  setLabels: (way) => written.setLabels(way),
+});
+
 // Its pictures, for which the view and the labels are put back as they were
 const picturing = (
   sigma: Drawn,
@@ -307,6 +314,7 @@ export function createDrawing(
     ...camera,
     ...mapped(sigma, keys, seen),
     ...pictured,
+    ...named(written),
     place(places, arrived, still, runOf) {
       dress.place(places, runOf);
       written.arrive(arrived);
@@ -314,7 +322,6 @@ export function createDrawing(
       follow(places, arrived, still);
     },
     put: (id, place) => putNode(graph(), keys.of(id), place),
-    setLabels: (way) => written.setLabels(way),
     setGestures: (...how) => gestures.choose(...how),
     destroy() {
       leaveSize();

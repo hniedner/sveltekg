@@ -43,36 +43,22 @@ interface Sides {
   readonly height: number;
 }
 
-const remembered = <Answer>(
-  ask: (text: string) => Answer,
-  known = new Map<string, Answer>(),
-) => {
+const remembered = <Answer>(ask: (text: string) => Answer) => {
+  let known = new Map<string, Answer>();
+  let before = known;
   return {
     of(this: void, text: string): Answer {
-      const answer = known.get(text) ?? ask(text);
+      const there = known.get(text) ?? before.get(text);
+      if (there !== undefined) return there;
+      const answer = ask(text);
       known.set(text, answer);
       return answer;
     },
-    forget: () => known.clear(),
+    /** What is known now stays until the next time */
+    age: () => ([before, known] = [known, new Map<string, Answer>()]),
+    forget: () => (before = known = new Map<string, Answer>()),
   };
 };
-
-// How wide texts are in the font of an element. A layout measures the names before its graph is drawn, and they are not
-// measured again for that
-interface Known {
-  readonly widths: Map<string, number>;
-  font: string;
-  /** They are of a graph that is still to be drawn */
-  isAhead: boolean;
-}
-const KNOWN = new WeakMap<HTMLElement, Known>();
-
-function knownIn(element: HTMLElement): Known {
-  const fresh = { widths: new Map<string, number>(), font: "", isAhead: false };
-  const known = KNOWN.get(element) ?? fresh;
-  KNOWN.set(element, known);
-  return known;
-}
 
 // As large as the element, with the pixels of the screen
 function cover(
@@ -88,6 +74,9 @@ function cover(
   canvas.style.height = `${height}px`;
 }
 
+/** Measures names in the element's font, in pixels: a text, a line of it and its letters */
+export type Ruler = Pick<Pen, "width" | "height" | "font">;
+
 /** Writes on a canvas that covers `element`, in the font and the colours that the stylesheets give the element */
 export class Pen {
   readonly #canvas: HTMLCanvasElement;
@@ -96,8 +85,7 @@ export class Pen {
   readonly #style: CSSStyleDeclaration;
   readonly #measure = (text: string) =>
     this.#context.measureText(apart(text)).width;
-  readonly #known: Known;
-  readonly #widths: ReturnType<typeof remembered<number>>;
+  readonly #widths = remembered(this.#measure);
   // Of an edge's label, which is told from a name by its slant
   readonly #slanted = remembered((text) => {
     this.#context.save();
@@ -116,8 +104,6 @@ export class Pen {
     this.#canvas = canvas;
     this.#context = canvas.getContext("2d")!;
     this.#style = getComputedStyle(element);
-    this.#known = knownIn(element);
-    this.#widths = remembered(this.#measure, this.#known.widths);
   }
 
   /** Of a text, in pixels */
@@ -148,18 +134,10 @@ export class Pen {
     this.#forgetOwn();
   }
 
-  /** Texts are measured from now on for a graph that is to be drawn next */
-  ahead(): void {
-    this.takeFont();
-    this.forget();
-    this.#known.isAhead = true;
-  }
-
-  /** Another graph is drawn: what was measured is forgotten, but for what was so for this one */
+  /** Another graph is drawn: what was measured since the last one, as for its layout, is good for it, and for no other */
   next(): void {
+    this.#widths.age();
     this.#forgetOwn();
-    if (!this.#known.isAhead) this.#widths.forget();
-    this.#known.isAhead = false;
   }
 
   clear(): void {
@@ -191,9 +169,7 @@ export class Pen {
     this.#font = font;
     this.#slantedFont = `italic ${fontWeight} ${fontSize} ${fontFamily}`;
     this.#height = LINE * parseFloat(fontSize);
-    this.#forgetOwn();
-    if (font !== this.#known.font) this.#widths.forget();
-    this.#known.font = font;
+    this.forget();
     return true;
   }
 
@@ -285,11 +261,4 @@ export class Pen {
     context.strokeRect(-width / 2, -height / 2, width, height);
     context.restore();
   }
-}
-
-/** Measures the names of a graph for its layout */
-export function layoutPen(element: HTMLElement): Pen {
-  const pen = new Pen(document.createElement("canvas"), element);
-  pen.ahead();
-  return pen;
 }
