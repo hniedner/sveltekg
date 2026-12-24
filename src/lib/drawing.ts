@@ -132,11 +132,11 @@ function begun<Made>(make: (Ahead: typeof Sigma) => Made): Made {
       return gl;
     }
   }
-  const made = labelsLater(Program.prototype, () =>
-    make(Ahead as typeof Sigma),
-  );
-  end();
-  return made;
+  try {
+    return labelsLater(Program.prototype, () => make(Ahead as typeof Sigma));
+  } finally {
+    end();
+  }
 }
 
 const newSigma = (

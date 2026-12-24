@@ -158,6 +158,13 @@ test.each<[string, (gl: WebGL2RenderingContext) => string[][]]>([
         return linked(gl, program, shadersOf(gl, sources));
       }),
   ],
+  [
+    "all programs and their parts are there before one is put together",
+    (gl) =>
+      [NODES, EDGES]
+        .map((sources) => [gl.createProgram(), shadersOf(gl, sources)] as const)
+        .map(([program, shaders]) => linked(gl, program, shaders)),
+  ],
 ])("where %s each has its own parts", (_, makeThem) => {
   const { gl } = context();
   beginAll(gl, makeAll([NODES, EDGES]));

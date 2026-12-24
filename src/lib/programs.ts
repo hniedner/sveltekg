@@ -2,9 +2,10 @@
 // which takes longer than all else until a small graph is seen. Begun all at once they are made side by side, where the
 // browser can do that.
 //
-// This rests on an inner way of sigma 4.1.2: its generators give the same sources again when it makes its own programs.
-// Where a later one makes other programs, or makes them in another order, they are made as ever, only later, and
-// site/browser/programs.spec.ts fails.
+// This rests on inner ways of sigma 4.1.2: its generators give the same sources again when it makes its own programs, and
+// between the parts of a program and the whole it says nothing more of it. Where a later one makes other programs, or makes
+// them in another order, they are made as ever, only later, and site/browser/programs.spec.ts fails. One that says more, as
+// where an attribute is, would draw wrongly without an error: so package.json names one version of it.
 
 type Gl = WebGL2RenderingContext;
 /** A part of a program: where things are, or how they look */
@@ -87,7 +88,9 @@ export function beginAll(gl: Gl, make: (gl: Gl) => void): () => void {
     getShaderParameter: () => true,
     createProgram() {
       const name = nameOf(sources);
-      const program = sources.length === 2 ? begun.get(name) : undefined;
+      // Whose parts are whose is not known in another order than sigma's: nothing more is given then
+      if (sources.length !== 2) begun.clear();
+      const program = begun.get(name);
       sources = [];
       if (!program) return own.createProgram();
       begun.delete(name);

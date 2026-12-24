@@ -28,7 +28,7 @@ importers:
         specifier: ^0.24.8
         version: 0.24.8
       sigma:
-        specifier: ~4.1.2
+        specifier: 4.1.2
         version: 4.1.2(graphology-types@0.24.8)
     devDependencies:
       '@axe-core/playwright':
