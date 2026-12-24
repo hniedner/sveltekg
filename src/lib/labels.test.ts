@@ -48,7 +48,7 @@ test("every label has its outline in the surface's colour under its letters", ()
   const { look, zoomTo, mark, hoverEdge } = stage();
   zoomTo(NEAR);
   mark("a", "selected");
-  mark("c", "isHovered");
+  mark("c", "pointed");
   hoverEdge(0);
   const drawn = look();
   const written = drawn.filter(({ does }) => does === "fill");
@@ -69,7 +69,7 @@ test("a marked node has its label where none has room; a name that it would lie 
   const before = of("Label far");
   expect(before).toHaveLength(2);
   expect(of("Label b")).toHaveLength(2);
-  mark("a", "isHovered");
+  mark("a", "pointed");
   expect(of("Label a")).not.toEqual([]);
   // Its row is ten pixels from that of b
   expect(of("Label b")).toEqual([]);
@@ -87,7 +87,7 @@ test("marked labels lie over the others: selected, spotlit, current, and the hov
   const places = new Map(nodes.map(({ id }, y) => [id, { x: 0, y }]));
   const { texts, mark, current } = stage({ nodes, edges: [] }, places);
   // The plain one first in the choice's order: it has no edges, so it would be last in the data
-  mark("hovered", "isHovered");
+  mark("hovered", "pointed");
   mark("spotlit", "spotlit");
   mark("selected", "selected");
   current("current");
@@ -98,7 +98,7 @@ test("marked labels lie over the others: selected, spotlit, current, and the hov
     "hovered",
   ]);
   // As what is highest of what it is, and once
-  mark("hovered", "isHovered", "selected", "spotlit");
+  mark("hovered", "pointed", "selected", "spotlit");
   current("hovered");
   mark("current");
   expect(texts().slice(-3)).toEqual(["selected", "spotlit", "hovered"]);
@@ -135,7 +135,7 @@ test("a muted node has no label, unless it is marked", () => {
   mark("a", "muted");
   mark("b", "muted");
   expect(texts().sort()).toEqual(["Label c", "Label far"]);
-  mark("a", "muted", "isHovered");
+  mark("a", "muted", "pointed");
   current("b");
   expect(texts().slice(-2)).toEqual(["Label b", "Label a"]);
 });
@@ -250,7 +250,7 @@ test.each([
 });
 
 test.each([
-  ["hovered", ["isHovered"], false],
+  ["hovered", ["pointed"], false],
   ["selected", ["selected"], false],
   ["current", [], true],
 ] as const)(

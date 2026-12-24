@@ -1,0 +1,64 @@
+// Moves of the view from where it is, at the zoom it has.
+import type { Keys } from "./graph.ts";
+import type { Mover } from "./mover.ts";
+import type { Seen, View } from "./view.ts";
+
+// How near to the edge a node may be, in pixels: less than sigma leaves around the whole graph
+const MARGIN = 24;
+
+// How far the view must go along one side for a node to be well inside: then a quarter of the side from the edge, to
+// show what lies beyond it too
+function toInside(at: number, side: number): number {
+  const quarter = side / 4;
+  const margin = Math.min(MARGIN, quarter);
+  if (at >= margin && at <= side - margin) return 0;
+  return at < quarter ? at - quarter : at - side + quarter;
+}
+
+/** Moves the view over the graph, from where its own glide goes and at that zoom */
+export function panner(
+  sigma: Seen,
+  keys: Keys,
+  { aim, jump, glide }: Mover,
+  leave: () => void,
+): Pick<View, "pan" | "center" | "reveal"> {
+  const camera = sigma.getCamera();
+  const goal = () => ({ cameraState: { ...camera.getState(), ...aim() } });
+  const by = (x: number, y: number, still: boolean) => {
+    const seen = goal();
+    const from = sigma.viewportToFramedGraph({ x: 0, y: 0 }, seen);
+    const to = sigma.viewportToFramedGraph({ x, y }, seen);
+    const { cameraState } = seen;
+    leave();
+    (still ? jump : glide)({
+      ...aim(),
+      x: cameraState.x + to.x - from.x,
+      y: cameraState.y + to.y - from.y,
+    });
+  };
+  return {
+    pan(x, y, still) {
+      const { width, height } = sigma.getDimensions();
+      by(x * width, -y * height, still);
+    },
+    center(place) {
+      const { ratio } = aim();
+      leave();
+      jump({ ...sigma.graphToFramedGraph(place), ratio });
+    },
+    reveal(id, still) {
+      const graph = sigma.getGraph();
+      const key = keys.of(id);
+      // What changes while the browser has taken the drawing away is not in it yet
+      if (!graph.hasNode(key)) return;
+      const place = graph.getNodeAttributes(key);
+      const at = sigma.framedGraphToViewport(
+        sigma.graphToFramedGraph(place),
+        goal(),
+      );
+      const { width, height } = sigma.getDimensions();
+      const [x, y] = [toInside(at.x, width), toInside(at.y, height)];
+      if (x !== 0 || y !== 0) by(x, y, still);
+    },
+  };
+}

@@ -5,6 +5,7 @@ import App from "./App.svelte";
 import Chooser from "./Chooser.svelte";
 import Controls from "./Controls.svelte";
 import Focus from "./Focus.svelte";
+import Gestures from "./Gestures.svelte";
 import Interaction from "./Interaction.svelte";
 import Keyboard from "./Keyboard.svelte";
 import Labels from "./Labels.svelte";
@@ -16,6 +17,7 @@ import Menu from "./Menu.svelte";
 import MenuAlone from "./MenuAlone.svelte";
 import OverviewMap from "./OverviewMap.svelte";
 import OwnLayout from "./OwnLayout.svelte";
+import Pointing from "./Pointing.svelte";
 import Png from "./Png.svelte";
 import Props from "./Props.svelte";
 import Legible from "./Legible.svelte";
@@ -34,6 +36,8 @@ else if (page === "legend-pale") mount(LegendPale, { target: document.body });
 else if (page === "menu-alone") mount(MenuAlone, { target: document.body });
 else if (page.startsWith("menu"))
   mount(Menu, { target: document.body, props: { page } });
+else if (page.startsWith("gestures-"))
+  mount(Gestures, { target: document.body, props: { page } });
 else if (page === "chooser") mount(Chooser, { target: document.body });
 else if (page.startsWith("focus"))
   mount(Focus, { target: document.body, props: { page } });
@@ -45,6 +49,8 @@ else if (page.startsWith("keys"))
   mount(Keyboard, { target: document.body, props: { page } });
 else if (page.startsWith("act-"))
   mount(Interaction, { target: document.body, props: { page } });
+else if (page.startsWith("point"))
+  mount(Pointing, { target: document.body, props: { page } });
 else if (page.startsWith("legible-"))
   mount(Legible, { target: document.body, props: { page } });
 else if (page.startsWith("labels-"))

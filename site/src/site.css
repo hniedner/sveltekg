@@ -137,3 +137,7 @@ button:not([class]) {
   gap: 24px;
   margin-bottom: 12px;
 }
+
+.narrow-graph {
+  width: 20rem;
+}

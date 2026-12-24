@@ -34,6 +34,7 @@ function drawn(data: GraphData, layout: GraphLayout) {
     fit: (at) => seen.it.fit(at),
     place: (at, arrived, still) => seen.it.follow(at, arrived, still),
     stay: () => seen.it.stay(),
+    fitTo: () => undefined,
     jumpTo: () => undefined,
     glideTo: () => undefined,
     zoom: () => undefined,

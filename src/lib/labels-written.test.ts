@@ -42,7 +42,7 @@ test("a node without a label has none where it is marked, nor an empty plate", (
     { nodes: [{ id: "a", label: "" }], edges: [] },
     AT,
   );
-  mark("a", "selected", "isHovered");
+  mark("a", "selected", "pointed");
   current("a");
   expect(look()).toEqual([]);
 });

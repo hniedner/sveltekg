@@ -40,7 +40,7 @@ function drawn() {
 }
 
 const rest = {
-  isHovered: false,
+  pointed: false,
   selected: false,
   spotlit: false,
   muted: false,
@@ -51,13 +51,13 @@ test.each([
   ["muted", { ...rest, muted: true }, ["#aaaaaa", 5, 1], "nodes"],
   [
     "hovered, over muted",
-    { ...rest, muted: true, isHovered: true },
+    { ...rest, muted: true, pointed: true },
     ["#bbbbbb", 5, 2],
     "topNodes",
   ],
   [
     "selected, over both",
-    { ...rest, muted: true, isHovered: true, selected: true },
+    { ...rest, muted: true, pointed: true, selected: true },
     ["#cccccc", 5, 7],
     "topNodes",
   ],
@@ -75,12 +75,14 @@ test("the border goes with its node: it is told as a share of the radius, and tw
   expect(borderShare(node, chosen)).toBeCloseTo((2 * 7) / 5);
 });
 
+const atRest = { isHovered: false, muted: false };
+
 test.each([
-  ["at rest", rest, ["#000002", 3]],
-  ["muted", { ...rest, muted: true }, ["#aaaaaa", 1]],
+  ["at rest", atRest, ["#000002", 3]],
+  ["muted", { ...atRest, muted: true }, ["#aaaaaa", 1]],
   [
     "hovered, over muted",
-    { ...rest, muted: true, isHovered: true },
+    { ...atRest, muted: true, isHovered: true },
     ["#bbbbbb", 1],
   ],
 ])("an edge %s", (_, state, [color, width]) => {

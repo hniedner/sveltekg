@@ -6,7 +6,7 @@ import { FURTHEST } from "../legible.js";
 import type { End } from "../room.ts";
 import { readGraph, type Kept } from "./graph.js";
 import { shortBefore } from "./named.js";
-import type { Name } from "./named.ts";
+import type { Name, Standing } from "./named.ts";
 import type { Work } from "./parts.ts";
 import { Placing } from "./place.js";
 import { isSame, widthsOf, type By } from "./same.js";
@@ -247,17 +247,29 @@ export function* choose(
   };
 }
 
-// How far the names reach from their nodes
+export type Shows = (spot: Standing) => boolean;
+/** As a name is written where it shows: closer it may be there in full */
+export const shownOf = ({ spot }: Kept, shows: Shows): Standing | undefined =>
+  [spot, spot.short].find((one) => one && shows(one));
+
+/** How far a name reaches from its node, where that has this share of its size and letters have theirs */
+export function endAt(
+  { x, y }: Place,
+  spot: Spot,
+  share: number,
+  letters: number,
+): End {
+  const { dx, dy } = offOf(spot, share);
+  const [half, high] = [spot.w / 2, spot.h / 2];
+  return {
+    ...{ x, y, from: 0 },
+    ...{ right: letters * (half + dx), left: letters * (half - dx) },
+    ...{ up: letters * (high + dy), down: letters * (high - dy) },
+  };
+}
+
 export const endsOf = ({ placed, share, letters }: Choice): End[] =>
-  [...placed.values()].map(({ x, y, spot }) => {
-    const { dx, dy } = offOf(spot, share);
-    const [half, high] = [spot.w / 2, spot.h / 2];
-    return {
-      ...{ x, y, from: 0 },
-      ...{ right: letters * (half + dx), left: letters * (half - dx) },
-      ...{ up: letters * (high + dy), down: letters * (high - dy) },
-    };
-  });
+  [...placed.values()].map((kept) => endAt(kept, kept.spot, share, letters));
 
 // In pixels of the zoom that names are placed for
 export function frameIn(parts: Parts): Frame {
