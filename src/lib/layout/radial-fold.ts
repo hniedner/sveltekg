@@ -66,7 +66,8 @@ export function foldedSizes(
   const scale = scaleFor(rank);
   const [step, end] = [INDENT * scale, (width - MARGIN) * scale];
   return {
-    ...{ row, rank, up: row * above, down: row * rows, scale },
+    // How far the columns reach is asked of two of them only
+    ...{ row, rank, up: 0, down: 0, scale },
     ...{ ...dotsFor(row, scale), first: step, step },
     ...{ isUp: above > 0, isOne: true, end: { "-1": end, "1": end } },
   };

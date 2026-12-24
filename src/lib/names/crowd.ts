@@ -73,7 +73,7 @@ export class Crowd<Name extends Placed> {
 
   remove(name: Name): void {
     const at = this.#at(name);
-    const there = this.#cells.get(at) ?? [];
+    const there = this.#cells.get(at)!;
     this.#cells.set(
       at,
       there.filter((other) => other !== name),
