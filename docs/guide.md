@@ -202,7 +202,8 @@ arrives in parts in few steps.
 
 In TypeScript the function's type is `LayoutFunction`. The function is given the nodes and edges, hidden ones too, and `layoutOptions`. It answers a `Map` from node id to
 `{ x, y }`, or a promise of one, from a worker or a server for example. It is asked again when the graph, the options or the
-function change, and by `relayout()`; so keep one function while the layout stays. Only the latest answer counts. While a
+function change, and by `relayout()`; so keep one function while the layout stays. The graph changes with its nodes, its edges and
+their ends and types: when only other fields of yours have changed, such as places from a server, call `relayout()`. Only the latest answer counts. While a
 first answer is awaited, a notice stands in place of the graph; while one for a graph that has grown is, the picture
 stays. A node without a usable place, two numbers of at most a thousand million, goes near its neighbours, and where the function fails, `force` stands in: both are
 told to `ondataissue`. The package does not test or maintain other layouts.
@@ -222,7 +223,7 @@ window. The browser's own menu then stays away.
 - **`GraphSearch`** finds nodes by label or id as the user types and hands the chosen one to `onchoose`.
   `findNodes(nodes, query, limit)` is the search alone.
 - **`GraphLegend`** lists the types with samples from the same `graphStyle`. With `ontoggle` its entries are buttons; you hold
-  what is hidden, pass it to `hidden` and leave it out by `showNode` and `showEdge`. `labels` gives the types other words, and `nodeTypes` and `edgeTypes` say which are listed.
+  what is hidden, pass it to `hidden` and leave it out by `showNode` and `showEdge`. `typeLabels` gives the types other words, and `nodeTypes` and `edgeTypes` say which are listed.
 - **`GraphLayoutChooser`** is a select of the `layouts` you offer. Pass what `onlayout` reports as `resolved`, and it names the layout that `auto` stands for.
 - **`GraphMinimap`**, between the tags of `GraphView`, is an overview in the corner of the drawing: each node is a dot, and a
   frame shows what is in view. A press or a drag in it moves the view.
@@ -286,12 +287,14 @@ after `fit()`. After a graph has grown or shrunk the view stays where it is.
 
 ## Keyboard and text
 
-The drawing is one Tab stop. Arrow keys go to the nearest node that way, Space is a click, Enter a double click; `+`, `-` and
+The drawing is one Tab stop. Arrow keys go to the nearest node that way, Space is a click, Enter a double click, without the clicks that come before one of the mouse: where a click selects and a double
+click opens, let the double click select too. `+`, `-` and
 `0` zoom, and Shift with an arrow key moves the view. The focus is on a button over the current node, and `oncurrent` hears
 which that is.
 
 "Graph as text" under the drawing lists every node with the edges that leave it and those that arrive, by relation. The node at
-the other end is a button that goes to its entry. With `onnodeclick` a node's name is a button too. A double click has no
+the other end is a button that goes to its entry. With `onnodeclick` a node's name is a button too; without it the entry of a
+node that is `selected` says so in words. A double click has no
 counterpart there, so offer what it does in another way as well, as in the menu.
 
 With `prefers-reduced-motion` nothing glides, and a notice stands until a `force` layout is at its end.
@@ -303,6 +306,9 @@ Moving the view of a large graph is slow there: each frame takes about 50 ms wit
 
 Where there is no WebGL2 there is no drawing. The text is then open from the start, up to 10,000 nodes and edges together, and
 the search and the legend work with it.
+
+A drawing that could not be loaded, as when the network failed for a moment, is not tried again by itself. It is when the
+component is mounted anew, by a `{#key}` around it for example.
 
 ## Size, tokens and classes
 

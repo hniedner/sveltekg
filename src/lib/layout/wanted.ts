@@ -14,7 +14,7 @@ export function asked(
     force: [],
     concentric: [],
     grid: [],
-    radial: [center],
+    radial: [center, hierarchyTypes],
     hierarchy: [direction, hierarchyTypes],
   }[active];
   return JSON.stringify([name, name === "auto" && hierarchyTypes, read]);
@@ -39,7 +39,7 @@ export function sameShape(a: GraphData, b: GraphData, typed: boolean): boolean {
 }
 
 export const readsTypes = (active: LayoutName | undefined) =>
-  active === undefined || active === "hierarchy";
+  active === undefined || RANKED.has(active);
 
 // The center that is asked for, or while none of it is in the data the one there was
 const centerOf = (

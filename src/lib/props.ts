@@ -116,7 +116,7 @@ export interface GraphViewProps<
    */
   oncurrent?: ((node: Node) => void) | undefined;
   /** Replaces the component's own words, each on its own */
-  messages?: Partial<GraphViewMessages> | undefined;
+  messages?: SomeOf<GraphViewMessages> | undefined;
 }
 
 /** What `GraphLegend` takes */
@@ -128,7 +128,7 @@ export interface GraphLegendProps {
   /** As `nodeTypes`, for edges */
   edgeTypes?: readonly string[] | undefined;
   /** The text of a type, which is the type itself where there is none */
-  labels?:
+  typeLabels?:
     | {
         readonly node?: Readonly<Record<string, string>> | undefined;
         readonly edge?: Readonly<Record<string, string>> | undefined;
@@ -144,7 +144,7 @@ export interface GraphLegendProps {
   /** With it each entry is a button that shows and hides its type; it changes nothing by itself */
   ontoggle?: ((entry: GraphLegendEntry) => void) | undefined;
   /** Replaces the component's own words, each on its own */
-  messages?: Partial<GraphLegendMessages> | undefined;
+  messages?: SomeOf<GraphLegendMessages> | undefined;
 }
 
 /** What `GraphLayoutChooser` takes */
@@ -161,7 +161,7 @@ export interface GraphLayoutChooserProps {
   /** A layout was chosen: the application passes it on as `layout` */
   onchoose: (layout: GraphLayout) => void;
   /** Replaces the component's own words, each on its own */
-  messages?: Partial<GraphLayoutChooserMessages> | undefined;
+  messages?: SomeOf<GraphLayoutChooserMessages> | undefined;
 }
 
 /** What `GraphSearch` takes */
@@ -173,7 +173,7 @@ export interface GraphSearchProps<Node extends GraphNode = GraphNode> {
   /** How many matches are shown at most, 10 by default */
   limit?: number | undefined;
   /** Replaces the component's own words, each on its own */
-  messages?: Partial<GraphSearchMessages> | undefined;
+  messages?: SomeOf<GraphSearchMessages> | undefined;
 }
 
 /** What `GraphMenu` takes */

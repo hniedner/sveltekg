@@ -46,7 +46,7 @@ test("the application chooses the types, their order and their texts", () => {
     graphStyle,
     nodeTypes: ["vessel", "organ"],
     edgeTypes: ["is_a"],
-    labels: { node: { organ: "Organ" }, edge: { is_a: "is a" } },
+    typeLabels: { node: { organ: "Organ" }, edge: { is_a: "is a" } },
   });
   // vessel has no style and no label: it is listed, by its name
   expect(entries("Nodes")).toEqual(["vessel", "Organ"]);
@@ -141,7 +141,7 @@ test("an entry's kind is where the application holds what is hidden, and finds a
     said.push((labels[kind] as Record<string, string>)[type]);
   };
   const props = { nodeTypes: ["part"], edgeTypes: ["part"], ontoggle };
-  const { rerender } = render(GraphLegend, { ...props, labels });
+  const { rerender } = render(GraphLegend, { ...props, typeLabels: labels });
   expect([pressed("Nodes"), pressed("Edges")]).toEqual([
     [["Part", "true"]],
     [["part of", "true"]],
@@ -180,7 +180,7 @@ test("types named as something every object has are listed, hidden and reported 
       ) as NonNullable<GraphStyle["nodeTypes"]>,
     },
     edgeTypes: ["constructor", "__proto__"],
-    labels: { node: {}, edge: {} },
+    typeLabels: { node: {}, edge: {} },
     hidden: { node: ["constructor"] },
     ontoggle,
   });
@@ -254,7 +254,7 @@ test.each([
   ["empty", ""],
   ["missing", undefined as unknown as string],
 ])("a type whose label is %s goes by its name", (_, organ) => {
-  render(GraphLegend, { graphStyle, labels: { node: { organ } } });
+  render(GraphLegend, { graphStyle, typeLabels: { node: { organ } } });
   expect(entries("Nodes")).toEqual(["organ", "region"]);
 });
 

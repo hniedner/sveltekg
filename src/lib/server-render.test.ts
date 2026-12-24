@@ -27,6 +27,19 @@ test("a server render names the group and draws nothing", async () => {
   expect(body).not.toContain("skg-notice");
 });
 
+// Comments of Svelte's own and opening tags may stand between the status and its words
+test("a server render has the status in which the view says of itself, empty or with its words", async () => {
+  const { GraphView } = await import("./index.ts");
+  const body = (nodes: { id: string; label: string }[]) =>
+    render(GraphView, { props: { nodes, edges: [], label: "Anatomy" } }).body;
+  expect(body([{ id: "a", label: "Heart" }])).toMatch(
+    /role="status"[^>]*>(?:<!--[^>]*-->|\s)*<\/div>/,
+  );
+  expect(body([])).toMatch(
+    /role="status"[^>]*>(?:<!--[^>]*-->|<[a-z][^>]*>|\s)*No graph to show/,
+  );
+});
+
 // The drawing and its buttons are in the server's markup, which jsdom's page has not without WebGL2
 test.each(unusable(DEFAULT_MESSAGES))(
   "%s leave the drawing, its buttons and its keys their own names",
@@ -85,7 +98,7 @@ test("a server render of the legend has its names, entries and samples, and no s
         nodeTypes: { organ: { shape: "square", color: "#d00000" } },
         edgeTypes: { is_a: { width: 4 } },
       },
-      labels: { node: { organ: "Organ" }, edge: { is_a: "is a" } },
+      typeLabels: { node: { organ: "Organ" }, edge: { is_a: "is a" } },
       hidden: { edge: ["is_a"] },
       ontoggle: () => {},
     },
