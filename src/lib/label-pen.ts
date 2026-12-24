@@ -44,14 +44,19 @@ interface Sides {
 }
 
 const remembered = <Answer>(ask: (text: string) => Answer) => {
-  const known = new Map<string, Answer>();
+  let known = new Map<string, Answer>();
+  let before = known;
   return {
     of(this: void, text: string): Answer {
-      const answer = known.get(text) ?? ask(text);
+      const there = known.get(text) ?? before.get(text);
+      if (there !== undefined) return there;
+      const answer = ask(text);
       known.set(text, answer);
       return answer;
     },
-    forget: () => known.clear(),
+    /** What is known now stays until the next time */
+    age: () => ([before, known] = [known, new Map<string, Answer>()]),
+    forget: () => (before = known = new Map<string, Answer>()),
   };
 };
 
@@ -68,6 +73,9 @@ function cover(
   canvas.style.width = `${width}px`;
   canvas.style.height = `${height}px`;
 }
+
+/** Measures names in the element's font, in pixels: a text, a line of it and its letters */
+export type Ruler = Pick<Pen, "width" | "height" | "font">;
 
 /** Writes on a canvas that covers `element`, in the font and the colours that the stylesheets give the element */
 export class Pen {
@@ -86,6 +94,8 @@ export class Pen {
     this.#context.restore();
     return width;
   });
+  // Names are cut to the same twice: when room is made for them, and for the picture
+  readonly #cuts = new Map<string, string>();
   #font = "";
   #slantedFont = "";
   #height = 0;
@@ -106,13 +116,28 @@ export class Pen {
   }
 
   /** As much of a text as fits into a width. What is tried on the way there is not remembered */
-  readonly cut = (text: string, most: number): string =>
-    shorten(text, this.#measure, most);
+  readonly cut = (text: string, most: number): string => {
+    const asked = `${most} ${text}`;
+    const cut = this.#cuts.get(asked) ?? shorten(text, this.#measure, most);
+    this.#cuts.set(asked, cut);
+    return cut;
+  };
+
+  #forgetOwn(): void {
+    this.#slanted.forget();
+    this.#cuts.clear();
+  }
 
   /** The texts are to be measured anew */
   forget(): void {
     this.#widths.forget();
-    this.#slanted.forget();
+    this.#forgetOwn();
+  }
+
+  /** Another graph is drawn: what was measured since the last one, as for its layout, is good for it, and for no other */
+  next(): void {
+    this.#widths.age();
+    this.#forgetOwn();
   }
 
   clear(): void {

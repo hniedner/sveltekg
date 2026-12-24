@@ -4,7 +4,7 @@ import type { Naming } from "../layout/naming.ts";
 import type { Place } from "../layout/place.ts";
 import { FURTHEST } from "../legible.js";
 import type { End } from "../room.ts";
-import { readGraph, type Kept } from "./graph.js";
+import { readGraph, type Kept, type Read } from "./graph.js";
 import { shortBefore } from "./named.js";
 import type { Name, Standing } from "./named.ts";
 import type { Work } from "./parts.ts";
@@ -64,6 +64,8 @@ export interface Choice {
   /** All that the names were chosen by; undefined where they are not to be seen */
   readonly by: By | undefined;
   readonly placed: ReadonlyMap<string, Kept>;
+  /** The graph as it was read for it: of use to the next choice as long as nothing has changed */
+  readonly read?: Read | undefined;
   /** Adds those that show at a zoom that names are placed for: they are looked for only then */
   readonly find: (zoom: number) => Work;
   /** Where a label of full size, not of `letters`, has free ground at a node at such a zoom, whatever other names there are */
@@ -211,7 +213,8 @@ export function* choose(
   before: Choice,
 ): Work<Choice> {
   const letters = lettersOf();
-  const graph = readGraph(sigma.getGraph(), naming, before.placed);
+  const graph =
+    before.read ?? readGraph(sigma.getGraph(), naming, before.placed);
   const whole = seenAt / letters;
   const zooms = {
     far: whole / FURTHEST,
@@ -237,13 +240,18 @@ export function* choose(
     });
   });
   yield* find(whole);
-  const drawn = shareIn(zooms.phases, whole);
   const by = frame.isOpen
     ? undefined
     : { graph, rest, widths: yield* widthsOf(graph, text) };
   return {
-    ...{ by, placed, find, freeFor: freeIn(placing, graph.keys, text) },
-    ...{ whole: seenAt, share: drawn, letters },
+    ...{
+      by,
+      placed,
+      read: graph,
+      find,
+      freeFor: freeIn(placing, graph.keys, text),
+    },
+    ...{ whole: seenAt, share: shareIn(zooms.phases, whole), letters },
   };
 }
 

@@ -34,7 +34,7 @@ export function dressed(
       putNodes(graph, places);
       if (runOf) restyle(graph, look, sight(), runOf);
     },
-    /** Answers whether a label or the size of a node is another one */
+    /** Answers whether a label, the size of a node or the head of an arrow is another one */
     again(styles: Styles) {
       const seen = sight();
       look = styles;
