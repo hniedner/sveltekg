@@ -142,6 +142,22 @@ test("laid out anew just after the view has another size, it is laid out for tha
   expect(it.wait()).toEqual([]);
 });
 
+// As where the application's own effect, which runs after the graph's, sets the size
+test("laid out anew in the same step in which the view gets another size, it is laid out for that, and for none that it gets later", async () => {
+  const it = await hidden({ width: 1280, height: 720 });
+  it.open([[1280, 720]]);
+  it.wait();
+  it.after(() => it.graph.relayout());
+  it.resize(300, 480);
+  await Promise.resolve();
+  expect(it.wait()).toEqual(LAID_OUT);
+  expect(form(it)).toBe("one column");
+  it.after(() => it.graph.relayout());
+  await Promise.resolve();
+  expect([...it.open([[1280, 720]]), ...it.wait()]).toEqual([]);
+  expect(form(it)).toBe("one column");
+});
+
 test("laid out anew while the view is on its way to another size, it is so again once that is at rest", async () => {
   const it = await hidden({ width: 1280, height: 720 });
   it.open([[1280, 720]]);

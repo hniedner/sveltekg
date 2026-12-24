@@ -97,6 +97,10 @@ export function sizing(element: HTMLElement, rested: (than: Rested) => void) {
       const now = sizeOf(element);
       const size = now ?? rest ?? NONE;
       passing = now && isAtRest(now) ? undefined : size;
+      // In the same step the application may yet give the element another size, as by an effect of its own
+      queueMicrotask(() => {
+        if (isOther(sizeOf(element) ?? size, size)) passing ??= size;
+      });
       return orUsual(size);
     },
     grown: (): Size => orUsual(rest ?? sizeOf(element) ?? NONE),
