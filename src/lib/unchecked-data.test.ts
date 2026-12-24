@@ -209,6 +209,9 @@ test("options that hold no null reach an own layout as the application's own obj
   expect(optionsOf(undefined)).toEqual({});
   const odd = { hierarchyTypes: 5, center: {}, direction: "LR", rankSep: 40 };
   expect(optionsOf(odd as never)).toStrictEqual(given);
+  // One type by itself is read as a list of it is
+  const one = { hierarchyTypes: "is_a" } as never;
+  expect(optionsOf(one)).toBe(one);
 });
 
 test.each(["", 0, NaN, "sideways", "toString"])(

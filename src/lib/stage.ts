@@ -186,9 +186,12 @@ export const untracked = (layout: GraphLayout | LayoutFunction) =>
     : layout;
 
 const LISTS = ["hierarchyTypes", "center"];
+// A text is read as the one that is in it
+const isList = (value: unknown) =>
+  Array.isArray(value) || typeof value === "string";
 const isGiven = ([name, value]: [string, unknown]) =>
   value !== null &&
-  (value === undefined || !LISTS.includes(name) || Array.isArray(value));
+  (value === undefined || !LISTS.includes(name) || isList(value));
 
 /**
  * The options but for what is null, or no list where there is to be one, as from a stored setting. A layout of the
