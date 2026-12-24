@@ -269,10 +269,11 @@ export class Placing {
     return placeBefore(name, candidates, before, this.#text);
   }
 
-  // Where a name may have stood that found no free ground
+  // Where a name may have stood that found no free ground. Many more may have stood on pills
   #lastOf(it: Waiting, { ground }: Standing): readonly Candidate[] {
     if (this.#frame.isPills || !ground) return this.#pillsOf(it);
-    return groundsOf(it.name, this.#text);
+    const isFull = this.#board.countOf(isOnGround) >= ON_GROUNDS;
+    return isFull ? [] : groundsOf(it.name, this.#text);
   }
 
   // Closer than whole a name waits for the room that the layout has left

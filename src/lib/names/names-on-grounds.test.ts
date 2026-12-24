@@ -64,3 +64,9 @@ test("once they stand there they stay as the graph grows, and no more join them"
     last.map(({ side }) => side),
   );
 });
+
+test("where all stood over lines before, as on pills, they are no more by that", () => {
+  const usual = hemmed(30)(1);
+  const kept = Array<Standing>(30).fill(usual.get(0)!);
+  expect([...hemmed(30, { kept })(1).keys()]).toEqual([...usual.keys()]);
+});
