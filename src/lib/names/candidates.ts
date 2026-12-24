@@ -39,6 +39,8 @@ export interface Named {
   readonly marked: boolean;
   /** Others stand under it in the picture, and are read by its name */
   readonly leads: boolean;
+  /** So many stand under it that they are read as a family, by its name */
+  readonly family?: boolean | undefined;
   /** Where the layout has left room for it */
   readonly room?: NameRoom | undefined;
 }
@@ -118,9 +120,16 @@ const inRoom = (
   return room.only && name.marked ? [one, { ...one, look: OVER_HEADS }] : [one];
 };
 
+/**
+ * Whether a name may cover any number of lines, of others too. That of a family says what a whole fan is: with lines on
+ * all sides it would have none, and a line that is hidden for a part can still be followed
+ */
+export const coversAny = ({ marked, family }: Named): boolean =>
+  marked || family === true;
+
 const pastHeads = (name: Named, text: Text): Candidate[] => {
-  const { heads, marked } = name;
-  const most = marked ? Infinity : SOME;
+  const { heads } = name;
+  const most = coversAny(name) ? Infinity : SOME;
   return at(beyond(name, text), { heads: true, beyond: heads, most });
 };
 
@@ -206,7 +215,7 @@ export function pillsOf(
   ];
 }
 
-/** Of a name that is to be there in any case: on a pill it covers no arrow head and no more lines, if that can be */
+/** Of a name that may cover any lines: on a pill it covers no arrow head and no more lines, if that can be */
 export function withPills(
   all: readonly Candidate[],
   pills: readonly Candidate[],

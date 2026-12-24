@@ -47,6 +47,7 @@ export function crowdOf(seed: number) {
       ...{ rank: upTo(3), marked: next() < 0.15, leads: next() < 0.2 },
       ...(next() < 0.5 ? { room } : {}),
       size: 3 + upTo(5),
+      family: i % 5 === 0,
       heads: i % 4 === 0 ? 8 : 0,
     });
   });

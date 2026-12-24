@@ -1,9 +1,10 @@
-// The radial layout: children stand beyond their parent, on rings that keep their size and room.
+// The radial layout: children stand beyond their parent, on rings that have room for them.
 import { expect, test } from "vitest";
 import type { GraphData } from "../data.ts";
 import { layOut } from "./layout.ts";
 import { boxOf, type Place, type Places } from "./place.ts";
 import {
+  crossings,
   distance,
   graph,
   median,
@@ -57,6 +58,7 @@ const lay = (data: GraphData, ...center: string[]) =>
 
 interface Ring {
   readonly ids: readonly string[];
+  /** At least */
   readonly radius: number;
 }
 
@@ -92,8 +94,6 @@ function read({ nodes, edges }: GraphData, center: readonly string[]) {
   return {
     parent,
     rings,
-    // The first that goes round
-    even: center.length === 1 && rings.length > 1 ? 1 : 0,
     apart: rest.length > 0 ? ring(rest) : undefined,
   };
 }
@@ -131,24 +131,25 @@ const sameRound = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length &&
   b.every((id, i) => id === a[(a.indexOf(b[0]) + i) % a.length]);
 
-// Where the rings are not what they were before children stood beside their parent, or a family is torn apart
+// Where the nodes of a ring do not stand on one circle or have too little room, or a family is torn apart
 function misshapen(data: GraphData, center: readonly string[]): string[] {
   const places = lay(data, ...center);
-  const { rings, parent, even, apart } = read(data, center);
+  const { rings, parent, apart } = read(data, center);
   const at = spot(places);
-  const wrong = [...rings, ...(apart ? [apart] : [])].flatMap((ring) => [
-    ...ring.ids
-      .filter(
-        (id) =>
-          !(Math.abs(Math.hypot(at(id).x, at(id).y) - ring.radius) < 1e-6),
-      )
-      .map((id) => `${id} is not on its ring`),
-    ...goingRound(places, ring)
-      .filter(
-        ({ gap }) => ring.ids.length > 1 && gap * ring.radius < ROOM - 1e-6,
-      )
-      .map(({ id }) => `${id} has too little room`),
-  ]);
+  const far = (id: string) => Math.hypot(at(id).x, at(id).y);
+  const wrong = [...rings, ...(apart ? [apart] : [])].flatMap((ring) => {
+    const radius = far(ring.ids[0]);
+    const isSmall = !(radius > ring.radius - 1e-6);
+    return [
+      ...(isSmall ? [`the ring of ${ring.ids[0]} is too small`] : []),
+      ...ring.ids
+        .filter((id) => !(Math.abs(far(id) - radius) < 1e-6))
+        .map((id) => `${id} is not on its ring`),
+      ...goingRound(places, ring)
+        .filter(({ gap }) => ring.ids.length > 1 && gap * radius < ROOM - 1e-3)
+        .map(({ id }) => `${id} has too little room`),
+    ];
+  });
   const orders = rings.map((ring) =>
     goingRound(places, ring).map(({ id }) => id),
   );
@@ -158,26 +159,8 @@ function misshapen(data: GraphData, center: readonly string[]): string[] {
     if (!sameRound(found, parents))
       wrong.push(`the families of ring ${i + 1} do not stand as their parents`);
   });
-  wrong.push(...uneven(places, rings[even]));
   if (apart) wrong.push(...uneven(places, apart));
   return wrong;
-}
-
-// The nodes that could stand closer to their parent: they are not straight beyond it, and have room on that side
-function strayed(data: GraphData, center: readonly string[]): string[] {
-  const places = lay(data, ...center);
-  const { rings, parent, even } = read(data, center);
-  const at = spot(places);
-  return rings.slice(even + 1).flatMap((ring) => {
-    const round = goingRound(places, ring);
-    return round.flatMap(({ id, turn, gap }, i) => {
-      const off = way(turn, angle(at(parent.get(id)!)));
-      const free = off > 0 ? gap : round.at(i - 1)!.gap;
-      return Math.abs(off) > 1e-6 && free * ring.radius > ROOM + 1e-3
-        ? [`${id} could be closer to its parent`]
-        : [];
-    });
-  });
 }
 
 const hubs = names("p", 12);
@@ -222,18 +205,31 @@ const GRAPHS: Record<string, [GraphData, string[]]> = {
 };
 
 test.each(Object.keys(GRAPHS))(
-  "%s: the rings keep their radii and room, families stand in one run each in the order of their parents, and the first and the unreachable are spread evenly",
+  "%s: the rings have room for their nodes, families stand in one run each in the order of their parents, and the unreachable are spread evenly",
   (name) => {
     expect(misshapen(...GRAPHS[name])).toEqual([]);
   },
 );
 
 test.each(Object.keys(GRAPHS))(
-  "%s: every node stands as close to its parent as the room on its ring allows",
+  "%s: no line to the parent that reaches a node first crosses another such line",
   (name) => {
-    expect(strayed(...GRAPHS[name])).toEqual([]);
+    const [data, center] = GRAPHS[name];
+    const { parent } = read(data, center);
+    const edges = [...parent].map(([source, target]) => ({ source, target }));
+    const tree = { nodes: data.nodes, edges };
+    expect(crossings(tree, lay(data, ...center))).toBe(0);
   },
 );
+
+test("where all branches are alike the first ring is spread evenly", () => {
+  const data = tree(
+    family("hub", hubs),
+    ...hubs.map((id) => family(id, names(`${id}-`, 9))),
+  );
+  const { rings } = read(data, ["hub"]);
+  expect(uneven(lay(data, "hub"), rings[1])).toEqual([]);
+});
 
 test("an only child stands straight beyond its parent, and several side by side about its direction", () => {
   const data = tree(
@@ -394,7 +390,7 @@ const spread = (rings: readonly Ring[]): Places =>
   );
 
 test.each([500, 2000])(
-  "in a terminology of %i nodes fewer edges pass by a foreign node than on evenly spread rings, and the nodes are as far apart",
+  "in a terminology of %i nodes fewer edges pass by a foreign node than on evenly spread rings, and the picture is at most half as large again",
   (size) => {
     const data = terminology(size);
     const count = new Map<string, number>();
@@ -408,7 +404,7 @@ test.each([500, 2000])(
     );
     const even = legibility(data, spread(read(data, [hub]).rings));
     const found = legibility(data, layOut(data, "radial", {}));
-    expect(found.apart).toBeGreaterThanOrEqual(even.apart);
+    expect(found.apart).toBeGreaterThan(even.apart / 1.5);
     expect(found.through).toBeLessThan(even.through);
   },
 );

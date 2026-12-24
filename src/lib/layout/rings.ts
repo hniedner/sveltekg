@@ -2,15 +2,25 @@ import type { GraphData } from "../data.ts";
 import { neighbours, onCircle, type Place, type Places } from "./place.js";
 
 // Between two rings, and at least between two nodes of one
-const GAP = 120;
+export const GAP = 120;
 export const ROOM = 60;
 
-/** The radius of each ring, from the inside out, by how many nodes it has; a first one of one node is in the middle */
-export function radiiOf(counts: readonly number[]): number[] {
-  let radius = counts[0] === 1 ? -GAP : -GAP / 2;
+// Where rings are larger than their nodes need them they also stand further from each other, by these parts of what they
+// are too large: of the usual distance and of the ring. Between two large rings close together lines would run along them
+const [WIDER, STEEPER] = [0.3, 0.05];
+
+/**
+ * The radius of each ring, from the inside out, by how many nodes it has; a first one of one node is in the middle.
+ * `size`: how many times as large as its nodes need it a ring is at least
+ */
+export function radiiOf(counts: readonly number[], size = 1): number[] {
+  const more = size - 1;
+  const gap = GAP * (1 + WIDER * more);
+  let radius = counts[0] === 1 ? -gap : -gap / 2;
   return counts.map((count) => {
-    const needed = count === 1 ? 0 : (count * ROOM) / (2 * Math.PI);
-    radius = Math.max(radius + GAP, needed);
+    const needed = count === 1 ? 0 : (size * count * ROOM) / (2 * Math.PI);
+    const steep = STEEPER * more * Math.max(0, Math.min(radius, needed));
+    radius = Math.max(radius + gap + steep, needed);
     return radius;
   });
 }

@@ -5,13 +5,15 @@ import type { Naming } from "../layout/naming.ts";
 import type { Place } from "../layout/place.ts";
 import type { Graph, Name, Standing } from "./named.ts";
 import type { Disc } from "./through.ts";
-import type { Mark, Way } from "./under.ts";
+import { Things, type Mark, type Way } from "./under.js";
 
 // A node larger than the usual one by this is one that the application points out
 const LARGER = 1.25;
 // Of an arrow head in widths of its line, by the drawing library: how long it is; and what stays free around it
 const HEAD = 5;
 const FREE = 4.5;
+// Under one or two, or in a chain, one sees whom a line leads to; from three on, lines are a fan that needs a name
+const FAMILY = 3;
 
 type Ends = [string, string];
 
@@ -115,17 +117,25 @@ function firstOnes(): (place: Place) => boolean {
   };
 }
 
-/** Answers with the keys of the nodes in the order of the names too */
+/** The graph with the keys of its nodes in the order of the names, and the usual size of a node */
+export interface Read extends Graph {
+  readonly keys: readonly string[];
+  readonly size: number;
+}
+
 export function readGraph(
   graph: DrawnGraph,
   naming: Naming,
   kept: ReadonlyMap<string, Kept>,
-): Graph & { readonly keys: readonly string[]; readonly size: number } {
+): Read {
   const keys = new Map(graph.mapNodes((key, { node }) => [node.id, key]));
   const { order, marked } = ordered(graph, keys, naming);
   const index = new Map(order.map((key, i) => [key, i]));
   const { ways, marks, heads } = readWays(graph, index);
-  const leading = new Set(naming.parents.values());
+  const under = new Map<string, number>();
+  for (const parent of naming.parents.values())
+    under.set(parent, (under.get(parent) ?? 0) + 1);
+  const isOver = (id: string, few: number) => (under.get(id) ?? 0) >= few;
   const isFirst = firstOnes();
   // One without a name leaves its place to the next
   const said = (node: DrawnNode) =>
@@ -139,10 +149,12 @@ export function readGraph(
       room: naming.rooms?.get(node.node.id),
       heads: heads.get(key) ?? 0,
       marked: marked.has(key),
-      leads: leading.has(node.node.id),
+      leads: isOver(node.node.id, 1),
+      family: isOver(node.node.id, FAMILY),
       rank: naming.ranks.get(node.node.id) ?? 0,
       kept: kept.get(key)?.spot,
     };
   });
-  return { names, ways, marks, keys: order, size: usualSize(graph) };
+  const things = new Things(names, ways, marks);
+  return { names, ways, marks, things, keys: order, size: usualSize(graph) };
 }

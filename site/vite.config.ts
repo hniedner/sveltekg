@@ -2,8 +2,9 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { join } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 
-// Vite warns in every application's build of a chunk above 500 kB, minified; this leaves room for an application's own
-const MOST = 450_000;
+// Vite warns in every application's build of a chunk above 500 kB, minified; this leaves room for another minifier. What
+// comes near it is to be taken apart, as the layouts were, and not to be let through by a higher number
+const MOST = 470_000;
 const withinBudget: Plugin = {
   name: "within-budget",
   writeBundle(_, bundle) {

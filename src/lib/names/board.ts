@@ -52,7 +52,7 @@ export class Board {
   #reach: Reach = furthestOf([]);
 
   constructor(
-    { names, ways, marks }: Graph,
+    { names, ways, marks, things }: Graph,
     zooms: Zooms,
     text: Text,
     frame: Frame,
@@ -61,7 +61,8 @@ export class Board {
     this.#text = text;
     this.#frame = frame;
     const beside = frame.isPills ? BEYOND : 0;
-    this.under = new Under(names, ways, marks, zooms.phases, beside);
+    const { phases } = zooms;
+    this.under = new Under(names, ways, marks, phases, beside, things);
     this.#said = frame.isOpen ? undefined : new Said(names, text);
   }
 

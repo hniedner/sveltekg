@@ -1,5 +1,5 @@
 import { lastIn, phasesFrom, type Phase } from "./swell.js";
-import { lastMeeting, type Box, type Placed } from "./through.js";
+import { areApart, lastMeeting, type Box, type Placed } from "./through.js";
 
 // Names that meet at a zoom or closer are so near at that zoom, at most: twice as far as one reaches from its node
 export interface Reach {
@@ -91,6 +91,7 @@ export class Crowd<Name extends Placed> {
   }
 
   #lastWith(name: Placed, other: Placed): number {
+    if (areApart(name, other, this.#zoom)) return 0;
     return lastIn(this.#phases, this.#zoom, (phase) =>
       lastMeeting(name, other, phase),
     );
