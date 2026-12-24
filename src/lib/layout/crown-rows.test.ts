@@ -72,7 +72,7 @@ test.each(SHAPES)(
   },
 );
 
-// Not every picture is clear of it, but most are
+// No promise of the radial layout, but most pictures are to be clear of it
 test("of these pictures at most half have a line through a dot", () => {
   const through = SHAPES.filter(([parents, grand, neighbours, words, view]) => {
     const picture = drawn({ parents, grand, neighbours, words }, view);
