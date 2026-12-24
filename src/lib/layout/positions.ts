@@ -238,8 +238,7 @@ export class Positions {
 
   #isAsked(last: State, data: GraphData): boolean {
     const { latest } = this.#requests;
-    if (!latest) return false;
-    return last.data === data || sameShape(latest.data, data, true);
+    return last.data === data || sameShape(latest!.data, data, true);
   }
 
   // Nobody sees where the nodes stand until the answer is there
@@ -337,7 +336,7 @@ export class Positions {
     if (last.wanted !== wanted) return false;
     // While it is computed there are no places yet to keep
     if (this.#run && !this.#again)
-      return sameShape(last.data, data, readsTypes(last.active));
+      return sameShape(last.data, data, readsTypes(last.active!));
     const kept = data.nodes.filter(({ id }) => last.positions.has(id)).length;
     return kept > 1 || kept === data.nodes.length;
   }

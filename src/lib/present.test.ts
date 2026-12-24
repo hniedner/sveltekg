@@ -133,6 +133,7 @@ test.each([
     forget: call("forget"),
     update: () => arrangement,
     settle: () => false,
+    runOf: () => ({}),
   };
   const view = {
     data: now,
@@ -169,6 +170,7 @@ test.each([true, false])(
     const places = {
       forget: call("forget"),
       update: () => stay,
+      runOf: () => ({}),
       settle(at: boolean) {
         call("settle")(at);
         return true;
@@ -211,6 +213,7 @@ function heardOf(of: GraphData, places: object, fit = false): unknown[] {
     forget: nothing,
     update: () => ({ positions, fit }),
     settle: () => false,
+    runOf: () => ({}),
     ...places,
   };
   present(drawing, all, undefined, view, no);

@@ -39,7 +39,7 @@ function beyond({ kin }: Twig, before?: Places): Twig[] {
 // A ring that hangs on none: in the order in which it stood, new ones last, as a circle is walked from its left
 function ringOf(all: readonly Twig["kin"][], before?: Places): Twig[] {
   const stood = ({ id }: Twig["kin"]) => {
-    const place = before?.get(id);
+    const place = before!.get(id);
     return place ? angleOf(place) : TURN;
   };
   const ring = before ? [...all].sort((a, b) => stood(a) - stood(b)) : all;

@@ -52,11 +52,10 @@ function along(
   parents: ReadonlyMap<string, string>,
 ): Pick<Naming, "order" | "ranks"> {
   const under = new Map(nodes.map(({ id }) => [id, [] as string[]]));
-  parents.forEach((parent, id) => under.get(parent)?.push(id));
+  parents.forEach((parent, id) => under.get(parent)!.push(id));
   // It grows while it is walked
   const order = nodes.map(({ id }) => id).filter((id) => !parents.has(id));
-  for (const id of order)
-    for (const next of under.get(id) ?? []) order.push(next);
+  for (const id of order) for (const next of under.get(id)!) order.push(next);
   return sorted(order, parents);
 }
 
