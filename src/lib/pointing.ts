@@ -1,6 +1,7 @@
 // Which node is pointed at: the one under the mouse or a pen, or the one with the keyboard's ring, whichever came last,
 // and the other one once that ends. The node under the pointer that is told is also the one that looks hovered.
 import type { Drawn } from "./drawing.ts";
+import type { Place } from "./layout/place.ts";
 import type { GraphNode } from "./types.ts";
 
 // The picture is at rest once nothing in it has moved for so long, in milliseconds: until then the drawing library may
@@ -37,6 +38,9 @@ export class Pointing {
   #isRingLast = false;
   // Where the mouse or the pen is; unknown to a finger
   #pointer: "inside" | "outside" | undefined;
+  // Where that is, in pixels, and where it rested before it moved
+  #spot: Place | undefined;
+  #rested: Place | undefined;
   // Pictures since it has moved, or none since the picture began to move
   #pictures = Infinity;
   #isEnded = false;
@@ -58,10 +62,11 @@ export class Pointing {
     this.#looked = looked;
   }
 
-  enter(key: string): void {
+  /** The library has found a node where the pointer was when it began to look */
+  enter(key: string, spot: Place): void {
     this.#under = key;
     if (this.#pointer === "outside") return;
-    if (this.#resting !== undefined && this.#pictures > SOON) return;
+    if (this.#resting !== undefined && !this.#isSoughtAt(spot)) return;
     this.#at = key;
     this.#isRingLast = false;
     this.#later();
@@ -73,7 +78,9 @@ export class Pointing {
   }
 
   /** The mouse or the pen moves in the drawing */
-  move(): void {
+  move({ x, y }: Place): void {
+    if (this.#pictures > SOON) this.#rested = this.#spot;
+    this.#spot = { x, y };
     if (this.#pointer !== "inside" || this.#at !== this.#under) this.#forget();
     this.#pictures = 0;
     this.pointer("inside");
@@ -163,6 +170,15 @@ export class Pointing {
     this.leave();
   }
 
+  // While the picture moves: whether the pointer has come there by itself. A look that comes late may be of where it
+  // rested before, and is then to be done anew
+  #isSoughtAt({ x, y }: Place): boolean {
+    if (this.#pictures > SOON) return false;
+    const isLate = x === this.#rested?.x && y === this.#rested.y;
+    if (isLate) this.#forget();
+    return !isLate;
+  }
+
   // A picture may take longer than that
   #rest(): void {
     if (this.#isRunning || this.#sigma.getCamera().isAnimating())
@@ -223,13 +239,13 @@ export function pointing(
 ): Pointing {
   const [sigma] = parts;
   const it = new Pointing(...parts);
-  sigma.on("enterNode", ({ node }) => it.enter(node));
+  sigma.on("enterNode", ({ node, event }) => it.enter(node, event));
   sigma.on("leaveNode", () => it.leave());
   sigma.on("afterRender", () => it.drawn());
   sigma.on("leaveStage", () => it.pointer("outside"));
   sigma.on("nodeDragEnd", () => it.drop());
   sigma.on("kill", () => it.end());
-  sigma.getMouseCaptor().on("mousemove", () => it.move());
+  sigma.getMouseCaptor().on("mousemove", (event) => it.move(event));
   sigma.getTouchCaptor().on("touchdown", () => it.touch());
   sigma.getContainer().addEventListener("pointercancel", () => it.cancel());
   sigma.getCamera().on("updated", () => it.moved());

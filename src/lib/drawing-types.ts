@@ -100,6 +100,8 @@ export interface DrawingEvents {
     event: MouseEvent | TouchEvent,
     waits: boolean,
   ): void;
+  /** The press that was told last is told once more, by what else the browser sends of it */
+  onAgain(): void;
   /** Fingers move. `keep` has them move nothing, and `stay` keeps the page from scrolling by them */
   onFingers(at: readonly Place[], keep: () => void, stay: () => void): void;
   /** As `onFingers`, of the mouse or a pen */
