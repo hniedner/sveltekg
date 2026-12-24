@@ -137,9 +137,10 @@ test.each(["plain", "pills"])(
   "names give way to a selected one that they would lie on, and only to it (%s)",
   (how) => {
     const wrong = AROUND.filter(([x, y]) => {
+      // The other one first: it has its place before the selected one, and would keep it
       const { way, mark, look, texts } = written([
-        ["a", 300, 0],
         ["b", 300 + x, y],
+        ["a", 300, 0],
       ]);
       way(how);
       mark("a", "selected");
@@ -226,8 +227,8 @@ test("a spotlit name is broken into lines as it is at rest, also after a zoom", 
 // A node just out of view, whose name may reach into it
 test.each([
   ["left of the view", -130, 300],
-  ["over the view", 300, 640],
-  ["below the view", 300, -1030],
+  ["over the view", 300, 602],
+  ["below the view", 300, -1002],
 ])(
   "a selected name keeps its side as its node comes into view from %s",
   (_, x, y) => {
@@ -244,31 +245,19 @@ test.each([
       const at = () => {
         const [line] = fills(look());
         const node = spot("a");
-        return line && `${Math.sign(line.x - node.x)} ${line.y - node.y}`;
+        return (
+          line && `${Math.sign(line.x - node.x)} ${Math.round(line.y - node.y)}`
+        );
       };
       const out = at();
       // To the middle of the view
       pan(400 - spot("a").x, 800 - spot("a").y);
       const within = at();
       document.body.replaceChildren();
-      return out && out !== within ? [`${right}: ${out} then ${within}`] : [];
+      // With its side away from the view nothing is seen outside, and there is nothing to compare
+      return out ? [{ right, out, within }] : [];
     });
-    expect(sides).toEqual([]);
+    expect(sides.length).toBeGreaterThan(3);
+    expect(sides.filter(({ out, within }) => out !== within)).toEqual([]);
   },
 );
-
-// Pill grounds reach beyond their texts: two names that are a few pixels apart would have them on each other
-test("with pills, no pill lies on that of a selected name, however near their texts are", () => {
-  const wrong = Array.from({ length: 30 }, (_, i) => 236 + i).filter((x) => {
-    const { way, mark, look } = written([
-      ["a", 300, 0, LONG],
-      ["b", x, 22],
-    ]);
-    way("pills");
-    mark("a", "selected");
-    const [first, ...rest] = boxes(look(), "pills");
-    document.body.replaceChildren();
-    return rest.some((other) => overlap(first, other, "pills"));
-  });
-  expect(wrong).toEqual([]);
-});

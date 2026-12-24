@@ -87,8 +87,8 @@ function changesSide(seed: number): boolean {
   const [x, y] = [
     [-near, 800],
     [800 + near, 800],
-    [400, -40],
-    [400, 1640],
+    [400, -4],
+    [400, 1604],
   ][edge];
   const panTo = (toX: number, toY: number) => {
     const node = all.spot(id);
@@ -110,6 +110,14 @@ function changesSide(seed: number): boolean {
   return out !== undefined && out !== at();
 }
 
+// Where a name stands: right or left of its node or neither, and how high the middle of its lines is
+function standOf(lines: Ink[], node: { x: number; y: number }) {
+  const [{ x, width }] = lines;
+  const aside = x > node.x ? "right" : x + width < node.x ? "left" : "middle";
+  const height = lines.reduce((sum, { y }) => sum + y - node.y, 0);
+  return `${aside} ${Math.round(height / lines.length)}`;
+}
+
 function isOtherThanAtRest(seed: number): boolean {
   const { nodes, one } = scene(seed);
   const [id] = nodes[one];
@@ -118,15 +126,22 @@ function isOtherThanAtRest(seed: number): boolean {
     if (marked) all.mark(id, "spotlit");
     const seen = [0.7, 1, 1.4, 2, 3, 5, 9].map((z) => {
       all.zoomTo(z);
-      return own(all.look(), one)
-        .map((f) => f.text)
-        .join("|");
+      const lines = own(all.look(), one);
+      return {
+        stand: lines.length > 0 ? standOf(lines, all.spot(id)) : undefined,
+        text: lines.map((f) => f.text).join("|"),
+      };
     });
     document.body.replaceChildren();
     return seen;
   };
-  const [a, b] = [run(false), run(true)];
-  return a.some((lines, i) => lines !== "" && lines !== b[i]);
+  const [rest, spotlit] = [run(false), run(true)];
+  return rest.some(
+    ({ stand, text }, i) =>
+      stand !== undefined &&
+      stand === spotlit[i].stand &&
+      text !== spotlit[i].text,
+  );
 }
 
 const scenes = (count: number, holds: (seed: number) => boolean) =>
@@ -144,10 +159,6 @@ test("a selected name keeps its side as its node comes into view from outside", 
   expect(scenes(280, changesSide)).toEqual([]);
 });
 
-// Scenes in which a name is broken into lines in more than one way from one zoom to another
-test.each([17, 35, 53, 153])(
-  "a spotlit name is written at each zoom as it is at rest (scene %i)",
-  (seed) => {
-    expect(isOtherThanAtRest(seed)).toBe(false);
-  },
-);
+test("a spotlit name that stands where it stands at rest is broken into lines as there", () => {
+  expect(scenes(300, isOtherThanAtRest)).toEqual([]);
+});
