@@ -59,6 +59,10 @@ export const TREES: Record<string, (size: number) => GraphData> = {
 export const farHub = (size: number): GraphData =>
   treeOf(size, (i) => (i <= 120 ? Math.max(0, i - 4) : 120));
 
+/** So many neighbours of `n0`, and so many more that hang on the first of them */
+export const twoHubs = (first: number, second: number): GraphData =>
+  treeOf(1 + first + second, (i) => (i <= first ? 0 : 1));
+
 /** One to three parents to a node, and circles by them */
 export function manyParents(size: number, seed = 4): GraphData {
   const next = random(seed);
@@ -107,3 +111,12 @@ export function nearest(places: Places): number {
   });
   return least;
 }
+
+/** Without some of its nodes */
+export const without = (
+  { nodes, edges }: GraphData,
+  isGone: (id: string) => boolean,
+): GraphData => ({
+  nodes: nodes.filter(({ id }) => !isGone(id)),
+  edges: edges.filter(({ source, target }) => ![source, target].some(isGone)),
+});

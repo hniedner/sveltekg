@@ -142,8 +142,8 @@ the whole view is an overview. The larger a branch is, the more of the circle it
 for no two lines of a tree to cross. There are two exceptions. Where a node has several parents, the lines to those that do
 not lead to the middle first may cross others. And where a node far out has a very large family, so that the rings would have
 to be more than two and a half times as large for it, its lines may run across the middle. A graph that grows keeps its rings
-as large as they are while there is room, and its columns up to 120 nodes; one that shrinks keeps its rings down to 80, so
-that one node more does not turn the picture.
+as large as they are while there is room, and its columns up to 120 nodes; one that shrinks keeps its rings down to 80, and
+may stay up to half as large again as it has to be, so that one node more or less does not turn the picture.
 
 `layoutOptions` has:
 

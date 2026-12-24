@@ -15,6 +15,7 @@ import {
   overDots,
   radiusOf,
   TREES,
+  twoHubs,
 } from "../../../test/ringed.ts";
 import type { GraphData } from "../data.ts";
 import { arrange } from "./layout.ts";
@@ -89,6 +90,25 @@ test("only the lines of a very large family far out may cross others, and only w
   expect(crossings({ nodes: data.nodes, edges }, places)).toBe(0);
   expect(nearest(places)).toBeGreaterThan(59);
 });
+
+test.each([
+  [90, 15],
+  [80, 25],
+  [70, 40],
+  [60, 50],
+  [50, 60],
+  [30, 90],
+  [20, 200],
+  [100, 100],
+])(
+  "two joined nodes with families of %i and %i have no line across another, and the picture is at most twice as large as its rings",
+  (first, second) => {
+    const data = twoHubs(first, second);
+    const { places } = lay(data);
+    expect(crossings(data, places)).toBe(0);
+    expect(radiusOf(places) / leastRadius(data)).toBeLessThan(2);
+  },
+);
 
 // The edges by which each node hangs on the one that reaches it first
 const treeIn = (data: GraphData, parents: ReadonlyMap<string, string>) => ({

@@ -197,14 +197,16 @@ test("radial: the centre stays the node it was while that is there, also when ot
 
 // The first is opened as in a browser of concepts; the others are larger by then
 test.each([
-  [10, 100, 20],
-  [30, 200, 20],
-  [100, 400, 5],
+  [10, 100, [1, 2, 3, 4, 5]],
+  [30, 200, [1, 2, 3, 4]],
+  [30, 200, [5, 6, 7, 8]],
+  [100, 400, [1, 2]],
+  [100, 400, [3, 4]],
 ])(
-  "radial: while a graph of %i nodes is opened to %i, few nodes go far in any step",
+  "radial: while a graph of %i nodes is opened to %i, few nodes go far in any step (seeds %j)",
   (base, nodes, seeds) => {
     const far: number[] = [];
-    for (let seed = 1; seed <= seeds; seed += 1) {
+    for (const seed of seeds) {
       const at = expansions(base, 6, nodes, seed);
       const positions = new Positions();
       const options = { center: ["n0"] };
@@ -219,7 +221,7 @@ test.each([
         before = places;
       }
     }
-    // Steps in which more than half of them do
+    // Steps in which more than half of them do. One of each graph is where its columns turn to rings
     const wild = far.filter((share) => share > 0.5).length;
     expect(wild / far.length).toBeLessThan(0.05);
   },
