@@ -7,9 +7,6 @@ import {
   Program,
   extremityArrow,
   layerFill,
-  pathCurved,
-  pathLine,
-  pathLoop,
   sdfCircle,
   sdfDiamond,
   sdfRectangle,
@@ -35,8 +32,7 @@ import { marking } from "./marking.js";
 import { OCTAGON } from "./octagon.js";
 import { coversOf } from "./covers.js";
 import { dressed } from "./dress.js";
-import { pathRanks, RANKS } from "./path-ranks.js";
-import { pathRound, ROUND } from "./path-round.js";
+import { ONE, pathOne } from "./path-one.js";
 import { pictures } from "./picture.js";
 import { beginAll } from "./programs.js";
 import { mapped } from "./mapped.js";
@@ -74,14 +70,7 @@ const PRIMITIVES = {
     ],
   },
   edges: {
-    // The size of a loop and the bend of a curve are attributes of the edge, also of one of several
-    paths: [
-      pathLine(),
-      { ...pathCurved(), spread: undefined },
-      pathRanks(),
-      pathRound(),
-      { ...pathLoop(), spread: undefined },
-    ],
+    paths: [pathOne()],
     extremities: [noWiderThanDots(extremityArrow())],
   },
 } as const;
@@ -105,11 +94,8 @@ const stylesWith = (size: Singles["size"]) =>
       color: ofEdge("color"),
       size: doubled(ofEdge("width")),
       depth: edgeDepth,
-      path: { attribute: "path" },
-      curvature: { attribute: "curvature" },
-      ...RANKS,
-      ...ROUND,
-      selfLoopPath: "loop",
+      path: "one",
+      ...ONE,
       head: "arrow",
     },
   }) as const;

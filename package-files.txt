@@ -250,10 +250,8 @@ package/dist/own.d.ts
 package/dist/own.js
 package/dist/pan.d.ts
 package/dist/pan.js
-package/dist/path-ranks.d.ts
-package/dist/path-ranks.js
-package/dist/path-round.d.ts
-package/dist/path-round.js
+package/dist/path-one.d.ts
+package/dist/path-one.js
 package/dist/pen-touches.d.ts
 package/dist/pen-touches.js
 package/dist/picture.d.ts
