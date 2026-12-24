@@ -4,6 +4,7 @@ import { isClear, showFromAway } from "./away.js";
 import { Board, shownAs, type Shown } from "./board.js";
 import {
   candidatesOf,
+  coversAny,
   freeSpots,
   pillsOf,
   placeBefore,
@@ -109,7 +110,7 @@ export class Placing {
       if (this.#isNameless(name)) continue;
       const isFirst = index < FIRST && !this.#frame.isOpen;
       const plain = candidatesOf(name, index, under, this.#text, isFirst);
-      const candidates = name.marked
+      const candidates = coversAny(name)
         ? withPills(plain, this.#pillsOf({ name, index }))
         : plain;
       this.#board.widen(candidates);

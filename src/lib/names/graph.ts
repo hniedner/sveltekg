@@ -12,6 +12,8 @@ const LARGER = 1.25;
 // Of an arrow head in widths of its line, by the drawing library: how long it is; and what stays free around it
 const HEAD = 5;
 const FREE = 4.5;
+// Under one or two, or in a chain, one sees whom a line leads to; from three on, lines are a fan that needs a name
+const FAMILY = 3;
 
 type Ends = [string, string];
 
@@ -125,7 +127,10 @@ export function readGraph(
   const { order, marked } = ordered(graph, keys, naming);
   const index = new Map(order.map((key, i) => [key, i]));
   const { ways, marks, heads } = readWays(graph, index);
-  const leading = new Set(naming.parents.values());
+  const under = new Map<string, number>();
+  for (const parent of naming.parents.values())
+    under.set(parent, (under.get(parent) ?? 0) + 1);
+  const isOver = (id: string, few: number) => (under.get(id) ?? 0) >= few;
   const isFirst = firstOnes();
   // One without a name leaves its place to the next
   const said = (node: DrawnNode) =>
@@ -139,7 +144,8 @@ export function readGraph(
       room: naming.rooms?.get(node.node.id),
       heads: heads.get(key) ?? 0,
       marked: marked.has(key),
-      leads: leading.has(node.node.id),
+      leads: isOver(node.node.id, 1),
+      family: isOver(node.node.id, FAMILY),
       rank: naming.ranks.get(node.node.id) ?? 0,
       kept: kept.get(key)?.spot,
     };

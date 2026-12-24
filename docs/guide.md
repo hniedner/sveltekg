@@ -94,12 +94,16 @@ a size, and an edge is the wider the more it rests on:
 Labels have the font of the element around the graph and the colour of `--skg-label`. `labels` says how the names of the nodes
 are written:
 
-| `labels` | What is written                                                                                               |
-| -------- | ------------------------------------------------------------------------------------------------------------- |
-| `plain`  | the default: a name stands where nothing else is, beside, over or under its node                              |
-| `pills`  | each name on a ground of its own, which may cover up to eight lines of other nodes where nothing free is left |
-| `off`    | the shape of the graph alone; only nodes that are hovered, selected, spotlit or current have their name       |
+| `labels` | What is written                                                                                                        |
+| -------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `plain`  | the default: a name stands where nothing else is, beside, over or under its node, or else on a ground over a few lines |
+| `pills`  | each name on a ground of its own, which may cover up to eight lines of other nodes where nothing free is left          |
+| `off`    | the shape of the graph alone; only nodes that are hovered, selected, spotlit or current have their name                |
 
+- In `radial`, a node with three or more under it is read by all that hangs on it. Where nothing else is free its name covers
+  a part of any number of lines, on a ground, those of other nodes too. The same holds in every layout for the root and for
+  nodes that you draw larger. With `pills` it holds for such families in `hierarchy` too. No name covers a node or another
+  name, and the head of an arrow only where a name that is to be there in any case has no other place.
 - `pills` name more nodes where edges are dense, from about 80 nodes on, in `hierarchy` and `radial`. In a graph with much
   room they bring nothing, and under `force` little, since there nodes are in the way, which no name covers.
 - A change of `labels` moves nothing in the drawing, and leaves the graph as text and the names for assistive technology as
@@ -138,8 +142,12 @@ are written:
 each neighbour has a row of its own in a column at the left or at the right, with what ranks above the middle over it. Where
 the view would cut more than seven of ten names in two columns, the same stands in one, and what ranks above the middle in
 steps that lead down to it. With more than 100 nodes that can be reached from the middle, they stand on rings around it, and
-the whole view is an overview. A graph that grows keeps its columns up to 120 nodes, and one that shrinks its rings down to
-80, so that one node more does not turn the picture.
+the whole view is an overview. The larger a branch is, the more of the circle it has, and the rings are as large as it takes
+for no two lines of a tree to cross. There are two exceptions. Where a node has several parents, the lines to those that do
+not lead to the middle first may cross others. And where a node far out has a very large family, so that the rings would have
+to be more than two and a half times as large for it, its lines may run across the middle. A graph that grows keeps its rings
+as large as they are while there is room, and its columns up to 120 nodes; one that shrinks keeps its rings down to 80, and
+may stay up to half as large again as it has to be, so that one node more or less does not turn the picture.
 
 `layoutOptions` has:
 
