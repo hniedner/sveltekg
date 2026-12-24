@@ -126,6 +126,40 @@ test("the keyboard gets past a long text with one key and is back at its summary
   await expect(summary).toBeInViewport();
 });
 
+test("a text with a largest height scrolls in itself, by the wheel and with the focus, lets the page scroll on at its end, and is printed whole", async ({
+  page,
+}) => {
+  await withoutWebGL2(page);
+  await page.goto("/?case=text");
+  const { graph, own } = parts(page);
+  await expect(own("Heart")).toBeVisible();
+  const list = graph.locator("details > ul");
+  const height = async () => (await list.boundingBox())!.height;
+  const whole = await height();
+  expect(whole).toBeGreaterThan(600);
+  await page.evaluate(() =>
+    document.documentElement.style.setProperty("--skg-text-height", "200px"),
+  );
+  await expect.poll(height).toBeLessThanOrEqual(200);
+  const scrolled = () => list.evaluate(({ scrollTop }) => scrollTop);
+  const paged = () => page.evaluate(() => window.scrollY);
+  // The page itself has something to scroll
+  await page.setViewportSize({ width: 640, height: 260 });
+  await own("Heart").focus();
+  await own("Chest").focus();
+  await expect(own("Chest")).toBeInViewport();
+  expect(await scrolled()).toBeGreaterThan(400);
+  // At its end the wheel is the page's
+  await list.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const { x, y } = (await list.boundingBox())!;
+  await page.mouse.move(x + 50, y + 20);
+  await page.mouse.wheel(0, 100);
+  await expect.poll(paged).toBeGreaterThan(0);
+  await page.emulateMedia({ media: "print" });
+  await expect.poll(height).toBeGreaterThanOrEqual(whole);
+});
+
 test("the other nodes in an entry have the look of links", async ({ page }) => {
   await withoutWebGL2(page);
   await page.goto("/?case=text");

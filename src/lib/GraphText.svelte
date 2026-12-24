@@ -165,7 +165,7 @@
         {words.toEnd}
       </button>
     {/if}
-    <ul bind:this={list}>
+    <ul class="skg-list" bind:this={list}>
       {#each entries as { node, leaving, arriving } (node.id)}
         <li class="skg-item" tabindex="-1">
           {#if onclick}
@@ -221,7 +221,7 @@
   {:else if sent}
     <!-- For who reads the page without a script, and until it is there: no button, since none would do anything. The browser
       takes the list away unseen, and makes the entries above when the text is opened -->
-    <ul>
+    <ul class="skg-list">
       {#each entries as entry (entry.node.id)}
         {@const lines = linesOf(entry)}
         <li>
