@@ -83,7 +83,7 @@
     "graphology": "^0.26.0",
     "graphology-layout-forceatlas2": "^0.10.1",
     "graphology-types": "^0.24.8",
-    "sigma": "~4.1.2"
+    "sigma": "4.1.2"
   },
   "peerDependencies": {
     "svelte": "^5.59.2"
