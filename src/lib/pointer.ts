@@ -20,6 +20,24 @@ export interface Handlers {
   readonly background: () => void;
 }
 
+interface Listens {
+  readonly onnodeclick: Handlers["click"] | undefined;
+  readonly onnodedblclick:
+    ((node: GraphNode, click: NodeClick) => void) | undefined;
+  readonly onbackgroundclick: (() => void) | undefined;
+}
+
+/** What the application listens to by the time of a click */
+export const handlersOf = (now: () => Listens): Handlers => ({
+  click: (node, click) => now().onnodeclick?.(node, click),
+  dblclick(node, click) {
+    const { onnodedblclick } = now();
+    onnodedblclick?.(node, click);
+    return onnodedblclick !== undefined;
+  },
+  background: () => now().onbackgroundclick?.(),
+});
+
 // In pixels, as far as the library lets a finger roll in a tap: a hand does not hold a pointer quite still
 const STILL = 10;
 

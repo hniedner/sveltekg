@@ -20,7 +20,7 @@
   import { setOver } from "./over.js";
   import { own } from "./own.js";
   import { PicturesAsked } from "./pictures-asked.svelte.js";
-  import { Pointer, type Handlers } from "./pointer.js";
+  import { handlersOf, Pointer } from "./pointer.js";
   import { present, type Shown, type Wish } from "./present.js";
   import { start, untracked, type Stage } from "./stage.js";
   import { edgeMuted, nodeStates } from "./states.js";
@@ -167,14 +167,11 @@
     return pictures.ask(options);
   }
 
-  const clicks: Handlers = {
-    click: (node, click) => onnodeclick?.(own<Node>(node), click),
-    dblclick: (node, click) => {
-      onnodedblclick?.(own<Node>(node), click);
-      return onnodedblclick !== undefined;
-    },
-    background: () => onbackgroundclick?.(),
-  };
+  const clicks = handlersOf(() => ({
+    onnodeclick: own(onnodeclick),
+    onnodedblclick: own(onnodedblclick),
+    onbackgroundclick,
+  }));
   const pointer = new Pointer(clicks);
 
   const menus = $derived<Menus>({
