@@ -237,7 +237,7 @@ window. The browser's own menu then stays away.
 Two callbacks tell of the node a user is at, and they are not the same:
 
 - `oncurrent` hears of the node that the keys act on. It stays that when the focus leaves the drawing. A press tells of it too,
-  before its click. That click is the pressed node's, also when what you show then moves the drawing.
+  before its click. The click, or the menu it asks for, is that of what was pressed, also when what you show then moves the drawing.
 - `onnodepoint` hears of the node that is pointed at by now, and of `undefined` when none is: the one that the mouse or a pen
   has come to, or that got the visible focus of the keyboard, whichever was last, and the other one when that ends. It is for a
   passing mark in another view, which hands its own to `pointedNode`. `pointedNode` mutes nothing, moves no view, and

@@ -1,12 +1,10 @@
-import type { Place } from "./layout/place.ts";
 import type { Under } from "./drawing-types.ts";
 import type { GraphEdge, GraphNode, MenuPoint } from "./types.ts";
 
 type Press = MouseEvent | TouchEvent;
 
-// How long a finger stays for a menu, in milliseconds, and how far it may tremble, in pixels
+// How long a finger stays for a menu, in milliseconds
 const LONG = 500;
-const STILL = 10;
 
 /** Where in the window it is; of a finger that is lifted, where that was */
 export const pointOf = (event: Press): MenuPoint => {
@@ -44,7 +42,6 @@ export function menuOf({ node, edge }: Under, menus: Menus): Tell {
 
 /** A press on the drawing that asks for a menu: with the secondary button, as the browser says, or with a finger that stays */
 export class MenuPress {
-  #from: Place = { x: 0, y: 0 };
   #waiting: ReturnType<typeof setTimeout> | undefined;
   #asked = false;
   #secondary = false;
@@ -66,14 +63,13 @@ export class MenuPress {
     return this.isOther || this.#waiting !== undefined;
   }
 
-  down(event: Press, at: Place, tell: Tell): void {
+  down(event: Press, tell: Tell): void {
     this.end();
     this.#asked = false;
     this.#secondary = "button" in event && event.button !== 0;
     // A finger beside one by which the page scrolls does not take that back
     this.#cancelled &&= areBeside(event);
     if (!tell || !isFinger(event)) return;
-    this.#from = { x: at.x, y: at.y };
     const point = pointOf(event);
     this.#waiting = setTimeout(() => this.#ask(tell, point), LONG);
   }
@@ -88,13 +84,6 @@ export class MenuPress {
   taken(): void {
     this.#untold?.();
     this.#untold = undefined;
-  }
-
-  /** The fingers are here by now. Answers whether they are to move nothing */
-  move([first, second]: readonly Place[]): boolean {
-    const { x, y } = this.#from;
-    if (second || Math.hypot(first.x - x, first.y - y) > STILL) this.end();
-    return this.isStill;
   }
 
   /** The browser is about to open its own menu, also for a primary press, as a Mac does with Ctrl */
@@ -119,7 +108,7 @@ export class MenuPress {
     this.#cancelled = true;
   }
 
-  /** The finger is lifted, or the drawing goes */
+  /** The finger moves on, is lifted or gets another beside it, or the drawing goes */
   end(): void {
     clearTimeout(this.#waiting);
     this.#waiting = undefined;

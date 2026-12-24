@@ -1,5 +1,5 @@
-// A click on a node whose press has the page push the drawing away from under the pointer, by what it then shows of the
-// node: it is the pressed node's all the same.
+// A press that has the page push the drawing away from under the pointer, by what it then shows of the current node: a
+// click, a long press and a menu are of what was pressed all the same.
 import { expect, test, type Page } from "@playwright/test";
 import { settle, spots, watch, type Rgb, type Spot } from "./page.ts";
 import { finger, pen, tabletPen } from "./touch.ts";
@@ -122,5 +122,90 @@ test("a node that goes between press and release is not clicked, nor is what is 
   await page.mouse.up();
   await settle(page);
   await expect(events(page)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+/** So far under a node that it is at the pointer once the drawing has been pushed */
+const under = ({ x, y }: Spot): Spot => ({ x, y: y + 30 });
+/** Where a point in the window is in the drawing by then */
+const above = ({ x, y }: Spot): Spot => ({ x, y: y - 30 });
+
+test("a press beside the nodes that pushes one under the pointer is a click beside them", async ({
+  page,
+}) => {
+  const { errors, home, pushed, at } = await open(page);
+  await page.mouse.move(...at(under(home.a)));
+  await page.mouse.down();
+  await expect.poll(pushed).toBe(30);
+  await page.mouse.up();
+  await expect(events(page)).toHaveText(["background"]);
+  expect(errors).toEqual([]);
+});
+
+const PRESSED: [string, (home: Record<Id, Spot>) => Spot][] = [
+  ["a", ({ a }) => a],
+  ["a-b", ({ a, b }) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })],
+  ["background", ({ a }) => under(a)],
+];
+
+for (const [name, placeOf] of PRESSED) {
+  test(`a finger that stays in the window while its press on ${name} pushes the drawing asks for the menu of that, and clicks nothing`, async ({
+    page,
+  }) => {
+    await page.clock.install();
+    const { drawing, errors, home, pushed } = await open(
+      page,
+      "act-moved-menu",
+    );
+    await page.clock.pauseAt(Date.now() + 60_000);
+    const spot = placeOf(home);
+    await finger(drawing, "start", [spot]);
+    await expect.poll(pushed).toBe(30);
+    // It trembles
+    const { x, y } = above(spot);
+    await finger(drawing, "move", [{ x: x + 1, y }]);
+    await page.clock.runFor(700);
+    await expect(events(page)).toHaveText([`menu ${name}`]);
+    await finger(drawing, "end", [], { x: x + 1, y });
+    await page.clock.runFor(700);
+    await expect(events(page)).toHaveText([`menu ${name}`]);
+    expect(errors).toEqual([]);
+  });
+
+  test(`the secondary button on ${name} asks for the menu of that, also where its press pushes the drawing`, async ({
+    page,
+  }) => {
+    const { errors, home, pushed, at } = await open(page, "act-moved-menu");
+    await page.mouse.move(...at(placeOf(home)));
+    await page.mouse.down({ button: "right" });
+    await expect.poll(pushed).toBe(30);
+    await page.mouse.up({ button: "right" });
+    await expect(events(page)).toHaveText([`menu ${name}`]);
+    expect(errors).toEqual([]);
+  });
+}
+
+test("a finger that has moved the view is no first tap: two taps right after it are a double click", async ({
+  page,
+}) => {
+  const { drawing, errors, home } = await open(page, "act-dblclick");
+  // All of it at once to the drawing library, however slow the machine is
+  await page.clock.setFixedTime(Date.now());
+  const ground = under(under(home.a));
+  // Further than a finger rolls in a tap, and no further than the node is large. It rests before it is lifted
+  const moved = { x: ground.x + 12, y: ground.y };
+  await finger(drawing, "start", [ground]);
+  await finger(drawing, "move", [moved]);
+  await finger(drawing, "move", [moved]);
+  await finger(drawing, "end", [], moved);
+  for (let tap = 0; tap < 2; tap += 1) {
+    await finger(drawing, "start", [home.a]);
+    await finger(drawing, "end", [], home.a);
+  }
+  await expect(events(page)).toHaveText([
+    "click a",
+    "click a",
+    "double click a",
+  ]);
   expect(errors).toEqual([]);
 });
