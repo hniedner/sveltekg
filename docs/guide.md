@@ -509,7 +509,8 @@ out from either by more than 3 to 1. What you set stays as you set it:
 - `--skg-label` alone has a dark page's drawing white under dark labels and dark under light ones.
 - On a light page neither token changes the other: for a dark drawing there set both.
 - `--skg-drawing: Canvas` is the page's own surface. With `transparent` the drawing cannot tell what is under it: nodes that
-  are hovered or muted, and the edges, then look as on a light one.
+  are hovered or muted, and the edges, then look as on a light one, and the labels are white on a dark page: set `--skg-label`
+  with it. So they are too in a picture of `toPng` without its surface.
 
 In Chrome and Edge before 123 and Safari before 17.5, which lack CSS `light-dark()`, the drawing stays light.
 

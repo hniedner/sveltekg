@@ -76,9 +76,6 @@
   position: absolute;
   visibility: hidden;
   background-color: inherit;
-  transition:
-    color 1ms,
-    background-color 1ms;
   pointer-events: none;
 }
 
