@@ -1,7 +1,16 @@
 // A graph in a pane whose size the user sets, and which the application hides for a while
 import { expect, test, type Page } from "@playwright/test";
 import { wheel } from "./gestures.ts";
-import { atRest, decode, pixels, picture, unlike, watch } from "./page.ts";
+import {
+  atRest,
+  decode,
+  pixels,
+  picture,
+  settle,
+  slowClockAndFrames,
+  unlike,
+  watch,
+} from "./page.ts";
 import { lookAtSizes, type Shot } from "./panes.ts";
 
 // The first picture alone can take five seconds on a loaded machine
@@ -151,5 +160,36 @@ test("a graph that was hidden looks from the first frame on as it did before", a
   expect(shots.length).toBeGreaterThan(0);
   expect(unlike(await decode(page, shots[0].png), before)).toBeLessThan(0.1);
   expect(unlike(await pixels(drawing, "device"), before)).toBeLessThan(0.01);
+  expect(errors).toEqual([]);
+});
+
+test("a layout that has just begun draws nothing while its graph is hidden, and goes on to its end when it is shown", async ({
+  page,
+}) => {
+  test.slow();
+  const { errors } = watch(page);
+  // So slow that it is on its way for long
+  await page.addInitScript(slowClockAndFrames);
+  await page.goto("/?case=pane-cqh-force");
+  const drawing = drawingOf(page);
+  await expect(page.locator("canvas").first()).toBeAttached(SLOW);
+  await expect(drawing).toHaveAttribute("aria-busy", "true");
+  const taken = await lookAtSizes(page);
+  await page.getByRole("button", { name: "Hide the graph" }).click();
+  await expect(drawing).toBeHidden();
+  // What was under way when it was hidden
+  await settle(page);
+  await taken();
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 1000)));
+  expect((await taken()).written).toBe(0);
+  await expect(page.locator(".skg-drawing")).toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
+  await page.getByRole("button", { name: "Show the graph" }).click();
+  await expect(drawing).toHaveAttribute("aria-busy", "false", {
+    timeout: 60_000,
+  });
+  expect((await taken()).written).toBeGreaterThan(5);
   expect(errors).toEqual([]);
 });

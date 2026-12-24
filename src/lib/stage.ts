@@ -6,10 +6,11 @@ import type { Drawing, DrawingEvents, Under } from "./drawing-types.ts";
 import type { Positions } from "./layout/positions.ts";
 import { Pen } from "./label-pen.js";
 import type { Seen } from "./layout/seen.ts";
+import type { Clock } from "./layout/settle.ts";
 import { lettersOf } from "./legible.js";
 import { MenuPress, type Tell } from "./menu-press.js";
 import type { Pointer } from "./pointer.ts";
-import { sizing } from "./sizing.js";
+import { framesOf, sizing } from "./sizing.js";
 import type { GraphLayout, GraphNode, LayoutFunction } from "./types.ts";
 
 /** The drawing and where its nodes stand, once the library is loaded */
@@ -18,6 +19,8 @@ export interface Stage {
   readonly positions: Positions;
   /** To be called when something was drawn. Answers whether it can be looked at, or something else will take its place */
   readonly drew: () => boolean;
+  /** For what moves there: it rests while the element is hidden */
+  readonly clock: Clock;
 }
 
 interface Hears {
@@ -132,7 +135,8 @@ export function start(
         onRestored: () => hears.lost(false),
       });
       const drew = () => size.drew() && positions.awaited !== "anew";
-      hears.ready({ drawing: own, positions, drew });
+      const clock = framesOf(element);
+      hears.ready({ drawing: own, positions, drew, clock });
     })
     .catch((error: unknown) => {
       if (ended) return;

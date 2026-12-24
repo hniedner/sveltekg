@@ -173,7 +173,7 @@ A graph that grows or shrinks keeps its picture, also where its nodes and edges 
 new neighbours, or else lost the most: it stays where it is, and the others glide to their places. `force` settles from
 where the nodes are. Under `concentric` and `grid` the nodes stay, and new ones go near their neighbours. `relayout()` lays
 all out from the start. While `force` settles for the first time, nodes that are added start it again, so pass a graph that
-arrives in parts in few steps.
+arrives in parts in few steps. While the graph is hidden, as by `display: none`, `force` waits, and goes on when it is shown.
 
 ## A layout of your own
 

@@ -1,4 +1,5 @@
 // The size of the view: a page may hide it, and open it in steps.
+import { FRAMES, type Clock } from "./layout/settle.js";
 import { UNSEEN, type Seen } from "./layout/seen.js";
 
 type Size = Seen["view"];
@@ -32,6 +33,22 @@ export function hearSizes(
     clearTimeout(waiting);
   };
 }
+
+/** The browser's frames while an element is seen. What is asked for while it is hidden comes once it is shown */
+export const framesOf = (element: HTMLElement): Clock => ({
+  now: FRAMES.now,
+  frame(next) {
+    if (sizeOf(element)) return FRAMES.frame(next);
+    let cancel = () => observer.disconnect();
+    const observer = new ResizeObserver(() => {
+      if (!sizeOf(element)) return;
+      observer.disconnect();
+      cancel = FRAMES.frame(next);
+    });
+    observer.observe(element);
+    return () => cancel();
+  },
+});
 
 // By as much a picture is another one. For less, as where a scrollbar comes, it is no more than fitted into the view
 const OTHER = 0.05;
