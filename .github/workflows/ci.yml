@@ -80,7 +80,7 @@ jobs:
         # The specs in two halves: the whole of them takes Chromium, which draws in software here, some 15 minutes
         half: [1, 2]
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     container:
       image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
       options: --user 1001

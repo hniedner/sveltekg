@@ -265,7 +265,8 @@ They are reached through `bind:this`, in TypeScript with `let graph = $state<Gra
 
 - `fit()` shows the graph whole, `zoomIn()` and `zoomOut()` go a step, `flyTo(id)` goes to a node, and `relayout()` lays the
   graph out anew. While the drawing is loading or taken away they wait for it. Where there is none `flyTo(id)` goes to the
-  node's entry in the text and the others do nothing.
+  node's entry in the text and the others do nothing. `relayout()` takes the size that the drawing has at that moment: where a
+  CSS transition changes it, call it at the end.
 - `toPng({ whole, scale, surface })` promises a `Blob`, a PNG picture of what is in view with its labels, or with `whole: true`
   of the whole graph. `scale` is its pixels to one of the page, 2 if it is not given, and `surface: false` leaves the
   background out. It is rejected with an `Error` that says why where there can be none: without WebGL2, without nodes, while the
