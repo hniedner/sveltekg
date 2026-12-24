@@ -1,13 +1,19 @@
-// What the names are told of a graph's arrows, and of a node that much of it is joined to.
+// What the names are told of a drawn graph: its arrows, a node that much of it is joined to, and who makes way.
 import { expect, test } from "vitest";
 import { Keys, toGraph } from "../graph.ts";
 import type { Naming } from "../layout/naming.ts";
 import { resolveStyles } from "../style.ts";
 import { readGraph } from "./graph.ts";
+import { givesWay } from "./named.ts";
 import { graph } from "../../../test/graphs.ts";
 
 // The nodes in a row, 100 apart; `widths`: of the edges, in their order
-function read(ids: string, edges: string, widths: number[] = []) {
+function read(
+  ids: string,
+  edges: string,
+  widths: number[] = [],
+  ranks: Naming["ranks"] = new Map(),
+) {
   const data = graph(ids, edges);
   const places = new Map(
     data.nodes.map(({ id }, i) => [id, { x: 100 * i, y: 40 * i }]),
@@ -21,7 +27,7 @@ function read(ids: string, edges: string, widths: number[] = []) {
   });
   const naming: Naming = {
     order: ids.split(" "),
-    ranks: new Map(),
+    ranks,
     parents: new Map(),
   };
   const { names, marks } = readGraph(drawn, naming, new Map());
@@ -70,4 +76,14 @@ test.each([
   const { name } = read("a b c d e", edges);
   expect(name("a").marked).toBe(isMarked);
   expect(name("b").marked).toBe(false);
+});
+
+test("a node that the layout ranks lower makes way for one ranked higher, and not the other way", () => {
+  const ranks = new Map([
+    ["a", 1],
+    ["b", 2],
+  ]);
+  const { name } = read("a b", "", [], ranks);
+  expect(givesWay(name("b"), name("a"), 1)).toBe(true);
+  expect(givesWay(name("a"), name("b"), 1)).toBe(false);
 });
