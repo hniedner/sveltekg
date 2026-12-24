@@ -18,12 +18,20 @@ function stage() {
   let ids = ["a", "b", "c"];
   let isGliding = false;
   const looks = new Set<string>();
+  const container = new EventTarget();
+  // What the library has hovered: it tells of another one only
+  let under: string | undefined;
   const library = Object.assign(sigma, {
     getGraph: () => ({ hasNode: (key: string) => ids.includes(key) }),
     getCamera: () => Object.assign(camera, { isAnimating: () => isGliding }),
     getMouseCaptor: () => mouse,
     getTouchCaptor: () => fingers,
-    setNodeState(key: string, state: { pointed?: boolean }) {
+    getContainer: () => container,
+    setNodeState(
+      key: string,
+      state: { pointed?: boolean; isHovered?: boolean },
+    ) {
+      if (state.isHovered === false && under === key) under = undefined;
       if (state.pointed === undefined) return;
       if (state.pointed) looks.add(key);
       else looks.delete(key);
@@ -40,8 +48,8 @@ function stage() {
   // All is at rest at first
   vi.advanceTimersByTime(LONG);
   // The library tells of a node that is left and of the next one together
-  let under: string | undefined;
   const over = (key?: string) => {
+    if (key === under) return;
     if (under !== undefined) sigma.emit("leaveNode", { node: under });
     under = key;
     if (key !== undefined) sigma.emit("enterNode", { node: key });
@@ -55,6 +63,8 @@ function stage() {
     },
     /** The mouse moves, and the library has yet to look what is there */
     move: () => void mouse.emit("mousemove"),
+    /** The browser takes the pointer for itself, as to scroll the page by it */
+    cancel: () => void container.dispatchEvent(new Event("pointercancel")),
     /** So many pictures are drawn */
     frames: (count: number) => {
       for (let i = 0; i < count; i += 1) sigma.emit("afterRender");
@@ -188,7 +198,7 @@ test("a node that the mouse itself comes to is told at once while the picture mo
   expect(looks()).toEqual([]);
 });
 
-test("a mouse that moves on a node which has come under it while the picture moves has come to it", async () => {
+test("a mouse that moves once a node has passed under it is on what the library finds there then, and has not been on that node", async () => {
   const { draw, point, over, frames, move, told } = stage();
   point();
   draw(["a", "b", "c"], false);
@@ -196,7 +206,15 @@ test("a mouse that moves on a node which has come under it while the picture mov
   over("c");
   expect(await told(LONG)).toEqual([]);
   move();
+  expect(await told()).toEqual([]);
+  over("c");
   expect(await told()).toEqual(["c"]);
+  frames(10);
+  over("a");
+  expect(await told()).toEqual([undefined]);
+  move();
+  over("b");
+  expect(await told()).toEqual(["b"]);
 });
 
 test("what the library finds a few pictures after the mouse has moved is where the mouse has come to", async () => {
@@ -304,6 +322,47 @@ test("a drawing that has come to its end is asked for nothing any more", async (
   tell("kill");
   await told(LONG);
   expect(looks()).toEqual(["a"]);
+});
+
+test("a pen that the browser takes for itself points at nothing, until it comes again", async () => {
+  const { point, over, cancel, camera, told, looks } = stage();
+  point("a");
+  expect(await told()).toEqual(["a"]);
+  cancel();
+  expect(await told()).toEqual([undefined]);
+  expect(looks()).toEqual([]);
+  // The page scrolls, and the library still looks at where the pen was
+  camera();
+  over("b");
+  expect(await told(LONG)).toEqual([]);
+  expect(looks()).toEqual([]);
+  point("b");
+  expect(await told(LONG)).toEqual(["b"]);
+});
+
+test("a node that a finger scrolls the page over is told of nothing, and looks so no more; tapped after that it does", async () => {
+  const { touch, cancel, told, looks } = stage();
+  touch("a");
+  await told();
+  cancel();
+  expect(await told(LONG)).toEqual([]);
+  expect(looks()).toEqual([]);
+  touch("a");
+  expect(await told(LONG)).toEqual([]);
+  expect(looks()).toEqual(["a"]);
+});
+
+test("a mouse that comes after a tap on a node is not on that", async () => {
+  const { touch, move, over, told, looks } = stage();
+  touch("a");
+  await told(LONG);
+  // The library has yet to look where it is
+  move();
+  move();
+  expect(await told()).toEqual([]);
+  over("b");
+  expect(await told(LONG)).toEqual(["b"]);
+  expect(looks()).toEqual(["b"]);
 });
 
 test("a node that a finger touches looks pointed at also while the nodes are on their way", async () => {

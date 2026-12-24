@@ -231,7 +231,7 @@ Two callbacks tell of the node a user is at, and they are not the same:
   passing mark in another view, which hands its own to `pointedNode`. `pointedNode` mutes nothing, moves no view, and
   `onnodepoint` hears nothing of it.
 
-A touch points at nothing, so let nothing depend on `onnodepoint`. It also hears of a node without a move of the user: when
+A finger points at nothing, nor does a pen that scrolls the page, so let nothing depend on `onnodepoint`. It also hears of a node without a move of the user: when
 a layout or a move of the view has ended with another node under a pointer that rests, and of none when the node goes. So do
 not move the view from it.
 

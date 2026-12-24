@@ -10,6 +10,7 @@ import {
   type Rgb,
   type Spot,
 } from "./page.ts";
+import { finger, penOver, penScrolls } from "./touch.ts";
 
 const COLOURS = {
   a: [208, 0, 0],
@@ -119,10 +120,15 @@ test("a node that passes under a mouse at rest while the view glides is not told
   await press(page, "Show it whole");
   await run(20);
   await press(page, "Fly to a");
-  await run(24);
-  await to((await spots(drawing)).b!);
-  await run(4);
-  await expect(told(page)).toHaveText(["b"]);
+  await run(18);
+  // It goes along with it: how many frames the browser takes to look what is there is its own
+  await expect
+    .poll(async () => {
+      await to((await spots(drawing)).b!);
+      await run(1);
+      return told(page).allTextContents();
+    })
+    .toEqual(["b"]);
   const { b } = await spots(drawing);
   await run(1);
   expect((await spots(drawing)).b).not.toEqual(b);
@@ -242,4 +248,36 @@ test.describe("by a finger", () => {
     await expect(told(page)).toHaveText([]);
     expect(errors).toEqual([]);
   });
+});
+
+test("a pen points as the mouse does, and at nothing once the page scrolls by it", async ({
+  page,
+}) => {
+  const { drawing, errors, home, to, looks } = await open(page, "point-shared");
+  await penOver(drawing, home.b);
+  await expect(told(page)).toHaveText(["b"]);
+  await expect.poll(looks).toEqual(["b"]);
+  await penScrolls(drawing, home.b);
+  await expect(told(page)).toHaveText(["b", "none"]);
+  await expect.poll(looks).toEqual([]);
+  for (let i = 0; i < 20; i += 1) await settle(page);
+  await expect(told(page)).toHaveText(["b", "none"]);
+  await to(home.b);
+  await expect(told(page)).toHaveText(["b", "none", "b"]);
+  expect(errors).toEqual([]);
+});
+
+test("a finger that scrolls the page over a node points at nothing, and the node does not look so after it", async ({
+  page,
+}) => {
+  const { drawing, errors, home, looks } = await open(page, "point-shared");
+  await finger(drawing, "start", [home.b]);
+  await settle(page);
+  const moved = { x: home.b.x, y: home.b.y - 12 };
+  await finger(drawing, "move", [moved]);
+  await finger(drawing, "cancel", [], moved);
+  for (let i = 0; i < 20; i += 1) await settle(page);
+  expect(await looks()).toEqual([]);
+  await expect(told(page)).toHaveText([]);
+  expect(errors).toEqual([]);
 });

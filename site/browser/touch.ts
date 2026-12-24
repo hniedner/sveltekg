@@ -81,6 +81,22 @@ export async function swipe(drawing: Locator, steps: Spot[][]) {
   await session.detach();
 }
 
+/** A pen over the drawing, which does not touch it */
+export const penOver = (drawing: Locator, at: Spot) =>
+  drawing.evaluate((element, { x, y }) => {
+    const { left, top } = element.getBoundingClientRect();
+    element.querySelector(".sigma-mouse")!.dispatchEvent(
+      new PointerEvent("pointermove", {
+        clientX: left + x,
+        clientY: top + y,
+        pointerType: "pen",
+        pointerId: 20,
+        isPrimary: true,
+        bubbles: true,
+      }),
+    );
+  }, at);
+
 // A pen, which has no touch events, as the browser that scrolls by it tells: it takes the pen after a few pixels
 export const penScrolls = (drawing: Locator, from: Spot) =>
   drawing.evaluate((element, { x, y }) => {

@@ -14,6 +14,7 @@ type Seen = Pick<
   Drawn,
   | "on"
   | "getGraph"
+  | "getContainer"
   | "getCamera"
   | "getMouseCaptor"
   | "getTouchCaptor"
@@ -59,7 +60,11 @@ export class Pointing {
 
   enter(key: string): void {
     this.#under = key;
-    if (this.#resting === undefined || this.#pictures <= SOON) this.#come();
+    if (this.#pointer === "outside") return;
+    if (this.#resting !== undefined && this.#pictures > SOON) return;
+    this.#at = key;
+    this.#isRingLast = false;
+    this.#later();
   }
 
   leave(): void {
@@ -69,12 +74,13 @@ export class Pointing {
 
   /** The mouse or the pen moves in the drawing */
   move(): void {
+    if (this.#pointer !== "inside" || this.#at !== this.#under) this.#forget();
     this.#pictures = 0;
     this.pointer("inside");
-    if (this.#at !== this.#under) this.#come();
   }
 
   touch(): void {
+    this.#forget();
     this.#pictures = 0;
     this.pointer(undefined);
   }
@@ -85,16 +91,21 @@ export class Pointing {
     this.#later();
   }
 
+  /** The browser has taken it for itself, as to scroll the page */
+  cancel(): void {
+    this.#at = undefined;
+    this.#pointer = "outside";
+    this.#later();
+  }
+
   drawn(): void {
     this.#pictures += 1;
   }
 
   // Sigma (4.1.2) has a dragged node hovered to the end of the drag, and looks for what is under the pointer no more once
   // that has left the drawing: let go out there, the node would stay hovered
-  drop(key: string): void {
-    if (this.#pointer !== "outside") return;
-    this.#sigma.setNodeState(key, { isHovered: false });
-    this.leave();
+  drop(): void {
+    if (this.#pointer === "outside") this.#forget();
   }
 
   /**
@@ -144,10 +155,12 @@ export class Pointing {
     this.#isEnded = true;
   }
 
-  #come(): void {
-    this.#at = this.#under;
-    this.#isRingLast = false;
-    this.#later();
+  // What was hovered by a finger, by a pointer that has left or by passing under one: the library is to look anew where
+  // it is now, and tells then of the same node too
+  #forget(): void {
+    if (this.#isDrawn(this.#under))
+      this.#sigma.setNodeState(this.#under, { isHovered: false });
+    this.leave();
   }
 
   // A picture may take longer than that
@@ -155,7 +168,7 @@ export class Pointing {
     if (this.#isRunning || this.#sigma.getCamera().isAnimating())
       return this.moved();
     this.#resting = undefined;
-    this.#at = this.#under;
+    if (this.#pointer !== "outside") this.#at = this.#under;
     this.#later();
   }
 
@@ -214,10 +227,11 @@ export function pointing(
   sigma.on("leaveNode", () => it.leave());
   sigma.on("afterRender", () => it.drawn());
   sigma.on("leaveStage", () => it.pointer("outside"));
-  sigma.on("nodeDragEnd", ({ node }) => it.drop(node));
+  sigma.on("nodeDragEnd", () => it.drop());
   sigma.on("kill", () => it.end());
   sigma.getMouseCaptor().on("mousemove", () => it.move());
   sigma.getTouchCaptor().on("touchdown", () => it.touch());
+  sigma.getContainer().addEventListener("pointercancel", () => it.cancel());
   sigma.getCamera().on("updated", () => it.moved());
   return it;
 }

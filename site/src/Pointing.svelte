@@ -102,6 +102,7 @@
       {selected}
       {spotlight}
       {pointedNode}
+      gestures={page === "point-shared" ? "shared" : "drawing"}
       {showNode}
       {onnodepoint}
     />
