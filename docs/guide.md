@@ -104,8 +104,11 @@ are written:
   a part of any number of lines, on a ground, those of other nodes too. The same holds in every layout for the root and for
   nodes that you draw larger. With `pills` it holds for such families in `hierarchy` too. No name covers a node or another
   name, and the head of an arrow only where a name that is to be there in any case has no other place.
-- `pills` name more nodes where edges are dense, from about 80 nodes on, in `hierarchy` and `radial`. In a graph with much
-  room they bring nothing, and under `force` little, since there nodes are in the way, which no name covers.
+- With `plain`, a dozen names at most, those that matter most of the ones that find no free ground where the whole graph is
+  seen, stand over up to three lines each, also over those of their own node. The others show as the view comes closer.
+- `pills` name more nodes where lines are in the way, in a small graph as in a large one, and most in `hierarchy`. Where
+  every name finds free ground they bring nothing, and under `force` little, since there nodes are in the way, which no name
+  covers.
 - A change of `labels` moves nothing in the drawing, and leaves the graph as text and the names for assistive technology as
   they are. A PNG shows what the drawing shows.
 - A name is on up to three lines. The nodes that matter most in the layout have theirs first, and more appear as the view
