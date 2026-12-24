@@ -1,0 +1,124 @@
+// What the pen tells the canvas: where the lines of a name and of an edge's label stand, what they stand on, and in which
+// font. When a name is written at all is for labels-written.test.ts.
+import { expect, test } from "vitest";
+import {
+  INK,
+  recorder,
+  SURFACE,
+  withFonts,
+  type Ink,
+} from "../../test/label-stage.ts";
+import { Pen } from "./label-pen.ts";
+import { BEYOND } from "./label-text.ts";
+
+withFonts();
+
+const SIDES = { width: 400, height: 300 };
+const AT = { x: 100, y: 120 };
+
+function pen() {
+  const element = document.createElement("div");
+  element.style.color = INK;
+  element.style.backgroundColor = SURFACE;
+  element.style.font = "16px Georgia";
+  const canvas = document.createElement("canvas");
+  element.append(canvas);
+  document.body.append(element);
+  const { drawn } = recorder(canvas);
+  const it = new Pen(canvas, element);
+  it.begin(SIDES);
+  const of = (does: Ink["does"]) => drawn().filter((ink) => ink.does === does);
+  return { it, element, of };
+}
+
+const block = (lines: string[], side: "above" | "below" | "right" = "right") =>
+  ({ lines, side, w: 60, h: 20 * lines.length + 4 }) as const;
+
+const centre = ({ x, y, width }: Ink) => ({ x: x + width / 2, y });
+
+test("the lines of a name are a line apart, evenly about its place", () => {
+  const { it, of } = pen();
+  it.block(block(["one", "two", "six"]), AT, "nothing");
+  const downs = of("fill").map(({ y }) => y - AT.y);
+  [-it.height, 0, it.height].forEach((down, i) =>
+    expect(downs[i]).toBeCloseTo(down, 10),
+  );
+});
+
+test("a plate reaches beyond its text at both sides", () => {
+  const { it, of } = pen();
+  it.block(block(["one"]), AT, "plate");
+  const [plate] = of("plate");
+  expect(plate.width).toBe(60 + 2 * BEYOND);
+  expect(plate.x).toBe(AT.x - 30 - BEYOND);
+});
+
+// Its lines leave more free than letters need: the pill is less high than they are
+test.each([
+  ["above", "ends where its lines end, towards the node below", 1, 1],
+  ["below", "begins where its lines begin, towards the node above", -1, -1],
+  ["right", "has its middle at that of its lines, beside the node", 0, 0],
+] as const)("a pill %s its node %s", (side, _, edge, end) => {
+  const { it, of } = pen();
+  const written = block(["one"], side);
+  it.block(written, AT, "pill");
+  const [pill] = of("border");
+  expect(pill.height).toBeLessThan(written.h);
+  const nearer = pill.y + (pill.height * (1 + edge)) / 2;
+  expect(nearer).toBeCloseTo(AT.y + (end * written.h) / 2, 10);
+});
+
+test("measuring the label of an edge leaves the font of the names as it was", () => {
+  const { it, of } = pen();
+  it.slantedWidth("is a");
+  it.block(block(["Heart"]), AT, "nothing");
+  expect(of("fill")[0].font).not.toContain("italic");
+});
+
+test("the label of an edge is measured anew in another font", () => {
+  const { it, element } = pen();
+  const before = it.tagOf(["part of"]).width;
+  element.style.fontSize = "32px";
+  it.begin(SIDES);
+  expect(it.tagOf(["part of"]).width).toBeGreaterThan(before * 1.5);
+});
+
+test("a line of an edge's label is cut so that it fits with its ground", () => {
+  const { it } = pen();
+  const cut = it.cutTag("a relation with a long name", 100);
+  expect(cut).toMatch(/^a rel.*…$/);
+  expect(it.tagOf([cut]).width).toBeLessThanOrEqual(100);
+});
+
+test("the label of an edge is slanted, its lines centred on a ground that holds them, with a sharp border", () => {
+  const { it, of } = pen();
+  it.tag(["a longer line", "of"], AT);
+  const [ground] = of("plate");
+  const [border] = of("border");
+  const lines = of("fill");
+  [-it.height / 2, it.height / 2].forEach((down, i) =>
+    expect(lines[i].y - AT.y).toBeCloseTo(down, 10),
+  );
+  for (const line of lines) {
+    expect(line.font).toContain("italic");
+    expect(centre(line).x).toBe(AT.x);
+    expect(line.x - ground.x).toBeGreaterThanOrEqual(BEYOND);
+  }
+  expect(ground.height).toBeGreaterThanOrEqual(2 * it.height);
+  expect(ground.x + ground.width / 2).toBe(AT.x);
+  expect(ground.y + ground.height / 2).toBe(AT.y);
+  expect(border).toMatchObject({
+    ...{ x: ground.x, y: ground.y },
+    ...{ width: ground.width, height: ground.height, join: "miter" },
+  });
+});
+
+test("after the label of an edge a name is written where it belongs, upright", () => {
+  const { it, of } = pen();
+  it.tag(["is a"], { x: 300, y: 200 });
+  it.block(block(["one"]), AT, "nothing");
+  const name = of("fill")[1];
+  expect(name.x).toBe(AT.x - 30);
+  expect(name.y).toBe(AT.y);
+  expect(name.font).not.toContain("italic");
+});
