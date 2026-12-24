@@ -96,7 +96,7 @@ test("a name that has free room at its node, away from all else, is there", () =
   expect(wrong(withoutNeed)).toEqual([]);
 });
 
-test("close up every name is on three lines at most, and only from far closer on more", () => {
+test("close up every name is on three lines at most", () => {
   const many = wrong((_, shown, closer) =>
     closer < 16 ? [...shown].filter(([, { lines }]) => lines.length > 3) : [],
   );
