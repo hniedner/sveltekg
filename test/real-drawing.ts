@@ -10,6 +10,16 @@ import { browser, frames, sizes, type Browser } from "./drawn-graph.ts";
 import { FakeSigma } from "./fake-sigma.ts";
 import MapHost from "./MapHost.svelte";
 
+// All that the drawing has made since the test began
+let made: FakeSigma[] = [];
+// One for all tests of a file: the drawing's class extends it, and takes it once
+class Noted extends FakeSigma {
+  constructor(...asked: ConstructorParameters<typeof FakeSigma>) {
+    super(...asked);
+    made.push(this);
+  }
+}
+
 export const VIEW = { width: 1000, height: 600 };
 
 // A canvas that takes all it is told, which the labels are written on
@@ -52,16 +62,8 @@ export async function realGraph(at: At, props: Props = {}, on: Browser = {}) {
     new Map(nodes.map(({ id }) => [id, places.get(id)!]));
   const edges: GraphEdge[] = [];
   const all = { nodes: nodesOf(at), edges, label: "Anatomy", layout };
-  const made: FakeSigma[] = [];
-  const library = await import("sigma");
-  vi.spyOn(library, "default").mockImplementation(
-    class extends FakeSigma {
-      constructor(...asked: ConstructorParameters<typeof FakeSigma>) {
-        super(...asked);
-        made.push(this);
-      }
-    } as never,
-  );
+  made = [];
+  vi.spyOn(await import("sigma"), "default").mockImplementation(Noted as never);
   const view = render(MapHost, { ...all, ...props } as never);
   await waitFor(() => {
     if (made.length === 0) throw new Error("no drawing yet");
