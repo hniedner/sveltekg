@@ -141,3 +141,16 @@ button:not([class]) {
 .narrow-graph {
   width: 20rem;
 }
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.about {
+  height: 30px;
+}
+.about-far {
+  height: 80px;
+}
