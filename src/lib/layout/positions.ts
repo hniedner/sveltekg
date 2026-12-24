@@ -14,6 +14,7 @@ import { Requests, Unusable, type Answer } from "./request.js";
 import type { Place, Places } from "./place.ts";
 import { UNSEEN, type Seen } from "./seen.js";
 import {
+  asBefore,
   beforeOf,
   isOtherForm,
   directionOf,
@@ -196,13 +197,14 @@ export class Positions {
       !this.#stays(last, data, asked(name, last.active, options))
     )
       return this.#layOut(data, name, options);
-    if (!sameShape(last.data, data, readsTypes(last.active)))
+    const next = asBefore(last, data);
+    if (!sameShape(last.data, next, readsTypes(last.active)))
       return {
-        positions: this.#layOutAgain(last, last.active, data, options),
+        positions: this.#layOutAgain(last, last.active, next, options),
         fit: isOtherForm(last, this.#state!),
       };
     // Other objects for the same graph move nothing, nor end what moves
-    this.#state = { ...last, data };
+    this.#state = { ...last, data: next };
     return { positions: last.positions, fit: false };
   }
 
