@@ -116,6 +116,27 @@ test.each([
   },
 );
 
+test("a graph that was read for one picture is read again for the next, where names that stand by now keep their places", () => {
+  const { parts } = partsOf(100);
+  const read = vi.spyOn(parts.sigma.getGraph(), "forEachEdge");
+  const chooser = new Chooser(parts, () => TEXT);
+  chooser.moved({ arrived: true, naming: namingOf(100) });
+  const times = (act: () => void) => {
+    read.mockClear();
+    act();
+    return read.mock.calls.length;
+  };
+  chooser.ends(1);
+  chooser.refresh(1, true);
+  // In another window
+  expect(times(() => chooser.refresh(2, true))).toBe(1);
+  // Nor is it what a glimpse has read that is there again after it
+  const back = chooser.keep();
+  chooser.ends(4);
+  back();
+  expect(times(() => chooser.refresh(4, true))).toBe(1);
+});
+
 test("made again, room is only for names that must be there, where all stand in one column", () => {
   const column = chooserOf(5, namingOf(5, roomFor(5, true)));
   // None of them is marked

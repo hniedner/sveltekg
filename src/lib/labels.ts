@@ -2,7 +2,7 @@
 // is wrong in many scripts, and lets labels lie over each other.
 import { writeEdge } from "./edge-label.js";
 import type { DrawnGraph } from "./graph.ts";
-import { Pen } from "./label-pen.js";
+import { Pen, type Ruler } from "./label-pen.js";
 import { WIDEST } from "./label-text.js";
 import type { LabelWay } from "./label-way.ts";
 import type { Place } from "./layout/place.ts";
@@ -120,9 +120,15 @@ function namesIn(parts: Parts, pen: Pen, way: () => LabelWay) {
 
 // What becomes of the graph while it is drawn
 const changesOf = (choice: Chooser, pen: Pen) => ({
+  /** By which another graph is laid out before it is drawn: it measures names as they are written then */
+  ruler(): Ruler {
+    pen.takeFont();
+    pen.forget();
+    return pen;
+  },
   /** A node stands elsewhere */
   changed: () => choice.stale(),
-  /** Other styles: `isOther` if a label or the size of a node is another one */
+  /** Other styles: `isOther` if a label, the size of a node or the head of an arrow is another one */
   restyled(isOther: boolean): void {
     if (isOther) choice.stale();
   },

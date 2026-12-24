@@ -1,6 +1,6 @@
 // How much is looked at to find out where names have room, for nodes that lie as no layout of the package has them: it
 // must go with the number of nodes, and not with its square. An application's own layout can answer with such places.
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { graph } from "../../test/graphs.ts";
 import { Keys, toGraph } from "./graph.ts";
 import { namingOf } from "./layout/naming.ts";
@@ -9,7 +9,9 @@ import type { Phase } from "./names/swell.ts";
 import { Crowd, furthestOf } from "./names/crowd.ts";
 import { spotAt } from "./names/spots.ts";
 import { resolveStyles } from "./style.ts";
-import { Under, type Way } from "./names/under.ts";
+import { finished } from "./names/parts.ts";
+import { Placing } from "./names/place.ts";
+import { Things, Under, type Way } from "./names/under.ts";
 import type { Place } from "./layout/place.ts";
 
 const COUNT = 1500;
@@ -65,6 +67,26 @@ test("of a column of nodes with their names beside them none is held against a n
     crowd.add({ ...node, ...spot });
   }
   expect(times()).toBe(0);
+});
+
+test("lines that have been put into cells already are not gone through again to place the names", () => {
+  const names = [0, 1].map((i) => ({
+    ...{ label: "A name", x: 400 * i, y: 0, size: 10, rank: 0 },
+    ...{ heads: 0, marked: false, leads: false },
+  }));
+  const ways: Way[] = [{ points: [0, 0, 400, 0], from: 0, to: 1 }];
+  const things = new Things(names, ways, []);
+  const again = vi.spyOn(ways, "flatMap");
+  const phases = [{ from: 0, to: Infinity, at: 1, by: 0 }];
+  const text = { width: () => 60, height: 16, cut: () => "", most: 200 };
+  const placing = new Placing(
+    { names, ways, marks: [], things },
+    { far: 0.25, whole: 1, phases },
+    text,
+    { shows: () => true },
+  );
+  expect(finished(placing.to(1)).size).toBe(2);
+  expect(again).not.toHaveBeenCalled();
 });
 
 const SPOTS = (["right", "left", "above", "below"] as const).map((side) =>
