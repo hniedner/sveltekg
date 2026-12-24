@@ -1,6 +1,6 @@
 // What `Positions` keeps from one change of the data to the next.
 import type { GraphData } from "../data.ts";
-import type { LayoutOptions } from "../types.ts";
+import type { GraphEdge, GraphNode, LayoutOptions } from "../types.ts";
 import { bent } from "./bends.js";
 import { runsOf, type RunOf } from "./drawn.js";
 import { SeenForce } from "./force-seen.js";
@@ -11,6 +11,7 @@ import { usualGap } from "./place-new.js";
 import type { Place, Places } from "./place.ts";
 import type { Before } from "./radial.ts";
 import type { Seen } from "./seen.ts";
+import { RANKED } from "./wanted.js";
 
 export interface Arrangement {
   /** The same map as before when no node was placed or removed */
@@ -75,6 +76,50 @@ export const beforeOf = (
   places: fromOrigin(positions, origin, dragged),
   sizes: drawn?.sizes,
 });
+
+// An edge may be there several times
+function numbered(keys: readonly string[]): string[] {
+  const counts = new Map<string, number>();
+  return keys.map((key) => {
+    const count = counts.get(key) ?? 0;
+    counts.set(key, count + 1);
+    return `${count} ${key}`;
+  });
+}
+
+// Those that were there before in the order they had then, each of the others in the place it has now
+function inOrderOf<Of>(
+  before: readonly Of[],
+  now: readonly Of[],
+  keyOf: (one: Of) => string,
+): readonly Of[] {
+  const last = new Map(
+    numbered(before.map(keyOf)).map((key, index) => [key, index]),
+  );
+  const at = numbered(now.map(keyOf)).map((key) => last.get(key));
+  const stood = [...now.keys()].filter((index) => at[index] !== undefined);
+  const sorted = [...stood].sort((a, b) => at[a]! - at[b]!);
+  if (sorted.every((index, i) => index === stood[i])) return now;
+  const all = [...now];
+  stood.forEach((index, i) => (all[index] = now[sorted[i]]));
+  return all;
+}
+
+const nodeKey = ({ id }: GraphNode) => id;
+const edgeKey = ({ source, target, type }: GraphEdge) =>
+  JSON.stringify([source, target, type]);
+
+/**
+ * The data as they are laid out where the picture is to stay. The layouts with ranks take from the order of the data what
+ * nothing else tells, as that of leaves, and a server that is asked anew may answer in another
+ */
+export function asBefore({ active, data }: State, now: GraphData): GraphData {
+  if (data === now || !RANKED.has(active!)) return now;
+  const nodes = inOrderOf(data.nodes, now.nodes, nodeKey);
+  const edges = inOrderOf(data.edges, now.edges, edgeKey);
+  // The same object is known at once for the same graph
+  return nodes === now.nodes && edges === now.edges ? now : { nodes, edges };
+}
 
 /** A hierarchy that has grown runs the same way as before, also where that was chosen for it */
 export const directionOf = ({ drawn }: State, { direction }: LayoutOptions) =>
