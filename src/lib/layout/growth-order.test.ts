@@ -118,3 +118,30 @@ test("data in the order of the last picture are laid out as they are, also with 
   const { edges } = asBefore(last, { ...grown, edges: reversed(twice).edges });
   expect(edges).toEqual(twice.edges);
 });
+
+test("of two edges between the same nodes each keeps its place by its type", () => {
+  const typed = (types: string): GraphData => ({
+    ...graph("a b"),
+    edges: [...types].map((type) => ({ source: "a", target: "b", type })),
+  });
+  const last = { active: "hierarchy", data: typed("xy") } as State;
+  expect(asBefore(last, typed("yx")).edges).toEqual(typed("xy").edges);
+});
+
+test("the same data in another order are put into that of the picture once, not at each later change of the drawing", () => {
+  let reads = 0;
+  const { nodes, edges } = reversed(plus(LEAVES, "e", "e>r"));
+  const counted: GraphData = {
+    nodes,
+    get edges() {
+      reads += 1;
+      return edges;
+    },
+  };
+  const positions = new Positions();
+  positions.update(LEAVES, "hierarchy", {});
+  const { positions: places } = positions.update(counted, "hierarchy", {});
+  reads = 0;
+  expect(positions.update(counted, "hierarchy", {}).positions).toBe(places);
+  expect(reads).toBe(0);
+});
