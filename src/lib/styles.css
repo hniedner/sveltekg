@@ -93,8 +93,9 @@
   right: 0.5rem;
   bottom: 0.5rem;
   box-sizing: border-box;
-  width: 10rem;
-  height: 6.5rem;
+  /* Of the drawing's, on a phone */
+  width: min(10rem, 30%);
+  aspect-ratio: 20 / 13;
   overflow: hidden;
   /* The dots have the colours that are chosen for the drawing's surface */
   background-color: var(--skg-drawing, #ffffff);
@@ -299,25 +300,30 @@
   border-radius: 0.25rem;
 }
 
-/* Beside the field, or below it on a narrow page: its room does not go with its text, so that what is said moves
-   nothing */
-.skg-said {
-  flex: 1 1 14rem;
-  min-height: 1.5em;
-  line-height: 1.5;
-}
-
-/* Over what comes after it, a drawing too */
-.skg-options {
+/* Under the field and over what comes after it, a drawing too: what one types moves nothing on the page */
+.skg-found {
   position: absolute;
   z-index: 10;
   top: 100%;
   left: 0;
-  box-sizing: border-box;
   width: 100%;
+}
+
+.skg-said {
+  line-height: 1.5;
+  color: var(--skg-text, CanvasText);
+  background-color: var(--skg-surface, Canvas);
+}
+
+.skg-said:not(:empty) {
+  padding: 0.25rem 0.5rem;
+}
+
+.skg-options {
+  box-sizing: border-box;
   max-height: min(22rem, 50vh);
   overflow-y: auto;
-  margin: 0.25rem 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
   color: var(--skg-text, CanvasText);

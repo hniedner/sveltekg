@@ -144,6 +144,63 @@ test("the open list lies over the page and the graph, moving neither, with every
   }
 });
 
+for (const [width, query] of [
+  [1000, "search-bar"],
+  [320, "search-bar"],
+  [320, "search"],
+] as const)
+  test(`while one types nothing beside or below the field moves, on ?case=${query} ${width} px wide, and what is said has all of it to be read`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 640 });
+    const { field, options, errors } = await open(page, query);
+    const said = page.locator("form").getByRole("status");
+    const others = [
+      field,
+      page.getByRole("button", { name: "Send" }),
+      page.getByRole("img", { name: /^Found: / }),
+    ];
+    const places = () => Promise.all(others.map((one) => one.boundingBox()));
+    await expect(others[2]).toBeVisible();
+    const before = await places();
+    for (const [typed, matches, words] of [
+      ["o", 6, "6 nodes found"],
+      ["spleen", 0, "No node found"],
+    ] as const) {
+      await field.fill(typed);
+      await expect(said).toHaveText(words);
+      await expect(options).toHaveCount(matches);
+      await expect.poll(places).toEqual(before);
+      // On a ground of its own, inside the window, and under nothing, as a press would find
+      expect(
+        await said.evaluate((element) => {
+          const { left, right, top, bottom } = element.getBoundingClientRect();
+          const middle = [(left + right) / 2, (top + bottom) / 2] as const;
+          return {
+            inside: left >= 0 && right <= innerWidth,
+            wide: document.documentElement.scrollWidth <= innerWidth,
+            onTop: element.contains(document.elementFromPoint(...middle)),
+            ground: getComputedStyle(element).backgroundColor,
+          };
+        }),
+      ).toEqual({
+        inside: true,
+        wide: true,
+        onTop: true,
+        ground: "rgb(255, 255, 255)",
+      });
+      // Nor does it lie over a match
+      for (const option of await options.all())
+        await option.click({ trial: true, timeout: 5000 });
+    }
+    await field.fill("");
+    await expect(said).toHaveText("");
+    await expect
+      .poll(async () => (await said.boundingBox())?.height ?? 0)
+      .toBe(0);
+    expect(errors).toEqual([]);
+  });
+
 for (const colorScheme of ["light", "dark"] as const) {
   test(`in the ${colorScheme} colour scheme axe finds no violation, with the list open and an option active`, async ({
     page,

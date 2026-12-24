@@ -671,6 +671,24 @@ for (const query of ["map", "map-narrow"])
       .toEqual({ drawing: true, buttons: false, notice: false });
   });
 
+test("in a narrow drawing the map takes less than a third of its width, in the same shape as in a wide one", async ({
+  page,
+}) => {
+  const sizes = async (query: string) => {
+    const { drawing, map } = await visit(page, query);
+    await expect(map).toBeVisible();
+    const [box, over] = [
+      (await map.boundingBox())!,
+      (await drawing.boundingBox())!,
+    ];
+    return { share: box.width / over.width, shape: box.width / box.height };
+  };
+  const wide = await sizes("map");
+  const narrow = await sizes("map-narrow");
+  expect(narrow.share).toBeLessThan(1 / 3);
+  expect(Math.abs(narrow.shape - wide.shape)).toBeLessThan(0.03);
+});
+
 test("an application puts the map elsewhere by a rule for its class", async ({
   page,
 }) => {
