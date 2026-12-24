@@ -51,12 +51,8 @@ function begin(gl: Gl, parts: readonly Part[]): WebGLProgram {
 
 const nameOf = (sources: readonly string[]) => sources.join("\n");
 
-/**
- * Begins the programs that `make` makes in a context. Until what it returns is called, who makes one of them in this
- * context, both parts first and then the whole, is given the one that is begun. Any other is made as ever. Whether a part
- * is wrong is then told with the whole: to ask for it would be to wait
- */
-export function beginAll(gl: Gl, make: (gl: Gl) => void): () => void {
+// By their sources
+function begunFor(gl: Gl, make: (gl: Gl) => void) {
   const begun = new Map<string, WebGLProgram>();
   try {
     make(
@@ -67,6 +63,16 @@ export function beginAll(gl: Gl, make: (gl: Gl) => void): () => void {
   } catch {
     // It asks for more of a context than can be made up: what is not begun is made as ever
   }
+  return begun;
+}
+
+/**
+ * Begins the programs that `make` makes in a context. Until what it returns is called, who makes one of them in this
+ * context, both parts first and then the whole, is given the one that is begun. Any other is made as ever. Whether a part
+ * is wrong is then told with the whole: to ask for it would be to wait
+ */
+export function beginAll(gl: Gl, make: (gl: Gl) => void): () => void {
+  const begun = begunFor(gl, make);
   const own = {
     shaderSource: gl.shaderSource.bind(gl),
     compileShader: gl.compileShader.bind(gl),
