@@ -197,8 +197,9 @@ test.each(["replace", "turn"] as const)(
   "after a choice that was not taken up, the current layout is still shown when the list has another order (%s)",
   async (change) => {
     const { component } = render(OffersHost, { onchoose: vi.fn() });
+    const list = component as unknown as Record<typeof change, () => void>;
     await choose("Grid");
-    component[change]();
+    list[change]();
     await waitFor(() => expect(options()).toEqual(["Force", "Grid"]));
     await waitFor(() => expect(current()).toEqual(["Force"]));
   },
