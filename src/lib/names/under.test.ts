@@ -145,7 +145,7 @@ test("a place is told to be taken at a zoom beyond the floor just where a node o
     const floor = all.pick(0.05, 0.4, 1, 3, 8);
     const look: Look = {
       ...{ heads: all.pick(true, false), near: all.pick(true, false, false) },
-      ...{ beyond: all.pick(0, 0, 12), most: 0 },
+      ...{ beyond: all.pick(0, 0, 12, 40), most: 0 },
     };
     const said = all.under.until(at, all.spots, floor, look);
     // A disc is taken for a square here: the round one in it is surely under, its corners need not be
