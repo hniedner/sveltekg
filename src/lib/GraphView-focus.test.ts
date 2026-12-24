@@ -59,6 +59,7 @@ const without = (...gone: GraphNode[]) => ({
 
 test.each([
   ["name", clicks, () => button("Organ"), organ, "Chest"],
+  ["name, the first,", clicks, () => button("Heart"), heart, "Organ"],
   ["name, the last,", clicks, () => button("Chest"), chest, "Organ"],
   [
     "actions button",
@@ -92,6 +93,20 @@ test.each([
     expect(on().trim()).toBe(to);
   },
 );
+
+test("when the entry that has the focus is removed with all after it, the focus goes to the one before", async () => {
+  const change = await text(clicks);
+  button("Chest").focus();
+  await change({ ...without(organ, chest), edges: [] });
+  expect(on()).toBe("Heart");
+});
+
+test("when other nodes take the place of all there were, the focus goes to the summary", async () => {
+  const change = await text(clicks);
+  button("Organ").focus();
+  await change({ nodes: [{ id: "d", label: "Lung" }], edges: [] });
+  expect(on()).toBe("summary");
+});
 
 test("when the entry that has the focus is hidden with all others, the focus goes to the summary", async () => {
   const change = await text(clicks);
@@ -147,12 +162,15 @@ test.each([
   },
 );
 
-test("the focus stays on its entry when an entry before it is removed", async () => {
-  const change = await text(clicks);
-  button("Organ").focus();
-  await change({ ...without(heart), edges: [] });
-  expect(focused()).toBe(button("Organ"));
-});
+test.each(["Organ", "Actions for Organ"])(
+  "the focus stays on the button %s when an entry before its own is removed",
+  async (name) => {
+    const change = await text({ ...clicks, ...menus });
+    button(name).focus();
+    await change({ ...without(heart), edges: [] });
+    expect(focused()).toBe(button(name));
+  },
+);
 
 async function inDrawing() {
   const drawn = await drawnGraph();
