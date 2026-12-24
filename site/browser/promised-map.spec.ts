@@ -35,13 +35,22 @@ const map = (page: Page) =>
 async function seen(page: Page) {
   const outer = (await map(page).boundingBox())!;
   // No role tells the frame from the rest of the map
-  const frame = (await map(page).locator(".skg-minimap-frame").boundingBox())!;
+  const line = map(page).locator(".skg-minimap-frame");
+  const frame = (await line.boundingBox())!;
   // The map lies over a corner of the drawing
   const behind = (await drawingOf(page).boundingBox())!;
   const drawn = dots(await pixels(drawingOf(page))).filter(
     ({ x, y }) => x < outer.x - behind.x || y < outer.y - behind.y,
   );
+  // Without its line, which may lie over a dot and cut it in two
+  const show = (visibility: string) =>
+    line.evaluate(
+      (it: HTMLElement, to) => it.style.setProperty("visibility", to),
+      visibility,
+    );
+  await show("hidden");
   const small = dots(await pixels(map(page)));
+  await show("");
   const [left, top] = [frame.x - outer.x, frame.y - outer.y];
   const inFrame = small.filter(
     ({ x, y }) =>

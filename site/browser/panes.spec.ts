@@ -142,10 +142,16 @@ test("laid out anew in the same step in which its pane gets another shape, the g
   expect(errors).toEqual([]);
 });
 
-test("a view that the user has moved shows the same when the divider is back, and stays where it is meanwhile", async ({
+test("a view that the user has moved shows its nodes and lines as before when the divider is back, and stays where it is meanwhile", async ({
   page,
 }) => {
   const { drawing, errors } = await visit(page, "pane-cqh");
+  // Without the names: one that finds room in the other size may stay
+  await page
+    .locator("canvas.skg-labels")
+    .evaluate((names: HTMLElement) =>
+      names.style.setProperty("visibility", "hidden"),
+    );
   const whole = await pixels(drawing);
   await wheel(page, drawing);
   await still(page);
