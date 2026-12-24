@@ -3,6 +3,7 @@
 Chooses the layout. Its props are {@link GraphLayoutChooserProps}.
 -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import { DEFAULT_LAYOUT_MESSAGES, mergeMessages } from "./messages.js";
   import type { GraphLayoutChooserProps } from "./props.ts";
   import type { GraphLayout } from "./types.ts";
@@ -31,8 +32,12 @@ Chooses the layout. Its props are {@link GraphLayoutChooserProps}.
   function show(): void {
     if (select) select.selectedIndex = layout ? layouts.indexOf(layout) : 0;
   }
-  // Also when others are offered: once the user has chosen, the browser no longer follows the markup
-  $effect(show);
+  // Also when others are offered: once the user has chosen, the browser no longer follows the markup. Not when the same
+  // are handed in anew, which may be between a choice and the browser's word of it
+  const offered = $derived([layout, ...layouts].join(" "));
+  $effect(() => {
+    if (offered) untrack(show);
+  });
 
   function choose({ selectedIndex }: HTMLSelectElement): void {
     const wanted = layouts[selectedIndex - (layout ? 0 : 1)];

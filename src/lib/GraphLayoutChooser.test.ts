@@ -205,6 +205,18 @@ test.each(["replace", "turn"] as const)(
   },
 );
 
+// A form around it may hear of the choice first, and hand everything on again
+test("a choice is heard also where the application hands in the same layouts anew on the select's own input event", async () => {
+  const onchoose = vi.fn();
+  const props = { layouts, layout: "force" as GraphLayout, onchoose };
+  const { rerender } = render(GraphLayoutChooser, props);
+  select().selectedIndex = layouts.indexOf("grid");
+  await rerender({ ...props, layouts: [...layouts] });
+  await fireEvent.change(select());
+  expect(onchoose.mock.calls).toEqual([["grid"]]);
+  expect(current()).toEqual(["Force"]);
+});
+
 test("a layout that the application takes back leaves none chosen", async () => {
   const props = { layouts, onchoose: vi.fn() };
   const { rerender } = render(GraphLayoutChooser, { ...props, layout: "grid" });
