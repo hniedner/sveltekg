@@ -52,6 +52,11 @@ function parting(): ForceRun {
   return run;
 }
 
+test("nodes are parted from those near them, and not each weighed against each other", () => {
+  // Of 124,750 pairs some 15,000 are near by x
+  expect(comparedIn(parting())).toBeLessThan(500 * 60);
+});
+
 // The library's pass compares nearly every pair of nodes when one of them stretches its grid
 test.each<[string, Place]>([
   ["to the left", { x: -1e5, y: 0 }],

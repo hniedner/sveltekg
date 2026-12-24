@@ -161,9 +161,9 @@ const downwards = (groups: readonly Group[], weigh: Weigh): Group[] =>
     return first === second ? weigh(b) - weigh(a) : first - second;
   });
 
-// In a single column the halves of a group are one again
-const goesOn = (last: Group, { isHalf, side }: Group) =>
-  isHalf === true && side === 1 && last.isHalf === true;
+// In a single column the halves of a group are one again: only one group is ever shared
+const goesOn = (last: Group, { isHalf }: Group) =>
+  isHalf === true && last.isHalf === true;
 
 // The rows of a column, one group after another
 function stand(
