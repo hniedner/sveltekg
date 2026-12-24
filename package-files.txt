@@ -44,10 +44,10 @@ package/dist/edge-look.d.ts
 package/dist/edge-look.js
 package/dist/find.d.ts
 package/dist/find.js
-package/dist/gestures.d.ts
-package/dist/gestures.js
 package/dist/focus.d.ts
 package/dist/focus.js
+package/dist/gestures.d.ts
+package/dist/gestures.js
 package/dist/graph.d.ts
 package/dist/graph.js
 package/dist/in-view.d.ts
