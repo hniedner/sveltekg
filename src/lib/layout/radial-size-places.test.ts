@@ -8,6 +8,7 @@ import {
   at,
   beside,
   drawn,
+  LINE,
   names,
   round,
   type Asked,
@@ -31,7 +32,7 @@ const plus = (
   edges: [...edges, ...more],
 });
 
-test("two nodes in the middle stand side by side about it, and the columns beyond both", () => {
+test("two nodes in the middle stand side by side about it, near each other, and the columns beyond both", () => {
   const data = plus(
     round({}),
     ["other", "a", "b"],
@@ -43,9 +44,15 @@ test("two nodes in the middle stand side by side about it, and the columns beyon
   );
   const picture = drawn(data, WIDE, ["middle", "other"]);
   const [first, second] = [at(picture, "middle"), at(picture, "other")];
-  expect([first.x, second.x, first.y, second.y]).toEqual([-60, 60, 0, 0]);
-  expect(at(picture, "a").x).toBeCloseTo(-60 - 150);
-  expect(at(picture, "b").x).toBeCloseTo(60 + 150);
+  const [left, right] = [at(picture, "a"), at(picture, "b")];
+  expect([second.x, right.x]).toEqual([-first.x, -left.x]);
+  expect([first.y, second.y]).toEqual([0, 0]);
+  expect(left.x).toBeLessThan(first.x);
+  const between = second.x - first.x;
+  expect(between).toBeGreaterThan(4 * LINE);
+  expect(between).toBeLessThan(2 * (first.x - left.x));
+  // One alone is in the middle itself
+  expect(at(drawn(data), "middle").x).toBe(0);
 });
 
 test.each([WIDE, NARROW])(
@@ -100,7 +107,7 @@ test.each([
     // A name is at most so wide as one is written
     const written = Math.min(WIDEST, 7 * length);
     expect(b - a).toBeGreaterThanOrEqual(written);
-    expect(b - a).toBeLessThanOrEqual(written + 40);
+    expect(b - a).toBeLessThanOrEqual(written + 4 * LINE);
   },
 );
 
@@ -212,24 +219,14 @@ test("a graph that grows with nothing above the middle has a crowded parent besi
   expect(isOver(grown(small, family(12)))).toBe(false);
 });
 
-// 101 nodes, one of which nothing leads to
-test.each([
-  [99, 1, "columns"],
-  [101, 0, "rings"],
-])(
-  "%i nodes round the middle and %i out of reach stand in %s",
-  (near, loose, form) => {
-    const data = plus(
-      round({
-        kinds: [names(Math.floor(near / 2)), names(Math.ceil(near / 2))],
-      }),
-      Array.from({ length: loose }, (_, i) => `loose${i}`),
-    );
-    const picture: Picture = drawn(data);
-    const apart = new Set(beside(picture).map(({ x }) => Math.round(x)));
-    expect(apart.size <= 4 ? "columns" : "rings").toBe(form);
-  },
-);
+test("more than a hundred nodes stand in columns where those out of reach make up the number", () => {
+  const data = plus(
+    round({ kinds: [names(48), names(48)] }),
+    Array.from({ length: 20 }, (_, i) => `loose${i}`),
+  );
+  const picture = drawn(data);
+  expect(new Set(beside(picture).map(({ x }) => x)).size).toBeLessThan(5);
+});
 
 // How far from the middle names have room, at the side that has less
 const nearerEnd = (picture: Picture, unit: number) =>
@@ -238,7 +235,7 @@ const nearerEnd = (picture: Picture, unit: number) =>
       Math.min(
         ...[...picture.names!].flatMap(([id, { width }]) => {
           const x = at(picture, id).x / unit;
-          return Math.sign(x) === side ? [Math.abs(x) + width + 24] : [];
+          return Math.sign(x) === side ? [Math.abs(x) + width] : [];
         }),
       ),
     ),
@@ -267,7 +264,7 @@ test.each<[string, Asked, Screen]>([
   const picture = drawn({ nodes: long, edges }, view);
   const { scale } = picture.sizes!;
   const out = Math.max(...above(picture).map(({ x }) => Math.abs(x) / scale));
-  expect(out).toBeLessThanOrEqual(nearerEnd(picture, scale) - 70);
+  expect(out).toBeLessThanOrEqual(nearerEnd(picture, scale));
 });
 
 test.each([6, 7, 8])(

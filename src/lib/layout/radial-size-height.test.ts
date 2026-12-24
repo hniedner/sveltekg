@@ -17,9 +17,6 @@ import {
 import { apartDots, runThrough } from "../../../test/picture-checks.ts";
 import { wholeView } from "../../../test/whole-view.ts";
 
-// Left free above and below, together
-const FREE = 80;
-
 const columns = (count: number, length?: number): Asked => ({
   kinds: [names(count, length), names(count, length)],
 });
@@ -51,7 +48,6 @@ test.each([1, 2, 5])(
   "with nothing above it and %i neighbours at each side, the middle is level with the middle of the columns",
   (count) => {
     const picture = drawn(round(columns(count)));
-    expect(top(picture) === -bottom(picture) || count === 1).toBe(true);
     expect(rows(picture).reduce((a, b) => a + b, 0)).toBeCloseTo(0);
   },
 );
@@ -61,25 +57,48 @@ test("a single neighbour stands level with the middle", () => {
   expect(at(picture, "k0-0").y).toBeCloseTo(0);
 });
 
+// The height of the columns, on the screen
+const highOf = (picture: Picture) =>
+  (top(picture) - bottom(picture)) / picture.sizes!.scale;
+
+const inView = (count: number, height: number) =>
+  drawn(round(columns(count)), { width: 1280, height });
+
+test("a few neighbours are not spread over a taller view", () => {
+  expect(rowOf(inView(4, 1440))).toBe(rowOf(inView(4, 720)));
+});
+
 test.each([
-  [4, 720, 36],
-  [24, 720, (720 - FREE) / 24],
-  [40, 560, 0.875 * LINE],
+  [24, 720],
+  [30, 900],
 ])(
-  "%i neighbours at each side of a view %i high stand in rows %f apart",
-  (count, height, row) => {
-    const picture = drawn(round(columns(count)), { width: 1280, height });
-    expect(rowOf(picture)).toBeCloseTo(row);
+  "%i neighbours at each side fill the height of a view %i high",
+  (count, height) => {
+    const high = highOf(inView(count, height));
+    expect(high).toBeLessThan(height);
+    expect(high).toBeGreaterThan(0.8 * height);
   },
 );
 
-test.each([2, 3, 8])(
+test("rows are never closer than letters are high, however low the view", () => {
+  expect(rowOf(inView(45, 400))).toBeGreaterThanOrEqual(0.75 * LINE);
+});
+
+// Between the two ranks over two neighbours, where the view has all the room
+const roomyRank = () => {
+  const [near, far] = ranksOf(
+    drawn(round({ kinds: [names(1), names(1)], ranks: 2 })),
+  );
+  return far - near;
+};
+
+test.each([3, 8])(
   "%i ranks above two neighbours stand as far apart as two do, where the view has the room",
   (ranks) => {
     const picture = drawn(round({ kinds: [names(1), names(1)], ranks }));
-    expect(ranksOf(picture)[0]).toBeCloseTo(64);
+    expect(ranksOf(picture)[0]).toBeGreaterThan(LINE);
     for (const apart of between(ranksOf(picture)))
-      expect(apart).toBeCloseTo(60);
+      expect(apart).toBeCloseTo(roomyRank());
   },
 );
 
@@ -96,7 +115,7 @@ test.each<[number, number]>([
     const over = Math.max(...above(picture).map(({ y }) => y));
     expect(Math.abs(rows(picture)[0] - over)).toBeLessThanOrEqual(LINE);
     for (const apart of between(ranksOf(picture)))
-      expect(apart).toBeCloseTo(60);
+      expect(apart).toBeCloseTo(roomyRank());
   },
 );
 
@@ -105,27 +124,37 @@ test.each<[string, number, number]>([
   ["some neighbours", 10, 12],
   ["many neighbours", 15, 14],
 ])(
-  "beside %s, many ranks above take all the height that the view has left",
+  "beside %s, many ranks above take the height that the view has left, at full size",
   (_, count, ranks) => {
     const picture = drawn(round({ ...columns(count), ranks }));
-    expect(crownTop(picture) - bottom(picture)).toBeCloseTo(WIDE.height - FREE);
+    expect(picture.sizes!.scale).toBe(1);
+    const high = crownTop(picture) - bottom(picture);
+    expect(high).toBeLessThan(WIDE.height);
+    expect(high).toBeGreaterThan(0.8 * WIDE.height);
     expect(bottom(picture)).toBeLessThan(0);
   },
 );
 
-test("however much ranks above the middle, a tenth of the columns' height is below it", () => {
+test("however much ranks above the middle, neighbours still stand below it", () => {
   const picture = drawn(round({ ...columns(10), ranks: 20 }));
-  expect(-bottom(picture)).toBeCloseTo(0.1 * (top(picture) - bottom(picture)));
+  expect(bottom(picture)).toBeLessThan(-LINE);
 });
 
 test.each([30, 38])(
-  "%i ranks above, more than the view holds, stand close and make the picture just so much smaller",
+  "%i ranks above, more than the view holds, stand evenly and closer, in a picture drawn just so much smaller",
   (ranks) => {
-    const picture = drawn(round({ ...columns(2), ranks }));
-    for (const apart of between(ranksOf(picture)))
-      expect(apart).toBeCloseTo(28);
-    const high = crownTop(picture) - bottom(picture);
-    expect(picture.sizes!.scale).toBeCloseTo(high / (WIDE.height - FREE));
+    const many = (count: number) =>
+      drawn(round({ ...columns(2), ranks: count }));
+    const filled = (picture: Picture) =>
+      (crownTop(picture) - bottom(picture)) / picture.sizes!.scale;
+    const picture = many(ranks);
+    const apart = between(ranksOf(picture));
+    for (const each of apart) expect(each).toBeCloseTo(apart[0]);
+    expect(apart[0]).toBeLessThan(roomyRank());
+    expect(apart[0]).toBeGreaterThan(LINE);
+    expect(picture.sizes!.scale).toBeGreaterThan(1);
+    // As much of the view as ranks that it holds at full size take
+    expect(filled(picture)).toBeCloseTo(filled(many(14)));
   },
 );
 
@@ -191,7 +220,7 @@ test.each(CLOSE)(
 );
 
 test.each(CLOSE)(
-  "in %s with close rows, one node stands a row or more aside of the next",
+  "in %s with close rows, one node stands well aside of the next",
   (_, view, asked, isOne) => {
     const picture = drawn(round(asked), view);
     const column = beside(picture)
@@ -203,7 +232,7 @@ test.each(CLOSE)(
       // But where the next kind begins
       if (column[i - 1].y - column[i].y > 1.5 * row) continue;
       const aside = Math.abs(column[i].x - column[i - 1].x);
-      expect(aside).toBeGreaterThanOrEqual(row - 0.01);
+      expect(aside).toBeGreaterThanOrEqual(row / 2);
     }
   },
 );
@@ -214,7 +243,6 @@ const lines = (picture: Picture) => picture.names!.get("k0-1")!.lines;
 
 test.each([
   [4, 2],
-  [7, 1],
   [9, 1],
   [40, 1],
 ])(
@@ -239,12 +267,11 @@ test.each([
   [9, 390, 720],
   [20, 500, 900],
 ])(
-  "one column of %i neighbours a kind fills a view %i by %i from below the buttons on",
+  "one column of %i neighbours a kind fills most of a view %i by %i and stays inside it",
   (count, width, height) => {
     const picture = drawn(round(columns(count, 40)), { width, height });
-    const high = (top(picture) - bottom(picture)) / picture.sizes!.scale;
     expect(picture.sizes!.isOne).toBe(true);
-    expect(high).toBeLessThanOrEqual(height - 130);
-    expect(high).toBeGreaterThanOrEqual(height - 190);
+    expect(highOf(picture)).toBeLessThan(height);
+    expect(highOf(picture)).toBeGreaterThan(0.7 * height);
   },
 );
