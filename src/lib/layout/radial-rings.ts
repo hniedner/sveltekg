@@ -156,11 +156,13 @@ function fitOf(tree: Tree, kept: readonly number[], stood?: Stood): Fit {
   return rimOf(across) < rimOf(less) ? across : less;
 }
 
-// The rings are as large as they were, or larger where that is too small, unless much smaller ones do
+// The rings are as large as they were, or larger where that is too small, unless much smaller ones do for one of them
 function grown(tree: Tree, stood: Stood): readonly Place[] {
   const kept = stoodRadii(tree, stood);
   const less = fitOf(tree, [], stood);
-  const isFar = rimOf(less) * FAR < Math.max(...kept);
+  const isFar = kept.some(
+    (radius, ring) => ring > 0 && radius > FAR * less.radii[ring],
+  );
   const fit = isFar ? less : fitOf(tree, kept, stood);
   return calmest(fit.placesFor, tree, stood);
 }
