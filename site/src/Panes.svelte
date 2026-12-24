@@ -91,12 +91,15 @@
       onpointerdown={(event) =>
         event.currentTarget.setPointerCapture(event.pointerId)}
       onpointermove={({ currentTarget, pointerId, clientY }) => {
-        if (currentTarget.hasPointerCapture(pointerId) && pane)
-          resize(clientY - pane.getBoundingClientRect().top);
+        if (!currentTarget.hasPointerCapture(pointerId) || !pane) return;
+        // The pointer keeps the middle of the divider, by which it takes hold of it
+        const { top } = pane.getBoundingClientRect();
+        resize(clientY - top - currentTarget.offsetHeight / 2);
       }}
       onkeydown={(event) => {
         if (event.key === "ArrowUp") resize(height - STEP);
         else if (event.key === "ArrowDown") resize(height + STEP);
+        else if (event.key === "Home") resize(LEAST);
         else return;
         event.preventDefault();
       }}

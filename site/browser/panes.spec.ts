@@ -39,13 +39,16 @@ async function visit(page: Page, query: string) {
   return { drawing: drawingOf(page), errors };
 }
 
-// By so many pixels, in sixty steps
+// By so many pixels, in twenty steps, each of which is shown
 async function dragDivider(page: Page, by: number) {
   const { x, y, width, height } = (await divider(page).boundingBox())!;
   const [across, down] = [x + width / 2, y + height / 2];
   await page.mouse.move(across, down);
   await page.mouse.down();
-  await page.mouse.move(across, down + by, { steps: 60 });
+  for (let step = 1; step <= 20; step += 1) {
+    await page.mouse.move(across, down + (step / 20) * by);
+    await settle(page);
+  }
   await page.mouse.up();
 }
 
@@ -68,7 +71,7 @@ test("a divider is dragged: at each size the graph and its names are drawn for t
   await dragDivider(page, -220);
   await still(page);
   const { shots, written } = await taken();
-  expect(shots.length).toBeGreaterThan(10);
+  expect(shots.length).toBe(20);
   expect(sizesOf(shots.filter(isWrong))).toEqual([]);
   expect(sizesOf(shots.filter(isCut))).toEqual([]);
   // At rest it is drawn once more, with room for the names
@@ -94,10 +97,13 @@ test("a pane that is made low by the keyboard keeps the arrangement of its graph
   const before = await lie(page);
   const taken = await lookAtSizes(page);
   await divider(page).focus();
-  for (let step = 0; step < 12; step += 1) await page.keyboard.press("ArrowUp");
+  for (let step = 0; step < 12; step += 1) {
+    await page.keyboard.press("ArrowUp");
+    await settle(page);
+  }
   await still(page);
   const { shots } = await taken();
-  expect(shots.length).toBeGreaterThan(2);
+  expect(shots.length).toBe(12);
   expect(sizesOf(shots.filter(isWrong))).toEqual([]);
   expect(sizesOf(shots.filter(isCut))).toEqual([]);
   // Another direction would turn it on its side
@@ -106,20 +112,31 @@ test("a pane that is made low by the keyboard keeps the arrangement of its graph
   expect(kept).toBeLessThan(1.25);
   await page.getByRole("button", { name: "Lay out anew" }).click();
   await still(page);
-  expect((await lie(page)).form / before.form).toBeGreaterThan(2);
+  // Another arrangement by the same measure; how much wider is a matter of the font
+  expect((await lie(page)).form / before.form).toBeGreaterThan(1.25);
   expect(errors).toEqual([]);
 });
 
 test("laid out anew in the same step in which its pane gets another shape, the graph is laid out for that", async ({
   page,
 }) => {
-  const { errors } = await visit(page, "pane-cqh");
-  const before = await lie(page);
+  const { drawing, errors } = await visit(page, "pane-cqh");
+  // As it is to look: low first, and laid out anew when that is at rest
+  await divider(page).focus();
+  await page.keyboard.press("Home");
+  await still(page);
+  const kept = await pixels(drawing);
+  await page.getByRole("button", { name: "Lay out anew" }).click();
+  await still(page);
+  const wanted = await pixels(drawing);
+  expect(unlike(kept, wanted)).toBeGreaterThan(0.5);
+  await visit(page, "pane-cqh");
   await page
     .getByRole("button", { name: "Low, and laid out for that" })
     .click();
-  await still(page);
-  expect((await lie(page)).form / before.form).toBeGreaterThan(2);
+  await expect
+    .poll(async () => unlike(await pixels(drawing), wanted))
+    .toBeLessThan(0.01);
   expect(errors).toEqual([]);
 });
 
@@ -202,6 +219,11 @@ const boxOf = async (of: Locator) => {
 };
 const region = (page: Page) => page.getByRole("region", { name: "Graph" });
 const group = (page: Page) => page.getByRole("group", { name: "Panes" });
+// Of the text, not of the application's list below the pane
+const lastEntry = (page: Page) =>
+  group(page)
+    .getByRole("listitem")
+    .filter({ hasText: /^Concept 39/ });
 
 for (const [how, query] of [
   ["a pane with a height", "pane-share"],
@@ -224,12 +246,10 @@ for (const [how, query] of [
       // All but the lines beside it
       expect(height).toBeGreaterThan(pane.height - 100);
       await text(page).click();
-      const last = page
-        .getByRole("listitem")
-        .filter({ hasText: /^Concept 39/ });
-      await last.first().scrollIntoViewIfNeeded();
+      const last = lastEntry(page);
+      await last.scrollIntoViewIfNeeded();
       expect(await boxOf(group(page))).toEqual(closed);
-      const entry = await boxOf(last.first());
+      const entry = await boxOf(last);
       expect(entry.bottom).toBeLessThanOrEqual(pane.bottom);
       const open = await boxOf(drawing);
       expect(entry.top).toBeGreaterThan(open.bottom);
@@ -270,11 +290,11 @@ test("without WebGL2 the text fills a pane that is to be filled, and scrolls in 
   await withoutWebGL2(page);
   await page.goto("/?case=pane-share");
   await expect(text(page)).toBeVisible();
-  const last = page.getByRole("listitem").filter({ hasText: /^Concept 39/ });
-  await last.first().scrollIntoViewIfNeeded();
+  const last = lastEntry(page);
+  await last.scrollIntoViewIfNeeded();
   const pane = await boxOf(region(page));
   expect((await boxOf(group(page))).bottom).toBeCloseTo(pane.bottom, 0);
-  expect((await boxOf(last.first())).bottom).toBeLessThanOrEqual(pane.bottom);
+  expect((await boxOf(last)).bottom).toBeLessThanOrEqual(pane.bottom);
 });
 
 for (const [query, height] of [
@@ -299,12 +319,14 @@ for (const [query, height] of [
       return { height, gap: line.top - bottom, line: line.height };
     };
     const closed = await below();
-    expect(closed.height).toBe(height);
+    // Firefox tells of boxes in single precision: 384.00003 where one begins between two pixels
+    expect(closed.height).toBeCloseTo(height, 3);
     expect(closed.gap).toBeCloseTo(0, 0);
     expect(closed.line).toBeGreaterThan(25);
     await text(page).click();
+    await expect(lastEntry(page)).toBeVisible();
     const open = await below();
-    expect(open).toMatchObject({ height, gap: closed.gap });
+    expect(open).toMatchObject({ height: closed.height, gap: closed.gap });
     // Forty entries, none of them scrolled out of sight
     expect(open.line).toBeGreaterThan(40 * 16);
   });
