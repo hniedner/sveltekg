@@ -10,7 +10,7 @@ import {
   spots,
   width,
 } from "./gestures.ts";
-import { atRest, drag, type Spot } from "./page.ts";
+import { atRest, drag, settle, type Spot } from "./page.ts";
 import { finger, swipe } from "./touch.ts";
 
 test.use({ hasTouch: true });
@@ -70,8 +70,14 @@ test("shared: one finger on a node scrolls the page and does not drag the node, 
       path.map((spot) => [spot]),
     );
     await expect.poll(() => scrolled(page)).toBeGreaterThan(0);
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await expect.poll(() => scrolled(page)).toBe(0);
+    // The page glides on after a swipe, so it is brought back until it stays at its top
+    await expect
+      .poll(async () => {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await settle(page);
+        return scrolled(page);
+      })
+      .toBe(0);
   }
   const prevented = [await finger(drawing, "start", [home.e])];
   for (const spot of path.slice(1))
