@@ -94,12 +94,15 @@ a size, and an edge is the wider the more it rests on:
 Labels have the font of the element around the graph and the colour of `--skg-label`. `labels` says how the names of the nodes
 are written:
 
-| `labels` | What is written                                                                                               |
-| -------- | ------------------------------------------------------------------------------------------------------------- |
-| `plain`  | the default: a name stands where nothing else is, beside, over or under its node                              |
-| `pills`  | each name on a ground of its own, which may cover up to eight lines of other nodes where nothing free is left |
-| `off`    | the shape of the graph alone; only nodes that are hovered, selected, spotlit or current have their name       |
+| `labels` | What is written                                                                                                        |
+| -------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `plain`  | the default: a name stands where nothing else is, beside, over or under its node, or else on a ground over a few lines |
+| `pills`  | each name on a ground of its own, which may cover up to eight lines of other nodes where nothing free is left          |
+| `off`    | the shape of the graph alone; only nodes that are hovered, selected, spotlit or current have their name                |
 
+- In `radial`, a node with three or more under it is read by all that hangs on it. Where nothing else is free its name covers
+  a part of any number of lines, on a ground, those of other nodes too. The same holds in every layout for the root and for
+  nodes that you draw larger. No name covers a node, the head of an arrow or another name.
 - `pills` name more nodes where edges are dense, from about 80 nodes on, in `hierarchy` and `radial`. In a graph with much
   room they bring nothing, and under `force` little, since there nodes are in the way, which no name covers.
 - A change of `labels` moves nothing in the drawing, and leaves the graph as text and the names for assistive technology as
