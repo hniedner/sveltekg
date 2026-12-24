@@ -6,6 +6,8 @@ import {
   contrast,
   drag,
   picture,
+  pixels,
+  search,
   spots as spotsOf,
   spotsIn,
   watch,
@@ -184,3 +186,67 @@ test.describe("at one pixel to a point", () => {
     expect(errors).toEqual([]);
   });
 });
+
+// The label of the line under the pointer is larger than so many pixels
+const LABEL = 150;
+
+for (const [what, name] of [
+  ["along the ranks", "lines-hierarchy"],
+  ["round others, in one column", "lines-column"],
+] as const)
+  test(`the pointer finds a line that runs ${what} all along its way`, async ({
+    page,
+  }) => {
+    const { errors } = watch(page);
+    await page.goto(`/?case=${name}`);
+    const drawing = drawingOf(page);
+    await shown(drawing);
+    const at = await atRest(page, () => spotsOf(drawing, COLOURS, FIRST));
+    const before = await pixels(drawing);
+    const seen = search(before);
+    const ground = String(seen.at(5, 5));
+    // From the left on in one column, where only the lane is left of the nodes; else down between two nodes
+    const isRound = name === "lines-column";
+    const [from, to] = isRound ? [at.top!, at.right!] : [at.left!, at.top!];
+    // The middle of the line where it is crossed: soft at its sides, it is darkest there
+    const crossed = (share: number) => {
+      const [x, y] = [
+        Math.round(from.x + share * (to.x - from.x)),
+        Math.round(from.y + share * (to.y - from.y)),
+      ];
+      const all = isRound
+        ? Array.from({ length: x - 15 }, (_, i) => ({ x: 4 + i, y }))
+        : Array.from({ length: 80 }, (_, i) => ({ x, y: y - 40 + i }));
+      const ink = all.filter((one) => String(seen.at(one.x, one.y)) !== ground);
+      expect(ink.length, `no line at ${share}`).toBeGreaterThan(0);
+      const away = (one: { y: number }) => (isRound ? 0 : Math.abs(one.y - y));
+      const nearest = ink.reduce((a, b) => (away(b) < away(a) ? b : a));
+      const light = (one: { x: number; y: number }) =>
+        Math.max(...seen.at(one.x, one.y));
+      return ink
+        .filter(
+          (one) =>
+            Math.abs(one.x - nearest.x) + Math.abs(one.y - nearest.y) < 4,
+        )
+        .reduce((a, b) => (light(b) < light(a) ? b : a));
+    };
+    // How many pixels are others than without the pointer
+    const changed = async () => {
+      const { data } = await pixels(drawing);
+      let count = 0;
+      for (let i = 0; i < data.length; i += 4)
+        if (!data.subarray(i, i + 3).equals(before.data.subarray(i, i + 3)))
+          count += 1;
+      return count;
+    };
+    for (const share of [0.3, 0.5, 0.7]) {
+      const position = crossed(share);
+      await drawing.hover({ position });
+      await expect
+        .poll(changed, { message: `${share} ${JSON.stringify(position)}` })
+        .toBeGreaterThan(LABEL);
+      await drawing.hover({ position: { x: 3, y: 3 } });
+      await expect.poll(changed).toBe(0);
+    }
+    expect(errors).toEqual([]);
+  });
