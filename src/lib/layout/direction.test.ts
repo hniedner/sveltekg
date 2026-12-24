@@ -55,42 +55,44 @@ const cluster = (x: number, y: number) =>
 const line = (at: (i: number) => Place) =>
   byIndex(Array.from({ length: 12 }, (_, i) => at(i)));
 
-const MADE: [string, Places][] = [
-  ["a row", line((i) => ({ x: i * i, y: 3 }))],
-  ["a column", line((i) => ({ x: 3, y: i * i }))],
-  ["a circle", byIndex(onCircle({ x: 0, y: 0 }, 100, 17))],
+// Made in the test: what runs while the file loads belongs to no test
+const MADE: [string, () => Places][] = [
+  ["a row", () => line((i) => ({ x: i * i, y: 3 }))],
+  ["a column", () => line((i) => ({ x: 3, y: i * i }))],
+  ["a circle", () => byIndex(onCircle({ x: 0, y: 0 }, 100, 17))],
   [
     "two far clusters",
-    byIndex([...cluster(0, 0), ...cluster(100_000, 50_000)]),
+    () => byIndex([...cluster(0, 0), ...cluster(100_000, 50_000)]),
   ],
   [
     "several nodes on one place",
-    byIndex([
-      ...Array.from({ length: 4 }, () => ({ x: 1, y: 1 })),
-      ...Array.from({ length: 3 }, () => ({ x: 2, y: 1 })),
-      { x: 0, y: 0 },
-    ]),
+    () =>
+      byIndex([
+        ...Array.from({ length: 4 }, () => ({ x: 1, y: 1 })),
+        ...Array.from({ length: 3 }, () => ({ x: 2, y: 1 })),
+        { x: 0, y: 0 },
+      ]),
   ],
   [
     "all nodes on one place",
-    byIndex(Array.from({ length: 5 }, () => ({ x: 7, y: 7 }))),
+    () => byIndex(Array.from({ length: 5 }, () => ({ x: 7, y: 7 }))),
   ],
-  ...[1, 2, 3, 4, 5, 6].map((seed): [string, Places] => [
+  ...[1, 2, 3, 4, 5, 6].map((seed): [string, () => Places] => [
     `random places, seed ${seed}`,
-    scattered(seed, 10 * seed),
+    () => scattered(seed, 10 * seed),
   ]),
-  ...[7, 8, 9, 10, 11, 12].map((seed): [string, Places] => [
+  ...[7, 8, 9, 10, 11, 12].map((seed): [string, () => Places] => [
     `places on a lattice, seed ${seed}`,
-    lattice(seed),
+    () => lattice(seed),
   ]),
 ];
 
 const LAID_OUT = (
   ["force", "hierarchy", "radial", "concentric", "grid"] as const
 ).flatMap((name) =>
-  Object.entries(SHAPES).map(([shape, data]): [string, Places] => [
+  Object.entries(SHAPES).map(([shape, data]): [string, () => Places] => [
     `${shape}, laid out ${name}`,
-    layOut(data, name, {}),
+    () => layOut(data, name, {}),
   ]),
 );
 
@@ -112,7 +114,7 @@ function unreached(places: Places): string[] {
 }
 
 test.each(ALL)("in %s every node is reached from every other", (_, places) => {
-  expect(unreached(places)).toEqual([]);
+  expect(unreached(places())).toEqual([]);
 });
 
 // Steps to the node itself, to no node, or against the arrow. A node on the same place lies in no direction, so any
@@ -136,7 +138,7 @@ function wrongSteps(places: Places): string[] {
 test.each(ALL)(
   "in %s an arrow leads to another node that lies its way",
   (_, places) => {
-    expect(wrongSteps(places)).toEqual([]);
+    expect(wrongSteps(places())).toEqual([]);
   },
 );
 

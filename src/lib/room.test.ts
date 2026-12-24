@@ -1,6 +1,6 @@
 // The room a graph has in its view: the scale it is shown whole at, what is left free for the labels beside it, and by
 // how much its nodes and the closest view follow. Asked through the view, over a fake of the drawing library.
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import type { Places } from "./layout/place.ts";
 import {
   beside,
@@ -146,13 +146,13 @@ test("a view that follows a node has another limit only where it could not come 
 
 const WIDE = SHAPED["wider than the view"];
 const wideWith = (ends: Ends) => staged(WIDE.data, WIDE.places, 10, { ends });
-const WHOLE = seenZoom(wideWith(() => []));
 test("a label that shows from the zoom of the whole graph on has room", () => {
   const all = beside(WIDE, ordinary);
   const seen = wideWith((whole) =>
     all(whole).map((end) => ({ ...end, from: whole })),
   );
-  const end = lastEnd(seen, WIDE, all, WHOLE);
+  const whole = seenZoom(wideWith(() => []));
+  const end = lastEnd(seen, WIDE, all, whole);
   expect(end).toBeLessThanOrEqual(SCREEN.width - 2);
   expect(end).toBeGreaterThan(SCREEN.width - 40);
 });
@@ -195,5 +195,34 @@ test.each([
     };
     expect(zoomWith(202)).toBeCloseTo(zoomOf(box, view), 6);
     expect(zoomWith(220)).toBeLessThan(0.99 * zoomOf(box, view));
+  },
+);
+
+test("names above the highest node and below the lowest are in view too", () => {
+  const view = { width: 800, height: 600 };
+  const box: Parameters<typeof withRoom>[0] = { x: [0, 100], y: [0, 1000] };
+  const name = { x: 50, left: 0, right: 0, from: 0 };
+  const ends = () => [
+    { ...name, y: 0, down: 100, up: 0 },
+    { ...name, y: 1000, down: 0, up: 100 },
+  ];
+  const roomy = withRoom(box, view, ends);
+  const zoom = zoomOf(roomy, view);
+  const middle = (roomy.y[0] + roomy.y[1]) / 2;
+  const fromMiddle = (y: number) => Math.abs(y - middle) * zoom;
+  for (const y of [0, 1000])
+    expect(fromMiddle(y) + 100).toBeLessThanOrEqual(view.height / 2);
+});
+
+test.each([
+  ["as narrow as what stays free beside a graph", 60, 600],
+  ["lower than that", 800, 40],
+])(
+  "in a view that is %s no name is asked for, which takes long, and the graph is as it was",
+  (_, width, height) => {
+    const box: Parameters<typeof withRoom>[0] = { x: [0, 100], y: [0, 100] };
+    const ends = vi.fn(() => []);
+    expect(withRoom(box, { width, height }, ends)).toBe(box);
+    expect(ends).not.toHaveBeenCalled();
   },
 );

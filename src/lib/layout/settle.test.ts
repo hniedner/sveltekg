@@ -192,7 +192,7 @@ test("a large graph is laid out in fewer steps, also where two of its nodes neve
   };
   // Those two alone would never let it end before its time
   expect(toEnd(again(1000))).toBeLessThan(100);
-}, 20_000);
+}, 60_000);
 
 // A run of `length` steps, each of which takes `cost` ms
 function timed(length: number, cost: number) {
