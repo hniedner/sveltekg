@@ -27,6 +27,7 @@ import Search from "./Search.svelte";
 import Settle from "./Settle.svelte";
 import Styles from "./Styles.svelte";
 import Text from "./Text.svelte";
+import Two from "./Two.svelte";
 import Whole from "./Whole.svelte";
 
 const page = new URLSearchParams(location.search).get("case") ?? "sample";
@@ -65,6 +66,7 @@ else if (page.startsWith("map"))
   mount(OverviewMap, { target: document.body, props: { page } });
 else if (page === "props")
   mount(Props, { target: document.body, props: { page } });
+else if (page === "two") mount(Two, { target: document.body });
 else if (page === "readme") mount(Readme, { target: document.body });
 else if (page.startsWith("png-"))
   mount(Png, { target: document.body, props: { page } });
