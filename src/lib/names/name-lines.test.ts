@@ -149,3 +149,24 @@ test("in a room of two lines a name is written with its lines as even as may be"
 test("a name of nothing has no lines", () => {
   expect(foldOf("", TEXT, 1)).toBeUndefined();
 });
+
+// What was measured before may come back a trifle smaller
+test.each([0, 1e-9])(
+  "a name just as wide as its room, but for %f, is written on one line there",
+  (less) => {
+    const width = TEXT.width(words(2)) - less;
+    const room = { side: "right", lines: 1, width } as const;
+    expect(blockIn(words(2), room, TEXT).lines).toEqual([words(2)]);
+  },
+);
+
+test("a name just as wide as the widest line there may be is offered on one line", () => {
+  const label = words(8);
+  const [first] = blocksOf(label, textOf(TEXT.width(label)));
+  expect(first.lines).toEqual([label]);
+});
+
+test("spaces side by side are one place to break, so that no line of a name is empty", () => {
+  expect(foldOf("amber   kettle", TEXT, 2)).toEqual(["amber", "kettle"]);
+  expect(foldOf("amber   kettle", TEXT, 3)).toBeUndefined();
+});
