@@ -21,7 +21,7 @@ type Seen = Pick<
 >;
 type Listener = (node: GraphNode | undefined) => void;
 
-class Pointing {
+export class Pointing {
   readonly #sigma: Seen;
   readonly #nodeAt: (key: string) => GraphNode | undefined;
   readonly #looked: (keys: string[]) => void;
@@ -205,7 +205,9 @@ class Pointing {
 }
 
 /** `looked` hears which nodes look hovered */
-export function pointing(...parts: ConstructorParameters<typeof Pointing>) {
+export function pointing(
+  ...parts: ConstructorParameters<typeof Pointing>
+): Pointing {
   const [sigma] = parts;
   const it = new Pointing(...parts);
   sigma.on("enterNode", ({ node }) => it.enter(node));
