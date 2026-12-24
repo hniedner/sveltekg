@@ -35,7 +35,7 @@ const NAME = boxAt(60, 0, [30, 30, 4, 4]);
 test("a node is moved across a line rather than left with its own line across it", () => {
   // Its line has the best length already
   const { run } = stage(
-    [place(0, 20), place(0, -50), place(-900, 0), place(900, 0)],
+    [place(0, 20), place(0, -80), place(-900, 0), place(900, 0)],
     {
       edges: [
         [0, 1],

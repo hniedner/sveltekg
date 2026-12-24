@@ -84,6 +84,8 @@ const CASES: Record<string, [Scene, (at: Place[]) => boolean]> = {
         [0, 1],
         [2, 3],
       ],
+      // As long as their ends are apart side by side
+      long: 120,
       moved: [0, 1, 2, 3],
     },
     ([a, b, c, d]) => !crosses(a, b, c, d),

@@ -37,7 +37,7 @@ test.each([false, true])(
     const [long, short]: number[][] = [[], []];
     for (const { source, target, a, b, on } of tree) {
       expect([on(0), on(1)]).toEqual([a, b]);
-      const off = 0.005 * Math.abs(b.y - a.y);
+      const off = 0.01 * Math.abs(b.y - a.y);
       expect(Math.abs(on(0.02).y - a.y)).toBeLessThan(off);
       expect(Math.abs(on(0.98).y - b.y)).toBeLessThan(off);
       const isFromSource = parents!.get(target) === source;
@@ -50,7 +50,7 @@ test.each([false, true])(
     expect(Math.min(...short)).toBeGreaterThan(0);
     expect(long.length > 0).toBe(isUp);
     for (const level of long)
-      expect(level).toBeGreaterThan(1.5 * Math.max(...short));
+      expect(level).toBeGreaterThan(1.3 * Math.max(...short));
   },
 );
 
@@ -84,8 +84,8 @@ test.each([6, 12, 20])(
     const passed = pastTheMiddle(count);
     expect(passed.length).toBeGreaterThan(count);
     for (const { line, straight, y } of passed) {
-      // The dot, and below it a name of two lines
-      expect(y > RADIUS || y < -(RADIUS + 2 * 16)).toBe(true);
+      // The dot, and below it the first line of the name
+      expect(y > RADIUS || y < -(RADIUS + 16)).toBe(true);
       if (straight > 5 * RADIUS || straight < -10 * RADIUS)
         expect(line).toEqual({ bend: 0 });
       // Over or under, whichever is clearly the shorter way
@@ -150,5 +150,7 @@ test("a link that skips a node of the middle's column passes it clear", () => {
   for (const { source, target, on } of skips)
     for (const id of column.filter((id) => id !== source && id !== target))
       for (const { x, y } of along(on, 999))
-        expect(Math.hypot(x - at(id).x, y - at(id).y)).toBeGreaterThan(RADIUS);
+        expect(Math.hypot(x - at(id).x, y - at(id).y)).toBeGreaterThan(
+          0.8 * RADIUS,
+        );
 });

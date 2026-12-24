@@ -89,7 +89,8 @@ test("in a large graph families of one kind follow each other without a gap", ()
 });
 
 test("in a single column children stand below their parent, and families of one kind follow each other without a gap", () => {
-  const [left, only] = columns(placesOf(families("a", 2), NARROW));
+  // Narrower still, so that one column is beyond doubt
+  const [left, only] = columns(placesOf(families("a", 2), 320));
   expect(left).toEqual([]);
   expect(idsOf(only)).toEqual(["a0", "a0-0", "a0-1", "a1", "a1-0", "a1-1"]);
   expect(new Set(steps(only))).toEqual(new Set([1]));

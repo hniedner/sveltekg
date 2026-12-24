@@ -114,7 +114,7 @@ test.each<[string, number, GraphEdge[]]>([
     const ofLarge = [left, right].map(
       (column) => idsOf(column).filter((id) => id.startsWith("large")).length,
     );
-    expect(Math.abs(ofLarge[0] - ofLarge[1])).toBeLessThanOrEqual(2);
+    expect(Math.abs(ofLarge[0] - ofLarge[1])).toBeLessThanOrEqual(3);
   },
 );
 

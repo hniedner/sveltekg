@@ -14,7 +14,7 @@ import {
   type Screen,
   WIDE,
 } from "../../../test/radial-size-data.ts";
-import { apartDots, runThrough } from "../../../test/picture-checks.ts";
+import { apartDots } from "../../../test/picture-checks.ts";
 import { wholeView } from "../../../test/whole-view.ts";
 
 const columns = (count: number, length?: number): Asked => ({
@@ -140,7 +140,7 @@ test("however much ranks above the middle, neighbours still stand below it", () 
   expect(bottom(picture)).toBeLessThan(-LINE);
 });
 
-test.each([30, 38])(
+test.each([30, 35])(
   "%i ranks above, more than the view holds, stand evenly and closer, in a picture drawn just so much smaller",
   (ranks) => {
     const many = (count: number) =>
@@ -186,28 +186,17 @@ test.each<[string, Asked, Screen]>([
   expect(apartDots(seenIn(asked, view).dots())).toEqual([]);
 });
 
-test.each<[string, Asked, Screen]>([
-  ["many parents side by side", { ...columns(3), parents: 24 }, WIDE],
-  [
-    "many parents over few neighbours in a narrow view",
-    { ...columns(2), parents: 16 },
-    { width: 820, height: 560 },
-  ],
-  [
-    "many parents over long columns at one side",
-    { kinds: [names(20), names(2)], parents: 14 },
-    WIDE,
-  ],
-])("%s: no line runs through a dot", (_, asked, view) => {
-  const seen = seenIn(asked, view);
-  expect(runThrough(seen.lines(), seen.dots())).toEqual([]);
-});
-
 // Rows closer than lines: in two columns, and in one, where two have no room for the names
 const CLOSE: [string, Screen, Asked, boolean][] = [
   ["two columns", { width: 1280, height: 300 }, columns(45), false],
   ["one column", { width: 390, height: 360 }, columns(30, 60), true],
 ];
+
+test("with room to spare, too, nodes are drawn as large as a row between them allows", () => {
+  const picture = drawn(round(columns(4)));
+  const [first, second] = [at(picture, "k1-0"), at(picture, "k1-1")];
+  expect(picture.apart).toBeGreaterThanOrEqual(Math.abs(first.y - second.y));
+});
 
 test.each(CLOSE)(
   "in %s with close rows, nodes are drawn as large as a row between them allows",

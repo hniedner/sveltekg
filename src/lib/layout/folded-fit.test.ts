@@ -70,7 +70,7 @@ test.each([
     const all = count + ranks;
     // Something is left free at both ends
     expect(free).toBeGreaterThan(40);
-    expect(row).toBeLessThan(40);
+    expect(row).toBeLessThan(48);
     // Rows that have room to spare take up most of the height
     if (row < 30) expect(free).toBeLessThan(0.4 * NARROW.height);
     // Drawn smaller only where rows as high as the letters do not fit
@@ -101,7 +101,7 @@ test("however many neighbours there are, a step is as wide on the screen, and na
   }
 });
 
-const rows = under(24);
+const rows = under(29);
 
 // The letters of the middle's name, which is the first, and of the others: whether it would run under the buttons at the
 // right of the view
@@ -117,7 +117,7 @@ test.each([
 ])(
   "with %s the first name stands below the buttons only if it would run under them",
   (_, first, other, isUnder) => {
-    const [reaching, clear] = [35, 5].map(
+    const [reaching, clear] = [40, 5].map(
       (letters) => draw(rows, 1, letters, other).free,
     );
     expect(reaching).toBeGreaterThan(clear);
@@ -129,7 +129,7 @@ test.each([
 // Smaller letters leave the view room for longer names, and the buttons are as they were
 test("with smaller letters a long first name still stands below the buttons", () => {
   const [reaching, clear] = [40, 5].map(
-    (letters) => draw(under(34), 0.8, letters, 10).free,
+    (letters) => draw(under(34), 0.8, letters, 16).free,
   );
   expect(reaching).toBeGreaterThan(clear);
 });

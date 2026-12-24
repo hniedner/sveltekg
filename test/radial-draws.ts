@@ -57,4 +57,10 @@ export const drawNarrow = (
   edges: GraphData["edges"],
   center = ["middle"],
   view = NARROW,
-) => draw(edges, view, center, (id) => `the made-up name of ${id}`);
+) =>
+  draw(
+    edges,
+    view,
+    center,
+    (id) => `the made-up name of ${id}, and more of it to say`,
+  );

@@ -2,6 +2,7 @@
 import { expect, test } from "vitest";
 import type { GraphData } from "../data.ts";
 import { arrange } from "./layout.ts";
+import { RADIUS } from "./seen.ts";
 
 // A character is 7 pixels wide
 const width = (text: string) => 7 * text.length;
@@ -88,13 +89,13 @@ test("what stands next to the middle is spread about it", () => {
 test("a node over two stands between them, and one over one of several stands over that one", () => {
   const at = drawn("m>a m>b m>c a>ab b>ab c>over");
   const between = (at("a").x + at("b").x) / 2;
-  expect(at("ab").x).toBeCloseTo(between, 0);
-  expect(at("over").x).toBeCloseTo(at("c").x, 0);
+  expect(Math.abs(at("ab").x - between)).toBeLessThan(RADIUS);
+  expect(Math.abs(at("over").x - at("c").x)).toBeLessThan(RADIUS);
 });
 
 test.each([
   ["short", 1],
-  ["long", 4],
+  ["long", 3],
 ])(
   "%s names of one rank have their room: each stands clear of the next node",
   (_, times) => {

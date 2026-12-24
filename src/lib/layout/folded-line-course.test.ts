@@ -115,7 +115,7 @@ test.each([6, 9, 30])(
         .slice(i + 1)
         .some(
           (other) =>
-            Math.abs(one.at - other.at) < 0.1 &&
+            Math.abs(one.at - other.at) < 0.001 &&
             one.low < other.high - 0.001 &&
             other.low < one.high - 0.001,
         ),

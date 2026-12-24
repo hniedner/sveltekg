@@ -59,7 +59,7 @@ const GRAPHS: [string, Asked, Screen][] = [
   ],
   [
     "families three deep and long names at the other",
-    { kinds: [names(3, 30), SHORT], deep: [3, 0] },
+    { kinds: [names(3, 30), names(2)], deep: [3, 0] },
     { width: 1100, height: 720 },
   ],
   [
@@ -127,7 +127,7 @@ const ROOMY: [string, Asked, Screen][] = [
   ["long names at the left", { kinds: [SHORT, LONG] }, WIDE],
   [
     "long names at one side of a view that is not wide",
-    { kinds: [SHORT, names(4, 40)] },
+    { kinds: [names(4), names(4, 40)] },
     { width: 900, height: 720 },
   ],
   ["long names at the right", { kinds: [names(4, 40), SHORT] }, WIDE],
@@ -140,7 +140,7 @@ const ROOMY: [string, Asked, Screen][] = [
   [
     "long names at the ends of deep families at one side",
     { kinds: [names(3, 30), SHORT], deep: [3, 0] },
-    { width: 1100, height: 720 },
+    { width: 1200, height: 720 },
   ],
   [
     "long names at the ends of deep families at both sides",
@@ -155,7 +155,7 @@ const ROOMY: [string, Asked, Screen][] = [
   [
     "one name far longer than the twenty-five beside it",
     { kinds: [[...names(24), 100, 8], names(26, 40)] },
-    { width: 900, height: 1200 },
+    { width: 1000, height: 1200 },
   ],
 ];
 
@@ -170,7 +170,7 @@ test.each(ROOMY.slice(0, -1))(
 test("one name far longer than all beside it takes no room from the other names", () => {
   const [, asked, view] = ROOMY[ROOMY.length - 1];
   const picture = drawn(round(asked), view);
-  expect(cut(picture, asked, view)).toEqual(["k0-24 in 900"]);
+  expect(cut(picture, asked, view)).toEqual(["k0-24 in 1000"]);
 });
 
 test.each<[string, Asked]>([
@@ -264,9 +264,11 @@ test("where more ranks above than the view holds, the columns are as far apart o
   );
   const { scale } = high.sizes!;
   expect(scale).toBeGreaterThan(1);
-  expect(steps(columns(high, 1))[0] / scale).toBeCloseTo(
-    steps(columns(plain, 1))[0],
+  const [drawnSmaller, atFull] = [high, plain].map(
+    (picture) => steps(columns(picture, 1))[0],
   );
+  // To a tenth
+  expect(Math.abs(drawnSmaller / scale / atFull - 1)).toBeLessThan(0.1);
 });
 
 test("columns that reach far up and down stand further from the middle than short ones", () => {

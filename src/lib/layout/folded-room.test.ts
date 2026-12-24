@@ -105,10 +105,10 @@ test.each([
   ["few rows", 3, 2],
   ["many rows", 40, 1],
 ])(
-  "in one column with %s a name has %i lines, but one from whose node lines lead down has one",
+  "in one column with %s (%i neighbours) a name has %i lines, but one from whose node lines lead down has one",
   (_, count, lines) => {
     const { names } = drawNarrow(edgesOf(...under(count), "deep>child0"));
-    expect(names!.get("child1")!.lines).toBe(lines === 2 ? 2 : 1);
+    expect(names!.get("child1")!.lines).toBe(lines);
     expect(names!.get("deep")!.lines).toBe(lines);
     expect(names!.get("child0")!.lines).toBe(1);
     expect(names!.get("middle")!.lines).toBe(1);
