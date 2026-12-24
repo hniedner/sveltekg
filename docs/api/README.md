@@ -207,7 +207,7 @@ The label of the choice
 
 ##### names
 
-> `readonly` **names**: `Readonly`\<`Partial`\<`Record`\<[`GraphLayout`](#graphlayout), `string`\>\>\>
+> `readonly` **names**: [`SomeOf`](#someof)\<`Record`\<[`GraphLayout`](#graphlayout), `string`\>\>
 
 Those that are missing keep their own
 
@@ -234,7 +234,7 @@ What is offered, in this order; the current layout belongs to it
 
 ##### messages?
 
-> `optional` **messages?**: `Partial`\<[`GraphLayoutChooserMessages`](#graphlayoutchoosermessages)\>
+> `optional` **messages?**: [`SomeOf`](#someof)\<[`GraphLayoutChooserMessages`](#graphlayoutchoosermessages)\>
 
 Replaces the component's own words, each on its own
 
@@ -340,23 +340,9 @@ The types that are not shown. The application holds them, and hides them by `sho
 
 > `readonly` `optional` **node?**: readonly `string`[]
 
-##### labels?
-
-> `optional` **labels?**: `object`
-
-The text of a type, which is the type itself where there is none
-
-###### edge?
-
-> `readonly` `optional` **edge?**: `Readonly`\<`Record`\<`string`, `string`\>\>
-
-###### node?
-
-> `readonly` `optional` **node?**: `Readonly`\<`Record`\<`string`, `string`\>\>
-
 ##### messages?
 
-> `optional` **messages?**: `Partial`\<[`GraphLegendMessages`](#graphlegendmessages)\>
+> `optional` **messages?**: [`SomeOf`](#someof)\<[`GraphLegendMessages`](#graphlegendmessages)\>
 
 Replaces the component's own words, each on its own
 
@@ -381,6 +367,20 @@ With it each entry is a button that shows and hides its type; it changes nothing
 ###### Returns
 
 `void`
+
+##### typeLabels?
+
+> `optional` **typeLabels?**: `object`
+
+The text of a type, which is the type itself where there is none
+
+###### edge?
+
+> `readonly` `optional` **edge?**: `Readonly`\<`Record`\<`string`, `string`\>\>
+
+###### node?
+
+> `readonly` `optional` **node?**: `Readonly`\<`Record`\<`string`, `string`\>\>
 
 ***
 
@@ -559,7 +559,7 @@ How many matches are shown at most, 10 by default
 
 ##### messages?
 
-> `optional` **messages?**: `Partial`\<[`GraphSearchMessages`](#graphsearchmessages)\>
+> `optional` **messages?**: [`SomeOf`](#someof)\<[`GraphSearchMessages`](#graphsearchmessages)\>
 
 Replaces the component's own words, each on its own
 
@@ -630,7 +630,7 @@ What a state changes, over every other style: muted, then hovered, then selected
 
 ###### node?
 
-> `readonly` `optional` **node?**: [`SomeOf`](#someof)\<`Record`\<`"hovered"` \| `"selected"` \| `"muted"`, [`SomeOf`](#someof)\<[`NodeStyle`](#nodestyle-1)\>\>\>
+> `readonly` `optional` **node?**: [`SomeOf`](#someof)\<`Record`\<`"selected"` \| `"hovered"` \| `"muted"`, [`SomeOf`](#someof)\<[`NodeStyle`](#nodestyle-1)\>\>\>
 
 ***
 
@@ -732,7 +732,7 @@ The accessible name of the drawing; `label` is the graph's own
 
 > `readonly` **empty**: `string`
 
-In place of a graph without nodes
+In place of a graph without nodes. This and the next five are told by a screen reader when they come
 
 ##### failed
 
@@ -805,6 +805,22 @@ The name of the button over the current node. Never answer an empty text: a node
 > `readonly` **overview**: `string`
 
 The name of `GraphMinimap`
+
+##### selected
+
+> `readonly` **selected**: (`label`) => `string`
+
+In the text, the name of a node that is selected, where it is no button, which says so itself
+
+###### Parameters
+
+###### label
+
+`string`
+
+###### Returns
+
+`string`
 
 ##### slow
 
@@ -939,7 +955,7 @@ What the layouts read besides the graph
 
 ##### messages?
 
-> `optional` **messages?**: `Partial`\<[`GraphViewMessages`](#graphviewmessages)\>
+> `optional` **messages?**: [`SomeOf`](#someof)\<[`GraphViewMessages`](#graphviewmessages)\>
 
 Replaces the component's own words, each on its own
 
@@ -1199,7 +1215,7 @@ shows more names, or of two alike in that the larger one. With edges from parent
 
 > `readonly` `optional` **hierarchyTypes?**: readonly `string`[]
 
-For `hierarchy` and `auto`: the types of the edges that rank. Without it `hierarchy` ranks along every edge.
+For `hierarchy`, `radial` and `auto`: the types of the edges that rank. Without it `hierarchy` ranks along every edge.
 
 ***
 

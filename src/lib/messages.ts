@@ -3,6 +3,7 @@ import type {
   GraphLayoutChooserMessages,
   GraphLegendMessages,
   GraphSearchMessages,
+  SomeOf,
 } from "./types.ts";
 
 function counts(nodeCount: number, edgeCount: number): string {
@@ -31,6 +32,7 @@ export const DEFAULT_MESSAGES: GraphViewMessages = {
     [label.trim() || "Node without a label", type].filter(Boolean).join(", "),
   overview: "Overview of the graph",
   actions: (label) => `Actions for ${label}`,
+  selected: (label) => `${label}, selected`,
   asText: (nodeCount, edgeCount) =>
     `Graph as text: ${counts(nodeCount, edgeCount)}`,
   leaving: (relation) => `${relation ?? "to"}:`,
@@ -86,7 +88,7 @@ function wordOf(own: unknown, given: unknown, words: unknown): unknown {
  */
 export const mergeMessages = <Words extends object>(
   own: Words,
-  given: Partial<Words> | undefined,
+  given: SomeOf<Words> | undefined,
 ): Words =>
   Object.fromEntries(
     Object.entries(own).map(([key, word]) => [

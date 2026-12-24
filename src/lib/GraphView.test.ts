@@ -189,7 +189,11 @@ test("new nodes and edges replace those in the open text", async () => {
 test("without onnodeclick a node's own entry is plain text", async () => {
   render(GraphView, { nodes, edges, label: "Anatomy", selected: ["a"] });
   await openText(/^Graph as text/);
-  expect(outline().map(([name]) => name)).toEqual(["Heart", "Organ", "Chest"]);
+  expect(outline().map(([name]) => name)).toEqual([
+    "Heart, selected",
+    "Organ",
+    "Chest",
+  ]);
   for (const name of ["Heart", "Organ", "Chest"])
     expect(screen.queryByRole("button", { name })).toBeNull();
 });

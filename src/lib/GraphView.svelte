@@ -5,6 +5,7 @@
 >
   import { untrack } from "svelte";
   import { usableData } from "./data.js";
+  import { passFocusOn } from "./focus.js";
   import GraphControls from "./GraphControls.svelte";
   import GraphKeys from "./GraphKeys.svelte";
   import GraphNotices from "./GraphNotices.svelte";
@@ -17,7 +18,7 @@
   import { DEFAULT_MESSAGES, mergeMessages } from "./messages.js";
   import { prefersStill } from "./motion.js";
   import { setOver } from "./over.js";
-  import { own } from "./own.js";
+  import { own, type Asks, type Styling } from "./own.js";
   import { PicturesAsked } from "./pictures-asked.svelte.js";
   import { Pointer, type Handlers } from "./pointer.js";
   import { present, type Shown, type Wish } from "./present.js";
@@ -35,7 +36,6 @@
     NodeStyle,
     PictureOptions,
     ResolvedLayout,
-    SomeOf,
   } from "./types.ts";
   import { visibleData } from "./visible.js";
   import { webGL2 } from "./webgl.js";
@@ -70,9 +70,6 @@
     messages,
     children,
   }: GraphViewProps<Node, Edge> = $props();
-
-  type Asks<Of, Answer> = ((of: Of) => Answer) | undefined;
-  type Styling<Of, Look> = Asks<Of, SomeOf<Look> | undefined>;
 
   const words = $derived(mergeMessages(DEFAULT_MESSAGES, messages));
   // Each on its own first: props that are spread all count as changed when one of them is, and only a derived value
@@ -109,10 +106,12 @@
   let slow = $state(false);
   const isStill = () => slow || prefersStill();
   let lost = $state(false);
-  const notice = $derived(without ?? (lost ? "lost" : undefined));
   // What the user or `flyTo` has asked for. Kept here, where it outlasts data that are gone for a moment
   let textAsked = $state<boolean>();
   let text = $state<{ goTo(id: string): Promise<void> }>();
+  let view = $state<HTMLElement>();
+  const isEmpty = $derived(data.nodes.length === 0);
+  const notice = $derived(isEmpty ? "empty" : (without ?? (lost && "lost")));
   let shown: Shown | undefined;
   // The nodes are still on their way, which a user who prefers reduced motion is told instead of shown
   let moving = $state.raw<Positions["moving"]>();
@@ -287,7 +286,7 @@
   setOver({ drawing: () => stage?.drawing, unseen, words: () => words });
 
   const pictures = new PicturesAsked(() => ({
-    no: data.nodes.length === 0 ? "empty" : notice,
+    no: notice || undefined,
     drawing: toBeSeen,
     places: () => shown!.positions,
   }));
@@ -299,13 +298,18 @@
   });
 
   $effect(() => tell([...data.issues, ...styles.issues]));
+
+  // With the last node that is shown, or with the drawing, goes what may hold the focus. It hears of both at any time, but
+  // not of other data, for which the text itself passes it on
+  const isBare = $derived(visible.nodes.length === 0);
+  $effect.pre(() => {
+    if (view && (isEmpty || isBare || without)) passFocusOn(view);
+  });
 </script>
 
-<div class="skg" role="group" aria-label={label}>
-  {#if data.nodes.length === 0}
-    <p class="skg-notice">{words.empty}</p>
-  {:else}
-    <GraphNotices {words} notice={notice ?? (slow && "slow")} {arranging} />
+<div bind:this={view} class="skg" role="group" aria-label={label}>
+  <GraphNotices {words} notice={notice || (slow && "slow")} {arranging} />
+  {#if !isEmpty}
     {#if !without}
       <div class="skg-stage">
         <GraphKeys

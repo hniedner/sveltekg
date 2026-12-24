@@ -1,6 +1,8 @@
 import type { GraphData } from "./data.ts";
 import type { Drawing } from "./drawing.ts";
+import type { Drawn } from "./layout/drawn.ts";
 import { namingOf } from "./layout/naming.js";
+import { usualDistance } from "./layout/place-new.js";
 import type { Places } from "./layout/place.ts";
 import type { Positions } from "./layout/positions.ts";
 import type { Styles } from "./style.ts";
@@ -65,6 +67,18 @@ function move(
 const isShown = (shown: Shown | undefined, now: Shown) =>
   shown?.data === now.data && shown.positions === now.positions;
 
+// How far apart its layout lets nodes be taken to stand. Where some are hidden the others stand further apart, and are
+// taken to by as much: where the layout has placed them, since nodes on their way may still be on one place
+function apartOf(
+  { data, visible }: View,
+  { places, apart }: Partial<Drawn> = {},
+): number | null {
+  if (!places || apart === undefined) return null;
+  if (visible.nodes.length === data.nodes.length) return apart;
+  const left = visible.nodes.flatMap(({ id }) => places.get(id) ?? []);
+  return (apart * usualDistance(left)) / usualDistance(places);
+}
+
 type Moving = Partial<
   Pick<Positions, "run" | "moving" | "drawn" | "active" | "runOf">
 >;
@@ -73,10 +87,11 @@ function draw(
   drawing: Pick<Drawing, "show" | "restyle">,
   shown: Shown | undefined,
   now: Shown,
-  { styles }: View,
+  view: View,
   { run, moving, drawn, active, runOf = () => ({}) }: Moving,
   anew: boolean,
 ): void {
+  const { styles } = view;
   if (isShown(shown, now)) drawing.restyle(styles);
   else
     drawing.show(
@@ -86,7 +101,7 @@ function draw(
       {
         arrived: moving === undefined,
         settling: run !== undefined,
-        ...{ anew, apart: drawn?.apart ?? null },
+        ...{ anew, apart: apartOf(view, drawn) },
         inPixels: active !== undefined,
         ...{ naming: namingOf(now.data, drawn) },
       },
