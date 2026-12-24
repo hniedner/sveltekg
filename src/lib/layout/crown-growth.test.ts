@@ -1,5 +1,6 @@
 // Above the middle of the radial layout, as the graph grows: what stood there keeps its order and hardly moves.
 import { expect, test } from "vitest";
+import { ids } from "../../../test/radial-draws.ts";
 import type { GraphData } from "../data.ts";
 import { Positions } from "./positions.ts";
 
@@ -39,3 +40,50 @@ test.each([
     }
   },
 );
+
+// So many parents of the middle, with nodes over them by turns; then more parents, listed from this place on
+const grown = (parents: number, over: number, more: number, from: number) => {
+  const [stood, high] = [ids("p", parents), ids("o", over)];
+  const dataOf = (all: readonly string[]): GraphData => {
+    const { nodes, edges } = under(all);
+    return {
+      nodes: [...nodes, ...high.map((id) => ({ id, label: id }))],
+      edges: [
+        ...edges,
+        ...high.map((target, i) => ({
+          ...{ source: stood[i % parents], target, type: "is_a" },
+        })),
+      ],
+    };
+  };
+  const positions = new Positions();
+  const options = { center: ["m"] };
+  const now = [
+    ...stood.slice(0, from),
+    ...ids("new", more),
+    ...stood.slice(from),
+  ];
+  const [before, after] = [stood, now].map(
+    (all) =>
+      new Map(positions.update(dataOf(all), "radial", options).positions),
+  );
+  return { rows: [stood, high], before, after };
+};
+
+test("however many come over the middle, and wherever they are listed, those that stood keep their order", () => {
+  const wrong: string[] = [];
+  for (let parents = 2; parents <= 6; parents += 1)
+    for (let over = 0; over <= 3; over += 1)
+      for (let more = 1; more <= 3; more += 1)
+        for (let from = 0; from <= parents; from += 1) {
+          const { rows, before, after } = grown(parents, over, more, from);
+          const isKept = rows.every((row) => {
+            const [was, is] = [before, after].map((places) =>
+              [...row].sort((a, b) => places.get(a)!.x - places.get(b)!.x),
+            );
+            return was.join() === is.join();
+          });
+          if (!isKept) wrong.push(`${parents} ${over} ${more} ${from}`);
+        }
+  expect(wrong).toEqual([]);
+});
