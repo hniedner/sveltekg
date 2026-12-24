@@ -203,3 +203,13 @@ test("the lines of the node itself are counted, unless they are to be left out",
   expect(under.linesUnder(0, RIGHT, 1, 9)).toBe(1);
   expect(under.linesUnder(0, RIGHT, 1, 9, true)).toBe(0);
 });
+
+test("of two nodes on one spot, a line of the other one is under the name, whichever way it points", () => {
+  const nodes = [node(0), node(0), node(100)];
+  const count = (points: number[], from: number, to: number) =>
+    new Under(nodes, [{ points, from, to }], [], [GROWN]).linesUnder(
+      ...([0, RIGHT, 5, 9] as const),
+    );
+  expect(count([0, 0, 100, 0], 1, 2)).toBe(1);
+  expect(count([100, 0, 0, 0], 2, 1)).toBe(1);
+});
