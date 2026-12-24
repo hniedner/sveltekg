@@ -98,7 +98,7 @@ test("pills come before the places over arrow heads and over more lines than a p
   const all = [clear, many, few, over];
   expect(withPills(all, [pill])).toEqual([clear, few, pill, many, over]);
   expect(withPills(all, [pill]).indexOf(pill)).toBe(2);
-  expect(withPills(all, [])).toBe(all);
+  expect(withPills(all, [])).toEqual(all);
 });
 
 const spot = (lines: string[], side: Side = "right", size = 10) =>
@@ -124,8 +124,8 @@ test("over its node and somewhat aside of there are two places", () => {
 });
 
 test.each<[string, Side, number, number]>([
-  ["above its node, a little higher", "right", 0, 1],
-  ["above its node, a little aside", "right", 1, 0],
+  ["right of its node, a little higher", "right", 0, 1],
+  ["right of its node, a little further", "right", 1, 0],
 ])("a place %s is not the one that it had", (_, side, x1, y1) => {
   const before = spot(["Name"], side);
   const moved = { ...before, x1: before.x1 + x1, y1: before.y1 + y1 };

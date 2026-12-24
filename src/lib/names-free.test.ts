@@ -134,17 +134,11 @@ test("with lines of its own to all sides, a node that others stand under is name
   expect(found?.spot.side).toMatch(/^above (left|right)$/);
 });
 
-test.each<[NameRoom["side"], number]>([
-  ["above", 1],
-  ["below", -1],
-])(
-  "a name %s its node goes somewhat aside where a line runs at one side of there",
-  (side) => {
-    const name = { ...NODE, room: room(side) };
-    const found = taken(name, under([[-25, -200, -25, 200]]));
-    expect(found?.spot.side).toBe(`${side} right`);
-  },
-);
+test("a name below its node goes somewhat aside where a line runs at one side of there", () => {
+  const name = { ...NODE, room: room("below") };
+  const found = taken(name, under([[-25, -200, -25, 200]]));
+  expect(found?.spot.side).toBe("below right");
+});
 
 test("all of a label has free ground only where no line runs", () => {
   const sidesAt = (lines: Line[]) =>

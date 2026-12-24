@@ -92,18 +92,19 @@ test("made again, room is only for names that must be there, where all stand in 
   // None of them is marked
   expect(column.ends(1, true)).toEqual([]);
   expect(column.ends(1)).toHaveLength(5);
-  expect(chooserOf(5, namingOf(5)).ends(1, true)).toEqual([]);
-  const rooted = chooserOf(5, {
-    ...namingOf(5, roomFor(5, true)),
-    parents: new Map([["n1", "n0"]]),
-  });
+  // The first of them is, where the second hangs on it
+  const parents = new Map([["n1", "n0"]]);
+  const spread = chooserOf(5, { ...namingOf(5), parents });
+  expect(spread.ends(1, true)).toEqual([]);
+  const rooted = chooserOf(5, { ...namingOf(5, roomFor(5, true)), parents });
   expect(rooted.ends(1, true).map(({ x, y }) => [x, y])).toEqual([[0, 0]]);
 });
 
 test("while the nodes are on their way no room is made, and no label has free ground", () => {
-  const { parts, key } = partsOf(3);
+  // So many that their names are chosen in parts
+  const { parts, key } = partsOf(400);
   const chooser = new Chooser(parts, () => TEXT);
-  chooser.moved({ arrived: true, naming: namingOf(3) });
+  chooser.moved({ arrived: true, naming: namingOf(400) });
   chooser.refresh(1, true);
   expect(chooser.freeFor(key("n0"), "Name")).not.toEqual([]);
   chooser.moved({ arrived: false });

@@ -9,7 +9,7 @@ type Point = { readonly x: number; readonly y: number };
 // Nodes strewn over a square far from 0, and in one of these all on one place but a few, and one far out
 function places(seed: number, heap: number): Point[] {
   const next = random(seed);
-  const strewn = Array.from({ length: 400 }, (_, i) =>
+  const strewn = Array.from({ length: heap ? 1000 : 400 }, (_, i) =>
     i < heap
       ? { x: 5000, y: -3000 }
       : { x: 5000 + 900 * next(), y: -3000 + 900 * next() },
@@ -99,7 +99,7 @@ test.each([
   ["evenly", 0],
   ["most of them in a heap", 600],
 ])("with nodes that lie %s all places and lines near are found", (_, heap) => {
-  const at = places(3, heap && 380);
+  const at = places(3, heap);
   const lines = linesBetween(at, 4);
   const sizing = sizingOf(at);
   const points = at.map((place) => [place]);
