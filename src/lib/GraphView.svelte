@@ -58,6 +58,7 @@
     showNode,
     showEdge,
     draggable = true,
+    gestures = "drawing",
     controls = true,
     onnodeclick,
     onnodedblclick,
@@ -279,7 +280,7 @@
       edgeMuted(visible, spotlight),
     );
   });
-  $effect(() => stage?.drawing.setDraggable(draggable));
+  $effect(() => stage?.drawing.setGestures(gestures, draggable));
 
   const toBeSeen = $derived(arranging || lost ? undefined : stage?.drawing);
   const unseen = () => !toBeSeen;

@@ -213,6 +213,11 @@ The application owns the state and passes it in: `selected` (ids), `spotlight` (
 neighbours is muted), `showNode` and `showEdge` (what they hide keeps its place). It hears of `onnodeclick`,
 `onnodedblclick` and `onbackgroundclick`. The second argument of a click on a node says whether it is `additive`, with Ctrl, Cmd or Shift: for a selection of several. A node can be dragged and stays there until the next layout, unless `draggable={false}`. `controls={false}` takes the buttons to zoom away.
 
+Over the drawing the wheel zooms and one finger moves the view, and the page does not scroll. Where the view lies in a page
+that scrolls, above all on a phone, give it `gestures="shared"`, or a finger that comes down on the drawing never gets past
+it. The wheel and one finger then scroll the page; the wheel zooms with Ctrl or Cmd held, two fingers move and zoom the view,
+and nodes are dragged with the mouse only. The buttons, the keyboard, a tap and a long press do what they do in any case.
+
 `onnodecontextmenu`, `onedgecontextmenu` and `onbackgroundcontextmenu` ask for a menu, by a secondary click or a long press, and
 on a node also by the menu key, Shift+F10 or its button in the graph as text. They hand over your object and the point in the
 window. The browser's own menu then stays away.

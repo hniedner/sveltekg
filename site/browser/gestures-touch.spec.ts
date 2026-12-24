@@ -10,7 +10,7 @@ import {
   spots,
   width,
 } from "./gestures.ts";
-import { atRest, type Spot } from "./page.ts";
+import { atRest, drag, type Spot } from "./page.ts";
 import { finger, swipe } from "./touch.ts";
 
 test.use({ hasTouch: true });
@@ -55,6 +55,36 @@ test("shared: one finger scrolls the page and does not move the view, with no hi
   await keptPolicy();
   await expect.poll(() => atRest(page, () => spots(drawing))).toEqual(home);
   await expect(events(page)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("shared: one finger on a node scrolls the page and does not drag the node, which the mouse does after it", async ({
+  page,
+  browserName,
+}) => {
+  const { drawing, home, errors } = await open(page, "shared");
+  const path = [0, 20, 40, 60, 80, 100].map((far) => by(home.e, 0, -far));
+  if (browserName === "chromium") {
+    await swipe(
+      drawing,
+      path.map((spot) => [spot]),
+    );
+    await expect.poll(() => scrolled(page)).toBeGreaterThan(0);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect.poll(() => scrolled(page)).toBe(0);
+  }
+  const prevented = [await finger(drawing, "start", [home.e])];
+  for (const spot of path.slice(1))
+    prevented.push(await finger(drawing, "move", [spot]));
+  prevented.push(await finger(drawing, "end", [], path.at(-1)));
+  expect(prevented).not.toContain(true);
+  await expect.poll(() => atRest(page, () => spots(drawing))).toEqual(home);
+  await expect(events(page)).toHaveCount(0);
+  await drag(page, drawing, { x: 0, y: -40 }, home.e);
+  await expect
+    .poll(async () => home.e.y - (await spots(drawing)).e!.y)
+    .toBeGreaterThan(30);
+  await expect.poll(async () => (await spots(drawing)).a).toEqual(home.a);
   expect(errors).toEqual([]);
 });
 

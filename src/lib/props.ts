@@ -86,6 +86,13 @@ export interface GraphViewProps<
   showEdge?: ((edge: Edge) => boolean) | undefined;
   /** Whether a node can be dragged; it then stays there until the next layout. True by default */
   draggable?: boolean | undefined;
+  /**
+   * Whose the wheel and one finger are. `drawing`, the default: they zoom and move the view, and over it the page does
+   * not scroll. `shared`: they scroll the page; the wheel zooms with Ctrl or Cmd held, two fingers move and zoom the
+   * view, and nodes are dragged with the mouse only. Choose `shared` where the view lies in a page that scrolls, above
+   * all on a phone: one finger that comes down on the drawing would not get past it. It may change at any time
+   */
+  gestures?: "drawing" | "shared" | undefined;
   /** Whether the buttons to zoom and to show the whole graph are over the drawing. True by default */
   controls?: boolean | undefined;
   /** Lies over the drawing, where there can be one: `GraphMinimap`, or elements of the application's own */

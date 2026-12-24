@@ -20,6 +20,24 @@ const mouse = (button: number) =>
     cancelable: true,
   });
 
+test("a finger that the browser takes to scroll the page asks for nothing and clicks nothing, until the next one comes alone", () => {
+  const press = new MenuPress();
+  const tell = vi.fn();
+  press.down(touch([50, 60]), at, tell);
+  press.cancel();
+  vi.advanceTimersByTime(1000);
+  expect(tell).not.toHaveBeenCalled();
+  expect(press.isOther).toBe(true);
+  // The page scrolls on
+  press.down(touch([50, 60], [70, 60]), at, tell);
+  expect(press.isOther).toBe(true);
+  press.down(touch([50, 60]), at, tell);
+  expect(press.isOther).toBe(false);
+  press.cancel();
+  press.down(mouse(0), at, tell);
+  expect(press.isOther).toBe(false);
+});
+
 test("a finger that stays asks after half a second, where it is in the window, and then clicks and moves nothing until the next press", () => {
   const press = new MenuPress();
   const tell = vi.fn();

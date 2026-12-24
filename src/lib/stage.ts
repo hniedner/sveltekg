@@ -75,6 +75,7 @@ const pressing = (
     if (press.isOther) keep();
   },
   onLift: () => press.end(),
+  onCancel: () => press.cancel(),
   onMenu: (under, event) => press.menu(event, hears.menu(under)),
   onClick(...what) {
     if (!press.isOther) pointer.click(...what);

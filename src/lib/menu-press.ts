@@ -17,6 +17,9 @@ const pointOf = (event: Press): MenuPoint => {
 const isFinger = (event: Press) =>
   "touches" in event && event.touches.length === 1;
 
+const hasMore = (event: Press) =>
+  "touches" in event && event.touches.length > 1;
+
 /** Tells the application of a menu, if it listens to one for what is there */
 export type Tell = ((at: MenuPoint) => void) | undefined;
 
@@ -43,10 +46,11 @@ export class MenuPress {
   #waiting: ReturnType<typeof setTimeout> | undefined;
   #asked = false;
   #secondary = false;
+  #cancelled = false;
 
   /** The press is not one that clicks or drags */
   get isOther(): boolean {
-    return this.#asked || this.#secondary;
+    return this.#asked || this.#secondary || this.#cancelled;
   }
 
   /** It moves nothing, or not yet: a finger trembles while it stays */
@@ -58,6 +62,8 @@ export class MenuPress {
     this.end();
     this.#asked = false;
     this.#secondary = "button" in event && event.button !== 0;
+    // A finger beside one by which the page scrolls does not take that back
+    this.#cancelled &&= hasMore(event);
     if (!tell || !isFinger(event)) return;
     this.#from = { x: at.x, y: at.y };
     const point = pointOf(event);
@@ -83,6 +89,12 @@ export class MenuPress {
     this.end();
     this.#asked = true;
     tell(at);
+  }
+
+  /** The browser has taken the finger, to scroll the page: it is lifted later where nothing was pressed */
+  cancel(): void {
+    this.end();
+    this.#cancelled = true;
   }
 
   /** The finger is lifted, or the drawing goes */

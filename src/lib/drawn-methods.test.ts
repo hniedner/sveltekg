@@ -117,11 +117,15 @@ test("of what is asked for before there are data, the node is gone to and a zoom
   expect(since()).toEqual(["show a b c", "fit", "glide to c"]);
 });
 
-test("nodes can be dragged unless the application says otherwise", async () => {
-  const { draggable, change } = await drawnGraph();
-  expect(draggable()).toBe(true);
+test("nodes can be dragged and the drawing keeps the gestures unless the application says otherwise", async () => {
+  const { gestures, change, since } = await drawnGraph();
+  expect(gestures()).toEqual(["drawing", true]);
+  since();
   await change({ draggable: false });
-  expect(draggable()).toBe(false);
+  expect(gestures()).toEqual(["drawing", false]);
+  await change({ gestures: "shared" });
+  expect(gestures()).toEqual(["shared", false]);
+  expect(since()).toEqual([]);
 });
 
 test("the drawing marks the selection and what the spotlight mutes, and follows both", async () => {

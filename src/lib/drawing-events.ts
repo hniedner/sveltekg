@@ -1,6 +1,7 @@
 // What the drawing library tells of the pointer, handed on. It decides nothing, as drawing.ts, and is tested with it in
 // browsers.
 import { Held } from "./drag.js";
+import { Gestures } from "./gestures.js";
 import type { SigmaEventPayload, SigmaNodeEventPayload } from "sigma/types";
 import type { Drawn } from "./drawing.ts";
 import type { Drawing, DrawingEvents, Under } from "./drawing-types.ts";
@@ -56,7 +57,7 @@ function listenToPresses(
   nodeAt: NodeAt,
   events: Pick<
     DrawingEvents,
-    "onPress" | "onFingers" | "onPointer" | "onLift" | "onMenu"
+    "onPress" | "onFingers" | "onPointer" | "onLift" | "onCancel" | "onMenu"
   >,
 ): void {
   const fingers = sigma.getTouchCaptor();
@@ -70,6 +71,9 @@ function listenToPresses(
       events.onPointer(() => event.preventSigmaDefault()),
     );
   fingers.on("touchup", () => events.onLift());
+  sigma
+    .getContainer()
+    .addEventListener("pointercancel", () => events.onCancel());
   const edgeOf = (key: string) =>
     sigma.getGraph().getEdgeAttribute(key, "edge");
   const press = ({ event }: SigmaEventPayload, under: Under) =>
@@ -84,21 +88,42 @@ function listenToPresses(
   sigma.on("rightClickStage", (on) => menu(on, {}));
 }
 
+// What the wheel and fingers do to the view
+function shareGestures(
+  sigma: Drawn,
+  { leave, pinch }: Pick<View, "leave" | "pinch">,
+): Gestures {
+  const gestures = new Gestures((settings) => sigma.setSettings(settings));
+  // Before sigma, whose canvases lie in the container
+  sigma
+    .getContainer()
+    .addEventListener(
+      "pointerdown",
+      ({ pointerType }) => gestures.pointer(pointerType),
+      { capture: true },
+    );
+  // Not stopped: sigma leaves out some of the wheel's events and lets the zoom of an earlier one go on
+  sigma.getMouseCaptor().on("wheel", (event) => gestures.take(event, leave));
+  sigma
+    .getTouchCaptor()
+    .on("touchmove", (event) => gestures.take(event, () => pinch(event)));
+  return gestures;
+}
+
+/** Answers with what is told whose the gestures are */
 export function listen(
   sigma: Drawn,
   events: DrawingEvents,
   nodeAt: NodeAt,
-  { leave, release, pinch }: Pick<View, "leave" | "release" | "pinch">,
-): void {
-  // Not stopped: sigma leaves out some of the wheel's events and lets the zoom of an earlier one go on
-  sigma.getMouseCaptor().on("wheel", leave);
-  sigma.getTouchCaptor().on("touchmove", pinch);
+  view: Pick<View, "leave" | "release" | "pinch">,
+): Gestures {
+  const gestures = shareGestures(sigma, view);
   keepFocus(sigma.getContainer());
   listenToPresses(sigma, nodeAt, {
     ...events,
-    onPress(...what) {
-      release();
-      events.onPress(...what);
+    onPress(at, under, original) {
+      gestures.hold({ original }, view.release);
+      events.onPress(at, under, original);
     },
   });
   const click =
@@ -107,13 +132,13 @@ export function listen(
       events.onClick(target(payload), payload.event, payload.event.original);
   const double =
     <Payload extends SigmaEventPayload>(target: (payload: Payload) => Target) =>
-    (payload: Payload) =>
-      events.onDouble(
-        target(payload),
-        payload.event,
-        payload.event.original,
-        () => payload.preventSigmaDefault(),
+    (payload: Payload) => {
+      const { event } = payload;
+      events.onDouble(target(payload), event, event.original, () =>
+        payload.preventSigmaDefault(),
       );
+      gestures.double(event, view.leave);
+    };
   const node = (payload: SigmaNodeEventPayload) => nodeAt(payload.node)!;
   const onEdge = () => "edge" as const;
   const beside = () => "background" as const;
@@ -125,6 +150,7 @@ export function listen(
   sigma.on("doubleClickStage", double(beside));
   sigma.on("webglContextLost", () => events.onLost());
   sigma.on("webglContextRestored", () => events.onRestored());
+  return gestures;
 }
 
 /** Calls a listener after each time the graph is drawn */

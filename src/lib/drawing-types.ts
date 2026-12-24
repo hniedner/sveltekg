@@ -61,7 +61,8 @@ export interface Drawing {
   stay(): void;
   /** Puts a node elsewhere, if it is drawn */
   put(id: string, place: Place): void;
-  setDraggable(draggable: boolean): void;
+  /** Whose the wheel and one finger are, and whether nodes can be dragged. Moves nothing */
+  setGestures(gestures: "drawing" | "shared", draggable: boolean): void;
   /** How the names of the nodes are written from now on. Moves neither them nor the view */
   setLabels(way: LabelWay): void;
   /** The node the keyboard is on keeps its label, whole */
@@ -84,6 +85,8 @@ export interface DrawingEvents {
   /** As `onFingers`, of the mouse or a pen */
   onPointer(keep: () => void): void;
   onLift(): void;
+  /** The browser has taken a finger for itself, as to scroll the page */
+  onCancel(): void;
   /** The browser is about to open its own menu there */
   onMenu(under: Under, event: MouseEvent | TouchEvent): void;
   onClick(target: Target, at: Place, event: MouseEvent | TouchEvent): void;
