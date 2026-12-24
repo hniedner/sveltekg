@@ -16,6 +16,7 @@ import {
 import { Keys, nodeOf, putNode, type DrawnGraph } from "./graph.js";
 import { drawn, listen, listenToDrags } from "./drawing-events.js";
 import type { Drawing, DrawingEvents } from "./drawing-types.ts";
+import { noWiderThanDots } from "./arrow-head.js";
 import { labelsLater } from "./label-programs.js";
 import { labels } from "./labels.js";
 import { CLOSEST, FURTHEST, keepSingles } from "./legible.js";
@@ -70,7 +71,7 @@ const PRIMITIVES = {
   },
   edges: {
     paths: [pathOne()],
-    extremities: [extremityArrow()],
+    extremities: [noWiderThanDots(extremityArrow())],
   },
 } as const;
 
@@ -141,6 +142,8 @@ const newSigma = (
           itemSizesReference: "screen",
           zoomToSizeRatioFunction: (ratio) => 1 / share(ratio),
           minNodeSize: 0,
+          // Pointer decides what is a tap: sigma measures in the drawing, which may have moved under the finger
+          tapMoveTolerance: Infinity,
           stagePadding: PADDING,
           // Of which sigma draws half
           minEdgeThickness: 1,

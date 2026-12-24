@@ -1,5 +1,7 @@
 import type { GraphData } from "./data.ts";
-import type { GraphEdge, GraphNode } from "./types.ts";
+import { written } from "./label-text.js";
+import { textOfType } from "./type-labels.js";
+import type { GraphNode } from "./types.ts";
 
 /** The nodes at the other ends of the edges with one relation; parallel edges count each time */
 export interface TextGroup {
@@ -15,10 +17,11 @@ export interface TextEntry {
 
 type Groups = Map<string | undefined, GraphNode[]>;
 
-const relationOf = ({ label, type }: GraphEdge) => label || type || undefined;
-
-function put(groups: Groups, edge: GraphEdge, node: GraphNode): void {
-  const relation = relationOf(edge);
+function put(
+  groups: Groups,
+  relation: string | undefined,
+  node: GraphNode,
+): void {
   const nodes = groups.get(relation) ?? [];
   groups.set(relation, nodes);
   nodes.push(node);
@@ -27,8 +30,14 @@ function put(groups: Groups, edge: GraphEdge, node: GraphNode): void {
 const listed = (groups: Groups): TextGroup[] =>
   [...groups].map(([relation, nodes]) => ({ relation, nodes }));
 
-/** The graph as text: each node with its edges, grouped by relation, all in the order of the data */
-export function graphAsText({ nodes, edges }: GraphData): TextEntry[] {
+/**
+ * The graph as text: each node with its edges, grouped by relation, all in the order of the data. `edgeLabels` are the
+ * words for the types of the edges
+ */
+export function graphAsText(
+  { nodes, edges }: GraphData,
+  edgeLabels?: Readonly<Record<string, string>>,
+): TextEntry[] {
   const items = new Map(
     nodes.map((node) => [
       node.id,
@@ -38,8 +47,10 @@ export function graphAsText({ nodes, edges }: GraphData): TextEntry[] {
   for (const edge of edges) {
     const from = items.get(edge.source)!;
     const to = items.get(edge.target)!;
-    put(from.leaving, edge, to.node);
-    put(to.arriving, edge, from.node);
+    const relation =
+      edge.label || textOfType(edgeLabels, edge.type) || undefined;
+    put(from.leaving, relation, to.node);
+    put(to.arriving, relation, from.node);
   }
   return [...items.values()].map(({ node, leaving, arriving }) => ({
     node,
@@ -47,3 +58,22 @@ export function graphAsText({ nodes, edges }: GraphData): TextEntry[] {
     arriving: listed(arriving),
   }));
 }
+
+// So many letters of names, or a server's page is larger than what it is for
+const MOST_LETTERS = 500_000;
+
+const lettersOf = (groups: readonly TextGroup[]): number =>
+  groups
+    .flatMap(({ nodes }) => nodes)
+    .reduce((sum, { label }) => sum + written(label).length, 0);
+
+/** Whether a server's page is to have them. The name of a node is in its own entry in full, and once for each edge */
+export const isShort = (entries: readonly TextEntry[]): boolean =>
+  entries.reduce(
+    (sum, { node, leaving, arriving }) =>
+      sum +
+      String(node.label ?? "").length +
+      lettersOf(leaving) +
+      lettersOf(arriving),
+    0,
+  ) <= MOST_LETTERS;

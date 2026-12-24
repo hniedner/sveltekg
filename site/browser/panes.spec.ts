@@ -268,7 +268,7 @@ test("in a pane that is filled the notice that the graph is being arranged takes
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(slowClockAndFrames);
-  const { drawing } = await visit(page, "pane-share-force");
+  const { drawing } = await visit(page, "pane-share-force-controls");
   const before = await boxOf(drawing);
   await hold(page);
   await page.getByRole("button", { name: "Lay out anew" }).click();
@@ -279,6 +279,12 @@ test("in a pane that is filled the notice that the graph is being arranged takes
   const { top, bottom } = await boxOf(notice);
   expect(top).toBeGreaterThanOrEqual(before.top);
   expect(bottom).toBeLessThan(before.bottom);
+  // Nor from the buttons, also where one reads from right to left
+  await page.evaluate(() => (document.documentElement.dir = "rtl"));
+  const buttons = await boxOf(
+    page.getByRole("group", { name: "View" }).getByRole("button").first(),
+  );
+  expect((await boxOf(notice)).right).toBeLessThanOrEqual(buttons.left);
   await release(page);
   await expect(notice).toHaveCount(0, { timeout: 60_000 });
 });

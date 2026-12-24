@@ -97,7 +97,9 @@ function ruler(sigma: Seen) {
       if (now === sides) return apart;
       sides = now;
       const part = distance / (longest ?? 1);
-      apart = part > SAME ? onScreen(sigma, part) : Infinity;
+      // Nothing is as long as nothing in a view that is only as high as what stays free at its edges. A camera that came so
+      // close to a node would never come back
+      apart = (part > SAME && onScreen(sigma, part)) || Infinity;
       return apart;
     },
     keep: (): (() => void) => {

@@ -4,6 +4,7 @@ import { render } from "svelte/server";
 import { expect, test } from "vitest";
 import MapHost from "../../test/MapHost.svelte";
 import { unusable } from "../../test/unusable-words.ts";
+import type { GraphViewProps } from "./index.ts";
 import { DEFAULT_MESSAGES } from "./messages.ts";
 
 test("importing the package does not touch the drawing library", async () => {
@@ -40,9 +41,112 @@ test("a server render has the status in which the view says of itself, empty or 
   );
 });
 
-// The drawing and its buttons are in the server's markup, which jsdom's page has not without WebGL2
+const ANATOMY = {
+  nodes: [
+    { id: "a", label: "Heart", type: "organ" },
+    { id: "b", label: "Chest & back", type: "region" },
+    { id: "c", label: "Lung", type: "organ" },
+  ],
+  edges: [
+    { source: "a", target: "b", type: "part_of" },
+    { source: "c", target: "b", type: "part_of" },
+    { source: "a", target: "c" },
+  ],
+  label: "Anatomy",
+};
+const markupOf = async (props: Partial<GraphViewProps> = {}) => {
+  const { GraphView } = await import("./index.ts");
+  return render(GraphView, { props: { ...ANATOMY, ...props } }).body;
+};
+// What is there to read, element by element
+const read = (markup: string) =>
+  markup
+    .split("<")
+    .map((part) => part.slice(part.indexOf(">") + 1).trim())
+    .filter(Boolean);
+
+test("a server's page has the whole graph as text, each node with its type and its edges, in a part that is closed", async () => {
+  const markup = await markupOf({
+    typeLabels: { edge: { part_of: "part of" } },
+  });
+  expect(read(markup)).toEqual([
+    "Graph as text: 3 nodes, 3 edges",
+    "Heart, organ",
+    "part of: Chest &amp; back",
+    "to: Lung",
+    "Chest &amp; back, region",
+    "part of, from: Heart; Lung",
+    "Lung, organ",
+    "part of: Chest &amp; back",
+    "from: Heart",
+  ]);
+  expect(markup).toMatch(/<details[^>]*>/);
+  expect(markup).not.toMatch(/<details[^>]*\sopen/);
+});
+
+test("in a server's page the entry of a node without edges has no list, which would be read as an empty one", async () => {
+  const lists = async (props: Partial<GraphViewProps>) =>
+    (await markupOf(props)).match(/<ul/g);
+  expect(await lists({ edges: [] })).toHaveLength(1);
+  expect(await lists({ edges: ANATOMY.edges.slice(0, 1) })).toHaveLength(3);
+});
+
+test("a server's page says which nodes are selected", async () => {
+  const markup = await markupOf({ selected: ["c"] });
+  expect(read(markup)).toContain("Lung, organ, selected");
+});
+
+test("a server's page offers nothing that works only with the script, and says that the drawing is yet to come", async () => {
+  const markup = await markupOf({
+    onnodeclick: () => {},
+    onnodecontextmenu: () => {},
+  });
+  expect(markup).not.toMatch(/<button|role="application"/);
+  expect(markup).toMatch(/role="img"[^>]* aria-busy="true"/);
+});
+
+test("a server's page has the text of a graph with 2,000 nodes and 3,000 edges, and of a larger one only how large it is", async () => {
+  const large = (nodeCount: number) => ({
+    nodes: Array.from({ length: nodeCount }, (_, i) => ({
+      id: `${i}`,
+      label: `Node ${i}`,
+    })),
+    edges: Array.from({ length: 3_000 }, (_, i) => ({
+      source: `${i % nodeCount}`,
+      target: "0",
+    })),
+  });
+  const words = read(await markupOf(large(2_000)));
+  expect(words).toContain("Node 1999");
+  expect(words.length).toBeGreaterThan(4_000);
+  expect(read(await markupOf(large(2_001)))).toEqual([
+    "Graph as text: 2001 nodes, 3000 edges",
+  ]);
+});
+
+// Two nodes, or one among many, with a long name that each edge would have written once more
+test.each([
+  ["between two nodes", 2, 4_000],
+  ["at one node", 2_000, 2_000],
+])(
+  "very long names with many edges %s do not make a very large page of a server",
+  async (_, nodeCount, edgeCount) => {
+    const name = "Lymph node ".repeat(1_000);
+    const nodes = Array.from({ length: nodeCount }, (_, i) => ({
+      id: `${i}`,
+      label: i === 0 || nodeCount === 2 ? name : `Node ${i}`,
+    }));
+    const edges = Array.from({ length: edgeCount }, (_, i) => ({
+      source: `${1 + (i % (nodeCount - 1))}`,
+      target: "0",
+    }));
+    const markup = await markupOf({ nodes, edges });
+    expect(markup.length).toBeLessThan(1_500_000);
+  },
+);
+
 test.each(unusable(DEFAULT_MESSAGES))(
-  "%s leave the drawing, its buttons and its keys their own names",
+  "%s leave the drawing and the text their own names",
   async (_, messages) => {
     const { GraphView } = await import("./index.ts");
     const props = {
@@ -53,8 +157,8 @@ test.each(unusable(DEFAULT_MESSAGES))(
     const markup = (more: object) =>
       render(GraphView, { props: { ...props, ...more } }).body;
     const own = markup({});
-    for (const name of ["Anatomy: 1 node, 0 edges", "View", "Zoom in"])
-      expect(own).toContain(`aria-label="${name}"`);
+    expect(own).toContain('aria-label="Anatomy: 1 node, 0 edges"');
+    expect(own).toContain("Graph as text: 1 node, 0 edges");
     expect(() => markup({ messages })).not.toThrow();
     expect(markup({ messages })).toBe(own);
   },

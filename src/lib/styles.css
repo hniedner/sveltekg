@@ -47,6 +47,10 @@
 .skg-passing {
   position: absolute;
   z-index: 1;
+  left: 0;
+  box-sizing: border-box;
+  /* The buttons beside it work meanwhile */
+  max-width: calc(100% - 8rem);
   background-color: var(--skg-surface, Canvas);
 }
 
@@ -162,8 +166,9 @@
   right: 0.5rem;
   bottom: 0.5rem;
   box-sizing: border-box;
-  width: 10rem;
-  height: 6.5rem;
+  /* Of the drawing's, on a phone */
+  width: min(10rem, 30%);
+  aspect-ratio: 20 / 13;
   overflow: hidden;
   border: 1px solid var(--skg-label, currentcolor);
   forced-color-adjust: none;
@@ -336,12 +341,15 @@
 .skg-search {
   display: flex;
   flex-wrap: wrap;
+  /* In a row that is narrow the field gives way */
+  min-width: 0;
   align-items: center;
   gap: 0.5rem;
 }
 
 .skg-search-field {
   position: relative;
+  min-width: 0;
 }
 
 .skg-input {
@@ -365,29 +373,23 @@
   border-radius: 0.25rem;
 }
 
-/* Beside the field, or below it on a narrow page: its room does not go with its text, so that what is said moves
-   nothing */
-.skg-said {
-  flex: 1 1 14rem;
-  min-height: 1.5em;
-  line-height: 1.5;
-}
-
-/* Over what comes after it, a drawing too */
-.skg-options {
+/* Under the field and over what comes after it, a drawing too: what one types moves nothing on the page */
+.skg-found {
   position: absolute;
   z-index: 10;
   top: 100%;
   left: 0;
-  box-sizing: border-box;
   width: 100%;
-  max-height: min(22rem, 50vh);
-  overflow-y: auto;
-  margin: 0.25rem 0 0;
-  padding: 0;
-  list-style: none;
+}
+
+.skg-said,
+.skg-options {
   color: var(--skg-text, CanvasText);
   background-color: var(--skg-surface, Canvas);
+}
+
+.skg-said:not(:empty),
+.skg-options {
   border: 1px solid
     var(
       --skg-border,
@@ -397,6 +399,24 @@
         var(--skg-surface, Canvas)
       )
     );
+}
+
+.skg-said {
+  line-height: 1.5;
+}
+
+.skg-said:not(:empty) {
+  padding: 0.25rem 0.5rem;
+}
+
+.skg-options {
+  box-sizing: border-box;
+  max-height: min(22rem, 50vh);
+  overflow-y: auto;
+  /* One line between the two */
+  margin: -1px 0 0;
+  padding: 0;
+  list-style: none;
 }
 
 .skg-option {
@@ -454,6 +474,20 @@
   flex: 1 0 auto;
   flex-basis: calc(0 * var(--skg-own-share));
   max-height: none;
+}
+
+/* As long as it is, unless the application says how high it may be. At its end the page scrolls on */
+.skg-list {
+  max-height: var(--skg-text-height, none);
+  overflow: auto;
+}
+
+/* Paper does not scroll */
+@media print {
+  .skg-list {
+    max-height: none;
+    overflow: visible;
+  }
 }
 
 .skg-item:focus {
@@ -585,4 +619,13 @@
 .skg-disabled {
   text-decoration-line: line-through;
   cursor: default;
+}
+
+/* What does nothing on a page that runs no script. The graph as text is there to read */
+@media (scripting: none) {
+  .skg-stage,
+  .skg-search,
+  .skg-chooser {
+    display: none;
+  }
 }

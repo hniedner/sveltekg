@@ -381,9 +381,13 @@ test("what is under two fingers stays there while they turn and close, and the g
   await drawing.evaluate(async (element, { x, y }) => {
     const { left, top } = element.getBoundingClientRect();
     const target = element.querySelector(".sigma-mouse")!;
-    const fire = (type: string, touches: object[]) => {
+    const fire = (type: string, touches: object[], changed = touches) => {
       const event = new Event(type, { bubbles: true, cancelable: true });
-      Object.assign(event, { touches, targetTouches: touches });
+      Object.assign(event, {
+        touches,
+        targetTouches: touches,
+        changedTouches: changed,
+      });
       target.dispatchEvent(event);
     };
     const pair = (angle: number, apart: number) =>
@@ -397,7 +401,7 @@ test("what is under two fingers stays there while they turn and close, and the g
       fire("touchmove", pair(step * 0.05, 50 - 2 * step));
       await new Promise(requestAnimationFrame);
     }
-    fire("touchend", []);
+    fire("touchend", [], pair(0.5, 30));
   }, before.n0);
   await atRest(page, () => spots(drawing, ["n0", "n1"]));
   const { n0, n1 } = await spots(drawing, ["n0", "n1"]);

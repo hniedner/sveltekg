@@ -7,6 +7,7 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
   import GraphSample from "./GraphSample.svelte";
   import { DEFAULT_LEGEND_MESSAGES, mergeMessages } from "./messages.js";
   import { resolveStyles } from "./style.js";
+  import { textOfType } from "./type-labels.js";
   import type { GraphLegendProps } from "./props.ts";
 
   const {
@@ -35,11 +36,6 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
     ),
   );
 
-  // A type may be named as something every object has
-  const textOf = (
-    of: Readonly<Record<string, string>> | undefined,
-    type: string,
-  ) => (of && Object.hasOwn(of, type) && of[type]) || type;
   // Its own through any order of the list, also when a type is listed twice
   const keyOf = (types: readonly string[], index: number) =>
     `${types.slice(0, index).filter((type) => type === types[index]).length} ${types[index]}`;
@@ -52,7 +48,7 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
         entries: nodes.map((type, index) => ({
           key: keyOf(nodes, index),
           type,
-          text: textOf(typeLabels?.node, type),
+          text: textOfType(typeLabels?.node, type),
           off: hidden?.node?.includes(type) ?? false,
           sample: { node: styles.nodes[index] },
         })),
@@ -63,7 +59,7 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
         entries: edges.map((type, index) => ({
           key: keyOf(edges, index),
           type,
-          text: textOf(typeLabels?.edge, type),
+          text: textOfType(typeLabels?.edge, type),
           off: hidden?.edge?.includes(type) ?? false,
           sample: { edge: styles.edges[index] },
         })),

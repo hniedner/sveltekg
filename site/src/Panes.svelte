@@ -9,7 +9,8 @@
   // The pages with a graph in a pane whose height the user sets, by the pointer or by the keyboard, above a list that has
   // the rest. Synthetic data, a tree. Each word after ?case=pane is a class of the pane (site.css): what gives the drawing
   // its height, and how the pane lays out what is in it. ?case=pane-force settles 300 nodes, pane-bar has a line of the
-  // application's own above the graph, and pane-none no height.
+  // application's own above the graph, pane-none no height, and
+  // pane-controls the buttons over the drawing.
   interface Props {
     page: string;
   }
@@ -74,7 +75,7 @@
         {nodes}
         {edges}
         label="Panes"
-        controls={false}
+        controls={words.includes("controls")}
         layout={isForce ? "force" : "auto"}
         graphStyle={{ node: { color: "#0000d0" }, edge: { color: "#00a000" } }}
       />

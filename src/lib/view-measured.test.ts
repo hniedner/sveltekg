@@ -13,6 +13,9 @@ import {
   zoomOf,
   type Ends,
 } from "../../test/view-stage.ts";
+import { PADDING } from "./room.ts";
+
+type Moved = ReturnType<typeof staged>["it"];
 
 test("a graph whose layout counts in pixels is not enlarged beyond those, also once it has other styles", () => {
   const { data, places } = rows(4);
@@ -61,5 +64,29 @@ test.each([
     for (let i = 2; i < pictures; i += 1) seen.move(shape.places);
     seen.arrive(shape.places);
     expect(seen.glides).toHaveLength(glides);
+  },
+);
+
+// As a panel has for a moment that slides open: nothing is left inside of what the drawing keeps free at the edges
+test.each([
+  ["a glide to a node", (it: Moved) => it.glideTo("n3")],
+  ["a jump to a node", (it: Moved) => it.jumpTo("n3")],
+  ["a view of some nodes", (it: Moved) => it.fitTo(["n2", "n3"], true)],
+  ["a step closer", (it: Moved) => it.zoom(1, true)],
+])(
+  "in a view that is only as high as its free edges %s comes no closer than where there is room",
+  (_, move) => {
+    const { data, places } = rows(20);
+    const stateIn = (height: number) => {
+      const seen = staged(data, places, 10, {
+        screen: { width: 800, height },
+      });
+      move(seen.it);
+      return seen.now();
+    };
+    const closest = stateIn(400).ratio;
+    const { x, y, ratio } = stateIn(2 * PADDING);
+    expect(ratio).toBeGreaterThanOrEqual(closest / 2);
+    expect([x, y].every(Number.isFinite)).toBe(true);
   },
 );

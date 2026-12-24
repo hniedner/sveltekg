@@ -13,6 +13,7 @@ import type {
   GraphNode,
   GraphSearchMessages,
   GraphStyle,
+  GraphTypeLabels,
   GraphViewMessages,
   LayoutFunction,
   LayoutOptions,
@@ -61,6 +62,12 @@ export interface GraphViewProps<
    * an edge too
    */
   graphStyle?: GraphStyle | undefined;
+  /**
+   * The words for the types of nodes and edges, as `GraphLegend` takes them; a type without any is called as it is. The
+   * button over the current node says its node's, an edge without a `label` shows its own while it is hovered, and the
+   * graph as text says both: of a node where not all have the same type. Another object has all drawn again, so keep one
+   */
+  typeLabels?: GraphTypeLabels | undefined;
   /**
    * A node's own style, over the graph's. What it says must also be in the node's data as text: a style alone does
    * not reach the graph as text, nor a reader who cannot tell the colours apart.
@@ -147,13 +154,8 @@ export interface GraphLegendProps {
   nodeTypes?: readonly string[] | undefined;
   /** As `nodeTypes`, for edges */
   edgeTypes?: readonly string[] | undefined;
-  /** The text of a type, which is the type itself where there is none */
-  typeLabels?:
-    | {
-        readonly node?: Readonly<Record<string, string>> | undefined;
-        readonly edge?: Readonly<Record<string, string>> | undefined;
-      }
-    | undefined;
+  /** The text of a type, which is the type itself where there is none. `GraphView` takes the same */
+  typeLabels?: GraphTypeLabels | undefined;
   /** The types that are not shown. The application holds them, and hides them by `showNode` and `showEdge` */
   hidden?:
     | {

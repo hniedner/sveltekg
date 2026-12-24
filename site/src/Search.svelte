@@ -4,12 +4,14 @@
 
   // The page with a search and the graph it is for, synthetic data. Three nodes have colours of their own, by which the
   // browser specs find them. The application selects the chosen node and flies to it. The search stands in a form, and
-  // the page lists what was chosen and what was sent. ?case=search-many has 5,000 nodes and no graph.
+  // the page lists what was chosen and what was sent. ?case=search-many has 5,000 nodes and no graph, and in search-bar
+  // the form is a row, as a toolbar is.
   interface Props {
     page: string;
   }
   const props: Props = $props();
-  const many = untrack(() => props.page) === "search-many";
+  const page = untrack(() => props.page);
+  const many = page === "search-many";
 
   const COLOURS: Record<string, string> = {
     aorta: "#d00000",
@@ -51,7 +53,7 @@
 
 <main>
   <h1>SvelteKG test site: search</h1>
-  <form {onsubmit}>
+  <form class={{ bar: page === "search-bar" }} {onsubmit}>
     <GraphSearch {nodes} {onchoose} />
     <button>Send</button>
   </form>
