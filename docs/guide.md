@@ -128,7 +128,7 @@ are written:
 | `concentric` | the nodes with the most edges in the middle                                                          |
 | `grid`       | rows and columns                                                                                     |
 
-`auto` is the default, and chooses by the data alone:
+`auto` is the default, also for a name that is none of these, and chooses by the data alone:
 
 1. Where one node is joined to more than half of the others, three at least, it is `radial`.
 2. Otherwise it is `hierarchy` where most edges are of the `hierarchyTypes` or all of them are nearly a tree, and `force`
@@ -219,7 +219,7 @@ told to `ondataissue`. The package does not test or maintain other layouts.
 ## State and events
 
 The application owns the state and passes it in: `selected` (ids), `spotlight` (the id of a node: all but it and its
-neighbours is muted), `pointedNode` (the id of a node that looks as if the pointer were over it), `showNode` and `showEdge` (what they hide keeps its place). It hears of `onnodeclick`,
+neighbours is muted), `pointedNode` (the id of a node that looks as if the pointer were over it), `showNode` and `showEdge` (what they hide keeps its place; they answer true or false at once, and protect nothing, since the page has all the data). It hears of `onnodeclick`,
 `onnodedblclick` and `onbackgroundclick`. The second argument of a click on a node says whether it is `additive`, with Ctrl, Cmd or Shift: for a selection of several. A node can be dragged and stays there until the next layout, unless `draggable={false}`. `controls={false}` takes the buttons to zoom away.
 
 Over the drawing the wheel zooms and one finger moves the view, and the page does not scroll. Where the view lies in a page
@@ -246,7 +246,8 @@ not move the view from it.
 ## Parts
 
 - **`GraphSearch`** finds nodes by label or id as the user types and hands the chosen one to `onchoose`.
-  `findNodes(nodes, query, limit)` is the search alone.
+  `findNodes(nodes, query, limit)` is the search alone. Both find what is in the `nodes` they are given: where `showNode` hides
+  some in the graph, pass them `nodes.filter(isShown)`.
 - **`GraphLegend`** lists the types with samples from the same `graphStyle`. With `ontoggle` its entries are buttons; you hold
   what is hidden, pass it to `hidden` and leave it out by `showNode` and `showEdge`. `typeLabels` gives the types other words, and `nodeTypes` and `edgeTypes` say which are listed.
 - **`GraphLayoutChooser`** is a select of the `layouts` you offer. Pass what `onlayout` reports as `resolved`, and it names the layout that `auto` stands for.

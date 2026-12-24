@@ -3,16 +3,26 @@ import type { GraphEdge, GraphNode } from "./types.ts";
 
 const always = () => true;
 
+// A promise would pass for true, whatever it is about to say
+function said(answer: unknown): boolean {
+  if (answer instanceof Object)
+    throw new TypeError(
+      "SvelteKG: showNode and showEdge answer true or false at once, not with a promise or another object.",
+    );
+  return Boolean(answer);
+}
+
 /** The data without what the application hides, and without the edges of a hidden node; the same object if nothing is */
 export function visibleData(
   data: GraphData,
   showNode: (node: GraphNode) => boolean = always,
   showEdge: (edge: GraphEdge) => boolean = always,
 ): GraphData {
-  const nodes = data.nodes.filter((node) => showNode(node));
+  const nodes = data.nodes.filter((node) => said(showNode(node)));
   const ids = new Set(nodes.map(({ id }) => id));
   const edges = data.edges.filter(
-    (edge) => ids.has(edge.source) && ids.has(edge.target) && showEdge(edge),
+    (edge) =>
+      ids.has(edge.source) && ids.has(edge.target) && said(showEdge(edge)),
   );
   const hidden =
     data.nodes.length - nodes.length + data.edges.length - edges.length;

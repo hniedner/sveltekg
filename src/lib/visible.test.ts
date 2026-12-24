@@ -34,3 +34,17 @@ test.each([
 ])("%s it is the same data object", (_, showNode, showEdge) => {
   expect(visibleData(data, showNode, showEdge)).toBe(data);
 });
+
+test.each(["showNode", "showEdge"] as const)(
+  "a promise from %s is refused, and does not show what it may be about to hide",
+  (name) => {
+    const later = (() => Promise.resolve(false)) as unknown as () => boolean;
+    const data = {
+      nodes: [{ id: "a", label: "A" }],
+      edges: [{ source: "a", target: "a" }],
+    };
+    const [node, edge] =
+      name === "showNode" ? [later, undefined] : [undefined, later];
+    expect(() => visibleData(data, node, edge)).toThrow(/promise/);
+  },
+);

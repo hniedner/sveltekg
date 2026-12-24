@@ -17,12 +17,15 @@ function grid({ nodes }: GraphData): Places {
   return new Map(nodes.map(({ id }, index) => [id, places[index]]));
 }
 
-/** The layout that `name` stands for with this data */
+const isLayout = (name: GraphLayout): name is LayoutName =>
+  Object.hasOwn(LAYOUTS, name);
+
+/** The layout that `name` stands for with this data; a name that is none of them, as from an address, is `auto` */
 export const resolve = (
   data: GraphData,
   name: GraphLayout,
   options: LayoutOptions,
-): LayoutName => (name === "auto" ? automatic(data, options) : name);
+): LayoutName => (isLayout(name) ? name : automatic(data, options));
 
 /** The places, and where a layout says it how the edges between them are drawn */
 export type Arranged = Pick<Drawn, "places"> &
