@@ -115,14 +115,14 @@ are written:
 
 ## Layouts
 
-| `layout`     | What it is for                                                                                     |
-| ------------ | -------------------------------------------------------------------------------------------------- |
-| `auto`       | the one of the next three that fits the data, see below                                            |
-| `force`      | any graph; it settles before the user's eyes, about two seconds for 2,000 nodes on a fast computer |
-| `hierarchy`  | ranks, each parent beyond its children, with the edges led between the nodes                       |
-| `radial`     | one node in the middle and the others around it by their steps, children beside their parent       |
-| `concentric` | the nodes with the most edges in the middle                                                        |
-| `grid`       | rows and columns                                                                                   |
+| `layout`     | What it is for                                                                                       |
+| ------------ | ---------------------------------------------------------------------------------------------------- |
+| `auto`       | the one of the next three that fits the data, see below                                              |
+| `force`      | any graph; it settles before the user's eyes, about three seconds for 2,000 nodes on a fast computer |
+| `hierarchy`  | ranks, each parent beyond its children, with the edges led between the nodes                         |
+| `radial`     | one node in the middle and the others around it by their steps, children beside their parent         |
+| `concentric` | the nodes with the most edges in the middle                                                          |
+| `grid`       | rows and columns                                                                                     |
 
 `auto` is the default, and chooses by the data alone:
 
