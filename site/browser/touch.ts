@@ -13,9 +13,10 @@ export const finger = (
   down: Spot[],
   of: Spot = down.at(-1)!,
   count = 1,
+  pointerType = "touch",
 ) =>
   drawing.evaluate(
-    (element, { kind, down, of, count }) => {
+    (element, { kind, down, of, count, pointerType }) => {
       const { left, top } = element.getBoundingClientRect();
       const target = element.querySelector(".sigma-mouse")!;
       const at = ({ x, y }: { x: number; y: number }) => ({
@@ -31,7 +32,7 @@ export const finger = (
       target.dispatchEvent(
         new PointerEvent(`pointer${name}`, {
           ...at(of),
-          pointerType: "touch",
+          pointerType,
           pointerId: 10 + Math.max(0, down.length - 1),
           isPrimary: down.length < 2,
           bubbles: true,
@@ -58,7 +59,7 @@ export const finger = (
       });
       return !target.dispatchEvent(event);
     },
-    { kind, down, of, count },
+    { kind, down, of, count, pointerType },
   );
 
 // Chromium's own fingers, which scroll the page as a hand's do: each step is where all of them are by then
@@ -80,6 +81,37 @@ export async function swipe(drawing: Locator, steps: Spot[][]) {
   await send("touchEnd", []);
   await session.detach();
 }
+
+// A pen on a tablet, whose browser sends a finger's events after its own. Answers as `finger`
+export const tabletPen = (drawing: Locator, kind: Phase, at: Spot) =>
+  finger(
+    drawing,
+    kind,
+    kind === "start" || kind === "move" ? [at] : [],
+    at,
+    1,
+    "pen",
+  );
+
+// A pen whose browser sends its own events alone
+export const pen = (drawing: Locator, kind: "down" | "move" | "up", at: Spot) =>
+  drawing.evaluate(
+    (element, { kind, at }) => {
+      const { left, top } = element.getBoundingClientRect();
+      element.querySelector(".sigma-mouse")!.dispatchEvent(
+        new PointerEvent(`pointer${kind}`, {
+          clientX: left + at.x,
+          clientY: top + at.y,
+          pointerType: "pen",
+          pointerId: 20,
+          isPrimary: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    },
+    { kind, at },
+  );
 
 /** A pen over the drawing, which does not touch it */
 export const penOver = (drawing: Locator, at: Spot) =>

@@ -68,6 +68,7 @@ const pressing = (
     press.down(event, at, hears.menu(under));
     press.tell(() => hears.press(under.node), waits);
   },
+  onAgain: () => pointer.again(),
   onFingers(at, keep, stay) {
     if (press.move(at)) keep();
     if (press.isMenu) stay();
