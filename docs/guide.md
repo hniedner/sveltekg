@@ -153,8 +153,9 @@ may stay up to half as large again as it has to be, so that one node more or les
 
 - `hierarchyTypes`: the types of the edges that rank. Without it `hierarchy` ranks along every edge.
 - `direction`: where an edge leads, from its source to its target. With edges from child to parent `BT`, bottom to top, has the
-  parents on top, and `RL` has them at the left; the default, `auto`, is the one of these two that shows more names, or of
-  two alike in that the larger one. With edges from parent to child take `TB` or `LR`.
+  parents on top, and `RL` has them at the left. The default, `auto`, goes by the shape of the view that the graph is laid out
+  in: it is the one of these two in which the whole graph with room for its names is seen larger there, and `RL` where they
+  are alike. A low and wide view so rather has the parents on top. With edges from parent to child take `TB` or `LR`.
 - `center`: the ids in the middle of `radial`; without it the node with the most edges.
 
 Which way your edges lead decides `direction`. Both of these draw the organ above the heart:
@@ -482,12 +483,13 @@ component is mounted anew, by a `{#key}` around it for example.
 
 ## Size, tokens and classes
 
-`--skg-height` is the height of the drawing; it is as wide as the element around it. Set the tokens on that element, or on
+`--skg-height` is the height of the drawing; it is as wide as the element around it. As a percentage it is the height of the
+graph with the line of its text, as a share of the element around it. Set the tokens on that element, or on
 `:root` for all graphs:
 
 | Token                              | What it colours                                | Default                       |
 | ---------------------------------- | ---------------------------------------------- | ----------------------------- |
-| `--skg-height`                     | nothing: the height of the drawing             | `24rem`                       |
+| `--skg-height`                     | nothing: the height of the drawing, or a share | `24rem`                       |
 | `--skg-drawing`                    | the drawing's surface                          | `#ffffff`                     |
 | `--skg-label`                      | the labels, and the frame of the overview map  | `#1f2937`                     |
 | `--skg-surface`                    | the surface of buttons, fields and menus       | the page's (`Canvas`)         |
@@ -496,6 +498,41 @@ component is mounted anew, by a `{#key}` around it for example.
 | `--skg-hover`                      | a button or an item under the pointer          | from the text and the surface |
 | `--skg-link`                       | the buttons in the text                        | the page's (`LinkText`)       |
 | `--skg-focus`, `--skg-focus-inner` | the two lines of the focus ring in the drawing | `#000000`, `#ffffff`          |
+
+**In a pane whose size the user sets**, as beside or above a table with a divider between them, give the graph all of the
+pane's height:
+
+```css
+/* The divider sets the height, as one of its own, by flex or by a grid */
+.pane {
+  --skg-height: 100%;
+  height: 40vh;
+}
+```
+
+```svelte
+<div class="pane">
+  <GraphView
+    bind:this={graph}
+    {nodes}
+    {edges}
+    label="Anatomy"
+    layout="hierarchy"
+  />
+</div>
+```
+
+- The line "Graph as text" is within the pane, and the open text takes up to half of it and scrolls there. In a flex or grid
+  pane, a line of your own above the graph has its room first.
+- Write the percentage alone. A share of an element that has no height of its own, or one in a `calc()` with a length, counts as
+  not set: the drawing then has 24rem.
+- While the divider moves, the graph is drawn for each size and laid out for none. The whole stays in view until the user
+  moves the view; then theirs is kept.
+- `direction` is `auto` if you leave it out of `layoutOptions`: a hierarchy is laid out for the shape the pane has at that
+  moment, and is not turned later by itself.
+- When your application switches the arrangement, as from beside the table to above it, call `graph.relayout()` in the same
+  step. The graph is then laid out for the new shape and shown whole. That gives up where nodes were dragged to and the
+  view that the user had, so do not call it for each step of a divider.
 
 The parts follow the page's `color-scheme`; a page that sets none is light. The drawing stays light, because its colours come
 from `graphStyle`: for a dark one set `--skg-drawing`, `--skg-label` and another `graphStyle` together.

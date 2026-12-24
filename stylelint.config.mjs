@@ -13,9 +13,9 @@ export default {
     "selector-class-pattern": "^skg(-[a-z]+)*$",
     "declaration-no-important": true,
     "max-nesting-depth": 0,
-    // The tokens are the application's: read with a default, never set
+    // The tokens are the application's: read with a default, never set. --skg-own-* are the stylesheet's
     "property-disallowed-list": [
-      "/^--/",
+      "/^--(?!skg-own-)/",
       // They may hold a colour that the rule below does not read
       "/^(fill|stroke|background-image|box-shadow|text-shadow|text-decoration|column-rule|background)$/",
     ],
@@ -29,6 +29,6 @@ export default {
     },
     // Nothing the stylesheet loads, and no layer that would put it below an application's own reset
     "function-disallowed-list": ["/^(url|image-set|src)$/i"],
-    "at-rule-disallowed-list": ["import", "layer", "property"],
+    "at-rule-disallowed-list": ["import", "layer"],
   },
 };

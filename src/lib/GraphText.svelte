@@ -104,7 +104,7 @@
 {/snippet}
 
 <details
-  class="skg-text"
+  class={["skg-text", alone && "skg-alone"]}
   {open}
   ontoggle={({ currentTarget: { open: now } }) => {
     // Told too when it opens or closes by itself

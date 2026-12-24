@@ -1,5 +1,5 @@
 // A graph in a pane whose size the user sets, and which the application hides for a while
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { wheel } from "./gestures.ts";
 import {
   atRest,
@@ -10,6 +10,7 @@ import {
   slowClockAndFrames,
   unlike,
   watch,
+  withoutWebGL2,
 } from "./page.ts";
 import { lookAtSizes, type Shot } from "./panes.ts";
 
@@ -193,3 +194,117 @@ test("a layout that has just begun draws nothing while its graph is hidden, and 
   expect((await taken()).written).toBeGreaterThan(5);
   expect(errors).toEqual([]);
 });
+
+const text = (page: Page) => page.getByText(/^Graph as text: /);
+const boxOf = async (of: Locator) => {
+  const { x, y, width, height } = (await of.boundingBox())!;
+  return { left: x, top: y, right: x + width, bottom: y + height, height };
+};
+const region = (page: Page) => page.getByRole("region", { name: "Graph" });
+const group = (page: Page) => page.getByRole("group", { name: "Panes" });
+
+for (const [how, query] of [
+  ["a pane with a height", "pane-share"],
+  ["a flex row", "pane-share-row"],
+  ["a flex column, below the application's own line", "pane-share-column-bar"],
+  ["a grid, below the application's own line", "pane-share-grid-bar"],
+])
+  test(`a height of 100 % fills ${how}, with the line of the text in it, and the open text scrolls there`, async ({
+    page,
+  }) => {
+    const { drawing, errors } = await visit(page, query);
+    for (const steps of [0, 8]) {
+      await divider(page).focus();
+      for (let i = 0; i < steps; i += 1) await page.keyboard.press("ArrowUp");
+      const pane = await boxOf(region(page));
+      const closed = await boxOf(group(page));
+      expect(closed.bottom).toBeCloseTo(pane.bottom, 0);
+      expect((await boxOf(text(page))).bottom).toBeLessThan(pane.bottom);
+      const { height } = await boxOf(drawing);
+      // All but the lines beside it
+      expect(height).toBeGreaterThan(pane.height - 100);
+      await text(page).click();
+      const last = page
+        .getByRole("listitem")
+        .filter({ hasText: /^Concept 39/ });
+      await last.first().scrollIntoViewIfNeeded();
+      expect(await boxOf(group(page))).toEqual(closed);
+      const entry = await boxOf(last.first());
+      expect(entry.bottom).toBeLessThanOrEqual(pane.bottom);
+      const open = await boxOf(drawing);
+      expect(entry.top).toBeGreaterThan(open.bottom);
+      expect(open.height).toBeGreaterThan(height / 3);
+      await text(page).scrollIntoViewIfNeeded();
+      await text(page).click();
+      expect((await boxOf(drawing)).height).toBeCloseTo(height, 0);
+    }
+    expect(errors).toEqual([]);
+  });
+
+test("a height of 50 % is half of the pane, with the line of the text", async ({
+  page,
+}) => {
+  await visit(page, "pane-half");
+  const pane = await boxOf(region(page));
+  const { top, height } = await boxOf(group(page));
+  expect(top).toBeCloseTo(pane.top, 0);
+  expect(height).toBeCloseTo(pane.height / 2, 0);
+  expect((await boxOf(text(page))).bottom).toBeLessThan(top + height);
+});
+
+// As without a height: 24rem
+for (const [why, query] of [
+  ["of an element that has no height", "pane-share-none"],
+  ["with a length taken off", "pane-mixed"],
+])
+  test(`a share ${why} leaves the drawing the height it has by itself, not none`, async ({
+    page,
+  }) => {
+    const { drawing } = await visit(page, query);
+    expect((await boxOf(drawing)).height).toBe(384);
+  });
+
+test("without WebGL2 the text fills a pane that is to be filled, and scrolls in it", async ({
+  page,
+}) => {
+  await withoutWebGL2(page);
+  await page.goto("/?case=pane-share");
+  await expect(text(page)).toBeVisible();
+  const last = page.getByRole("listitem").filter({ hasText: /^Concept 39/ });
+  await last.first().scrollIntoViewIfNeeded();
+  const pane = await boxOf(region(page));
+  expect((await boxOf(group(page))).bottom).toBeCloseTo(pane.bottom, 0);
+  expect((await boxOf(last.first())).bottom).toBeLessThanOrEqual(pane.bottom);
+});
+
+for (const [query, height] of [
+  ["pane-length", 200],
+  ["pane-length-row", 200],
+  ["pane-length-column-bar", 200],
+  ["pane-length-grid-bar", 200],
+  ["pane-plain", 384],
+  // Higher than what is left of the pane
+  ["pane-plain-row", 384],
+  ["pane-plain-column-bar", 384],
+] as const)
+  test(`${query}: a drawing whose height is a length, or not set, has it in any pane, with the text as long as it is below it`, async ({
+    page,
+  }) => {
+    const { drawing } = await visit(page, query);
+    const below = async () => {
+      const [{ bottom, height }, line] = [
+        await boxOf(drawing),
+        await boxOf(page.locator("details")),
+      ];
+      return { height, gap: line.top - bottom, line: line.height };
+    };
+    const closed = await below();
+    expect(closed.height).toBe(height);
+    expect(closed.gap).toBeCloseTo(0, 0);
+    expect(closed.line).toBeGreaterThan(25);
+    await text(page).click();
+    const open = await below();
+    expect(open).toMatchObject({ height, gap: closed.gap });
+    // Forty entries, none of them scrolled out of sight
+    expect(open.line).toBeGreaterThan(40 * 16);
+  });
