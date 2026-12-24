@@ -1,5 +1,4 @@
 // Made-up crowds of names round their nodes, with lines among them, and what shows of them as the view comes closer.
-import { expect } from "vitest";
 import { shorten } from "../src/lib/label-text.ts";
 import type { NameRoom } from "../src/lib/layout/drawn.ts";
 import type { Name, Standing } from "../src/lib/names/named.ts";
@@ -135,15 +134,6 @@ export function onEachOther(
 
 export const ZOOMS = [1, 1.1, 1.3, 2.5, 5, 9, 20, 40, 100] as const;
 
-/** Each crowd at every zoom */
-export function seenOf(seed: number) {
-  const crowd = crowdOf(seed);
-  const at = placedIn(crowd);
-  const seen = ZOOMS.map((closer) => [closer, at(closer)] as const);
-  expect(seen.length).toBe(ZOOMS.length);
-  return { crowd, seen };
-}
-
 // Whether a straight line comes into a box
 function enters(
   [px, py, qx, qy]: readonly number[],
@@ -195,5 +185,5 @@ export function withoutNeed(
   });
 }
 
-/** A straight line that ends at none of the nodes of a test */
+/** A straight line of the first node of a test, which a pill does not count; give it other ends for a line of others */
 export const wall = (...points: number[]): Way => ({ points, from: 0, to: 0 });

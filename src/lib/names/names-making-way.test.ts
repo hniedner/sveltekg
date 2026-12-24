@@ -4,10 +4,13 @@ import { expect, test } from "vitest";
 import {
   name,
   placedIn,
+  TEXT,
   wall,
   type Crowded,
 } from "../../../test/name-crowds.ts";
 import type { Name, Standing } from "./named.ts";
+import { finished } from "./parts.ts";
+import { Placing } from "./place.ts";
 
 const scene = (names: readonly Name[], more: Partial<Crowded> = {}) =>
   placedIn({ names, ways: [], whole: 1, isGrown: true, ...more });
@@ -50,9 +53,15 @@ test("a node that is named in any case takes the place of one that has no other,
 });
 
 test("while room is still to be made, none is made for a name that gave way", () => {
-  const marked = { ...lower, marked: true };
-  const at = scene([upper, marked], { ways: HEMMED, isOpen: true });
-  expect(sides(at(1))).toEqual({ 1: "right" });
+  const names = [upper, { ...lower, marked: true }];
+  const placing = new Placing(
+    { names, ways: HEMMED, marks: [] },
+    { far: 0.25, whole: 1, phases: [{ from: 0, to: Infinity, at: 1, by: 0 }] },
+    TEXT,
+    { shows: () => true, isOpen: true },
+  );
+  // All of the answer, also what would show only where its node is singled out
+  expect(sides(finished(placing.to(1)))).toEqual({ 1: "right" });
 });
 
 test("where a name that was cut takes less room in full, another has that room in the whole view already", () => {
@@ -161,30 +170,27 @@ test("closer than the whole graph a name may run out of the view, and where all 
   expect(at(1.5).size).toBe(1);
 });
 
-test("further away than the whole graph a plain name shows only where no line runs under it, a pill over lines too", () => {
-  const ways = [wall(30, -300, 30, 300), wall(-12, -300, -12, 300)];
-  const from = (isPills: boolean) =>
-    scene([name("Heart", 0, 0)], {
-      ways: isPills ? [wall(-12, -300, -12, 300), wall(100, -9, 100, 9)] : ways,
-      isPills,
-    })(1).get(0)!.from;
-  // At the zoom from which it shows, the line at the right is clear of it
-  const at = scene([name("Heart", 0, 0)], {
-    ways: [wall(100, -300, 100, 300)],
-  });
-  const spot = at(1).get(0)!;
-  expect(spot.from * 100).toBeGreaterThan(spot.x0 + spot.w / 2);
-  expect(from(true)).toBeLessThan(0.3);
+test("further away than the whole graph a plain name shows only where no line of others runs under it, a pill over one too", () => {
+  // A line of a node far off, to the right of the name
+  const ways = [{ ...wall(100, -300, 100, 300), from: 1, to: 1 }];
+  const shown = (isPills: boolean) =>
+    scene([name("Heart", 0, 0), FAR], { ways, isPills })(1).get(0)!;
+  const plain = shown(false);
+  // At the zoom from which it shows, the line is clear of it
+  expect(plain.side).toBe("right");
+  expect(plain.from * 100).toBeGreaterThan(plain.x0 + plain.w / 2);
+  expect(shown(true).from).toBeLessThan(plain.from);
 });
 
-test("a long name takes more than three lines only from far closer than the whole graph", () => {
-  const label = "Kind of a made up thing with a name of very many short words";
-  const room = { side: "right", lines: 1, width: 60, only: true } as const;
-  const at = scene([name(label, 0, 0, { room })], {
-    ways: [wall(20, -300, 20, 300)],
-    whole: 4,
-  });
-  for (const closer of [1, 2, 3])
-    for (const { lines } of at(closer).values())
-      expect(lines.length).toBeLessThanOrEqual(3);
+test("a long name that has no room on three lines is on more, but only from far closer than the whole graph", () => {
+  const label = "kettle ".repeat(8).trim();
+  const room = { side: "right", lines: 1, width: 64, only: true } as const;
+  // A head of an arrow that stays so many pixels right of the node at every zoom: three lines are too wide before it
+  const marks = [{ at: 0, x: 0, y: 0, ox: 100, oy: 0, r: 10, free: 0 }];
+  const at = scene([name(label, 0, 0, { room })], { marks });
+  for (const closer of [1, 4])
+    expect(at(closer).get(0)!.lines.join(" ")).toMatch(/…$/);
+  const { lines } = at(40).get(0)!;
+  expect(lines.join(" ")).toBe(label);
+  expect(lines.length).toBeGreaterThan(3);
 });
