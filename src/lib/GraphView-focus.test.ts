@@ -227,3 +227,16 @@ test("when the drawing fails with the focus on its buttons, the focus goes to th
   await settled();
   expect(on()).toBe("summary");
 });
+
+test.each([
+  ["a name in the text", () => button("Organ")],
+  ["the summary", () => document.querySelector("summary")!],
+])(
+  "without a drawing, when the graph is emptied under the focus on %s, the focus goes to the view",
+  async (_, held) => {
+    const change = await text(clicks);
+    held().focus();
+    await change({ nodes: [], edges: [] });
+    expect(focused()).toBe(screen.getByRole("group", { name: "Anatomy" }));
+  },
+);

@@ -302,10 +302,11 @@
 
   $effect(() => tell([...data.issues, ...styles.issues]));
 
-  // With the last node that is shown, or with the drawing, goes what may hold the focus
+  // With the last node that is shown, or with the drawing, goes what may hold the focus. It hears of both at any time, but
+  // not of other data, for which the text itself passes it on
+  const isBare = $derived(visible.nodes.length === 0);
   $effect.pre(() => {
-    const isGoing = without !== undefined || visible.nodes.length === 0;
-    if (isGoing && view) passFocusOn(view, () => focusView(view!));
+    if (view && (isBare || without)) passFocusOn(view, () => focusView(view!));
   });
 </script>
 
