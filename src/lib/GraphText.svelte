@@ -1,15 +1,19 @@
 <script lang="ts">
   import { tick } from "svelte";
   import type { GraphData } from "./data.ts";
-  import { seenIn, written } from "./label-text.js";
   import { passFocusOn } from "./focus.js";
+  import { seenIn, written } from "./label-text.js";
   import { isAdditive, type NodeClick } from "./pointer.js";
-  import { graphAsText } from "./text.js";
+  import { graphAsText, isShort, type TextEntry } from "./text.js";
   import type { GraphViewMessages, GraphNode, MenuPoint } from "./types.ts";
 
   interface Props {
     data: GraphData;
     words: GraphViewMessages;
+    /** The words for the types of the edges */
+    edgeLabels: Readonly<Record<string, string>> | undefined;
+    /** The types tell the nodes apart, so that each entry says its node's */
+    typed: boolean;
     selected: readonly string[] | undefined;
     /** Without it a node's name is plain text */
     onclick: ((node: GraphNode, click: NodeClick) => void) | undefined;
@@ -21,25 +25,75 @@
     /** There is no drawing beside it */
     alone: boolean;
   }
-  const { data, words, selected, onclick, onmenu, asked, onask, alone }: Props =
-    $props();
+  const {
+    data,
+    words,
+    edgeLabels,
+    typed,
+    selected,
+    onclick,
+    onmenu,
+    asked,
+    onask,
+    alone,
+  }: Props = $props();
 
+  // Not by the bundler's word for a browser, which some give to a server too, as one that runs in a worker
+  const IS_SERVER = typeof document === "undefined";
   // Making very many entries stops the page
   const MOST = 10_000;
+  // A server's page carries no more: with 2,000 nodes and 3,000 edges the list has 400 kB, about 30 kB compressed, a
+  // little more than the data. The first picture comes some hundredths of a second later for it
+  const MOST_SENT = 5_000;
+  const size = $derived(data.nodes.length + data.edges.length);
+  const uid = $props.id();
+  // In a server's page the user may have opened it before the script was there
+  const early =
+    !IS_SERVER && document.getElementById(uid)?.hasAttribute("open");
   // Alone it is all there is to see. Its entries are made only while it is open
-  const open = $derived(
-    asked ?? (alone && data.nodes.length + data.edges.length <= MOST),
-  );
+  const open = $derived(asked ?? (early || (alone && size <= MOST)));
+  const isFew = $derived(IS_SERVER && size <= MOST_SENT);
 
-  const entries = $derived(open ? graphAsText(data) : []);
+  const entries = $derived(open || isFew ? graphAsText(data, edgeLabels) : []);
+  const sent = $derived(isFew && isShort(entries));
   const chosen = $derived(new Set(selected));
   let list = $state<HTMLElement>();
   let summary = $state<HTMLElement>();
+  let last = $state<HTMLElement>();
+  let box = $state<HTMLElement>();
+
+  // So many Tab stops that there is a way past them, which is one more itself. Each edge has a link at both its ends
+  const LONG = 20;
+  const perNode = $derived(Number(!!onclick) + Number(!!onmenu));
+  const isLong = $derived(
+    2 * data.edges.length + perNode * data.nodes.length > LONG,
+  );
 
   // Unchecked data may have no label
-  // In full in its own entry; elsewhere as much as a drawing writes, for a node can be in the entries of thousands
-  const nameOf = ({ label, type }: GraphNode) =>
-    (seenIn(label) && String(label).trim()) || words.node("", type);
+  const labelOf = ({ label }: GraphNode) =>
+    seenIn(label) && String(label).trim();
+  const nameOf = (node: GraphNode) =>
+    labelOf(node) || words.node("", node.type);
+
+  // At the other end of an edge: as much as a drawing writes, for a node can be in the entries of thousands
+  const linkOf = (node: GraphNode) => written(nameOf(node));
+
+  // In its own entry
+  const titleOf = (node: GraphNode) =>
+    typed && node.type ? words.node(labelOf(node), node.type) : nameOf(node);
+
+  const sayOf = (node: GraphNode) =>
+    chosen.has(node.id) ? words.selected(titleOf(node)) : titleOf(node);
+
+  // An entry's edges in words alone. Names have commas of their own
+  const linesOf = ({ leaving, arriving }: TextEntry) => {
+    const line = (heading: string, nodes: readonly GraphNode[]) =>
+      `${heading} ${nodes.map(linkOf).join("; ")}`;
+    return [
+      ...leaving.map((to) => line(words.leaving(to.relation), to.nodes)),
+      ...arriving.map((by) => line(words.arriving(by.relation), by.nodes)),
+    ];
+  };
 
   const indexOf = (id: string) =>
     data.nodes.findIndex((node) => node.id === id);
@@ -75,13 +129,11 @@
   $effect.pre(() => {
     const before = ids;
     ids = entries.map(({ node }) => node.id);
-    if (!list) return;
+    if (!list || !box) return;
     const all = [...list.children];
-    passFocusOn(list, (from) => {
-      const entry = heir(
-        before,
-        all.findIndex((one) => one.contains(from)),
-      );
+    passFocusOn(box, (from) => {
+      const at = all.findIndex((one) => one.contains(from));
+      const entry = at < 0 ? undefined : heir(before, at);
       if (entry) focus(entry);
       else summary?.focus();
     });
@@ -91,22 +143,21 @@
 {#snippet group(heading: string, nodes: readonly GraphNode[])}
   <li>
     <bdi>{heading}</bdi>
-    {#each nodes as node, index (index)}
-      {@const name = written(nameOf(node))}
-      <button
-        type="button"
-        class="skg-link"
-        aria-label={`${heading} ${name}`}
-        onclick={() => goTo(node.id)}
-      >
-        {name}
-      </button>
-    {/each}
+    <!-- Said once, when the focus comes into it, and not with each name -->
+    <span role="group" aria-label={heading}>
+      {#each nodes as node, index (index)}
+        <button type="button" class="skg-link" onclick={() => goTo(node.id)}>
+          {linkOf(node)}
+        </button>
+      {/each}
+    </span>
   </li>
 {/snippet}
 
 <details
-  class="skg-text"
+  bind:this={box}
+  id={uid}
+  class={["skg-text", alone && "skg-alone"]}
   {open}
   ontoggle={({ currentTarget: { open: now } }) => {
     // Told too when it opens or closes by itself
@@ -117,7 +168,12 @@
     {words.asText(data.nodes.length, data.edges.length)}
   </summary>
   {#if open}
-    <ul bind:this={list}>
+    {#if isLong}
+      <button type="button" class="skg-link" onclick={() => last?.focus()}>
+        {words.toEnd}
+      </button>
+    {/if}
+    <ul class="skg-list" bind:this={list}>
       {#each entries as { node, leaving, arriving } (node.id)}
         <li class="skg-item" tabindex="-1">
           {#if onclick}
@@ -128,21 +184,17 @@
               onclick={(event) =>
                 onclick(node, { additive: isAdditive(event) })}
             >
-              <bdi>{nameOf(node)}</bdi>
+              <bdi>{titleOf(node)}</bdi>
             </button>
           {:else}
-            <bdi>
-              {chosen.has(node.id)
-                ? words.selected(nameOf(node))
-                : nameOf(node)}
-            </bdi>
+            <bdi>{sayOf(node)}</bdi>
           {/if}
           {#if onmenu}
             <button
               type="button"
               class="skg-actions"
               aria-haspopup="menu"
-              aria-label={words.actions(written(nameOf(node)))}
+              aria-label={words.actions(linkOf(node))}
               onclick={({ currentTarget }) => {
                 const { left, bottom } = currentTarget.getBoundingClientRect();
                 onmenu(node, { x: left, y: bottom });
@@ -158,6 +210,34 @@
               {/each}
               {#each arriving as { relation, nodes } (relation)}
                 {@render group(words.arriving(relation), nodes)}
+              {/each}
+            </ul>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+    {#if isLong}
+      <button
+        type="button"
+        class="skg-link"
+        bind:this={last}
+        onclick={() => summary?.focus()}
+      >
+        {words.toStart}
+      </button>
+    {/if}
+  {:else if sent}
+    <!-- For who reads the page without a script, and until it is there: no button, since none would do anything. The browser
+      takes the list away unseen, and makes the entries above when the text is opened -->
+    <ul class="skg-list">
+      {#each entries as entry (entry.node.id)}
+        {@const lines = linesOf(entry)}
+        <li>
+          {sayOf(entry.node)}
+          {#if lines.length > 0}
+            <ul>
+              {#each lines as line, index (index)}
+                <li>{line}</li>
               {/each}
             </ul>
           {/if}

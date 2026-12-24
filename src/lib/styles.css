@@ -1,7 +1,30 @@
 /* The stylesheet of the package: every class starts with skg, every token with --skg-. An application sets a token
    on .skg or above it to change a value. The colours are the system's, so they follow the page's color-scheme. */
+
+/* --skg-height read as what it is. A share is one of the place around the graph, which the graph fills with the line of
+   its text; a length is the drawing's alone. Each of the two is what it is not as its initial value: then `auto` makes
+   every calc() below that has it invalid, which so holds for a share only, and the drawing has 24rem */
+@property --skg-own-share {
+  syntax: "<percentage> | auto";
+  inherits: true;
+  initial-value: auto;
+}
+
+@property --skg-own-length {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 384px;
+}
+
 .skg {
+  --skg-own-share: var(--skg-height, auto);
   position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: var(--skg-own-share);
+  /* In a flex pane other things take their room first */
+  min-height: calc(0 * var(--skg-own-share));
   color: var(--skg-text, CanvasText);
   background-color: var(--skg-surface, Canvas);
   border: 1px solid
@@ -20,15 +43,32 @@
   padding: 1rem;
 }
 
+/* One that stands for the graph for a moment lies over its place, or the drawing would have another size meanwhile */
+.skg-passing {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  box-sizing: border-box;
+  /* The buttons beside it work meanwhile */
+  max-width: calc(100% - 8rem);
+  background-color: var(--skg-surface, Canvas);
+}
+
 .skg-stage {
   position: relative;
+  /* All that the text leaves */
+  height: calc(100% + 0 * var(--skg-own-share));
+  min-height: calc(0 * var(--skg-own-share));
 }
 
 /* The drawing library places its canvases absolutely in this element. Its colours are not the system's, also where those
    are forced: what is drawn on it does not change with them */
 .skg-drawing {
+  --skg-own-length: var(--skg-height, 24rem);
   position: relative;
-  height: var(--skg-height, 24rem);
+  height: var(--skg-own-length);
+  min-height: calc(100% + 0 * var(--skg-own-share));
+  max-height: calc(100% + 0 * var(--skg-own-share));
   overflow: hidden;
   forced-color-adjust: none;
 }
@@ -82,6 +122,7 @@
 /* Clipped and no scroll container: the focus on a node at the edge must not scroll the drawing */
 .skg-keys {
   position: relative;
+  height: calc(100% + 0 * var(--skg-own-share));
   overflow: clip;
 }
 
@@ -125,8 +166,9 @@
   right: 0.5rem;
   bottom: 0.5rem;
   box-sizing: border-box;
-  width: 10rem;
-  height: 6.5rem;
+  /* Of the drawing's, on a phone */
+  width: min(10rem, 30%);
+  aspect-ratio: 20 / 13;
   overflow: hidden;
   border: 1px solid var(--skg-label, currentcolor);
   forced-color-adjust: none;
@@ -299,12 +341,15 @@
 .skg-search {
   display: flex;
   flex-wrap: wrap;
+  /* In a row that is narrow the field gives way */
+  min-width: 0;
   align-items: center;
   gap: 0.5rem;
 }
 
 .skg-search-field {
   position: relative;
+  min-width: 0;
 }
 
 .skg-input {
@@ -328,29 +373,23 @@
   border-radius: 0.25rem;
 }
 
-/* Beside the field, or below it on a narrow page: its room does not go with its text, so that what is said moves
-   nothing */
-.skg-said {
-  flex: 1 1 14rem;
-  min-height: 1.5em;
-  line-height: 1.5;
-}
-
-/* Over what comes after it, a drawing too */
-.skg-options {
+/* Under the field and over what comes after it, a drawing too: what one types moves nothing on the page */
+.skg-found {
   position: absolute;
   z-index: 10;
   top: 100%;
   left: 0;
-  box-sizing: border-box;
   width: 100%;
-  max-height: min(22rem, 50vh);
-  overflow-y: auto;
-  margin: 0.25rem 0 0;
-  padding: 0;
-  list-style: none;
+}
+
+.skg-said,
+.skg-options {
   color: var(--skg-text, CanvasText);
   background-color: var(--skg-surface, Canvas);
+}
+
+.skg-said:not(:empty),
+.skg-options {
   border: 1px solid
     var(
       --skg-border,
@@ -360,6 +399,24 @@
         var(--skg-surface, Canvas)
       )
     );
+}
+
+.skg-said {
+  line-height: 1.5;
+}
+
+.skg-said:not(:empty) {
+  padding: 0.25rem 0.5rem;
+}
+
+.skg-options {
+  box-sizing: border-box;
+  max-height: min(22rem, 50vh);
+  overflow-y: auto;
+  /* One line between the two */
+  margin: -1px 0 0;
+  padding: 0;
+  list-style: none;
 }
 
 .skg-option {
@@ -395,6 +452,11 @@
 }
 
 .skg-text {
+  flex: none;
+  /* Open, in a graph that fills a place */
+  max-height: calc(50% + 0 * var(--skg-own-share));
+  overflow: auto;
+  box-sizing: border-box;
   padding: 0.5rem 1rem;
   border-top: 1px solid
     var(
@@ -405,6 +467,27 @@
         var(--skg-surface, Canvas)
       )
     );
+}
+
+/* Without a drawing it has the whole place, but for the notice */
+.skg-alone {
+  flex: 1 0 auto;
+  flex-basis: calc(0 * var(--skg-own-share));
+  max-height: none;
+}
+
+/* As long as it is, unless the application says how high it may be. At its end the page scrolls on */
+.skg-list {
+  max-height: var(--skg-text-height, none);
+  overflow: auto;
+}
+
+/* Paper does not scroll */
+@media print {
+  .skg-list {
+    max-height: none;
+    overflow: visible;
+  }
 }
 
 .skg-item:focus {
@@ -536,4 +619,13 @@
 .skg-disabled {
   text-decoration-line: line-through;
   cursor: default;
+}
+
+/* What does nothing on a page that runs no script. The graph as text is there to read */
+@media (scripting: none) {
+  .skg-stage,
+  .skg-search,
+  .skg-chooser {
+    display: none;
+  }
 }

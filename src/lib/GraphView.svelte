@@ -11,11 +11,10 @@
   import GraphNotices from "./GraphNotices.svelte";
   import GraphText from "./GraphText.svelte";
   import type { Positions } from "./layout/positions.ts";
-  import { listener, warn } from "./issues.js";
+  import { teller } from "./issues.js";
   import { labelWayOf } from "./label-way.js";
-  import { follow, FRAMES } from "./layout/settle.js";
+  import { follow } from "./layout/settle.js";
   import { menuOf, type Menus } from "./menu-press.js";
-  import { DEFAULT_MESSAGES, mergeMessages } from "./messages.js";
   import { prefersStill } from "./motion.js";
   import { setOver } from "./over.js";
   import { own } from "./own.js";
@@ -25,9 +24,9 @@
   import { optionsOf, start, untracked, type Stage } from "./stage.js";
   import { marksOf } from "./states.js";
   import { resolveStyles } from "./style.js";
+  import { areTyped, viewWords } from "./type-labels.js";
   import type { GraphViewProps } from "./props.ts";
   import type {
-    DataIssue,
     GraphEdge,
     GraphNode,
     PictureOptions,
@@ -47,6 +46,7 @@
     layoutOptions,
     onlayout,
     graphStyle,
+    typeLabels,
     nodeStyle,
     edgeStyle,
     ondataissue,
@@ -70,7 +70,6 @@
     children,
   }: GraphViewProps<Node, Edge> = $props();
 
-  const words = $derived(mergeMessages(DEFAULT_MESSAGES, messages));
   // Each on its own first: props that are spread all count as changed when one of them is, and only a derived value
   // that stays the same stops there
   const sameNodes = $derived(nodes);
@@ -82,11 +81,14 @@
     visibleData(data, own(sameShowNode), own(sameShowEdge)),
   );
   const sameGraphStyle = $derived(graphStyle);
+  const sameTypeLabels = $derived(typeLabels);
+  const words = $derived(viewWords(messages, sameTypeLabels));
   const sameNodeStyle = $derived(nodeStyle);
   const sameEdgeStyle = $derived(edgeStyle);
   const styles = $derived(
     resolveStyles(visible, {
       graphStyle: sameGraphStyle,
+      typeLabels: sameTypeLabels,
       nodeStyle: own(sameNodeStyle),
       edgeStyle: own(sameEdgeStyle),
     }),
@@ -94,6 +96,7 @@
   const options = $derived(optionsOf(layoutOptions));
   const givenLayout = $derived(layout ?? "auto");
   const sameLayout = $derived(untracked(own(givenLayout)));
+  // Known once the script is there: what is offered before, as from a server, nobody would hear
   let container = $state<HTMLElement>();
   let keys = $state<{ press(node: GraphNode | undefined): void }>();
   // The drawing and where its nodes stand, once the library is loaded
@@ -221,16 +224,11 @@
     without = "unsupported";
   });
 
-  // Each issue once for the same data
-  const unheard = listener();
-  const hear = (issue: DataIssue) =>
-    (ondataissue ?? warn)(own<DataIssue<Node, Edge>>(issue));
-  const tell = (issues: readonly DataIssue[]) =>
-    untrack(() => unheard(data, issues).forEach(hear));
+  const tell = teller(() => own(ondataissue));
 
   function report({ active, issues }: Positions): void {
     resolved = active ?? "own";
-    tell(issues);
+    tell(data, issues);
   }
 
   // Before the effect below: the first picture has them that way
@@ -268,8 +266,8 @@
   // On its own: a style that changes with every frame would take each frame back
   $effect(() => {
     if (!stage || lost || !moving) return;
-    const { drawing, positions } = stage;
-    return follow(positions, FRAMES, (places, done, runOf) => {
+    const { drawing, positions, clock } = stage;
+    return follow(positions, clock, (places, done, runOf) => {
       // Behind the notice only the end is to be seen
       if (done || !still) drawing.place(places, done, still, runOf);
       if (!done) return;
@@ -307,7 +305,7 @@
     if (now) untrack(() => onlayout?.(now === "own" ? undefined : now));
   });
 
-  $effect(() => tell([...data.issues, ...styles.issues]));
+  $effect(() => tell(data, [...data.issues, ...styles.issues]));
 
   // With the last node that is shown, or with the drawing, goes what may hold the focus. It hears of both at any time, but
   // not of other data, for which the text itself passes it on
@@ -340,7 +338,7 @@
           <div
             class={["skg-drawing", arranging && "skg-arranging"]}
             role="img"
-            aria-busy={settling}
+            aria-busy={!stage || settling}
             aria-label={words.drawing(
               label,
               visible.nodes.length,
@@ -349,7 +347,7 @@
             bind:this={container}
           ></div>
         </GraphKeys>
-        {#if controls ?? true}
+        {#if container && (controls ?? true)}
           <GraphControls {words} onzoom={zoomBy} onwhole={fit} />
         {/if}
         {@render children?.()}
@@ -359,6 +357,8 @@
       bind:this={text}
       data={visible}
       {words}
+      edgeLabels={sameTypeLabels?.edge}
+      typed={areTyped(data)}
       {selected}
       onclick={onnodeclick && clicks.click}
       onmenu={menus.node}

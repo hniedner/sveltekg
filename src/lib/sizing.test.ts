@@ -69,6 +69,20 @@ test("once it is ended nothing more is told, neither of a change that was waited
   expect(heard.calm).not.toHaveBeenCalled();
 });
 
+test("while an element is hidden no size is told, nor that one is at rest; shown again it is told of the one it has", () => {
+  const { it, resize, rest } = element();
+  const heard = { each: vi.fn(), calm: vi.fn() };
+  hearSizes([it], heard);
+  resize(0, 0);
+  rest();
+  expect(heard.each).not.toHaveBeenCalled();
+  expect(heard.calm).not.toHaveBeenCalled();
+  resize(1000, 600);
+  rest();
+  expect(heard.each).toHaveBeenCalledTimes(1);
+  expect(heard.calm).toHaveBeenCalledTimes(1);
+});
+
 // Laid out while nothing was at rest yet, and at rest in another size
 function laidOut(width: number, height: number) {
   const view = element(1000, 600);

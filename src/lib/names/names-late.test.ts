@@ -59,8 +59,8 @@ test.each([
 
 test("closer than whole a name whose room is taken waits for it, though another side has come free", () => {
   // Under every side at the whole view; the wall at the left is soon further out than the name reaches
-  // Three of each, more than a name may cover
-  const ways = [0, 1, 2].flatMap((i) =>
+  // Four of each, more than a name may cover
+  const ways = [0, 1, 2, 3].flatMap((i) =>
     [
       wall(0, i - 1, 300, i - 1),
       wall(-20 - i, -300, -20 - i, 300),

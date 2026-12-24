@@ -38,6 +38,8 @@ export const DEFAULT_MESSAGES: GraphViewMessages = {
   selected: (label) => `${label}, selected`,
   asText: (nodeCount, edgeCount) =>
     `Graph as text: ${counts(nodeCount, edgeCount)}`,
+  toEnd: "To the end of the text",
+  toStart: "To the start of the text",
   leaving: (relation) => `${relation ?? "to"}:`,
   arriving: (relation) => (relation ? `${relation}, from:` : "from:"),
 };

@@ -81,6 +81,9 @@ MIT, have no install script (`npm view`), and are the versions already in use in
   selector, every colour read from a token with a default, no `!important`, layer, import or `url()`.
 - **Colours:** the defaults are the system's (`Canvas`, `CanvasText`), so the parts follow the page's `color-scheme`. The
   drawing has colours of its own on a light and on a dark page, by `light-dark()`; the application's colours in it stay.
+- **Own properties:** the stylesheet sets no token of the application's. It has two properties of its own, `--skg-own-*`,
+  registered with `@property` (Chrome 85, Firefox 128, Safari 16.4, by MDN's compatibility data), by which `--skg-height` can
+  be a share as well as a length.
 
 ## Licences
 

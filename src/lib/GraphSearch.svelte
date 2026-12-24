@@ -119,35 +119,42 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
       onblur={() => (asking = false)}
       {onkeydown}
     />
-    {#if open}
-      <ul
-        bind:this={list}
-        id="{id}-list"
-        class="skg-options"
-        role="listbox"
-        aria-label={words.label}
-        tabindex="-1"
-        onmousedown={(event) => event.preventDefault()}
-      >
-        {#each found.matches as node, index (index)}
-          <li
-            id={idOf(index)}
-            class={["skg-option", index === at && "skg-active"]}
-            role="option"
-            aria-selected={index === at}
-            {@attach pressed(() => choose(node))}
-          >
-            <!-- Each by itself: a character in a name may turn how what follows is read -->
-            {#if seenIn(node.label)}
-              <bdi>{node.label}</bdi>
-              {#if ambiguous(node)}<small>(<bdi>{node.id}</bdi>)</small>{/if}
-            {:else}
-              <bdi>{node.id}</bdi>
-            {/if}
-          </li>
-        {/each}
-      </ul>
-    {/if}
+    <!-- A press on it leaves the focus in the field, and so the list open -->
+    <div
+      class="skg-found"
+      role="presentation"
+      onmousedown={(event) => event.preventDefault()}
+    >
+      <!-- There before its words: a screen reader tells what comes into it -->
+      <div class="skg-said" role="status">{said}</div>
+      {#if open}
+        <ul
+          bind:this={list}
+          id="{id}-list"
+          class="skg-options"
+          role="listbox"
+          aria-label={words.label}
+          tabindex="-1"
+        >
+          {#each found.matches as node, index (index)}
+            <li
+              id={idOf(index)}
+              class={["skg-option", index === at && "skg-active"]}
+              role="option"
+              aria-selected={index === at}
+              {@attach pressed(() => choose(node))}
+            >
+              <!-- Each by itself: a character in a name may turn how what follows is read -->
+              {#if seenIn(node.label)}
+                <bdi>{node.label}</bdi>
+                {#if ambiguous(node)}<small>(<bdi>{node.id}</bdi>)</small>{/if}
+              {:else}
+                <bdi>{node.id}</bdi>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </div>
   </div>
-  <span class="skg-said" role="status">{said}</span>
 </div>

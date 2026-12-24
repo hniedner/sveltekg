@@ -6,6 +6,7 @@ How to use the parts of `@coding_doc/sveltekg`. The [README](../README.md) has t
 - [Styles](#styles)
 - [Layouts](#layouts) and [a layout of your own](#a-layout-of-your-own)
 - [State and events](#state-and-events)
+- [Opening nodes and other data](#opening-nodes-and-other-data)
 - [Parts](#parts)
 - [Methods](#methods)
 - [Keyboard and text](#keyboard-and-text)
@@ -40,7 +41,37 @@ answer for a single one, and `graphStyle.states` sets how muted, hovered and sel
 - Sizes are pixels wherever there is room. In a crowd all things are drawn smaller together, down to dots, and grow to
   their size as the view comes closer. Hovered, selected and spotlit nodes stay large.
 - What a colour says must also be in the data as text. A style reaches neither the graph as text nor a reader who cannot
-  tell the colours apart.
+  tell the colours apart. A `type` does: see below.
+
+### Types in words
+
+`typeLabels` says what the types are called. Give the same object to the legend:
+
+```svelte
+<script lang="ts">
+  import { GraphLegend, GraphView } from "@coding_doc/sveltekg";
+
+  let { nodes, edges } = $props();
+  const graphStyle = {
+    nodeTypes: { organ: { shape: "square" }, region: { shape: "diamond" } },
+    edgeTypes: { part_of: { width: 3 } },
+  } as const;
+  const typeLabels = {
+    node: { organ: "Organ", region: "Body region" },
+    edge: { part_of: "part of" },
+  };
+</script>
+
+<GraphView {nodes} {edges} label="Anatomy" {graphStyle} {typeLabels} />
+<GraphLegend {graphStyle} {typeLabels} />
+```
+
+- They stand on the edge that is hovered, in the name of the button over the current node, and in the graph as text, before the
+  nodes that an edge leads to and after the name of each node: "Heart, Organ". A type without words is called as it is.
+- Where all nodes have one type, or none has any, the entries of the text leave it out. What `showNode` hides counts too, so that
+  hiding changes no name.
+- An edge with a `label` of its own keeps that.
+- `messages.node`, `messages.leaving` and `messages.arriving` are given these words, not the type itself.
 
 ### By the properties of nodes and edges
 
@@ -107,8 +138,11 @@ are written:
   a part of any number of lines, on a ground, those of other nodes too. The same holds in every layout for the root and for
   nodes that you draw larger. With `pills` it holds for such families in `hierarchy` too. No name covers a node or another
   name, and the head of an arrow only where a name that is to be there in any case has no other place.
-- `pills` name more nodes where edges are dense, from about 80 nodes on, in `hierarchy` and `radial`. In a graph with much
-  room they bring nothing, and under `force` little, since there nodes are in the way, which no name covers.
+- With `plain`, a dozen names at most, those that matter most of the ones that find no free ground where the whole graph is
+  seen, stand over up to three lines each, also over those of their own node. The others show as the view comes closer.
+- `pills` name more nodes where lines are in the way, in a small graph as in a large one, and most in `hierarchy`. Where
+  every name finds free ground they bring nothing, and under `force` little, since there nodes are in the way, which no name
+  covers.
 - A change of `labels` moves nothing in the drawing, and leaves the graph as text and the names for assistive technology as
   they are. A PNG shows what the drawing shows.
 - A name is on up to three lines. The nodes that matter most in the layout have theirs first, and more appear as the view
@@ -139,7 +173,9 @@ are written:
 3. The view only turns the picture, and one too narrow for two columns of names gets a single column.
 
 `onlayout` tells which layout `auto` stands for, by the same name in a wide view and in a narrow one, and
-`GraphLayoutChooser` shows it. The same data in the same view give the same picture.
+`GraphLayoutChooser` shows it. The same data in the same view give the same picture where a graph is laid out from the start.
+One that grows or shrinks keeps the layout that `auto` chose at first, or each node that is opened might turn the whole picture;
+`relayout()` has it choose again.
 
 `radial` is for one node and its surroundings, and at its best up to about 100 nodes. Up to 100 nodes around the middle,
 each neighbour has a row of its own in a column at the left or at the right, with what ranks above the middle over it. Where
@@ -156,8 +192,9 @@ may stay up to half as large again as it has to be, so that one node more or les
 
 - `hierarchyTypes`: the types of the edges that rank. Without it `hierarchy` ranks along every edge.
 - `direction`: where an edge leads, from its source to its target. With edges from child to parent `BT`, bottom to top, has the
-  parents on top, and `RL` has them at the left; the default, `auto`, is the one of these two that shows more names, or of
-  two alike in that the larger one. With edges from parent to child take `TB` or `LR`.
+  parents on top, and `RL` has them at the left. The default, `auto`, goes by the shape of the view that the graph is laid out
+  in: it is the one of these two in which the whole graph with room for its names is seen larger there, and `RL` where they
+  are alike. A low and wide view so rather has the parents on top. With edges from parent to child take `TB` or `LR`.
 - `center`: the ids in the middle of `radial`; without it the node with the most edges.
 
 Which way your edges lead decides `direction`. Both of these draw the organ above the heart:
@@ -176,7 +213,7 @@ A graph that grows or shrinks keeps its picture, also where its nodes and edges 
 new neighbours, or else lost the most: it stays where it is, and the others glide to their places. `force` settles from
 where the nodes are. Under `concentric` and `grid` the nodes stay, and new ones go near their neighbours. `relayout()` lays
 all out from the start. While `force` settles for the first time, nodes that are added start it again, so pass a graph that
-arrives in parts in few steps.
+arrives in parts in few steps. While the graph is hidden, as by `display: none`, `force` waits, and goes on when it is shown.
 
 ## A layout of your own
 
@@ -223,7 +260,7 @@ told to `ondataissue`. The package does not test or maintain other layouts.
 
 The application owns the state and passes it in: `selected` (ids), `spotlight` (the id of a node: all but it and its
 neighbours is muted), `pointedNode` (the id of a node that looks as if the pointer were over it), `showNode` and `showEdge` (what they hide keeps its place; they answer true or false at once, or the view ends in an error, and protect nothing, since the page has all the data). It hears of `onnodeclick`,
-`onnodedblclick` and `onbackgroundclick`. The second argument of a click on a node says whether it is `additive`, with Ctrl, Cmd or Shift: for a selection of several. A node can be dragged and stays there until the next layout, unless `draggable={false}`. `controls={false}` takes the buttons to zoom away.
+`onnodedblclick` and `onbackgroundclick`. The second argument of a click on a node says whether it is `additive`, with Ctrl, Cmd or Shift: for a selection of several. On a Mac a click with Ctrl is the secondary one, which asks for a menu: there it is Cmd or Shift. A node can be dragged and stays there until the next layout, unless `draggable={false}`. `controls={false}` takes the buttons to zoom away.
 
 Over the drawing the wheel zooms and one finger moves the view, and the page does not scroll. Where the view lies in a page
 that scrolls, above all on a phone, give it `gestures="shared"`, or a finger that comes down on the drawing never gets past
@@ -236,7 +273,8 @@ window. The browser's own menu then stays away.
 
 Two callbacks tell of the node a user is at, and they are not the same:
 
-- `oncurrent` hears of the node that the keys act on. It stays that when the focus leaves the drawing.
+- `oncurrent` hears of the node that the keys act on. It stays that when the focus leaves the drawing. A press tells of it too,
+  before its click. The click, or the menu it asks for, is that of what was pressed, also when what you show then moves the drawing.
 - `onnodepoint` hears of the node that is pointed at by now, and of `undefined` when none is: the one that the mouse or a pen
   has come to, or that got the visible focus of the keyboard, whichever was last, and the other one when that ends. It is for a
   passing mark in another view, which hands its own to `pointedNode`. `pointedNode` mutes nothing, moves no view, and
@@ -246,13 +284,76 @@ A finger points at nothing, nor does a pen that scrolls the page, so let nothing
 a layout or a move of the view has ended with another node under a pointer that rests, and of none when the node goes. So do
 not move the view from it.
 
+## Opening nodes and other data
+
+An explorer starts small and adds what the user asks for. Change the data and, in the same step, say what is to be in view:
+nothing has to be awaited. The methods act on the data as they are once your change is on the page, and wait for a drawing
+that is still loading.
+
+```svelte
+<script lang="ts">
+  import {
+    GraphView,
+    type GraphEdge,
+    type GraphNode,
+  } from "@coding_doc/sveltekg";
+
+  let { load } = $props();
+  // `.raw`: another array is other data, and your objects stay yours
+  let nodes = $state.raw<GraphNode[]>([{ id: "heart", label: "Heart" }]);
+  let edges = $state.raw<GraphEdge[]>([]);
+  let graph = $state<GraphView>();
+
+  const keyOf = ({ source, target, type }: GraphEdge) =>
+    `${source} ${type} ${target}`;
+
+  async function open({ id }: GraphNode) {
+    const more: { nodes: GraphNode[]; edges: GraphEdge[] } = await load(id);
+    // A node may be opened twice, and a neighbour be there already
+    const ids = new Set(nodes.map((node) => node.id));
+    const keys = new Set(edges.map(keyOf));
+    nodes = [...nodes, ...more.nodes.filter((node) => !ids.has(node.id))];
+    edges = [...edges, ...more.edges.filter((edge) => !keys.has(keyOf(edge)))];
+    graph?.fitNodes([id, ...more.nodes.map((node) => node.id)]);
+  }
+</script>
+
+<GraphView
+  bind:this={graph}
+  {nodes}
+  {edges}
+  label="Anatomy"
+  onnodedblclick={open}
+/>
+```
+
+The view stays where it is when the graph changes, and what is new may be out of sight: that is what `fitNodes` is for.
+
+**Only a node and its neighbours.** There are two ways, and they keep different things:
+
+|                       | Hide the others: `showNode`                             | Hand in fewer nodes and edges                                                                                  |
+| --------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| The nodes that remain | stay where they are, so they may be far apart           | come close together, as the layout is made again; with `concentric` and `grid` they stay                       |
+| In view               | call `fitNodes(ids)` with the change                    | call `fit()` with the change                                                                                   |
+| On the way back       | the picture is as before; call `fit()` to see all of it | the graph has grown, and its picture is another one than before; `relayout()` makes it as if it were the first |
+
+To point the neighbours out and leave the rest there, `spotlight` is enough.
+
+**Another data set.** When two or more nodes are in both, as in another extract of the same terminology, the graph takes it for
+one that has grown or shrunk, and keeps its picture and the layout that `auto` has chosen. Call `relayout()` in the same step as
+you hand it in: it is then laid out as if it were the first. A `{#key}` around `GraphView` does so too, and makes everything
+anew: the drawing, the focus in it and whether the text is open.
+
+**What is hidden or gone** stays in what you hold. A node in `selected` or `spotlight` that is hidden or no longer there is
+passed over, and is marked again when it is back. Clear it yourself where a panel beside the graph would go on showing it.
+
 ## Parts
 
 - **`GraphSearch`** finds nodes by label or id as the user types and hands the chosen one to `onchoose`.
   `findNodes(nodes, query, limit)` is the search alone. Both find what is in the `nodes` they are given: where `showNode` hides
   some in the graph, pass them `nodes.filter(isShown)`.
 - **`GraphLegend`** lists the types with samples from the same `graphStyle`. With `ontoggle` its entries are buttons; you hold
-  what is hidden, pass it to `hidden` and leave it out by `showNode` and `showEdge`. `typeLabels` gives the types other words, and `nodeTypes` and `edgeTypes` say which are listed.
+  what is hidden, pass it to `hidden` and leave it out by `showNode` and `showEdge`. `typeLabels` gives the types [other words](#types-in-words), and `nodeTypes` and `edgeTypes` say which are listed.
 - **`GraphLayoutChooser`** is a select of the `layouts` you offer. Pass what `onlayout` reports as `resolved`, and it names the layout that `auto` stands for.
 - **`GraphMinimap`**, between the tags of `GraphView`, is an overview in the corner of the drawing: each node is a dot, and a
   frame shows what is in view. A press or a drag in it moves the view.
@@ -426,7 +527,8 @@ They are reached through `bind:this`, in TypeScript with `let graph = $state<Gra
 - `toPng({ whole, scale, surface })` promises a `Blob`, a PNG picture of what is in view with its labels, or with `whole: true`
   of the whole graph. `scale` is its pixels to one of the page, 2 if it is not given, and `surface: false` leaves the
   background out. It is rejected with an `Error` that says why where there can be none: without WebGL2, without nodes, while the
-  browser has taken the drawing away, or in a size that the browser cannot make.
+  browser has taken the drawing away, or in a size that the browser cannot make. While the notice stands that the
+  graph is being arranged it waits for the end of that, which for a graph that is hidden comes only once it is shown.
 
 ```js
 const picture = await graph.toPng({ whole: true });
@@ -442,15 +544,23 @@ after `fit()`. After a graph has grown or shrunk the view stays where it is.
 
 ## Keyboard and text
 
-The drawing is one Tab stop. Arrow keys go to the nearest node that way, Space is a click, Enter a double click, without the clicks that come before one of the mouse: where a click selects and a double
-click opens, let the double click select too. `+`, `-` and
+The drawing is one Tab stop. Arrow keys go to the nearest node that way. Space is a click. With Shift, Ctrl or Cmd held it is one that adds to a
+selection (`additive`); a Mac may keep Space with Ctrl or Cmd for itself, so name Shift to your users. Enter is a double click,
+without the clicks that come before one of the mouse: where a click selects and a double click opens, let the double click
+select too. `+`, `-` and
 `0` zoom, and Shift with an arrow key moves the view. The focus is on a button over the current node, and `oncurrent` hears
 which that is.
 
-"Graph as text" under the drawing lists every node with the edges that leave it and those that arrive, by relation. The node at
-the other end is a button that goes to its entry. With `onnodeclick` a node's name is a button too; without it the entry of a
+"Graph as text" under the drawing lists every node with its [type](#types-in-words) and the edges that leave it and those that arrive, by relation. The node at
+the other end is a button that goes to its entry. It is called by that node alone, in a group that is called by the relation. Each
+of these buttons is a Tab stop, so a text with more than 20 has one before it that leads past them all, and one after it that
+leads back to the summary, which opens and closes the text. With `onnodeclick` a node's name is a button too; without it the entry of a
 node that is `selected` says so in words. A double click has no
 counterpart there, so offer what it does in another way as well, as in the menu.
+
+The open text is as long as it takes, so that the page's own search and scrolling work as in any text; it is closed at first where
+there is a drawing. Where that makes a page too long, `--skg-text-height`, such as `24rem`, is the largest height of its list,
+which then scrolls in itself. On paper it is whole in any case.
 
 With `prefers-reduced-motion` nothing glides, and a notice stands until a `force` layout is at its end.
 
@@ -458,6 +568,7 @@ With `prefers-reduced-motion` nothing glides, and a notice stands until a `force
 
 Without a graphics card some browsers draw WebGL2 in software. Where they tell of it, as Chrome and Edge do and Firefox does not,
 the graph is drawn without animation, and a sentence says so.
+A headless Chromium that a test tool starts may draw in software too and not tell.
 Where there is no WebGL2 there is no drawing. The text is then open from the start, up to 10,000 nodes and edges together, and
 the search and the legend work with it.
 
@@ -486,12 +597,15 @@ component is mounted anew, by a `{#key}` around it for example.
 
 ## Size, tokens and classes
 
-`--skg-height` is the height of the drawing; it is as wide as the element around it. Set the tokens on that element, or on
-`:root` for all graphs:
+`--skg-height` is the height of the drawing; it is as wide as the element around it. As a percentage it is the height of the
+graph with the line of its text, as a share of the element around it.
+Set the tokens on `:root` for all graphs, or
+on an element that holds the other parts of the graph too: the samples of `GraphLegend` stand on `--skg-drawing`, and on another
+surface than the drawing's they may not be seen.
 
 | Token                              | What it colours                                | Default                         |
 | ---------------------------------- | ---------------------------------------------- | ------------------------------- |
-| `--skg-height`                     | nothing: the height of the drawing             | `24rem`                         |
+| `--skg-height`                     | nothing: the height of the drawing, or a share | `24rem`                         |
 | `--skg-drawing`                    | the drawing's surface                          | `#ffffff`, dark on a dark page  |
 | `--skg-label`                      | the labels, and the frame of the overview map  | `#1f2937`, white on a dark page |
 | `--skg-surface`                    | the surface of buttons, fields and menus       | the page's (`Canvas`)           |
@@ -500,6 +614,46 @@ component is mounted anew, by a `{#key}` around it for example.
 | `--skg-hover`                      | a button or an item under the pointer          | from the text and the surface   |
 | `--skg-link`                       | the buttons in the text                        | the page's (`LinkText`)         |
 | `--skg-focus`, `--skg-focus-inner` | the two lines of the focus ring in the drawing | `#000000`, `#ffffff`            |
+
+**In a pane whose size the user sets**, as beside or above a table with a divider between them, give the graph all of the
+pane's height:
+
+```css
+/* The divider sets the height, as one of its own, by flex or by a grid */
+.pane {
+  --skg-height: 100%;
+  height: 40vh;
+}
+```
+
+```svelte
+<div class="pane">
+  <GraphView
+    bind:this={graph}
+    {nodes}
+    {edges}
+    label="Anatomy"
+    layout="hierarchy"
+  />
+</div>
+```
+
+- The line "Graph as text" is within the pane, and the open text takes up to half of it and scrolls there. In a flex or grid
+  pane, a line of your own above the graph has its room first.
+- Write the percentage alone. A share of an element that has no height of its own, or one in a `calc()` with a length, counts as
+  not set: the drawing then has 24rem.
+- While the divider moves, the graph is drawn for each size and laid out for none. The whole stays in view until the user
+  moves the view; then theirs is kept.
+- `direction` is `auto` if you leave it out of `layoutOptions`: a hierarchy is laid out for the shape the pane has at that
+  moment, and is not turned later by itself.
+- When your application switches the arrangement, as from beside the table to above it, call `graph.relayout()` in the same
+  step. The graph is then laid out for the new shape and shown whole. That gives up where nodes were dragged to and the
+  view that the user had, so do not call it for each step of a divider.
+
+**A graph that is hidden, or gets another shape.** Hide it by CSS, as with `display: none`, and not by `{#if}`, which forgets where
+nodes were dragged to, the view, the node the keyboard was on and whether the text is open. When the drawing gets another shape, a graph
+that is shown whole is so again, but its nodes keep their arrangement. `relayout()` makes one for the new shape, and takes
+dragged nodes back.
 
 The graph and its parts follow the page's `color-scheme`, also when it changes while they are shown; a page that sets none is
 light, whatever the reader's system says. On a dark page the drawing, the overview map and the samples of the legend have a
@@ -518,20 +672,55 @@ out from either by more than 3 to 1. What you set stays as you set it:
 
 In Chrome and Edge before 123 and Safari before 17.5, which lack CSS `light-dark()`, the drawing stays light.
 
-The class `skg-minimap` is for you, to put the overview map elsewhere or give it another size. The other `skg-*` classes are the
+The class `skg-minimap` is for you, to put the overview map elsewhere or give it another size. Set its width and its height: with one
+of them the other goes with it, in the proportion of 20 to 13. The other `skg-*` classes are the
 package's own and may change in any version.
 
 ## Words
 
-`messages` replaces any of the component's words, each on its own, as to translate them. The defaults are English
-([messages.ts](../src/lib/messages.ts)). `GraphSearch`, `GraphLegend` and `GraphLayoutChooser` take `messages` of their
+`messages` replaces any of the component's words, each on its own, as to translate them. The defaults are English;
+all of them stand in one file, to translate from: `node_modules/@coding_doc/sveltekg/dist/messages.js` of your installed version, or
+[messages.ts](../src/lib/messages.ts) here. The [API reference](api/README.md#graphviewmessages) says where each is used. `GraphSearch`, `GraphLegend` and `GraphLayoutChooser` take `messages` of their
 own; the name of the overview map is `overview` in those of `GraphView`, and a menu's words are its `label` and `items`.
 
 ## Content-security policy and server render
 
 The package adds no style attribute, inline style or script, worker or `blob:` source, and its tests run under
 `default-src 'self'; script-src 'self'; style-src 'self'`. SvelteKit itself has an element with a style attribute, which tells
-assistive technology of a new route. Allow it in `style-src-attr` by its hash together with `'unsafe-hashes'`, as the [application of the install
-test](../consumer/vite.config.js) does.
+assistive technology of a new route. This lets it have that style and no other:
 
-The drawing library is loaded in the browser only. A server's page has the graph's name and the summary of its text.
+```js
+// vite.config.js of an application with SvelteKit 3
+import adapter from "@sveltejs/adapter-node";
+import { sveltekit } from "@sveltejs/kit/vite";
+
+export default {
+  plugins: [
+    sveltekit({
+      adapter: adapter(),
+      csp: {
+        directives: {
+          "default-src": ["self"],
+          "script-src": ["self"],
+          "style-src": ["self"],
+          "style-src-attr": [
+            "unsafe-hashes",
+            "sha256-S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo=",
+          ],
+        },
+      },
+    }),
+  ],
+};
+```
+
+It takes both: without `unsafe-hashes` a hash holds for `<style>` elements only, and browsers go on refusing the attribute.
+Tried with SvelteKit 3.7 in Chromium, Firefox and WebKit. Where another version has another style, the browser's console
+names its hash. If you leave the style refused, there is a message in the console, and in Firefox the page's title stands in the
+page after a change of route.
+
+The drawing library is loaded in the browser only. A server's page has the graph as text, under its summary and in words alone,
+up to 5,000 nodes and edges together, whose names take up to 500,000 letters there: each stands in its own entry, and once more for each end of an edge, by its first 200 letters; with 2,000 nodes and 3,000 edges that is about 30 kB, compressed. A larger graph has its
+summary there, so put what matters of it in a `<noscript>` of your own if it is to be read without a script. The buttons over the
+drawing come with the script, the room for it is kept from the start, and the drawing is `aria-busy` until it is there. Where
+scripts are off the drawing, the search and the choice of layouts are hidden, and the text can be opened.

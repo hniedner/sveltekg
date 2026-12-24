@@ -5,6 +5,7 @@ import type {
   GraphEdge,
   GraphNode,
   GraphStyle,
+  GraphTypeLabels,
   NodeShape,
   NodeStyle,
   SomeOf,
@@ -12,6 +13,7 @@ import type {
 
 export interface StyleRules {
   readonly graphStyle?: GraphStyle | undefined;
+  readonly typeLabels?: GraphTypeLabels | undefined;
   readonly nodeStyle?:
     ((node: GraphNode) => SomeOf<NodeStyle> | undefined) | undefined;
   readonly edgeStyle?:
@@ -244,6 +246,8 @@ export interface Styles {
   readonly states: StateStyles;
   /** The same on a dark ground */
   readonly onDark: StateStyles;
+  /** The words for the types of the edges */
+  readonly edgeLabels?: Readonly<Record<string, string>> | undefined;
   readonly issues: readonly DataIssue[];
 }
 
@@ -268,6 +272,7 @@ export function resolveStyles(
     size: merge(NODE, [[rules.graphStyle?.node]], () => undefined).size,
     states: resolveStates(states, report, STATES.light),
     onDark: resolveStates(states, () => undefined, STATES.dark),
+    edgeLabels: rules.typeLabels?.edge,
     issues,
   };
 }

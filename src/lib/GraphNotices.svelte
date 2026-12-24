@@ -17,6 +17,6 @@
     <p class="skg-notice">{words[notice]}</p>
   {/if}
   {#if arranging}
-    <p class="skg-notice">{words.arranging}</p>
+    <p class="skg-notice skg-passing">{words.arranging}</p>
   {/if}
 </div>

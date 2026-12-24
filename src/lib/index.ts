@@ -26,6 +26,7 @@ export type {
   LayoutOptions,
   GraphLegendEntry,
   GraphLegendMessages,
+  GraphTypeLabels,
   GraphMenuItem,
   MenuPoint,
   PictureOptions,

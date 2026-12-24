@@ -18,6 +18,7 @@ import {
 } from "./index.ts";
 import EffectHost from "../../test/EffectHost.svelte";
 import HidingHost from "../../test/HidingHost.svelte";
+import { ownButton } from "../../test/text-buttons.ts";
 import { unusable } from "../../test/unusable-words.ts";
 import { DEFAULT_MESSAGES } from "./messages.ts";
 
@@ -58,11 +59,16 @@ function nameOf(entry: Element): string {
   return "";
 }
 
-// The accessible names of the buttons in an entry
+// The accessible names of the buttons in an entry, each after that of the group it is in
 function buttonsOf(entry: HTMLElement): string[] {
   const names: string[] = [];
   within(entry).queryAllByRole("button", {
-    name: (name) => names.push(name) > 0,
+    name(name, button) {
+      const group = button.closest("[role=group]");
+      const isIn = group !== null && entry.contains(group);
+      const words = isIn ? [group.getAttribute("aria-label"), name] : [name];
+      return names.push(words.join(" ")) > 0;
+    },
   });
   return names;
 }
@@ -195,16 +201,15 @@ test("without onnodeclick a node's own entry is plain text", async () => {
     "Chest",
   ]);
   for (const name of ["Heart", "Organ", "Chest"])
-    expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(ownButton(name)).toBeUndefined();
 });
 
 test("with onnodeclick a node's entry is a button named by its label, which hands over the application's own object", async () => {
   const onnodeclick = vi.fn();
   render(GraphView, { nodes, edges, label: "Anatomy", onnodeclick });
   await openText(/^Graph as text/);
-  for (const { label } of nodes)
-    expect(screen.queryByRole("button", { name: label })).not.toBeNull();
-  const organ = screen.getByRole("button", { name: "Organ" });
+  for (const { label } of nodes) expect(ownButton(label)).toBeDefined();
+  const organ = ownButton("Organ")!;
   await fireEvent.click(organ);
   for (const held of ["shiftKey", "ctrlKey", "metaKey"])
     await fireEvent.click(organ, { [held]: true });
@@ -222,11 +227,7 @@ test("a node's button says whether the node is selected, only where the applicat
   const { rerender } = render(GraphView, props);
   await openText(/^Graph as text/);
   const pressed = () =>
-    nodes.map(({ label }) =>
-      screen
-        .queryByRole("button", { name: label })
-        ?.getAttribute("aria-pressed"),
-    );
+    nodes.map(({ label }) => ownButton(label)?.getAttribute("aria-pressed"));
   expect(pressed()).toEqual([null, null, null]);
   await rerender({ ...props, selected: ["a", "c"] });
   expect(pressed()).toEqual(["true", "false", "true"]);
