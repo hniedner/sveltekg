@@ -4,10 +4,10 @@ import type { GraphData } from "./data.ts";
 import { dragging } from "./drag.js";
 import type { Drawing, DrawingEvents, Under } from "./drawing-types.ts";
 import type { Positions } from "./layout/positions.ts";
-import { Pen } from "./label-pen.js";
+import type { Ruler } from "./label-pen.ts";
 import type { Seen } from "./layout/seen.ts";
 import { lettersOf } from "./legible.js";
-import { MenuPress, type Tell } from "./menu-press.js";
+import { MenuPress, pointOf, type Tell } from "./menu-press.js";
 import type { Pointer } from "./pointer.ts";
 import { sizing } from "./sizing.js";
 import type { GraphLayout, GraphNode, LayoutFunction } from "./types.ts";
@@ -38,12 +38,11 @@ interface Hears {
   seen(isOther: boolean): void;
 }
 
-// The names in the element's font, and its size
+// The names as the drawing writes them, and the size of the view
 const seenIn =
-  (element: HTMLElement, size: ReturnType<typeof sizing>) =>
+  (ruler: () => Ruler, size: ReturnType<typeof sizing>) =>
   ({ nodes }: GraphData, isGrown: boolean): Seen => {
-    const pen = new Pen(document.createElement("canvas"), element);
-    pen.takeFont();
+    const pen = ruler();
     const view = isGrown ? size.grown() : size.anew();
     const letters = lettersOf(nodes.length, view, pen.font);
     return { width: pen.width, line: pen.height, view, letters };
@@ -63,8 +62,8 @@ const pressing = (
   press: MenuPress,
   drags: Pick<Presses, "onDragStart" | "onDrag">,
 ): Presses => ({
-  onPress(at, under, event, waits) {
-    pointer.press(at);
+  onPress(at, there, event, waits) {
+    const under = pointer.press(pointOf(event), there);
     press.down(event, at, hears.menu(under));
     press.tell(() => hears.press(under.node), waits);
   },
@@ -79,14 +78,16 @@ const pressing = (
   onLift: () => press.end(),
   onCancel: () => press.cancel(),
   onMenu: (under, event) => press.menu(event, hears.menu(under)),
-  onClick(...what) {
+  onClick(target, event) {
     if (press.isOther) return;
-    press.taken();
-    pointer.click(...what);
+    const at = pointOf(event);
+    if (!pointer.hasMoved(at)) press.taken();
+    pointer.click(target, at, event);
   },
-  onDouble(target, at, event, keep) {
+  onDouble(target, event, keep) {
     if (press.isOther) return keep();
-    press.taken();
+    const at = pointOf(event);
+    if (!pointer.hasMoved(at)) press.taken();
     pointer.double(target, at, event, keep);
   },
   onDragStart(node, at, cancel) {
@@ -120,7 +121,7 @@ export function start(
         hears.seen(isLayout || isDrawing);
       });
       leaveSize = size.end;
-      positions.seen = seenIn(element, size);
+      positions.seen = seenIn(() => own!.ruler(), size);
       own = createDrawing(element, {
         ...pressing(
           pointer,

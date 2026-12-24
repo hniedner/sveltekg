@@ -1,5 +1,6 @@
 // What the module that draws offers and tells, for those that must not import the drawing library.
 import type { GraphData } from "./data.ts";
+import type { Ruler } from "./label-pen.ts";
 import type { LabelWay } from "./label-way.ts";
 import type { RunOf } from "./layout/drawn.ts";
 import type { Place, Places } from "./layout/place.ts";
@@ -21,6 +22,8 @@ export interface Drawing {
   ): void;
   /** Other styles for what is drawn, which stays where it is */
   restyle(styles: Styles): void;
+  /** By which a layout measures the names of the graph that is shown next, as they are written then */
+  ruler(): Ruler;
   /** Marks what is selected and what is muted, by node id and by the edges' order */
   mark(
     nodes: ReturnType<typeof nodeStates>,
@@ -94,6 +97,8 @@ export interface Drawing {
 export interface Under {
   readonly node?: GraphNode | undefined;
   readonly edge?: GraphEdge | undefined;
+  /** The node as it is later on, if it is still drawn */
+  readonly now?: () => GraphNode | undefined;
 }
 
 export interface DrawingEvents {
@@ -115,11 +120,10 @@ export interface DrawingEvents {
   onCancel(): void;
   /** The browser is about to open its own menu there */
   onMenu(under: Under, event: MouseEvent | TouchEvent): void;
-  onClick(target: Target, at: Place, event: MouseEvent | TouchEvent): void;
+  onClick(target: Target, event: MouseEvent | TouchEvent): void;
   /** `keep` stops the zoom that sigma does */
   onDouble(
     target: Target,
-    at: Place,
     event: MouseEvent | TouchEvent,
     keep: () => void,
   ): void;

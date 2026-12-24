@@ -164,6 +164,37 @@ test("a finger that rolls by 9 pixels still taps", () => {
   expect(heard).toEqual(["click heart"]);
 });
 
+test("a click is that of the node that was pressed, as it is by then, whatever is there when the pointer is let go", () => {
+  const { it, heard } = pointer();
+  const release = (now: () => typeof heart | undefined) => {
+    it.press(here, { now });
+    it.double(lung, here, event, () => heard.push("no zoom"));
+  };
+  const renamed = { ...heart, label: "The heart" };
+  release(() => renamed);
+  release(() => renamed);
+  // It is gone
+  release(() => undefined);
+  expect(heard).toEqual([
+    "click heart",
+    "no zoom",
+    "click heart",
+    "double click heart",
+    "no zoom",
+    "no zoom",
+  ]);
+});
+
+test("a press that is told once more is on what it was on, though the drawing has moved in between", () => {
+  const { it, heard } = pointer();
+  expect(it.press(here, { node: heart, now: () => heart }).node).toBe(heart);
+  it.again();
+  expect(it.press(here, { node: lung, now: () => lung }).node).toBe(heart);
+  it.click("background", here, event);
+  expect(it.press(here, { node: lung, now: () => lung }).node).toBe(lung);
+  expect(heard).toEqual(["click heart"]);
+});
+
 test("a press that is told once more is one: the click after it is the second of a double click", () => {
   const { it, heard, click } = pointer();
   click(heart);

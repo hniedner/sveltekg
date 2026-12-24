@@ -8,7 +8,7 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
   `default-src 'self'; script-src 'self'; style-src 'self'`.
 - **Candidates:** sigma 3.0.3 and sigma 4.1.2, both MIT, by the same three maintainers. An earlier component of the
   owner's runs on sigma 3 with node shapes in WebGL programs of its own, so other libraries were not compared.
-- **Decision:** sigma `~4.1.2`; `@sigma/node-border` `~4.0.1` for borders, from the same
+- **Decision:** sigma `4.1.2`, exactly; `@sigma/node-border` `~4.0.1` for borders, from the same
   repository and licence (MIT, no install script, published with provenance).
   - Version 4 (2026-10-08) has squares, diamonds, triangles, rounded rectangles, curved paths, self-loops, parallel
     edges and node and edge states built in. On version 3, last published 2026-04-30, the shapes would be shader
@@ -16,8 +16,10 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
   - Policy, measured with a production build in Chromium, Firefox and WebKit: six shapes with borders, arrows, parallel
     edges and a loop are drawn without a violation. Sigma adds a `<style>` element only when its `gestureTarget`
     setting is `"shared"`, and uses blob URLs only for SVG and HTML label attachments. The package uses neither.
-  - Range: 4.1.0 changed behaviour in a minor (styles are compiled once), so the range takes patches only. A minor is
-    raised after this repository's tests ran on it.
+  - One version, not a range (2026-12-24): `src/lib/programs.ts` and `src/lib/label-programs.ts` rest on inner ways of
+    sigma, and one that these tests have not seen may draw wrongly without an error. Another version is taken after this
+    repository's tests ran on it. A range of patches comes back when the two files go, as when sigma makes its programs side
+    by side and those of labels on first use by itself. 4.1.0 changed behaviour in a minor, so it takes no more than that.
 - **Size:** the drawing part with sigma, graphology, borders and shapes is 113,972 bytes gzip (measured, before
   layouts); sigma alone is about 96 KB. Sigma 3 with arrows and curves is about 30 KB without the shape programs, so
   the two are not like for like.
@@ -25,13 +27,53 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
   - Sigma cannot be imported outside a browser (`WebGL2RenderingContext is not defined`), so one module imports it and
     is loaded by a dynamic import in the browser. A lint rule holds the boundary.
   - The part that draws is 401 kB minified, 107 kB gzip, over nine tenths of it sigma's own. Vite warns above 500 kB, so
-    the layouts are loaded beside it, and the test site's build fails when a part has more than 450 kB.
+    the layouts are loaded beside it, and the test site's build fails when a part has more than 470 kB.
   - The unit tests' simulated DOM has no WebGL, so that module is left out of their coverage, and mutation tests that
     run them will not reach it either. The browser specs prove it, and ESLint holds it to a complexity of 1: it wires
     sigma to modules the unit tests measure and decides nothing. A test with a mocked sigma would prove the mock. When
     the rule cannot be met without contortion, Vitest's browser mode is the next step.
   - It needs WebGL 2, which every browser of the support floor has. Where it is switched off, the component shows a
     notice, and the graph as text stays.
+  - Sigma makes twelve shader programs with each drawing, one after the other, and waits for the browser at each part of
+    them. Two things of ours shorten that, with a browser spec for each that fails where another sigma does otherwise:
+    - Seven are for sigma's labels of nodes, which the package does not draw. Six of them are put off until such a label is
+      drawn, as sigma itself does with labels of edges (`src/lib/label-programs.ts`). It rests on one method,
+      `getProgramInfo` of sigma's `Program`. For the seventh there is no way around.
+    - The others are begun together when the context is made, by sigma's own generators, and handed to sigma as it asks
+      (`src/lib/programs.ts`). It rests on the generators giving the same sources twice. The gain is Chromium's.
+
+    With both there are 6 programs and 6 waits instead of 12 and 36 (counted, 4.1.2). First picture at 99 nodes in ms,
+    medians, the ways in turns, a new browser each time:
+
+    | Browser                               | Layout      | before | labels later | begun together | both  |
+    | ------------------------------------- | ----------- | ------ | ------------ | -------------- | ----- |
+    | Chrome 159, Windows, no graphics card | `hierarchy` | 7,201  | 6,960        | 5,050          | 4,824 |
+    |                                       | `force`     | 7,698  | 7,427        | 5,619          | 5,416 |
+    | Edge 159, Windows, no graphics card   | `hierarchy` | 7,230  | 6,968        | 5,143          | 5,053 |
+    |                                       | `force`     | 7,010  | 6,867        | 4,936          | 4,795 |
+    | Chromium, Apple M4 Max                | `hierarchy` | 319    | 274          | 232            | 226   |
+    |                                       | `force`     | 253    | 219          | 166            | 168   |
+    | Firefox, Apple M4 Max                 | `hierarchy` | 386    | 308          | 388            | 339   |
+    |                                       | `force`     | 331    | 287          | 297            | 277   |
+    | WebKit, Apple M4 Max                  | `hierarchy` | 285    | 249          | 279            | 250   |
+    |                                       | `force`     | 176    | 139          | 155            | 152   |
+
+    Windows: a virtual machine of GitHub's, Direct3D 11 through ANGLE, 11 runs. The M4 Max: 13 runs under a load of 12 to
+    24, by which all are late; the spreads of Firefox and WebKit overlap. In Chromium's software drawing there no difference
+    shows.
+    **Known weakness:** five seconds on that Windows machine are far too long. Shaders are translated and compiled for
+    Direct3D there on the processor, which may also be so with a graphics card (not measured).
+
+    The second alone, until the first picture, in ms: medians of 15 runs at 99 nodes and of 7 above, Chromium on an Apple M4 Max with a load
+    of 7 to 11, 2026-12-24.
+
+    | Nodes | `hierarchy` before | now | `radial` before | now | `force` before | now |
+    | ----- | ------------------ | --- | --------------- | --- | -------------- | --- |
+    | 99    | 170                | 125 | 159             | 111 | 142            | 92  |
+    | 500   | 246                | 200 | 217             | 165 | 167            | 117 |
+    | 2,000 | 482                | 435 | 323             | 285 | 226            | 178 |
+    | 5,000 | 1,018              | 974 | 628             | 582 | 349            | 308 |
+
   - A browser keeps only so many WebGL contexts and takes the oldest away for a new one: of 21 graphs on one page,
     Chromium and WebKit left the oldest without a drawing (measured). The component then shows a notice.
   - graphology and sigma look keys up in plain objects, so the graph's keys are numbers of ours, never ids from data.

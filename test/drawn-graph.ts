@@ -44,8 +44,6 @@ export function browser({ slow = false, still = false }: Browser = {}): void {
   vi.stubGlobal("WebGL2RenderingContext", class {});
   const context = {
     getExtension: () => null,
-    // The layouts measure names
-    measureText: (text: string) => ({ width: 7 * text.length }),
     // For the overview map
     scale: () => undefined,
   };
@@ -147,6 +145,9 @@ function noting(heard: string[]) {
       listeners.forEach((listener) => listener());
     },
     restyle: () => void (restyled += 1),
+    ruler: () => ({
+      ...{ width: (text) => 7 * text.length, height: 16.8, font: 14 },
+    }),
     mark: (...now) => (marks = now),
     fit: () => void heard.push("fit"),
     jumpTo: note("jump to"),

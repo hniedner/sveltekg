@@ -237,8 +237,7 @@ window. The browser's own menu then stays away.
 Two callbacks tell of the node a user is at, and they are not the same:
 
 - `oncurrent` hears of the node that the keys act on. It stays that when the focus leaves the drawing. A press tells of it too,
-  before its click: what you show then must not push the drawing down, or the click is lost. Show it beside or below the
-  graph, or keep room for it.
+  before its click. That click is the pressed node's, also when what you show then moves the drawing.
 - `onnodepoint` hears of the node that is pointed at by now, and of `undefined` when none is: the one that the mouse or a pen
   has come to, or that got the visible focus of the keyboard, whichever was last, and the other one when that ends. It is for a
   passing mark in another view, which hands its own to `pointedNode`. `pointedNode` mutes nothing, moves no view, and
@@ -296,11 +295,11 @@ has, it stays where it is when the graph changes, and what is new may be out of 
 
 **Only a node and its neighbours.** There are two ways, and they keep different things:
 
-|                       | Hide the others: `showNode`                   | Hand in fewer nodes and edges                                |
-| --------------------- | --------------------------------------------- | ------------------------------------------------------------ |
-| The nodes that remain | stay where they are, so they may be far apart | are laid out as a graph that has shrunk, close together      |
-| On the way back       | the picture is the same as before             | is one that has grown, not the one before: call `relayout()` |
-| In view               | call `fitNodes(ids)` with the change          | happens by itself, or `fit()` if the view has been moved     |
+|                       | Hide the others: `showNode`                             | Hand in fewer nodes and edges                                                                                  |
+| --------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| The nodes that remain | stay where they are, so they may be far apart           | come close together, as the layout is made again; with `concentric` and `grid` they stay                       |
+| In view               | call `fitNodes(ids)` with the change                    | happens by itself, or `fit()` if the view has been moved                                                       |
+| On the way back       | the picture is as before; call `fit()` to see all of it | the graph has grown, and its picture is another one than before; `relayout()` makes it as if it were the first |
 
 To point the neighbours out and leave the rest there, `spotlight` is enough.
 
@@ -509,8 +508,10 @@ Otherwise the view stays where it is, as it does when nodes are hidden.
 
 ## Keyboard and text
 
-The drawing is one Tab stop. Arrow keys go to the nearest node that way, Space is a click, and one that adds to a selection (`additive`) with Shift, Ctrl or Cmd held, of which a Mac may keep all but Shift for itself; Enter is a double click, without the clicks that come before one of the mouse: where a click selects and a double
-click opens, let the double click select too. `+`, `-` and
+The drawing is one Tab stop. Arrow keys go to the nearest node that way. Space is a click. With Shift, Ctrl or Cmd held it is one that adds to a
+selection (`additive`); a Mac may keep Space with Ctrl or Cmd for itself, so name Shift to your users. Enter is a double click,
+without the clicks that come before one of the mouse: where a click selects and a double click opens, let the double click
+select too. `+`, `-` and
 `0` zoom, and Shift with an arrow key moves the view. The focus is on a button over the current node, and `oncurrent` hears
 which that is.
 
@@ -577,7 +578,8 @@ dragged nodes back.
 The parts follow the page's `color-scheme`; a page that sets none is light. The drawing stays light, because its colours come
 from `graphStyle`: for a dark one set `--skg-drawing`, `--skg-label` and another `graphStyle` together.
 
-The class `skg-minimap` is for you, to put the overview map elsewhere or give it another size. The other `skg-*` classes are the
+The class `skg-minimap` is for you, to put the overview map elsewhere or give it another size. Set its width and its height: with one
+of them the other goes with it, in the proportion of 20 to 13. The other `skg-*` classes are the
 package's own and may change in any version.
 
 ## Words

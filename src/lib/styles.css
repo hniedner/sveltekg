@@ -271,12 +271,15 @@
 .skg-search {
   display: flex;
   flex-wrap: wrap;
+  /* In a row that is narrow the field gives way */
+  min-width: 0;
   align-items: center;
   gap: 0.5rem;
 }
 
 .skg-search-field {
   position: relative;
+  min-width: 0;
 }
 
 .skg-input {
@@ -309,10 +312,27 @@
   width: 100%;
 }
 
-.skg-said {
-  line-height: 1.5;
+.skg-said,
+.skg-options {
   color: var(--skg-text, CanvasText);
   background-color: var(--skg-surface, Canvas);
+}
+
+.skg-said:not(:empty),
+.skg-options {
+  border: 1px solid
+    var(
+      --skg-border,
+      color-mix(
+        in srgb,
+        var(--skg-text, CanvasText) 60%,
+        var(--skg-surface, Canvas)
+      )
+    );
+}
+
+.skg-said {
+  line-height: 1.5;
 }
 
 .skg-said:not(:empty) {
@@ -323,20 +343,10 @@
   box-sizing: border-box;
   max-height: min(22rem, 50vh);
   overflow-y: auto;
-  margin: 0;
+  /* One line between the two */
+  margin: -1px 0 0;
   padding: 0;
   list-style: none;
-  color: var(--skg-text, CanvasText);
-  background-color: var(--skg-surface, Canvas);
-  border: 1px solid
-    var(
-      --skg-border,
-      color-mix(
-        in srgb,
-        var(--skg-text, CanvasText) 60%,
-        var(--skg-surface, Canvas)
-      )
-    );
 }
 
 .skg-option {

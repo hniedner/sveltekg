@@ -50,6 +50,16 @@
   let spotlight = $state<string>();
   let hidden = $state<string>();
   let mutedColor = $state<string>();
+  // act-moved-…: what the page then shows of a node that is pressed pushes the drawing down, by 30 pixels or by the 80
+  // from row to row; or the node goes
+  const pushes = page.startsWith("act-moved");
+  let about = $state<string>();
+  function oncurrent({ id }: GraphNode) {
+    if (page === "act-moved-gone")
+      // Not the one that is current then
+      hidden ??= id;
+    else if (pushes) about = id;
+  }
   const graphStyle = $derived<GraphStyle>({
     node: { size: small ? 4 : 20 },
     edge: { color: "#999999", width: small ? 2 : 6 },
@@ -83,7 +93,7 @@
     events.push(`click ${of.id}${how.additive ? " additive" : ""}`);
   const onbackgroundclick = () => events.push("background");
   const onnodedblclick =
-    page === "act-dblclick"
+    page === "act-dblclick" || pushes
       ? (of: GraphNode, how: NodeClick) =>
           events.push(`double click ${of.id}${how.additive ? " additive" : ""}`)
       : undefined;
@@ -114,6 +124,11 @@
     <button type="button" onclick={act}>{name}</button>
   {/each}
   <p>Style calls: <output aria-label="Style calls">{since}</output></p>
+  {#if about}
+    <div class={["about", page === "act-moved-far" && "about-far"]}>
+      {about}
+    </div>
+  {/if}
   <div class="orange-labels">
     <GraphView
       bind:this={graph}
@@ -131,6 +146,7 @@
       {onnodeclick}
       {onnodedblclick}
       {onbackgroundclick}
+      {oncurrent}
     />
   </div>
   <ul aria-label="Events">
