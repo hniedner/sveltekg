@@ -124,6 +124,27 @@ test("a server's page has the text of a graph with 2,000 nodes and 3,000 edges, 
   ]);
 });
 
+// Two nodes, or one among many, with a long name that each edge would have written once more
+test.each([
+  ["between two nodes", 2, 4_000],
+  ["at one node", 2_000, 2_000],
+])(
+  "very long names with many edges %s do not make a very large page of a server",
+  async (_, nodeCount, edgeCount) => {
+    const name = "Lymph node ".repeat(1_000);
+    const nodes = Array.from({ length: nodeCount }, (_, i) => ({
+      id: `${i}`,
+      label: i === 0 || nodeCount === 2 ? name : `Node ${i}`,
+    }));
+    const edges = Array.from({ length: edgeCount }, (_, i) => ({
+      source: `${1 + (i % (nodeCount - 1))}`,
+      target: "0",
+    }));
+    const markup = await markupOf({ nodes, edges });
+    expect(markup.length).toBeLessThan(1_500_000);
+  },
+);
+
 test.each(unusable(DEFAULT_MESSAGES))(
   "%s leave the drawing and the text their own names",
   async (_, messages) => {

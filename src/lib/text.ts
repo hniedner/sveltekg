@@ -1,4 +1,5 @@
 import type { GraphData } from "./data.ts";
+import { written } from "./label-text.js";
 import { textOfType } from "./type-labels.js";
 import type { GraphNode } from "./types.ts";
 
@@ -57,3 +58,22 @@ export function graphAsText(
     arriving: listed(arriving),
   }));
 }
+
+// So many letters of names, or a server's page is larger than what it is for
+const MOST_LETTERS = 500_000;
+
+const lettersOf = (groups: readonly TextGroup[]): number =>
+  groups
+    .flatMap(({ nodes }) => nodes)
+    .reduce((sum, { label }) => sum + written(label).length, 0);
+
+/** Whether a server's page is to have them. The name of a node is in its own entry in full, and once for each edge */
+export const isShort = (entries: readonly TextEntry[]): boolean =>
+  entries.reduce(
+    (sum, { node, leaving, arriving }) =>
+      sum +
+      String(node.label ?? "").length +
+      lettersOf(leaving) +
+      lettersOf(arriving),
+    0,
+  ) <= MOST_LETTERS;
