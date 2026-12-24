@@ -17,7 +17,8 @@ test.each([0, 40, 100, 1000])(
   (spare) => {
     const { end, ways, times, along } = ranksAlong(form, NEEDED, spare, 2);
     expect(end).toBeCloseTo(PLAIN + spare);
-    expect(Math.max(...times)).toBeLessThanOrEqual(2 + 1e-9);
+    // The first to grow takes all it may
+    expect(Math.max(...times)).toBeCloseTo(spare > 0 ? 2 : 1);
     // The first rank begins at the start
     expect(along[0]).toBeCloseTo(times[0] * BEFORE);
     // No way is narrower than needed
