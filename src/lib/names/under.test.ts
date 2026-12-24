@@ -2,7 +2,7 @@
 // of looking at every line and every disc.
 import { expect, test } from "vitest";
 import { random } from "../../../test/graphs.ts";
-import { GAP, type Spot } from "./spots.ts";
+import { GAP, spotAt, type Side, type Spot } from "./spots.ts";
 import { boundsIn, lastOver, lastThrough, leavesThrough } from "./through.ts";
 import { Under, type Look, type Mark, type Way } from "./under.ts";
 
@@ -13,6 +13,12 @@ const spot = (x0: number, y0: number, w: number, h = 16): Spot => ({
   ...{ x0, y0, x1: Math.sign(x0) * 10, y1: Math.sign(y0) * 10, w, h },
   ...{ side: "right", lines: ["name"] },
 });
+
+const SIDES: Side[] = [
+  ...["right", "left", "below", "above", "right down", "right up"],
+  ...["left down", "left up", "above right", "above left"],
+  ...["below right", "below left"],
+] as Side[];
 
 function drawing(seed: number) {
   const next = random(seed);
@@ -43,9 +49,16 @@ function drawing(seed: number) {
     const [ox, oy] = [upTo(40) - 20, upTo(40) - 20];
     return { at, x, y, ox, oy, r: pick(0, 3, 6), free: pick(0, 4) };
   });
-  const spots = Array.from({ length: 1 + upTo(3) }, () =>
-    spot(pick(-60, -30, 0, 30, 60), pick(-25, 0, 25), pick(20, 60, 140)),
-  );
+  // Boxes anywhere, or a name where one stands: at each side of its node, of one or two lines
+  const place = () =>
+    seed % 3 === 0
+      ? spot(pick(-60, -30, 0, 30, 60), pick(-25, 0, 25), pick(20, 60, 140))
+      : spotAt(
+          pick(...SIDES),
+          { lines: ["name"], w: pick(20, 60, 140), h: pick(16, 38) },
+          pick(4, 8, 20),
+        );
+  const spots = Array.from({ length: 1 + upTo(3) }, place);
   const under = new Under(nodes, ways, marks, [GROWN], BESIDE);
   return { nodes, ways, marks, spots, under, node, pick };
 }
@@ -58,6 +71,8 @@ function discUnder(
   at: number,
   box: Spot,
   { heads, near, beyond }: Look,
+  /** Of its radius and the room around it */
+  part = 1,
 ) {
   const own = nodes.map(({ x, y, size }) => ({
     ...{ x, y, ox: 0, oy: 0 },
@@ -69,7 +84,7 @@ function discUnder(
     if (i === at) return most;
     const free = heads && !near ? disc.free : 0;
     const zoom = lastOver(
-      { ...disc, free },
+      { ...disc, r: part * disc.r, free: part * free },
       nodes[at].x,
       nodes[at].y,
       seen,
@@ -118,7 +133,7 @@ function linesBy(
   ).length;
 }
 
-const SEEDS = Array.from({ length: 700 }, (_, i) => i + 1);
+const SEEDS = Array.from({ length: 2000 }, (_, i) => i + 1);
 
 const failures = (check: (seed: number) => unknown) =>
   SEEDS.filter((seed) => check(seed) !== undefined).slice(0, 5);
@@ -127,17 +142,18 @@ test("a place is told to be taken at a zoom beyond the floor just where a node o
   const check = (seed: number) => {
     const all = drawing(seed);
     const at = all.node();
-    const floor = all.pick(0.05, 0.4, 1, 3);
+    const floor = all.pick(0.05, 0.4, 1, 3, 8);
     const look: Look = {
       ...{ heads: all.pick(true, false), near: all.pick(true, false, false) },
       ...{ beyond: all.pick(0, 0, 12), most: 0 },
     };
     const said = all.under.until(at, all.spots, floor, look);
+    // A disc is taken for a square here: the round one in it is surely under, its corners need not be
     const wrong = all.spots.filter((box, i) => {
       const most = discUnder(all, at, box, look);
-      return most > floor
-        ? !(said[i] > floor && said[i] <= most)
-        : said[i] !== floor;
+      const surely = discUnder(all, at, box, look, Math.SQRT1_2);
+      if (said[i] === floor) return surely > floor;
+      return !(said[i] > floor && said[i] <= most);
     });
     return wrong.length > 0 ? said : undefined;
   };
@@ -148,7 +164,7 @@ test("the lines under a place are counted once each, up to as many as are asked 
   const check = (seed: number) => {
     const all = drawing(seed);
     const at = all.node();
-    const zoom = all.pick(0.05, 0.4, 1, 3);
+    const zoom = all.pick(0.05, 0.4, 1, 3, 8);
     const most = all.pick(1, 2, 3, 100);
     const others = all.pick(true, false);
     const wrong = all.spots.filter(
@@ -212,4 +228,14 @@ test("of two nodes on one spot, a line of the other one is under the name, which
     );
   expect(count([0, 0, 100, 0], 1, 2)).toBe(1);
   expect(count([100, 0, 0, 0], 2, 1)).toBe(1);
+});
+
+// The floor may be just where one thing leaves the name: what stays under it closer up counts no less
+test("a thing that leaves a place just at the floor does not hide one that stays closer up", () => {
+  const nodes = [node(0), node(50), { x: 52, y: 0, size: 30 }];
+  const first = { x: 50, y: 0, ox: 0, oy: 0, r: 8, free: GAP };
+  const floor = lastOver(first, 0, 0, RIGHT, GROWN);
+  const under = new Under(nodes, [], [], [GROWN]);
+  const look = { heads: true, beyond: 0, most: 0 };
+  expect(under.until(0, [RIGHT], floor, look)[0]).toBeGreaterThan(floor);
 });

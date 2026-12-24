@@ -97,3 +97,15 @@ test("a place where a name would say what another does is taken by the name in f
   const free = { name: SECOND, candidates: [fine] };
   expect(said.toldApart(free)).toEqual(free);
 });
+
+test("what two names say alike by leaving off a letter may be said by neither", () => {
+  const [one, other] = [named("Lobe 12"), named("Lobe 13")];
+  const said = new Said([one, other], text);
+  expect(said.has(one, cut("Lobe 1…"))).toBe(true);
+  expect(said.has(other, cut("Lobe 1…"))).toBe(true);
+});
+
+test("a name that two nodes have may still be cut: it is read as itself", () => {
+  const said = new Said([FIRST, named(FIRST.label)], text);
+  expect(said.has(FIRST, cut("Kidney cance…"))).toBe(false);
+});
