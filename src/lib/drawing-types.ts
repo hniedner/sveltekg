@@ -74,9 +74,9 @@ export interface Drawing {
   /** This node looks as if the pointer were over it, as soon as it is drawn. `onPoint` hears nothing of that */
   point(id: string | undefined): void;
   /**
-   * Calls `listener` with the node that is pointed at by now, or with none, once for each change, until what it returns
-   * is called: the one under the mouse or a pen, or the one with the keyboard's ring, whichever came last. What passes
-   * under the pointer while the picture moves is not told
+   * Has one listener hear which node is pointed at, or that none is, once for each change: the one under the mouse or a
+   * pen, or the one with the keyboard's ring, whichever came last. A node that passes under a pointer that rests is not.
+   * What it returns ends that, for the listener with none
    */
   onPoint(listener: (node: GraphNode | undefined) => void): () => void;
   /** Rejected with the reason where there can be none. The places are those of the whole graph */

@@ -6,6 +6,8 @@ import type { GraphNode } from "./types.ts";
 // The picture is at rest once nothing in it has moved for so long, in milliseconds: until then the drawing library may
 // still look at one before
 const CALM = 100;
+// The library finds what is under the pointer some pictures after it has moved
+const SOON = 4;
 
 /** What of the drawing library it needs */
 type Seen = Pick<
@@ -21,11 +23,12 @@ type Listener = (node: GraphNode | undefined) => void;
 
 class Pointing {
   readonly #sigma: Seen;
-  readonly #tell: (key: string | undefined) => void;
+  readonly #nodeAt: (key: string) => GraphNode | undefined;
   readonly #looked: (keys: string[]) => void;
   // What the library has found under the pointer or a finger, by its key
   #under: string | undefined;
-  // The same as it was found at rest: what passes under the pointer while the picture moves is not pointed at
+  // The same if the pointer has come to it, or the picture is at rest: what passes under a pointer that rests is not
+  // pointed at
   #at: string | undefined;
   #ring: string | undefined;
   // From outside
@@ -33,31 +36,30 @@ class Pointing {
   #isRingLast = false;
   // Where the mouse or the pen is; unknown to a finger
   #pointer: "inside" | "outside" | undefined;
-  #isLost = false;
+  // Pictures since it has moved, or none since the picture began to move
+  #pictures = Infinity;
   #isEnded = false;
   // The nodes are on their way
   #isRunning = false;
   #resting: ReturnType<typeof setTimeout> | undefined;
   #isDue = false;
+  #listener: Listener | undefined;
   #told: string | undefined;
   #looks: string[] = [];
 
   constructor(
     sigma: Seen,
-    tell: (key: string | undefined) => void,
+    nodeAt: (key: string) => GraphNode | undefined,
     looked: (keys: string[]) => void,
   ) {
     this.#sigma = sigma;
-    this.#tell = tell;
+    this.#nodeAt = nodeAt;
     this.#looked = looked;
   }
 
   enter(key: string): void {
     this.#under = key;
-    if (this.#resting !== undefined) return;
-    this.#at = key;
-    this.#isRingLast = false;
-    this.#later();
+    if (this.#resting === undefined || this.#pictures <= SOON) this.#come();
   }
 
   leave(): void {
@@ -65,10 +67,26 @@ class Pointing {
     this.#later();
   }
 
+  /** The mouse or the pen moves in the drawing */
+  move(): void {
+    this.#pictures = 0;
+    this.pointer("inside");
+    if (this.#at !== this.#under) this.#come();
+  }
+
+  touch(): void {
+    this.#pictures = 0;
+    this.pointer(undefined);
+  }
+
   pointer(is: "inside" | "outside" | undefined): void {
     if (is === this.#pointer) return;
     this.#pointer = is;
     this.#later();
+  }
+
+  drawn(): void {
+    this.#pictures += 1;
   }
 
   // Sigma (4.1.2) has a dragged node hovered to the end of the drag, and looks for what is under the pointer no more once
@@ -79,10 +97,17 @@ class Pointing {
     this.leave();
   }
 
-  lost(is: boolean): void {
-    this.#isLost = is;
+  /**
+   * Hears which node is pointed at, or that none is, once for each change, until what it returns is called: then none is,
+   * for it. What is there already it hears once the picture is at rest
+   */
+  hear(listener: Listener): () => void {
+    this.#listener = listener;
     this.moved();
-    this.#later();
+    return () => {
+      this.#say(undefined);
+      this.#listener = undefined;
+    };
   }
 
   /** The keyboard's ring is on this node */
@@ -109,14 +134,20 @@ class Pointing {
   /** The nodes stand elsewhere, and are on their way or not; or the view does */
   moved(isRunning = this.#isRunning): void {
     this.#isRunning = isRunning;
+    if (this.#resting === undefined) this.#pictures = Infinity;
     clearTimeout(this.#resting);
     this.#resting = setTimeout(() => this.#rest(), CALM);
   }
 
   end(): void {
     clearTimeout(this.#resting);
-    this.#isEnded = this.#isLost = true;
-    this.#say();
+    this.#isEnded = true;
+  }
+
+  #come(): void {
+    this.#at = this.#under;
+    this.#isRingLast = false;
+    this.#later();
   }
 
   // A picture may take longer than that
@@ -135,8 +166,9 @@ class Pointing {
     queueMicrotask(() => {
       this.#isDue = false;
       if (this.#isEnded) return;
-      this.#look();
-      this.#say();
+      const now = this.#now();
+      this.#look(now);
+      this.#say(now);
     });
   }
 
@@ -145,7 +177,6 @@ class Pointing {
   }
 
   #now(): string | undefined {
-    if (this.#isLost) return undefined;
     const under = this.#pointer === "inside" ? this.#at : undefined;
     const both = [under, this.#ring];
     return (this.#isRingLast ? both.reverse() : both).find((key) =>
@@ -154,8 +185,7 @@ class Pointing {
   }
 
   // The ring is a look of its own. A node that a finger has touched, or that is dragged outside, looks so untold
-  #look(): void {
-    const now = this.#now() ?? this.#at;
+  #look(now = this.#at): void {
     const own = now === this.#at ? now : undefined;
     const looks = [own, this.#given].filter((key) => this.#isDrawn(key));
     const past = this.#looks.filter(
@@ -167,48 +197,25 @@ class Pointing {
     this.#looked(looks);
   }
 
-  #say(): void {
-    const now = this.#now();
-    if (now === this.#told) return;
+  #say(now: string | undefined): void {
+    if (!this.#listener || now === this.#told) return;
     this.#told = now;
-    this.#tell(now);
+    this.#listener(now === undefined ? undefined : this.#nodeAt(now));
   }
 }
 
 /** `looked` hears which nodes look hovered */
-export function pointing(
-  sigma: Seen,
-  nodeAt: (key: string) => GraphNode | undefined,
-  looked: (keys: string[]) => void,
-) {
-  const listeners = new Set<Listener>();
-  const it = new Pointing(
-    sigma,
-    (key) => {
-      const node = key === undefined ? undefined : nodeAt(key);
-      listeners.forEach((listener) => listener(node));
-    },
-    looked,
-  );
+export function pointing(...parts: ConstructorParameters<typeof Pointing>) {
+  const [sigma] = parts;
+  const it = new Pointing(...parts);
   sigma.on("enterNode", ({ node }) => it.enter(node));
   sigma.on("leaveNode", () => it.leave());
+  sigma.on("afterRender", () => it.drawn());
   sigma.on("leaveStage", () => it.pointer("outside"));
   sigma.on("nodeDragEnd", ({ node }) => it.drop(node));
-  sigma.on("webglContextLost", () => it.lost(true));
-  sigma.on("webglContextRestored", () => it.lost(false));
   sigma.on("kill", () => it.end());
-  sigma.getMouseCaptor().on("mousemove", () => it.pointer("inside"));
-  sigma.getTouchCaptor().on("touchdown", () => it.pointer(undefined));
+  sigma.getMouseCaptor().on("mousemove", () => it.move());
+  sigma.getTouchCaptor().on("touchdown", () => it.touch());
   sigma.getCamera().on("updated", () => it.moved());
-  return {
-    /** Hears which node is pointed at, or that none is, once for each change, until what it returns is called */
-    onPoint(this: void, listener: Listener): () => void {
-      listeners.add(listener);
-      return () => void listeners.delete(listener);
-    },
-    ring: (key?: string) => it.ring(key),
-    point: (key?: string) => it.point(key),
-    shown: (isArrived: boolean) => it.shown(!isArrived),
-    moved: (isArrived: boolean) => it.moved(!isArrived),
-  };
+  return it;
 }

@@ -36,7 +36,9 @@ function stage() {
   );
   const heard: (string | undefined)[] = [];
   const hear = (node: GraphNode | undefined) => void heard.push(node?.id);
-  const deaf = it.onPoint(hear);
+  const deaf = it.hear(hear);
+  // All is at rest at first
+  vi.advanceTimersByTime(LONG);
   // The library tells of a node that is left and of the next one together
   let under: string | undefined;
   const over = (key?: string) => {
@@ -45,11 +47,17 @@ function stage() {
     if (key !== undefined) sigma.emit("enterNode", { node: key });
   };
   return {
-    ...{ it, over, deaf },
+    ...{ it, over, hear, deaf },
     /** The mouse comes to a node, or beside them */
     point: (key?: string) => {
       mouse.emit("mousemove");
       over(key);
+    },
+    /** The mouse moves, and the library has yet to look what is there */
+    move: () => void mouse.emit("mousemove"),
+    /** So many pictures are drawn */
+    frames: (count: number) => {
+      for (let i = 0; i < count; i += 1) sigma.emit("afterRender");
     },
     leave: () => {
       over();
@@ -70,7 +78,7 @@ function stage() {
       // Of a node that is gone the library tells nothing, and forgets its state
       looks.forEach((key) => next.includes(key) || looks.delete(key));
       if (under !== undefined && !next.includes(under)) under = undefined;
-      it.shown(arrived);
+      it.shown(!arrived);
     },
     /** What was told since the last look, by the end of the task, or once all is at rest */
     told: async (later = 0) => {
@@ -159,11 +167,45 @@ test("the same while the nodes are on their way, however far apart their picture
   draw(["a", "b", "c"], false);
   over("b");
   expect(await told(LONG)).toEqual([undefined]);
-  it.moved(false);
+  it.moved(true);
   over("c");
   expect(await told(LONG)).toEqual([]);
-  it.moved(true);
+  it.moved(false);
   expect(await told(LONG)).toEqual(["c"]);
+});
+
+test("a node that the mouse itself comes to is told at once while the picture moves, and what passes under it after that is not", async () => {
+  const { draw, point, over, frames, told, looks } = stage();
+  draw(["a", "b", "c"], false);
+  point("a");
+  expect(await told()).toEqual(["a"]);
+  expect(looks()).toEqual(["a"]);
+  point("b");
+  expect(await told()).toEqual(["b"]);
+  frames(10);
+  over("c");
+  expect(await told(LONG)).toEqual([undefined]);
+  expect(looks()).toEqual([]);
+});
+
+test("a mouse that moves on a node which has come under it while the picture moves has come to it", async () => {
+  const { draw, point, over, frames, move, told } = stage();
+  point();
+  draw(["a", "b", "c"], false);
+  frames(10);
+  over("c");
+  expect(await told(LONG)).toEqual([]);
+  move();
+  expect(await told()).toEqual(["c"]);
+});
+
+test("what the library finds a few pictures after the mouse has moved is where the mouse has come to", async () => {
+  const { draw, move, over, frames, told } = stage();
+  draw(["a", "b", "c"], false);
+  move();
+  frames(3);
+  over("a");
+  expect(await told()).toEqual(["a"]);
 });
 
 test("a node that a move of the view brings under the resting pointer takes nothing from the ring", async () => {
@@ -234,26 +276,41 @@ test("a touch is told of nothing, though the node looks pointed at; the mouse is
   expect(await told()).toEqual([undefined]);
 });
 
-test("a drawing that the browser takes away tells none, and what is there when it is back", async () => {
-  const { it, point, tell, told } = stage();
+test("who stops listening is told none, and who listens anew what is there once the picture is at rest", async () => {
+  const { it, deaf, hear, point, told } = stage();
   point("a");
   it.ring("b");
   await told();
-  tell("webglContextLost");
+  deaf();
   expect(await told()).toEqual([undefined]);
-  tell("webglContextRestored");
-  expect(await told(LONG)).toEqual(["b"]);
+  point("c");
+  expect(await told(LONG)).toEqual([]);
+  it.hear(hear);
+  expect(await told(LONG)).toEqual(["c"]);
 });
 
-test("the end of the drawing tells none, once, and after it nothing is told or drawn", async () => {
+test("who has been told of none is told nothing when it stops listening", async () => {
+  const { deaf, told } = stage();
+  deaf();
+  expect(await told(LONG)).toEqual([]);
+});
+
+test("a drawing that has come to its end is asked for nothing any more", async () => {
   const { camera, point, tell, told, looks } = stage();
   point("a");
   await told();
   camera();
   point("b");
   tell("kill");
-  expect(await told()).toEqual([undefined]);
-  expect(await told(LONG)).toEqual([]);
+  await told(LONG);
+  expect(looks()).toEqual(["a"]);
+});
+
+test("a node that a finger touches looks pointed at also while the nodes are on their way", async () => {
+  const { draw, touch, told, looks } = stage();
+  draw(["a", "b", "c"], false);
+  touch("a");
+  expect(await told()).toEqual([]);
   expect(looks()).toEqual(["a"]);
 });
 
@@ -277,11 +334,4 @@ test("a node that is pointed at from outside looks so beside the pointer's, as s
   draw(["b", "d"]);
   expect(await told(LONG)).toEqual([]);
   expect(looks()).toEqual(["b", "d"]);
-});
-
-test("who no longer listens hears nothing", async () => {
-  const { deaf, point, told } = stage();
-  deaf();
-  point("a");
-  expect(await told()).toEqual([]);
 });

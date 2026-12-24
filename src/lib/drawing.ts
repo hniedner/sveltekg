@@ -296,7 +296,7 @@ export function createDrawing(
       measure(styles.size, made, movement.apart, movement.inPixels);
       written.moved(movement);
       showGraph(made);
-      pointed.shown(movement.arrived);
+      pointed.shown(!movement.arrived);
     },
     restyle(styles) {
       measure(styles.size);
@@ -309,7 +309,7 @@ export function createDrawing(
     place(places, arrived, still, runOf) {
       dress.place(places, runOf);
       written.arrive(arrived);
-      pointed.moved(arrived);
+      pointed.moved(!arrived);
       follow(places, arrived, still);
     },
     put: (id, place) => putNode(graph(), keys.of(id), place),

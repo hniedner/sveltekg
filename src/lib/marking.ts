@@ -34,7 +34,7 @@ export function marking(
       pointed.ring(key);
     },
     point: (id) => pointed.point(keyOf(keys, id)),
-    onPoint: pointed.onPoint,
+    onPoint: (listener) => pointed.hear(listener),
   };
   return { marks, pointed };
 }
