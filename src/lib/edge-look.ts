@@ -238,7 +238,7 @@ function aside(
 ): Way {
   const { path, ranks, round, curvature = 0 } = graph.getEdgeAttributes(key);
   // Already beside all else: one line for all of them
-  if (round !== undefined) return { path, round };
+  if (round !== undefined) return { path };
   if (ranks) return { path, ranks: { ...ranks, apart: steps * BESIDE } };
   // Each to the left of its own way
   const more = (isBack ? -steps : steps) * SPREAD;

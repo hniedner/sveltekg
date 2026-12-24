@@ -74,6 +74,7 @@ test("a server render of the chooser has its label, its names and the current la
   expect(body).toMatch(/<label[^>]*>[^a-zA-Z]*Layout/);
   expect(body).toContain("Automatic");
   expect(body).toMatch(/<option[^>]* selected[^>]*>[^a-zA-Z]*Grid/);
+  expect(body.match(/<option[^>]* selected/g)).toHaveLength(1);
 });
 
 test("a server render of the chooser without a layout has none of its layouts chosen", async () => {

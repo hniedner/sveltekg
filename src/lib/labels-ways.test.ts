@@ -72,7 +72,7 @@ function graphOf(
 }
 
 test.each([
-  ["hovered", (it: Staged) => it.mark("a", "isHovered")],
+  ["hovered", (it: Staged) => it.mark("a", "pointed")],
   ["selected", (it: Staged) => it.mark("a", "selected")],
   ["spotlit", (it: Staged) => it.mark("a", "spotlit")],
   ["the keyboard is on", (it: Staged) => it.current("a")],
@@ -99,7 +99,7 @@ test("with labels off the name of the hovered node takes free ground, not that o
     other: [0, -30, "Label other"],
   });
   it.way("off");
-  it.mark("a", "isHovered");
+  it.mark("a", "pointed");
   expect(it.texts()).toEqual(["Label a"]);
   const name = written(it.look(), "Label a");
   expect(isOn(name, it.spot("beside"))).toBe(false);
@@ -127,7 +127,7 @@ const strength = ({ line, alpha, colour }: Ink) =>
   line * alpha * Number(/rgba\([^)]*,\s*([\d.]+)\)/.exec(colour)?.[1] ?? 1);
 
 test.each([
-  ["hovered", (it: Staged) => it.mark("a", "isHovered")],
+  ["hovered", (it: Staged) => it.mark("a", "pointed")],
   ["selected", (it: Staged) => it.mark("a", "selected")],
   ["the keyboard is on", (it: Staged) => it.current("a")],
 ])(

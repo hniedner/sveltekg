@@ -111,3 +111,13 @@ test("at the end the context is as it was: a part that is wrong is told of at on
   make(gl, NODES);
   expect(told[0]).toBe(`wait for ${NODES[0]}`);
 });
+
+test("where what would be made cannot be told, all is made as well, only later", () => {
+  const { gl } = context();
+  beginAll(gl, (it) => {
+    make(it, NODES);
+    throw new Error("Something is asked of the context that it cannot tell");
+  });
+  expect(make(gl, NODES)).toEqual(NODES);
+  expect(make(gl, EDGES)).toEqual(EDGES);
+});

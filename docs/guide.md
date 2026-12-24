@@ -211,16 +211,29 @@ told to `ondataissue`. The package does not test or maintain other layouts.
 ## State and events
 
 The application owns the state and passes it in: `selected` (ids), `spotlight` (the id of a node: all but it and its
-neighbours is muted), `showNode` and `showEdge` (what they hide keeps its place). It hears of `onnodeclick`,
+neighbours is muted), `pointedNode` (the id of a node that looks as if the pointer were over it), `showNode` and `showEdge` (what they hide keeps its place). It hears of `onnodeclick`,
 `onnodedblclick` and `onbackgroundclick`. The second argument of a click on a node says whether it is `additive`, with Ctrl, Cmd or Shift: for a selection of several. A node can be dragged and stays there until the next layout, unless `draggable={false}`. `controls={false}` takes the buttons to zoom away.
 
-The wheel and one finger belong to the drawing: over it they zoom and move the view, and the page does not scroll. In a page
-that scrolls leave a margin beside the drawing, or make it lower than the window; else a finger on a phone never gets past
-one that is as wide as the screen. A prop that leaves both to the page is planned.
+Over the drawing the wheel zooms and one finger moves the view, and the page does not scroll. Where the view lies in a page
+that scrolls, above all on a phone, give it `gestures="shared"`, or a finger that comes down on the drawing never gets past
+it. The wheel, one finger and a pen then scroll the page; the wheel zooms with Ctrl or Cmd held, two fingers move and zoom the view,
+and nodes are dragged with the mouse only. The buttons, the keyboard, a tap and a long press do what they do in any case.
 
 `onnodecontextmenu`, `onedgecontextmenu` and `onbackgroundcontextmenu` ask for a menu, by a secondary click or a long press, and
 on a node also by the menu key, Shift+F10 or its button in the graph as text. They hand over your object and the point in the
 window. The browser's own menu then stays away.
+
+Two callbacks tell of the node a user is at, and they are not the same:
+
+- `oncurrent` hears of the node that the keys act on. It stays that when the focus leaves the drawing.
+- `onnodepoint` hears of the node that is pointed at by now, and of `undefined` when none is: the one that the mouse or a pen
+  has come to, or that got the visible focus of the keyboard, whichever was last, and the other one when that ends. It is for a
+  passing mark in another view, which hands its own to `pointedNode`. `pointedNode` mutes nothing, moves no view, and
+  `onnodepoint` hears nothing of it.
+
+A finger points at nothing, nor does a pen that scrolls the page, so let nothing depend on `onnodepoint`. It also hears of a node without a move of the user: when
+a layout or a move of the view has ended with another node under a pointer that rests, and of none when the node goes. So do
+not move the view from it.
 
 ## Parts
 
@@ -264,14 +277,140 @@ window. The browser's own menu then stays away.
 
 - **What else you put between the tags** of `GraphView` lies over the drawing, positioned by your own rules.
 
+## Beside a table
+
+A graph and a table often show the same records. Neither needs to know the other: the application holds what is selected and
+what is shown, and gives it to both. With [SvelteDT](https://github.com/hniedner/sveltedt), a data table by the same author
+(`npm install @coding_doc/sveltedt`):
+
+```svelte
+<script lang="ts">
+  import {
+    DataTable,
+    Pagination,
+    type DataTableColumn,
+  } from "@coding_doc/sveltedt";
+  import { createLocalSource } from "@coding_doc/sveltedt/local";
+  import { GraphView, type GraphNode } from "@coding_doc/sveltekg";
+  import "@coding_doc/sveltedt/styles.css";
+  import "@coding_doc/sveltekg/styles.css";
+
+  const nodes: GraphNode[] = [
+    { id: "heart", label: "Heart", type: "organ" },
+    { id: "valve", label: "Heart valve", type: "part" },
+    { id: "chest", label: "Chest", type: "region" },
+  ];
+  const edges = [
+    { source: "valve", target: "heart", type: "part of" },
+    { source: "heart", target: "chest", type: "located in" },
+  ];
+
+  // What both show and what is selected in both: ids, held once
+  let withParts = $state(true);
+  let selected = $state<string[]>([]);
+  const isShown = ({ type }: GraphNode) => withParts || type !== "part";
+
+  function toggle(id: string) {
+    selected = selected.includes(id)
+      ? selected.filter((one) => one !== id)
+      : [...selected, id];
+  }
+
+  // The box in the table's head stands for the rows of its page
+  function selectPage(all: boolean) {
+    const page = (source.table.rows ?? []).map(({ id }) => id);
+    const others = selected.filter((id) => !page.includes(id));
+    selected = all ? [...others, ...page] : others;
+  }
+
+  const columns: DataTableColumn<GraphNode>[] = [
+    { id: "label", label: "Name", value: ({ row }) => row.label },
+    { id: "type", label: "Type", value: ({ row }) => row.type ?? "" },
+  ];
+  const source = createLocalSource<GraphNode>({
+    rows: () => nodes.filter(isShown),
+    columns: { label: {}, type: {} },
+    tableColumns: columns,
+    locale: "en",
+    query: { limit: 10 },
+  });
+</script>
+
+<label><input type="checkbox" bind:checked={withParts} /> Parts</label>
+<DataTable
+  {...source.table}
+  {columns}
+  getRowId={({ row }) => row.id}
+  caption="Anatomy"
+  regionLabel="Anatomy, as a table"
+  selection={{
+    isSelected: ({ row }) => selected.includes(row.id),
+    name: ({ row }) => row.label,
+  }}
+  onselectrow={({ rowId }) => toggle(String(rowId))}
+  onselectpage={selectPage}
+/>
+{#if source.pager}
+  <Pagination {...source.pager} label="Pages of the table" />
+{/if}
+<GraphView
+  {nodes}
+  {edges}
+  {selected}
+  showNode={isShown}
+  label="Anatomy"
+  onnodeclick={({ id }) => toggle(id)}
+/>
+```
+
+A box in the table marks its node, and a click on a node checks the box of its row, also on another page of the table. What
+`isShown` leaves out is gone from both, and the other nodes keep their places. The ids are compared as text, so they must be the
+same in both.
+
+What the user points at in one can be marked in the other. Hold it once, as the last that either has told:
+
+```svelte
+<script lang="ts">
+  let pointed = $state<string>();
+</script>
+
+<DataTable
+  onpointrow={(id) => (pointed = id === null ? undefined : String(id))}
+  pointedRow={pointed}
+/>
+<GraphView onnodepoint={(node) => (pointed = node?.id)} pointedNode={pointed} />
+```
+
+Neither calls back when it is set from outside, so this goes round in no circle. The two callbacks differ: the graph's gives
+your node or `undefined`, the table's the id of the row or `null`; and the graph tells the last of the pointer and the
+keyboard's focus that has changed, while SvelteDT 1.3 stays with the row under a mouse that rests while the keys move.
+With `spotlight={pointed}` in place of `pointedNode` all but the node and its neighbours is muted, which is much movement
+for a mouse that runs down a table.
+
+SvelteDT's guide [Link the table with a second view](https://github.com/hniedner/sveltedt/blob/main/docs/guides/linked-views.md)
+goes on from here, with a server's rows and a search that both follow.
+
 ## Methods
 
 They are reached through `bind:this`, in TypeScript with `let graph = $state<GraphView<Concept, Relation>>()`.
 
-- `fit()` shows the graph whole, `zoomIn()` and `zoomOut()` go a step, `flyTo(id)` goes to a node, and `relayout()` lays the
+- `fit()` shows the graph whole, `zoomIn()` and `zoomOut()` go a step, `flyTo(id)` goes to a node, `fitNodes(ids)` has some nodes in view, and `relayout()` lays the
   graph out anew. While the drawing is loading or taken away they wait for it. Where there is none `flyTo(id)` goes to the
   node's entry in the text and the others do nothing. `relayout()` takes the size that the drawing has at that moment: where a
   CSS transition changes it, call it at the end.
+- `fitNodes(ids)` shows these nodes with their names, no closer than `flyTo` goes to one, and keeps them in view while a
+  layout moves them and when the drawing gets another size, until the user moves the view, something else is asked for, or
+  the graph gets other nodes or edges: then call it again, which may be at once with the change.
+  It goes by what is shown when the view moves, so change `showNode` and call it at once. Ids that are hidden or unknown
+  are passed over; without any other nothing moves. The ids of all nodes are what `fit()` shows. A node with its neighbours:
+
+  ```js
+  const around = edges.filter(
+    (edge) => edge.source === id || edge.target === id,
+  );
+  graph.fitNodes([id, ...around.flatMap((edge) => [edge.source, edge.target])]);
+  ```
+
 - `toPng({ whole, scale, surface })` promises a `Blob`, a PNG picture of what is in view with its labels, or with `whole: true`
   of the whole graph. `scale` is its pixels to one of the page, 2 if it is not given, and `surface: false` leaves the
   background out. It is rejected with an `Error` that says why where there can be none: without WebGL2, without nodes, while the

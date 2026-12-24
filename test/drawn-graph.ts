@@ -26,6 +26,7 @@ export interface Methods {
   zoomIn(): void;
   zoomOut(): void;
   flyTo(id: string): void;
+  fitNodes(ids: readonly string[]): void;
   toPng(options?: object): Promise<Blob>;
 }
 
@@ -122,11 +123,14 @@ function noting(heard: string[]) {
   // Its own, as a drawing has: the layout moves the places it has given
   let places = new Map<string, Place>();
   let marks: Parameters<Drawing["mark"]> | undefined;
-  let draggable: boolean | undefined;
+  let gestures: Parameters<Drawing["setGestures"]> | undefined;
   let restyled = 0;
   // As a drawing is before it is told anything
   let way: unknown = "plain";
   const listeners = new Set<() => void>();
+  let given: string | undefined;
+  let hearing: Parameters<Drawing["onPoint"]>[0] | undefined;
+  let told: GraphNode | undefined;
   const spotOf = (id: string) =>
     ids.includes(id) ? places.get(id) : undefined;
   const note =
@@ -147,6 +151,8 @@ function noting(heard: string[]) {
     fit: () => void heard.push("fit"),
     jumpTo: note("jump to"),
     glideTo: note("glide to"),
+    fitTo: (some, still) =>
+      void heard.push(`fit ${some.join(" ")}${how(still)}`),
     zoom: (steps, still) => void heard.push(`zoom ${steps}${how(still)}`),
     pan: note("pan"),
     reveal: () => undefined,
@@ -172,8 +178,17 @@ function noting(heard: string[]) {
       places.set(id, { x, y });
       heard.push(`put ${id} ${x} ${y}`);
     },
-    setDraggable: (is) => (draggable = is),
+    setGestures: (...how) => (gestures = how),
     current: () => undefined,
+    point: (id) => (given = id),
+    onPoint(listener) {
+      hearing = listener;
+      return () => {
+        // As the drawing does it
+        if (told) listener((told = undefined));
+        hearing = undefined;
+      };
+    },
     picture: (of, options) =>
       Promise.resolve(
         new Blob([JSON.stringify({ of: [...of.keys()], ...options })]),
@@ -183,8 +198,16 @@ function noting(heard: string[]) {
   return {
     drawing,
     spot: spotOf,
-    draggable: () => draggable,
+    gestures: () => gestures,
     restyled: () => restyled,
+    /** The node that the application points at from outside */
+    given: () => given,
+    /** The user points at a node of the data, or at none; answers whether anybody hears of it */
+    point: (node?: GraphNode) => {
+      told = hearing && node;
+      hearing?.(node);
+      return hearing !== undefined;
+    },
     /** The way of labels that the drawing was told last */
     way: () => way,
     /** The ids of the nodes that are marked so, and the numbers of the edges that are muted */
@@ -236,10 +259,12 @@ export async function loadingGraph(props: Props = {}, on?: Browser) {
     graph: (view.component as unknown as { graph(): Methods }).graph(),
     events: () => now().events,
     spot: (id: string) => now().spot(id),
-    draggable: () => now().draggable(),
+    gestures: () => now().gestures(),
     /** How often the styles of what is drawn were gone through again */
     restyled: () => now().restyled(),
     marked: () => now().marked(),
+    given: () => now().given(),
+    point: (node?: GraphNode) => now().point(node),
     way: () => now().way(),
     change: (more: Props) => view.rerender(more),
     leave: () => view.unmount(),

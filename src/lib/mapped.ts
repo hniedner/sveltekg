@@ -1,7 +1,8 @@
-// What the overview map is told of the drawing.
+// What is seen of the graph, for the overview map and the ring of the keyboard.
 import type { Drawing } from "./drawing-types.ts";
-import type { DrawnGraph } from "./graph.ts";
+import type { DrawnGraph, Keys } from "./graph.ts";
 import type { Place } from "./layout/place.ts";
+import { radiusIn } from "./legible.js";
 import { ofNode, type NodeState } from "./state-fields.js";
 
 /** What it needs of the drawing library */
@@ -14,7 +15,12 @@ interface Seen {
 
 const colorOf = ofNode("color");
 
-export const mapped = (sigma: Seen): Pick<Drawing, "dots" | "corners"> => ({
+export const mapped = (
+  sigma: Seen,
+  keys: Keys,
+  { share }: { readonly share: () => number },
+): Pick<Drawing, "dots" | "corners" | "radius"> => ({
+  radius: (id) => radiusIn(sigma, keys.of(id), share()),
   dots: () =>
     sigma.getGraph().mapNodes((key, node) => ({
       x: node.x,

@@ -34,8 +34,20 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
     notice, and the graph as text stays.
   - Sigma makes its twelve shader programs one after the other and waits for the browser at each part of them, 36 times.
     The package has all of them begun together when the context is made, by sigma's own generators, and hands them to sigma
-    as it asks (`src/lib/programs.ts`), which leaves 12 waits (counted, 4.1.2). Only the first drawing of a context is made
-    so. A program whose source is not foreseen is made as before, and a browser spec fails when an update brings one.
+    as it asks (`src/lib/programs.ts`), which leaves 12 waits (counted, 4.1.2) and takes 19 ms instead of 66. That rests on
+    inner ways of sigma: where a later one makes other programs they are made as before, only later, and a browser spec
+    (`site/browser/programs.spec.ts`) fails.
+
+    Until the first picture, in ms: medians of 15 runs at 99 nodes and of 7 above, Chromium on an Apple M4 Max with a load
+    of 7 to 11, 2026-12-24.
+
+    | Nodes | `hierarchy` before | now | `radial` before | now | `force` before | now |
+    | ----- | ------------------ | --- | --------------- | --- | -------------- | --- |
+    | 99    | 170                | 125 | 159             | 111 | 142            | 92  |
+    | 500   | 246                | 200 | 217             | 165 | 167            | 117 |
+    | 2,000 | 482                | 435 | 323             | 285 | 226            | 178 |
+    | 5,000 | 1,018              | 974 | 628             | 582 | 349            | 308 |
+
   - A browser keeps only so many WebGL contexts and takes the oldest away for a new one: of 21 graphs on one page,
     Chromium and WebKit left the oldest without a drawing (measured). The component then shows a notice.
   - graphology and sigma look keys up in plain objects, so the graph's keys are numbers of ours, never ids from data.

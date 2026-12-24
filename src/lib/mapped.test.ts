@@ -1,13 +1,14 @@
 import { expect, test } from "vitest";
 import { Keys, toGraph } from "./graph.ts";
+import type { Place } from "./layout/place.ts";
 import { mapped } from "./mapped.ts";
 import { resolveStyles } from "./style.ts";
 
 const NONE = {
-  isHovered: false,
   selected: false,
   spotlit: false,
   muted: false,
+  pointed: false,
 };
 const data = {
   nodes: [
@@ -22,7 +23,7 @@ const places = new Map([
 ]);
 
 // A view of 200 by 100 pixels, two to a unit, whose first pixel is at (10, 60) in the graph
-function drawing(selected?: string) {
+function drawing(selected?: string, share = 1) {
   const keys = new Keys();
   const styles = resolveStyles(data, {
     graphStyle: {
@@ -31,15 +32,16 @@ function drawing(selected?: string) {
     },
   });
   const graph = toGraph(data, styles, places, keys);
-  return mapped({
+  const seen = {
     getGraph: () => graph,
-    getNodeState: (key) => ({
+    getNodeState: (key: string) => ({
       ...NONE,
       selected: selected !== undefined && key === keys.of(selected),
     }),
     getDimensions: () => ({ width: 200, height: 100 }),
-    viewportToGraph: ({ x, y }) => ({ x: 10 + x / 2, y: 60 - y / 2 }),
-  });
+    viewportToGraph: ({ x, y }: Place) => ({ x: 10 + x / 2, y: 60 - y / 2 }),
+  };
+  return mapped(seen, keys, { share: () => share });
 }
 
 test("the map has each node at its place, in the colour that it is drawn in", () => {
@@ -55,4 +57,10 @@ test("the map has what is in view from its first corner to its last", () => {
     { x: 10, y: 60 },
     { x: 110, y: 10 },
   ]);
+});
+
+test("the ring is told how large a node is drawn, which goes with the share of its size", () => {
+  const whole = drawing().radius("a");
+  expect(whole).toBeGreaterThan(0);
+  expect(drawing(undefined, 0.5).radius("a")).toBeCloseTo(whole / 2);
 });

@@ -162,7 +162,7 @@ test.each(CASES.slice(0, 3))(
   "with labels off, %s: only the hovered, selected and spotlit nodes are named",
   (_, data, view) => {
     const states = {
-      n1: { isHovered: true },
+      n1: { pointed: true },
       n5: { selected: true },
       n9: { spotlit: true },
       n12: { muted: true },

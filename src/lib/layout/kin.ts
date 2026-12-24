@@ -40,8 +40,8 @@ export const ranksBy = ({ hierarchyTypes }: LayoutOptions) => {
 function waysOf({ nodes, edges }: GraphData): Map<string, Way[]> {
   const ways = new Map(nodes.map(({ id }) => [id, [] as Way[]]));
   for (const edge of edges) {
-    ways.get(edge.source)?.push({ to: edge.target, edge, isAlong: true });
-    ways.get(edge.target)?.push({ to: edge.source, edge, isAlong: false });
+    ways.get(edge.source)!.push({ to: edge.target, edge, isAlong: true });
+    ways.get(edge.target)!.push({ to: edge.source, edge, isAlong: false });
   }
   return ways;
 }

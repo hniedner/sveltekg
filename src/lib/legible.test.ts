@@ -330,7 +330,7 @@ test("nodes that are gone are not drawn anew, and one that was told its size at 
     new Map([["n0", { x: 0, y: 0 }]]),
   ).mapNodes((_, drawnNode) => drawnNode);
   const state = {
-    isHovered: false,
+    pointed: false,
     selected: true,
     spotlit: false,
     muted: false,
@@ -647,7 +647,7 @@ test("a node that is not singled out is told its own size, however little of it 
   const places = new Map([["n0", { x: 0, y: 0 }]]);
   const drawn = toGraph(data, resolveStyles(data, {}), places);
   const state = {
-    isHovered: false,
+    pointed: false,
     selected: false,
     spotlit: false,
     muted: false,

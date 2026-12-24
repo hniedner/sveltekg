@@ -1,6 +1,11 @@
 // The programs that the drawing library has the graphics card run. It has the browser make one after the other and waits
 // for each part, which takes longer than all else until a small graph is seen. Begun all at once they are made side by
 // side.
+//
+// This rests on inner ways of sigma 4.1.2: that its generators need nothing of a context but functions, that they give the
+// vertices of a program and then its pixels, and that they give the same again when sigma makes its own. Where a later one
+// asks for more, or for other programs, they are made as ever, only later; one that gave the pixels first would have no
+// drawing. site/browser/programs.spec.ts fails in each of these cases.
 
 type Gl = WebGL2RenderingContext;
 /** The two parts that a program is made of: where things are, and how they look */
@@ -43,7 +48,13 @@ const nameOf = (sources: readonly string[]) => sources.join("\n");
  */
 export function beginAll(gl: Gl, make: (gl: Gl) => void): () => void {
   const begun = new Map<string, WebGLProgram>();
-  make(listening((sources) => begun.set(nameOf(sources), begin(gl, sources))));
+  try {
+    make(
+      listening((sources) => begun.set(nameOf(sources), begin(gl, sources))),
+    );
+  } catch {
+    // It asks for more of a context than can be made up: what is not begun is made as ever
+  }
   const own = {
     shaderSource: gl.shaderSource.bind(gl),
     compileShader: gl.compileShader.bind(gl),

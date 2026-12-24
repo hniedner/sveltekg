@@ -155,6 +155,7 @@ test("the target of a line that goes round is dragged beside its source: the lin
 // The line of the hovered edge and the ring of the hovered node
 const HOVERED = {
   isHovered: true,
+  pointed: true,
   selected: false,
   spotlit: false,
   muted: false,
@@ -185,7 +186,7 @@ test("what is hovered is dark on a light ground and light on a dark one", () => 
 });
 
 test("what is muted steps back on a light ground and on a dark one", () => {
-  const MUTED = { ...HOVERED, isHovered: false, muted: true };
+  const MUTED = { ...HOVERED, isHovered: false, pointed: false, muted: true };
   const mutedIn = ({ dress }: ReturnType<typeof setup>) => [
     ...dress.graph().mapEdges((_, edge) => ofEdge("color")(edge, MUTED)),
     ofNode("color")(dress.graph().getNodeAttributes("0"), MUTED),

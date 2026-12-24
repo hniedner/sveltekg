@@ -20,33 +20,29 @@
   import { setOver } from "./over.js";
   import { own } from "./own.js";
   import { PicturesAsked } from "./pictures-asked.svelte.js";
-  import { Pointer, type Handlers } from "./pointer.js";
+  import { handlersOf, Pointer } from "./pointer.js";
   import { present, type Shown, type Wish } from "./present.js";
   import { start, untracked, type Stage } from "./stage.js";
-  import { edgeMuted, nodeStates } from "./states.js";
+  import { marksOf } from "./states.js";
   import { resolveStyles } from "./style.js";
   import type { GraphViewProps } from "./props.ts";
   import type {
     DataIssue,
-    EdgeStyle,
     GraphEdge,
-    GraphLayout,
     GraphNode,
-    LayoutFunction,
-    NodeStyle,
     PictureOptions,
     ResolvedLayout,
-    SomeOf,
   } from "./types.ts";
   import { visibleData } from "./visible.js";
   import { webGL2 } from "./webgl.js";
   import { Wishes } from "./wishes.js";
 
+  // Defaults are given where a value is read: given here, all props go through a part of Svelte that nothing else needs
   const {
     nodes,
     edges,
     label,
-    layout = "auto",
+    layout,
     labels,
     layoutOptions,
     onlayout,
@@ -56,10 +52,12 @@
     ondataissue,
     selected,
     spotlight,
+    pointedNode,
     showNode,
     showEdge,
-    draggable = true,
-    controls = true,
+    draggable,
+    gestures,
+    controls,
     onnodeclick,
     onnodedblclick,
     onbackgroundclick,
@@ -67,12 +65,10 @@
     onedgecontextmenu,
     onbackgroundcontextmenu,
     oncurrent,
+    onnodepoint,
     messages,
     children,
   }: GraphViewProps<Node, Edge> = $props();
-
-  type Asks<Of, Answer> = ((of: Of) => Answer) | undefined;
-  type Styling<Of, Look> = Asks<Of, SomeOf<Look> | undefined>;
 
   const words = $derived(mergeMessages(DEFAULT_MESSAGES, messages));
   // Each on its own first: props that are spread all count as changed when one of them is, and only a derived value
@@ -80,22 +76,24 @@
   const sameNodes = $derived(nodes);
   const sameEdges = $derived(edges);
   const data = $derived(usableData(sameNodes, sameEdges));
-  const sameShowNode = $derived(own<Asks<GraphNode, boolean>>(showNode));
-  const sameShowEdge = $derived(own<Asks<GraphEdge, boolean>>(showEdge));
-  const visible = $derived(visibleData(data, sameShowNode, sameShowEdge));
+  const sameShowNode = $derived(showNode);
+  const sameShowEdge = $derived(showEdge);
+  const visible = $derived(
+    visibleData(data, own(sameShowNode), own(sameShowEdge)),
+  );
   const sameGraphStyle = $derived(graphStyle);
-  const sameNodeStyle = $derived(own<Styling<GraphNode, NodeStyle>>(nodeStyle));
-  const sameEdgeStyle = $derived(own<Styling<GraphEdge, EdgeStyle>>(edgeStyle));
+  const sameNodeStyle = $derived(nodeStyle);
+  const sameEdgeStyle = $derived(edgeStyle);
   const styles = $derived(
     resolveStyles(visible, {
       graphStyle: sameGraphStyle,
-      nodeStyle: sameNodeStyle,
-      edgeStyle: sameEdgeStyle,
+      nodeStyle: own(sameNodeStyle),
+      edgeStyle: own(sameEdgeStyle),
     }),
   );
   const options = $derived(layoutOptions ?? {});
-  const givenLayout = $derived(own<GraphLayout | LayoutFunction>(layout));
-  const sameLayout = $derived(untracked(givenLayout));
+  const givenLayout = $derived(layout ?? "auto");
+  const sameLayout = $derived(untracked(own(givenLayout)));
   let container = $state<HTMLElement>();
   let keys = $state<{ press(node: GraphNode | undefined): void }>();
   // The drawing and where its nodes stand, once the library is loaded
@@ -164,6 +162,15 @@
   }
 
   /**
+   * Moves the view so that these nodes are in it with their names, no closer than to one node, and keeps them there until the
+   * user moves it or the graph gets other nodes or edges: then call it again. Ids that are unknown or hidden by then are
+   * passed over; without any other it moves nothing, nor where there is no drawing. All nodes are the whole graph
+   */
+  export function fitNodes(ids: readonly string[]): void {
+    ask({ to: ids, zoom: 0 });
+  }
+
+  /**
    * A PNG picture of the drawing as it is by then, or of the whole graph. Asked for while the drawing is loading, or while
    * the nodes are on their way out of sight, it comes with the end of that. Where there can be none the promise is
    * rejected, with an Error that says why
@@ -172,14 +179,11 @@
     return pictures.ask(options);
   }
 
-  const clicks: Handlers = {
-    click: (node, click) => onnodeclick?.(own<Node>(node), click),
-    dblclick: (node, click) => {
-      onnodedblclick?.(own<Node>(node), click);
-      return onnodedblclick !== undefined;
-    },
-    background: () => onbackgroundclick?.(),
-  };
+  const clicks = handlersOf(() => ({
+    onnodeclick: own(onnodeclick),
+    onnodedblclick: own(onnodedblclick),
+    onbackgroundclick,
+  }));
   const pointer = new Pointer(clicks);
 
   const menus = $derived<Menus>({
@@ -258,7 +262,7 @@
     void asked;
     if (!without || !text) return;
     const { to } = wishes.take();
-    if (to !== undefined) void untrack(() => text!.goTo(to));
+    if (typeof to === "string") void untrack(() => text!.goTo(to));
   });
 
   // On its own: a style that changes with every frame would take each frame back
@@ -276,16 +280,19 @@
 
   // After the effect above: it marks what that has drawn
   $effect(() => {
-    if (!stage || lost) return;
-    stage.drawing.mark(
-      nodeStates(visible, { selected, spotlight }),
-      edgeMuted(visible, spotlight),
-    );
+    if (stage && !lost)
+      stage.drawing.mark(...marksOf(visible, { selected, spotlight }));
   });
-  $effect(() => stage?.drawing.setDraggable(draggable));
+  $effect(() => stage?.drawing.point(pointedNode));
+  $effect(() =>
+    stage?.drawing.setGestures(gestures ?? "drawing", draggable ?? true),
+  );
 
   const toBeSeen = $derived(arranging || lost ? undefined : stage?.drawing);
   const unseen = () => !toBeSeen;
+  // The drawing itself, whichever callback it is
+  const heard = $derived(onnodepoint && toBeSeen);
+  $effect(() => heard?.onPoint((node) => onnodepoint?.(own(node))));
   setOver({ drawing: () => stage?.drawing, unseen, words: () => words });
 
   const pictures = new PicturesAsked(() => ({
@@ -342,7 +349,7 @@
             bind:this={container}
           ></div>
         </GraphKeys>
-        {#if controls}
+        {#if controls ?? true}
           <GraphControls {words} onzoom={zoomBy} onwhole={fit} />
         {/if}
         {@render children?.()}

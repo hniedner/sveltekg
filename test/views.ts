@@ -43,7 +43,15 @@ export function viewed(ratio = 1, ends?: Ends) {
       animate: (to) => heard.push(`glide to ${to.x} at ${to.ratio}`),
     }),
   };
-  const it = view(seen, keys, ends);
+  const sent = view(seen, keys, ends);
+  const it: typeof sent = {
+    ...sent,
+    // The drawing puts its nodes there first
+    follow(places, ...how) {
+      putNodes(graph, places);
+      sent.follow(places, ...how);
+    },
+  };
   /** What was heard since the last look */
   const since = () => heard.splice(0);
   const hide = () => graph.dropNode(keys.of("a"));

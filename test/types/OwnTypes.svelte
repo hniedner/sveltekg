@@ -106,6 +106,8 @@
     onnodeclick: choose,
     onnodedblclick: choose,
     oncurrent: ({ data }) => data.code,
+    onnodepoint: (node) => node?.data.code,
+    pointedNode: "a",
     ondataissue: hear,
     showEdge: ({ evidence }) => evidence > 0,
     messages: words,
