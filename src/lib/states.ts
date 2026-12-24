@@ -46,6 +46,10 @@ export function edgeMuted(data: GraphData, spotlight?: string): boolean[] {
   return data.edges.map(isMuted);
 }
 
+/** Both, as the drawing is told them */
+export const marksOf = (data: GraphData, marks: Marks) =>
+  [nodeStates(data, marks), edgeMuted(data, marks.spotlight)] as const;
+
 /** The ids of the nodes that are to be told from a crowd */
 export const singlesOf = (states: ReturnType<typeof nodeStates>): string[] =>
   [...states]

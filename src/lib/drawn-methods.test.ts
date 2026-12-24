@@ -185,3 +185,51 @@ test("while the browser has taken the drawing away a picture is refused with tha
   events().onRestored();
   expect(await read(graph.toPng())).toMatchObject({ of: ["a", "b", "c"] });
 });
+
+test("fitNodes() has the nodes in view", async () => {
+  const { graph, after } = await drawnGraph();
+  expect(after(() => graph.fitNodes(["c", "a"]))).toEqual(["fit a c"]);
+});
+
+test("fitNodes() is at once where the user prefers reduced motion", async () => {
+  const { graph, after } = await drawnGraph({}, { still: true });
+  expect(after(() => graph.fitNodes(["a", "b"]))).toEqual(["fit a b at once"]);
+});
+
+test("nodes that are shown and fitted in one task are fitted as they are shown then", async () => {
+  const { graph, since, change } = await drawnGraph({
+    showNode: ({ id }) => id !== "c",
+  });
+  since();
+  // The props come with the same update as the call
+  const changed = change({ showNode: ({ id }) => id !== "a" });
+  graph.fitNodes(["a", "c"]);
+  await changed;
+  flushSync();
+  expect(since().slice(-1)).toEqual(["fit c"]);
+});
+
+test.each<[string, (graph: Methods) => void, string[]]>([
+  ["the whole after it", (it) => (it.fitNodes(["a"]), it.fit()), ["fit"]],
+  [
+    "a node after it",
+    (it) => (it.fitNodes(["a"]), it.flyTo("b")),
+    ["glide to b"],
+  ],
+  ["it after a node", (it) => (it.flyTo("b"), it.fitNodes(["a"])), ["fit a"]],
+  [
+    "a step closer after it, which is added",
+    (it) => (it.zoomIn(), it.fitNodes(["a"]), it.zoomIn()),
+    ["fit a", "zoom 1"],
+  ],
+])("of fitNodes() and %s the last counts", async (_, act, expected) => {
+  const { graph, after } = await drawnGraph();
+  expect(after(() => act(graph))).toEqual(expected);
+});
+
+test("fitNodes() waits for a drawing that is loading", async () => {
+  const { graph, after, loaded, since } = await loadingGraph();
+  after(() => graph.fitNodes(["a", "c"]));
+  await loaded();
+  expect(since()).toEqual(["show a b c", "fit", "fit a c"]);
+});

@@ -23,7 +23,7 @@
   import { handlersOf, Pointer } from "./pointer.js";
   import { present, type Shown, type Wish } from "./present.js";
   import { start, untracked, type Stage } from "./stage.js";
-  import { edgeMuted, nodeStates } from "./states.js";
+  import { marksOf } from "./states.js";
   import { resolveStyles } from "./style.js";
   import type { GraphViewProps } from "./props.ts";
   import type {
@@ -52,6 +52,7 @@
     ondataissue,
     selected,
     spotlight,
+    pointedNode,
     showNode,
     showEdge,
     draggable,
@@ -63,6 +64,7 @@
     onedgecontextmenu,
     onbackgroundcontextmenu,
     oncurrent,
+    onnodepoint,
     messages,
     children,
   }: GraphViewProps<Node, Edge> = $props();
@@ -156,6 +158,15 @@
    */
   export function flyTo(id: string): void {
     ask({ to: id });
+  }
+
+  /**
+   * Moves the view so that these nodes are in it with their names, no closer than to one node, and keeps them there until the
+   * user moves it. Ids that are unknown or hidden by then are passed over; without any other it moves nothing, nor where
+   * there is no drawing. All nodes are the whole graph
+   */
+  export function fitNodes(ids: readonly string[]): void {
+    ask({ to: ids, zoom: 0 });
   }
 
   /**
@@ -268,16 +279,18 @@
 
   // After the effect above: it marks what that has drawn
   $effect(() => {
-    if (!stage || lost) return;
-    stage.drawing.mark(
-      nodeStates(visible, { selected, spotlight }),
-      edgeMuted(visible, spotlight),
-    );
+    if (stage && !lost)
+      stage.drawing.mark(...marksOf(visible, { selected, spotlight }));
   });
+  $effect(() => stage?.drawing.point(pointedNode));
   $effect(() => stage?.drawing.setDraggable(draggable ?? true));
 
   const toBeSeen = $derived(arranging || lost ? undefined : stage?.drawing);
   const unseen = () => !toBeSeen;
+  const isHeard = $derived(onnodepoint !== undefined);
+  $effect(() => {
+    if (isHeard) return toBeSeen?.onPoint((node) => onnodepoint?.(own(node)));
+  });
   setOver({ drawing: () => stage?.drawing, unseen, words: () => words });
 
   const pictures = new PicturesAsked(() => ({

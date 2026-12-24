@@ -1134,6 +1134,33 @@ With it a double click on a node does not zoom
 
 `void`
 
+##### onnodepoint?
+
+> `optional` **onnodepoint?**: (`node`) => `void`
+
+Hears which node is pointed at by now, or undefined for none, once for each change, for a passing mark in another view:
+the node that the mouse or a pen has come to or that got the visible focus of the keyboard, whichever was last, and
+the other one when that ends. A touch does not count, so let nothing depend on it. It also hears of a node without a
+move of the user: of the one under a pointer that rests once a layout or a move of the view is at its end, and of
+none when the node goes. So do not move the view from it
+
+###### Parameters
+
+###### node
+
+`Node` \| `undefined`
+
+###### Returns
+
+`void`
+
+##### pointedNode?
+
+> `optional` **pointedNode?**: `string`
+
+The id of a node that looks as if the pointer were over it, for one that is pointed at in another view. It mutes
+nothing, moves no view and is not told to `onnodepoint`. An id that is unknown or hidden shows nothing
+
 ##### selected?
 
 > `optional` **selected?**: readonly `string`[]

@@ -78,6 +78,11 @@ export interface GraphViewProps<
   /** The id of a node: all but it, its neighbours and the edges among them is muted */
   spotlight?: string | undefined;
   /**
+   * The id of a node that looks as if the pointer were over it, for one that is pointed at in another view. It mutes
+   * nothing, moves no view and is not told to `onnodepoint`. An id that is unknown or hidden shows nothing
+   */
+  pointedNode?: string | undefined;
+  /**
    * Hides the nodes it answers false for, with their edges, from the drawing, the text and the counts. A hidden node
    * keeps its place, so hiding moves nothing.
    */
@@ -115,6 +120,14 @@ export interface GraphViewProps<
    * comes back to the graph
    */
   oncurrent?: ((node: Node) => void) | undefined;
+  /**
+   * Hears which node is pointed at by now, or undefined for none, once for each change, for a passing mark in another view:
+   * the node that the mouse or a pen has come to or that got the visible focus of the keyboard, whichever was last, and
+   * the other one when that ends. A touch does not count, so let nothing depend on it. It also hears of a node without a
+   * move of the user: of the one under a pointer that rests once a layout or a move of the view is at its end, and of
+   * none when the node goes. So do not move the view from it
+   */
+  onnodepoint?: ((node: Node | undefined) => void) | undefined;
   /** Replaces the component's own words, each on its own */
   messages?: SomeOf<GraphViewMessages> | undefined;
 }

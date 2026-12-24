@@ -26,6 +26,7 @@ export interface Methods {
   zoomIn(): void;
   zoomOut(): void;
   flyTo(id: string): void;
+  fitNodes(ids: readonly string[]): void;
   toPng(options?: object): Promise<Blob>;
 }
 
@@ -127,6 +128,9 @@ function noting(heard: string[]) {
   // As a drawing is before it is told anything
   let way: unknown = "plain";
   const listeners = new Set<() => void>();
+  let given: string | undefined;
+  let hearing: Parameters<Drawing["onPoint"]>[0] | undefined;
+  let told: GraphNode | undefined;
   const spotOf = (id: string) =>
     ids.includes(id) ? places.get(id) : undefined;
   const note =
@@ -176,8 +180,15 @@ function noting(heard: string[]) {
     },
     setDraggable: (is) => (draggable = is),
     current: () => undefined,
-    point: () => undefined,
-    onPoint: () => () => undefined,
+    point: (id) => (given = id),
+    onPoint(listener) {
+      hearing = listener;
+      return () => {
+        // As the drawing does it
+        if (told) listener((told = undefined));
+        hearing = undefined;
+      };
+    },
     picture: (of, options) =>
       Promise.resolve(
         new Blob([JSON.stringify({ of: [...of.keys()], ...options })]),
@@ -189,6 +200,14 @@ function noting(heard: string[]) {
     spot: spotOf,
     draggable: () => draggable,
     restyled: () => restyled,
+    /** The node that the application points at from outside */
+    given: () => given,
+    /** The user points at a node of the data, or at none; answers whether anybody hears of it */
+    point: (node?: GraphNode) => {
+      told = hearing && node;
+      hearing?.(node);
+      return hearing !== undefined;
+    },
     /** The way of labels that the drawing was told last */
     way: () => way,
     /** The ids of the nodes that are marked so, and the numbers of the edges that are muted */
@@ -244,6 +263,8 @@ export async function loadingGraph(props: Props = {}, on?: Browser) {
     /** How often the styles of what is drawn were gone through again */
     restyled: () => now().restyled(),
     marked: () => now().marked(),
+    given: () => now().given(),
+    point: (node?: GraphNode) => now().point(node),
     way: () => now().way(),
     change: (more: Props) => view.rerender(more),
     leave: () => view.unmount(),
