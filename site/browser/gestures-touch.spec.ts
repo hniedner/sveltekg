@@ -1,0 +1,126 @@
+// Fingers, where the drawing shares the gestures with the page (the wheel is gestures.spec.ts). Each engine takes the
+// events that are made (touch.ts): whether their default, the scroll, is prevented. Chromium alone can also move fingers
+// of its own, which do scroll the page.
+import { expect, test, type Locator } from "@playwright/test";
+import {
+  events,
+  open,
+  policyFrom,
+  scrolled,
+  spots,
+  width,
+} from "./gestures.ts";
+import { atRest, type Spot } from "./page.ts";
+import { finger, swipe } from "./touch.ts";
+
+test.use({ hasTouch: true });
+
+const by = ({ x, y }: Spot, dx: number, dy = 0): Spot => ({
+  x: x + dx,
+  y: y + dy,
+});
+// On the ground between the two rows of nodes
+const GROUND = { x: 300, y: 220 };
+const UPWARDS = [0, 20, 40, 60, 80, 100].map((far) => by(GROUND, 0, -far));
+
+// What a browser asks before it scrolls, of what is under the finger and of all around that
+const touched = (drawing: Locator, at: Spot) =>
+  drawing.evaluate((element, { x, y }) => {
+    const { left, top } = element.getBoundingClientRect();
+    const under = document.elementFromPoint(left + x, top + y);
+    for (let it = under; it; it = it.parentElement)
+      if (getComputedStyle(it).touchAction === "none") return "stays";
+    return "scrolls";
+  }, at);
+
+test("shared: one finger scrolls the page and does not move the view, with no hint of the library's and no policy violation", async ({
+  page,
+  browserName,
+}) => {
+  const { drawing, home, errors, violations } = await open(page, "shared");
+  const keptPolicy = await policyFrom(page, violations);
+  if (browserName === "chromium") {
+    await swipe(
+      drawing,
+      UPWARDS.map((spot) => [spot]),
+    );
+    await expect.poll(() => scrolled(page)).toBeGreaterThan(0);
+  }
+  await expect.poll(() => touched(drawing, GROUND)).toBe("scrolls");
+  const prevented = [await finger(drawing, "start", [GROUND])];
+  for (const spot of UPWARDS.slice(1))
+    prevented.push(await finger(drawing, "move", [spot]));
+  prevented.push(await finger(drawing, "end", [], UPWARDS.at(-1)));
+  expect(prevented).not.toContain(true);
+  await keptPolicy();
+  await expect.poll(() => atRest(page, () => spots(drawing))).toEqual(home);
+  await expect(events(page)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("shared: two fingers move and zoom the view, and the page does not scroll", async ({
+  page,
+  browserName,
+}) => {
+  const { drawing, home, errors } = await open(page, "shared");
+  // They close by a third around a point that moves to the right
+  const pair = (step: number): Spot[] => {
+    const middle = by(GROUND, 6 * step);
+    return [by(middle, -90 + 6 * step), by(middle, 90 - 6 * step)];
+  };
+  const steps = [0, 1, 2, 3, 4, 5].map(pair);
+  if (browserName === "chromium") await swipe(drawing, steps);
+  else {
+    await finger(drawing, "start", steps[0]);
+    for (const step of steps.slice(1))
+      expect(await finger(drawing, "move", step)).toBe(true);
+    await finger(drawing, "end", [], steps.at(-1)![0]);
+  }
+  await expect.poll(() => width(drawing, home)).toBeLessThan(0.8);
+  // The point between them has gone 30 pixels to the right, and what was there with it
+  await expect
+    .poll(async () => {
+      const { b } = await atRest(page, () => spots(drawing));
+      const wanted = GROUND.x + 30 + ((home.b.x - GROUND.x) * 2) / 3;
+      return Math.abs(b!.x - wanted);
+    })
+    .toBeLessThan(8);
+  await expect.poll(() => scrolled(page)).toBe(0);
+  await expect(events(page)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("shared: a long press on a node asks for its menu and is no click, and a tap on it is one", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const { drawing, home, errors } = await open(page, "shared");
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await finger(drawing, "start", [home.a]);
+  await page.clock.runFor(700);
+  await expect(events(page)).toHaveText(["menu a"]);
+  await finger(drawing, "end", [], home.a);
+  await page.clock.runFor(1000);
+  await expect(events(page)).toHaveText(["menu a"]);
+  await drawing.tap({ position: home.a });
+  await page.clock.runFor(1000);
+  await expect(events(page)).toHaveText(["menu a", "click a"]);
+  expect(errors).toEqual([]);
+});
+
+test("shared: a finger that the browser takes to scroll the page is no click and asks for no menu", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const { drawing, home, errors } = await open(page, "shared");
+  await page.clock.pauseAt(Date.now() + 60_000);
+  // As a browser does once it scrolls: the finger's events end with a cancel, a few pixels from where it came down
+  for (const at of [home.a, GROUND]) {
+    await finger(drawing, "start", [at]);
+    await finger(drawing, "move", [by(at, 0, -4)]);
+    await finger(drawing, "cancel", [], by(at, 0, -4));
+    await page.clock.runFor(1000);
+  }
+  await expect(events(page)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
