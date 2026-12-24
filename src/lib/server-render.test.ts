@@ -124,6 +124,27 @@ test("a server's page has the text of a graph with 2,000 nodes and 3,000 edges, 
   ]);
 });
 
+test("nothing of a hidden node or edge is in a server's page, whatever else points at it", async () => {
+  const secret = { id: "secret-id", label: "Secret name", type: "secret-type" };
+  const markup = await markupOf({
+    nodes: [...ANATOMY.nodes, secret],
+    edges: [
+      ...ANATOMY.edges,
+      { source: "a", target: "secret-id", label: "Secret way" },
+      { source: "a", target: "c", label: "Secret bond" },
+    ],
+    showNode: ({ id }) => id !== "secret-id",
+    showEdge: ({ label }) => label !== "Secret bond",
+    selected: ["secret-id"],
+    spotlight: "secret-id",
+    pointedNode: "secret-id",
+    typeLabels: { node: { "secret-type": "Secret sort" } },
+    onnodeclick: () => undefined,
+  });
+  expect(markup).toContain("3 nodes, 3 edges");
+  expect(markup).not.toMatch(/secret/i);
+});
+
 // Two nodes, or one among many, with a long name that each edge would have written once more
 test.each([
   ["between two nodes", 2, 4_000],
