@@ -4,6 +4,7 @@ import { layerBorder } from "@sigma/node-border";
 import Sigma from "sigma";
 import { generateEdgeProgram, generateNodeProgram } from "sigma/primitives";
 import {
+  Program,
   extremityArrow,
   layerFill,
   pathCurved,
@@ -18,6 +19,7 @@ import {
 import { Keys, nodeOf, putNode, type DrawnGraph } from "./graph.js";
 import { drawn, listen, listenToDrags } from "./drawing-events.js";
 import type { Drawing, DrawingEvents } from "./drawing-types.ts";
+import { labelsLater } from "./label-programs.js";
 import { labels } from "./labels.js";
 import { CLOSEST, FURTHEST, keepSingles } from "./legible.js";
 import {
@@ -113,7 +115,7 @@ const stylesWith = (size: Singles["size"]) =>
 
 export type { Drawing, DrawingEvents };
 
-// Sigma, which has all of its programs begun with its context. In its own order: it numbers the shapes of nodes as it
+// Sigma, which has the programs that it needs begun with its context. In its own order: it numbers the shapes of nodes as it
 // comes to them, and the programs of the edges have those numbers
 function begun<Made>(make: (Ahead: typeof Sigma) => Made): Made {
   let end = () => {};
@@ -130,7 +132,9 @@ function begun<Made>(make: (Ahead: typeof Sigma) => Made): Made {
       return gl;
     }
   }
-  const made = make(Ahead as typeof Sigma);
+  const made = labelsLater(Program.prototype, () =>
+    make(Ahead as typeof Sigma),
+  );
   end();
   return made;
 }

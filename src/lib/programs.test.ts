@@ -16,6 +16,9 @@ function context() {
   const told: string[] = [];
   const sources = new Map<object, string>();
   const compiled = new Set<object>();
+  // Only as the kind it was made as
+  const isRight = (shader: { kind?: number }) =>
+    (shader.kind === 1) === sources.get(shader)!.startsWith("where");
   const names = (program: Program) => program.parts.join(" + ");
   const gl = {
     VERTEX_SHADER: 1,
@@ -25,7 +28,8 @@ function context() {
     createShader: (kind: number) => ({ kind }),
     shaderSource: (shader: object, source: string) =>
       void sources.set(shader, source),
-    compileShader: (shader: object) => void compiled.add(shader),
+    compileShader: (shader: object) =>
+      void (isRight(shader) && compiled.add(shader)),
     getShaderParameter(shader: object) {
       told.push(`wait for ${sources.get(shader)}`);
       return compiled.has(shader);
@@ -44,13 +48,14 @@ function context() {
       return program.isLinked === true;
     },
   };
-  return { gl: gl as unknown as WebGL2RenderingContext, told };
+  return { gl: Object.create(gl) as WebGL2RenderingContext, told };
 }
 
-// As the drawing library makes one: each part is waited for, then the whole
-function make(gl: WebGL2RenderingContext, sources: Sources) {
-  const shaders = sources.map((source, i) => {
-    const kind = i === 0 ? gl.VERTEX_SHADER : gl.FRAGMENT_SHADER;
+function shadersOf(gl: WebGL2RenderingContext, sources: Sources) {
+  return sources.map((source) => {
+    const kind = source.startsWith("where")
+      ? gl.VERTEX_SHADER
+      : gl.FRAGMENT_SHADER;
     const shader = gl.createShader(kind)!;
     gl.shaderSource(shader, source);
     gl.compileShader(shader);
@@ -58,12 +63,24 @@ function make(gl: WebGL2RenderingContext, sources: Sources) {
       throw new Error(`${source} is wrong`);
     return shader;
   });
-  const program = gl.createProgram();
+}
+
+function linked(
+  gl: WebGL2RenderingContext,
+  program: WebGLProgram,
+  shaders: readonly WebGLShader[],
+) {
   shaders.forEach((shader) => gl.attachShader(program, shader));
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS))
     throw new Error("The program is wrong");
   return (program as unknown as Program).parts;
+}
+
+// As the drawing library makes one: each part is waited for, then the whole
+function make(gl: WebGL2RenderingContext, sources: Sources) {
+  const shaders = shadersOf(gl, sources);
+  return linked(gl, gl.createProgram(), shaders);
 }
 
 const makeAll = (all: readonly Sources[]) => (gl: WebGL2RenderingContext) =>
@@ -104,9 +121,11 @@ test("a program that is made twice is another one each time", () => {
 
 test("at the end the context is as it was: a part that is wrong is told of at once", () => {
   const { gl, told } = context();
+  const before = Object.keys(gl);
   const end = beginAll(gl, makeAll([NODES]));
   make(gl, NODES);
   end();
+  expect(Object.keys(gl)).toEqual(before);
   told.length = 0;
   make(gl, NODES);
   expect(told[0]).toBe(`wait for ${NODES[0]}`);
@@ -120,4 +139,35 @@ test("where what would be made cannot be told, all is made as well, only later",
   });
   expect(make(gl, NODES)).toEqual(NODES);
   expect(make(gl, EDGES)).toEqual(EDGES);
+});
+
+// The library may come to do so, and a program with the parts of another would draw something else without a word
+test.each<[string, (gl: WebGL2RenderingContext) => string[][]]>([
+  [
+    "all parts are made before the first program",
+    (gl) =>
+      [NODES, EDGES]
+        .map((sources) => shadersOf(gl, sources))
+        .map((shaders) => linked(gl, gl.createProgram(), shaders)),
+  ],
+  [
+    "each program is there before its parts",
+    (gl) =>
+      [NODES, EDGES].map((sources) => {
+        const program = gl.createProgram();
+        return linked(gl, program, shadersOf(gl, sources));
+      }),
+  ],
+])("where %s each has its own parts", (_, makeThem) => {
+  const { gl } = context();
+  beginAll(gl, makeAll([NODES, EDGES]));
+  expect(makeThem(gl)).toEqual([NODES, EDGES]);
+});
+
+test("a program whose pixels are given before its vertices is begun as well", () => {
+  const { gl, told } = context();
+  const turned: Sources = [NODES[1], NODES[0]];
+  beginAll(gl, makeAll([turned]));
+  expect(make(gl, turned)).toEqual(turned);
+  expect(told).toHaveLength(2);
 });

@@ -1,40 +1,49 @@
-// The programs that the drawing library has the graphics card run. It has the browser make one after the other and waits
-// for each part, which takes longer than all else until a small graph is seen. Begun all at once they are made side by
-// side.
+// The programs that sigma has the graphics card run. It has the browser make one after the other and waits for each part,
+// which takes longer than all else until a small graph is seen. Begun all at once they are made side by side, where the
+// browser can do that.
 //
-// This rests on inner ways of sigma 4.1.2: that its generators need nothing of a context but functions, that they give the
-// vertices of a program and then its pixels, and that they give the same again when sigma makes its own. Where a later one
-// asks for more, or for other programs, they are made as ever, only later; one that gave the pixels first would have no
-// drawing. site/browser/programs.spec.ts fails in each of these cases.
+// This rests on an inner way of sigma 4.1.2: its generators give the same sources again when it makes its own programs.
+// Where a later one makes other programs, or makes them in another order, they are made as ever, only later, and
+// site/browser/programs.spec.ts fails.
 
 type Gl = WebGL2RenderingContext;
-/** The two parts that a program is made of: where things are, and how they look */
-type Sources = readonly [vertices: string, pixels: string];
-
-// Stands in for whatever a context gives
-const something = () => ({});
+/** A part of a program: where things are, or how they look */
+interface Part {
+  readonly kind: number;
+  readonly source: string;
+}
 
 // A context that makes nothing: it tells what programs would be made of, each as soon as that is known
-function listening(told: (sources: Sources) => void): Gl {
-  let vertices: string | undefined;
-  // The parts of a program are given one after the other
-  const shaderSource = (_: WebGLShader, source: string) => {
-    if (vertices !== undefined) told([vertices, source]);
-    vertices = vertices === undefined ? source : undefined;
+function listening(gl: Gl, told: (parts: Part[]) => void): Gl {
+  let parts: Part[] = [];
+  const instead = {
+    createShader: (kind: number) => ({ kind }),
+    shaderSource({ kind }: Part, source: string) {
+      parts.push({ kind, source });
+      if (parts.length < 2) return;
+      told(parts);
+      parts = [];
+    },
   };
-  return new Proxy({} as Gl, {
-    get: (_, name) => (name === "shaderSource" ? shaderSource : something),
+  // Stands in for whatever a context makes
+  const something = () => ({});
+  return new Proxy(gl, {
+    get(_, name) {
+      const given: unknown = Reflect.get(gl, name);
+      if (typeof given !== "function") return given;
+      return (Reflect.get(instead, name) as unknown) ?? something;
+    },
   });
 }
 
-function begin(gl: Gl, sources: Sources): WebGLProgram {
+function begin(gl: Gl, parts: readonly Part[]): WebGLProgram {
   const program = gl.createProgram();
-  [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER].forEach((kind, i) => {
+  for (const { kind, source } of parts) {
     const shader = gl.createShader(kind)!;
-    gl.shaderSource(shader, sources[i]);
+    gl.shaderSource(shader, source);
     gl.compileShader(shader);
     gl.attachShader(program, shader);
-  });
+  }
   gl.linkProgram(program);
   return program;
 }
@@ -50,7 +59,9 @@ export function beginAll(gl: Gl, make: (gl: Gl) => void): () => void {
   const begun = new Map<string, WebGLProgram>();
   try {
     make(
-      listening((sources) => begun.set(nameOf(sources), begin(gl, sources))),
+      listening(gl, (parts) =>
+        begun.set(nameOf(parts.map(({ source }) => source)), begin(gl, parts)),
+      ),
     );
   } catch {
     // It asks for more of a context than can be made up: what is not begun is made as ever
@@ -64,11 +75,11 @@ export function beginAll(gl: Gl, make: (gl: Gl) => void): () => void {
     linkProgram: gl.linkProgram.bind(gl),
   };
   const given = new Set<WebGLProgram>();
-  // Of the last two parts
+  // Of the parts that no program has taken yet: only where there are two it is known whose they are
   let sources: string[] = [];
   const instead: typeof own = {
     shaderSource(shader, source) {
-      sources = [...sources.slice(-1), source];
+      sources.push(source);
       own.shaderSource(shader, source);
     },
     // Once it is known that its program is not begun
@@ -76,13 +87,15 @@ export function beginAll(gl: Gl, make: (gl: Gl) => void): () => void {
     getShaderParameter: () => true,
     createProgram() {
       const name = nameOf(sources);
-      const program = begun.get(name);
+      const program = sources.length === 2 ? begun.get(name) : undefined;
+      sources = [];
       if (!program) return own.createProgram();
       begun.delete(name);
       given.add(program);
       return program;
     },
     attachShader(program, shader) {
+      sources = [];
       if (given.has(program)) return;
       own.compileShader(shader);
       own.attachShader(program, shader);
@@ -92,5 +105,6 @@ export function beginAll(gl: Gl, make: (gl: Gl) => void): () => void {
     },
   };
   Object.assign(gl, instead);
-  return () => void Object.assign(gl, own);
+  return () =>
+    Object.keys(own).forEach((name) => Reflect.deleteProperty(gl, name));
 }

@@ -62,6 +62,8 @@ package/dist/keys.d.ts
 package/dist/keys.js
 package/dist/label-pen.d.ts
 package/dist/label-pen.js
+package/dist/label-programs.d.ts
+package/dist/label-programs.js
 package/dist/label-text.d.ts
 package/dist/label-text.js
 package/dist/label-way.d.ts

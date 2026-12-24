@@ -32,13 +32,21 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
     the rule cannot be met without contortion, Vitest's browser mode is the next step.
   - It needs WebGL 2, which every browser of the support floor has. Where it is switched off, the component shows a
     notice, and the graph as text stays.
-  - Sigma makes its twelve shader programs one after the other and waits for the browser at each part of them, 36 times.
-    The package has all of them begun together when the context is made, by sigma's own generators, and hands them to sigma
-    as it asks (`src/lib/programs.ts`), which leaves 12 waits (counted, 4.1.2) and takes 19 ms instead of 66. That rests on
-    inner ways of sigma: where a later one makes other programs they are made as before, only later, and a browser spec
-    (`site/browser/programs.spec.ts`) fails.
+  - Sigma makes twelve shader programs with each drawing, one after the other, and waits for the browser at each part of
+    them. Two things of ours shorten that, and where a later sigma does otherwise it makes its programs as before, only
+    later, and a browser spec for each fails:
+    - Seven are for sigma's labels of nodes, which the package does not draw. Six of them are put off until such a label is
+      drawn, as sigma itself does with labels of edges (`src/lib/label-programs.ts`). It rests on one method,
+      `getProgramInfo` of sigma's `Program`. For the seventh there is no way around.
+    - The others are begun together when the context is made, by sigma's own generators, and handed to sigma as it asks
+      (`src/lib/programs.ts`). It rests on the generators giving the same sources twice. The gain is Chromium's on a graphics
+      card.
 
-    Until the first picture, in ms: medians of 15 runs at 99 nodes and of 7 above, Chromium on an Apple M4 Max with a load
+    With both there are 6 programs and 6 waits instead of 12 and 36 (counted, 4.1.2). On a busy machine, first picture at 99
+    nodes in `force`, before / only the first / only the second / both, medians of 13 runs in ms: Chromium with Metal 253 /
+    219 / 166 / 168, Firefox 331 / 287 / 297 / 277, WebKit 176 / 139 / 155 / 152. In software no difference shows.
+
+    The second alone, until the first picture, in ms: medians of 15 runs at 99 nodes and of 7 above, Chromium on an Apple M4 Max with a load
     of 7 to 11, 2026-12-24.
 
     | Nodes | `hierarchy` before | now | `radial` before | now | `force` before | now |
