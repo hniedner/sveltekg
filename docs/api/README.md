@@ -151,7 +151,7 @@ The application's own; the component does not read it
 
 > `readonly` `optional` **label?**: `string`
 
-Its text; the graph as text names the relation by it, or by `type` without one
+Its text; the graph as text names the relation by it, or without one by the words for its `type` in `typeLabels`
 
 ##### source
 
@@ -370,17 +370,9 @@ With it each entry is a button that shows and hides its type; it changes nothing
 
 ##### typeLabels?
 
-> `optional` **typeLabels?**: `object`
+> `optional` **typeLabels?**: [`GraphTypeLabels`](#graphtypelabels)
 
-The text of a type, which is the type itself where there is none
-
-###### edge?
-
-> `readonly` `optional` **edge?**: `Readonly`\<`Record`\<`string`, `string`\>\>
-
-###### node?
-
-> `readonly` `optional` **node?**: `Readonly`\<`Record`\<`string`, `string`\>\>
+The text of a type, which is the type itself where there is none. `GraphView` takes the same
 
 ***
 
@@ -479,7 +471,7 @@ Its text in the drawing, for its button and in the graph as text
 
 > `readonly` `optional` **type?**: `string`
 
-Selects its style and its legend entry
+Selects its style and its legend entry. The words for it are in `typeLabels`
 
 ***
 
@@ -634,6 +626,26 @@ What a state changes, over every other style: muted, then hovered, then selected
 
 ***
 
+### GraphTypeLabels
+
+The words for the types of nodes and edges, by the types. One without any is called as it is
+
+#### Properties
+
+##### edge?
+
+> `readonly` `optional` **edge?**: `Readonly`\<`Record`\<`string`, `string`\>\>
+
+By the `type` of an edge
+
+##### node?
+
+> `readonly` `optional` **node?**: `Readonly`\<`Record`\<`string`, `string`\>\>
+
+By the `type` of a node
+
+***
+
 ### GraphViewMessages
 
 The component's own words. An application replaces any of them, for example to translate them.
@@ -756,7 +768,8 @@ Describes the keys that work on the drawing, for assistive technology
 
 > `readonly` **leaving**: (`relation`) => `string`
 
-In the text, before the nodes to which edges with this relation lead: their label or type, if they have one
+In the text, before the nodes to which edges with this relation lead: their label, or their type as `typeLabels` has
+it, if they have one
 
 ###### Parameters
 
@@ -784,7 +797,8 @@ Follows `keys` where the application listens to `onnodecontextmenu`
 
 > `readonly` **node**: (`label`, `type`) => `string`
 
-The name of the button over the current node. Never answer an empty text: a node's label may be empty
+The name of the button over the current node, and in the text that of a node with its type where not all have the same.
+`type` is given as `typeLabels` has it. Never answer an empty text: a node's label may be empty
 
 ###### Parameters
 
@@ -1214,6 +1228,14 @@ keeps its place, so hiding moves nothing.
 > `optional` **spotlight?**: `string`
 
 The id of a node: all but it, its neighbours and the edges among them is muted
+
+##### typeLabels?
+
+> `optional` **typeLabels?**: [`GraphTypeLabels`](#graphtypelabels)
+
+The words for the types of nodes and edges, as `GraphLegend` takes them; a type without any is called as it is. The
+button over the current node says its node's, an edge without a `label` shows its own while it is hovered, and the
+graph as text says both: of a node where not all have the same type. Another object has all drawn again, so keep one
 
 ***
 

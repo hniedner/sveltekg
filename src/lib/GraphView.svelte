@@ -15,7 +15,6 @@
   import { labelWayOf } from "./label-way.js";
   import { follow, FRAMES } from "./layout/settle.js";
   import { menuOf, type Menus } from "./menu-press.js";
-  import { DEFAULT_MESSAGES, mergeMessages } from "./messages.js";
   import { prefersStill } from "./motion.js";
   import { setOver } from "./over.js";
   import { own } from "./own.js";
@@ -25,6 +24,7 @@
   import { start, untracked, type Stage } from "./stage.js";
   import { marksOf } from "./states.js";
   import { resolveStyles } from "./style.js";
+  import { areTyped, viewWords } from "./type-labels.js";
   import type { GraphViewProps } from "./props.ts";
   import type {
     GraphEdge,
@@ -46,6 +46,7 @@
     layoutOptions,
     onlayout,
     graphStyle,
+    typeLabels,
     nodeStyle,
     edgeStyle,
     ondataissue,
@@ -69,7 +70,6 @@
     children,
   }: GraphViewProps<Node, Edge> = $props();
 
-  const words = $derived(mergeMessages(DEFAULT_MESSAGES, messages));
   // Each on its own first: props that are spread all count as changed when one of them is, and only a derived value
   // that stays the same stops there
   const sameNodes = $derived(nodes);
@@ -81,11 +81,14 @@
     visibleData(data, own(sameShowNode), own(sameShowEdge)),
   );
   const sameGraphStyle = $derived(graphStyle);
+  const sameTypeLabels = $derived(typeLabels);
+  const words = $derived(viewWords(messages, sameTypeLabels));
   const sameNodeStyle = $derived(nodeStyle);
   const sameEdgeStyle = $derived(edgeStyle);
   const styles = $derived(
     resolveStyles(visible, {
       graphStyle: sameGraphStyle,
+      typeLabels: sameTypeLabels,
       nodeStyle: own(sameNodeStyle),
       edgeStyle: own(sameEdgeStyle),
     }),
@@ -353,6 +356,8 @@
       bind:this={text}
       data={visible}
       {words}
+      edgeLabels={sameTypeLabels?.edge}
+      typed={areTyped(data)}
       {selected}
       onclick={onnodeclick && clicks.click}
       onmenu={menus.node}

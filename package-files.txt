@@ -281,6 +281,8 @@ package/dist/style.js
 package/dist/styles.css
 package/dist/text.d.ts
 package/dist/text.js
+package/dist/type-labels.d.ts
+package/dist/type-labels.js
 package/dist/types.d.ts
 package/dist/types.js
 package/dist/view.d.ts

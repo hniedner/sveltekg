@@ -37,7 +37,37 @@ answer for a single one, and `graphStyle.states` sets how muted, hovered and sel
 - Sizes are pixels wherever there is room. In a crowd all things are drawn smaller together, down to dots, and grow to
   their size as the view comes closer. Hovered, selected and spotlit nodes stay large.
 - What a colour says must also be in the data as text. A style reaches neither the graph as text nor a reader who cannot
-  tell the colours apart.
+  tell the colours apart. A `type` does: see below.
+
+### Types in words
+
+`typeLabels` says what the types are called. Give the same object to the legend:
+
+```svelte
+<script lang="ts">
+  import { GraphLegend, GraphView } from "@coding_doc/sveltekg";
+
+  let { nodes, edges } = $props();
+  const graphStyle = {
+    nodeTypes: { organ: { shape: "square" }, region: { shape: "diamond" } },
+    edgeTypes: { part_of: { width: 3 } },
+  } as const;
+  const typeLabels = {
+    node: { organ: "Organ", region: "Body region" },
+    edge: { part_of: "part of" },
+  };
+</script>
+
+<GraphView {nodes} {edges} label="Anatomy" {graphStyle} {typeLabels} />
+<GraphLegend {graphStyle} {typeLabels} />
+```
+
+- They stand on the edge that is hovered, in the name of the button over the current node, and in the graph as text, before the
+  nodes that an edge leads to and after the name of each node: "Heart, Organ". A type without words is called as it is.
+- Where all nodes have one type, or none has any, the entries of the text leave it out. What `showNode` hides counts too, so that
+  hiding changes no name.
+- An edge with a `label` of its own keeps that.
+- `messages.node`, `messages.leaving` and `messages.arriving` are given these words, not the type itself.
 
 ### By the properties of nodes and edges
 
@@ -248,7 +278,7 @@ not move the view from it.
 - **`GraphSearch`** finds nodes by label or id as the user types and hands the chosen one to `onchoose`.
   `findNodes(nodes, query, limit)` is the search alone.
 - **`GraphLegend`** lists the types with samples from the same `graphStyle`. With `ontoggle` its entries are buttons; you hold
-  what is hidden, pass it to `hidden` and leave it out by `showNode` and `showEdge`. `typeLabels` gives the types other words, and `nodeTypes` and `edgeTypes` say which are listed.
+  what is hidden, pass it to `hidden` and leave it out by `showNode` and `showEdge`. `typeLabels` gives the types [other words](#types-in-words), and `nodeTypes` and `edgeTypes` say which are listed.
 - **`GraphLayoutChooser`** is a select of the `layouts` you offer. Pass what `onlayout` reports as `resolved`, and it names the layout that `auto` stands for.
 - **`GraphMinimap`**, between the tags of `GraphView`, is an overview in the corner of the drawing: each node is a dot, and a
   frame shows what is in view. A press or a drag in it moves the view.
@@ -443,7 +473,7 @@ click opens, let the double click select too. `+`, `-` and
 `0` zoom, and Shift with an arrow key moves the view. The focus is on a button over the current node, and `oncurrent` hears
 which that is.
 
-"Graph as text" under the drawing lists every node with the edges that leave it and those that arrive, by relation. The node at
+"Graph as text" under the drawing lists every node with its [type](#types-in-words) and the edges that leave it and those that arrive, by relation. The node at
 the other end is a button that goes to its entry. With `onnodeclick` a node's name is a button too; without it the entry of a
 node that is `selected` says so in words. A double click has no
 counterpart there, so offer what it does in another way as well, as in the menu.

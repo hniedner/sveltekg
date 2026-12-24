@@ -195,6 +195,22 @@ test("without a drawing, the legend hides nodes and edges from the text and brin
   expect(errors).toEqual([]);
 });
 
+test("the text and the legend call the types of nodes and edges by the same words", async ({
+  page,
+}) => {
+  await withoutWebGL2(page);
+  await page.goto("/?case=legend");
+  const { graph, entries } = parts(page, "Types");
+  const legend = page.getByRole("group", { name: "Legend", exact: true });
+  for (const name of ["Organ", "is a", "part of"])
+    await expect(legend.getByRole("button", { name })).toBeVisible();
+  await expect(entries.first()).toContainText(
+    /^\s*Node without a label, Organ/,
+  );
+  await expect(graph.getByText("is a:", { exact: true })).toBeVisible();
+  await expect(graph.getByText("part of:", { exact: true })).toHaveCount(2);
+});
+
 test("a selected node's name looks unlike the others", async ({ page }) => {
   await withoutWebGL2(page);
   await page.goto("/?case=text");

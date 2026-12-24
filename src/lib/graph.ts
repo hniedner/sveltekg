@@ -16,6 +16,7 @@ import type { Run, RunOf } from "./layout/drawn.ts";
 import type { Line } from "./layout/line.ts";
 import type { Place, Places } from "./layout/place.ts";
 import type { StateStyles, Styles } from "./style.ts";
+import { textOfType } from "./type-labels.js";
 import type { GraphEdge, GraphNode, NodeStyle } from "./types.ts";
 
 /** What the drawing reads from a node. `node` is the application's own object, handed back in events. */
@@ -69,6 +70,9 @@ const nodeLook = (
   label: written(node.label),
   states: statesIn(styles, sight).node,
 });
+const labelOf = ({ label, type }: GraphEdge, { edgeLabels }: Styles) =>
+  written(label ?? textOfType(edgeLabels, type));
+
 /**
  * The keys of the drawn nodes: numbers, not ids. graphology and sigma look keys up in plain objects, where an id such
  * as "__proto__" would reach the built-in ones. A node keeps its key through changes of the data, by which sigma knows
@@ -131,7 +135,7 @@ function addEdges(
         keys.of(edge.target),
         {
           edge,
-          label: written(edge.label ?? edge.type),
+          label: labelOf(edge, styles),
           ...lookOf(index, run, styles, sight),
         },
       ),
@@ -207,7 +211,7 @@ export function restyle(
   graph.updateEachEdgeAttributes(
     (key, drawn) => ({
       ...drawn,
-      label: written(drawn.edge.label ?? drawn.edge.type),
+      label: labelOf(drawn.edge, styles),
       ...lookOf(Number(key), runOf(drawn.edge, drawn.run), styles, sight),
     }),
     AGAIN,

@@ -9,6 +9,10 @@
   interface Props {
     data: GraphData;
     words: GraphViewMessages;
+    /** The words for the types of the edges */
+    edgeLabels: Readonly<Record<string, string>> | undefined;
+    /** The types tell the nodes apart, so that each entry says its node's */
+    typed: boolean;
     selected: readonly string[] | undefined;
     /** Without it a node's name is plain text */
     onclick: ((node: GraphNode, click: NodeClick) => void) | undefined;
@@ -20,8 +24,18 @@
     /** There is no drawing beside it */
     alone: boolean;
   }
-  const { data, words, selected, onclick, onmenu, asked, onask, alone }: Props =
-    $props();
+  const {
+    data,
+    words,
+    edgeLabels,
+    typed,
+    selected,
+    onclick,
+    onmenu,
+    asked,
+    onask,
+    alone,
+  }: Props = $props();
 
   // Making very many entries stops the page
   const MOST = 10_000;
@@ -30,14 +44,19 @@
     asked ?? (alone && data.nodes.length + data.edges.length <= MOST),
   );
 
-  const entries = $derived(open ? graphAsText(data) : []);
+  const entries = $derived(open ? graphAsText(data, edgeLabels) : []);
   const chosen = $derived(new Set(selected));
   let list = $state<HTMLElement>();
   let summary = $state<HTMLElement>();
 
   // Unchecked data may have no label
-  const nameOf = ({ label, type }: GraphNode) =>
-    String(label ?? "").trim() || words.node("", type);
+  const labelOf = ({ label }: GraphNode) => String(label ?? "").trim();
+  const nameOf = (node: GraphNode) =>
+    labelOf(node) || words.node("", node.type);
+
+  // In its own entry
+  const titleOf = (node: GraphNode) =>
+    typed && node.type ? words.node(labelOf(node), node.type) : nameOf(node);
 
   const indexOf = (id: string) =>
     data.nodes.findIndex((node) => node.id === id);
@@ -126,10 +145,12 @@
               onclick={(event) =>
                 onclick(node, { additive: isAdditive(event) })}
             >
-              {nameOf(node)}
+              {titleOf(node)}
             </button>
           {:else}
-            {chosen.has(node.id) ? words.selected(nameOf(node)) : nameOf(node)}
+            {chosen.has(node.id)
+              ? words.selected(titleOf(node))
+              : titleOf(node)}
           {/if}
           {#if onmenu}
             <button

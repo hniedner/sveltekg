@@ -13,6 +13,8 @@ function alone(data: GraphData = { nodes, edges }) {
   const view = render(GraphText, {
     data,
     words: DEFAULT_MESSAGES,
+    edgeLabels: undefined,
+    typed: false,
     selected: undefined,
     onclick: undefined,
     onmenu: undefined,
@@ -77,6 +79,8 @@ test("a text that is emptied under the focus and taken away at once gives the fo
   const { rerender, unmount } = render(GraphText, {
     data: { nodes, edges },
     words: DEFAULT_MESSAGES,
+    edgeLabels: undefined,
+    typed: false,
     selected: undefined,
     onclick: () => {},
     onmenu: undefined,
