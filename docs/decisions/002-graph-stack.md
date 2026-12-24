@@ -27,7 +27,7 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
   - Sigma cannot be imported outside a browser (`WebGL2RenderingContext is not defined`), so one module imports it and
     is loaded by a dynamic import in the browser. A lint rule holds the boundary.
   - The part that draws is 401 kB minified, 107 kB gzip, over nine tenths of it sigma's own. Vite warns above 500 kB, so
-    the layouts are loaded beside it, and the test site's build fails when a part has more than 450 kB.
+    the layouts are loaded beside it, and the test site's build fails when a part has more than 470 kB.
   - The unit tests' simulated DOM has no WebGL, so that module is left out of their coverage, and mutation tests that
     run them will not reach it either. The browser specs prove it, and ESLint holds it to a complexity of 1: it wires
     sigma to modules the unit tests measure and decides nothing. A test with a mocked sigma would prove the mock. When
