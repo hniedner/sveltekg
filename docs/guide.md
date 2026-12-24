@@ -264,6 +264,101 @@ window. The browser's own menu then stays away.
 
 - **What else you put between the tags** of `GraphView` lies over the drawing, positioned by your own rules.
 
+## Beside a table
+
+A graph and a table often show the same records. Neither needs to know the other: the application holds what is selected and
+what is shown, and gives it to both. With [SvelteDT](https://github.com/hniedner/sveltedt), a data table by the same author
+(`npm install @coding_doc/sveltedt`):
+
+```svelte
+<script lang="ts">
+  import {
+    DataTable,
+    Pagination,
+    type DataTableColumn,
+  } from "@coding_doc/sveltedt";
+  import { createLocalSource } from "@coding_doc/sveltedt/local";
+  import { GraphView, type GraphNode } from "@coding_doc/sveltekg";
+  import "@coding_doc/sveltedt/styles.css";
+  import "@coding_doc/sveltekg/styles.css";
+
+  const nodes: GraphNode[] = [
+    { id: "heart", label: "Heart", type: "organ" },
+    { id: "valve", label: "Heart valve", type: "part" },
+    { id: "chest", label: "Chest", type: "region" },
+  ];
+  const edges = [
+    { source: "valve", target: "heart", type: "part of" },
+    { source: "heart", target: "chest", type: "located in" },
+  ];
+
+  // What both show and what is selected in both: ids, held once
+  let withParts = $state(true);
+  let selected = $state<string[]>([]);
+  const isShown = ({ type }: GraphNode) => withParts || type !== "part";
+
+  function toggle(id: string) {
+    selected = selected.includes(id)
+      ? selected.filter((one) => one !== id)
+      : [...selected, id];
+  }
+
+  // The box in the table's head stands for the rows of its page
+  function selectPage(all: boolean) {
+    const page = (source.table.rows ?? []).map(({ id }) => id);
+    const others = selected.filter((id) => !page.includes(id));
+    selected = all ? [...others, ...page] : others;
+  }
+
+  const columns: DataTableColumn<GraphNode>[] = [
+    { id: "label", label: "Name", value: ({ row }) => row.label },
+    { id: "type", label: "Type", value: ({ row }) => row.type ?? "" },
+  ];
+  const source = createLocalSource<GraphNode>({
+    rows: () => nodes.filter(isShown),
+    columns: { label: {}, type: {} },
+    tableColumns: columns,
+    locale: "en",
+    query: { limit: 10 },
+  });
+</script>
+
+<label><input type="checkbox" bind:checked={withParts} /> Parts</label>
+<DataTable
+  {...source.table}
+  {columns}
+  getRowId={({ row }) => row.id}
+  caption="Anatomy"
+  regionLabel="Anatomy, as a table"
+  selection={{
+    isSelected: ({ row }) => selected.includes(row.id),
+    name: ({ row }) => row.label,
+  }}
+  onselectrow={({ rowId }) => toggle(String(rowId))}
+  onselectpage={selectPage}
+/>
+{#if source.pager}
+  <Pagination {...source.pager} label="Pages of the table" />
+{/if}
+<GraphView
+  {nodes}
+  {edges}
+  {selected}
+  showNode={isShown}
+  label="Anatomy"
+  onnodeclick={({ id }) => toggle(id)}
+/>
+```
+
+A box in the table marks its node, and a click on a node checks the box of its row, also on another page of the table. What
+`isShown` leaves out is gone from both, and the other nodes keep their places. The ids are compared as text, so they must be the
+same in both.
+
+For the row under the pointer give its id to `spotlight`, which mutes all but that node and its neighbours. The other way
+round the graph tells through `oncurrent` which node the keyboard is on, but not which one is under the pointer.
+SvelteDT's guide [Link the table with a second view](https://github.com/hniedner/sveltedt/blob/main/docs/guides/linked-views.md)
+goes on from here, with a server's rows and a search that both follow.
+
 ## Methods
 
 They are reached through `bind:this`, in TypeScript with `let graph = $state<GraphView<Concept, Relation>>()`.
