@@ -163,8 +163,8 @@
 
   /**
    * Moves the view so that these nodes are in it with their names, no closer than to one node, and keeps them there until the
-   * user moves it. Ids that are unknown or hidden by then are passed over; without any other it moves nothing, nor where
-   * there is no drawing. All nodes are the whole graph
+   * user moves it or the graph gets other nodes or edges: then call it again. Ids that are unknown or hidden by then are
+   * passed over; without any other it moves nothing, nor where there is no drawing. All nodes are the whole graph
    */
   export function fitNodes(ids: readonly string[]): void {
     ask({ to: ids, zoom: 0 });

@@ -185,7 +185,10 @@ test("a dragged node stays the pointed one, and none is once it is let go outsid
 
 test("the last of the mouse and the keyboard's ring is told, and the other one when that ends; the focus after a click has no ring", async ({
   page,
+  browserName,
 }) => {
+  // WebKit, as Safari, takes Tab to every control only with Alt
+  const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
   const { errors, home, to } = await open(page);
   await to(home.a);
   await expect(told(page)).toHaveText(["a"]);
@@ -193,12 +196,12 @@ test("the last of the mouse and the keyboard's ring is told, and the other one w
   await page.mouse.up();
   await page.keyboard.press("ArrowRight");
   await expect(told(page)).toHaveText(["a", "b"]);
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(tab);
   await expect(told(page)).toHaveText(["a", "b", "a"]);
   await to(EMPTY);
   await expect(told(page)).toHaveText(["a", "b", "a", "none"]);
   // Back by the keyboard, to the node it was on
-  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press(`Shift+${tab}`);
   await expect(told(page)).toHaveText(["a", "b", "a", "none", "b"]);
   // A click beside the nodes takes the ring away
   await page.mouse.down();

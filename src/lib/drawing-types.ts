@@ -33,7 +33,8 @@ export interface Drawing {
   glideTo(id: string): void;
   /**
    * Moves the view so that these nodes, which are drawn, are in it with their names: no closer than to one node, and no
-   * further than the whole graph is seen. It keeps them there, as `fit` does the whole, until the user moves it
+   * further than the whole graph is seen. It keeps them there, as `fit` does the whole, until the user moves it or
+   * the graph changes
    */
   fitTo(ids: readonly string[], still: boolean): void;
   /** So many steps closer, or further when negative, about the middle of the view */
