@@ -10,6 +10,7 @@ import {
   zoomable,
 } from "../../test/views.ts";
 import type { view } from "./view.ts";
+import { endAt } from "../../test/view-stage.ts";
 
 type View = ReturnType<typeof view>;
 
@@ -88,7 +89,7 @@ test("a view that is sent to a node first of all goes with it, and is there when
 });
 
 test("a glimpse has the room beside the graph for its labels that the whole graph has", () => {
-  const { it, boxes } = viewed(1, () => [{ x: 1, reach: 500, from: 0 }]);
+  const { it, boxes } = viewed(1, () => [endAt({ x: 1, y: 0 }, 500)]);
   it.fit(start);
   const whole = boxes.splice(0);
   expect(whole.at(-1)).not.toEqual(whole[0]);

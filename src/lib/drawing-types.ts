@@ -1,5 +1,7 @@
 // What the module that draws offers and tells, for those that must not import the drawing library.
 import type { GraphData } from "./data.ts";
+import type { LabelWay } from "./label-way.ts";
+import type { RunOf } from "./layout/drawn.ts";
 import type { Place, Places } from "./layout/place.ts";
 import type { Movement } from "./labels.ts";
 import type { Dot } from "./minimap.ts";
@@ -15,6 +17,7 @@ export interface Drawing {
     styles: Styles,
     places: Places,
     movement: Movement,
+    runOf: RunOf,
   ): void;
   /** Other styles for what is drawn, which stays where it is */
   restyle(styles: Styles): void;
@@ -50,14 +53,17 @@ export interface Drawing {
   onDrawn(listener: () => void): () => void;
   /**
    * Moves the nodes that are drawn. The view goes with what it was last sent to, unless the user has moved it since;
-   * after `stay` only once they have arrived. `still`: it does not glide
+   * after `stay` only once they have arrived. `still`: it does not glide. `runOf`: how the edges run from now on, if not
+   * as before
    */
-  place(places: Places, arrived: boolean, still: boolean): void;
+  place(places: Places, arrived: boolean, still: boolean, runOf?: RunOf): void;
   /** The nodes will move by a change of the graph: the view stays, and goes with nothing it was sent to before */
   stay(): void;
   /** Puts a node elsewhere, if it is drawn */
   put(id: string, place: Place): void;
   setDraggable(draggable: boolean): void;
+  /** How the names of the nodes are written from now on. Moves neither them nor the view */
+  setLabels(way: LabelWay): void;
   /** The node the keyboard is on keeps its label, whole */
   current(id: string | undefined): void;
   /** Rejected with the reason where there can be none. The places are those of the whole graph */

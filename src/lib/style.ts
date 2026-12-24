@@ -96,19 +96,22 @@ function usable<Style extends object>(
 const fieldsOf = <Style extends object>(style: Style) =>
   Object.keys(style) as (keyof Style & string)[];
 
-// Field by field, the highest layer that gives a usable value
+// Field by field, the highest layer that gives a usable value; a field that none gives is left out
+const given = <Style extends object>(
+  fields: readonly (keyof Style & string)[],
+  layers: Layers<Style>,
+  report: Report,
+): Partial<Style> =>
+  layers.reduce<Partial<Style>>(
+    (merged, layer) => ({ ...merged, ...usable(fields, layer, report) }),
+    {},
+  );
+
 const merge = <Style extends object>(
   lowest: Style,
   layers: Layers<Style>,
   report: Report,
-): Style =>
-  layers.reduce<Style>(
-    (merged, layer) => ({
-      ...merged,
-      ...usable(fieldsOf(lowest), layer, report),
-    }),
-    lowest,
-  );
+): Style => ({ ...lowest, ...given(fieldsOf(lowest), layers, report) });
 
 // Only an entry of the application's own: a type may be named as something every object has
 const ofType = <Style>(
@@ -133,13 +136,14 @@ export function resolveNodeStyle(
   );
 }
 
-export function resolveEdgeStyle(
+/** What the application says of an edge, without what is so by default */
+export const givenEdgeStyle = (
   edge: GraphEdge,
   { graphStyle, edgeStyle }: StyleRules,
   report: Report,
-): EdgeStyle {
-  return merge(
-    EDGE,
+): Partial<EdgeStyle> =>
+  given<EdgeStyle>(
+    fieldsOf(EDGE),
     [
       [graphStyle?.edge],
       [ofType(graphStyle?.edgeTypes, edge.type)],
@@ -147,7 +151,6 @@ export function resolveEdgeStyle(
     ],
     report,
   );
-}
 
 /** What each state changes */
 export interface StateStyles {
@@ -159,29 +162,38 @@ export interface StateStyles {
   >;
 }
 
-const STATES: StateStyles = {
+/** Whether dark lines are seen better on what the graph is drawn on, or light ones */
+export type Ground = "light" | "dark";
+
+// What is under the pointer stands out most from the ground, and what is muted least
+const statesOn = (hovered: string, muted: string): StateStyles => ({
   node: {
-    hovered: { borderColor: "#111827", borderWidth: 2 },
+    hovered: { borderColor: hovered, borderWidth: 2 },
     selected: { borderColor: "#f59e0b", borderWidth: 4 },
-    muted: { color: "#e5e7eb" },
+    muted: { color: muted },
   },
   edge: {
-    hovered: { color: "#111827" },
-    muted: { color: "#e5e7eb" },
+    hovered: { color: hovered },
+    muted: { color: muted },
   },
+});
+const STATES: Record<Ground, StateStyles> = {
+  light: statesOn("#111827", "#e5e7eb"),
+  dark: statesOn("#f9fafb", "#374151"),
 };
 
 // Each state's fields over its default ones
 function resolveStates(
   { node, edge }: NonNullable<GraphStyle["states"]>,
   report: Report,
+  own: StateStyles,
 ): StateStyles {
   const ofNode = (state: keyof StateStyles["node"]) => ({
-    ...STATES.node[state],
+    ...own.node[state],
     ...usable(fieldsOf(NODE), [node?.[state]], report),
   });
   const ofEdge = (state: keyof StateStyles["edge"]) => ({
-    ...STATES.edge[state],
+    ...own.edge[state],
     ...usable<Pick<EdgeStyle, "color" | "width">>(
       ["color", "width"],
       [edge?.[state]],
@@ -202,9 +214,13 @@ function resolveStates(
 export interface Styles {
   readonly nodes: readonly NodeStyle[];
   readonly edges: readonly EdgeStyle[];
+  /** What of the edges' styles is the application's own */
+  readonly given: readonly Partial<EdgeStyle>[];
   /** The radius of a node without a style by its type or of its own */
   readonly size: number;
   readonly states: StateStyles;
+  /** The same on a dark ground */
+  readonly onDark: StateStyles;
   readonly issues: readonly DataIssue[];
 }
 
@@ -215,12 +231,16 @@ export function resolveStyles(
   const issues: DataIssue[] = [];
   const report: Report = (field, value, of) =>
     issues.push({ kind: "unusable-style", field, value, of });
+  const states = rules.graphStyle?.states ?? {};
+  const given = edges.map((edge) => givenEdgeStyle(edge, rules, report));
   return {
     nodes: nodes.map((node) => resolveNodeStyle(node, rules, report)),
-    edges: edges.map((edge) => resolveEdgeStyle(edge, rules, report)),
+    edges: given.map((own) => ({ ...EDGE, ...own })),
+    given,
     // What cannot be used in it is told for each node already
     size: merge(NODE, [[rules.graphStyle?.node]], () => undefined).size,
-    states: resolveStates(rules.graphStyle?.states ?? {}, report),
+    states: resolveStates(states, report, STATES.light),
+    onDark: resolveStates(states, () => undefined, STATES.dark),
     issues,
   };
 }

@@ -57,3 +57,7 @@ export const borderShare = doubled(
 /** What the pointer or the selection singles out is drawn over the other nodes */
 export const depth = (_: DrawnNode, { isHovered, selected }: NodeState) =>
   isHovered || selected ? "topNodes" : "nodes";
+
+/** So is the edge under the pointer, from node to node */
+export const edgeDepth = (_: DrawnEdge, { isHovered }: EdgeState) =>
+  isHovered ? "topEdges" : "edges";

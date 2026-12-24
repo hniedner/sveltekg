@@ -14,15 +14,18 @@ for them.
 
 - Nodes in six shapes and directed edges, also curved, parallel and to the same node, styled for all, by type or one by
   one. Drawn with WebGL2 by [sigma](https://www.sigmajs.org/), for graphs of a few thousand nodes.
-- Labels in every script, written by the browser. Those of nodes at rest do not lie over each other, and more appear as the view comes closer.
-- Five layouts, `force`, `hierarchy`, `radial`, `concentric` and `grid`, or [one of your own](docs/guide.md#a-layout-of-your-own).
-  A graph that grows keeps its picture.
+- Labels in every script, written by the browser: [plain, on a ground of their own, or none](docs/guide.md#labels). Those of
+  nodes at rest do not lie over each other, and more appear as the view comes closer.
+- Five layouts, `force`, `hierarchy`, `radial`, `concentric` and `grid`, a default, `auto`, that chooses among the first
+  three by the data, or [one of your own](docs/guide.md#a-layout-of-your-own). A graph that grows keeps its picture.
 - Selection, a spotlight on a node and its neighbours, hidden types, dragged nodes, menus by secondary click, long press
   and keyboard, and a PNG picture of the graph.
 - Parts to place where you like: a search, a legend, a choice of layouts and a menu; and an overview map over the drawing.
 - The drawing works by keyboard, and below it the whole graph is there as text, also where a browser cannot draw it.
 - It needs no exception in a content-security policy of `default-src 'self'; script-src 'self'; style-src 'self'`.
 - A server render works. Every word can be replaced through `messages`.
+- `GraphView` adds about 15 kB to a page (compressed, without Svelte). The drawing and the layouts, about 162 kB, are loaded
+  when a graph is shown.
 
 It needs Svelte 5.59.2 or a later Svelte 5, and supports Chrome and Edge 114, Firefox 128 and Safari 17 or later. That
 floor is held by a lint rule and the type check's library level only; the tests run the current Chromium, Firefox and

@@ -287,7 +287,16 @@ for (const kind of KINDS) {
     await up(at);
     await wait(1000);
     await expect.poll(() => told(page)).toEqual([NAMES[kind]]);
-    await expect.poll(() => spots(drawing)).toEqual(home);
+    // To a pixel: an edge that is darkened under the finger takes one from a node's colour
+    await expect
+      .poll(async () => {
+        const now = await spots(drawing);
+        return Object.entries(home).filter(([id, at]) => {
+          const is = now[id as keyof typeof now];
+          return !is || Math.hypot(is.x - at.x, is.y - at.y) > 1.5;
+        });
+      })
+      .toEqual([]);
     await down(places.node);
     await wait(50);
     await up(places.node);
@@ -597,7 +606,8 @@ test("the view that a menu was opened over stays when it closes, also where the 
   const box = (await drawing.boundingBox())!;
   // Towards the corner that is furthest from the node
   await page.mouse.move(box.x + box.width - 5, box.y + box.height - 5);
-  for (let i = 0; i < 6; i += 1) await page.mouse.wheel(0, -400);
+  // As often as takes the node out of view in every engine: a graph that is whole is not enlarged
+  for (let i = 0; i < 12; i += 1) await page.mouse.wheel(0, -400);
   await expect
     .poll(async () => Object.keys(await spots(drawing)))
     .not.toContain("a");

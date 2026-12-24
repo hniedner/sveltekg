@@ -50,6 +50,12 @@ export interface GraphViewProps<
    */
   onlayout?: ((resolved: ResolvedLayout | undefined) => void) | undefined;
   /**
+   * How the names of the nodes are written over the drawing, `plain` by default. `off`: only those of the hovered node,
+   * the one the keyboard is on, the selected ones and the spotlit one. `pills`: each on a rounded ground with a border,
+   * which may cover lines where there is no free ground
+   */
+  labels?: "off" | "plain" | "pills" | undefined;
+  /**
    * The look of the graph, for all nodes and edges and by type. As with `nodes`, another object or function is another
    * look, which costs work: keep one while it says the same. This holds for the callbacks that answer for a node or
    * an edge too
@@ -104,7 +110,9 @@ export interface GraphViewProps<
   onbackgroundclick?: (() => void) | undefined;
   /**
    * Hears which node the keys act on: when the focus arrives in the drawing and when it goes to another node, by the
-   * keyboard or a press
+   * keyboard or a press. Also when that node is no longer drawn while the focus is in the drawing: then of the nearest one,
+   * to which the focus goes. So it does not always follow what the user does; compare before you write it into a state that
+   * comes back to the graph
    */
   oncurrent?: ((node: Node) => void) | undefined;
   /** Replaces the component's own words, each on its own */

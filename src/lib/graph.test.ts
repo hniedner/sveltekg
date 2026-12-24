@@ -41,7 +41,7 @@ test("parallel edges and loops are drawn", () => {
     nodes: [node("a"), node("b")],
     edges: [
       { source: "a", target: "b" },
-      { source: "a", target: "b" },
+      { source: "a", target: "b", type: "other" },
       { source: "a", target: "a" },
     ],
   });
@@ -162,7 +162,7 @@ test("each loop of a node has a size of its own, by its node's and its line, als
   const edges = [
     { source: "a", target: "a" },
     { source: "a", target: "b" },
-    { source: "a", target: "a" },
+    { source: "a", target: "a", type: "other" },
     { source: "b", target: "b" },
   ];
   const data = { nodes, edges };

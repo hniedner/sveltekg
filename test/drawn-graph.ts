@@ -5,6 +5,7 @@ import { flushSync } from "svelte";
 import { vi } from "vitest";
 import type { Drawing, DrawingEvents } from "../src/lib/drawing-types.ts";
 import type { Place } from "../src/lib/layout/place.ts";
+import { UNSEEN, type Seen } from "../src/lib/layout/seen.ts";
 import type { GraphNode, GraphViewProps } from "../src/lib/index.ts";
 import MapHost from "./MapHost.svelte";
 
@@ -33,6 +34,8 @@ export interface Browser {
   slow?: boolean;
   /** The user prefers reduced motion */
   still?: boolean;
+  /** The size of all elements, if not the usual one */
+  view?: Seen["view"];
 }
 
 /** A browser that gives WebGL2 */
@@ -40,6 +43,8 @@ export function browser({ slow = false, still = false }: Browser = {}): void {
   vi.stubGlobal("WebGL2RenderingContext", class {});
   const context = {
     getExtension: () => null,
+    // The layouts measure names
+    measureText: (text: string) => ({ width: 7 * text.length }),
     // For the overview map
     scale: () => undefined,
   };
@@ -82,6 +87,34 @@ function frames() {
   };
 }
 
+/** Gives all elements a size, which none has in jsdom, and tells those who asked for it */
+function sizes({ width, height }: Seen["view"]) {
+  const told = new Set<() => void>();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      readonly tell: () => void;
+      constructor(tell: () => void) {
+        this.tell = tell;
+      }
+      observe() {
+        told.add(this.tell);
+      }
+      disconnect() {
+        told.delete(this.tell);
+      }
+    },
+  );
+  const resize = (width: number, height: number): void => {
+    const { prototype } = HTMLElement;
+    vi.spyOn(prototype, "clientWidth", "get").mockReturnValue(width);
+    vi.spyOn(prototype, "clientHeight", "get").mockReturnValue(height);
+    told.forEach((tell) => tell());
+  };
+  resize(width, height);
+  return resize;
+}
+
 const how = (still: boolean) => (still ? " at once" : "");
 
 function noting(heard: string[]) {
@@ -91,6 +124,8 @@ function noting(heard: string[]) {
   let marks: Parameters<Drawing["mark"]> | undefined;
   let draggable: boolean | undefined;
   let restyled = 0;
+  // As a drawing is before it is told anything
+  let way: unknown = "plain";
   const listeners = new Set<() => void>();
   const spotOf = (id: string) =>
     ids.includes(id) ? places.get(id) : undefined;
@@ -99,6 +134,8 @@ function noting(heard: string[]) {
     (...asked: unknown[]) =>
       void heard.push([what, ...asked].join(" "));
   const drawing: Drawing = {
+    // Spread, so that the fake does not depend on the drawing's type having it
+    ...{ setLabels: (now: unknown) => void (way = now) },
     show(data, _, at) {
       ids = data.nodes.map(({ id }) => id);
       places = new Map(at);
@@ -148,6 +185,8 @@ function noting(heard: string[]) {
     spot: spotOf,
     draggable: () => draggable,
     restyled: () => restyled,
+    /** The way of labels that the drawing was told last */
+    way: () => way,
     /** The ids of the nodes that are marked so, and the numbers of the edges that are muted */
     marked: () => ({
       selected: [...marks![0]]
@@ -164,13 +203,7 @@ type Props = Partial<GraphViewProps<GraphNode>>;
 /** A graph whose drawing is still loading, under an overview map */
 export async function loadingGraph(props: Props = {}, on?: Browser) {
   browser(on);
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      disconnect() {}
-    },
-  );
+  const resize = sizes(on?.view ?? UNSEEN.view);
   const clock = frames();
   const heard: string[] = [];
   const made: (ReturnType<typeof noting> & { events: DrawingEvents })[] = [];
@@ -187,6 +220,8 @@ export async function loadingGraph(props: Props = {}, on?: Browser) {
   const now = () => made[made.length - 1];
   return {
     ...clock,
+    /** The view has another size from now on */
+    resize,
     create,
     made: () => made.length,
     /** What the drawing has been asked for since the last look */
@@ -205,6 +240,7 @@ export async function loadingGraph(props: Props = {}, on?: Browser) {
     /** How often the styles of what is drawn were gone through again */
     restyled: () => now().restyled(),
     marked: () => now().marked(),
+    way: () => now().way(),
     change: (more: Props) => view.rerender(more),
     leave: () => view.unmount(),
     loaded: async (count = 1): Promise<void> => {

@@ -34,12 +34,13 @@ const orange = ([r, g, b]: Rgb) => r > 200 && g - b > 40;
 const ink = async (drawing: Locator) =>
   (await picture(drawing)).find(orange).count;
 
-// How many orange pixels there are close to the right of a node
-function beside(shown: Picture, { x, y }: Spot) {
+// How many orange pixels there are close beside a node: by default right and left of it, or at one side (1 or -1)
+function beside(shown: Picture, { x, y }: Spot, sides = [-1, 1]) {
   let count = 0;
   for (let dy = -7; dy <= 7; dy += 1)
     for (let dx = 8; dx < 60; dx += 1)
-      if (orange(shown.at(x + dx, y + dy))) count += 1;
+      for (const side of sides)
+        if (orange(shown.at(x + side * dx, y + dy))) count += 1;
   return count;
 }
 
@@ -63,9 +64,10 @@ const act = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true }).dispatchEvent("click");
 
 // The share of the ink that differs between what is drawn and the page's own picture of the text, by one fillText with
-// the drawing's font and colours. The label may begin at a part of a pixel, so the picture is made at several such
-// starts, and the closest counts. Read from the labels' canvas and with as many pixels as it has: a screenshot is
-// scaled to one pixel for each of the page's
+// the drawing's font and colours. The label may begin at any part of a pixel, so the picture is made at several such
+// starts, and the closest counts: along the line at each hundredth, as WebKit moves each letter by itself to the next
+// part of a pixel that it knows, and a start a little aside gives other gaps. Read from the labels' canvas and with as
+// many pixels as it has: a screenshot is scaled to one pixel for each of the page's
 async function unlike(canvas: Locator, text: string) {
   return canvas.evaluate((labels: HTMLCanvasElement, text) => {
     // On a page from left to right a label has the direction of its own letters
@@ -141,8 +143,14 @@ async function unlike(canvas: Locator, text: string) {
         }
       return apart / all;
     };
-    const parts = [0, 0.25, 0.5, 0.75];
-    return Math.min(...parts.flatMap((x) => parts.map((y) => differs(x, y))));
+    const rows = [0, 0.25, 0.5, 0.75].map((y) => ({
+      y,
+      apart: Math.min(...[0, 0.25, 0.5, 0.75].map((x) => differs(x, y))),
+    }));
+    const { y } = rows.reduce((a, b) => (b.apart < a.apart ? b : a));
+    return Math.min(
+      ...Array.from({ length: 100 }, (_, i) => differs(i / 100, y)),
+    );
   }, text);
 }
 
@@ -200,15 +208,19 @@ test("of a crowd some labels show, and that of the node under the pointer while 
   expect(errors).toEqual([]);
 });
 
-test("the node the keyboard is on has its label, under the focus ring", async ({
+test("the node the keyboard is on has its whole label, under the focus ring", async ({
   page,
 }) => {
   const { drawing, errors } = await open(page, "long");
   await expect.poll(() => ink(drawing)).toBeGreaterThan(100);
-  const width = async () => (await picture(drawing)).find(orange).width;
-  await expect.poll(width).toBeLessThan(210);
+  // Two lines while it is cut, more for all of it
+  const height = async () => (await picture(drawing)).find(orange).height;
+  await expect.poll(height).toBeLessThan(45);
   await page.getByRole("application").getByRole("button").focus();
-  await expect.poll(width).toBeGreaterThan(250);
+  // From the middle of the drawing to the node with the label
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(height).toBeGreaterThan(70);
   // Right of the node the ring's two colours, 5 to 9 pixels from it, are whole over the label's plate
   const ring = async () => {
     const shown = await picture(drawing);
@@ -219,7 +231,7 @@ test("the node the keyboard is on has its label, under the focus ring", async ({
   };
   await expect.poll(ring).toBeGreaterThanOrEqual(1);
   await page.getByRole("application").getByRole("button").blur();
-  await expect.poll(width).toBeLessThan(210);
+  await expect.poll(height).toBeLessThan(45);
   expect(errors).toEqual([]);
 });
 
@@ -333,9 +345,9 @@ test("a label lies over the nodes and leaves the pointer to them, and assistive 
   page,
 }) => {
   const { drawing, canvas, errors } = await open(page, "pair");
-  await expect.poll(() => ink(drawing)).toBeGreaterThan(30);
   const { n1 } = await spots(drawing, ["n1"]);
   await press(page, "Select the first");
+  await expect.poll(() => ink(drawing)).toBeGreaterThan(30);
   // Within the second node, whose radius is 10 px there
   const over = async () => {
     const shown = await picture(drawing);
@@ -405,18 +417,14 @@ test("a label that runs under the package's buttons does not show through them",
   await press(page, "Select the first");
   await expect
     .poll(async () => (await picture(drawing)).find(orange).width)
-    .toBeGreaterThan(250);
+    .toBeGreaterThan(150);
   const button = page.getByRole("button", { name: "Closer", exact: true });
   const over = (await drawing.boundingBox())!;
   const box = (await button.boundingBox())!;
-  const { n0 } = await spots(drawing, ["n0"]);
-  // The node ends up 150 px left of the button and level with it
-  const by = {
-    x: box.x - over.x - 150 - n0!.x,
-    y: box.y - over.y + box.height / 2 - n0!.y,
-  };
-  await drag(page, drawing, by, n0);
-  await page.mouse.move(over.x + 5, over.y + over.height - 5);
+  // The view is moved by hand, three quarters of its width and half of its height: the node ends up left of the button
+  await page.getByRole("application").getByRole("button").focus();
+  for (const key of ["Left", "Left", "Left", "Down", "Down"])
+    await page.keyboard.press(`Shift+Arrow${key}`);
   await atRest(page, () => ink(drawing));
   // Left of it there is the label, in it there is none
   const around = async () => {
@@ -448,8 +456,9 @@ test("another font size of the page is followed at once, with nothing else chang
     let rows = 0;
     for (let y = -30; y <= 30; y += 1)
       if (
+        // Left of the root, where its name stands: at the right is that of its child
         Array.from({ length: 60 }, (_, x) =>
-          shown.at(n0!.x + 8 + x, n0!.y + y),
+          shown.at(n0!.x - 8 - x, n0!.y + y),
         ).some(orange)
       )
         rows += 1;
@@ -494,8 +503,9 @@ test("while a graph that has grown glides the earlier labels are there, and the 
     const shown = await picture(drawing);
     const at = await spots(drawing, ["n0", "added"]);
     return {
-      earlier: !!at.n0 && beside(shown, at.n0) > 10,
-      added: !!at.added && beside(shown, at.added) > 10,
+      // The root's name stands at its left, a leaf's at its right
+      earlier: !!at.n0 && beside(shown, at.n0, [-1]) > 10,
+      added: !!at.added && beside(shown, at.added, [1]) > 10,
     };
   };
   await page.clock.runFor(200);

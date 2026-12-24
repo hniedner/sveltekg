@@ -2,9 +2,12 @@
 // are.
 import { afterEach, beforeEach, vi } from "vitest";
 import type { GraphData } from "../src/lib/data.ts";
-import type { Line } from "../src/lib/edge-line.ts";
+import type { Drawn } from "../src/lib/edge-line.ts";
 import { Keys, toGraph } from "../src/lib/graph.ts";
 import { labels } from "../src/lib/labels.ts";
+import { dottedAt } from "../src/lib/legible.ts";
+import type { NameRoom } from "../src/lib/layout/drawn.ts";
+import type { Naming } from "../src/lib/layout/naming.ts";
 import type { Place, Places } from "../src/lib/layout/place.ts";
 import { resolveStyles } from "../src/lib/style.ts";
 
@@ -15,7 +18,7 @@ export const SIZE = 10;
 const seen = (text: string) => text.replace(/[\u2068\u2069]/g, "");
 
 export interface Ink {
-  readonly does: "outline" | "fill" | "plate";
+  readonly does: "outline" | "fill" | "plate" | "border";
   readonly text: string;
   readonly colour: string;
   readonly font: string;
@@ -26,12 +29,71 @@ export interface Ink {
   readonly height: number;
   /** How the lines of its outline meet */
   readonly join: string;
+  /** Of a plate or a border: its corners are cut round */
+  readonly isRounded: boolean;
+  /** Of a border or an outline: how wide, and how opaque the canvas draws then */
+  readonly line: number;
+  readonly alpha: number;
 }
 
-// A 2D context that records. A character is half as wide as the font is high, and three times that once a font has
-// loaded. As a canvas does it keeps what has been drawn since all of it was last cleared, takes no value it does not know,
+// The box around the points of a path, and whether one of its parts is curved
+function paths() {
+  let points: [number, number][] = [];
+  let isRounded = false;
+  const add = (...pairs: [number, number][]) => void points.push(...pairs);
+  const box = () => {
+    const [xs, ys] = [0, 1].map((side) => points.map((point) => point[side]));
+    const [x, y] = [Math.min(...xs), Math.min(...ys)];
+    return [x, y, Math.max(...xs) - x, Math.max(...ys) - y];
+  };
+  const rect = (x: number, y: number, width: number, height: number) =>
+    add([x, y], [x + width, y + height]);
+  return {
+    box,
+    isRounded: () => isRounded,
+    methods: {
+      beginPath: () => {
+        points = [];
+        isRounded = false;
+      },
+      closePath: () => undefined,
+      moveTo: (x: number, y: number) => add([x, y]),
+      lineTo: (x: number, y: number) => add([x, y]),
+      rect,
+      roundRect: (
+        x: number,
+        y: number,
+        width: number,
+        height: number,
+        radii: unknown = 0,
+      ) => {
+        rect(x, y, width, height);
+        isRounded = [radii].flat().some(Boolean);
+      },
+      arcTo: (x: number, y: number, to: number, down: number, r: number) => {
+        add([x, y], [to, down]);
+        isRounded ||= r > 0;
+      },
+      arc: (x: number, y: number, r: number) => {
+        add([x - r, y - r], [x + r, y + r]);
+        isRounded = true;
+      },
+      quadraticCurveTo: (a: number, b: number, x: number, y: number) => {
+        add([a, b], [x, y]);
+        isRounded = true;
+      },
+      bezierCurveTo: (...to: number[]) => {
+        add([to[0], to[1]], [to[2], to[3]], [to[4], to[5]]);
+        isRounded = true;
+      },
+    },
+  };
+}
+
+// A 2D context that records. A character is half as wide as the font is high, unless another share is given, and three
+// times that once a font has loaded. As a canvas does it keeps what has been drawn since all of it was last cleared, takes no value it does not know,
 // and writes from the right end where the page is written from right to left and nothing else is said
-function recorder(canvas: HTMLCanvasElement) {
+export function recorder(canvas: HTMLCanvasElement, share = 0.5) {
   let drawn: Ink[] = [];
   let wider = 1;
   let measured = 0;
@@ -53,7 +115,7 @@ function recorder(canvas: HTMLCanvasElement) {
     globalAlpha: 1,
   };
   let transform = [1, 0, 0];
-  let path: number[] = [];
+  const path = paths();
   const saved: [typeof fresh, number[]][] = [];
   const pixels = () => Number(/([\d.]+)px/.exec(context.font)?.[1]);
   const put = (
@@ -61,6 +123,7 @@ function recorder(canvas: HTMLCanvasElement) {
     text: string,
     colour: string,
     [x, y, width, height]: number[],
+    isRounded = false,
   ) => {
     const [scale, dx, dy] = transform;
     const ratio = window.devicePixelRatio;
@@ -74,10 +137,13 @@ function recorder(canvas: HTMLCanvasElement) {
       width: (width * scale) / ratio,
       height: (height * scale) / ratio,
       join: context.lineJoin,
+      isRounded,
+      line: (context.lineWidth * scale) / ratio,
+      alpha: context.globalAlpha,
     });
   };
   const sizeOf = (text: string) => {
-    const width = text.length * 0.5 * pixels() * wider;
+    const width = text.length * share * pixels() * wider;
     const half = pixels() / 2;
     return {
       width,
@@ -144,19 +210,21 @@ function recorder(canvas: HTMLCanvasElement) {
       const [scale, dx, dy] = transform;
       transform = [scale, dx + x * scale, dy + y * scale];
     },
-    beginPath: () => {
-      path = [];
-    },
-    closePath: () => undefined,
-    rect: (...box: number[]) => {
-      path = box;
-    },
-    roundRect: (...box: number[]) => {
-      path = box.slice(0, 4);
-    },
-    fill: () => put("plate", "", String(context.fillStyle), path),
+    ...path.methods,
+    fill: () =>
+      put("plate", "", String(context.fillStyle), path.box(), path.isRounded()),
+    stroke: () =>
+      put(
+        "border",
+        "",
+        String(context.strokeStyle),
+        path.box(),
+        path.isRounded(),
+      ),
     fillRect: (...box: number[]) =>
       put("plate", "", String(context.fillStyle), box),
+    strokeRect: (...box: number[]) =>
+      put("border", "", String(context.strokeStyle), box),
     strokeText: (text: string, x: number, y: number) =>
       put(
         "outline",
@@ -212,6 +280,10 @@ const REST = {
   isHovered: false,
 };
 
+/** The way of labels, told as the drawing is told it */
+export const wayOf = (writer: object, now: unknown): void =>
+  (writer as { setLabels?: (now: unknown) => void }).setLabels?.(now);
+
 // Three nodes in a column of 20 units: at one pixel to a unit only the hub's label has room, further in all have. A
 // fourth is further down. The hub, b, has most of the edges
 export const COLUMN: GraphData = {
@@ -232,7 +304,20 @@ export const PLACES = new Map([
 export const FAR = 1;
 export const NEAR = 8;
 
-// `full`: pixels to a unit from which nodes are drawn at their full size. The whole graph is seen at 1
+// What a layout in one column tells of the names: each stands right of its node, on one line, or waits
+function inColumn({ nodes }: GraphData): Naming {
+  const room: NameRoom = { side: "right", lines: 1, width: 200, only: true };
+  const order = nodes.map(({ id }) => id);
+  return {
+    order,
+    ranks: new Map(),
+    parents: new Map(),
+    rooms: new Map(order.map((id) => [id, room])),
+  };
+}
+
+// `full`: pixels to a unit from which nodes are drawn at their full size; further out they shrink with the distances, but
+// stay dots, as the view has it. The whole graph is seen at 1. The names are those of a layout in one column
 export function stage(data = COLUMN, places: Places = PLACES, full = 0) {
   const element = document.createElement("div");
   // As the stylesheet has it: the token --skg-label is the element's colour
@@ -256,12 +341,7 @@ export function stage(data = COLUMN, places: Places = PLACES, full = 0) {
   let from: Place = { x: 100, y: 600 };
   const marks = new Map<string, Partial<Record<Mark, boolean>>>();
   let hoveredEdge: string | undefined;
-  let line: Line | undefined = { path: "line", curvature: 0 };
-  // As the library has it of an edge that is alone
-  let parallelCount = 1;
   const redraw = vi.fn();
-  // Asked for with each choice
-  const closest = vi.fn(() => 1 / 20);
   let share = 1;
   const it = labels(canvas, {
     element,
@@ -277,15 +357,14 @@ export function stage(data = COLUMN, places: Places = PLACES, full = 0) {
       getEdgeState: (key: string) => ({
         muted: false,
         isHovered: key === hoveredEdge,
-        parallelCount,
       }),
-      getEdgeDisplayData: () => line,
     },
-    closest,
     // As the view answers it: now, or at another ratio of the camera
     share: (ratio = whole / zoom) =>
-      full === 0 ? share : Math.min(1, whole / ratio / full),
-    hasRoom: () => full === 0,
+      full === 0 ? share : dottedAt(Math.min(1, whole / ratio / full), SIZE),
+    // Of a view that shows only a part
+    middle: () => undefined,
+    covers: () => [],
     redraw,
   });
   const look = () => {
@@ -300,13 +379,14 @@ export function stage(data = COLUMN, places: Places = PLACES, full = 0) {
     const { x, y } = graph.getNodeAttributes(keys.of(id));
     return { x: from.x + x * zoom, y: from.y - y * zoom };
   };
-  it.moved({ arrived: true });
+  it.moved({ arrived: true, naming: inColumn(data) });
   return {
     it,
     element,
     canvas,
     redraw,
-    closest,
+    /** Another way of labels */
+    way: (now: unknown) => wayOf(it, now),
     setShare: (now: number) => {
       share = now;
     },
@@ -316,11 +396,9 @@ export function stage(data = COLUMN, places: Places = PLACES, full = 0) {
     setRoom: (now: number) => {
       room = now;
     },
-    /** How the library draws the edges, if it has yet, and how many there are between the same nodes */
-    setLine: (now: Line | undefined, count = 1) => {
-      line = now;
-      parallelCount = count;
-    },
+    /** The line of an edge, by its place in the data, as a layout or a style has it */
+    setLine: (index: number, line: Drawn) =>
+      graph.mergeEdgeAttributes(String(index), line),
     measured,
     made,
     drawn,

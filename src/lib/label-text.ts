@@ -2,23 +2,41 @@
 
 /** The largest width of a label, in pixels */
 export const WIDEST = 200;
+/** How far the ground of a label reaches beside its text, in pixels */
+export const BEYOND = 3;
+
+const LONGEST = 200;
+// Not half of a character of two code units
+const HALF = /[\uD800-\uDBFF]$/;
+
+/**
+ * As much of a label as is ever drawn and measured: by mistake it can be a whole text, or in unchecked data a number or
+ * missing
+ */
+export function written(label: string | null | undefined): string {
+  const text = String(label ?? "");
+  return text.length > LONGEST
+    ? `${text.slice(0, LONGEST - 1).replace(HALF, "")}…`
+    : text;
+}
 
 // Of what a reader takes for one character, and not of its parts
 const characters = new Intl.Segmenter();
 
-/** The label, or as much of its beginning as fits into the largest width with an ellipsis. `width` measures a text */
+/** The label, or as much of its beginning as fits into `most` pixels with an ellipsis. `width` measures a text */
 export function shorten(
   label: string,
   width: (text: string) => number,
+  most = WIDEST,
 ): string {
-  if (width(label) <= WIDEST) return label;
+  if (width(label) <= most) return label;
   const parts = Array.from(characters.segment(label), ({ segment }) => segment);
   const cut = (count: number) => `${parts.slice(0, count).join("")}…`;
   let fits = 0;
   let wide = parts.length;
   while (wide - fits > 1) {
     const half = Math.floor((fits + wide) / 2);
-    if (width(cut(half)) <= WIDEST) fits = half;
+    if (width(cut(half)) <= most) fits = half;
     else wide = half;
   }
   return cut(fits);

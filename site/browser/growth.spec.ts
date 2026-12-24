@@ -79,7 +79,7 @@ test("an expanded node stays at its pixels while the hierarchy is laid out again
   page,
 }) => {
   const { drawing, errors, before } = await open(page);
-  await press(page, "Expand", 9);
+  await press(page, "Expand", 19);
   // On the way, and at the end
   await page.clock.runFor(200);
   await expect.poll(() => offNow(drawing, { child: before.child })).toEqual([]);
@@ -105,7 +105,7 @@ test("what an expansion moves glides there within about half a second, the new n
   page,
 }) => {
   const { drawing, errors, before } = await open(page);
-  await press(page, "Expand", 9);
+  await press(page, "Expand", 19);
   await page.clock.runFor(200);
   // On the way: no longer where it was
   await expect
@@ -139,7 +139,7 @@ for (const [why, prepare] of STILL)
   }) => {
     await prepare(page);
     const { drawing, errors, before } = await open(page);
-    await press(page, "Expand", 9);
+    await press(page, "Expand", 19);
     // Three frames
     await page.clock.runFor(50);
     await expect
@@ -159,13 +159,13 @@ test("a change during a glide goes on from where the nodes are", async ({
   page,
 }) => {
   const { drawing, errors, before } = await open(page);
-  await press(page, "Expand", 9);
+  await press(page, "Expand", 19);
   await page.clock.runFor(200);
   await expect
     .poll(() => fromNow(drawing, "parent", before.parent))
     .toBeGreaterThan(5);
   const mid = await drawn(drawing);
-  await press(page, "Expand further", 11);
+  await press(page, "Expand further", 23);
   // One frame
   await page.clock.runFor(16);
   await expect
@@ -182,7 +182,7 @@ test("a node taken hold of during a glide follows the pointer, and the others ar
 }) => {
   const other = await context.newPage();
   const undisturbed = await open(other);
-  await press(other, "Expand", 9);
+  await press(other, "Expand", 19);
   await other.clock.runFor(2000);
   await expect
     .poll(async () => (await drawn(undisturbed.drawing)).parent.x)
@@ -191,7 +191,7 @@ test("a node taken hold of during a glide follows the pointer, and the others ar
   await other.close();
 
   const { drawing, errors, before } = await open(page);
-  await press(page, "Expand", 9);
+  await press(page, "Expand", 19);
   await page.clock.runFor(200);
   await expect
     .poll(() => fromNow(drawing, "parent", before.parent))
@@ -205,7 +205,11 @@ test("a node taken hold of during a glide follows the pointer, and the others ar
   // The drawing library starts a drag where the first movement ends
   await page.mouse.move(x - 1, y + 1);
   await page.mouse.move(x - 90, y + 60, { steps: 5 });
-  const dropped = { x: mid.parent.x - 90, y: mid.parent.y + 60 };
+  // As far from where it was read as the pointer went, to a few pixels: what is drawn during a glide is a frame behind
+  const pointed = { x: mid.parent.x - 90, y: mid.parent.y + 60 };
+  await page.clock.runFor(16);
+  await expect.poll(() => fromNow(drawing, "parent", pointed)).toBeLessThan(10);
+  const dropped = (await drawn(drawing)).parent;
   // Held while the rest of the glide goes by
   await page.clock.runFor(2000);
   await expect.poll(() => offNow(drawing, { parent: dropped })).toEqual([]);

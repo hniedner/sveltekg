@@ -903,6 +903,14 @@ an edge too
 
 The accessible name of the graph
 
+##### labels?
+
+> `optional` **labels?**: `"off"` \| `"plain"` \| `"pills"`
+
+How the names of the nodes are written over the drawing, `plain` by default. `off`: only those of the hovered node,
+the one the keyboard is on, the selected ones and the spotlit one. `pills`: each on a rounded ground with a border,
+which may cover lines where there is no free ground
+
 ##### layout?
 
 > `optional` **layout?**: [`GraphLayout`](#graphlayout) \| [`LayoutFunction`](#layoutfunction)\<`Node`, `Edge`\>
@@ -980,7 +988,9 @@ As `onedgecontextmenu`, beside the nodes and edges
 > `optional` **oncurrent?**: (`node`) => `void`
 
 Hears which node the keys act on: when the focus arrives in the drawing and when it goes to another node, by the
-keyboard or a press
+keyboard or a press. Also when that node is no longer drawn while the focus is in the drawing: then of the nearest one,
+to which the focus goes. So it does not always follow what the user does; compare before you write it into a state that
+comes back to the graph
 
 ###### Parameters
 
@@ -1170,10 +1180,11 @@ with the most edges.
 
 ##### direction?
 
-> `readonly` `optional` **direction?**: `"BT"` \| `"TB"` \| `"LR"` \| `"RL"`
+> `readonly` `optional` **direction?**: `"auto"` \| `"BT"` \| `"TB"` \| `"LR"` \| `"RL"`
 
-For `hierarchy`: where an edge leads, from its source to its target. `BT`, bottom to top, is the default: with
-edges from child to parent the parents are on top.
+For `hierarchy`: where an edge leads, from its source to its target. With edges from child to parent `BT`, bottom to
+top, has the parents on top, and `RL` has them at the left. `auto`, the default, is the one of these two that
+shows more names, or of two alike in that the larger one. With edges from parent to child `TB` and `LR` draw the same pictures.
 
 ##### hierarchyTypes?
 
@@ -1360,7 +1371,8 @@ The node or edge whose callback answered it; without one it is the graph's style
 
 > **GraphLayout** = `"auto"` \| `"force"` \| `"hierarchy"` \| `"radial"` \| `"concentric"` \| `"grid"`
 
-`auto` is `hierarchy` when `hierarchyTypes` names types of the data's edges, otherwise `force`
+`auto` is `radial` where one node is joined to more than half of the others, three at least; otherwise `hierarchy`
+where most edges are of the `hierarchyTypes` or all of them are nearly a tree; else `force`
 
 ***
 

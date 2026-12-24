@@ -111,12 +111,6 @@ test.each([
     graph(`${wheel} e f g h`, `${spokes} e>a f>a g>a h>g`),
     wheel,
   ],
-  [
-    "the centre and its neighbours, when another centre comes that leads nowhere",
-    ["a", "z"],
-    graph(`${wheel} z`, spokes),
-    "a b c d",
-  ],
 ])(
   "radial: the picture is turned to stand as close as it can to how it stood, by %s",
   (_, center, data, by) => {

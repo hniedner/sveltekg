@@ -11,6 +11,7 @@
   import GraphText from "./GraphText.svelte";
   import type { Positions } from "./layout/positions.ts";
   import { listener, warn } from "./issues.js";
+  import { labelWayOf } from "./label-way.js";
   import { follow, FRAMES } from "./layout/settle.js";
   import { menuOf, type Menus } from "./menu-press.js";
   import { DEFAULT_MESSAGES, mergeMessages } from "./messages.js";
@@ -19,7 +20,7 @@
   import { own } from "./own.js";
   import { PicturesAsked } from "./pictures-asked.svelte.js";
   import { Pointer, type Handlers } from "./pointer.js";
-  import { after, NO_WISH, present, type Shown, type Wish } from "./present.js";
+  import { present, type Shown, type Wish } from "./present.js";
   import { start, untracked, type Stage } from "./stage.js";
   import { edgeMuted, nodeStates } from "./states.js";
   import { resolveStyles } from "./style.js";
@@ -38,12 +39,14 @@
   } from "./types.ts";
   import { visibleData } from "./visible.js";
   import { webGL2 } from "./webgl.js";
+  import { Wishes } from "./wishes.js";
 
   const {
     nodes,
     edges,
     label,
     layout = "auto",
+    labels,
     layoutOptions,
     onlayout,
     graphStyle,
@@ -68,6 +71,7 @@
   }: GraphViewProps<Node, Edge> = $props();
 
   type Asks<Of, Answer> = ((of: Of) => Answer) | undefined;
+  type Styling<Of, Look> = Asks<Of, SomeOf<Look> | undefined>;
 
   const words = $derived(mergeMessages(DEFAULT_MESSAGES, messages));
   // Each on its own first: props that are spread all count as changed when one of them is, and only a derived value
@@ -79,12 +83,8 @@
   const sameShowEdge = $derived(own<Asks<GraphEdge, boolean>>(showEdge));
   const visible = $derived(visibleData(data, sameShowNode, sameShowEdge));
   const sameGraphStyle = $derived(graphStyle);
-  const sameNodeStyle = $derived(
-    own<Asks<GraphNode, SomeOf<NodeStyle> | undefined>>(nodeStyle),
-  );
-  const sameEdgeStyle = $derived(
-    own<Asks<GraphEdge, SomeOf<EdgeStyle> | undefined>>(edgeStyle),
-  );
+  const sameNodeStyle = $derived(own<Styling<GraphNode, NodeStyle>>(nodeStyle));
+  const sameEdgeStyle = $derived(own<Styling<GraphEdge, EdgeStyle>>(edgeStyle));
   const styles = $derived(
     resolveStyles(visible, {
       graphStyle: sameGraphStyle,
@@ -101,7 +101,7 @@
   let stage = $state.raw<Stage>();
   // What the methods below ask for; the effect that draws does it, with the data and options as they are by then
   let asked = $state(0);
-  let wish = NO_WISH;
+  const wishes = new Wishes();
   // No drawing at all, or one the browser has taken away for now
   let without = $state<"unsupported" | "failed">();
   // The browser draws without a graphics card: each picture takes long
@@ -126,7 +126,7 @@
 
   // Untracked: an application may call the methods from an effect of its own
   function ask(more: Partial<Wish>): void {
-    wish = { ...wish, ...more };
+    wishes.ask(more);
     untrack(() => (asked += 1));
   }
 
@@ -140,7 +140,7 @@
     ask({ whole: true, zoom: 0, to: undefined });
   }
 
-  const zoomBy = (steps: number) => ask({ zoom: wish.zoom + steps });
+  const zoomBy = (steps: number) => ask({ zoom: wishes.zoom + steps });
 
   /** Moves the view one step closer, down to a twentieth of the graph, or in a large one until neighbours are far apart */
   export function zoomIn(): void {
@@ -187,13 +187,15 @@
 
   // Draws into the element; returns what ends that
   function begin(element: HTMLElement): () => void {
-    // Asked for while there was nothing to see
-    wish = { ...wish, zoom: 0 };
+    wishes.begin();
     const end = start(element, pointer, {
       press: (node) => keys?.press(node),
       menu: (under) => menuOf(under, menus),
       lost: (now) => (lost = now),
       answered: () => (asked += 1),
+      seen(isOther) {
+        if (wishes.seen(isOther)) asked += 1;
+      },
       ready: (now) => (stage = now),
       failed: () => (without = "failed"),
     });
@@ -224,17 +226,8 @@
     tell(issues);
   }
 
-  // Out of sight a zoom waits for the end, and counts from what the view shows then
-  function zoomOrWait(drawing: Stage["drawing"], { zoom, still }: Wish): void {
-    if (zoom === 0) return;
-    if (still && untrack(() => moving)) wish = { ...wish, zoom };
-    else drawing.zoom(zoom, still);
-  }
-
-  function arrived(): void {
-    moving = undefined;
-    if (wish.zoom !== 0) asked += 1;
-  }
+  // Before the effect below: the first picture has them that way
+  $effect(() => stage?.drawing.setLabels(labelWayOf(labels)));
 
   $effect(() => {
     void asked;
@@ -250,13 +243,10 @@
     };
     still = isStill();
     // Taken before: what is drawn may have the application ask for more, which is for the next time
-    const now = { ...wish, still: untrack(() => still) };
-    wish = NO_WISH;
+    const now = { ...wishes.take(), still: untrack(() => still) };
     shown = present(drawing, positions, shown, view, { ...now, zoom: 0 });
     ({ moving, awaited } = positions);
-    zoomOrWait(drawing, now);
-    // The answer is shown whole, and then what is asked for until it is there
-    if (awaited === "anew") wish = after(now, wish);
+    if (wishes.did(stage, now)) untrack(() => (asked += 1));
     if (!awaited) report(positions);
   });
 
@@ -264,8 +254,7 @@
   $effect(() => {
     void asked;
     if (!without || !text) return;
-    const { to } = wish;
-    wish = NO_WISH;
+    const { to } = wishes.take();
     if (to !== undefined) void untrack(() => text!.goTo(to));
   });
 
@@ -273,10 +262,12 @@
   $effect(() => {
     if (!stage || lost || !moving) return;
     const { drawing, positions } = stage;
-    return follow(positions, FRAMES, (places, done) => {
+    return follow(positions, FRAMES, (places, done, runOf) => {
       // Behind the notice only the end is to be seen
-      if (done || !still) drawing.place(places, done, still);
-      if (done) arrived();
+      if (done || !still) drawing.place(places, done, still, runOf);
+      if (!done) return;
+      moving = undefined;
+      if (wishes.zoom !== 0) asked += 1;
     });
   });
 
@@ -291,7 +282,8 @@
   $effect(() => stage?.drawing.setDraggable(draggable));
 
   const toBeSeen = $derived(arranging || lost ? undefined : stage?.drawing);
-  setOver({ drawing: () => toBeSeen, words: () => words });
+  const unseen = () => !toBeSeen;
+  setOver({ drawing: () => stage?.drawing, unseen, words: () => words });
 
   const pictures = new PicturesAsked(() => ({
     no: data.nodes.length === 0 ? "empty" : notice,

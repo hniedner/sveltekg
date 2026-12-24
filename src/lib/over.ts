@@ -4,8 +4,13 @@ import type { Drawing } from "./drawing-types.ts";
 import type { GraphViewMessages } from "./types.ts";
 
 export interface Over {
-  /** Undefined while there is none to be seen */
+  /** Undefined while there is none */
   readonly drawing: () => Drawing | undefined;
+  /**
+   * The drawing is out of sight, as its nodes are still on their way or the browser has taken it away: so is what lies
+   * over it, but in its place
+   */
+  readonly unseen: () => boolean;
   readonly words: () => GraphViewMessages;
 }
 

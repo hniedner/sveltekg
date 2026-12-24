@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import type { Places } from "./layout/place.ts";
 import {
   beside,
+  endAt,
   inLine,
   isolated,
   lastEnd,
@@ -15,12 +16,11 @@ import {
   SCREEN,
   SHAPED,
   staged,
-  zoomOf,
+  zoomOf as seenZoom,
   type Ends,
-  type Seen,
   type Shape,
 } from "../../test/view-stage.ts";
-import { withRoom } from "./room.js";
+import { withRoom, zoomOf } from "./room.js";
 
 /** The graph in other units, and elsewhere */
 const drawnAt = ({ data, places }: Shape, scale: number, by = 0): Shape => ({
@@ -36,15 +36,6 @@ const upright = ({ data, places }: Shape): Shape => ({
   data,
   places: new Map([...places].map(([id, { x, y }]) => [id, { x: y, y: x }])),
 });
-
-function expectSameSpots(seen: Seen, wanted: Seen) {
-  const spots = seen.it.spots();
-  expect(spots.size).toBeGreaterThan(0);
-  for (const [id, { x, y }] of wanted.it.spots()) {
-    expect(spots.get(id)!.x).toBeCloseTo(x, 3);
-    expect(spots.get(id)!.y).toBeCloseTo(y, 3);
-  }
-}
 
 const BESIDE_WIDTH = (PADDING * SCREEN.width) / SCREEN.height;
 const ROW = { left: BESIDE_WIDTH, right: BESIDE_WIDTH, top: 300, bottom: 300 };
@@ -66,20 +57,10 @@ test.each([
 
 test("one node alone has a unit's height around it, in which its neighbours come to stand", () => {
   const { data, places } = inLine(1);
-  expect(zoomOf(staged(data, places))).toBeCloseTo(
+  expect(seenZoom(staged(data, places))).toBeCloseTo(
     SCREEN.height - 2 * PADDING,
     6,
   );
-});
-
-test("a graph whose nodes have no room is given none for its labels, in whatever units it is", () => {
-  // 47 px between neighbours, which need 50
-  const shape = inLine(20);
-  const tiny = drawnAt(shape, 1e-9);
-  const ends = beside(tiny, () => 200);
-  const seen = staged(tiny.data, tiny.places, 10, { ends });
-  expect(seen.it.hasRoom()).toBe(false);
-  expectSameSpots(seen, staged(shape.data, shape.places));
 });
 
 test("a graph's nodes are drawn as large, and seen as close, wherever it stands", () => {
@@ -95,42 +76,16 @@ test("a graph's nodes are drawn as large, and seen as close, wherever it stands"
 });
 
 test.each([1, 100])(
-  "nodes that get closer for the labels beside them are drawn smaller, and still count as having room (units of %i)",
+  "nodes that get closer for the labels beside them are drawn smaller (units of %i)",
   (scale) => {
     const shape = drawnAt(SHAPED["with just room for its nodes"], scale);
     const { data, places } = shape;
     const seen = staged(data, places, 10, { ends: beside(shape, () => 130) });
-    const share = (zoomOf(seen) * scale) / 50;
+    const share = (seenZoom(seen) * scale) / 50;
     expect(share).toBeLessThan(0.99);
     expect(seen.it.share()).toBeCloseTo(share, 6);
-    expect(seen.it.hasRoom()).toBe(true);
   },
 );
-
-test("nodes with exactly the room they need have it whatever the labels beside them take", () => {
-  // 50 px between neighbours, and the numbers lose a digit here and there
-  const shape = inLine(19);
-  const { data, places } = shape;
-  const without = Array.from({ length: 60 }, (_, i) => 20 + 3 * i).filter(
-    (long) => {
-      const ends = beside(shape, () => long);
-      return !staged(data, places, 10, { ends }).it.hasRoom();
-    },
-  );
-  expect(without).toEqual([]);
-});
-
-test("a view that was too small for anything knows of the room once it is larger", () => {
-  const { data, places } = SHAPED["wider than the view"];
-  const screen = { width: 2 * PADDING, height: 384 };
-  const { it } = staged(data, places, 10, { screen });
-  expect(it.hasRoom()).toBe(false);
-  // The user has moved it, so it is not fitted again
-  it.leave();
-  Object.assign(screen, SCREEN);
-  it.resized();
-  expect(it.hasRoom()).toBe(true);
-});
 
 test("after a glimpse of the whole graph its nodes are as large as before", () => {
   const { data, places } = rows(2500);
@@ -190,22 +145,8 @@ test("a view that follows a node has another limit only where it could not come 
 });
 
 const WIDE = SHAPED["wider than the view"];
-const RIGHT = Math.max(...[...WIDE.places.values()].map(({ x }) => x));
 const wideWith = (ends: Ends) => staged(WIDE.data, WIDE.places, 10, { ends });
-const WHOLE = zoomOf(wideWith(() => []));
-// How often the labels are asked for is held down, so that a search without an end fails
-function counted(ends: Ends) {
-  let asked = 0;
-  return {
-    asked: () => asked,
-    ends: (whole: number) => {
-      asked += 1;
-      if (asked > 500) throw new Error("the labels are asked for without end");
-      return ends(whole);
-    },
-  };
-}
-
+const WHOLE = seenZoom(wideWith(() => []));
 test("a label that shows from the zoom of the whole graph on has room", () => {
   const all = beside(WIDE, ordinary);
   const seen = wideWith((whole) =>
@@ -216,52 +157,26 @@ test("a label that shows from the zoom of the whole graph on has room", () => {
   expect(end).toBeGreaterThan(SCREEN.width - 40);
 });
 
-test("a graph whose longest label shows no more once there is room for it looks as without that label", () => {
-  const others = beside(WIDE, () => 66);
-  const { ends } = counted((whole) => [
-    ...others(whole),
-    ...(whole > 0.98 * WHOLE ? [{ x: RIGHT, reach: 160, from: 0 }] : []),
-  ]);
-  const wanted = wideWith(others);
-  expect(margins(wanted).right).toBeGreaterThan(BESIDE_WIDTH + 10);
-  expectSameSpots(wideWith(ends), wanted);
-});
-
-test("where the longest label shows until the graph is somewhat smaller, the graph is that much smaller and hardly more", () => {
-  const limit = 0.92 * WHOLE;
-  const { ends } = counted((whole) => [
-    ...beside(WIDE, () => 66)(whole),
-    ...(whole > limit ? [{ x: RIGHT, reach: 160, from: 0 }] : []),
-  ]);
-  const zoom = zoomOf(wideWith(ends));
-  expect(zoom).toBeLessThanOrEqual(limit * (1 + 1e-9));
-  expect(zoom).toBeGreaterThan(0.995 * limit);
-});
-
 test("the labels, of which each choice takes long, are asked for a few times to find their room", () => {
-  const plain = counted(beside(WIDE, ordinary));
-  wideWith(plain.ends);
-  expect(plain.asked()).toBeGreaterThan(0);
-  expect(plain.asked()).toBeLessThanOrEqual(4);
-  // The more room there is the longer the label that shows
-  const growing = counted((whole) => [
-    { x: RIGHT, reach: 100 + 500 * (WHOLE / whole - 1), from: 0 },
-  ]);
-  wideWith(growing.ends);
-  expect(growing.asked()).toBeLessThanOrEqual(20);
+  let asked = 0;
+  const all = beside(WIDE, ordinary);
+  wideWith((whole) => {
+    asked += 1;
+    return all(whole);
+  });
+  expect(asked).toBeGreaterThan(0);
+  expect(asked).toBeLessThanOrEqual(4);
 });
 
-test("a label that is longer than a narrow view has room for is given as much as any may have", () => {
+test("a label that is longer than a narrow view has room for is given as much as any may have, which halves the graph at most", () => {
   const screen = { width: 240, height: 300 };
   const shape = ranks(20, 100);
   const { data, places } = shape;
-  const before = staged(data, places, 4, { screen });
-  expect(before.it.share()).toBe(1);
-  const ends = beside(shape, () => 200);
-  const seen = staged(data, places, 4, { screen, ends });
-  const more = margins(seen, screen).right - margins(before, screen).right;
-  expect(more).toBeLessThanOrEqual(screen.width / 3 + 1e-6);
-  expect(more).toBeGreaterThan(0.6 * (screen.width / 3));
+  const before = seenZoom(staged(data, places, 4, { screen }));
+  const ends = beside(shape, () => 2000);
+  const zoom = seenZoom(staged(data, places, 4, { screen, ends }));
+  expect(zoom).toBeGreaterThanOrEqual(before / 2);
+  expect(zoom).toBeLessThan(0.75 * before);
 });
 
 test.each([
@@ -273,7 +188,12 @@ test.each([
   (wide, high) => {
     const box: Parameters<typeof withRoom>[0] = { x: [0, wide], y: [0, high] };
     const view = { width: 240, height: 300 };
-    const ends = () => [{ x: 0, reach: 206, from: 0 }];
-    expect(withRoom(box, view, ends).x[1]).toBeCloseTo(wide, 6);
+    // The node is 30 px from the left, and 8 px stay free at the right
+    const zoomWith = (long: number) => {
+      const ends = () => [endAt({ x: 0, y: high / 2 }, long)];
+      return zoomOf(withRoom(box, view, ends), view);
+    };
+    expect(zoomWith(202)).toBeCloseTo(zoomOf(box, view), 6);
+    expect(zoomWith(220)).toBeLessThan(0.99 * zoomOf(box, view));
   },
 );

@@ -1,7 +1,14 @@
 // What a node or edge looks like in each state, as the drawing library asks for it.
 import { expect, test } from "vitest";
 import { toGraph } from "./graph.ts";
-import { borderShare, depth, doubled, ofEdge, ofNode } from "./state-fields.ts";
+import {
+  borderShare,
+  depth,
+  doubled,
+  edgeDepth,
+  ofEdge,
+  ofNode,
+} from "./state-fields.ts";
 import { resolveStyles } from "./style.ts";
 import type { GraphStyle } from "./types.ts";
 import { graph } from "../../test/graphs.ts";
@@ -74,4 +81,11 @@ test.each([
   expect(ofEdge("width")(edge, state)).toBe(width);
   // As the drawing library is told
   expect(doubled(ofEdge("width"))(edge, state)).toBe(2 * Number(width));
+});
+
+test("the edge under the pointer is drawn over the others, and a muted one is not", () => {
+  const [hovered, muted] = [true, false].map((isHovered) =>
+    edgeDepth(edge, { isHovered, muted: !isHovered }),
+  );
+  expect([hovered, muted]).toEqual(["topEdges", "edges"]);
 });

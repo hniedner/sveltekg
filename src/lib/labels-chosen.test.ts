@@ -26,11 +26,12 @@ test("a drawing without any room from the start has no labels, and has them once
 test("in a crowd too the choice is kept while the view stays", () => {
   const { texts, move, it } = stage(COLUMN, PLACES, 3);
   const before = texts();
-  expect(before).not.toContain("Label a");
+  // The hub's name stands above its row, where that of c would be
+  expect(before).not.toContain("Label c");
   move("b", AWAY);
   expect(texts()).toEqual(before);
   it.changed();
-  expect(texts()).toContain("Label a");
+  expect(texts()).toContain("Label c");
 });
 
 test("after a picture of another size the labels are those from before it", () => {
@@ -73,7 +74,7 @@ test("the room a label is said to take ends where the label does", () => {
   const reaches = it
     .ends(FAR)
     .filter(({ from }) => from <= FAR)
-    .map(({ reach }) => reach);
+    .map(({ right }) => right);
   expect(reaches).toHaveLength(HUBS.length);
   reaches.forEach((reach, i) => expect(reach).toBeCloseTo(wanted[i], 10));
 });
@@ -81,26 +82,24 @@ test("the room a label is said to take ends where the label does", () => {
 test("the room for labels is that of the font the element has by then, also before they are drawn in it", () => {
   const { it, element, texts } = stage();
   texts();
-  const longest = () => Math.max(...it.ends(FAR).map(({ reach }) => reach));
+  const longest = () => Math.max(...it.ends(FAR).map(({ right }) => right));
   const before = longest();
   element.style.font = "32px Georgia";
   expect(longest()).toBeGreaterThan(before + 50);
 });
 
 test("a label that shows from the very zoom the whole graph has is drawn there, and has room made for it", () => {
-  // The steps between the furthest and the closest view are such that one is the whole graph, but for the last digits.
-  // At the one before, the labels are too close to each other
+  // Rows of 16 pixels that are 18 apart when the graph is whole, and too close at each step further away
   const nodes = ["a", "b"].map((id) => ({ id, label: `Label ${id}` }));
   const places = new Map([
     ["a", { x: 0, y: 0 }],
-    ["b", { x: 0, y: 60 }],
+    ["b", { x: 0, y: 18 }],
   ]);
-  const { it, texts, closest, zoomTo } = stage({ nodes, edges: [] }, places);
-  closest.mockReturnValue(4 ** (-8 / 3));
+  const { it, texts, zoomTo } = stage({ nodes, edges: [] }, places);
   expect(texts()).toEqual(["Label a", "Label b"]);
   const room = () => it.ends(FAR).filter(({ from }) => from <= FAR);
   expect(room()).toHaveLength(2);
   // And no sooner
-  zoomTo(0.99 * FAR);
+  zoomTo(0.8 * FAR);
   expect(texts()).toEqual(["Label a"]);
 });

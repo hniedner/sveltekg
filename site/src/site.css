@@ -40,6 +40,16 @@ button:not([class]) {
   overflow: hidden;
   transform: translateX(1px);
 }
+/* The drawing before all else: a screenshot of it then begins with a whole pixel, and nothing grows its width */
+.drawing-first {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+}
+.drawing-first > .drawn {
+  order: -1;
+  width: 600px;
+}
 /* Its own size, wherever the window ends */
 .at-corner {
   width: 600px;
@@ -68,6 +78,52 @@ button:not([class]) {
   left: 8px;
   color: CanvasText;
   background: Canvas;
+}
+/* The three sizes of a drawing that the promises about layouts and names are made for */
+.props {
+  --skg-height: 720px;
+  width: 1280px;
+}
+.props-middle {
+  --skg-height: 560px;
+  width: 820px;
+}
+.props-narrow {
+  --skg-height: 480px;
+  width: 390px;
+}
+/* Taken off a screenshot, to see what is under it */
+.props-unseen {
+  visibility: hidden;
+}
+/* A panel that opens in steps, to the height that a drawing has by itself */
+@property --opened {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 384px;
+}
+@keyframes open {
+  from {
+    --opened: 6px;
+  }
+}
+.opening {
+  --skg-height: var(--opened);
+  animation: open 600ms linear;
+}
+/* The same by a transition, slow enough for something to be asked for on the way */
+.sliding {
+  --skg-height: var(--opened);
+  transition: --opened 2s linear;
+}
+@starting-style {
+  .sliding {
+    --opened: 6px;
+  }
+}
+/* Said in a notation that browsers do not compute to rgb() */
+.dark-drawing {
+  --skg-drawing: oklch(0.21 0.03 265);
 }
 /* The page in the README's picture */
 .readme {

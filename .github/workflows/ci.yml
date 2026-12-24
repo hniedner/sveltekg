@@ -77,6 +77,8 @@ jobs:
       fail-fast: false
       matrix:
         engine: [chromium, firefox, webkit]
+        # The specs in two halves: the whole of them takes Chromium, which draws in software here, some 15 minutes
+        half: [1, 2]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     container:
@@ -98,12 +100,14 @@ jobs:
       - name: Build the site and run the engine's specs
         env:
           ENGINE: ${{ matrix.engine }}
+          HALF: ${{ matrix.half }}
         run: |
           pnpm run site:build
           # Firefox on Linux gives no WebGL without a display, also when headless; xvfb is in the image
-          xvfb-run -a pnpm exec playwright test --project "${ENGINE}"
+          xvfb-run -a pnpm exec playwright test --project "${ENGINE}" --shard "${HALF}/2"
       # The packed package in an application of its own, on the oldest Svelte it supports
       - name: Install the package as an adopter and open the application
+        if: ${{ matrix.half == 1 }}
         env:
           ENGINE: ${{ matrix.engine }}
         run: |
@@ -113,7 +117,7 @@ jobs:
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: browser-results-${{ matrix.engine }}-${{ github.run_attempt }}
+          name: browser-results-${{ matrix.engine }}-${{ matrix.half }}-${{ github.run_attempt }}
           path: test-results/
           if-no-files-found: ignore
 

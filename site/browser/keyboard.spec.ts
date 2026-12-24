@@ -377,10 +377,21 @@ test("the button stays on its node through a pan by the pointer, the wheel, a na
     await over(page, "e");
     return now.e!;
   };
+  // To a pixel: WebKit may draw a node half of one further after the view has been away
+  const atHome = () =>
+    expect
+      .poll(async () => {
+        const now = await spots(drawing);
+        return ALL.filter((id) => {
+          const [is, was] = [now[id], home[id]!];
+          return !is || Math.hypot(is.x - was.x, is.y - was.y) > 1;
+        });
+      })
+      .toEqual([]);
   await drag(page, drawing, { x: 60, y: 30 });
   expect((await moved()).x).toBeGreaterThan(home.e!.x + 30);
   await act(page, "Fit");
-  await expect.poll(() => spots(drawing)).toEqual(home);
+  await atHome();
   await over(page, "e");
 
   await drawing.hover({ position: home.e! });
@@ -388,7 +399,7 @@ test("the button stays on its node through a pan by the pointer, the wheel, a na
   await expect.poll(() => spread(drawing, home.f!)).toBeGreaterThan(1.2);
   await moved();
   await act(page, "Fit");
-  await expect.poll(() => spots(drawing)).toEqual(home);
+  await atHome();
 
   await act(page, "Narrow");
   await expect.poll(() => spots(drawing, ["e"])).not.toEqual({ e: home.e });
@@ -512,7 +523,8 @@ test("an arrow to a node out of view brings it into view without a change of the
   await page.emulateMedia({ reducedMotion: "reduce" });
   const { drawing, home } = await open(page);
   await enter(page, browserName);
-  await press(page, "+", "+", "+");
+  // So many that the outer column is out of view
+  await press(page, "+", "+", "+", "+", "+");
   await expect.poll(() => inside(drawing, "f")).toBeUndefined();
   for (const [key, id] of [
     ["ArrowRight", "f"],
@@ -523,7 +535,7 @@ test("an arrow to a node out of view brings it into view without a change of the
     await current(page, id);
   }
   // A node is as large at every zoom. As many steps back, two of them are as far apart as at first
-  await press(page, "-", "-", "-");
+  await press(page, "-", "-", "-", "-", "-");
   await expect
     .poll(async () => {
       const { f, i } = await spots(drawing, ["f", "i"]);
@@ -544,7 +556,7 @@ for (const [why, prepare, onTheNextFrames] of MOTION) {
     const { drawing } = await open(page);
     await page.clock.pauseAt(Date.now() + 60_000);
     await enter(page, browserName);
-    for (const key of ["+", "+", "+"]) {
+    for (const key of ["+", "+", "+", "+", "+"]) {
       await press(page, key);
       await page.clock.runFor(5000);
     }

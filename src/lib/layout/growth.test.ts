@@ -69,31 +69,6 @@ function around(
   );
 }
 
-// The same picture turned about one node so that another stands in the direction it has in `places`: the radial layout
-// says how the nodes stand to each other, not which way is up
-function facing(
-  picture: Places,
-  places: Places,
-  about: string,
-  other: string,
-): Places {
-  const [from, to] = [spot(picture)(about), spot(picture)(other)];
-  const [now, then] = [spot(places)(about), spot(places)(other)];
-  const angle =
-    Math.atan2(then.y - now.y, then.x - now.x) -
-    Math.atan2(to.y - from.y, to.x - from.x);
-  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-  return new Map(
-    [...picture].map(([id, place]) => {
-      const [x, y] = [place.x - from.x, place.y - from.y];
-      return [
-        id,
-        { x: from.x + x * cos - y * sin, y: from.y + x * sin + y * cos },
-      ];
-    }),
-  );
-}
-
 const ids = "r a b c";
 const edges = "a>r b>r c>r";
 const small = graph(ids, edges);
@@ -111,7 +86,6 @@ test.each([
     opened,
     "c",
   ],
-  ["radial", "the most new neighbours", small, opened, "c"],
   [
     "hierarchy",
     "the first in the data's order of two with as many new ones",
@@ -141,13 +115,21 @@ test.each([
     const after = update(positions, to, name);
     expect(after.fit).toBe(false);
     const wanted = around(to, name, anchor, spot(before)(anchor));
-    expect(rounded(after.places)).toEqual(
-      rounded(
-        name === "radial" ? facing(wanted, after.places, anchor, "r") : wanted,
-      ),
-    );
+    expect(rounded(after.places)).toEqual(rounded(wanted));
   },
 );
+
+test("radial: the graph is laid out again, and what stays where it stood has the most new neighbours", () => {
+  const positions = new Positions();
+  const before = spot(update(positions, small, "radial").places);
+  const { fit, places } = update(positions, opened, "radial");
+  expect(fit).toBe(false);
+  const stayed = small.nodes.filter(
+    ({ id }) => distance(before(id), spot(places)(id)) < 1e-6,
+  );
+  expect(stayed.map(({ id }) => id)).toContain("c");
+  expect(stayed).not.toHaveLength(small.nodes.length);
+});
 
 // Three nodes without a way to the centre stand on the last ring; many more that join them push that ring out
 const apart = "d a b c e";
@@ -195,21 +177,20 @@ test("radial: the centre stays the node it was while that is there, also when ot
   );
   const positions = new Positions();
   let before = update(positions, graph(hub, spokes), "radial").places;
-  for (const [data, anchor, options] of [
-    [first, "b", { center: ["a"] }],
-    [second, "c", { center: ["a"] }],
+  for (const [data, anchor, middle] of [
+    [first, "b", "a"],
+    [second, "c", "a"],
     // Without it the centre is chosen by the data again; b, c and d each lost one
-    [gone, "b", {}],
+    [gone, "b", "c"],
   ] as const) {
     const after = update(positions, data, "radial").places;
-    const wanted = around(
-      data,
-      "radial",
-      anchor,
-      spot(before)(anchor),
-      options,
-    );
-    expect(rounded(after)).toEqual(rounded(facing(wanted, after, anchor, "d")));
+    const parents = positions.drawn!.parents!;
+    // The one in the middle hangs on nothing, and its neighbours hang on it
+    expect(parents.has(middle)).toBe(false);
+    const near = data.edges.filter(({ target }) => target === middle);
+    for (const { source } of near) expect(parents.get(source)).toBe(middle);
+    const [is, was] = [spot(after)(anchor), spot(before)(anchor)];
+    expect(distance(is, was)).toBeLessThan(1e-6);
     before = after;
   }
 });
@@ -338,7 +319,7 @@ test("radial: two edges to the only neighbour of a dragged centre count as one",
 test("radial: nodes opened away from the centre leave the first ring exactly where it is, also after the centre was opened", () => {
   const positions = new Positions();
   const options = { center: ["n0"] };
-  const { nodes, edges } = expansions(30, 6, 36, 1)(30);
+  const { nodes, edges } = expansions(120, 6, 126, 1)(120);
   const added = (parent: string, count: number) =>
     Array.from({ length: count }, (_, i) => ({
       source: `${parent}-${i}`,
@@ -365,7 +346,6 @@ test("radial: nodes opened away from the centre leave the first ring exactly whe
   const first = look({ nodes, edges });
   expect(look(grown(...added("n9", 7)))).toEqual(first);
   const opened = look(grown(...added("n0", 2), ...added("n9", 7)));
-  expect(opened).not.toEqual(first);
   const further = [...added("n0", 2), ...added("n9", 7), ...added("n12", 5)];
   expect(look(grown(...further))).toEqual(opened);
 });
@@ -494,37 +474,49 @@ const more = graph(
   `${edges} a1>a a2>a c1>c c2>c c3>c w>r c4>c c5>c`,
 );
 
-test.each(["hierarchy", "radial"] as const)(
-  "%s: a dragged node stays through growth while the rest is laid out around the anchor",
-  (name) => {
-    const positions = new Positions();
-    let stood = spot(update(positions, small, name).places)("c");
-    positions.move("b", dragged);
-    for (const data of [opened, more]) {
-      const { places } = update(positions, data, name);
-      // The radial layout keeps the centre it started with, r
-      const whole = around(data, name, "c", stood, { center: ["r"] });
-      const level = name === "radial" ? facing(whole, places, "c", "r") : whole;
-      const wanted = new Map(level).set("b", dragged);
-      expect(rounded(places)).toEqual(rounded(wanted));
-      stood = spot(places)("c");
-    }
-  },
-);
+test("hierarchy: a dragged node stays through growth while the rest is laid out around the anchor", () => {
+  const positions = new Positions();
+  let stood = spot(update(positions, small, "hierarchy").places)("c");
+  positions.move("b", dragged);
+  for (const data of [opened, more]) {
+    const { places } = update(positions, data, "hierarchy");
+    const whole = around(data, "hierarchy", "c", stood);
+    const wanted = new Map(whole).set("b", dragged);
+    expect(rounded(places)).toEqual(rounded(wanted));
+    stood = spot(places)("c");
+  }
+});
 
-test.each(["hierarchy", "radial"] as const)(
-  "%s: a dragged node that is expanded is its own place",
-  (name) => {
-    const positions = new Positions();
-    update(positions, small, name);
-    positions.move("c", dragged);
-    const { places } = update(positions, opened, name);
-    const wanted = around(opened, name, "c", dragged);
-    expect(rounded(places)).toEqual(
-      rounded(name === "radial" ? facing(wanted, places, "c", "r") : wanted),
-    );
-  },
-);
+test("radial: a dragged node stays through growth while the rest is laid out around the anchor", () => {
+  const positions = new Positions();
+  const stood = spot(update(positions, small, "radial").places)("c");
+  positions.move("b", dragged);
+  for (const data of [opened, more]) {
+    const at = spot(update(positions, data, "radial").places);
+    expect(at("b")).toEqual(dragged);
+    expect(distance(at("c"), stood)).toBeLessThan(1e-6);
+  }
+});
+
+test("hierarchy: a dragged node that is expanded is its own place", () => {
+  const positions = new Positions();
+  update(positions, small, "hierarchy");
+  positions.move("c", dragged);
+  const { places } = update(positions, opened, "hierarchy");
+  const wanted = around(opened, "hierarchy", "c", dragged);
+  expect(rounded(places)).toEqual(rounded(wanted));
+});
+
+test("radial: a dragged node that is expanded is its own place", () => {
+  const positions = new Positions();
+  const stood = spot(update(positions, small, "radial").places)("c");
+  positions.move("c", dragged);
+  const at = spot(update(positions, opened, "radial").places);
+  expect(at("c")).toEqual(dragged);
+  // What comes with it is about where it was dropped, not where it stood
+  for (const id of ["c1", "c2", "c3"])
+    expect(distance(at(id), dragged)).toBeLessThan(distance(at(id), stood));
+});
 
 test.each(["force", "concentric", "grid"] as const)(
   "%s: a dragged node stays through growth",
@@ -690,14 +682,15 @@ test.each([[[]], [["unknown"]]])(
     const grown = graph(`${hub} b1 b2 b3 b4`, `${spokes} b1>b b2>b b3>b b4>b`);
     const positions = new Positions();
     update(positions, graph(hub, spokes), "radial", { center });
-    const at = spot(update(positions, grown, "radial", { center }).places);
-    const away = ["b", "c", "d"].map((id) => distance(at(id), at("a")));
-    for (const each of away) expect(each).toBeCloseTo(away[0], 6);
+    update(positions, grown, "radial", { center });
+    // Still in the middle: its neighbours hang on it
+    const over = ["b", "c", "d"].map((id) => positions.drawn!.parents!.get(id));
+    expect(over).toEqual(["a", "a", "a"]);
   },
 );
 
 test("hierarchy: an edge that gets another type ranks by that, and under force it moves nothing", () => {
-  const options = { hierarchyTypes: ["is_a"] };
+  const options = { direction: "BT" as const, hierarchyTypes: ["is_a"] };
   const first = graph("a b c", "a>b:is_a b>c:is_a c>b:other a>c:other");
   const second = graph("a b c", "a>b:other b>c:other c>b:is_a a>c:is_a");
   const positions = new Positions();

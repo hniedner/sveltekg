@@ -1,31 +1,50 @@
 // What the drawing library tells of the pointer, handed on. It decides nothing, as drawing.ts, and is tested with it in
 // browsers.
+import { Held } from "./drag.js";
 import type { SigmaEventPayload, SigmaNodeEventPayload } from "sigma/types";
 import type { Drawn } from "./drawing.ts";
 import type { Drawing, DrawingEvents, Under } from "./drawing-types.ts";
 import type { Target } from "./pointer.ts";
+import type { DrawnGraph } from "./graph.ts";
 import type { GraphNode } from "./types.ts";
 import type { View } from "./view.ts";
 
 type NodeAt = (key: string) => GraphNode | undefined;
 
+/** Answers with what shows another graph, in which a node that is dragged may be gone */
 export function listenToDrags(
   sigma: Drawn,
   events: DrawingEvents,
   nodeAt: NodeAt,
-): void {
+): (next: DrawnGraph) => void {
+  const held = new Held();
   // Sigma would move a dragged node in the graph it was made with, not in the one it shows since (4.1.2). It is told to
   // leave the node alone (newSigma), and the node is moved by its id
-  sigma.on("nodeDragStart", (payload) =>
+  sigma.on("nodeDragStart", (payload) => {
+    held.take(payload.node);
     events.onDragStart(
       nodeAt(payload.node),
       sigma.viewportToGraph(payload.event),
-      () => payload.preventSigmaDefault(),
-    ),
-  );
+      () => {
+        held.lift();
+        payload.preventSigmaDefault();
+      },
+    );
+  });
   sigma.on("nodeDrag", ({ node, event }) =>
     events.onDrag(nodeAt(node), sigma.viewportToGraph(event)),
   );
+  const [mouse, fingers] = [sigma.getMouseCaptor(), sigma.getTouchCaptor()];
+  mouse.on("mousedown", () => held.press());
+  fingers.on("touchdown", () => held.press());
+  mouse.on("mousemovebody", (event) => held.move(event));
+  mouse.on("mouseup", () => held.lift());
+  fingers.on("touchmove", (event) => held.move(event));
+  fingers.on("touchup", () => held.lift());
+  return (next) => {
+    held.leave(sigma.getGraph(), next);
+    sigma.setGraph(next);
+  };
 }
 
 // Or the browser would take the focus away after a press has given it
