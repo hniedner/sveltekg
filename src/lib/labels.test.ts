@@ -515,6 +515,13 @@ test("the label of a hovered loop is at its tip, beside the node", () => {
   expect(node.y - y).toBeGreaterThan(2 * SIZE);
 });
 
+test("the graph is drawn again when the labels or their ground take another colour", () => {
+  const { it, redraw } = stage();
+  redraw.mockClear();
+  it.sample.dispatchEvent(new Event("transitionrun"));
+  expect(redraw).toHaveBeenCalledTimes(1);
+});
+
 test("the end takes away what tells of another font", () => {
   const { it, element } = stage();
   expect(it.sample.isConnected).toBe(true);
