@@ -75,6 +75,10 @@ export interface GraphViewMessages {
   readonly selected: (label: string) => string;
   /** The summary of the graph as text */
   readonly asText: (nodeCount: number, edgeCount: number) => string;
+  /** The button before a long text, which leads past all of its buttons */
+  readonly toEnd: string;
+  /** The button after a long text, which leads back to its summary, where it can be closed */
+  readonly toStart: string;
   /**
    * In the text, before the nodes to which edges with this relation lead: their label, or their type as `typeLabels` has
    * it, if they have one

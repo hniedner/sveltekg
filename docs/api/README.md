@@ -843,6 +843,18 @@ In the text, the name of a node that is selected, where it is no button, which s
 Over the drawing in a browser that has WebGL2 only without a graphics card: no layout settles in view, and buttons,
 keys and methods move the view at once
 
+##### toEnd
+
+> `readonly` **toEnd**: `string`
+
+The button before a long text, which leads past all of its buttons
+
+##### toStart
+
+> `readonly` **toStart**: `string`
+
+The button after a long text, which leads back to its summary, where it can be closed
+
 ##### unsupported
 
 > `readonly` **unsupported**: `string`

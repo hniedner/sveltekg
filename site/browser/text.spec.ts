@@ -16,9 +16,14 @@ function parts(page: Page, label = "Text") {
     summary: graph.getByText(/^Graph as text/),
     entries: graph.getByRole("listitem"),
     // A node's own button, and the button in another node's entry that leads to it
-    own: (name: string) => graph.getByRole("button", { name, exact: true }),
+    own: (name: string) =>
+      graph
+        .locator(".skg-name")
+        .filter({ hasText: new RegExp(`^\\s*${name}`) }),
     link: (relation: string, name: string) =>
-      graph.getByRole("button", { name: new RegExp(`${relation}.*${name}$`) }),
+      graph
+        .getByRole("group", { name: new RegExp(`^${relation}`) })
+        .getByRole("button", { name, exact: true }),
   };
 }
 
@@ -98,6 +103,29 @@ test("under a drawing, an entry's button is a click on its node, which the appli
   ]);
 });
 
+test("the keyboard gets past a long text with one key and is back at its summary with another", async ({
+  page,
+}) => {
+  await withoutWebGL2(page);
+  await page.goto("/?case=text");
+  const { graph, summary } = parts(page);
+  await expect(summary).toBeVisible();
+  await summary.focus();
+  await page.keyboard.press("Tab");
+  await expect(
+    graph.getByRole("button", { name: "To the end of the text" }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+  const last = graph.getByRole("button", { name: "To the start of the text" });
+  await expect(last).toBeFocused();
+  await expect(last).toBeInViewport();
+  await page.keyboard.press("Tab");
+  await expect(graph.locator(":focus")).toHaveCount(0);
+  await last.press("Enter");
+  await expect(summary).toBeFocused();
+  await expect(summary).toBeInViewport();
+});
+
 test("the other nodes in an entry have the look of links", async ({ page }) => {
   await withoutWebGL2(page);
   await page.goto("/?case=text");
@@ -139,7 +167,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await withoutWebGL2(page);
       await page.goto(`/?case=${query}`);
       await expect(
-        page.getByRole("button", { name: /is_a.*(One|Organ)$/ }).first(),
+        page.getByRole("group", { name: "is_a:" }).first(),
       ).toBeVisible();
       const results = await new AxeBuilder({ page }).analyze();
       expect(results.violations).toEqual([]);
@@ -214,9 +242,10 @@ test("the text and the legend call the types of nodes and edges by the same word
 test("a selected node's name looks unlike the others", async ({ page }) => {
   await withoutWebGL2(page);
   await page.goto("/?case=text");
-  const heart = page.getByRole("button", { name: "Heart", exact: true });
+  const { own } = parts(page);
+  const heart = own("Heart");
   await expect(heart).toBeVisible();
-  await page.getByRole("button", { name: "Organ", exact: true }).click();
+  await own("Organ").click();
   await page.mouse.move(0, 0);
   const before = await heart.screenshot();
   await heart.dispatchEvent("click");

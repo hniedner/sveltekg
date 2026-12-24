@@ -55,6 +55,15 @@
   const chosen = $derived(new Set(selected));
   let list = $state<HTMLElement>();
   let summary = $state<HTMLElement>();
+  let last = $state<HTMLElement>();
+  let box = $state<HTMLElement>();
+
+  // So many Tab stops that there is a way past them, which is one more itself. Each edge has a link at both its ends
+  const LONG = 20;
+  const perNode = $derived(Number(!!onclick) + Number(!!onmenu));
+  const isLong = $derived(
+    2 * data.edges.length + perNode * data.nodes.length > LONG,
+  );
 
   // Unchecked data may have no label
   const labelOf = ({ label }: GraphNode) => String(label ?? "").trim();
@@ -112,13 +121,11 @@
   $effect.pre(() => {
     const before = ids;
     ids = entries.map(({ node }) => node.id);
-    if (!list) return;
+    if (!list || !box) return;
     const all = [...list.children];
-    passFocusOn(list, (from) => {
-      const entry = heir(
-        before,
-        all.findIndex((one) => one.contains(from)),
-      );
+    passFocusOn(box, (from) => {
+      const at = all.findIndex((one) => one.contains(from));
+      const entry = at < 0 ? undefined : heir(before, at);
       if (entry) focus(entry);
       else summary?.focus();
     });
@@ -128,21 +135,19 @@
 {#snippet group(heading: string, nodes: readonly GraphNode[])}
   <li>
     <span>{heading}</span>
-    {#each nodes as node, index (index)}
-      {@const name = nameOf(node)}
-      <button
-        type="button"
-        class="skg-link"
-        aria-label={`${heading} ${name}`}
-        onclick={() => goTo(node.id)}
-      >
-        {name}
-      </button>
-    {/each}
+    <!-- Said once, when the focus comes into it, and not with each name -->
+    <span role="group" aria-label={heading}>
+      {#each nodes as node, index (index)}
+        <button type="button" class="skg-link" onclick={() => goTo(node.id)}>
+          {nameOf(node)}
+        </button>
+      {/each}
+    </span>
   </li>
 {/snippet}
 
 <details
+  bind:this={box}
   id={uid}
   class="skg-text"
   {open}
@@ -155,6 +160,11 @@
     {words.asText(data.nodes.length, data.edges.length)}
   </summary>
   {#if open}
+    {#if isLong}
+      <button type="button" class="skg-link" onclick={() => last?.focus()}>
+        {words.toEnd}
+      </button>
+    {/if}
     <ul bind:this={list}>
       {#each entries as { node, leaving, arriving } (node.id)}
         <li class="skg-item" tabindex="-1">
@@ -198,6 +208,16 @@
         </li>
       {/each}
     </ul>
+    {#if isLong}
+      <button
+        type="button"
+        class="skg-link"
+        bind:this={last}
+        onclick={() => summary?.focus()}
+      >
+        {words.toStart}
+      </button>
+    {/if}
   {:else if sent}
     <!-- For who reads the page without a script, and until it is there: no button, since none would do anything. The browser
       takes the list away unseen, and makes the entries above when the text is opened -->

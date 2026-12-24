@@ -474,7 +474,9 @@ click opens, let the double click select too. `+`, `-` and
 which that is.
 
 "Graph as text" under the drawing lists every node with its [type](#types-in-words) and the edges that leave it and those that arrive, by relation. The node at
-the other end is a button that goes to its entry. With `onnodeclick` a node's name is a button too; without it the entry of a
+the other end is a button that goes to its entry. It is called by that node alone, in a group that is called by the relation. Each
+of these buttons is a Tab stop, so a text with more than 20 has one before it that leads past them all, and one after it that
+leads back to the summary, which opens and closes the text. With `onnodeclick` a node's name is a button too; without it the entry of a
 node that is `selected` says so in words. A double click has no
 counterpart there, so offer what it does in another way as well, as in the menu.
 
