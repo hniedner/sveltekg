@@ -170,6 +170,35 @@ function lastNear(x: Apart, y: Apart, more: number): number {
   return into < out ? out : 0;
 }
 
+/**
+ * Whether two things are apart along an axis at a zoom and at every closer one: `far` pixels at that zoom, and as much
+ * of `more` further as nodes have of their size, of which they need `reach` and as much of `r`. So most things near a
+ * name are passed over: they are beside it
+ */
+const isApart = (
+  far: number,
+  more: number,
+  r: number,
+  reach: number,
+  off: number,
+): boolean =>
+  (far >= 0 && far + Math.min(0, more - r) - off >= reach) ||
+  (far <= 0 && far + Math.max(0, more + r) - off <= -reach);
+
+/** Whether a disc is beside the name of a node, which is at `x` and `y`, at a zoom and closer, as is quickly told */
+export function isBeside(
+  { x: dx, y: dy, ox, oy, r, free }: Disc,
+  x: number,
+  y: number,
+  { x0, y0, x1, y1, w, h }: Box,
+  zoom: number,
+): boolean {
+  return (
+    isApart(zoom * (dx - x), ox - x1, r, w / 2 + free, x0) ||
+    isApart(zoom * (dy - y), oy - y1, r, h / 2 - OVER + free, y0)
+  );
+}
+
 /** The closest zoom at which a disc lies under the name of a node, which is at `x` and `y`. 0 if it does at none */
 export function lastOver(
   disc: Disc,
@@ -203,6 +232,23 @@ export interface Placed extends Box {
 
 // Between two names, in pixels
 const ROOM = { x: 8, y: 1 };
+
+/** Whether two names do not meet at a zoom or closer, as is quickly told of most */
+export const areApart = (a: Placed, b: Placed, zoom: number): boolean =>
+  isApart(
+    zoom * (a.x - b.x),
+    a.x1 - b.x1,
+    0,
+    (a.w + b.w) / 2 + ROOM.x,
+    b.x0 - a.x0,
+  ) ||
+  isApart(
+    zoom * (a.y - b.y),
+    a.y1 - b.y1,
+    0,
+    (a.h + b.h) / 2 + ROOM.y,
+    b.y0 - a.y0,
+  );
 
 /** The closest zoom at which two names meet; 0 if they do at none */
 export function lastMeeting(a: Placed, b: Placed, { at, by }: Phase): number {

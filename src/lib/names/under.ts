@@ -75,6 +75,8 @@ export class Under {
   readonly #nodes: readonly Node[];
   readonly #parts: readonly Part[];
   readonly #discs: readonly Disc[];
+  // The same with nothing free around them: made once, as so many are looked at
+  readonly #bare: readonly Disc[];
   readonly #lineCells: Sizes;
   readonly #discCells: Sizes;
   readonly #own: Part[][];
@@ -102,6 +104,7 @@ export class Under {
       ...{ r: size, free: GAP },
     }));
     this.#discs = [...around, ...marks];
+    this.#bare = this.#discs.map((disc) => ({ ...disc, free: 0 }));
     this.#marks = nodes.map(() => []);
     for (const mark of marks) this.#marks[mark.at].push(mark);
     this.#parts = ways.flatMap(partsOf);
@@ -166,7 +169,7 @@ export class Under {
       (index) => {
         this.#looked += 1;
         if (index !== node && index < count)
-          search.disc(this.#discFor(index, look), at, more);
+          search.disc(this.#discFor(index, look), at);
         return search.isDone;
       },
     );
@@ -206,8 +209,8 @@ export class Under {
   }
 
   #discFor(index: number, { heads, near, beyond }: Look): Disc {
+    if (!heads || near) return this.#bare[index];
     const disc = this.#discs[index];
-    if (!heads || near) return { ...disc, free: 0 };
     return beyond > 0 && index < this.#nodes.length
       ? { ...disc, r: disc.r + beyond }
       : disc;

@@ -4,7 +4,9 @@ import { expect, test } from "vitest";
 import { random } from "../../../test/graphs.ts";
 import type { Phase } from "./swell.ts";
 import {
+  areApart,
   boundsIn,
+  isBeside,
   lastMeeting,
   lastOver,
   lastThrough,
@@ -176,6 +178,42 @@ test("two names meet up to the zoom that is answered, and never closer", () => {
     });
   };
   expect(failures(check)).toEqual([]);
+});
+
+test("what is quickly told to be beside a name is under it at no zoom from there on", () => {
+  let told = 0;
+  const check = (seed: number) => {
+    const { pick, whole, coordinate, box } = drawing(seed);
+    const placed = () => ({ ...box(), x: coordinate(), y: coordinate() });
+    const [name, other] = [placed(), placed()];
+    const { x, y } = other;
+    const [ox, oy] = [pick(0, whole(30)), pick(0, whole(30))];
+    const disc = { x, y, ox, oy, r: pick(0, 5, 10), free: pick(0, 4, 8) };
+    const zoom = pick(0.02, 0.3, 1, 3);
+    const isBy = isBeside(disc, name.x, name.y, name, zoom);
+    const isFar = areApart(name, other, zoom);
+    told += Number(isBy) + Number(isFar);
+    const isNear = (at: number, isDisc: boolean) => {
+      // Nodes grow until they have their size at a zoom of 1
+      const share = Math.min(1, at);
+      const [mine, its] = [centre(name, share), centre(other, share)];
+      const off = isDisc ? { x: share * ox, y: share * oy } : its;
+      const reach = disc.free + share * disc.r;
+      const [wide, tall] = isDisc
+        ? [name.w / 2 + reach, name.h / 2 - 1 + reach]
+        : [(name.w + other.w) / 2, (name.h + other.h) / 2];
+      return (
+        Math.abs(at * (x - name.x) + off.x - mine.x) < wide - 1e-4 &&
+        Math.abs(at * (y - name.y) + off.y - mine.y) < tall - 1e-4
+      );
+    };
+    const later = [zoom, ...ZOOMS].filter((at) => at >= zoom);
+    if (isBy && later.some((at) => isNear(at, true))) return "a disc";
+    if (isFar && later.some((at) => isNear(at, false))) return "a name";
+    return undefined;
+  };
+  expect(failures(check)).toEqual([]);
+  expect(told).toBeGreaterThan(CASES.length / 2);
 });
 
 // Beside its node, 40 to 100 pixels from it, and 16 high

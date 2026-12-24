@@ -5,6 +5,8 @@ import { graph } from "../../test/graphs.ts";
 import { Keys, toGraph } from "./graph.ts";
 import { namingOf } from "./layout/naming.ts";
 import { readGraph } from "./names/graph.ts";
+import type { Phase } from "./names/swell.ts";
+import { Crowd, furthestOf } from "./names/crowd.ts";
 import { spotAt } from "./names/spots.ts";
 import { resolveStyles } from "./style.ts";
 import { Under, type Way } from "./names/under.ts";
@@ -36,6 +38,34 @@ const LIES: Record<string, Place[]> = {
       : { x: Math.sin(i) * 1e-3, y: Math.cos(3 * i) * 1e-3 },
   ),
 };
+
+// Tells how often something was held against a name closely, for which the size of the nodes is asked
+function asked() {
+  let times = 0;
+  const phase: Phase = {
+    ...{ from: 0, to: Infinity, by: 0 },
+    get at() {
+      times += 1;
+      return 1;
+    },
+  };
+  return { phases: [phase], times: () => times };
+}
+
+test("of a column of nodes with their names beside them none is held against a name closely", () => {
+  const nodes = all.slice(0, 200).map((i) => ({ x: 0, y: 20 * i, size: 10 }));
+  const spot = spotAt("right", { lines: ["A name"], w: 90, h: 16 }, 10);
+  const { phases, times } = asked();
+  const under = new Under(nodes, [], [], phases);
+  const look = { heads: true, beyond: 0, most: 0 };
+  nodes.forEach((_, i) => expect(under.until(i, [spot], 1, look)).toEqual([1]));
+  const crowd = new Crowd(1, furthestOf([spot]), phases);
+  for (const node of nodes) {
+    expect(crowd.meets({ ...node, ...spot })).toBe(0);
+    crowd.add({ ...node, ...spot });
+  }
+  expect(times()).toBe(0);
+});
 
 const SPOTS = (["right", "left", "above", "below"] as const).map((side) =>
   spotAt(side, { lines: ["A name"], w: 60, h: 16 }, 10),
