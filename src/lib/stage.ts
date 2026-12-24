@@ -4,7 +4,7 @@ import type { GraphData } from "./data.ts";
 import { dragging } from "./drag.js";
 import type { Drawing, DrawingEvents, Under } from "./drawing-types.ts";
 import type { Positions } from "./layout/positions.ts";
-import { Pen } from "./label-pen.js";
+import type { Ruler } from "./label-pen.ts";
 import type { Seen } from "./layout/seen.ts";
 import type { Clock } from "./layout/settle.ts";
 import { lettersOf } from "./legible.js";
@@ -41,12 +41,11 @@ interface Hears {
   seen(isOther: boolean): void;
 }
 
-// The names in the element's font, and its size
+// The names as the drawing writes them, and the size of the view
 const seenIn =
-  (element: HTMLElement, size: ReturnType<typeof sizing>) =>
+  (ruler: () => Ruler, size: ReturnType<typeof sizing>) =>
   ({ nodes }: GraphData, isGrown: boolean): Seen => {
-    const pen = new Pen(document.createElement("canvas"), element);
-    pen.takeFont();
+    const pen = ruler();
     const view = isGrown ? size.grown() : size.anew();
     const letters = lettersOf(nodes.length, view, pen.font);
     return { width: pen.width, line: pen.height, view, letters };
@@ -123,7 +122,7 @@ export function start(
         hears.seen(isLayout || isDrawing);
       });
       leaveSize = size.end;
-      positions.seen = seenIn(element, size);
+      positions.seen = seenIn(() => own!.ruler(), size);
       own = createDrawing(element, {
         ...pressing(
           pointer,

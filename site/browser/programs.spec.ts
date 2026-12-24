@@ -56,3 +56,38 @@ test("the browser has all programs of the drawing to make before the page waits 
   expect(asked).toBe(0);
   expect(errors).toEqual([]);
 });
+
+// Run in the page before it opens
+function keepSources() {
+  const sources: string[] = [];
+  Object.assign(window, { sources });
+  const { prototype } = WebGL2RenderingContext;
+  const own = Reflect.get(prototype, "shaderSource") as () => unknown;
+  prototype.shaderSource = function (shader, source) {
+    sources.push(source);
+    Reflect.apply(own, this, [shader, source]);
+  };
+}
+
+// Of what is given the browser. It was 52,000 with five paths, for which a compiler on Windows took five seconds, and is
+// half of that with one: the library writes each path out some ten times, twice of them once for each shape of a node
+const LONGEST = 30_000;
+
+test("the lines of edges are one path in all programs, none of which is so long that Windows takes seconds for it", async ({
+  page,
+}) => {
+  await page.addInitScript(keepSources);
+  await page.goto("/");
+  const drawing = page.getByRole("img", { name: /^Anatomy sample: / });
+  await expect.poll(() => look(drawing)).toMatchObject({ anywhere: true });
+  const sources = await page.evaluate(
+    () => (window as unknown as { sources: string[] }).sources,
+  );
+  const paths = sources.map(
+    (source) => source.match(/^vec2 path_\w+_position\(/gm)?.length ?? 0,
+  );
+  expect(Math.max(...paths)).toBe(1);
+  expect(Math.max(...sources.map(({ length }) => length))).toBeLessThan(
+    LONGEST,
+  );
+});

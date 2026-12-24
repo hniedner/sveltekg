@@ -2,7 +2,7 @@
 import type { Named } from "./candidates.ts";
 import type { Spot } from "./spots.ts";
 import type { Phase } from "./swell.ts";
-import type { Mark, Way } from "./under.ts";
+import type { Mark, Things, Way } from "./under.ts";
 
 // A zoom that is told again may have other last digits
 export const NEARLY = 1 + 1e-6;
@@ -29,6 +29,8 @@ export interface Graph {
   readonly names: readonly Name[];
   readonly ways: readonly Way[];
   readonly marks: readonly Mark[];
+  /** The same as things that a name may lie over, if they have been put together already */
+  readonly things?: Things;
 }
 
 /** Zooms, in pixels to a unit of the graph */

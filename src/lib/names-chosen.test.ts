@@ -1,5 +1,5 @@
 // Which names room is made for, what a label that is singled out may take, and when the work is done in parts.
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { Keys, toGraph } from "./graph.ts";
 import type { NameRoom } from "./layout/drawn.ts";
 import type { Naming } from "./layout/naming.ts";
@@ -85,6 +85,56 @@ test.each([
 ])("room is made for names in %s: %s", (_, count, rooms, isMade) => {
   const ends = chooserOf(count, namingOf(count, rooms)).ends(1);
   expect(ends.length > 0).toBe(isMade);
+});
+
+test.each([
+  // There names that must be there are given room once more
+  ["in one column", true],
+  ["where the layout has left it", false],
+])(
+  "the graph is read once for the room and the names of a picture %s, and again once something has changed",
+  (_, only) => {
+    const { parts } = partsOf(100);
+    const drawn = parts.sigma.getGraph();
+    const read = vi.spyOn(drawn, "forEachEdge");
+    const chooser = new Chooser(parts, () => TEXT);
+    const picture = () => {
+      chooser.ends(1);
+      chooser.ends(1, true);
+      chooser.refresh(1, true);
+      const times = read.mock.calls.length;
+      read.mockClear();
+      return times;
+    };
+    chooser.moved({ arrived: true, naming: namingOf(100, roomFor(100, only)) });
+    expect(picture()).toBe(1);
+    expect(picture()).toBe(1);
+    chooser.ends(1);
+    chooser.stale();
+    chooser.refresh(1, true);
+    expect(read).toHaveBeenCalledTimes(2);
+  },
+);
+
+test("a graph that was read for one picture is read again for the next, where names that stand by now keep their places", () => {
+  const { parts } = partsOf(100);
+  const read = vi.spyOn(parts.sigma.getGraph(), "forEachEdge");
+  const chooser = new Chooser(parts, () => TEXT);
+  chooser.moved({ arrived: true, naming: namingOf(100) });
+  const times = (act: () => void) => {
+    read.mockClear();
+    act();
+    return read.mock.calls.length;
+  };
+  chooser.ends(1);
+  chooser.refresh(1, true);
+  // In another window
+  expect(times(() => chooser.refresh(2, true))).toBe(1);
+  // Nor is it what a glimpse has read that is there again after it
+  const back = chooser.keep();
+  chooser.ends(4);
+  back();
+  expect(times(() => chooser.refresh(4, true))).toBe(1);
 });
 
 test("made again, room is only for names that must be there, where all stand in one column", () => {

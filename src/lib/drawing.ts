@@ -7,9 +7,6 @@ import {
   Program,
   extremityArrow,
   layerFill,
-  pathCurved,
-  pathLine,
-  pathLoop,
   sdfCircle,
   sdfDiamond,
   sdfRectangle,
@@ -34,8 +31,7 @@ import { marking } from "./marking.js";
 import { OCTAGON } from "./octagon.js";
 import { coversOf } from "./covers.js";
 import { dressed } from "./dress.js";
-import { pathRanks, RANKS } from "./path-ranks.js";
-import { pathRound, ROUND } from "./path-round.js";
+import { ONE, pathOne } from "./path-one.js";
 import { pictures } from "./picture.js";
 import { beginAll } from "./programs.js";
 import { mapped } from "./mapped.js";
@@ -73,14 +69,7 @@ const PRIMITIVES = {
     ],
   },
   edges: {
-    // The size of a loop and the bend of a curve are attributes of the edge, also of one of several
-    paths: [
-      pathLine(),
-      { ...pathCurved(), spread: undefined },
-      pathRanks(),
-      pathRound(),
-      { ...pathLoop(), spread: undefined },
-    ],
+    paths: [pathOne()],
     extremities: [extremityArrow()],
   },
 } as const;
@@ -104,11 +93,8 @@ const stylesWith = (size: Singles["size"]) =>
       color: ofEdge("color"),
       size: doubled(ofEdge("width")),
       depth: edgeDepth,
-      path: { attribute: "path" },
-      curvature: { attribute: "curvature" },
-      ...RANKS,
-      ...ROUND,
-      selfLoopPath: "loop",
+      path: "one",
+      ...ONE,
       head: "arrow",
     },
   }) as const;
@@ -244,6 +230,13 @@ function write(
   return written;
 }
 
+const named = (
+  written: ReturnType<typeof labels>,
+): Pick<Drawing, "ruler" | "setLabels"> => ({
+  ruler: () => written.ruler(),
+  setLabels: (way) => written.setLabels(way),
+});
+
 // Its pictures, for which the view and the labels are put back as they were
 const picturing = (
   sigma: Drawn,
@@ -316,6 +309,7 @@ export function createDrawing(
     ...camera,
     ...mapped(sigma, keys, seen),
     ...pictured,
+    ...named(written),
     place(places, arrived, still, runOf) {
       dress.place(places, runOf);
       written.arrive(arrived);
@@ -323,7 +317,6 @@ export function createDrawing(
       follow(places, arrived, still);
     },
     put: (id, place) => putNode(graph(), keys.of(id), place),
-    setLabels: (way) => written.setLabels(way),
     setGestures: (...how) => gestures.choose(...how),
     destroy() {
       leaveSize();
