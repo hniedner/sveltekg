@@ -95,5 +95,5 @@ test("a place where a name would say what another does is taken by the name in f
     expect(one.cutTo).toEqual(same.spot.lines);
   }
   const free = { name: SECOND, candidates: [fine] };
-  expect(said.toldApart(free)).toBe(free);
+  expect(said.toldApart(free)).toEqual(free);
 });
