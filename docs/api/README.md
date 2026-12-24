@@ -905,6 +905,15 @@ An edge's own style, over the graph's, as `nodeStyle`
 
 [`SomeOf`](#someof)\<[`EdgeStyle`](#edgestyle)\> \| `undefined`
 
+##### gestures?
+
+> `optional` **gestures?**: `"drawing"` \| `"shared"`
+
+Whose the wheel and one finger are. `drawing`, the default: they zoom and move the view, and over it the page does
+not scroll. `shared`: they scroll the page, as a pen does; the wheel zooms with Ctrl or Cmd held, two fingers move and zoom the
+view, and nodes are dragged with the mouse only. Choose `shared` where the view lies in a page that scrolls, above
+all on a phone: one finger that comes down on the drawing would not get past it. It may change at any time
+
 ##### graphStyle?
 
 > `optional` **graphStyle?**: [`GraphStyle`](#graphstyle-1)
@@ -1140,7 +1149,7 @@ With it a double click on a node does not zoom
 
 Hears which node is pointed at by now, or undefined for none, once for each change, for a passing mark in another view:
 the node that the mouse or a pen has come to or that got the visible focus of the keyboard, whichever was last, and
-the other one when that ends. A touch does not count, so let nothing depend on it. It also hears of a node without a
+the other one when that ends. A finger does not count, so let nothing depend on it. It also hears of a node without a
 move of the user: of the one under a pointer that rests once a layout or a move of the view is at its end, and of
 none when the node goes. So do not move the view from it
 

@@ -117,11 +117,15 @@ test("of what is asked for before there are data, the node is gone to and a zoom
   expect(since()).toEqual(["show a b c", "fit", "glide to c"]);
 });
 
-test("nodes can be dragged unless the application says otherwise", async () => {
-  const { draggable, change } = await drawnGraph();
-  expect(draggable()).toBe(true);
+test("nodes can be dragged and the drawing keeps the gestures unless the application says otherwise", async () => {
+  const { gestures, change, since } = await drawnGraph();
+  expect(gestures()).toEqual(["drawing", true]);
+  since();
   await change({ draggable: false });
-  expect(draggable()).toBe(false);
+  expect(gestures()).toEqual(["drawing", false]);
+  await change({ gestures: "shared" });
+  expect(gestures()).toEqual(["shared", false]);
+  expect(since()).toEqual([]);
 });
 
 test("the buttons are there unless the application says otherwise", async () => {
@@ -134,14 +138,17 @@ test("the buttons are there unless the application says otherwise", async () => 
 
 // Null is no value of theirs, but data from elsewhere may have it for nothing said
 test.each([undefined, null])(
-  "a layout, draggable and controls that are %s are as if they were left out",
+  "a layout, draggable, gestures and controls that are %s are as if they were left out",
   async (none) => {
     const heard = vi.fn();
-    const props = { layout: none, draggable: none, controls: none } as object;
-    const { draggable } = await drawnGraph({ ...props, onlayout: heard });
+    const props = {
+      ...{ layout: none, draggable: none },
+      ...{ gestures: none, controls: none },
+    } as object;
+    const { gestures } = await drawnGraph({ ...props, onlayout: heard });
     // Its edges rank, which only auto finds out
     expect(heard.mock.calls).toEqual([["hierarchy"]]);
-    expect(draggable()).toBe(true);
+    expect(gestures()).toEqual(["drawing", true]);
     expect(screen.getByRole("button", { name: "Zoom in" })).toBeTruthy();
   },
 );

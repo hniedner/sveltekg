@@ -123,7 +123,7 @@ function noting(heard: string[]) {
   // Its own, as a drawing has: the layout moves the places it has given
   let places = new Map<string, Place>();
   let marks: Parameters<Drawing["mark"]> | undefined;
-  let draggable: boolean | undefined;
+  let gestures: Parameters<Drawing["setGestures"]> | undefined;
   let restyled = 0;
   // As a drawing is before it is told anything
   let way: unknown = "plain";
@@ -178,7 +178,7 @@ function noting(heard: string[]) {
       places.set(id, { x, y });
       heard.push(`put ${id} ${x} ${y}`);
     },
-    setDraggable: (is) => (draggable = is),
+    setGestures: (...how) => (gestures = how),
     current: () => undefined,
     point: (id) => (given = id),
     onPoint(listener) {
@@ -198,7 +198,7 @@ function noting(heard: string[]) {
   return {
     drawing,
     spot: spotOf,
-    draggable: () => draggable,
+    gestures: () => gestures,
     restyled: () => restyled,
     /** The node that the application points at from outside */
     given: () => given,
@@ -259,7 +259,7 @@ export async function loadingGraph(props: Props = {}, on?: Browser) {
     graph: (view.component as unknown as { graph(): Methods }).graph(),
     events: () => now().events,
     spot: (id: string) => now().spot(id),
-    draggable: () => now().draggable(),
+    gestures: () => now().gestures(),
     /** How often the styles of what is drawn were gone through again */
     restyled: () => now().restyled(),
     marked: () => now().marked(),

@@ -283,7 +283,7 @@ export function createDrawing(
   const { sigma, singles, seen } = made;
   const nodeAt = (key: string) => nodeOf(graph(), key);
   const { follow, leave, release, pinch, measure, ...camera } = seen;
-  listen(sigma, events, nodeAt, { leave, release, pinch });
+  const gestures = listen(sigma, events, nodeAt, { leave, release, pinch });
   const showGraph = listenToDrags(sigma, events, nodeAt);
   const written = write(sigma, container, seen);
   const { marks, pointed } = marking(sigma, keys, nodeAt, singles, written);
@@ -314,7 +314,7 @@ export function createDrawing(
     },
     put: (id, place) => putNode(graph(), keys.of(id), place),
     setLabels: (way) => written.setLabels(way),
-    setDraggable: (is) => void sigma.setSetting("enableNodeDrag", is),
+    setGestures: (...how) => gestures.choose(...how),
     destroy() {
       leaveSize();
       written.destroy();

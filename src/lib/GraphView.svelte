@@ -56,6 +56,7 @@
     showNode,
     showEdge,
     draggable,
+    gestures,
     controls,
     onnodeclick,
     onnodedblclick,
@@ -283,14 +284,15 @@
       stage.drawing.mark(...marksOf(visible, { selected, spotlight }));
   });
   $effect(() => stage?.drawing.point(pointedNode));
-  $effect(() => stage?.drawing.setDraggable(draggable ?? true));
+  $effect(() =>
+    stage?.drawing.setGestures(gestures ?? "drawing", draggable ?? true),
+  );
 
   const toBeSeen = $derived(arranging || lost ? undefined : stage?.drawing);
   const unseen = () => !toBeSeen;
-  const isHeard = $derived(onnodepoint !== undefined);
-  $effect(() => {
-    if (isHeard) return toBeSeen?.onPoint((node) => onnodepoint?.(own(node)));
-  });
+  // The drawing itself, whichever callback it is
+  const heard = $derived(onnodepoint && toBeSeen);
+  $effect(() => heard?.onPoint((node) => onnodepoint?.(own(node))));
   setOver({ drawing: () => stage?.drawing, unseen, words: () => words });
 
   const pictures = new PicturesAsked(() => ({
