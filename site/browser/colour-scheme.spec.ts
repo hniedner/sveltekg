@@ -45,10 +45,7 @@ async function open(
   const watched = watch(page);
   await page.emulateMedia({ colorScheme: system, reducedMotion: "reduce" });
   await page.goto(`/?case=${query}`);
-  // The first picture alone can take five seconds on a loaded machine
-  await expect(drawingOf(page)).toHaveAttribute("aria-busy", "false", {
-    timeout: 15_000,
-  });
+  await expect(drawingOf(page)).toHaveAttribute("aria-busy", "false");
   await expect(mapOf(page)).toBeVisible();
   // Read before the first screenshot, which in WebKit raises a violation of its own
   await expect.poll(watched.violations).toEqual([]);
