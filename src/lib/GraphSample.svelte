@@ -3,10 +3,11 @@
   import type { EdgeStyle, NodeStyle } from "./types.ts";
 
   interface Props {
-    node?: NodeStyle | undefined;
-    edge?: EdgeStyle | undefined;
+    /** Of a node or of an edge */
+    sample: { node?: NodeStyle; edge?: EdgeStyle };
   }
-  const { node, edge }: Props = $props();
+  const { sample }: Props = $props();
+  const { node, edge } = $derived(sample);
 
   // A wider line would hide its own arrow head, and the drawing has none thinner
   const lineOf = ({ width }: EdgeStyle) => Math.min(12, Math.max(1, width));
