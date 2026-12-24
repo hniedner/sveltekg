@@ -4,6 +4,7 @@ import type { Spot } from "./spots.ts";
 import { lastIn, phasesFrom, type Phase } from "./swell.js";
 import {
   boundsIn,
+  isBeside,
   lastOver,
   lastThrough,
   reachOf,
@@ -54,7 +55,6 @@ export class Search {
   /** By place; `floor` as long as nothing is */
   readonly last: number[];
   readonly #spots: readonly Spot[];
-  readonly #fars: readonly number[];
   readonly #phases: readonly Phase[];
   // The zoom that something must be under a place at to say more of it, and the least of all
   readonly #than: number[];
@@ -64,8 +64,7 @@ export class Search {
   constructor(spots: readonly Spot[], floor: number, phases: readonly Phase[]) {
     this.#spots = spots;
     this.#phases = phasesFrom(phases, floor);
-    this.#fars = spots.map(reachOf);
-    this.#far = Math.max(0, ...this.#fars);
+    this.#far = Math.max(0, ...spots.map(reachOf));
     this.last = spots.map(() => floor);
     this.#than = [...this.last];
     this.#least = floor;
@@ -88,11 +87,10 @@ export class Search {
     this.#least = Math.min(...this.#than);
   }
 
-  /** Something at a place of the graph. `more`: how far such things reach at most */
-  disc(disc: Disc, { x, y }: Place, more: number): void {
-    const near = Math.hypot(disc.x - x, disc.y - y);
+  /** Something at a place of the graph */
+  disc(disc: Disc, { x, y }: Place): void {
     for (let i = 0; i < this.#spots.length; i += 1) {
-      if (this.#than[i] * near >= this.#fars[i] + more) continue;
+      if (isBeside(disc, x, y, this.#spots[i], this.#than[i])) continue;
       const zoom = lastIn(this.#phases, this.#than[i], (phase) =>
         lastOver(disc, x, y, this.#spots[i], phase),
       );

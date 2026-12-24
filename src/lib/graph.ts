@@ -192,7 +192,7 @@ export function putNode(graph: DrawnGraph, key: string, place: Place): void {
 
 /**
  * Gives the nodes and edges of a graph other styles, or other lines, where they are, and the labels they have now.
- * Answers whether a label or the size of a node is another one
+ * Answers whether a label, the size of a node or the head of an arrow is another one
  */
 export function restyle(
   graph: DrawnGraph,
@@ -208,14 +208,12 @@ export function restyle(
     isOther ||= look.label !== drawn.label || look.size !== drawn.size;
     return { ...drawn, ...look };
   });
-  graph.updateEachEdgeAttributes(
-    (key, drawn) => ({
-      ...drawn,
-      label: labelOf(drawn.edge, styles),
-      ...lookOf(Number(key), runOf(drawn.edge, drawn.run), styles, sight),
-    }),
-    AGAIN,
-  );
+  graph.updateEachEdgeAttributes((key, drawn) => {
+    const run = runOf(drawn.edge, drawn.run);
+    const look = lookOf(Number(key), run, styles, sight);
+    isOther ||= look.full !== drawn.full;
+    return { ...drawn, label: labelOf(drawn.edge, styles), ...look };
+  }, AGAIN);
   sizeLoops(graph);
   spreadEdges(graph);
   return isOther;

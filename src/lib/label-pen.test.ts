@@ -24,11 +24,11 @@ function pen() {
   const canvas = document.createElement("canvas");
   element.append(canvas);
   document.body.append(element);
-  const { drawn } = recorder(canvas);
+  const { drawn, measured } = recorder(canvas);
   const it = new Pen(canvas, element);
   it.begin(SIDES);
   const of = (does: Ink["does"]) => drawn().filter((ink) => ink.does === does);
-  return { it, element, of };
+  return { it, element, of, measured };
 }
 
 const block = (lines: string[], side: "above" | "below" | "right" = "right") =>
@@ -43,6 +43,20 @@ test("the lines of a name are a line apart, evenly about its place", () => {
   [-it.height, 0, it.height].forEach((down, i) =>
     expect(downs[i]).toBeCloseTo(down, 10),
   );
+});
+
+test("a name that is cut to the same width again is not measured again, until texts are to be measured anew", () => {
+  const { it, measured } = pen();
+  const cut = (most: number) => [
+    it.cut("A name of many words", most),
+    measured(),
+  ];
+  const [first, times] = cut(80);
+  expect(times).toBeGreaterThan(0);
+  expect(cut(80)).toEqual([first, 0]);
+  expect(cut(120)[0]).not.toBe(first);
+  it.forget();
+  expect(cut(80)).toEqual([first, times]);
 });
 
 test("a plate reaches beyond its text at both sides", () => {

@@ -50,6 +50,8 @@ export class Chooser {
   #choice = NOTHING;
   #isStale = true;
   #next: Next | undefined;
+  // Room is made for the names of a graph just before they are placed
+  #read: Choice["read"];
   #movement: Movement = { arrived: true };
   #naming = BY_EDGES;
   // Until the nodes that settle are where they belong
@@ -67,7 +69,10 @@ export class Chooser {
   /** Answers with what brings back those that are chosen now, and what is still to be done for them */
   keep(): () => void {
     const before = [this.#choice, this.#isStale, this.#next] as const;
-    return () => void ([this.#choice, this.#isStale, this.#next] = before);
+    return () => {
+      [this.#choice, this.#isStale, this.#next] = before;
+      this.#read = undefined;
+    };
   }
 
   /** Texts may be as wide as before word by word and yet be others: all is chosen anew then, whatever else is the same */
@@ -78,7 +83,7 @@ export class Chooser {
 
   stale(): void {
     this.#isStale = true;
-    this.#next = undefined;
+    this.#next = this.#read = undefined;
   }
 
   moved(now: Movement): void {
@@ -114,11 +119,19 @@ export class Chooser {
    * `isAgain`: only of those in one column that show in any case
    */
   ends(whole: number, isAgain = false): End[] {
+    const read = this.#read;
     // Those that are drawn then fit into the view
     this.stale();
     this.#isUnseen = false;
-    if (!this.#movement.arrived || isNone(this.#naming, isAgain)) return [];
-    return endsOf(finished(this.#chosen(whole, isAgain ? SURE : ANY)));
+    if (isAgain) this.#read = read;
+    if (this.#isRoomless(isAgain)) return [];
+    const choice = finished(this.#chosen(whole, isAgain ? SURE : ANY));
+    this.#read = choice.read;
+    return endsOf(choice);
+  }
+
+  #isRoomless(isAgain: boolean): boolean {
+    return !this.#movement.arrived || isNone(this.#naming, isAgain);
   }
 
   /**
@@ -185,7 +198,8 @@ export class Chooser {
 
   #chosen(whole: number, frame: Frame): Work<Choice> {
     const text = this.#textIn();
-    return choose(this.#parts, text, this.#naming, whole, frame, this.#choice);
+    const before = { ...this.#choice, read: this.#read };
+    return choose(this.#parts, text, this.#naming, whole, frame, before);
   }
 
   // It is 0 where a side is as long as the margins around the graph: no name has room, and to find that out takes long
@@ -211,6 +225,7 @@ export class Chooser {
     const choice = yield* this.#chosen(whole, frameIn(this.#parts));
     yield* this.#closer(choice);
     this.#choice = choice;
+    this.#read = undefined;
     this.#isStale = this.#isHidden = false;
   }
 
