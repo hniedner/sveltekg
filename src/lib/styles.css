@@ -43,6 +43,13 @@
   padding: 1rem;
 }
 
+/* One that stands for the graph for a moment lies over its place, or the drawing would have another size meanwhile */
+.skg-passing {
+  position: absolute;
+  z-index: 1;
+  background-color: var(--skg-surface, Canvas);
+}
+
 .skg-stage {
   position: relative;
   /* All that the text leaves */

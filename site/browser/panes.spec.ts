@@ -4,8 +4,10 @@ import { wheel } from "./gestures.ts";
 import {
   atRest,
   decode,
+  hold,
   pixels,
   picture,
+  release,
   settle,
   slowClockAndFrames,
   unlike,
@@ -260,6 +262,26 @@ for (const [how, query] of [
     }
     expect(errors).toEqual([]);
   });
+
+test("in a pane that is filled the notice that the graph is being arranged takes no room from the drawing", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(slowClockAndFrames);
+  const { drawing } = await visit(page, "pane-share-force");
+  const before = await boxOf(drawing);
+  await hold(page);
+  await page.getByRole("button", { name: "Lay out anew" }).click();
+  const notice = page.getByText("The graph is being arranged.");
+  await expect(notice).toBeVisible();
+  expect(await boxOf(drawing)).toEqual(before);
+  // It is read on the ground of the parts, over the drawing
+  const { top, bottom } = await boxOf(notice);
+  expect(top).toBeGreaterThanOrEqual(before.top);
+  expect(bottom).toBeLessThan(before.bottom);
+  await release(page);
+  await expect(notice).toHaveCount(0, { timeout: 60_000 });
+});
 
 test("a height of 50 % is half of the pane, with the line of the text", async ({
   page,
