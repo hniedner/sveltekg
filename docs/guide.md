@@ -546,4 +546,8 @@ The package adds no style attribute, inline style or script, worker or `blob:` s
 assistive technology of a new route. Allow it in `style-src-attr` by its hash together with `'unsafe-hashes'`, as the [application of the install
 test](../consumer/vite.config.js) does.
 
-The drawing library is loaded in the browser only. A server's page has the graph's name and the summary of its text.
+The drawing library is loaded in the browser only. A server's page has the graph as text, under its summary and in words alone,
+up to 5,000 nodes and edges together; with 2,000 nodes and 3,000 edges that is about 30 kB, compressed. A larger graph has its
+summary there, so put what matters of it in a `<noscript>` of your own if it is to be read without a script. The buttons over the
+drawing come with the script, the room for it is kept from the start, and the drawing is `aria-busy` until it is there. Where
+scripts are off the drawing, the search and the choice of layouts are hidden, and the text can be opened.

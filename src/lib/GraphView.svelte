@@ -96,6 +96,7 @@
   const options = $derived(layoutOptions ?? {});
   const givenLayout = $derived(layout ?? "auto");
   const sameLayout = $derived(untracked(own(givenLayout)));
+  // Known once the script is there: what is offered before, as from a server, nobody would hear
   let container = $state<HTMLElement>();
   let keys = $state<{ press(node: GraphNode | undefined): void }>();
   // The drawing and where its nodes stand, once the library is loaded
@@ -337,7 +338,7 @@
           <div
             class={["skg-drawing", arranging && "skg-arranging"]}
             role="img"
-            aria-busy={settling}
+            aria-busy={!stage || settling}
             aria-label={words.drawing(
               label,
               visible.nodes.length,
@@ -346,7 +347,7 @@
             bind:this={container}
           ></div>
         </GraphKeys>
-        {#if controls ?? true}
+        {#if container && (controls ?? true)}
           <GraphControls {words} onzoom={zoomBy} onwhole={fit} />
         {/if}
         {@render children?.()}

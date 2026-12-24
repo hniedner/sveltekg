@@ -508,3 +508,12 @@
   text-decoration-line: line-through;
   cursor: default;
 }
+
+/* What does nothing on a page that runs no script. The graph as text is there to read */
+@media (scripting: none) {
+  .skg-stage,
+  .skg-search,
+  .skg-chooser {
+    display: none;
+  }
+}

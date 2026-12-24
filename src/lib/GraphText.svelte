@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { BROWSER } from "esm-env";
   import { tick } from "svelte";
   import type { GraphData } from "./data.ts";
   import { passFocusOn } from "./focus.js";
   import { isAdditive, type NodeClick } from "./pointer.js";
-  import { graphAsText } from "./text.js";
+  import { graphAsText, type TextEntry } from "./text.js";
   import type { GraphViewMessages, GraphNode, MenuPoint } from "./types.ts";
 
   interface Props {
@@ -39,12 +40,18 @@
 
   // Making very many entries stops the page
   const MOST = 10_000;
+  // A server's page carries no more: with 2,000 nodes and 3,000 edges the list has 400 kB, about 30 kB compressed, a
+  // little more than the data. The first picture comes some hundredths of a second later for it
+  const MOST_SENT = 5_000;
+  const size = $derived(data.nodes.length + data.edges.length);
+  const uid = $props.id();
+  // In a server's page the user may have opened it before the script was there
+  const early = BROWSER && document.getElementById(uid)?.hasAttribute("open");
   // Alone it is all there is to see. Its entries are made only while it is open
-  const open = $derived(
-    asked ?? (alone && data.nodes.length + data.edges.length <= MOST),
-  );
+  const open = $derived(asked ?? (early || (alone && size <= MOST)));
+  const sent = $derived(!BROWSER && size <= MOST_SENT);
 
-  const entries = $derived(open ? graphAsText(data, edgeLabels) : []);
+  const entries = $derived(open || sent ? graphAsText(data, edgeLabels) : []);
   const chosen = $derived(new Set(selected));
   let list = $state<HTMLElement>();
   let summary = $state<HTMLElement>();
@@ -57,6 +64,19 @@
   // In its own entry
   const titleOf = (node: GraphNode) =>
     typed && node.type ? words.node(labelOf(node), node.type) : nameOf(node);
+
+  const sayOf = (node: GraphNode) =>
+    chosen.has(node.id) ? words.selected(titleOf(node)) : titleOf(node);
+
+  // An entry's edges in words alone. Names have commas of their own
+  const linesOf = ({ leaving, arriving }: TextEntry) => {
+    const line = (heading: string, nodes: readonly GraphNode[]) =>
+      `${heading} ${nodes.map(nameOf).join("; ")}`;
+    return [
+      ...leaving.map((to) => line(words.leaving(to.relation), to.nodes)),
+      ...arriving.map((by) => line(words.arriving(by.relation), by.nodes)),
+    ];
+  };
 
   const indexOf = (id: string) =>
     data.nodes.findIndex((node) => node.id === id);
@@ -123,6 +143,7 @@
 {/snippet}
 
 <details
+  id={uid}
   class="skg-text"
   {open}
   ontoggle={({ currentTarget: { open: now } }) => {
@@ -148,9 +169,7 @@
               {titleOf(node)}
             </button>
           {:else}
-            {chosen.has(node.id)
-              ? words.selected(titleOf(node))
-              : titleOf(node)}
+            {sayOf(node)}
           {/if}
           {#if onmenu}
             <button
@@ -173,6 +192,24 @@
               {/each}
               {#each arriving as { relation, nodes } (relation)}
                 {@render group(words.arriving(relation), nodes)}
+              {/each}
+            </ul>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  {:else if sent}
+    <!-- For who reads the page without a script, and until it is there: no button, since none would do anything. The browser
+      takes the list away unseen, and makes the entries above when the text is opened -->
+    <ul>
+      {#each entries as entry (entry.node.id)}
+        {@const lines = linesOf(entry)}
+        <li>
+          {sayOf(entry.node)}
+          {#if lines.length > 0}
+            <ul>
+              {#each lines as line, index (index)}
+                <li>{line}</li>
               {/each}
             </ul>
           {/if}

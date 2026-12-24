@@ -6,6 +6,8 @@ test("the server's page has the graph as text, and no style attribute", async ({
 }) => {
   const html = await (await request.get("/")).text();
   expect(html).toContain("Graph as text: 3 nodes, 2 edges");
+  expect(html).toContain("Heart valve, part");
+  expect(html).toContain("part_of: Heart");
   expect(html).not.toMatch(/\sstyle=/);
 });
 
