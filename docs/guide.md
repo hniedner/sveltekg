@@ -138,8 +138,10 @@ are written:
 each neighbour has a row of its own in a column at the left or at the right, with what ranks above the middle over it. Where
 the view would cut more than seven of ten names in two columns, the same stands in one, and what ranks above the middle in
 steps that lead down to it. With more than 100 nodes that can be reached from the middle, they stand on rings around it, and
-the whole view is an overview. A graph that grows keeps its columns up to 120 nodes, and one that shrinks its rings down to
-80, so that one node more does not turn the picture.
+the whole view is an overview. The larger a branch is, the more of the circle it has, and the rings are as large as it takes
+for no two lines of a tree to cross. Where a node has several parents, that holds for the lines to those that lead to the
+middle first; the others may cross them. A graph that grows keeps its columns up to 120 nodes, and one that shrinks its rings
+down to 80, so that one node more does not turn the picture.
 
 `layoutOptions` has:
 
