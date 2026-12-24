@@ -358,32 +358,20 @@ const LONG =
   "with a lid of brass and two handles of cedar for long journeys to the north in the first weeks of winter";
 
 test.each(crossed(["centred", "wide", "dense"], [200]))(
-  "%s of %i nodes, %s view: very long names stand in full at the closest view, but for one in a hundred that others leave no room, and only there on more than three lines",
+  "%s of %i nodes, %s view: very long names stand in full at the closest view, and only there on more than three lines",
   (shape, size, view) => {
     const { nodes, edges } = SHAPES[shape](size);
     const long = nodes.map((node, i) =>
       i % 3 === 0 ? { ...node, label: `${i} ${LONG}` } : node,
     );
     const layout = "radial";
-    const asked = { view: VIEWS[view], layout } as const;
-    const it = wholeView({ nodes: long, edges }, asked);
+    const it = wholeView({ nodes: long, edges }, { view: VIEWS[view], layout });
     const high = (closer: number) =>
       it.names(closer).filter(({ lines }) => lines.length > 3);
     expect([1, 2, 5, 10].flatMap(high)).toEqual([]);
-    const cutIn = (seen: typeof it) =>
-      seen
-        .names(seen.closest())
-        .filter(({ lines }) => lines[lines.length - 1].endsWith("…"));
-    const cut = cutIn(it);
-    expect(cut.length).toBeLessThanOrEqual(size / 100);
-    // The dots and lines leave each of them its room: with no other name there it stands in full
-    for (const { id } of cut) {
-      const alone = long.map((node) =>
-        node.id === id ? node : { ...node, label: "" },
-      );
-      const one = wholeView({ nodes: alone, edges }, asked);
-      expect(one.names(one.closest()).map((name) => name.id)).toEqual([id]);
-      expect(cutIn(one)).toEqual([]);
-    }
+    const cut = it
+      .names(it.closest())
+      .filter(({ lines }) => lines[lines.length - 1].endsWith("…"));
+    expect(cut).toEqual([]);
   },
 );

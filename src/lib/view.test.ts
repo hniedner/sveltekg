@@ -301,7 +301,7 @@ test("after stay the view goes with nothing, not even its scale, and to a node i
   it.follow(later);
   expect(since()).toEqual([]);
   it.follow(later, true);
-  expect(since()).toEqual(["glide to 1 at 0.5"]);
+  expect(since()).toEqual(["glide to 5 at 0.5"]);
 });
 
 test.each([
@@ -349,7 +349,7 @@ test("a view that was to jump to a node also jumps when that has arrived", () =>
   it.jumpTo("a");
   since();
   it.follow(later, true);
-  expect(since()).toEqual(["stop", "jump to 1 at 0.5"]);
+  expect(since()).toEqual(["stop", "jump to 5 at 0.5"]);
 });
 
 test("in a large graph the view comes as close to a node as the nodes need to be drawn at their size", () => {

@@ -534,6 +534,30 @@ test("a node that is hidden while it is dragged is let go over another one: that
   expect(errors).toEqual([]);
 });
 
+test("a node that is dragged out of the drawing and let go there is no longer hovered", async ({
+  page,
+}) => {
+  const { drawing, errors, home } = await open(page, "act-drag");
+  const box = (await drawing.boundingBox())!;
+  const at = (spot: Spot) => [box.x + spot.x, box.y + spot.y] as const;
+  const border = async () => {
+    const shown = await picture(drawing);
+    const [now] = Object.values(await spots(drawing, ["a"]));
+    return now ? around(shown, now, HOVERED) : -1;
+  };
+  await page.mouse.move(...at(home.a!));
+  await expect.poll(border).toBeGreaterThan(20);
+  await page.mouse.down();
+  await page.mouse.move(...at({ x: home.a!.x + 5, y: home.a!.y }));
+  // Some of the node is still in view
+  await page.mouse.move(...at({ x: home.a!.x, y: -4 }), { steps: 4 });
+  await settle(page);
+  await page.mouse.up();
+  await page.mouse.move(box.x + home.a!.x, 1);
+  await expect.poll(border).toBe(0);
+  expect(errors).toEqual([]);
+});
+
 test("quick turns of the wheel zoom as far as the drawing library takes them", async ({
   page,
 }) => {

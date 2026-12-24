@@ -31,6 +31,12 @@ export interface Drawing {
   /** Moves the view to a node that is drawn, at once or in a glide */
   jumpTo(id: string): void;
   glideTo(id: string): void;
+  /**
+   * Moves the view so that these nodes, which are drawn, are in it with their names: no closer than to one node, and no
+   * further than the whole graph is seen. It keeps them there, as `fit` does the whole, until the user moves it or
+   * the graph changes
+   */
+  fitTo(ids: readonly string[], still: boolean): void;
   /** So many steps closer, or further when negative, about the middle of the view */
   zoom(steps: number, still: boolean): void;
   /** Moves the view by a share of itself; up and right are positive */
@@ -61,11 +67,20 @@ export interface Drawing {
   stay(): void;
   /** Puts a node elsewhere, if it is drawn */
   put(id: string, place: Place): void;
-  setDraggable(draggable: boolean): void;
+  /** Whose the wheel and one finger are, and whether nodes can be dragged. Moves nothing */
+  setGestures(gestures: "drawing" | "shared", draggable: boolean): void;
   /** How the names of the nodes are written from now on. Moves neither them nor the view */
   setLabels(way: LabelWay): void;
-  /** The node the keyboard is on keeps its label, whole */
+  /** The node with the keyboard's ring keeps its label, whole, and is pointed at */
   current(id: string | undefined): void;
+  /** This node looks as if the pointer were over it, as soon as it is drawn. `onPoint` hears nothing of that */
+  point(id: string | undefined): void;
+  /**
+   * Has one listener hear which node is pointed at, or that none is, once for each change: the one under the mouse or a
+   * pen, or the one with the keyboard's ring, whichever came last. A node that passes under a pointer that rests is not.
+   * What it returns ends that, for the listener with none
+   */
+  onPoint(listener: (node: GraphNode | undefined) => void): () => void;
   /** Rejected with the reason where there can be none. The places are those of the whole graph */
   picture(places: Places, options: PictureOptions): Promise<Blob>;
   destroy(): void;
@@ -78,12 +93,20 @@ export interface Under {
 }
 
 export interface DrawingEvents {
-  onPress(at: Place, under: Under, event: MouseEvent | TouchEvent): void;
-  /** Fingers move. `keep` has them move nothing */
-  onFingers(at: readonly Place[], keep: () => void): void;
+  /** `waits`: it may yet be the page's */
+  onPress(
+    at: Place,
+    under: Under,
+    event: MouseEvent | TouchEvent,
+    waits: boolean,
+  ): void;
+  /** Fingers move. `keep` has them move nothing, and `stay` keeps the page from scrolling by them */
+  onFingers(at: readonly Place[], keep: () => void, stay: () => void): void;
   /** As `onFingers`, of the mouse or a pen */
   onPointer(keep: () => void): void;
   onLift(): void;
+  /** The browser has taken a finger for itself, as to scroll the page */
+  onCancel(): void;
   /** The browser is about to open its own menu there */
   onMenu(under: Under, event: MouseEvent | TouchEvent): void;
   onClick(target: Target, at: Place, event: MouseEvent | TouchEvent): void;

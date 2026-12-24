@@ -44,8 +44,12 @@ package/dist/edge-look.d.ts
 package/dist/edge-look.js
 package/dist/find.d.ts
 package/dist/find.js
+package/dist/fit-some.d.ts
+package/dist/fit-some.js
 package/dist/focus.d.ts
 package/dist/focus.js
+package/dist/gestures.d.ts
+package/dist/gestures.js
 package/dist/graph.d.ts
 package/dist/graph.js
 package/dist/in-view.d.ts
@@ -174,6 +178,8 @@ package/dist/layout/wanted.d.ts
 package/dist/layout/wanted.js
 package/dist/legible.d.ts
 package/dist/legible.js
+package/dist/marking.d.ts
+package/dist/marking.js
 package/dist/measure.d.ts
 package/dist/measure.js
 package/dist/menu-place.d.ts
@@ -236,6 +242,8 @@ package/dist/over.d.ts
 package/dist/over.js
 package/dist/own.d.ts
 package/dist/own.js
+package/dist/pan.d.ts
+package/dist/pan.js
 package/dist/path-ranks.d.ts
 package/dist/path-ranks.js
 package/dist/path-round.d.ts
@@ -248,12 +256,16 @@ package/dist/pinch.d.ts
 package/dist/pinch.js
 package/dist/pointer.d.ts
 package/dist/pointer.js
+package/dist/pointing.d.ts
+package/dist/pointing.js
 package/dist/present.d.ts
 package/dist/present.js
 package/dist/props.d.ts
 package/dist/props.js
 package/dist/room.d.ts
 package/dist/room.js
+package/dist/sent.d.ts
+package/dist/sent.js
 package/dist/sizing.d.ts
 package/dist/sizing.js
 package/dist/stage.d.ts

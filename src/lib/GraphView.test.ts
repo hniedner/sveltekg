@@ -917,6 +917,20 @@ test.each([
   },
 );
 
+test("without a drawing fitNodes() neither opens the text nor moves the focus", async () => {
+  const { component } = render(GraphView, { nodes, edges, label: "Anatomy" });
+  await waitFor(() => expect(text()?.open).toBe(true));
+  await closeText();
+  const { activeElement } = document;
+  const { fitNodes } = component as unknown as {
+    readonly fitNodes: (ids: readonly string[]) => void;
+  };
+  fitNodes(["a", "b"]);
+  await new Promise((done) => setTimeout(done));
+  expect(text()?.open).toBe(false);
+  expect(document.activeElement).toBe(activeElement);
+});
+
 test("flyTo() called before it is known that there is no drawing goes to the entry then", async () => {
   // Without data nothing has been tried yet
   const { component, rerender } = render(GraphView, {

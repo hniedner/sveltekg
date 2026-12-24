@@ -69,8 +69,8 @@ export const radiusAt = (
 ): number => Math.max(size * share, single ? size * SINGLE : 0);
 
 const size = ofNode("size");
-const isSingle = ({ isHovered, selected, spotlit }: NodeState) =>
-  isHovered || selected || spotlit;
+const isSingle = ({ pointed, selected, spotlit }: NodeState) =>
+  pointed || selected || spotlit;
 
 /** The radius a node is drawn with in its state */
 export const radiusOf = (

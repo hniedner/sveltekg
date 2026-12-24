@@ -18,13 +18,15 @@ type State = { x: number; y: number; angle: number; ratio: number };
 // whole graph is seen without room for them
 export type Ends = NonNullable<Parameters<typeof view>[2]>;
 type End = ReturnType<Ends>[number];
+// The same of some nodes, by their ids
+type Reach = (ids: readonly string[]) => readonly End[];
 /** A label right of the node at a place: how many pixels right of that it ends, and the zoom from which it shows */
 export const endAt = ({ x, y }: Place, right: number, from = 0): End => ({
   ...{ x, y, from, right },
   ...{ left: 0, up: 0, down: 0 },
 });
 const viewing: (
-  ...asks: [...Parameters<typeof view>, ends?: Ends]
+  ...asks: [...Parameters<typeof view>, ends?: Ends, reach?: unknown]
 ) => ReturnType<typeof view> = view;
 
 // The view over a fake of the drawing library that scales the graph to its box and holds the camera to its limits,
@@ -33,7 +35,11 @@ export function staged(
   data: GraphData,
   places: Places,
   size = 10,
-  { screen = SCREEN, ends }: { screen?: typeof SCREEN; ends?: Ends } = {},
+  {
+    screen = SCREEN,
+    ends,
+    reach = () => [],
+  }: { screen?: typeof SCREEN; ends?: Ends; reach?: Reach } = {},
 ) {
   const keys = new Keys();
   const drawn = (of: GraphData, at: Places) =>
@@ -111,7 +117,10 @@ export function staged(
       cancelAnimation: () => undefined,
     }),
   };
-  const it = viewing(sigma, keys, ends);
+  const idOf = (key: string) => shown.getNodeAttribute(key, "node").id;
+  const it = viewing(sigma, keys, ends, (of: readonly string[]) =>
+    reach(of.map(idOf)),
+  );
   it.measure(size);
   it.fit(places);
   return {
@@ -134,6 +143,10 @@ export function staged(
       it.stay();
       shown = drawn(of, at);
       it.measure(size);
+    },
+    /** Some of the nodes are hidden, and the others stay */
+    replace: (of: GraphData, at: Places) => {
+      shown = drawn(of, at);
     },
     /** The nodes have moved to where they stay, as the drawing shows it */
     arrive: (at: Places, still?: boolean) => {

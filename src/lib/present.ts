@@ -33,8 +33,8 @@ export interface Wish {
   readonly whole: boolean;
   /** So many steps closer, or further when negative */
   readonly zoom: number;
-  /** The view at the node with this id */
-  readonly to?: string | undefined;
+  /** The view at the node with this id, or with these nodes in it */
+  readonly to?: string | readonly string[] | undefined;
   /** Without a glide */
   readonly still: boolean;
 }
@@ -45,22 +45,38 @@ export const NO_WISH: Omit<Wish, "still"> = {
   zoom: 0,
 };
 
+type Moves = Pick<Drawing, "fit" | "fitTo" | "jumpTo" | "glideTo" | "zoom">;
+
 function flyTo(
-  drawing: Pick<Drawing, "jumpTo" | "glideTo">,
+  drawing: Moves,
   { nodes }: GraphData,
-  { to, still }: Wish,
+  to: string,
+  still: boolean,
 ): void {
-  if (to === undefined || !nodes.some(({ id }) => id === to)) return;
+  if (!nodes.some(({ id }) => id === to)) return;
   if (still) drawing.jumpTo(to);
   else drawing.glideTo(to);
 }
 
-function move(
-  drawing: Pick<Drawing, "jumpTo" | "glideTo" | "zoom">,
-  visible: GraphData,
-  wish: Wish,
+// Those of them that are not hidden. All there are is the whole graph, which has the places of hidden nodes too
+function fitTo(
+  drawing: Moves,
+  { data, visible }: Pick<View, "data" | "visible">,
+  places: Places,
+  to: readonly string[],
+  still: boolean,
 ): void {
-  flyTo(drawing, visible, wish);
+  const asked = new Set(to);
+  const ids = visible.nodes.map(({ id }) => id).filter((id) => asked.has(id));
+  if (ids.length === 0) return;
+  if (ids.length === data.nodes.length) drawing.fit(places);
+  else drawing.fitTo(ids, still);
+}
+
+function move(drawing: Moves, view: View, places: Places, wish: Wish): void {
+  const { to, still } = wish;
+  if (typeof to === "string") flyTo(drawing, view.visible, to, still);
+  else if (to) fitTo(drawing, view, places, to, still);
   if (wish.zoom !== 0) drawing.zoom(wish.zoom, wish.still);
 }
 
@@ -127,6 +143,7 @@ export function present(
     | "show"
     | "restyle"
     | "fit"
+    | "fitTo"
     | "jumpTo"
     | "glideTo"
     | "zoom"
@@ -145,6 +162,6 @@ export function present(
   const now = { data: visible, positions };
   draw(drawing, shown, now, view, places, fit);
   show(drawing, shown, now, { ...wish, whole: fit || wish.whole });
-  move(drawing, visible, wish);
+  move(drawing, view, positions, wish);
   return now;
 }

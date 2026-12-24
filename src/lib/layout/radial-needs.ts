@@ -50,8 +50,8 @@ const endOf = (turn: number, radius: number, outer: number) =>
 const turnOf = (end: number, radius: number, outer: number) =>
   Math.atan2(outer * Math.sin(end), outer * Math.cos(end) - radius) - TURN / 4;
 
-/** What families may need round their parent: only what is free there, room of their own, or to go across the middle */
-export type Wide = "close" | "apart" | "across";
+/** What families may need round their parent: room of their own, or to go across the middle */
+export type Wide = "apart" | "across";
 
 /**
  * The children of a node stand so far from its direction that their lines pass the next node of the ring. Where they need
@@ -78,7 +78,6 @@ export function needsOf(
     const most = endOf(Math.acos((inner + CLEAR) / radius), radius, outer);
     inner = radius;
     const reachFor = {
-      close: () => usual,
       apart: (node: number) => {
         const nested = Math.max(half[node], (NESTED * all[node]) / 2);
         const own = Math.min(most, nested, MOST_WIDE * half[node]);

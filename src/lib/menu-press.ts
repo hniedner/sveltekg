@@ -17,6 +17,10 @@ const pointOf = (event: Press): MenuPoint => {
 const isFinger = (event: Press) =>
   "touches" in event && event.touches.length === 1;
 
+// Of fingers that come down
+const areBeside = (event: Press) =>
+  "touches" in event && event.touches.length > event.changedTouches.length;
+
 /** Tells the application of a menu, if it listens to one for what is there */
 export type Tell = ((at: MenuPoint) => void) | undefined;
 
@@ -43,10 +47,17 @@ export class MenuPress {
   #waiting: ReturnType<typeof setTimeout> | undefined;
   #asked = false;
   #secondary = false;
+  #cancelled = false;
+  #untold: (() => void) | undefined;
+
+  /** It has asked for one */
+  get isMenu(): boolean {
+    return this.#asked;
+  }
 
   /** The press is not one that clicks or drags */
   get isOther(): boolean {
-    return this.#asked || this.#secondary;
+    return this.#asked || this.#secondary || this.#cancelled;
   }
 
   /** It moves nothing, or not yet: a finger trembles while it stays */
@@ -58,10 +69,24 @@ export class MenuPress {
     this.end();
     this.#asked = false;
     this.#secondary = "button" in event && event.button !== 0;
+    // A finger beside one by which the page scrolls does not take that back
+    this.#cancelled &&= areBeside(event);
     if (!tell || !isFinger(event)) return;
     this.#from = { x: at.x, y: at.y };
     const point = pointOf(event);
     this.#waiting = setTimeout(() => this.#ask(tell, point), LONG);
+  }
+
+  /** `press` is to hear of it: at once, or where it `waits`, as it may yet be the page's, when it is known not to be */
+  tell(press: () => void, waits: boolean): void {
+    this.#untold = press;
+    if (!waits) this.taken();
+  }
+
+  /** It is known by now to be for the drawing */
+  taken(): void {
+    this.#untold?.();
+    this.#untold = undefined;
   }
 
   /** The fingers are here by now. Answers whether they are to move nothing */
@@ -74,6 +99,7 @@ export class MenuPress {
   /** The browser is about to open its own menu, also for a primary press, as a Mac does with Ctrl */
   menu(event: Press, tell: Tell): void {
     this.#secondary = true;
+    this.taken();
     if (!tell) return;
     event.preventDefault();
     if (!this.#asked) this.#ask(tell, pointOf(event));
@@ -82,7 +108,14 @@ export class MenuPress {
   #ask(tell: NonNullable<Tell>, at: MenuPoint): void {
     this.end();
     this.#asked = true;
+    this.taken();
     tell(at);
+  }
+
+  /** The browser has taken the finger, to scroll the page: it is lifted later where nothing was pressed */
+  cancel(): void {
+    this.end();
+    this.#cancelled = true;
   }
 
   /** The finger is lifted, or the drawing goes */

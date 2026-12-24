@@ -124,6 +124,8 @@ test.each([
       void calls.push(
         `${arrived ? "arrived" : "on the way"}${still ? " still" : ""}`,
       ),
+    fitTo: (ids: readonly string[], still: boolean) =>
+      void calls.push(`fit ${ids.join(" ")}${still ? " still" : ""}`),
     jumpTo: (id: string) => void calls.push(`jump to ${id}`),
     glideTo: (id: string) => void calls.push(`glide to ${id}`),
     zoom: (steps: number, still: boolean) =>
@@ -163,6 +165,7 @@ test.each([true, false])(
       restyle: call("restyle"),
       fit: call("fit"),
       place: call("place"),
+      fitTo: call("go"),
       jumpTo: call("go"),
       glideTo: call("go"),
       zoom: call("zoom"),
@@ -197,6 +200,7 @@ function heardOf(of: GraphData, places: object, fit = false): unknown[] {
     show: (...[, , , movement]: unknown[]) => void heard.push(movement),
     restyle: nothing,
     fit: nothing,
+    fitTo: nothing,
     place: nothing,
     jumpTo: nothing,
     glideTo: nothing,
@@ -246,3 +250,77 @@ test.each([
     ]);
   },
 );
+
+const THREE = {
+  nodes: ["a", "b", "c"].map((id) => ({ id, label: id })),
+  edges: [],
+};
+const without = (id: string) => ({
+  nodes: THREE.nodes.filter((node) => node.id !== id),
+  edges: [],
+});
+
+test.each([
+  ["some are fitted", ["b", "a"], THREE, false, ["fit a b"]],
+  [
+    "without a glide",
+    ["a", "b"],
+    THREE,
+    true,
+    ["arrived still", "fit a b still"],
+  ],
+  [
+    "hidden and unknown ones are passed over, as they are by now",
+    ["a", "b", "nobody"],
+    without("b"),
+    false,
+    ["fit a"],
+  ],
+  ["all of them are the whole graph", ["a", "b", "c"], THREE, false, ["fit"]],
+  [
+    "all that are not hidden are not, whose places are part of the whole",
+    ["a", "c"],
+    without("b"),
+    false,
+    ["fit a c"],
+  ],
+  [
+    "of none that is drawn nothing moves",
+    ["b", "nobody"],
+    without("b"),
+    false,
+    [],
+  ],
+  ["nor of none at all", [], THREE, false, []],
+] as const)("asked for with nodes, %s", (_, to, visible, still, expected) => {
+  const calls: string[] = [];
+  const places = new Map(THREE.nodes.map(({ id }, x) => [id, { x, y: 0 }]));
+  const drawing = {
+    show: () => undefined,
+    restyle: () => undefined,
+    stay: () => undefined,
+    fit: () => void calls.push("fit"),
+    place: () => void calls.push("arrived still"),
+    zoom: () => undefined,
+    jumpTo: () => undefined,
+    glideTo: () => undefined,
+    fitTo: (ids: readonly string[], still: boolean) =>
+      void calls.push(`fit ${ids.join(" ")}${still ? " still" : ""}`),
+  };
+  present(
+    drawing,
+    {
+      forget: () => undefined,
+      settle: () => false,
+      runOf: () => ({}),
+      update: () => ({ positions: places, fit: false }),
+    },
+    undefined,
+    {
+      ...{ data: THREE, visible, layout: "grid", layoutOptions: {} },
+      styles: resolveStyles(visible, {}),
+    },
+    { ...no, to, still },
+  );
+  expect(calls).toEqual(expected);
+});

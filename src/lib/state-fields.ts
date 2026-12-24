@@ -4,20 +4,28 @@ import type { DrawnEdge, DrawnNode } from "./graph.ts";
 import type { EdgeStyle, NodeStyle } from "./types.ts";
 
 export interface NodeState {
-  readonly isHovered: boolean;
+  /** It looks hovered, which the package itself says (pointing.ts): sigma has nodes hovered that only pass the pointer */
+  readonly pointed: boolean;
   readonly selected: boolean;
   /** The node of the spotlight itself */
   readonly spotlit: boolean;
   readonly muted: boolean;
 }
-export type EdgeState = Omit<NodeState, "selected" | "spotlit">;
+export interface EdgeState {
+  readonly isHovered: boolean;
+  readonly muted: boolean;
+}
 
 // From the highest to the lowest
 const EDGE_STATES = [
   ["isHovered", "hovered"],
   ["muted", "muted"],
 ] as const;
-const NODE_STATES = [["selected", "selected"], ...EDGE_STATES] as const;
+const NODE_STATES = [
+  ["selected", "selected"],
+  ["pointed", "hovered"],
+  ["muted", "muted"],
+] as const;
 
 /** A field of a node: of the highest state it is in that says something of it, else its own */
 export const ofNode =
@@ -55,8 +63,8 @@ export const borderShare = doubled(
 );
 
 /** What the pointer or the selection singles out is drawn over the other nodes */
-export const depth = (_: DrawnNode, { isHovered, selected }: NodeState) =>
-  isHovered || selected ? "topNodes" : "nodes";
+export const depth = (_: DrawnNode, { pointed, selected }: NodeState) =>
+  pointed || selected ? "topNodes" : "nodes";
 
 /** So is the edge under the pointer, from node to node */
 export const edgeDepth = (_: DrawnEdge, { isHovered }: EdgeState) =>

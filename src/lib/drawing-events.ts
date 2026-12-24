@@ -1,11 +1,13 @@
 // What the drawing library tells of the pointer, handed on. It decides nothing, as drawing.ts, and is tested with it in
 // browsers.
 import { Held } from "./drag.js";
+import { Gestures } from "./gestures.js";
 import type { SigmaEventPayload, SigmaNodeEventPayload } from "sigma/types";
 import type { Drawn } from "./drawing.ts";
 import type { Drawing, DrawingEvents, Under } from "./drawing-types.ts";
 import type { Target } from "./pointer.ts";
 import type { DrawnGraph } from "./graph.ts";
+import type { Place } from "./layout/place.ts";
 import type { GraphNode } from "./types.ts";
 import type { View } from "./view.ts";
 
@@ -56,20 +58,30 @@ function listenToPresses(
   nodeAt: NodeAt,
   events: Pick<
     DrawingEvents,
-    "onPress" | "onFingers" | "onPointer" | "onLift" | "onMenu"
-  >,
+    "onFingers" | "onPointer" | "onLift" | "onCancel" | "onMenu"
+  > & {
+    onPress(at: Place, under: Under, event: MouseEvent | TouchEvent): void;
+  },
 ): void {
   const fingers = sigma.getTouchCaptor();
   // Before sigma, which drags a node with the same event
   fingers.prependListener("touchmove", (event) =>
-    events.onFingers(event.touches, () => event.preventSigmaDefault()),
+    events.onFingers(
+      event.touches,
+      () => event.preventSigmaDefault(),
+      () => event.original.preventDefault(),
+    ),
   );
-  sigma
-    .getMouseCaptor()
-    .on("mousemovebody", (event) =>
-      events.onPointer(() => event.preventSigmaDefault()),
-    );
+  const mouse = sigma.getMouseCaptor();
+  mouse.on("mousemovebody", (event) =>
+    events.onPointer(() => event.preventSigmaDefault()),
+  );
   fingers.on("touchup", () => events.onLift());
+  sigma.getContainer().addEventListener("pointercancel", (event) => {
+    events.onCancel();
+    // Of a pen sigma does not hear it (4.1.2), and the mouse would drag on. A copy, which is on nothing, is no click
+    mouse.handleUp(new PointerEvent("pointerup", event));
+  });
   const edgeOf = (key: string) =>
     sigma.getGraph().getEdgeAttribute(key, "edge");
   const press = ({ event }: SigmaEventPayload, under: Under) =>
@@ -84,21 +96,43 @@ function listenToPresses(
   sigma.on("rightClickStage", (on) => menu(on, {}));
 }
 
+// What the wheel and fingers do to the view
+function shareGestures(
+  sigma: Drawn,
+  view: Pick<View, "leave" | "pinch">,
+): Gestures {
+  const gestures = new Gestures((settings) => sigma.setSettings(settings));
+  const [container, mouse] = [sigma.getContainer(), sigma.getMouseCaptor()];
+  // Before sigma, whose canvases lie in the container
+  container.addEventListener(
+    "pointerdown",
+    (event) => gestures.pointer(event),
+    { capture: true },
+  );
+  // Not stopped: sigma leaves out some of the wheel's events and lets the zoom of an earlier one go on
+  mouse.on("wheel", (event) => gestures.take(event, view.leave));
+  // A pen. The view has heard of the mouse by its press
+  mouse.on("mousemovebody", (event) => gestures.take(event, () => undefined));
+  sigma
+    .getTouchCaptor()
+    .on("touchmove", (event) => gestures.fingers(event, view));
+  return gestures;
+}
+
+/** Answers with what is told whose the gestures are */
 export function listen(
   sigma: Drawn,
   events: DrawingEvents,
   nodeAt: NodeAt,
-  { leave, release, pinch }: Pick<View, "leave" | "release" | "pinch">,
-): void {
-  // Not stopped: sigma leaves out some of the wheel's events and lets the zoom of an earlier one go on
-  sigma.getMouseCaptor().on("wheel", leave);
-  sigma.getTouchCaptor().on("touchmove", pinch);
+  view: Pick<View, "leave" | "release" | "pinch">,
+): Gestures {
+  const gestures = shareGestures(sigma, view);
   keepFocus(sigma.getContainer());
   listenToPresses(sigma, nodeAt, {
     ...events,
-    onPress(...what) {
-      release();
-      events.onPress(...what);
+    onPress(at, under, original) {
+      const waits = gestures.hold({ original }, view.release);
+      events.onPress(at, under, original, waits);
     },
   });
   const click =
@@ -107,13 +141,13 @@ export function listen(
       events.onClick(target(payload), payload.event, payload.event.original);
   const double =
     <Payload extends SigmaEventPayload>(target: (payload: Payload) => Target) =>
-    (payload: Payload) =>
-      events.onDouble(
-        target(payload),
-        payload.event,
-        payload.event.original,
-        () => payload.preventSigmaDefault(),
+    (payload: Payload) => {
+      const { event } = payload;
+      events.onDouble(target(payload), event, event.original, () =>
+        payload.preventSigmaDefault(),
       );
+      gestures.double(event, view.leave);
+    };
   const node = (payload: SigmaNodeEventPayload) => nodeAt(payload.node)!;
   const onEdge = () => "edge" as const;
   const beside = () => "background" as const;
@@ -125,6 +159,7 @@ export function listen(
   sigma.on("doubleClickStage", double(beside));
   sigma.on("webglContextLost", () => events.onLost());
   sigma.on("webglContextRestored", () => events.onRestored());
+  return gestures;
 }
 
 /** Calls a listener after each time the graph is drawn */

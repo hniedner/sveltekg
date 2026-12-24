@@ -15,7 +15,7 @@ import {
   type Rings,
   type Wide,
 } from "./radial-needs.js";
-import { radiiOf, ROOM } from "./rings.js";
+import { GAP, radiiOf, ROOM } from "./rings.js";
 
 // Where the rings have too little room all grow by so much, and that is halved so often to come near the least
 const [FURTHER, HALVED] = [1.5, 5];
@@ -137,19 +137,23 @@ function fitOf(tree: Tree, kept: readonly number[], stood?: Stood): Fit {
       );
     return { radii, placesFor };
   };
-  const sized = (size: number) =>
-    radiiOf(counts, size).map((radius, ring) =>
-      Math.max(radius, kept[ring] ?? 0),
-    );
-  const clear = fitted(
-    (size) =>
-      // What grows would soon have to make way for families that need more
-      (stood ? undefined : on(sized(size), "close")) ??
-      on(widened(tree, sized(size)), "apart"),
-  );
-  if (rimOf(clear) <= MOST * radiiOf(counts).at(-1)!) return clear;
+  const sized = (size: number) => {
+    let last = -Infinity;
+    return radiiOf(counts, size).map((radius, ring) => {
+      // What is alone in the middle stays there
+      last = Math.max(last + GAP, radius, ring === 0 ? 0 : (kept[ring] ?? 0));
+      return last;
+    });
+  };
+  const rim = MOST * radiiOf(counts).at(-1)!;
+  const clear = fitted((size) => on(widened(tree, sized(size)), "apart"));
+  if (rimOf(clear) <= rim) return clear;
+  // Wider rings make room for families, but may be more than two of them need that hang on each other
+  const close = fitted((size) => on(sized(size), "apart"));
+  const less = rimOf(close) < rimOf(clear) ? close : clear;
+  if (rimOf(less) <= rim) return less;
   const across = fitted((size) => on(sized(size), "across"));
-  return rimOf(across) < rimOf(clear) ? across : clear;
+  return rimOf(across) < rimOf(less) ? across : less;
 }
 
 // The rings are as large as they were, or larger where that is too small, unless much smaller ones do

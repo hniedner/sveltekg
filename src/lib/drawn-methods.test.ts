@@ -117,11 +117,15 @@ test("of what is asked for before there are data, the node is gone to and a zoom
   expect(since()).toEqual(["show a b c", "fit", "glide to c"]);
 });
 
-test("nodes can be dragged unless the application says otherwise", async () => {
-  const { draggable, change } = await drawnGraph();
-  expect(draggable()).toBe(true);
+test("nodes can be dragged and the drawing keeps the gestures unless the application says otherwise", async () => {
+  const { gestures, change, since } = await drawnGraph();
+  expect(gestures()).toEqual(["drawing", true]);
+  since();
   await change({ draggable: false });
-  expect(draggable()).toBe(false);
+  expect(gestures()).toEqual(["drawing", false]);
+  await change({ gestures: "shared" });
+  expect(gestures()).toEqual(["shared", false]);
+  expect(since()).toEqual([]);
 });
 
 test("the buttons are there unless the application says otherwise", async () => {
@@ -134,14 +138,17 @@ test("the buttons are there unless the application says otherwise", async () => 
 
 // Null is no value of theirs, but data from elsewhere may have it for nothing said
 test.each([undefined, null])(
-  "a layout, draggable and controls that are %s are as if they were left out",
+  "a layout, draggable, gestures and controls that are %s are as if they were left out",
   async (none) => {
     const heard = vi.fn();
-    const props = { layout: none, draggable: none, controls: none } as object;
-    const { draggable } = await drawnGraph({ ...props, onlayout: heard });
+    const props = {
+      ...{ layout: none, draggable: none },
+      ...{ gestures: none, controls: none },
+    } as object;
+    const { gestures } = await drawnGraph({ ...props, onlayout: heard });
     // Its edges rank, which only auto finds out
     expect(heard.mock.calls).toEqual([["hierarchy"]]);
-    expect(draggable()).toBe(true);
+    expect(gestures()).toEqual(["drawing", true]);
     expect(screen.getByRole("button", { name: "Zoom in" })).toBeTruthy();
   },
 );
@@ -184,4 +191,52 @@ test("while the browser has taken the drawing away a picture is refused with tha
   await expect(graph.toPng()).rejects.toThrow(/taken the drawing away/);
   events().onRestored();
   expect(await read(graph.toPng())).toMatchObject({ of: ["a", "b", "c"] });
+});
+
+test("fitNodes() has the nodes in view", async () => {
+  const { graph, after } = await drawnGraph();
+  expect(after(() => graph.fitNodes(["c", "a"]))).toEqual(["fit a c"]);
+});
+
+test("fitNodes() is at once where the user prefers reduced motion", async () => {
+  const { graph, after } = await drawnGraph({}, { still: true });
+  expect(after(() => graph.fitNodes(["a", "b"]))).toEqual(["fit a b at once"]);
+});
+
+test("nodes that are shown and fitted in one task are fitted as they are shown then", async () => {
+  const { graph, since, change } = await drawnGraph({
+    showNode: ({ id }) => id !== "c",
+  });
+  since();
+  // The props come with the same update as the call
+  const changed = change({ showNode: ({ id }) => id !== "a" });
+  graph.fitNodes(["a", "c"]);
+  await changed;
+  flushSync();
+  expect(since().slice(-1)).toEqual(["fit c"]);
+});
+
+test.each<[string, (graph: Methods) => void, string[]]>([
+  ["the whole after it", (it) => (it.fitNodes(["a"]), it.fit()), ["fit"]],
+  [
+    "a node after it",
+    (it) => (it.fitNodes(["a"]), it.flyTo("b")),
+    ["glide to b"],
+  ],
+  ["it after a node", (it) => (it.flyTo("b"), it.fitNodes(["a"])), ["fit a"]],
+  [
+    "a step closer after it, which is added",
+    (it) => (it.zoomIn(), it.fitNodes(["a"]), it.zoomIn()),
+    ["fit a", "zoom 1"],
+  ],
+])("of fitNodes() and %s the last counts", async (_, act, expected) => {
+  const { graph, after } = await drawnGraph();
+  expect(after(() => act(graph))).toEqual(expected);
+});
+
+test("fitNodes() waits for a drawing that is loading", async () => {
+  const { graph, after, loaded, since } = await loadingGraph();
+  after(() => graph.fitNodes(["a", "c"]));
+  await loaded();
+  expect(since()).toEqual(["show a b c", "fit", "fit a c"]);
 });
