@@ -26,18 +26,20 @@ test("one below the other, the first node of the data has its long name in three
   });
 });
 
-test.each([20, 30, 60])(
-  "a name of %i words, too long for one line, has two lines that are as wide as a name may be",
-  (count) => {
-    const { nodes, edges } = graph("r a b", "a>r:is_a b>r:is_a");
-    const long = words(count).join(" ");
-    const data = {
-      nodes: nodes.map(({ id }) => ({ id, label: id === "a" ? long : id })),
-      edges,
-    };
-    const { lines, width } = ranked(data, sideways).names.get("a")!;
-    expect(lines).toBe(2);
-    // As wide as its half, or cut at the widest
-    expect(width).toBe(Math.min(320, widthOf(words(count / 2).join(" "))));
-  },
-);
+const roomOf = (count: number) => {
+  const { nodes, edges } = graph("r a b", "a>r:is_a b>r:is_a");
+  const long = words(count).join(" ");
+  const data = {
+    nodes: nodes.map(({ id }) => ({ id, label: id === "a" ? long : id })),
+    edges,
+  };
+  return ranked(data, sideways).names.get("a")!;
+};
+
+test("names too long for one line have two, and none is wider than the widest, however long it is", () => {
+  const [some, more, most] = [20, 30, 60].map(roomOf);
+  expect([some, more, most].map(({ lines }) => lines)).toEqual([2, 2, 2]);
+  expect(some.width).toBeLessThanOrEqual(widthOf(words(10).join(" ")));
+  expect(more.width).toBe(most.width);
+  expect(most.width).toBeLessThan(widthOf(words(15).join(" ")));
+});

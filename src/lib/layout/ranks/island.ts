@@ -194,7 +194,7 @@ function freeBeside(
   along: number,
   { seen, count }: Names,
 ): number {
-  // Several parts are seen smaller, and have their room
+  // Several parts keep the room by which they stand beside each other: with less, one would move for a line of another
   if (puts.length < count) return Infinity;
   const { width } = sidesOf(seen);
   const { letters = 1 } = seen;
