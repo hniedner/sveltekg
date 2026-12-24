@@ -26,5 +26,6 @@ test.each([
 test("a name was there at a zoom if it showed then, as closely as zooms are told again", () => {
   const name = (from: number) => ({ kept: standing(from) }) as Name;
   expect(isThere(name(2), 2)).toBe(true);
+  expect(isThere(name(2 * (1 + 1e-9)), 2)).toBe(true);
   expect(isThere(name(2.001), 2)).toBe(false);
 });
