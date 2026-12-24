@@ -7,8 +7,8 @@ knows no application concept; what a node or an edge means is the application's.
 colours, joined by arrows, with buttons to zoom and an overview map over it, and a legend of the types](docs/images/graph.png)
 
 **Status:** 0.1.0 is the first release. Before 1.0 a minor version may change the interface; the
-[changelog](CHANGELOG.md) says how. It was tried by hand with one screen reader, VoiceOver on a Mac, and not with NVDA or
-JAWS.
+[changelog](CHANGELOG.md) says how. It was tried by hand with one screen reader, VoiceOver on a Mac, on a build of
+22 December 2026, and not with NVDA or JAWS.
 
 ## Features
 
