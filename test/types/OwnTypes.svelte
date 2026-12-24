@@ -127,7 +127,7 @@
   };
   const legendWords: Partial<GraphLegendMessages> = { nodes: "Terms" };
   const legendProps: GraphLegendProps = {
-    labels: { node: { organ: "Organ" }, edge: { is_a: "is a" } },
+    typeLabels: { node: { organ: "Organ" }, edge: { is_a: "is a" } },
     hidden,
     ontoggle: ({ kind, type }) => hidden[kind].push(type),
     messages: legendWords,
@@ -155,6 +155,9 @@
     Same<GraphMenuProps, ComponentProps<typeof GraphMenu>>,
     Same<GraphLayoutChooserProps, ComponentProps<typeof GraphLayoutChooser>>,
   ] = [true, true, true, true, true];
+  // A word that a translation may not have yet leaves the component its own
+  const maybe = undefined as string | undefined;
+  const maybeCount = undefined as ((count: number) => string) | undefined;
   const entries: GraphMenuItem[] = [{ label: "Expand", onselect: () => {} }];
   let point = $state.raw<MenuPoint>();
   const menuProps: GraphMenuProps = {
@@ -172,6 +175,31 @@
 <GraphSearch {...searchProps} />
 <GraphLegend {...legendProps} />
 <GraphLayoutChooser {...chooserProps} />
+<!-- Words that may be undefined, where the application's options are exact -->
+<GraphView
+  {nodes}
+  {edges}
+  label="Words that may be missing"
+  messages={{ empty: maybe, node: undefined, asText: maybeCount }}
+/>
+<GraphSearch
+  {nodes}
+  onchoose={(node) => (chosen = node)}
+  messages={{ none: maybe, count: maybeCount }}
+/>
+<GraphLegend messages={{ nodes: maybe }} />
+<GraphLayoutChooser
+  layouts={["auto"]}
+  layout="auto"
+  onchoose={() => {}}
+  messages={{ label: maybe, automatic: undefined }}
+/>
+<GraphLayoutChooser
+  layouts={["auto"]}
+  layout="auto"
+  onchoose={() => {}}
+  messages={{ names: { auto: maybe } }}
+/>
 <GraphSearch {nodes} onchoose={(node) => (chosen = node)} />
 <GraphSearch {nodes} onchoose={(node: TermNode) => (chosen = node)} />
 <GraphLegend nodeTypes={["organ"]} />

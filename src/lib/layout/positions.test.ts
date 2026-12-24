@@ -94,6 +94,7 @@ test.each<[LayoutName | "auto", string, LayoutOptions, LayoutOptions]>([
   ["hierarchy", "direction", {}, { direction: "LR" }],
   ["hierarchy", "hierarchyTypes", {}, { hierarchyTypes: ["is_a"] }],
   ["radial", "center", { center: ["a"] }, { center: ["d"] }],
+  ["radial", "hierarchyTypes", {}, { hierarchyTypes: ["is_a"] }],
   ["auto", "hierarchyTypes", {}, { hierarchyTypes: ["is_a"] }],
   [
     "auto",
@@ -121,7 +122,7 @@ test.each<[LayoutName | "auto", LayoutOptions, GraphData?]>([
   ["force", unread],
   ["grid", unread],
   ["concentric", unread],
-  ["radial", { direction: "LR", hierarchyTypes: ["is_a"] }],
+  ["radial", { direction: "LR" }],
   ["hierarchy", { center: ["d"] }],
   // Of data with a circle and no hierarchy edges auto is force
   ["auto", { direction: "LR", center: ["d"] }, circle],

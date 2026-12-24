@@ -3,18 +3,19 @@
 
   interface Props {
     words: GraphViewMessages;
-    /** What there is to say of the drawing, if anything */
-    notice: "unsupported" | "failed" | "lost" | "slow" | false;
+    /** What there is to say of the graph, if anything */
+    notice: "empty" | "unsupported" | "failed" | "lost" | "slow" | false;
     /** The nodes are on their way, out of sight */
     arranging: boolean;
   }
   const { words, notice, arranging }: Props = $props();
 </script>
 
-{#if notice}
-  <p class="skg-notice">{words[notice]}</p>
-{/if}
-<div role="status">
+<!-- There before its words, and from the server: a screen reader tells what comes into it, and not again what was there -->
+<div role="status" aria-atomic="false">
+  {#if notice}
+    <p class="skg-notice">{words[notice]}</p>
+  {/if}
   {#if arranging}
     <p class="skg-notice">{words.arranging}</p>
   {/if}

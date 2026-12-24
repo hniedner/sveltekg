@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import type { GraphData } from "./data.ts";
+  import { passFocusOn } from "./focus.js";
   import { isAdditive, type NodeClick } from "./pointer.js";
   import { graphAsText } from "./text.js";
   import type { GraphViewMessages, GraphNode, MenuPoint } from "./types.ts";
@@ -32,6 +33,7 @@
   const entries = $derived(open ? graphAsText(data) : []);
   const chosen = $derived(new Set(selected));
   let list = $state<HTMLElement>();
+  let summary = $state<HTMLElement>();
 
   // Unchecked data may have no label
   const nameOf = ({ label, type }: GraphNode) =>
@@ -57,6 +59,31 @@
     const entry = entryOf(id);
     if (entry) focus(entry);
   }
+
+  // Of the entries there were, from this one on: the first that is still there, or else the last before it
+  function heir(before: readonly string[], at: number) {
+    const isThere = (id: string) => indexOf(id) >= 0;
+    const id =
+      before.slice(at).find(isThere) ?? before.slice(0, at).findLast(isThere);
+    return id === undefined ? undefined : entryOf(id);
+  }
+
+  // Before the entries change, with which the one that holds the focus may go
+  let ids: readonly string[] = [];
+  $effect.pre(() => {
+    const before = ids;
+    ids = entries.map(({ node }) => node.id);
+    if (!list) return;
+    const all = [...list.children];
+    passFocusOn(list, (from) => {
+      const entry = heir(
+        before,
+        all.findIndex((one) => one.contains(from)),
+      );
+      if (entry) focus(entry);
+      else summary?.focus();
+    });
+  });
 </script>
 
 {#snippet group(heading: string, nodes: readonly GraphNode[])}
@@ -84,7 +111,9 @@
     if (now !== open) onask(now);
   }}
 >
-  <summary>{words.asText(data.nodes.length, data.edges.length)}</summary>
+  <summary bind:this={summary}>
+    {words.asText(data.nodes.length, data.edges.length)}
+  </summary>
   {#if open}
     <ul bind:this={list}>
       {#each entries as { node, leaving, arriving } (node.id)}
@@ -100,7 +129,7 @@
               {nameOf(node)}
             </button>
           {:else}
-            {nameOf(node)}
+            {chosen.has(node.id) ? words.selected(nameOf(node)) : nameOf(node)}
           {/if}
           {#if onmenu}
             <button

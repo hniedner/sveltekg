@@ -31,7 +31,7 @@
       part_of: { color: "#7800d0", width: 3 },
     },
   };
-  const labels = {
+  const typeLabels = {
     node: {
       organ: "Organ",
       region: "Region",
@@ -74,7 +74,7 @@
 
 <main>
   <h1>SvelteKG test site: legend</h1>
-  <GraphLegend {graphStyle} {labels} {hidden} {ontoggle} />
+  <GraphLegend {graphStyle} {typeLabels} {hidden} {ontoggle} />
   <GraphView
     {nodes}
     {edges}

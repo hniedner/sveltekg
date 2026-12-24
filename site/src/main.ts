@@ -4,6 +4,7 @@ import "./site.css";
 import App from "./App.svelte";
 import Chooser from "./Chooser.svelte";
 import Controls from "./Controls.svelte";
+import Focus from "./Focus.svelte";
 import Interaction from "./Interaction.svelte";
 import Keyboard from "./Keyboard.svelte";
 import Labels from "./Labels.svelte";
@@ -34,6 +35,8 @@ else if (page === "menu-alone") mount(MenuAlone, { target: document.body });
 else if (page.startsWith("menu"))
   mount(Menu, { target: document.body, props: { page } });
 else if (page === "chooser") mount(Chooser, { target: document.body });
+else if (page.startsWith("focus"))
+  mount(Focus, { target: document.body, props: { page } });
 else if (page.startsWith("search"))
   mount(Search, { target: document.body, props: { page } });
 else if (page.startsWith("controls"))
