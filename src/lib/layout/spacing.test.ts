@@ -65,7 +65,7 @@ test("the full layouts are counted, not the changes that keep the graph", () => 
 test("hierarchy: the direction there is by default, asked for by its name, changes nothing", () => {
   const positions = new Positions();
   const { positions: places } = positions.update(data, "hierarchy", {});
-  const next = positions.update(data, "hierarchy", { direction: "BT" });
+  const next = positions.update(data, "hierarchy", { direction: "auto" });
   expect(next.fit).toBe(false);
   expect(next.positions).toBe(places);
 });

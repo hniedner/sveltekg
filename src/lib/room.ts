@@ -1,24 +1,27 @@
-// The room beside a graph that is shown whole, for the labels that end furthest to the right.
-import type { boxOf } from "./layout/place.ts";
+// The room beside a graph that is shown whole, for the names that reach beyond its nodes.
+import type { boxOf, Place } from "./layout/place.ts";
 
-/** What the drawing library leaves free at the shorter sides of the whole graph, in pixels, and in proportion at the others */
+/** What stays free beside the outermost nodes of a graph that is shown whole, in pixels, at least */
 export const PADDING = 30;
-// Between a label and the edge of the view
-const FREE = 4;
-// Of the view's width, at most
-const SHARE = 1 / 3;
-// Few have been enough in all that was tried
-const TRIES = 8;
+// Between a name and the edge of the view
+const FREE = 8;
+// How much smaller a graph is drawn for its names, at most
+const SHARE = 1 / 2;
+const TRIES = 16;
 
 // Of the other side, for one of no length
 const LEAST = 1e-6;
 
 type Box = ReturnType<typeof boxOf>;
 
-/** A label: where its node is, how many pixels right of that it ends, and the zoom from which it shows */
+/** A name: where its node is, how many pixels from that it reaches, and the zoom from which it shows */
 export interface End {
   readonly x: number;
-  readonly reach: number;
+  readonly y: number;
+  readonly right: number;
+  readonly left: number;
+  readonly up: number;
+  readonly down: number;
   readonly from: number;
 }
 
@@ -27,19 +30,13 @@ interface Sides {
   readonly height: number;
 }
 
-// What the whole graph may take
+// What the drawing library fills with the box
 function innerOf({ width, height }: Sides): Sides {
   const share = 1 - (2 * PADDING) / Math.min(width, height);
   return { width: width * share, height: height * share };
 }
 
 const lengthOf = ([from, to]: readonly [number, number]) => to - from;
-
-// So many pixels to one unit where so much is left free beside the box
-function zoomWith(box: Box, view: Sides, free: number): number {
-  const { width, height } = innerOf(view);
-  return Math.min(width / (lengthOf(box.x) + free), height / lengthOf(box.y));
-}
 
 /**
  * With two sides: the library takes a side of no length for one unit of the graph, which may be more than the other. One
@@ -52,80 +49,107 @@ export function withSides({ x, y }: Box): Box {
   return { x: [x[0], x[1] + across], y: [y[0] - half, y[1] + half] };
 }
 
+const zoomInto = (box: Box, { width, height }: Sides): number =>
+  Math.min(width / lengthOf(box.x), height / lengthOf(box.y));
+
 /** How many pixels one unit of the graph has where all of the box is seen */
-export const zoomOf = (box: Box, view: Sides): number => zoomWith(box, view, 0);
+export const zoomOf = (box: Box, view: Sides): number =>
+  zoomInto(box, innerOf(view));
 
-// What is to be left free beside the box, in units, for a label to end inside the view. The box is in the middle: first
-// the graph moves to the left as far as it can, and then it gets smaller
-function freeFor(box: Box, view: Sides, { x, reach }: End): number {
-  const { width: inner, height } = innerOf(view);
-  const wide = lengthOf(box.x);
-  const right = x - box.x[0];
-  const zoom = height / lengthOf(box.y);
-  // Where its node may be at most, from the left edge on
-  const left = (view.width + inner) / 2 - FREE - reach;
-  if (right * zoom <= left) {
-    const beyond = right * zoom + reach + FREE - view.width / 2;
-    return (2 * beyond) / zoom - wide;
+/** The place in the middle of a box */
+export const middleOf = (box: Box | null): Place | undefined =>
+  box
+    ? { x: (box.x[0] + box.x[1]) / 2, y: (box.y[0] + box.y[1]) / 2 }
+    : undefined;
+
+type Reach = readonly [at: number, before: number, after: number];
+
+// Where the middle of the view may be along one side, so that all is inside; nothing if that cannot be
+function middle(
+  all: readonly Reach[],
+  half: number,
+  zoom: number,
+): number | undefined {
+  let [least, most] = [-Infinity, Infinity];
+  for (const [at, before, after] of all) {
+    least = Math.max(least, at + (after + FREE - half) / zoom);
+    most = Math.min(most, at + (half - before - FREE) / zoom);
   }
-  return left > 0
-    ? Math.max(inner / zoom, (inner * right) / left) - wide
-    : Infinity;
+  return least <= most ? (least + most) / 2 : undefined;
 }
 
-// Where the graph is at the left edge, and as much smaller as it may get
-function mostFor(box: Box, view: Sides): number {
-  const { width: inner, height } = innerOf(view);
-  const wide = lengthOf(box.x);
-  const moved = (inner * lengthOf(box.y)) / height - wide;
-  const rest = Math.max(1, inner - SHARE * view.width);
-  return Math.max(moved, (wide * inner) / rest - wide);
+function middleFor(
+  ends: readonly End[],
+  { width, height }: Sides,
+  zoom: number,
+): Place | undefined {
+  const across = ends.map(({ x, left, right }) => [x, left, right] as const);
+  const down = ends.map(({ y, down, up }) => [y, down, up] as const);
+  const [x, y] = [
+    middle(across, width / 2, zoom),
+    middle(down, height / 2, zoom),
+  ];
+  return x === undefined || y === undefined ? undefined : { x, y };
 }
 
-type Needed = (free: number) => number;
+const cornersOf = ({ x, y }: Box): End[] => {
+  const free = PADDING - FREE;
+  const around = { right: free, left: free, up: free, down: free, from: 0 };
+  return [0, 1].map((i) => ({ x: x[i], y: y[i], ...around }));
+};
 
-// More room may have other labels show, which need more: from none on until it is enough
-function settle(neededAt: Needed): number {
-  let free = 0;
+// The largest zoom, from one to another, at which all of it is in view
+function largest(ends: readonly End[], view: Sides, low: number, high: number) {
+  if (middleFor(ends, view, high)) return high;
+  let [fits, not] = [low, high];
   for (let i = 0; i < TRIES; i += 1) {
-    const needed = neededAt(free);
-    if (needed <= free) break;
-    free = needed;
+    const half = (fits + not) / 2;
+    if (middleFor(ends, view, half)) fits = half;
+    else not = half;
   }
-  return free;
+  return fits;
 }
 
-// The label that has asked for the room may show no more once there is some: then less may be enough
-function tighten(neededAt: Needed, enough: number): number {
-  let [least, most] = [neededAt(enough), enough];
-  let free = least;
-  for (let i = 0; i < TRIES && least < most; i += 1) {
-    if (neededAt(free) <= free) most = free;
-    else least = free;
-    free = (least + most) / 2;
-  }
-  return most;
+/** The box that the library is told for a place in the middle of the view, at a zoom */
+const boxAt = (
+  { x, y }: Place,
+  { width, height }: Sides,
+  zoom: number,
+): Box => ({
+  x: [x - width / 2 / zoom, x + width / 2 / zoom],
+  y: [y - height / 2 / zoom, y + height / 2 / zoom],
+});
+
+// The box for which these names are in view at a zoom or, where they need more room, somewhat further off
+function boxFor(box: Box, view: Sides, shown: readonly End[], zoom: number) {
+  const corners = cornersOf(box);
+  const all = [...corners, ...shown];
+  const now = largest(all, view, Math.min(1, zoom * (1 - SHARE)), zoom);
+  const at = middleFor(all, view, now) ?? middleFor(corners, view, now);
+  return at ? boxAt(at, innerOf(view), now) : box;
 }
 
 /**
- * The box with room at its right for the labels that show where all of it is seen, which `ends` tells for a zoom. The view
- * has room for the box itself
+ * The box with room at each side for the names that show where all of it is seen, which `ends` tells for a zoom. It is
+ * no more than somewhat smaller for them: a name that does not fit then goes to another side of its node, or waits. It
+ * has at most `most` pixels to a unit, so a small graph leaves the rest of the view empty
  */
 export function withRoom(
   box: Box,
   view: Sides,
   ends: (whole: number) => readonly End[],
+  most = Infinity,
 ): Box {
-  const most = mostFor(box, view);
-  // What the labels need that show where so much is free
-  const neededAt = (free: number) => {
-    const zoom = zoomWith(box, view, free);
-    const needed = ends(zoom)
-      .filter(({ from }) => from <= zoom)
-      .map((end) => freeFor(box, view, end));
-    return Math.min(most, Math.max(0, ...needed));
-  };
-  const free = tighten(neededAt, settle(neededAt));
-  if (free === 0) return box;
-  return { ...box, x: [box.x[0], box.x[1] + free] };
+  const inner = innerOf(view);
+  if (Math.min(inner.width, inner.height) <= 0) return box;
+  // The library leaves more than its padding free at the longer side
+  const fill = zoomInto(box, {
+    width: view.width - 2 * PADDING,
+    height: view.height - 2 * PADDING,
+  });
+  const zoom = Math.min(most, fill);
+  const shown = ends(zoom).filter(({ from }) => from <= zoom);
+  return shown.length === 0 && zoom === fill
+    ? box
+    : boxFor(box, view, shown, zoom);
 }

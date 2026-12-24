@@ -5,39 +5,29 @@ import type {
   LayoutFunction,
   LayoutOptions,
 } from "../types.ts";
-import { ForceRun } from "./force.js";
-import { layOut, resolve, type LayoutName } from "./layout.js";
-import { around, between, startsOf, turned } from "./growth.js";
+import { SeenForce } from "./force-seen.js";
+import { arrange, resolve, type Arranged, type LayoutName } from "./layout.js";
+import type { RunOf } from "./drawn.ts";
+import { between } from "./growth.js";
 import { placeNew, usualGap } from "./place-new.js";
 import { Requests, Unusable, type Answer } from "./request.js";
 import type { Place, Places } from "./place.ts";
+import { UNSEEN, type Seen } from "./seen.js";
+import {
+  beforeOf,
+  isOtherForm,
+  directionOf,
+  glideOf,
+  runAgain,
+  saidOf,
+  type Arrangement,
+  type Glide,
+  ended,
+  type State,
+} from "./state.js";
 import { asked, middle, RANKED, readsTypes, sameShape } from "./wanted.js";
 
-export interface Arrangement {
-  /** The same map as before when no node was placed or removed */
-  readonly positions: Places;
-  /** The graph was laid out anew and is to be shown whole */
-  readonly fit: boolean;
-}
-
-interface State {
-  readonly data: GraphData;
-  /** Undefined for the application's own */
-  readonly active: LayoutName | undefined;
-  readonly wanted: string;
-  readonly positions: Map<string, Place>;
-  /** For new nodes, from the last layout */
-  readonly gap: number;
-  /** The nodes in the middle of the radial layout, which a graph that grows keeps */
-  readonly center: readonly string[];
-}
-
-/** Nodes that go to the places of another layout around the same node */
-interface Glide {
-  /** Where they go. A node that is dragged meanwhile is not among them */
-  readonly to: Map<string, Place>;
-  readonly from: Places;
-}
+export type { Arrangement } from "./state.ts";
 
 // So many nodes settle in one go without the page standing still for long: 0.3 s for twice as many (measured)
 const AT_ONCE = 1000;
@@ -46,7 +36,9 @@ const AT_ONCE = 1000;
 export class Positions {
   #state: State | undefined;
   #layout = 0;
-  #run: ForceRun | undefined;
+  /** Asked for with each layout: one from scratch, or one of a graph that has grown and keeps its picture */
+  seen: (data: GraphData, isGrown: boolean) => Seen = () => UNSEEN;
+  #run: SeenForce | undefined;
   // The run settles a change, and there are places already
   #again = false;
   #glide: Glide | undefined;
@@ -74,6 +66,16 @@ export class Positions {
     return this.#unusable.issues(this.#state?.data.nodes ?? []);
   }
 
+  /** Under which other each node is drawn and where names have room, where the layout says it */
+  get drawn(): Arranged | undefined {
+    return this.#state?.drawn;
+  }
+
+  /** How the edges run, of any that are drawn */
+  get runOf(): RunOf {
+    return this.#state?.runOf ?? (() => ({}));
+  }
+
   /** Counts the full layouts */
   get layout(): number {
     return this.#layout;
@@ -88,7 +90,7 @@ export class Positions {
   }
 
   /** The layout that is still being computed; `follow` takes the places over from it */
-  get run(): ForceRun | undefined {
+  get run(): SeenForce | undefined {
     return this.#run;
   }
 
@@ -106,13 +108,8 @@ export class Positions {
   }
 
   #end(): void {
+    if (this.#state) this.#state = ended(this.#state, this.#run!, this.#again);
     this.#run = undefined;
-    // Measured anew after each change, the gap would shrink with every step
-    if (this.#state && !this.#again)
-      this.#state = {
-        ...this.#state,
-        gap: usualGap(this.#state.positions),
-      };
   }
 
   /**
@@ -129,11 +126,10 @@ export class Positions {
 
   #depart(still: boolean): void {
     if (still) this.#finish();
-    else this.#glide?.from.forEach((place, id) => this.#put(id, place));
-  }
-
-  #put(id: string, place: Place): void {
-    this.#state?.positions.set(id, place);
+    else
+      this.#glide?.from.forEach((place, id) =>
+        this.#state?.positions.set(id, place),
+      );
   }
 
   #finish(): void {
@@ -149,7 +145,7 @@ export class Positions {
   glide(share: number): Places | undefined {
     const { from, to } = this.#glide ?? {};
     to?.forEach((place, id) =>
-      this.#put(id, between(from!.get(id)!, place, share)),
+      this.#state?.positions.set(id, between(from!.get(id)!, place, share)),
     );
     if (share === 1) this.#glide = undefined;
     return this.#state?.positions;
@@ -203,7 +199,7 @@ export class Positions {
     if (!sameShape(last.data, data, readsTypes(last.active)))
       return {
         positions: this.#layOutAgain(last, last.active, data, options),
-        fit: false,
+        fit: isOtherForm(last, this.#state!),
       };
     // Other objects for the same graph move nothing, nor end what moves
     this.#state = { ...last, data };
@@ -246,7 +242,12 @@ export class Positions {
 
   // Nobody sees where the nodes stand until the answer is there
   #makeWay(data: GraphData, wanted: string): void {
-    this.#layAnew(data, undefined, wanted, new Map(layOut(data, "grid", {})));
+    this.#layAnew(
+      data,
+      undefined,
+      wanted,
+      new Map(arrange(data, "grid", {}).places),
+    );
   }
 
   // The picture stays, with new nodes near their neighbours
@@ -270,27 +271,24 @@ export class Positions {
       this.#unusable.found(answer, []);
       return true;
     }
-    const places = placeNew(data, answer.places);
+    const drawn = { places: placeNew(data, answer.places) };
     const { before } = this.#requests.latest!;
     if (before)
-      this.#glideFrom({ ...this.#state!, active: undefined }, before, places);
-    else this.#layAnew(data, undefined, wanted, new Map(places));
+      this.#glideFrom({ ...this.#state!, active: undefined }, before, drawn);
+    else this.#layAnew(data, undefined, wanted, new Map(drawn.places));
     this.#unusable.found(answer, data.nodes);
     return before === undefined;
   }
 
-  // From where the nodes of `last` are to places around the node that was changed since `before`
+  // From where the nodes of `last` are to where they are drawn, around the node that was changed since `before`
   #glideFrom(
     last: State,
     before: GraphData,
-    places: Places,
+    drawn: Arranged,
   ): Map<string, Place> {
-    const { data, positions } = last;
-    const to = around(places, { data: before, positions }, data, this.#dragged);
-    this.#glide = { from: startsOf(data, positions, to), to };
-    this.#state = { ...last, positions: new Map(to) };
-    this.#arrived = true;
-    return this.#state.positions;
+    const { glide, state } = glideOf(last, before, drawn, this.#dragged);
+    [this.#glide, this.#state, this.#arrived] = [glide, state, true];
+    return state.positions;
   }
 
   // The nodes stay under a layout whose shape says nothing of the edges. Under the others the shape is kept, and what the
@@ -302,40 +300,33 @@ export class Positions {
     options: LayoutOptions,
   ): Places {
     this.#dropDragged(data);
-    this.#begun = true;
-    this.#arrived = true;
+    this.#begun = this.#arrived = true;
+    const seen = this.seen(data, true);
     const center = middle(active, data, options.center, last.center);
     const next = { ...last, data, center };
-    if (RANKED.has(active))
-      return this.#glideFrom(
-        next,
-        last.data,
-        this.#level(last, next, layOut(data, active, { ...options, center })),
+    if (RANKED.has(active)) {
+      const drawn = arrange(
+        data,
+        active,
+        { ...options, center, direction: directionOf(last, options) },
+        seen,
+        beforeOf(last, this.#dragged),
       );
+      return this.#glideFrom(next, last.data, drawn);
+    }
     const positions = new Map(placeNew(data, last.positions, last.gap));
     this.#state = { ...next, positions };
-    if (active === "force") this.#settleAgain(data, positions);
+    if (active === "force") {
+      this.#run = runAgain(last, data, positions, seen, this.#dragged);
+      this.#again = true;
+    }
     return positions;
-  }
-
-  // The radial layout says how the nodes stand to each other, not which way is up: that stays as it was
-  #level(last: State, { active, data, center }: State, places: Places): Places {
-    return active === "radial"
-      ? turned(places, last, data, center, this.#dragged)
-      : places;
   }
 
   #dropDragged({ nodes }: GraphData): void {
     const ids = new Set(nodes.map(({ id }) => id));
     for (const id of this.#dragged.keys())
       if (!ids.has(id)) this.#dragged.delete(id);
-  }
-
-  #settleAgain(data: GraphData, positions: Places): void {
-    const run = new ForceRun(data, positions);
-    this.#dragged.forEach((place, id) => run.hold(id, place));
-    this.#run = run;
-    this.#again = true;
   }
 
   // One node that is left is no arrangement to keep: a concept that is expanded for the first time, or a step to its
@@ -355,12 +346,14 @@ export class Positions {
     options: LayoutOptions,
   ): Arrangement {
     const active = resolve(data, name, options);
-    const run = active === "force" ? new ForceRun(data) : undefined;
-    const positions = new Map(run?.places() ?? layOut(data, active, options));
+    const seen = this.seen(data, false);
+    const run = active === "force" ? new SeenForce(data, seen) : undefined;
+    const drawn = run ? undefined : arrange(data, active, options, seen);
+    const positions = new Map(run?.places() ?? drawn!.places);
     this.#layAnew(data, active, asked(name, active, options), positions);
     this.#run = run;
     const center = middle(active, data, options.center);
-    this.#state = { ...this.#state!, center };
+    this.#state = { ...this.#state!, center, ...saidOf(data, drawn) };
     return { positions, fit: true };
   }
 
@@ -371,11 +364,8 @@ export class Positions {
     positions: Map<string, Place>,
   ): void {
     this.#layout += 1;
-    this.#run = undefined;
-    this.#again = false;
-    this.#begun = false;
-    this.#arrived = false;
-    this.#glide = undefined;
+    this.#run = this.#glide = undefined;
+    this.#again = this.#begun = this.#arrived = false;
     this.#dragged.clear();
     this.#unusable.clear();
     const gap = usualGap(positions);

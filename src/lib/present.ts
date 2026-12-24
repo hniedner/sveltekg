@@ -1,5 +1,6 @@
 import type { GraphData } from "./data.ts";
 import type { Drawing } from "./drawing.ts";
+import { namingOf } from "./layout/naming.js";
 import type { Places } from "./layout/place.ts";
 import type { Positions } from "./layout/positions.ts";
 import type { Styles } from "./style.ts";
@@ -42,15 +43,6 @@ export const NO_WISH: Omit<Wish, "still"> = {
   zoom: 0,
 };
 
-/** What is asked for by now, after `before`, which was overtaken by a graph that is yet to be shown whole */
-export function after(
-  before: Omit<Wish, "still">,
-  now: Omit<Wish, "still">,
-): Omit<Wish, "still"> {
-  if (now.whole || now.anew) return now;
-  return { ...now, to: now.to ?? before.to, zoom: now.zoom + before.zoom };
-}
-
 function flyTo(
   drawing: Pick<Drawing, "jumpTo" | "glideTo">,
   { nodes }: GraphData,
@@ -73,21 +65,33 @@ function move(
 const isShown = (shown: Shown | undefined, now: Shown) =>
   shown?.data === now.data && shown.positions === now.positions;
 
-type Moving = Partial<Pick<Positions, "run" | "moving">>;
+type Moving = Partial<
+  Pick<Positions, "run" | "moving" | "drawn" | "active" | "runOf">
+>;
 
 function draw(
   drawing: Pick<Drawing, "show" | "restyle">,
   shown: Shown | undefined,
   now: Shown,
-  styles: Styles,
-  { run, moving }: Moving,
+  { styles }: View,
+  { run, moving, drawn, active, runOf = () => ({}) }: Moving,
+  anew: boolean,
 ): void {
   if (isShown(shown, now)) drawing.restyle(styles);
   else
-    drawing.show(now.data, styles, now.positions, {
-      arrived: moving === undefined,
-      settling: run !== undefined,
-    });
+    drawing.show(
+      now.data,
+      styles,
+      now.positions,
+      {
+        arrived: moving === undefined,
+        settling: run !== undefined,
+        ...{ anew, apart: drawn?.apart ?? null },
+        inPixels: active !== undefined,
+        ...{ naming: namingOf(now.data, drawn) },
+      },
+      runOf,
+    );
 }
 
 // Where the nodes move the view goes with them later, as it does here where they are at their places at once
@@ -117,14 +121,15 @@ export function present(
   >,
   places: Pick<Positions, "forget" | "update" | "settle"> & Moving,
   shown: Shown | undefined,
-  { data, visible, layout, layoutOptions, styles }: View,
+  view: View,
   wish: Wish,
 ): Shown {
+  const { data, visible, layout, layoutOptions } = view;
   if (wish.anew) places.forget();
   const { positions, fit } = places.update(data, layout, layoutOptions);
   if (places.settle(wish.still)) drawing.stay();
   const now = { data: visible, positions };
-  draw(drawing, shown, now, styles, places);
+  draw(drawing, shown, now, view, places, fit);
   show(drawing, shown, now, { ...wish, whole: fit || wish.whole });
   move(drawing, visible, wish);
   return now;

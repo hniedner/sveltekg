@@ -114,21 +114,27 @@ const unread: LayoutOptions = {
   center: ["d"],
 };
 
-test.each<[LayoutName | "auto", LayoutOptions]>([
+// Neither a tree nor a star
+const circle = graph("a b c d", "b>a c>b d>c a>d");
+
+test.each<[LayoutName | "auto", LayoutOptions, GraphData?]>([
   ["force", unread],
   ["grid", unread],
   ["concentric", unread],
   ["radial", { direction: "LR", hierarchyTypes: ["is_a"] }],
   ["hierarchy", { center: ["d"] }],
-  // Without hierarchy edges auto is force
-  ["auto", { direction: "LR", center: ["d"] }],
-])("%s: options it does not read change nothing", (name, changed) => {
-  const { positions, start } = shown(data, name);
-  expect(update(positions, data, name, changed)).toEqual({
-    ...start,
-    fit: false,
-  });
-});
+  // Of data with a circle and no hierarchy edges auto is force
+  ["auto", { direction: "LR", center: ["d"] }, circle],
+])(
+  "%s: options it does not read change nothing",
+  (name, changed, of = data) => {
+    const { positions, start } = shown(of, name);
+    expect(update(positions, of, name, changed)).toEqual({
+      ...start,
+      fit: false,
+    });
+  },
+);
 
 test.each(["hierarchy", "radial", "auto"] as const)(
   "%s: equal options in another object change nothing",
@@ -146,11 +152,14 @@ test.each(["hierarchy", "radial", "auto"] as const)(
   },
 );
 
-test("auto stays the force layout when an expansion brings the first hierarchy edge, until it is laid out anew", () => {
+test("auto stays the force layout when an expansion makes most edges rank, until it is laid out anew", () => {
   const options = { hierarchyTypes: ["is_a"] };
-  const flat = graph("a b c", "b>a c>a");
+  const flat = graph("a b c d", "b>a c>b d>c a>d");
   const { positions, start } = shown(flat, "auto", options);
-  const expanded = graph("a b c d", "b>a c>a d>a:is_a");
+  const expanded = graph(
+    "a b c d e f g h i",
+    "b>a c>b d>c a>d e>d:is_a f>e:is_a g>f:is_a h>g:is_a i>h:is_a",
+  );
   const before = new Map(start.positions);
   const next = update(positions, expanded, "auto", options);
   expect(next.fit).toBe(false);
@@ -205,7 +214,7 @@ function grandchild(name: LayoutName) {
   const byNearness = [...siblings, "hub"].sort(
     (a, b) => distance(at(a), at("new")) - distance(at(b), at("new")),
   );
-  return { at, byNearness };
+  return { at, byNearness, positions };
 }
 
 test.each(["concentric", "grid"] as const)(
@@ -215,15 +224,12 @@ test.each(["concentric", "grid"] as const)(
   },
 );
 
-// The other siblings stand in a block, and the child's rank lies beyond the whole of it
-test("hierarchy: a child added below one of a hundred siblings stands straight beyond its parent and beyond them all", () => {
-  const { at } = grandchild("hierarchy");
-  expect(at("new").x).toBeCloseTo(at("n50").x);
-  for (const id of siblings) {
-    expect(at("new").y).toBeLessThan(at(id).y);
-    if (id !== "n50")
-      expect(Math.abs(at(id).x - at("n50").x)).toBeGreaterThan(60);
-  }
+test("hierarchy: a child added below one of a hundred siblings hangs on it, and stands beyond it and beyond them all", () => {
+  const { at, positions } = grandchild("hierarchy");
+  expect(positions.drawn!.parents!.get("new")).toBe("n50");
+  // Bottom to top or, as here, right to left: a child is further from the root
+  const far = (id: string) => Math.abs(at(id).x - at("hub").x);
+  for (const id of siblings) expect(far("new")).toBeGreaterThan(far(id));
 });
 
 // The siblings crowd around the hub, and the run that settles the new child moves them all a little

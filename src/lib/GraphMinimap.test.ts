@@ -88,7 +88,11 @@ function shown(dots = TWO) {
       return () => (draw = () => {});
     },
   } as unknown as Drawing;
-  const over: Over = { drawing: () => drawing, words: () => DEFAULT_MESSAGES };
+  const over: Over = {
+    drawing: () => drawing,
+    unseen: () => false,
+    words: () => DEFAULT_MESSAGES,
+  };
   const view = render(OverHost, { over });
   const map = screen.getByRole("img", { name: DEFAULT_MESSAGES.overview });
   resize();
@@ -175,6 +179,43 @@ test("the dots are painted once for the same nodes, and the frame goes with the 
   expect(frame().style.left).not.toBe(before);
   draw([TWO[0], { ...TWO[1], x: 200 }]);
   expect(painted).toHaveLength(4);
+});
+
+test("where the view shows more than the graph the map holds both: its frame is whole and the dots lie in it as in the view", () => {
+  const { draw, frame } = shown();
+  draw(TWO, [
+    { x: -300, y: 210 },
+    { x: 400, y: -210 },
+  ]);
+  expect(standing(frame())).toEqual({
+    left: "10px",
+    top: "10px",
+    width: "140px",
+    height: "84px",
+  });
+  // Painted anew, as the graph is smaller on the map now
+  expect(painted).toHaveLength(4);
+  draw();
+  expect(painted).toHaveLength(4);
+});
+
+test("the map stays as it is while it is held, or the place under the pointer would run away", async () => {
+  const { draw, map, center } = shown();
+  const wide: [Place, Place] = [
+    { x: -300, y: 210 },
+    { x: 400, y: -210 },
+  ];
+  draw(TWO, wide);
+  const at = { pointerId: 1, isPrimary: true, clientX: 110, clientY: 52 };
+  await fireEvent.pointerDown(map, { ...at, button: 0 });
+  draw(TWO, wide.map(({ x, y }) => ({ x: x + 150, y })) as [Place, Place]);
+  await fireEvent.pointerMove(map, at);
+  const [first, second] = center.mock.calls.map(([place]) => place as Place);
+  expect(second.x).toBeCloseTo(first.x, 6);
+  painted = [];
+  await fireEvent.lostPointerCapture(map, { pointerId: 1 });
+  draw();
+  expect(painted).toHaveLength(2);
 });
 
 test("for a screen of other pixels, or a page that is zoomed, the dots are painted again", () => {

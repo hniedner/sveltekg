@@ -28,7 +28,7 @@ export function inRows(count: number, topLeft: Place, gap: number): Place[] {
 }
 
 /** The box around the places */
-export function boxOf(places: Places): {
+export function boxOf(places: { values(): Iterable<Place> }): {
   x: [number, number];
   y: [number, number];
 } {

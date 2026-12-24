@@ -1,16 +1,23 @@
 import { DEV } from "esm-env";
 import { untrack } from "svelte";
+import type { GraphData } from "./data.ts";
 import { dragging } from "./drag.js";
 import type { Drawing, DrawingEvents, Under } from "./drawing-types.ts";
 import type { Positions } from "./layout/positions.ts";
+import { Pen } from "./label-pen.js";
+import type { Seen } from "./layout/seen.ts";
+import { lettersOf } from "./legible.js";
 import { MenuPress, type Tell } from "./menu-press.js";
 import type { Pointer } from "./pointer.ts";
+import { sizing } from "./sizing.js";
 import type { GraphLayout, GraphNode, LayoutFunction } from "./types.ts";
 
 /** The drawing and where its nodes stand, once the library is loaded */
 export interface Stage {
   readonly drawing: Drawing;
   readonly positions: Positions;
+  /** To be called when something was drawn. Answers whether it can be looked at, or something else will take its place */
+  readonly drew: () => boolean;
 }
 
 interface Hears {
@@ -22,9 +29,25 @@ interface Hears {
   menu(under: Under): Tell;
   /** The browser has taken the drawing away, or given it back */
   lost(now: boolean): void;
-  /** A layout of the application's own has answered */
+  /** A layout of the application's own has answered for a graph that is seen */
   answered(): void;
+  /**
+   * There is something to look at by now: the size of the view is at rest, or such a layout has answered. `isOther`: than
+   * what was drawn until then
+   */
+  seen(isOther: boolean): void;
 }
+
+// The names in the element's font, and its size
+const seenIn =
+  (element: HTMLElement, size: ReturnType<typeof sizing>) =>
+  ({ nodes }: GraphData, isGrown: boolean): Seen => {
+    const pen = new Pen(document.createElement("canvas"), element);
+    pen.takeFont();
+    const view = isGrown ? size.grown() : size.anew();
+    const letters = lettersOf(nodes.length, view, pen.font);
+    return { width: pen.width, line: pen.height, view, letters };
+  };
 
 // The layouts apart from the library that draws: together they are nearly as large as Vite lets one part be without a
 // warning
@@ -76,11 +99,22 @@ export function start(
 ): () => void {
   let ended = false;
   let own: Drawing | undefined;
+  let leaveSize: (() => void) | undefined;
   const press = new MenuPress();
   load()
     .then(([{ createDrawing }, { Positions }]) => {
       if (ended) return;
-      const positions = new Positions(() => hears.answered());
+      const positions = new Positions(() =>
+        positions.awaited === "anew" ? hears.seen(true) : hears.answered(),
+      );
+      // Before the drawing, which so has the new places when it fits them into the size
+      const size = sizing(element, ({ isLayout, isDrawing }) => {
+        // The application's own layout knows of no size, and is not asked again for one
+        if (isLayout && positions.active) positions.forget();
+        hears.seen(isLayout || isDrawing);
+      });
+      leaveSize = size.end;
+      positions.seen = seenIn(element, size);
       own = createDrawing(element, {
         ...pressing(
           pointer,
@@ -91,7 +125,8 @@ export function start(
         onLost: () => hears.lost(true),
         onRestored: () => hears.lost(false),
       });
-      hears.ready({ drawing: own, positions });
+      const drew = () => size.drew() && positions.awaited !== "anew";
+      hears.ready({ drawing: own, positions, drew });
     })
     .catch((error: unknown) => {
       if (ended) return;
@@ -101,6 +136,7 @@ export function start(
   return () => {
     ended = true;
     press.end();
+    leaveSize?.();
     own?.destroy();
   };
 }

@@ -1,0 +1,148 @@
+// The graph as its names need it: read from what is drawn, and what the layout tells of the nodes.
+import { pointsOf } from "../edge-line.js";
+import type { DrawnGraph, DrawnNode } from "../graph.ts";
+import type { Naming } from "../layout/naming.ts";
+import type { Place } from "../layout/place.ts";
+import type { Graph, Name, Standing } from "./named.ts";
+import type { Disc } from "./through.ts";
+import type { Mark, Way } from "./under.ts";
+
+// A node larger than the usual one by this is one that the application points out
+const LARGER = 1.25;
+// Of an arrow head in widths of its line, by the drawing library: how long it is; and what stays free around it
+const HEAD = 5;
+const FREE = 4.5;
+
+type Ends = [string, string];
+
+// The disc over the head of an arrow, and the last bit of its line, at the end of a way
+function headOf(points: readonly number[], size: number, width: number): Disc {
+  const [px, py, x, y] = points.slice(-4);
+  const long = Math.hypot(x - px, y - py) || 1;
+  const half = (HEAD * width) / 2;
+  const off = size + half;
+  return {
+    ...{ x, y, r: half, free: FREE },
+    ox: (off * (x - px)) / -long,
+    oy: (off * (y - py)) / -long,
+  };
+}
+
+// A loop is up and to the right of its node, as far as its attribute says in half radii
+const loopOf = ({ x, y, size }: DrawnNode, loopRadius = 0): Disc => {
+  const reach = (loopRadius / 2) * size;
+  return {
+    ...{ x, y, r: (reach - size) / 2, free: 0 },
+    ox: ((reach + size) / 2) * Math.SQRT1_2,
+    oy: ((reach + size) / 2) * Math.SQRT1_2,
+  };
+};
+
+/** Of most nodes */
+function usualSize(graph: DrawnGraph): number {
+  const sizes = graph.mapNodes((_, { size }) => size).sort((a, b) => a - b);
+  return sizes[sizes.length >> 1] ?? 0;
+}
+
+// What all else hangs on: none in a layout that puts no node under another
+const rootsOf = ({ order, parents }: Naming): string[] => {
+  const over = new Set(parents.values());
+  return order.filter((id) => over.has(id) && !parents.has(id));
+};
+
+// In any layout, a node that is joined to more than half of the others is what the graph is about
+const isHub = (graph: DrawnGraph, key: string): boolean =>
+  2 * graph.neighbors(key).length > graph.order - 1;
+
+// The keys of the nodes: those that stand out by their size first, or by their place, then as the layout tells
+function ordered(
+  graph: DrawnGraph,
+  keys: ReadonlyMap<string, string>,
+  naming: Naming,
+): { order: string[]; marked: Set<string> } {
+  const large = LARGER * usualSize(graph);
+  const all = naming.order.flatMap((id) => keys.get(id) ?? []);
+  const sizeOf = (key: string) => graph.getNodeAttribute(key, "size");
+  const marked = [
+    ...all
+      .filter((key) => sizeOf(key) >= large)
+      .sort((a, b) => sizeOf(b) - sizeOf(a)),
+    ...rootsOf(naming).flatMap((id) => keys.get(id) ?? []),
+    ...all.filter((key) => isHub(graph, key)),
+  ];
+  const order = [...new Set([...marked, ...all, ...graph.nodes()])];
+  return { order, marked: new Set(marked) };
+}
+
+function readWays(graph: DrawnGraph, index: ReadonlyMap<string, number>) {
+  const ways: Way[] = [];
+  const marks: Mark[] = [];
+  const heads = new Map<string, number>();
+  graph.forEachEdge((_, edge, ...rest) => {
+    const [source, target] = rest as unknown as Ends;
+    const [from, to] = [source, target].map((it) =>
+      graph.getNodeAttributes(it),
+    );
+    if (source === target) {
+      marks.push({ ...loopOf(from, edge.loopRadius), at: index.get(source)! });
+      return;
+    }
+    const points = pointsOf(from, to, edge);
+    ways.push({ points, from: index.get(source)!, to: index.get(target)! });
+    marks.push({
+      ...headOf(points, to.size, edge.full),
+      at: index.get(target)!,
+    });
+    const reach = HEAD * edge.full;
+    heads.set(target, Math.max(heads.get(target) ?? 0, reach));
+  });
+  return { ways, marks, heads };
+}
+
+/** Where a node was when its name was given its place */
+export interface Kept {
+  readonly x: number;
+  readonly y: number;
+  readonly spot: Standing;
+}
+
+// Whether a node is the first on its place: a name beside several would be read as that of any
+function firstOnes(): (place: Place) => boolean {
+  const taken = new Set<string>();
+  return ({ x, y }) => {
+    const { size } = taken;
+    return taken.add(`${x} ${y}`).size > size;
+  };
+}
+
+/** Answers with the keys of the nodes in the order of the names too */
+export function readGraph(
+  graph: DrawnGraph,
+  naming: Naming,
+  kept: ReadonlyMap<string, Kept>,
+): Graph & { readonly keys: readonly string[]; readonly size: number } {
+  const keys = new Map(graph.mapNodes((key, { node }) => [node.id, key]));
+  const { order, marked } = ordered(graph, keys, naming);
+  const index = new Map(order.map((key, i) => [key, i]));
+  const { ways, marks, heads } = readWays(graph, index);
+  const leading = new Set(naming.parents.values());
+  const isFirst = firstOnes();
+  // One without a name leaves its place to the next
+  const said = (node: DrawnNode) =>
+    node.label.trim() !== "" && isFirst(node) ? node.label : "";
+  const names = order.map((key): Name => {
+    const node = graph.getNodeAttributes(key);
+    const { x, y, size } = node;
+    return {
+      ...{ x, y, size },
+      label: said(node),
+      room: naming.rooms?.get(node.node.id),
+      heads: heads.get(key) ?? 0,
+      marked: marked.has(key),
+      leads: leading.has(node.node.id),
+      rank: naming.ranks.get(node.node.id) ?? 0,
+      kept: kept.get(key)?.spot,
+    };
+  });
+  return { names, ways, marks, keys: order, size: usualSize(graph) };
+}

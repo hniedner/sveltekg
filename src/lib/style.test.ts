@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
-import { resolveEdgeStyle, resolveNodeStyle, resolveStyles } from "./style.ts";
-import type { EdgeStyle, GraphStyle, NodeStyle } from "./types.ts";
+import { resolveNodeStyle, resolveStyles, type StyleRules } from "./style.ts";
+import type { EdgeStyle, GraphEdge, GraphStyle, NodeStyle } from "./types.ts";
 
 const node = { id: "a", label: "Heart", type: "organ" };
 const edge = { source: "a", target: "b", type: "part_of" };
@@ -14,10 +14,23 @@ const NODE: NodeStyle = {
 };
 const EDGE: EdgeStyle = { color: "#6b7280", width: 2, curved: false };
 
+// An edge's style as the drawing gets it: from the styles of the whole graph
+function edgeStyleOf(
+  of: GraphEdge,
+  rules: StyleRules,
+  report: (...issue: unknown[]) => void,
+) {
+  const styles = resolveStyles({ nodes: [], edges: [of] }, rules);
+  for (const issue of styles.issues)
+    if (issue.kind === "unusable-style")
+      report(issue.field, issue.value, issue.of);
+  return styles.edges[0];
+}
+
 test("without rules a node and an edge have the default style, and nothing is reported", () => {
   const report = vi.fn();
   expect(resolveNodeStyle(node, {}, report)).toEqual(NODE);
-  expect(resolveEdgeStyle(edge, {}, report)).toEqual(EDGE);
+  expect(edgeStyleOf(edge, {}, report)).toEqual(EDGE);
   expect(report).not.toHaveBeenCalled();
 });
 
@@ -50,7 +63,7 @@ test("an edge's style is, field by field: default, the graph's, its type's, the 
     },
   };
   const edgeStyle = vi.fn(() => ({ curved: true }));
-  expect(resolveEdgeStyle(edge, { graphStyle, edgeStyle }, vi.fn())).toEqual({
+  expect(edgeStyleOf(edge, { graphStyle, edgeStyle }, vi.fn())).toEqual({
     color: "#111111",
     width: 4,
     curved: true,
@@ -75,7 +88,7 @@ test("an undefined field, or a callback without an answer, erases nothing below 
     color: "#111111",
     size: 20,
   });
-  expect(resolveEdgeStyle(edge, rules, report)).toEqual({ ...EDGE, width: 5 });
+  expect(edgeStyleOf(edge, rules, report)).toEqual({ ...EDGE, width: 5 });
   expect(report).not.toHaveBeenCalled();
 });
 
@@ -90,7 +103,7 @@ test.each(["constructor", "__proto__", "toString"])(
       resolveNodeStyle({ ...node, type }, { graphStyle: without }, report),
     ).toEqual(NODE);
     expect(
-      resolveEdgeStyle({ ...edge, type }, { graphStyle: without }, report),
+      edgeStyleOf({ ...edge, type }, { graphStyle: without }, report),
     ).toEqual(EDGE);
     const own = {
       nodeTypes: Object.fromEntries([[type, { size: 30 }]]),
@@ -100,7 +113,7 @@ test.each(["constructor", "__proto__", "toString"])(
       resolveNodeStyle({ ...node, type }, { graphStyle: own }, report).size,
     ).toBe(30);
     expect(
-      resolveEdgeStyle({ ...edge, type }, { graphStyle: own }, report).width,
+      edgeStyleOf({ ...edge, type }, { graphStyle: own }, report)?.width,
     ).toBe(7);
     expect(report).not.toHaveBeenCalled();
   },
@@ -128,7 +141,7 @@ test.each([
     color,
     borderColor: color,
   });
-  expect(resolveEdgeStyle(edge, rules, report).color).toBe(color);
+  expect(edgeStyleOf(edge, rules, report)?.color).toBe(color);
   expect(report).not.toHaveBeenCalled();
 });
 
@@ -175,7 +188,7 @@ test.each([
       ["borderColor", value, node],
     ]);
     report.mockClear();
-    expect(resolveEdgeStyle(edge, rules, report).color).toBe("#333333");
+    expect(edgeStyleOf(edge, rules, report)?.color).toBe("#333333");
     expect(report.mock.calls).toEqual([["color", value, edge]]);
   },
 );
@@ -188,7 +201,7 @@ test("an unreadable colour of the graph's style is reported without a node or ed
   };
   const report = vi.fn();
   expect(resolveNodeStyle(node, { graphStyle }, report).color).toBe("#111111");
-  expect(resolveEdgeStyle(edge, { graphStyle }, report).color).toBe(EDGE.color);
+  expect(edgeStyleOf(edge, { graphStyle }, report)?.color).toBe(EDGE.color);
   expect(report.mock.calls).toEqual([
     ["color", "var(--organ)", undefined],
     ["color", "gray", undefined],
@@ -235,7 +248,7 @@ test.each([
     const report = vi.fn();
     const answer = { [field]: value };
     const rules = { edgeStyle: () => answer };
-    expect(resolveEdgeStyle(edge, rules, report)).toEqual(EDGE);
+    expect(edgeStyleOf(edge, rules, report)).toEqual(EDGE);
     expect(report.mock.calls).toEqual([[field, value, edge]]);
   },
 );
@@ -269,9 +282,9 @@ test("null, as unchecked data may have it, is no style", () => {
   const rules = { graphStyle, nodeStyle: () => none, edgeStyle: () => none };
   const report = vi.fn();
   expect(resolveNodeStyle(node, rules, report)).toEqual(NODE);
-  expect(resolveEdgeStyle(edge, rules, report)).toEqual(EDGE);
+  expect(edgeStyleOf(edge, rules, report)).toEqual(EDGE);
   expect(resolveNodeStyle(node, { graphStyle: none }, report)).toEqual(NODE);
-  expect(resolveEdgeStyle(edge, { graphStyle: none }, report)).toEqual(EDGE);
+  expect(edgeStyleOf(edge, { graphStyle: none }, report)).toEqual(EDGE);
   expect(report).not.toHaveBeenCalled();
 });
 
@@ -298,6 +311,6 @@ test("an edge's own width of 0 goes over the graph's", () => {
     edgeStyle: () => ({ width: 0 }),
   };
   const report = vi.fn();
-  expect(resolveEdgeStyle(edge, rules, report).width).toBe(0);
+  expect(edgeStyleOf(edge, rules, report)?.width).toBe(0);
   expect(report).not.toHaveBeenCalled();
 });

@@ -1,25 +1,39 @@
+import type { DrawnEdge, Ranks } from "./graph.ts";
+import { cornersOf, pointOn, type Line } from "./layout/line.js";
 import type { Place } from "./layout/place.ts";
 
-/** What the drawing library knows of an edge's line */
-export interface Line {
-  readonly path?: string;
-  /** How far its control point is beside it, in lengths of the edge */
-  readonly curvature?: number;
+/** What is drawn of an edge's line */
+export type Drawn = Partial<
+  Pick<DrawnEdge, "path" | "curvature" | "ranks" | "round">
+>;
+
+// The middle of a bent line is half as far aside as its control point, and at the other side: the library counts to the
+// left of the way
+const bendOf = ({ path, round, curvature = 0 }: Drawn): Line => {
+  if (path === "round" && round !== undefined) return { round };
+  return { bend: path === "curved" ? -curvature / 2 : 0 };
+};
+
+// Which of its lines an edge has: a curve of the application's own goes before one along the ranks
+const ranksOf = ({ path, ranks }: Drawn): Ranks | undefined =>
+  path === "ranks" ? ranks : undefined;
+
+/** The place on the line at a share of its way, in the graph */
+function placeOn(drawn: Drawn, from: Place, to: Place, share: number): Place {
+  const ranks = ranksOf(drawn);
+  const { x, y } = pointOn(ranks ?? bendOf(drawn), from, to, share);
+  if (!ranks) return { x, y };
+  const { along, aside } = ranks;
+  return along === "x"
+    ? { x, y: y + aside * Math.abs(to.x - from.x) }
+    : { x: x + aside * Math.abs(to.y - from.y), y };
 }
 
-/** The middle of an edge on the screen. One of several between the same nodes is bent, whatever its path */
-export function middleOf(
-  from: Place,
-  to: Place,
-  { path, curvature = 0 }: Line,
-  isOneOfMany: boolean,
-): Place {
-  const bend = path === "curved" || isOneOfMany ? curvature / 2 : 0;
-  return {
-    x: (from.x + to.x) / 2 + (to.y - from.y) * bend,
-    y: (from.y + to.y) / 2 - (to.x - from.x) * bend,
-  };
-}
+const flipped = ({ x, y }: Place): Place => ({ x, y: -y });
+
+/** The middle of an edge on the screen, where y grows downwards */
+export const middleOf = (from: Place, to: Place, line: Drawn): Place =>
+  flipped(placeOn(line, flipped(from), flipped(to), 0.5));
 
 /**
  * How far the loops of a node reach from its middle, in its radii: the `index`th of them, around those before it. By the
@@ -33,3 +47,28 @@ export function tipOf({ x, y }: Place, reach: number): Place {
   const beside = reach * Math.SQRT1_2;
   return { x: x + beside, y: y - beside };
 }
+
+// Of a curve, straight from one to the next
+const PIECES = 8;
+
+const evenly = (from: number, to: number): number[] =>
+  Array.from(
+    { length: PIECES + 1 },
+    (_, i) => from + ((to - from) * i) / PIECES,
+  );
+
+// The shares of the way between which it is as good as straight
+function sharesOf(drawn: Drawn): number[] {
+  const ranks = ranksOf(drawn);
+  if (ranks) return [...new Set([0, ...evenly(ranks.from, ranks.to), 1])];
+  return drawn.path === "curved" && drawn.curvature ? evenly(0, 1) : [0, 1];
+}
+
+/** The points of an edge's line in the graph, whose y grows upwards: x and y in turn */
+export const pointsOf = (from: Place, to: Place, line: Drawn): number[] =>
+  line.path === "round" && line.round !== undefined
+    ? cornersOf(line.round, from, to).flatMap(({ x, y }) => [x, y])
+    : sharesOf(line).flatMap((share) => {
+        const { x, y } = placeOn(line, from, to, share);
+        return [x, y];
+      });

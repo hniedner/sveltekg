@@ -97,10 +97,18 @@ test("the labels are taken away with a drawing that is lost", () => {
 });
 
 test("a label that fits no more once the web font has loaded is cut", () => {
-  const label = "Label of 160 pixels.";
+  // One word, which no second line takes
+  const label = "Label-of-160-pixels.";
+  // A second node right of the first, between which the label has room cut and not in full
   const { look, loadFont } = stage(
-    { nodes: [{ id: "a", label }], edges: [] },
-    AT,
+    {
+      nodes: [
+        { id: "a", label },
+        { id: "b", label: "" },
+      ],
+      edges: [],
+    },
+    new Map([...AT, ["b", { x: 300, y: 0 }]]),
   );
   const fill = () => look().find(({ does }) => does === "fill")!;
   expect(fill().text).toBe(label);
@@ -111,17 +119,15 @@ test("a label that fits no more once the web font has loaded is cut", () => {
 
 // From a to b, 80 px to the right
 test.each([
-  ["a straight one", { path: "line", curvature: 0.5 }, 1, 0],
-  ["a curved one", { path: "curved", curvature: 0.5 }, 1, 20],
-  ["one of two", { path: "line", curvature: 0.5 }, 2, 20],
-  ["one that is not drawn yet", undefined, 1, 0],
-])(
+  ["a straight one", { path: "line" }, 0],
+  ["a curved one", { path: "curved", curvature: 0.5 }, 20],
+] as const)(
   "the label of the hovered edge is on its line, on a plate: %s",
-  (_, line, count, above) => {
+  (_, line, above) => {
     const { look, spot, zoomTo, move, setLine, hoverEdge } = stage();
     move("b", { x: 10, y: 0 });
     zoomTo(NEAR);
-    setLine(line, count);
+    setLine(0, line);
     hoverEdge(0);
     const drawn = look();
     const label = drawn.at(-1)!;
@@ -133,6 +139,26 @@ test.each([
     expect(plates[0].x).toBeLessThan(label.x);
   },
 );
+
+test("of two edges between the same nodes each has its label on its own side of the straight line", () => {
+  const { text, spot, zoomTo, move, hoverEdge } = stage({
+    nodes: COLUMN.nodes,
+    edges: [
+      { source: "a", target: "b", type: "is_a" },
+      { source: "a", target: "b", type: "part_of" },
+    ],
+  });
+  move("b", { x: 10, y: 0 });
+  zoomTo(NEAR);
+  const above = (index: number, type: string) => {
+    hoverEdge(index);
+    return spot("a").y - text(type)!.y;
+  };
+  // Their control points are a quarter of their 80 pixels apart, and their middles half as far
+  const sides = [above(0, "is_a"), above(1, "part_of")];
+  expect(Math.abs(sides[0])).toBeCloseTo(5, 6);
+  expect(sides[1]).toBeCloseTo(-sides[0], 6);
+});
 
 test("the label of a hovered loop is as far from its node as the loop reaches", () => {
   const { text, spot, hoverEdge } = stage({

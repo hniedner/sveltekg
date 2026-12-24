@@ -29,9 +29,10 @@ const rangeOf = (values: readonly number[]) => {
   return { middle: (least + most) / 2, length: most - least };
 };
 
-export function wayOf(dots: readonly Dot[], { width, height }: Sides): Way {
-  const across = rangeOf(dots.map(({ x }) => x));
-  const down = rangeOf(dots.map(({ y }) => y));
+/** `all`: the nodes, and the corners of what is in view, which may be more than the graph */
+export function wayOf(all: readonly Place[], { width, height }: Sides): Way {
+  const across = rangeOf(all.map(({ x }) => x));
+  const down = rangeOf(all.map(({ y }) => y));
   // Nodes on one place have a unit of the graph
   const least = across.length + down.length === 0 ? 1 : 0;
   const scale = Math.min(
@@ -49,6 +50,13 @@ export function wayOf(dots: readonly Dot[], { width, height }: Sides): Way {
     }),
   };
 }
+
+/** Whether the graph lies the same way in the map */
+export const isSameWay = (a: Way | undefined, b: Way): boolean =>
+  [0, 100].every((at) => {
+    const [from, to] = [a, b].map((way) => way?.from({ x: at, y: at }));
+    return from?.x === to!.x && from.y === to!.y;
+  });
 
 /** Whether a map of these has nothing new, as after a zoom */
 export const isSame = (a: readonly Dot[], b: readonly Dot[]): boolean =>

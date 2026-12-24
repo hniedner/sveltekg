@@ -2,9 +2,12 @@
 // are.
 import { afterEach, beforeEach, vi } from "vitest";
 import type { GraphData } from "../src/lib/data.ts";
-import type { Line } from "../src/lib/edge-line.ts";
+import type { Drawn } from "../src/lib/edge-line.ts";
 import { Keys, toGraph } from "../src/lib/graph.ts";
 import { labels } from "../src/lib/labels.ts";
+import { dottedAt } from "../src/lib/legible.ts";
+import type { NameRoom } from "../src/lib/layout/drawn.ts";
+import type { Naming } from "../src/lib/layout/naming.ts";
 import type { Place, Places } from "../src/lib/layout/place.ts";
 import { resolveStyles } from "../src/lib/style.ts";
 
@@ -232,7 +235,20 @@ export const PLACES = new Map([
 export const FAR = 1;
 export const NEAR = 8;
 
-// `full`: pixels to a unit from which nodes are drawn at their full size. The whole graph is seen at 1
+// What a layout in one column tells of the names: each stands right of its node, on one line, or waits
+function inColumn({ nodes }: GraphData): Naming {
+  const room: NameRoom = { side: "right", lines: 1, width: 200, only: true };
+  const order = nodes.map(({ id }) => id);
+  return {
+    order,
+    ranks: new Map(),
+    parents: new Map(),
+    rooms: new Map(order.map((id) => [id, room])),
+  };
+}
+
+// `full`: pixels to a unit from which nodes are drawn at their full size; further out they shrink with the distances, but
+// stay dots, as the view has it. The whole graph is seen at 1. The names are those of a layout in one column
 export function stage(data = COLUMN, places: Places = PLACES, full = 0) {
   const element = document.createElement("div");
   // As the stylesheet has it: the token --skg-label is the element's colour
@@ -256,12 +272,7 @@ export function stage(data = COLUMN, places: Places = PLACES, full = 0) {
   let from: Place = { x: 100, y: 600 };
   const marks = new Map<string, Partial<Record<Mark, boolean>>>();
   let hoveredEdge: string | undefined;
-  let line: Line | undefined = { path: "line", curvature: 0 };
-  // As the library has it of an edge that is alone
-  let parallelCount = 1;
   const redraw = vi.fn();
-  // Asked for with each choice
-  const closest = vi.fn(() => 1 / 20);
   let share = 1;
   const it = labels(canvas, {
     element,
@@ -277,15 +288,14 @@ export function stage(data = COLUMN, places: Places = PLACES, full = 0) {
       getEdgeState: (key: string) => ({
         muted: false,
         isHovered: key === hoveredEdge,
-        parallelCount,
       }),
-      getEdgeDisplayData: () => line,
     },
-    closest,
     // As the view answers it: now, or at another ratio of the camera
     share: (ratio = whole / zoom) =>
-      full === 0 ? share : Math.min(1, whole / ratio / full),
-    hasRoom: () => full === 0,
+      full === 0 ? share : dottedAt(Math.min(1, whole / ratio / full), SIZE),
+    // Of a view that shows only a part
+    middle: () => undefined,
+    covers: () => [],
     redraw,
   });
   const look = () => {
@@ -300,13 +310,12 @@ export function stage(data = COLUMN, places: Places = PLACES, full = 0) {
     const { x, y } = graph.getNodeAttributes(keys.of(id));
     return { x: from.x + x * zoom, y: from.y - y * zoom };
   };
-  it.moved({ arrived: true });
+  it.moved({ arrived: true, naming: inColumn(data) });
   return {
     it,
     element,
     canvas,
     redraw,
-    closest,
     setShare: (now: number) => {
       share = now;
     },
@@ -316,11 +325,9 @@ export function stage(data = COLUMN, places: Places = PLACES, full = 0) {
     setRoom: (now: number) => {
       room = now;
     },
-    /** How the library draws the edges, if it has yet, and how many there are between the same nodes */
-    setLine: (now: Line | undefined, count = 1) => {
-      line = now;
-      parallelCount = count;
-    },
+    /** The line of an edge, by its place in the data, as a layout or a style has it */
+    setLine: (index: number, line: Drawn) =>
+      graph.mergeEdgeAttributes(String(index), line),
     measured,
     made,
     drawn,

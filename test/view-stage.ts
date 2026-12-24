@@ -15,11 +15,14 @@ export const BESIDE = (PADDING * SCREEN.width) / SCREEN.height;
 type State = { x: number; y: number; angle: number; ratio: number };
 
 // What the view is told of the labels as its last argument, given how many pixels one unit of the graph has where the
-// whole graph is seen without room for them: where each node is, how many pixels right of it its label ends, and the zoom
-// from which that shows
-export type Ends = (
-  whole: number,
-) => readonly { x: number; reach: number; from: number }[];
+// whole graph is seen without room for them
+export type Ends = NonNullable<Parameters<typeof view>[2]>;
+type End = ReturnType<Ends>[number];
+/** A label right of the node at a place: how many pixels right of that it ends, and the zoom from which it shows */
+export const endAt = ({ x, y }: Place, right: number, from = 0): End => ({
+  ...{ x, y, from, right },
+  ...{ left: 0, up: 0, down: 0 },
+});
 const viewing: (
   ...asks: [...Parameters<typeof view>, ends?: Ends]
 ) => ReturnType<typeof view> = view;
@@ -191,7 +194,7 @@ export const inLine = (count: number): Shape => ({
 export const beside =
   ({ places }: Shape, long: (index: number) => number, from = 0): Ends =>
   () =>
-    [...places.values()].map(({ x }, i) => ({ x, reach: 14 + long(i), from }));
+    [...places.values()].map((place, i) => endAt(place, 14 + long(i), from));
 // Between 60 and 130 pixels, the longest at the right edge
 export const ordinary = (index: number) => 60 + (index % 8) * 10;
 
@@ -220,7 +223,7 @@ export function lastEnd(
   return Math.max(
     ...ends(whole)
       .filter(({ from }) => from <= zoom)
-      .map(({ x, reach }) => drawn.get(x)! + reach),
+      .map(({ x, right }) => drawn.get(x)! + right),
   );
 }
 export const zoomOf = ({ apart }: Seen) =>

@@ -143,14 +143,22 @@ async function open(page: Page, query = "map-beside") {
   await expect(map).toBeVisible();
   await mapped(drawing, map, FEW);
   const home = await whole(drawing);
-  const onMap = way(home, await spots(map));
   const { width, height } = (await drawing.boundingBox())!;
+  // The map holds the graph and the view together, so it is laid anew when the view goes beyond the graph
   const seen = async (...at: Spot[]) => {
+    const onMap = way(home, await spots(map));
     const back = way(await whole(drawing), home);
     return at.map((one) => go(onMap, go(back, one)));
   };
+  const mid = { x: width / 2, y: height / 2 };
+  // The place of the graph at a point of the map, and that in the middle of the view, both as pixels of the first
+  // picture. The map is laid anew when the view goes beyond the graph, so its own points do not stay
+  const under = async (at: Spot) => go(way(await spots(map), home), at);
+  const centre = async () => go(way(await whole(drawing), home), mid);
   return {
     ...opened,
+    under,
+    centre,
     home,
     middle: async () => (await seen({ x: width / 2, y: height / 2 }))[0],
     view: () => seen({ x: 0, y: 0 }, { x: width, y: height }),
@@ -163,27 +171,41 @@ const still = (page: Page) => page.emulateMedia({ reducedMotion: "reduce" });
 // Both pictures begin with a whole pixel, and have one per pixel of the page
 test.use({ viewport: { width: 1000, height: 620 }, deviceScaleFactor: 1 });
 
-test("the map shows each node as a dot in its colour, all of them with a small margin and at one scale along both sides", async ({
+test("the map shows each node as a dot in its colour, at one scale along both sides, and the graph and the view together with a small margin", async ({
   page,
 }) => {
   const { drawing, map, errors } = await visit(page, "map-beside");
   await expect(map).toBeVisible();
   await mapped(drawing, map, FEW);
+  // The frame goes around what is in view, which holds the graph, and is what reaches furthest
   await expect
     .poll(async () => {
-      const { width, height } = (await map.boundingBox())!;
+      const shown = await picture(map);
+      const frame = shown.find(isDark);
+      const [left, top] = [frame.left, frame.top];
+      const right = shown.width - left - frame.width;
+      const bottom = shown.height - top - frame.height;
       const dots = Object.values(await spots(map));
-      const [xs, ys] = [dots.map(({ x }) => x), dots.map(({ y }) => y)];
-      const [left, right] = [Math.min(...xs), width - Math.max(...xs)];
-      const [top, bottom] = [Math.min(...ys), height - Math.max(...ys)];
       return {
         clearOfTheEdge: Math.min(left, right, top, bottom) >= 4,
-        // Along the side that the graph fills
-        small: Math.min((left + right) / width, (top + bottom) / height) <= 0.3,
+        // Along one side at least
+        small: Math.min(left + right, top + bottom) <= 24,
         inTheMiddle: Math.abs(left - right) <= 3 && Math.abs(top - bottom) <= 3,
+        holdsTheGraph: dots.every(
+          ({ x, y }) =>
+            x > left &&
+            x < left + frame.width &&
+            y > top &&
+            y < top + frame.height,
+        ),
       };
     })
-    .toEqual({ clearOfTheEdge: true, small: true, inTheMiddle: true });
+    .toEqual({
+      clearOfTheEdge: true,
+      small: true,
+      inTheMiddle: true,
+      holdsTheGraph: true,
+    });
   expect(errors).toEqual([]);
 });
 
@@ -234,12 +256,15 @@ test("while the graph settles the map goes with it, to the end", async ({
   await expect(map).toBeVisible();
   // The others of the tree are grey, and where they meet these there are colours in between
   const tree: Id[] = ["a", "b", "c", "d"];
+  // In both pictures: at first some nodes lie so close that on the map one covers another
   await expect
     .poll(async () => {
       await frames(page, 2);
-      return Object.keys(await whole(drawing, tree));
+      return [await whole(drawing, tree), await spots(map, tree)].map(
+        Object.keys,
+      );
     }, LONG)
-    .toEqual(tree);
+    .toEqual([tree, tree]);
   await mapped(drawing, map, tree, tree);
   const early = await spots(map, tree);
   await frames(page, 40);
@@ -293,28 +318,15 @@ test("the frame on the map is what the view shows, and goes with a zoom and a pa
   expect(errors).toEqual([]);
 });
 
-test("where the view goes beyond the map, the frame is cut off at the map's edge", async ({
-  page,
-}) => {
-  await still(page);
-  const { drawing, map, view } = await open(page);
-  await press(page, "Closer");
-  await drag(page, drawing, { x: 190, y: 0 });
-  await atRest(page, () => whole(drawing));
-  // Beyond the left side alone
-  await expect
+// The middle of the view comes to a place that `under` told, to the nearest 12 of the first picture's pixels, of which
+// a pixel of the map holds several
+const centredOn = (centre: () => Promise<Spot>, wanted: Spot) =>
+  expect
     .poll(async () => {
-      const { width } = (await map.boundingBox())!;
-      const [from, to] = await view();
-      return from.x < -3 && to.x < width - 6;
+      const at = await centre();
+      return Math.hypot(at.x - wanted.x, at.y - wanted.y) <= 12 ? wanted : at;
     })
-    .toBe(true);
-  await expect.poll(() => frameOff(map, view)).toEqual([]);
-  // To the left of the map is the drawing, in which nothing is dark
-  await expect
-    .poll(async () => (await picture(drawing)).find(isDark).count)
-    .toBe(0);
-});
+    .toEqual(wanted);
 
 // How far the middle of the view is from a point of the map, to the nearest 2 of the map's pixels
 const middleAt = (middle: () => Promise<Spot>, { x, y }: Spot) =>
@@ -386,7 +398,7 @@ test("a press on the map while the graph settles leaves the view to the user: it
 
 test("the secondary button on the map moves nothing", async ({ page }) => {
   await still(page);
-  const { drawing, map, home, middle } = await open(page);
+  const { drawing, map, home, under, centre } = await open(page);
   const { x, y, width, height } = (await map.boundingBox())!;
   const at = { x: width / 4, y: height / 4 };
   await page.mouse.move(x + at.x, y + at.y);
@@ -397,8 +409,9 @@ test("the secondary button on the map moves nothing", async ({ page }) => {
   await expect.poll(async () => moved(await whole(drawing), home)).toEqual([]);
   // The browser's own menu, where it has opened. Then a press that does move the view
   await page.keyboard.press("Escape");
+  const target = await under(at);
   await map.click({ position: at });
-  await middleAt(middle, at);
+  await centredOn(centre, target);
 });
 
 test.describe("with a touch screen", () => {
@@ -408,11 +421,12 @@ test.describe("with a touch screen", () => {
     page,
   }) => {
     await still(page);
-    const { map, middle } = await open(page);
+    const { map, under, centre } = await open(page);
     const { width, height } = (await map.boundingBox())!;
     const at = { x: width / 4, y: height / 4 };
+    const target = await under(at);
     await map.tap({ position: at });
-    await middleAt(middle, at);
+    await centredOn(centre, target);
     // What a browser asks before it scrolls, of what is under the finger and of all around that: no engine lets a
     // test move a finger as a hand does in all three
     await expect
@@ -437,14 +451,15 @@ test("the map takes no focus, from the pointer or the keyboard, and leaves it wh
   browserName,
 }) => {
   await still(page);
-  const { map, middle } = await open(page);
+  const { map, under, centre } = await open(page);
   const { width, height } = (await map.boundingBox())!;
   // The drawing's one stop, after which the text comes next
   const node = page.getByRole("application").getByRole("button");
   await node.focus();
   const at = { x: width / 4, y: height / 4 };
+  const target = await under(at);
   await map.click({ position: at });
-  await middleAt(middle, at);
+  await centredOn(centre, target);
   await expect(node).toBeFocused();
   // WebKit, as Safari, takes Tab to every control only with Alt
   await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
@@ -820,8 +835,8 @@ const workOfMoves = (page: Page) =>
       work: { count: number };
     };
     const moves = [
-      () => graph.flyTo("n0"),
-      () => graph.flyTo("n1999"),
+      () => graph.flyTo("n975"),
+      () => graph.flyTo("n1025"),
       () => graph.zoomOut(),
       () => graph.zoomIn(),
     ];
@@ -839,13 +854,22 @@ const workOfMoves = (page: Page) =>
     return work.count - before;
   }, MOVES);
 
-test("with 2,000 nodes the map moves its frame with a zoom or a pan and draws none of the nodes again", async ({
+test("with 2,000 nodes the map moves its frame with a zoom or a pan within the graph and draws none of the nodes again", async ({
   page,
 }) => {
   await still(page);
   await page.addInitScript(countWork);
   const { map } = await visit(page, "map-many");
   await expect(map).toBeVisible();
+  // Close to the middle of the graph, so that the view stays within it: beyond it the map is laid and drawn anew
+  await page.evaluate(() => {
+    const { graph } = window as unknown as {
+      graph: { flyTo(id: string): void; zoomIn(): void };
+    };
+    graph.flyTo("n1025");
+    for (let step = 0; step < 4; step += 1) graph.zoomIn();
+  });
+  await settle(page);
   const withMap = await workOfMoves(page);
   await press(page, "Map on or off");
   await expect(map).toHaveCount(0);

@@ -1,5 +1,6 @@
 import type { Place } from "./layout/place.ts";
 import { shorten } from "./label-text.js";
+import type { Spot } from "./names/spots.ts";
 
 // Of a line of text, in heights of its font
 const LINE = 1.2;
@@ -10,6 +11,17 @@ const BEYOND = 3;
 // Apart from what is around it, a text has the direction of its own letters: else the page's puts the full stop or the
 // ellipsis of an Arabic label where it begins
 const apart = (text: string) => `\u2068${text}\u2069`;
+
+// How much of what a line leaves free is before it
+const SHARE: Record<string, number> = {
+  right: 0,
+  left: 1,
+  above: 0.5,
+  below: 0.5,
+};
+
+/** Of a spot, what is written there */
+type Written = Pick<Spot, "lines" | "side" | "w" | "h">;
 
 interface Sides {
   readonly width: number;
@@ -51,8 +63,6 @@ export class Pen {
   readonly #measure = (text: string) =>
     this.#context.measureText(apart(text)).width;
   readonly #widths = remembered(this.#measure);
-  // What is tried on the way to them is not remembered
-  readonly #shorts = remembered((text) => shorten(text, this.#measure));
   #font = "";
   #height = 0;
 
@@ -70,15 +80,13 @@ export class Pen {
     return this.#height;
   }
 
-  /** What is written of a label that is not to be whole */
-  short(text: string): string {
-    return this.#shorts.of(text);
-  }
+  /** As much of a text as fits into a width. What is tried on the way there is not remembered */
+  readonly cut = (text: string, most: number): string =>
+    shorten(text, this.#measure, most);
 
   /** The texts are to be measured anew */
   forget(): void {
     this.#widths.forget();
-    this.#shorts.forget();
   }
 
   clear(): void {
@@ -113,21 +121,48 @@ export class Pen {
     return true;
   }
 
-  /** From `x` on and with its middle at `y`. On a plate it covers what is under it */
-  write(text: string, { x, y }: Place, plate: boolean): void {
+  /** Of the letters, in pixels */
+  get font(): number {
+    return this.#height / LINE;
+  }
+
+  /** A name of one or more lines, with its middle at a place. Beside its node the lines begin or end at the node */
+  block(
+    { lines, side, w, h }: Written,
+    at: Place,
+    ground: boolean,
+    /** Of the size of its letters */
+    share = 1,
+  ): void {
+    this.#context.save();
+    this.#context.translate(at.x, at.y);
+    this.#context.scale(share, share);
+    if (ground) this.#plate(-w / 2, -h / 2, w, h);
+    lines.forEach((line, index) => {
+      const free = w - this.width(line);
+      const from = -w / 2 + free * SHARE[side.split(" ")[0]];
+      const down = (index - (lines.length - 1) / 2) * this.#height;
+      this.#ink(line, from, down);
+    });
+    this.#context.restore();
+  }
+
+  #plate(x: number, y: number, width: number, height: number): void {
+    this.#context.fillStyle = this.#style.backgroundColor;
+    this.#context.fillRect(x - BEYOND, y, width + 2 * BEYOND, height);
+  }
+
+  #ink(text: string, x: number, y: number): void {
     const context = this.#context;
-    const { color, backgroundColor } = this.#style;
-    if (plate) {
-      context.fillStyle = backgroundColor;
-      context.fillRect(
-        x - BEYOND,
-        y - this.#height / 2,
-        this.width(text) + 2 * BEYOND,
-        this.#height,
-      );
-    }
-    context.fillStyle = color;
+    context.fillStyle = this.#style.color;
     context.strokeText(apart(text), x, y);
     context.fillText(apart(text), x, y);
+  }
+
+  /** From `x` on and with its middle at `y`. On a plate it covers what is under it */
+  write(text: string, { x, y }: Place, plate: boolean): void {
+    const height = this.#height;
+    if (plate) this.#plate(x, y - height / 2, this.width(text), height);
+    this.#ink(text, x, y);
   }
 }

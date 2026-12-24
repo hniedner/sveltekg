@@ -32,7 +32,13 @@ export interface View extends Pick<
    * The graph or its styles have changed: from now on things are drawn as large, and the view comes as close, as the room
    * between its nodes allows. `size` is their usual radius. To be called before another `graph` is drawn
    */
-  readonly measure: (this: void, size: number, graph?: DrawnGraph) => void;
+  readonly measure: (
+    this: void,
+    size: number,
+    graph?: DrawnGraph,
+    apart?: number | null,
+    inPixels?: boolean,
+  ) => void;
   /** The share of their size that things are drawn at, now or at another ratio of the camera */
   readonly share: (this: void, ratio?: number) => number;
   /**
@@ -40,8 +46,6 @@ export interface View extends Pick<
    * was, also a glide that goes on
    */
   readonly glimpse: (this: void, places: Places) => () => void;
-  /** Where the whole graph is seen its nodes have room for their size, but for what the labels beside it take */
-  readonly hasRoom: (this: void) => boolean;
   /** It has another size: the labels beside a graph that is shown whole need other room */
   readonly resized: (this: void) => void;
   /** The user moves it: it goes with nothing, until it is sent somewhere again */
@@ -154,12 +158,13 @@ function spotter(sigma: Seen, keys: Keys): Pick<View, "spot" | "spots"> {
 const scaler = (sigma: Seen, measured: Measured, ends: Ends) => ({
   ...measured,
   /** From when the graph is drawn again */
-  prepare(this: void, places: Places, isWhole: boolean): void {
+  prepare(this: void, places: Places, isWhole: boolean) {
     const box = withSides(boxOf(places));
     // Before it is measured, which sigma does by its box
     sigma.setCustomBBox(box);
     const roomy = measured.scale(box, isWhole ? ends : () => []);
     if (roomy !== box) sigma.setCustomBBox(roomy);
+    return roomy;
   },
 });
 type Scaled = ReturnType<typeof scaler>;
@@ -182,6 +187,9 @@ function approach(
 
 const nowhere = () => undefined;
 
+// In frames, a quarter of a second: nobody has yet looked at a picture that moved for less
+const SHORT = 15;
+
 // Has the view go along with the nodes, which stand at these places by now
 function follower(sigma: Seen, moves: Mover, measured: Scaled) {
   const { jump, glide, aim } = moves;
@@ -189,11 +197,14 @@ function follower(sigma: Seen, moves: Mover, measured: Scaled) {
   let shown: Places = new Map();
   const sides = () => Object.values(sigma.getDimensions()).join(" ");
   let seenIn = "";
+  // Since the graph was first shown whole
+  let frames = 0;
   const draw = (places: Places, isWhole: boolean) => {
     measured.prepare(places, isWhole);
     sigma.refresh();
   };
   const whole = (places: Places) => {
+    frames += 1;
     shown = places;
     seenIn = sides();
     draw(places, true);
@@ -209,11 +220,19 @@ function follower(sigma: Seen, moves: Mover, measured: Scaled) {
   return {
     toNode,
     whole,
-    /** The labels of nodes that have arrived need room beside the graph: from where it is whole without that it glides there */
-    glideWhole(this: void, places: Places) {
-      const plain = withSides(boxOf(places));
+    first(this: void, places: Places) {
+      frames = 0;
       whole(places);
-      if (sigma.getCustomBBox()?.x[1] === plain.x[1]) return;
+    },
+    /**
+     * The labels of nodes that have arrived need room beside the graph: from where it is whole without that it glides
+     * there, if the nodes have moved for long enough to be looked at
+     */
+    glideWhole(this: void, places: Places) {
+      const plain = measured.prepare(places, false);
+      whole(places);
+      const isSame = sigma.getCustomBBox()?.x[1] === plain.x[1];
+      if (isSame || frames <= SHORT) return;
       const [x, y] = [plain.x, plain.y].map(([from, to]) => (from + to) / 2);
       const ratio = unit() / zoomOf(plain, sigma.getDimensions());
       jump({ ...sigma.graphToFramedGraph({ x, y }), ratio });
@@ -263,7 +282,7 @@ function sender(sigma: Seen, keys: Keys, moves: Mover, measured: Scaled) {
       stop();
       held = false;
       follow = whole;
-      whole(places);
+      goes.first(places);
       measured.limit();
     },
     jumpTo: goTo(jump),
@@ -306,7 +325,7 @@ const glimpser =
 export function view(sigma: Seen, keys: Keys, ends: Ends = () => []): View {
   const camera = sigma.getCamera();
   const measured = scaler(sigma, measurer(sigma), ends);
-  const { measure, share, limit, closest, hasRoom } = measured;
+  const { measure, share, limit, closest } = measured;
   const moves = mover(camera, closest);
   const { stop, ...sent } = sender(sigma, keys, moves, measured);
   const leave = () => {
@@ -322,7 +341,6 @@ export function view(sigma: Seen, keys: Keys, ends: Ends = () => []): View {
     glimpse: glimpser(sigma, measured),
     measure,
     share,
-    hasRoom,
     zoom(steps, still) {
       stop();
       limit();

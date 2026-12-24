@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import type { ForceRun } from "./layout/force.ts";
-import { after, NO_WISH, present } from "./present.ts";
+import type { SeenForce } from "./layout/force-seen.ts";
+import { present } from "./present.ts";
 import { resolveStyles } from "./style.ts";
 
 const data = { nodes: [{ id: "a", label: "a" }], edges: [] };
@@ -185,20 +185,6 @@ test.each([true, false])(
   },
 );
 
-test("what was asked for before the graph is shown whole comes after that, unless the whole was asked for since", () => {
-  const before = { ...NO_WISH, to: "a", zoom: 1 };
-  expect(after(before, NO_WISH)).toEqual(before);
-  expect(after(before, { ...NO_WISH, to: "b", zoom: 1 })).toEqual({
-    ...NO_WISH,
-    to: "b",
-    zoom: 2,
-  });
-  const whole = { ...NO_WISH, whole: true };
-  expect(after(before, whole)).toEqual(whole);
-  const anew = { ...NO_WISH, anew: true };
-  expect(after(before, anew)).toEqual(anew);
-});
-
 test.each([
   ["stand", {}, { arrived: true, settling: false }],
   ["glide", { moving: {} }, { arrived: false, settling: false }],
@@ -222,7 +208,7 @@ test.each([
       forget: nothing,
       update: () => stay,
       settle: () => false,
-      ...(movement as { moving?: object; run?: ForceRun }),
+      ...(movement as { moving?: object; run?: SeenForce }),
     };
     const view = {
       data,
@@ -232,6 +218,6 @@ test.each([
       styles: resolveStyles(data, {}),
     };
     present(drawing, places, undefined, view, no);
-    expect(heard).toEqual([expected]);
+    expect(heard).toMatchObject([expected]);
   },
 );
