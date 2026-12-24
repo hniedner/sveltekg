@@ -121,7 +121,8 @@ function pair(shift: number, size: number, across: number, up: number) {
     );
   // The furthest at which they meet, from where they surely do not
   let apart = 50;
-  while (lastMeeting(one, otherAt(apart), FULL) <= zoom) apart -= 0.5;
+  while (apart > -50 && lastMeeting(one, otherAt(apart), FULL) <= zoom)
+    apart -= 0.5;
   return { zoom, one, other: otherAt(apart) };
 }
 

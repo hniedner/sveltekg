@@ -32,7 +32,7 @@ test("a line that runs through its own name only while the nodes grow is under i
     { from: 20, to: Infinity, at: 1, by: 0 },
     { from: 0, to: 20, at: 0, by: 0.05 },
   ];
-  // Below the line where the node is a dot, above it at its full size: farther than a name is moved by the package
+  // Below the line where the node is a dot, above it at its full size: no place that the package makes crosses over
   const rising: Spot = { ...SPOT, y0: -15 };
   const isUnder = strikes(rising, 1, growing);
   expect(isUnder({ px: 0, py: 0, qx: 100, qy: 0 })).toBe(true);

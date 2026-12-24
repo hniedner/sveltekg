@@ -49,9 +49,6 @@ test("of two names that wait for one place, the more important has it once anoth
   const at = scene([first, second, standing, marked, FAR], {
     ways: hemmed(4),
   });
-  console.log(
-    JSON.stringify([...at(1)].map(([i, s]) => [i, s.side, s.x0, s.y0])),
-  );
   expect([...at(1).keys()].sort()).toEqual([0, 3]);
 });
 
