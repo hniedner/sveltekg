@@ -1,19 +1,23 @@
 // The lines to second parents beside a hierarchy that is folded into one column, as the whole view draws them.
 import { expect, test } from "vitest";
 import { graph } from "../../../../test/graphs.ts";
+import { scattered } from "../../../../test/made-up.ts";
+import * as wrong from "../../../../test/picture-checks.ts";
 import { wholeView } from "../../../../test/whole-view.ts";
+import type { GraphData } from "../../data.ts";
 import { drawHierarchy } from "../hierarchy.ts";
 
 const LONG = "with a name that is long";
 
 // `c` under so many parents, and four more below it
-function underSeveral(parents: number) {
-  const all = Array.from({ length: parents }, (_, i) => `p${i}`);
-  const chain = ["c0", "c1", "c2", "c3", "c4"];
+function underSeveral(parents: number, part = "") {
+  const all = Array.from({ length: parents }, (_, i) => `${part}p${i}`);
+  const chain = [0, 1, 2, 3, 4].map((i) => `${part}c${i}`);
+  const top = `${part}top`;
   const { nodes, edges } = graph(
-    ["top", ...all, ...chain].join(" "),
+    [top, ...all, ...chain].join(" "),
     [
-      ...all.flatMap((id) => [`${id}>top:is_a`, `c0>${id}:is_a`]),
+      ...all.flatMap((id) => [`${id}>${top}:is_a`, `${chain[0]}>${id}:is_a`]),
       ...chain.slice(1).map((id, i) => `${id}>${chain[i]}:is_a`),
     ].join(" "),
   );
@@ -158,3 +162,51 @@ test("a column that is drawn somewhat smaller for its long names still gives the
   );
   for (const room of names.values()) expect(room.width).toBe(7.7 * 31);
 });
+
+// Two graphs beside one another, each with a node under so many parents
+function twice(parents: number) {
+  const [one, other] = [underSeveral(parents), underSeveral(parents, "q")];
+  return {
+    nodes: [...one.nodes, ...other.nodes],
+    edges: [...one.edges, ...other.edges],
+  };
+}
+
+const shown = (data: GraphData, width: number, height: number) =>
+  wholeView(data, {
+    view: { width, height },
+    layout: "hierarchy",
+    options: { hierarchyTypes: ["is_a"] },
+  });
+
+test.each([
+  ["nineteen in one graph", 19, underSeveral(20), 390, 800],
+  ["eleven in a low view", 11, underSeveral(12), 390, 480],
+  ["two in each of two graphs", 2, twice(3), 390, 480],
+])(
+  "lines side by side stand at least a pixel apart: %s",
+  (_, count, data, width, height) => {
+    const lanes = shown(data, width, height)
+      .lines()
+      .filter(({ through }) => through.length === 4)
+      .map(({ through }) => through[1].x.toFixed(2));
+    const each = [...new Set(lanes)].map(Number).sort((a, b) => a - b);
+    expect(each.length).toBe(count);
+    each.slice(1).forEach((x, i) => expect(x - each[i]).toBeGreaterThan(1));
+  },
+);
+
+test("the lines of two graphs beside one another are all in the view", () => {
+  const points = shown(twice(6), 390, 800)
+    .lines()
+    .flatMap(({ through }) => through);
+  for (const { x } of points) expect(x).toBeGreaterThanOrEqual(0);
+});
+
+test.each([1, 4, 5])(
+  "in a view of 200 pixels no line runs through a dot, with links here and there (%i)",
+  (seed) => {
+    const drawn = shown(scattered(seed), 200, 480);
+    expect(wrong.runThrough(drawn.lines(), drawn.dots())).toEqual([]);
+  },
+);

@@ -232,12 +232,14 @@ test.each([
 test.each([
   ["laid out anew with nodes that may be taken apart", true, 40],
   ["changed, by a layout that says nothing of that", false, null],
-])(
+  ["changed, by a layout that says only where they are", false, "places"],
+] as const)(
   "the drawing hears with a graph that is %s whether it is anew, how far apart its nodes are and which names come first",
   (_, anew, apart) => {
-    const drawn = apart === null ? {} : { drawn: { places: positions, apart } };
-    expect(heardOf(more, drawn, anew)).toMatchObject([
-      { anew, apart, naming: { order: ["a", "b"] } },
+    const says = typeof apart === "number" ? { apart } : {};
+    const drawn = apart === null ? {} : { places: positions, ...says };
+    expect(heardOf(more, { drawn }, anew)).toMatchObject([
+      { anew, apart: says.apart ?? null, naming: { order: ["a", "b"] } },
     ]);
   },
 );

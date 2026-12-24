@@ -119,6 +119,22 @@ test("data in the order of the last picture are laid out as they are, also with 
   expect(edges).toEqual(twice.edges);
 });
 
+test("what is new stays where it is listed, and those around it take the order they had", () => {
+  const last = { active: "hierarchy", data: graph("a b c d") } as State;
+  const idsOf = ({ nodes }: GraphData) => nodes.map(({ id }) => id);
+  expect(idsOf(asBefore(last, graph("d new c other b a")))).toEqual(
+    "a new b other c d".split(" "),
+  );
+  // Also where the nodes alone come in another order
+  expect(idsOf(asBefore(last, graph("d c b a")))).toEqual([..."abcd"]);
+});
+
+test("a force layout takes its data as they come", () => {
+  const last = { active: "force", data: LEAVES } as State;
+  const now = reversed(LEAVES);
+  expect(asBefore(last, now)).toBe(now);
+});
+
 test("of two edges between the same nodes each keeps its place by its type", () => {
   const typed = (types: string): GraphData => ({
     ...graph("a b"),
