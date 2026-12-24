@@ -53,31 +53,21 @@ const placesOf = (sigma: Sees, keys: readonly string[]): Places =>
   );
 
 /**
- * With their names, but no closer than the view goes to one node, nor further off than all nodes are seen: where the names
- * would need that, the whole graph is shown, which has room for them. One node alone is in the middle
+ * With their names, but no closer than the view goes to one node. Where the names would need more than the whole graph
+ * takes, that is shown, which has room for them. One node alone is in the middle
  */
 export const fitter =
   (sigma: Sees, { near }: Pick<Measured, "near">, reach: Reach) =>
   (keys: readonly string[]): Partial<CameraState> => {
     const view = sigma.getDimensions();
     const whole = unitOf(sigma, { cameraState: WHOLE });
-    // A view may have no room at all
-    const ratioOf = (box: Box) => {
-      const zoom = zoomOf(box, view);
-      return zoom > 0 ? whole / zoom : 1;
-    };
-    const boxFor = (of: readonly string[]) =>
-      withSides(boxOf(placesOf(sigma, of)));
     const ends = (zoom: number) =>
       keys.length > 1 ? reach(keys, zoom, whole / zoom) : [];
-    const plain = boxFor(keys);
-    const roomy = withRoom(plain, view, ends, whole / near());
-    const furthest = Math.max(1, ratioOf(boxFor(sigma.getGraph().nodes())));
-    const isTooFar = ratioOf(roomy) > furthest;
-    if (isTooFar && isInWhole(sigma, plain)) return WHOLE;
-    const box = isTooFar ? plain : roomy;
-    return {
-      ...sigma.graphToFramedGraph(middleOf(box)!),
-      ratio: ratioOf(box),
-    };
+    const plain = withSides(boxOf(placesOf(sigma, keys)));
+    const box = withRoom(plain, view, ends, whole / near());
+    const zoom = zoomOf(box, view);
+    // A view may have no room at all
+    const ratio = zoom > 0 ? whole / zoom : 1;
+    if (ratio >= 1 && isInWhole(sigma, plain)) return WHOLE;
+    return { ...sigma.graphToFramedGraph(middleOf(box)!), ratio };
   };
