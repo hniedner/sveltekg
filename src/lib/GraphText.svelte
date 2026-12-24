@@ -76,12 +76,7 @@
 
   // At the other end of an edge: as much as a drawing writes, and made once, for a node can be in the entries of thousands
   const links = $derived(
-    new Map(
-      entries.map(({ node }) => {
-        const type = node.type && written(node.type);
-        return [node, written(labelOf(node) || words.node("", type))];
-      }),
-    ),
+    new Map(entries.map(({ node }) => [node, written(nameOf(node))])),
   );
   const linkOf = (node: GraphNode) => links.get(node)!;
   const sent = $derived(isFew && isShort(entries, links));

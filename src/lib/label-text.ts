@@ -21,7 +21,7 @@ export function written(label: string | null | undefined): string {
 }
 
 // What a font shows nothing of, whatever it stands between
-const UNSEEN = /[\p{Default_Ignorable_Code_Point}\p{Cf}]/gu;
+const UNSEEN = /[\p{Default_Ignorable_Code_Point}\uFFF9-\uFFFB]/gu;
 const SPACES = /[\p{Z}\p{Cc}\u2800]+/gu;
 const READ = 1000;
 

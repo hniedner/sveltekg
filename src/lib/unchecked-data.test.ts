@@ -207,6 +207,8 @@ test("options that hold no null reach an own layout as the application's own obj
   expect(optionsOf(given)).toBe(given);
   expect(optionsOf({ ...given, center: null } as never)).toStrictEqual(given);
   expect(optionsOf(undefined)).toEqual({});
+  const odd = { hierarchyTypes: 5, center: {}, direction: "LR", rankSep: 40 };
+  expect(optionsOf(odd as never)).toStrictEqual(given);
 });
 
 test.each(["", 0, NaN, "sideways", "toString"])(
@@ -329,6 +331,8 @@ test("names that look the same have their ids beside them in the search, and one
       { id: "x4", label: "An\u200Bna" },
       { id: "x5", label: "An\u034Fna\u3164" },
       { id: "x6", label: "Ann" },
+      // A sign of a verse is seen, though it is of the same sort as those that are not
+      { id: "x7", label: "\u06DD" },
     ],
     onchoose: () => undefined,
   });
@@ -345,6 +349,7 @@ test("names that look the same have their ids beside them in the search, and one
     "An\u200Bna (x4)",
     "An\u034Fna\u3164 (x5)",
     "Ann",
+    "\u06DD",
   ]);
 });
 
@@ -358,4 +363,24 @@ test("a name that shows nothing is said to be missing in the text", async () => 
   await shown([{ id: "a", label: "\u200B" }, GOOD.nodes[1]], GOOD.edges);
   const entry = document.querySelector<HTMLElement>(".skg-item")!;
   expect(within(entry).getByText(/Node without a label/)).toBeTruthy();
+});
+
+test("a node without a name is called by the words for its type at its edges too, however long the type is", async () => {
+  const type = "organ".repeat(100);
+  await shown([{ id: "a", label: "", type }, GOOD.nodes[1]], GOOD.edges, {
+    typeLabels: { node: { [type]: "Organ" } },
+  });
+  await fireEvent.click(screen.getByText(/^Graph as text/));
+  const [link] = document.querySelectorAll(".skg-item:last-child .skg-link");
+  expect(link.textContent.trim()).toBe("Node without a label, Organ");
+});
+
+test("the button for a node's menu is not named by a whole text", async () => {
+  await shown(
+    [{ id: "a", label: "Lymph node ".repeat(100) }, GOOD.nodes[1]],
+    GOOD.edges,
+    { onnodecontextmenu: () => undefined },
+  );
+  const [menu] = screen.getAllByRole("button", { name: /^Actions for Lymph/ });
+  expect(menu.getAttribute("aria-label")!.length).toBeLessThan(300);
 });

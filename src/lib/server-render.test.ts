@@ -161,7 +161,7 @@ test("the words for a node are asked for a few times, however many edges it has,
   expect(markup.length).toBeLessThan(1_500_000);
 });
 
-test("long relations count for how large a server's page is", async () => {
+test("long relations and types count for how large a server's page is", async () => {
   const relations = async (letters: number) =>
     read(
       await markupOf({
@@ -170,6 +170,8 @@ test("long relations count for how large a server's page is", async () => {
     ).length;
   expect(await relations(100)).toBeGreaterThan(1);
   expect(await relations(600_000)).toBe(1);
+  const typed = { nodes: [{ id: "a", label: "", type: "x".repeat(600_000) }] };
+  expect(read(await markupOf({ ...typed, edges: [] }))).toHaveLength(1);
 });
 
 test.each(unusable(DEFAULT_MESSAGES))(

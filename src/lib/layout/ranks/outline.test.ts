@@ -57,3 +57,15 @@ test("four times as many lines are not sixteen times the work", () => {
   };
   expect(looks(4_000) / looks(1_000)).toBeLessThan(8);
 });
+
+test("where there are too many lanes a line still has one of its own that is free", () => {
+  const round = Array.from({ length: 700 }, (_, i) => ({
+    key: `round ${i}`,
+    from: 0,
+    to: 1000 + i,
+  }));
+  const below = { key: "below", from: 3000, to: 6000 };
+  const lanes = lanesFor([...round, below]);
+  expect(lanes.length).toBeLessThan(700);
+  expect(lanes[0]).toEqual(["round 0", "below"]);
+});

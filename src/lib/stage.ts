@@ -185,16 +185,19 @@ export const untracked = (layout: GraphLayout | LayoutFunction) =>
     ? (...asks: Parameters<LayoutFunction>) => untrack(() => layout(...asks))
     : layout;
 
+const LISTS = ["hierarchyTypes", "center"];
+const isGiven = ([name, value]: [string, unknown]) =>
+  value !== null &&
+  (value === undefined || !LISTS.includes(name) || Array.isArray(value));
+
 /**
- * The options with what is null in them, as from a stored setting, left out. A layout of the application's own finds its
- * object as it is where there is none
+ * The options but for what is null, or no list where there is to be one, as from a stored setting. A layout of the
+ * application's own finds its object as it is where all can be used
  */
 export function optionsOf(
   given: LayoutOptions | null | undefined,
 ): LayoutOptions {
   if (!given) return {};
-  if (!Object.values(given).includes(null)) return given;
-  return Object.fromEntries(
-    Object.entries(given).filter(([, value]) => value !== null),
-  );
+  const all = Object.entries(given);
+  return all.every(isGiven) ? given : Object.fromEntries(all.filter(isGiven));
 }

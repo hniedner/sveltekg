@@ -105,7 +105,7 @@ Parallel edges are always curved apart
 
 > `readonly` **width**: `number`
 
-In pixels up to 1,000, where there is room, as the `size` of a node
+In pixels from 0.01 to 1,000 or 0, where there is room, as the `size` of a node
 
 ***
 
@@ -1330,7 +1330,7 @@ The colour of its border, seen where `borderWidth` is more than 0
 
 > `readonly` **borderWidth**: `number`
 
-In pixels up to 1,000, inside the shape; 0 is no border
+In pixels from 0.01 to 1,000, inside the shape; 0 is no border
 
 ##### color
 
@@ -1348,7 +1348,7 @@ Its outline
 
 > `readonly` **size**: `number`
 
-The radius in pixels, more than 0 and up to 1,000. Where neighbours usually stand closer than 2.5 times the graph's own node style is
+The radius in pixels, from 0.01 to 1,000. Where neighbours usually stand closer than 2.5 times the graph's own node style is
 wide, all nodes, borders and edges are drawn smaller by one factor, down to dots of 2.5 pixels; nodes that are selected,
 hovered or in the spotlight stay near their size
 

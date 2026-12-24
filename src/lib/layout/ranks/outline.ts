@@ -92,7 +92,7 @@ export function lanesFor(spans: readonly Span[]): string[][] {
   for (const span of [...spans].sort((a, b) => long(a) - long(b))) {
     const isFree = (lane: readonly Span[]) =>
       lane.every(({ from, to }) => to < span.from || from > span.to);
-    const free = lanes.length < MOST ? lanes.find(isFree) : lanes[MOST - 1];
+    const free = lanes.find(isFree) ?? lanes[MOST - 1];
     if (free) free.push(span);
     else lanes.push([span]);
   }
