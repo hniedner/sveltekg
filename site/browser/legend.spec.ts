@@ -2,7 +2,15 @@
 // of the drawing and of a legend entry's sample are read.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { atRest, inked, like, picture, watch, type Rgb } from "./page.ts";
+import {
+  atRest,
+  contrast,
+  inked,
+  like,
+  picture,
+  watch,
+  type Rgb,
+} from "./page.ts";
 
 const NODES = {
   Organ: [208, 0, 0],
@@ -246,19 +254,35 @@ for (const [name, width] of [
   });
 }
 
-// The colour of the sample beside its diamond, in the corner of the diamond's box
+// The colour of the sample beside its diamond, in the corner of the diamond's box. The diamond is found by its own
+// colour, whatever the surface is
 async function ground(sample: Locator) {
   const shown = await picture(sample, 0);
-  const { left, top, count } = shown.find(covered(NODES.Region));
+  const { left, top, count } = shown.find(like(NODES.Region));
   return count > 0 ? String(shown.at(left + 1, top + 1)) : "no diamond";
 }
 
-test("a sample stands on the drawing's surface, light in a dark scheme too, and the entries take the package's tokens", async ({
+// The drawing's surface, where nothing is drawn
+const surface = async (drawing: Locator) =>
+  String((await picture(drawing, 0)).at(4, 4));
+
+test("a sample stands on the drawing's surface, dark in a dark scheme, and the entries take the package's tokens", async ({
   page,
 }) => {
   await page.emulateMedia({ colorScheme: "dark" });
-  const { entry, sample } = await open(page);
-  await expect.poll(() => ground(sample("Region"))).toBe("255,255,255");
+  const { drawing, entry, sample } = await open(page);
+  // Against white, as text would have to
+  await expect
+    .poll(async () => {
+      const colour = (await surface(drawing)).split(",").map(Number);
+      return contrast(colour as unknown as Rgb, [255, 255, 255]);
+    })
+    .toBeGreaterThan(4.5);
+  await expect
+    .poll(
+      async () => (await ground(sample("Region"))) === (await surface(drawing)),
+    )
+    .toBe(true);
   await page.evaluate(() => {
     const { style } = document.documentElement;
     style.setProperty("--skg-drawing", "rgb(250, 250, 200)");
@@ -379,7 +403,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     page,
   }) => {
     await page.emulateMedia({ colorScheme, forcedColors: "active" });
-    const { entry, sample } = await open(page);
+    const { drawing, entry, sample } = await open(page);
     await expect
       .poll(async () =>
         Promise.all(
@@ -395,9 +419,23 @@ for (const colorScheme of ["light", "dark"] as const) {
         ),
       )
       .toEqual(NAMES.map((name) => ({ name, entry: true, sample: true })));
-    await expect.poll(() => ground(sample("Region"))).toBe("255,255,255");
+    // Which of the two surfaces a dark scheme has in forced colours differs between engines
+    await expect
+      .poll(
+        async () =>
+          (await ground(sample("Region"))) === (await surface(drawing)),
+      )
+      .toBe(true);
   });
 }
+
+test("with forced colours on a light page, a sample stands on white", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "light", forcedColors: "active" });
+  const { sample } = await open(page);
+  await expect.poll(() => ground(sample("Region"))).toBe("255,255,255");
+});
 
 test("a long type name breaks and does not widen a narrow page", async ({
   page,

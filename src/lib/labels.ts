@@ -153,9 +153,11 @@ export function labels(canvas: HTMLCanvasElement, parts: Parts) {
     redraw();
   };
   const leaveFonts = hearFonts(loaded);
+  // The element has another colour by now: the page's scheme or a token has changed
+  sample.addEventListener("transitionrun", redraw);
   const parted = inParts(choice, redraw);
   return {
-    /** Its size changes with the element's font: `redraw` then */
+    /** Its size changes with the element's font: `redraw` then. Of other colours it hears by itself */
     sample,
     /** To be called after each time the graph is drawn */
     draw(): void {
