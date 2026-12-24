@@ -236,7 +236,9 @@ window. The browser's own menu then stays away.
 
 Two callbacks tell of the node a user is at, and they are not the same:
 
-- `oncurrent` hears of the node that the keys act on. It stays that when the focus leaves the drawing.
+- `oncurrent` hears of the node that the keys act on. It stays that when the focus leaves the drawing. A press tells of it too,
+  before its click: what you show then must not push the drawing down, or the click is lost. Show it beside or below the
+  graph, or keep room for it.
 - `onnodepoint` hears of the node that is pointed at by now, and of `undefined` when none is: the one that the mouse or a pen
   has come to, or that got the visible focus of the keyboard, whichever was last, and the other one when that ends. It is for a
   passing mark in another view, which hands its own to `pointedNode`. `pointedNode` mutes nothing, moves no view, and
@@ -504,7 +506,7 @@ after `fit()`. After a graph has grown or shrunk the view stays where it is.
 
 ## Keyboard and text
 
-The drawing is one Tab stop. Arrow keys go to the nearest node that way, Space is a click, Enter a double click, without the clicks that come before one of the mouse: where a click selects and a double
+The drawing is one Tab stop. Arrow keys go to the nearest node that way, Space is a click, and one that adds to a selection (`additive`) with Shift, Ctrl or Cmd held, of which a Mac may keep all but Shift for itself; Enter is a double click, without the clicks that come before one of the mouse: where a click selects and a double
 click opens, let the double click select too. `+`, `-` and
 `0` zoom, and Shift with an arrow key moves the view. The focus is on a button over the current node, and `oncurrent` hears
 which that is.
@@ -563,6 +565,11 @@ component is mounted anew, by a `{#key}` around it for example.
 | `--skg-hover`                      | a button or an item under the pointer          | from the text and the surface |
 | `--skg-link`                       | the buttons in the text                        | the page's (`LinkText`)       |
 | `--skg-focus`, `--skg-focus-inner` | the two lines of the focus ring in the drawing | `#000000`, `#ffffff`          |
+
+**A graph that is hidden, or gets another shape.** Hide it by CSS, as with `display: none`, and not by `{#if}`, which forgets where
+nodes were dragged to, the view, the node the keyboard was on and whether the text is open. When the drawing gets another shape, a graph
+that is shown whole is so again, but its nodes keep their arrangement. `relayout()` makes one for the new shape, and takes
+dragged nodes back.
 
 The parts follow the page's `color-scheme`; a page that sets none is light. The drawing stays light, because its colours come
 from `graphStyle`: for a dark one set `--skg-drawing`, `--skg-label` and another `graphStyle` together.
