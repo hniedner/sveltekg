@@ -162,7 +162,7 @@ test("without a drawing, the node chosen in the search has its entry focused, al
   await field.fill("aor");
   await page.getByRole("option", { name: "Aortic valve" }).click();
   await expect(events(page)).toHaveText(["chose valve"]);
-  await expect(focusedEntry(graph)).toHaveText("Aortic valve");
+  await expect(focusedEntry(graph)).toHaveText("Aortic valve, selected");
   await expect(focusedEntry(graph)).toBeInViewport();
   expect(errors).toEqual([]);
 });
