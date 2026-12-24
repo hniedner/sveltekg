@@ -38,21 +38,27 @@ function drawn(data: GraphData, layout: GraphLayout) {
     glideTo: () => undefined,
     zoom: () => undefined,
   };
-  function show(showNode?: (node: GraphNode) => boolean, whole = false) {
-    visible = visibleData(data, showNode);
+  function show(
+    showNode?: (node: GraphNode) => boolean,
+    whole = false,
+    now = data,
+    still = true,
+  ) {
+    visible = visibleData(now, showNode);
     shown = present(
       drawing,
       positions,
       shown,
       {
-        data,
+        data: now,
         visible,
         layout,
         layoutOptions: {},
         styles: resolveStyles(visible, {}),
       },
-      { anew: false, whole, zoom: 0, still: true },
+      { anew: false, whole, zoom: 0, still },
     );
+    if (!still) drawing.place(positions.glide(1)!, true, false);
   }
   show();
   return {
@@ -151,5 +157,34 @@ test.each<GraphLayout>(["radial", "hierarchy"])(
     expect(graph.spots().size).toBe(SIZE - 1);
     expect(graph.radius() / before).toBeGreaterThan(0.95);
     expect(graph.radius() / before).toBeLessThan(1.05);
+  },
+);
+
+// Children of a node that is seen, which begin on its place and glide to theirs
+test.each<GraphLayout>(["radial", "hierarchy"])(
+  "%s: where some are hidden, nodes that come with a glide have the size they have without one",
+  (layout) => {
+    const old = terminology(170);
+    const added = Array.from({ length: 200 }, (_, i) => `new${i}`);
+    const grown: GraphData = {
+      nodes: [...old.nodes, ...added.map((id) => ({ id, label: id }))],
+      edges: [
+        ...old.edges,
+        ...added.map((source) => ({ source, target: "n162" })),
+      ],
+    };
+    // Far from each other among those that are hidden
+    const few = new Set(
+      old.nodes.filter((_, i) => i % 9 === 0).map(({ id }) => id),
+    );
+    const isSeen = ({ id }: GraphNode) => few.has(id) || id.startsWith("new");
+    const radiusWith = (still: boolean) => {
+      const graph = drawn(old, layout);
+      graph.show(isSeen);
+      graph.show(isSeen, false, grown, still);
+      expect(graph.spots().size).toBe(few.size + 200);
+      return graph.radius();
+    };
+    expect(radiusWith(false)).toBeCloseTo(radiusWith(true), 6);
   },
 );

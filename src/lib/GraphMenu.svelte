@@ -4,7 +4,7 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
 -->
 <script lang="ts">
   import { flushSync } from "svelte";
-  import { isFocusLost } from "./focus.js";
+  import { focusView, isFocusLost } from "./focus.js";
   import { placeIn } from "./menu-place.js";
   import type { GraphMenuProps } from "./props.ts";
   import type { GraphMenuItem, MenuPoint } from "./types.ts";
@@ -28,10 +28,17 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
 
   // To what had it before, without a scroll, unless the application has it elsewhere by now. A press that closes the menu
   // takes it once more after this, where it is on something that has no focus of its own
-  function giveBack(element: HTMLElement, opener: Element | null): void {
+  function giveBack(
+    element: HTMLElement,
+    opener: Element | null,
+    view: HTMLElement | null | undefined,
+  ): void {
     if (!isFocusLost() && !element.contains(focused())) return;
-    const focus = () =>
-      (opener as HTMLElement | null)?.focus({ preventScroll: true });
+    const focus = () => {
+      if (opener?.isConnected !== false)
+        (opener as HTMLElement | null)?.focus({ preventScroll: true });
+      else if (view) focusView(view);
+    };
     focus();
     setTimeout(() => {
       if (isFocusLost()) focus();
@@ -53,6 +60,8 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
     if (!menu || !point) return;
     const element = menu;
     const opener = focused();
+    // Where the node may go while its menu is open, and its button with it
+    const view = opener?.closest<HTMLElement>(".skg");
     // In the browser's top layer nothing around it can cut it off
     element.showPopover();
     enter();
@@ -74,7 +83,7 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
       window.removeEventListener("pointerdown", press, true);
       window.removeEventListener("scroll", scroll, true);
       window.removeEventListener("resize", resize);
-      giveBack(element, opener);
+      giveBack(element, opener, view);
     };
   });
 

@@ -5,7 +5,7 @@
 >
   import { untrack } from "svelte";
   import { usableData } from "./data.js";
-  import { focusOn, passFocusOn } from "./focus.js";
+  import { focusView, passFocusOn } from "./focus.js";
   import GraphControls from "./GraphControls.svelte";
   import GraphKeys from "./GraphKeys.svelte";
   import GraphNotices from "./GraphNotices.svelte";
@@ -111,7 +111,7 @@
   let lost = $state(false);
   // What the user or `flyTo` has asked for. Kept here, where it outlasts data that are gone for a moment
   let textAsked = $state<boolean>();
-  let text = $state<{ goTo(id?: string): Promise<void> }>();
+  let text = $state<{ goTo(id: string): Promise<void> }>();
   let view = $state<HTMLElement>();
   const isEmpty = $derived(data.nodes.length === 0);
   const notice = $derived(isEmpty ? "empty" : (without ?? (lost && "lost")));
@@ -302,10 +302,10 @@
 
   $effect(() => tell([...data.issues, ...styles.issues]));
 
-  // With the last node that is shown goes what may hold the focus: to the text, or where there is none to the view
+  // With the last node that is shown, or with the drawing, goes what may hold the focus
   $effect.pre(() => {
-    if (visible.nodes.length > 0) return;
-    passFocusOn(view, () => (isEmpty ? focusOn(view) : void text?.goTo()));
+    const isGoing = without !== undefined || visible.nodes.length === 0;
+    if (isGoing && view) passFocusOn(view, () => focusView(view!));
   });
 </script>
 

@@ -3,11 +3,17 @@
     GraphMenu,
     GraphView,
     type GraphNode,
+    type GraphViewProps,
     type MenuPoint,
   } from "../src/lib/index.ts";
 
-  // An application whose menu for a node takes the node from the graph. Its names in the text are buttons if `clicks`
-  const { clicks = false }: { clicks?: boolean } = $props();
+  // An application whose menu for a node takes the node from the graph. Its names in the text are buttons if `clicks`, and
+  // `change` is what comes to the graph by itself
+  const {
+    clicks = false,
+    change = {},
+  }: { clicks?: boolean; change?: Partial<GraphViewProps<GraphNode>> } =
+    $props();
 
   let nodes = $state.raw([
     { id: "a", label: "Heart" },
@@ -27,6 +33,7 @@
     chosen = node;
     at = point;
   }}
+  {...change}
 />
 <GraphMenu
   {at}

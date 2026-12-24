@@ -50,9 +50,8 @@
     (button ?? entry).focus();
   }
 
-  /** Moves the focus to a node's entry, to its button where it has one. Without a node to the summary */
-  export async function goTo(id?: string): Promise<void> {
-    if (id === undefined) return summary?.focus();
+  /** Moves the focus to a node's entry, to its button where it has one */
+  export async function goTo(id: string): Promise<void> {
     if (indexOf(id) < 0) return;
     onask(true);
     await tick();
@@ -74,7 +73,8 @@
   $effect.pre(() => {
     const before = ids;
     ids = entries.map(({ node }) => node.id);
-    const all = [...(list?.children ?? [])];
+    if (!list) return;
+    const all = [...list.children];
     passFocusOn(list, (from) => {
       const entry = heir(
         before,

@@ -3,7 +3,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { flushSync, tick } from "svelte";
 import { afterEach, expect, test, vi } from "vitest";
-import { drawnGraph, nodes } from "../../test/drawn-graph.ts";
+import { drawnGraph, loadingGraph, nodes } from "../../test/drawn-graph.ts";
 import RemoveHost from "../../test/RemoveHost.svelte";
 import { GraphView, type GraphNode, type GraphViewProps } from "./index.ts";
 
@@ -179,5 +179,51 @@ test("when the graph is emptied under the focus in the drawing, the focus goes t
 test("when all nodes are hidden under the focus in the drawing, the focus goes to the summary of the text", async () => {
   const change = await inDrawing();
   await change({ showNode: () => false });
+  expect(on()).toBe("summary");
+});
+
+// Data that come by themselves, as from a server that is asked again and again
+test.each([
+  ["in its place there is another entry", without(organ)],
+  ["all nodes are hidden", { showNode: () => false }],
+])(
+  "when a node goes while its menu is open, and %s, the focus is in the text once the menu closes",
+  async (_, next) => {
+    const view = render(RemoveHost, { clicks: true });
+    await waitFor(() => expect(entries()).toHaveLength(3));
+    const actions = button("Actions for Organ");
+    actions.focus();
+    await fireEvent.click(actions);
+    await view.rerender({ clicks: true, change: next });
+    await settled();
+    await fireEvent.keyDown(focused(), { key: "Escape" });
+    await settled();
+    expect(on()).toBe("summary");
+  },
+);
+
+test("the view that has the focus since its graph was emptied keeps it while the window has none, and is no stop once it is elsewhere", async () => {
+  const change = await inDrawing();
+  await change({ nodes: [], edges: [] });
+  const group = focused();
+  // The window loses the focus, with which the page still knows what had it
+  group.dispatchEvent(new FocusEvent("blur"));
+  expect(group.tabIndex).toBe(-1);
+  expect(group.hasAttribute("tabindex")).toBe(true);
+  const outside = document.body.appendChild(document.createElement("button"));
+  outside.focus();
+  expect(group.hasAttribute("tabindex")).toBe(false);
+  outside.remove();
+});
+
+test("when the drawing fails with the focus on its buttons, the focus goes to the summary of the text", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const { create } = await loadingGraph();
+  create.mockImplementation(() => {
+    throw new Error("no context");
+  });
+  button("Zoom in").focus();
+  await screen.findByText("The graph could not be drawn.");
+  await settled();
   expect(on()).toBe("summary");
 });

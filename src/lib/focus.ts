@@ -10,10 +10,9 @@ export const isFocusLost = (): boolean =>
  * change, `to` is called with what had it, to give it to something else
  */
 export function passFocusOn(
-  element: HTMLElement | undefined,
+  element: HTMLElement,
   to: (from: Element) => void,
 ): void {
-  if (!element) return;
   const { activeElement } = element.getRootNode() as Document | ShadowRoot;
   if (!activeElement || !element.contains(activeElement)) return;
   void tick().then(() => {
@@ -21,11 +20,22 @@ export function passFocusOn(
   });
 }
 
-/** Gives it to an element that has none of its own, and that a press does not give it to either */
-export function focusOn(element: HTMLElement | undefined): void {
-  if (!element) return;
+// To an element that has none of its own, and that a press does not give it to either. It keeps it while the window has none
+function lend(element: HTMLElement): void {
   element.tabIndex = -1;
-  const leave = () => element.removeAttribute("tabindex");
-  element.addEventListener("blur", leave, { once: true });
+  const leave = () => {
+    const { activeElement } = element.getRootNode() as Document | ShadowRoot;
+    if (activeElement === element) return;
+    element.removeAttribute("tabindex");
+    element.removeEventListener("blur", leave);
+  };
+  element.addEventListener("blur", leave);
   element.focus();
+}
+
+/** Gives it to what is left of a view: to the summary of its text, or where there is no text to the view, which says why */
+export function focusView(view: HTMLElement): void {
+  const summary = view.querySelector<HTMLElement>(".skg-text > summary");
+  if (summary) summary.focus();
+  else lend(view);
 }
