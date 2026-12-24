@@ -1,5 +1,6 @@
 // A node that the user drops while the force layout settles stays there, and the others settle around it.
 import { expect, test } from "vitest";
+import type { GraphData } from "../data.ts";
 import { SeenForce } from "./force-seen.ts";
 import { boxOf, type Place, type Places } from "./place.ts";
 import { UNSEEN } from "./seen.ts";
@@ -24,8 +25,17 @@ function after(count: number, steps: number): SeenForce {
   return run;
 }
 
-// The forces of so small a graph take 250 steps and some passes; then a node at a time finds its place
-const WHILE_NAMING = 300;
+// A small graph ends with a node at a time finding its place, several times each: a run that is this near its end,
+// so many steps for each node, is in the midst of that
+function whileNaming(data: GraphData): SeenForce {
+  let steps = 0;
+  for (const whole = new SeenForce(data, UNSEEN); !whole.done; steps += 1)
+    whole.step();
+  const run = new SeenForce(data, UNSEEN);
+  for (let left = steps - 8 * data.nodes.length; left > 0; left -= 1)
+    run.step();
+  return run;
+}
 
 test.each([
   ["a small", 40],
@@ -48,19 +58,19 @@ test.each([
 );
 
 test.each([
-  ["another", "n5", ["n1", "n16", "n17", "n18"], WHILE_NAMING + 30, 500],
-  ["the first node", "n0", ["n1", "n2", "n3"], WHILE_NAMING, 2000],
+  ["the first", "a", "b"],
+  ["the second", "b", "a"],
 ])(
-  "%s dropped beside the picture while names get room has its neighbours come towards it",
-  (_, dropped, near, steps, out) => {
-    const run = after(40, steps);
+  "%s of two nodes dropped beside the picture while names get room has the other come towards it",
+  (_, dropped, other) => {
+    const run = whileNaming(graph("a b", "a>b"));
+    expect(run.done).toBe(false);
     const { x, y } = boxOf(run.places());
-    const far: Place = { x: x[1] + out, y: y[1] };
-    const fromFar = (places: Places) =>
-      median(near.map((id) => distance(places.get(id)!, far)));
+    const far: Place = { x: x[1] + 600, y: y[1] };
+    const fromFar = (places: Places) => distance(places.get(other)!, far);
     const before = fromFar(run.places());
     run.hold(dropped, far);
-    expect(fromFar(finish(run))).toBeLessThan(before - 40);
+    expect(fromFar(finish(run))).toBeLessThan(before - 150);
   },
 );
 
@@ -71,7 +81,7 @@ test.each([
 ])(
   "%s dropped on a node while names get room: nothing else jumps, and the one below gives way",
   (_, dropped, on) => {
-    const run = after(40, WHILE_NAMING);
+    const run = whileNaming(tree(40));
     expect(run.done).toBe(false);
     const before = new Map(run.places());
     const place = before.get(on)!;

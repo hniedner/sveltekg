@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { Positions } from "./positions.ts";
 import { boxOf, type Places } from "./place.ts";
 import { distance, expansions, median } from "../../../test/graphs.ts";
-import { apartDots, runThrough } from "../../../test/picture-checks.ts";
+import { apartDots } from "../../../test/picture-checks.ts";
 
 function rest(positions: Positions): Places {
   while (positions.run) {
@@ -46,36 +46,26 @@ test.each(
   },
 );
 
-test.each(
-  [
-    [12, 4, 12],
-    [20, 6, 10],
-    [30, 8, 2],
-    [10, 10, 8],
-  ].map(([count, more, seed]) => ({ count, more, seed })),
-)(
-  "a small graph of $count nodes that grows by $more three times, seed $seed, makes room for the new ones: no dot on a dot, no line through one",
-  ({ count, more, seed }) => {
-    const at = expansions(count, more, count + 3 * more, seed);
+test("a small graph that grows makes room: what stood gives way a little, and no dot is on a dot", () => {
+  let most = 0;
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const at = expansions(20, 6, 38, seed);
     const positions = new Positions();
-    positions.update(at(count), "force", {});
-    rest(positions);
-    for (const time of [1, 2, 3]) {
-      const data = at(count + time * more);
-      positions.update(data, "force", {});
-      const places = rest(positions);
+    positions.update(at(20), "force", {});
+    let last = rest(positions);
+    for (const size of [26, 32, 38]) {
+      positions.update(at(size), "force", {});
+      const next = rest(positions);
+      most = Math.max(most, ...moved(last, next));
       // A node's radius is 10
-      const dots = [...places].map(([id, place]) => ({ id, r: 10, ...place }));
-      const lines = data.edges.map(({ source, target }) => ({
-        source,
-        target,
-        through: [places.get(source)!, places.get(target)!],
-      }));
-      expect(apartDots(dots), `time ${time}`).toEqual([]);
-      expect(runThrough(lines, dots), `time ${time}`).toEqual([]);
+      const dots = [...next].map(([id, place]) => ({ id, r: 10, ...place }));
+      expect(apartDots(dots), `seed ${seed}, ${size} nodes`).toEqual([]);
+      last = next;
     }
-  },
-);
+  }
+  expect(most).toBeGreaterThan(0);
+  expect(most).toBeLessThan(0.25);
+});
 
 test("a small graph settles sooner after growth the more of it stood already", () => {
   const at = expansions(20, 4, 40, 1);

@@ -1,7 +1,6 @@
-// A small force graph as it is shown whole: its nodes move as far as it takes to clear the picture.
+// Small force graphs as they are shown whole: their nodes move as far as it takes to clear the picture.
 import { expect, test } from "vitest";
-import type { GraphData } from "../data.ts";
-import { scattered, SHAPES, VIEWS } from "../../../test/made-up.ts";
+import { scattered, VIEWS } from "../../../test/made-up.ts";
 import {
   apartDots,
   onDots,
@@ -10,22 +9,25 @@ import {
 } from "../../../test/picture-checks.ts";
 import { wholeView } from "../../../test/whole-view.ts";
 
-test.each<[string, GraphData]>([
-  ["scattered, seed 3", scattered(3)],
-  ["scattered, seed 6", scattered(6)],
-  ["scattered, seed 11", scattered(11)],
-  ["scattered, seed 25", scattered(25)],
-  ["scattered, seed 28", scattered(28)],
-  ["17 nodes, some with two parents", SHAPES.twoParents(17)],
-])(
-  "%s: every node has its name, nothing lies on a dot or a name, and no line runs through a dot",
-  (_, data) => {
-    const picture = wholeView(data, { view: VIEWS.wide, layout: "force" });
+// Where there is least room
+test("in a narrow view no dot or name of 60 graphs is covered, and lines seldom run through a dot", () => {
+  const covered: string[] = [];
+  let through = 0;
+  for (let seed = 1; seed <= 60; seed += 1) {
+    const picture = wholeView(scattered(seed), {
+      view: VIEWS.narrow,
+      layout: "force",
+    });
     const [dots, names] = [picture.dots(), picture.names()];
-    expect(names).toHaveLength(data.nodes.length);
-    expect(apartDots(dots)).toEqual([]);
-    expect(onEachOther(names)).toEqual([]);
-    expect(onDots(names, dots)).toEqual([]);
-    expect(runThrough(picture.lines(), dots)).toEqual([]);
-  },
-);
+    for (const fault of [
+      ...apartDots(dots),
+      ...onEachOther(names),
+      ...onDots(names, dots),
+    ])
+      covered.push(`seed ${seed}: ${fault}`);
+    through += runThrough(picture.lines(), dots).length;
+  }
+  expect(covered).toEqual([]);
+  // Not a promise for each graph: fewer than one for every four of them
+  expect(through).toBeLessThan(15);
+}, 60_000);

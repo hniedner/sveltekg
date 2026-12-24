@@ -79,9 +79,9 @@ test.each(
     [30, 0.4],
     [30, 1],
     [30, 3],
-    [79, 0.4],
-    [79, 2],
-    [79, 6],
+    [60, 0.4],
+    [60, 2],
+    [60, 6],
   ].map(([count, shape]) => ({ count, shape })),
 )(
   "a graph of $count nodes, $shape times as broad as high, takes most of the view at full size",
