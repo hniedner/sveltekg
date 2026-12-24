@@ -171,9 +171,9 @@ function lastNear(x: Apart, y: Apart, more: number): number {
 }
 
 /**
- * Whether two things are apart along an axis at a zoom and at every closer one: `far` pixels at that zoom, and as much
- * of `more` further as nodes have of their size, of which they need `reach` and as much of `r`. So most things near a
- * name are passed over: they are beside it
+ * Whether two things are apart along an axis at a zoom and at every closer one: `far` pixels at that zoom, less `off`, and
+ * as much of `more` further as nodes have of their size, of which they need `reach` and as much of `r`. The smallest and
+ * the largest nodes tell it, where the view that comes closer only takes the two further from each other
  */
 const isApart = (
   far: number,
@@ -182,8 +182,8 @@ const isApart = (
   reach: number,
   off: number,
 ): boolean =>
-  (far >= 0 && far + Math.min(0, more - r) - off >= reach) ||
-  (far <= 0 && far + Math.max(0, more + r) - off <= -reach);
+  far + Math.min(0, more - r) >= Math.max(0, off + reach) ||
+  far + Math.max(0, more + r) <= Math.min(0, off - reach);
 
 /** Whether a disc is beside the name of a node, which is at `x` and `y`, at a zoom and closer, as is quickly told */
 export function isBeside(
