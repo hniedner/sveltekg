@@ -2,15 +2,11 @@
 // site/browser/layouts.spec.ts and moving-lines.spec.ts.
 import { expect, test } from "vitest";
 import type { DrawnEdge } from "./graph.ts";
-import { RANKS } from "./path-ranks.ts";
-import { ROUND } from "./path-round.ts";
+import { ONE } from "./path-one.ts";
 
 const told = (of: Partial<DrawnEdge>) =>
   Object.fromEntries(
-    Object.entries({ ...RANKS, ...ROUND }).map(([name, value]) => [
-      name,
-      value(of as DrawnEdge),
-    ]),
+    Object.entries(ONE).map(([name, value]) => [name, value(of as DrawnEdge)]),
   );
 
 const ranks = { from: 0.25, to: 0.75, aside: 0.1, apart: 5 };
@@ -25,6 +21,6 @@ test.each<[string, Partial<DrawnEdge>, Record<string, number>]>([
 });
 
 test("an edge without a line of a layout is told numbers all the same, which the shaders need", () => {
-  for (const value of Object.values(told({})))
+  for (const value of Object.values(told({ path: "line" })))
     expect(value).toEqual(expect.any(Number));
 });

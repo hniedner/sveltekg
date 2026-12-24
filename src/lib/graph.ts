@@ -45,9 +45,9 @@ export interface DrawnEdge {
   readonly full: number;
   readonly path: "line" | "curved" | "ranks" | "round";
   readonly curvature?: number | undefined;
-  /** Of an edge along the ranks of a layout (path-ranks.ts) */
+  /** Of an edge along the ranks of a layout (path-one.ts) */
   readonly ranks?: Ranks | undefined;
-  /** Of an edge that goes round others: how far to the left, in its heights (path-round.ts) */
+  /** Of an edge that goes round others: how far to the left, in its heights (path-one.ts) */
   readonly round?: number | undefined;
   /** What the layout says of it */
   readonly run: Run;
