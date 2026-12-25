@@ -213,8 +213,12 @@ test("a link in the text that is moved keeps the focus", async () => {
   const link = document.querySelectorAll<HTMLElement>(".skg-link")[2];
   expect(link.textContent.trim()).toBe("d");
   link.focus();
+  const focus = vi.spyOn(HTMLElement.prototype, "focus");
   await rerender({ data: data("d", "b", "c") });
   await tick();
+  // The page is not scrolled for it: the user may have scrolled elsewhere
+  expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+  focus.mockRestore();
   expect(document.activeElement).toBe(link);
   expect(link.isConnected).toBe(true);
 });

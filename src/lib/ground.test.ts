@@ -40,6 +40,8 @@ test.each([
   // Blue counts for little, and still counts
   ["rgb(140, 140, 255)", "light"],
   ["rgba(0, 0, 0, 0)", "light"],
+  // Just as light as it takes for dark lines: 128 of 255
+  ["rgb(4, 210, 31)", "light"],
   ["oklch(0.2 0.02 260)", "dark"],
   ["color(srgb 0.95 0.95 0.95)", "light"],
   ["oklch(0.2 0.02 260 / 0)", "light"],

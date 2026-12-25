@@ -212,3 +212,17 @@ test("a node that the application takes away at the second click is told of no d
   expect(clicks).toBe(2);
   expect(dblclick).not.toHaveBeenCalled();
 });
+
+test.each([
+  [10, 0, false],
+  [0, -10, false],
+  [11, 0, true],
+  [8, 8, true],
+])(
+  "a pointer that is let go %s px beside and %s px below where it was pressed has moved: %s",
+  (x, y, moved) => {
+    const { it } = pointer();
+    it.press(here, { node: heart });
+    expect(it.hasMoved({ x: here.x + x, y: here.y + y })).toBe(moved);
+  },
+);

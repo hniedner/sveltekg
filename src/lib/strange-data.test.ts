@@ -43,7 +43,7 @@ test("what is a number and the same as a text keep their keys when the other com
 });
 
 test("a colour as long as a text is none, and is not read through", () => {
-  const long = `${" ".repeat(1_000_000)}red`;
+  const long = `rgb(${" ".repeat(1_000_000)}0,0,0)`;
   const { issues } = resolveStyles(
     { nodes: [{ id: "a", label: "A" }], edges: [] },
     { nodeStyle: () => ({ color: long }) },
@@ -118,7 +118,7 @@ test.each([5n, 0n, [5n], { low: 5n }, CYCLE, 7, true])(
   },
 );
 
-test.each([[[["a"]]], Symbol("a")])(
+test.each([[[["a"]]], [["a"], "b"], Symbol("a")])(
   "a label that is %o is told, and its record left out",
   (label) => {
     const node = { id: "a", label } as unknown as GraphNode;
@@ -138,23 +138,35 @@ test("the search finds of two nodes with one id the one that is drawn", () => {
   expect(findNodes(nodes, "admin").matches).toEqual([nodes[0]]);
 });
 
-test("names that differ only in how a letter with an accent is made up have their ids in the search", async () => {
-  render(GraphSearch, {
-    nodes: [
-      { id: "x1", label: "Jos\u00e9" },
-      { id: "x2", label: "Jose\u0301" },
-    ],
-    onchoose: () => undefined,
-  });
-  await fireEvent.input(screen.getByRole("combobox"), {
-    target: { value: "jos" },
-  });
-  expect(textsOf("[role=option] small")).toEqual(["(x1)", "(x2)"]);
-});
+test.each([
+  ["how a letter with an accent is made up", "Jos\u00e9", "Jose\u0301"],
+  ["what blanks stand between their words", "Jos Lima", "Jos \t\n Lima"],
+])(
+  "names that differ only in %s have their ids in the search",
+  async (_, one, other) => {
+    render(GraphSearch, {
+      nodes: [
+        { id: "x1", label: one },
+        { id: "x2", label: other },
+      ],
+      onchoose: () => undefined,
+    });
+    await fireEvent.input(screen.getByRole("combobox"), {
+      target: { value: "jos" },
+    });
+    expect(textsOf("[role=option] small")).toEqual(["(x1)", "(x2)"]);
+  },
+);
 
 test("a name after very many characters that are not seen is read where it is cut", () => {
   expect(written(`${"\u200B ".repeat(300)}Mallory`)).toBe("Mallory");
   expect(written(`\u200B${"x".repeat(300)}`)).toBe(`${"x".repeat(199)}…`);
+  // What is seen is no longer than a label may be
+  expect(written(`\u200B${"x".repeat(200)}`)).toBe("x".repeat(200));
+});
+
+test("a label that is cut keeps the blanks between its words", () => {
+  expect(written("Left lung ".repeat(30))).toMatch(/^Left lung Left lung /);
 });
 
 test("an edge whose label shows nothing is named by its type in the text", () => {
@@ -228,3 +240,26 @@ test.each([null, undefined])(
     });
   },
 );
+
+test("edges that are no records are told as such, and not as edges whose nodes are missing", () => {
+  const given = [7, "a", true] as unknown as GraphEdge[];
+  const { edges, issues } = usableData([{ id: "a", label: "A" }], given);
+  expect(edges).toEqual([]);
+  expect(issues.map(({ kind }) => kind)).toEqual(
+    given.map(() => "unusable-edge"),
+  );
+});
+
+// As a database gives a column that is not set, beside a record that leaves it out
+test("an edge whose label and type are null is the one that has none, and is drawn once", () => {
+  const nodes = ["a", "b"].map((id) => ({ id, label: id }));
+  const edge = { source: "a", target: "b" };
+  const unset = { ...edge, label: null, type: null } as unknown as GraphEdge;
+  const data = usableData(nodes, [unset, edge]);
+  const places = new Map(nodes.map(({ id }, i) => [id, { x: i, y: 0 }]));
+  expect(toGraph(data, resolveStyles(data, {}), places).size).toBe(1);
+});
+
+test("a node without a type has no words for it, also where there are words for a type that is named undefined", () => {
+  expect(textOfType({ undefined: "Other" }, undefined)).toBeUndefined();
+});
