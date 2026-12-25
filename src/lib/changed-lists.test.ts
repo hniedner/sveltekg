@@ -1,5 +1,6 @@
 // What the user has under the pointer or the focus stays that when the data or the items change: nothing else is chosen.
 import { fireEvent, render, screen } from "@testing-library/svelte";
+import { tick } from "svelte";
 import { expect, test, vi } from "vitest";
 import BoundaryHost from "../../test/BoundaryHost.svelte";
 import { shown } from "../../test/graph-keys.ts";
@@ -7,7 +8,7 @@ import { edges, nodes } from "../../test/drawn-graph.ts";
 import { Keys, toGraph } from "./graph.ts";
 import { edgeUnder, nodeUnder } from "./pressed.ts";
 import GraphText from "./GraphText.svelte";
-import { GraphMenu, GraphSearch } from "./index.ts";
+import { GraphLegend, GraphMenu, GraphSearch } from "./index.ts";
 import { DEFAULT_MESSAGES } from "./messages.ts";
 import { resolveStyles } from "./style.ts";
 
@@ -148,4 +149,144 @@ test("where showNode fails later on, a boundary around the graph takes the pictu
   expect(screen.getByText("No graph")).toBeTruthy();
   expect(screen.queryByText(/2 nodes/)).toBeNull();
   failure.mockRestore();
+});
+
+test("of two items with one label, of which one goes, the focus is on neither", async () => {
+  const { chosen, change } = menu("Open", "Open", "Delete");
+  await change("Open", "Delete");
+  expect(document.activeElement).toBe(screen.getByRole("menu"));
+  await press("Enter");
+  expect(chosen).toEqual([]);
+});
+
+async function searching() {
+  const onchoose = vi.fn<(node: { id: string }) => void>();
+  const node = (label: string) => ({ id: label, label });
+  const { rerender } = render(GraphSearch, {
+    nodes: [node("Heart"), node("Heart valve")],
+    onchoose,
+  });
+  const field = screen.getByRole("combobox");
+  field.focus();
+  await fireEvent.input(field, { target: { value: "hea" } });
+  await press("ArrowDown");
+  await press("ArrowDown");
+  const active = () => document.querySelector("[aria-selected=true]");
+  expect(active()?.textContent.trim()).toBe("Heart valve");
+  return {
+    chosen: () => onchoose.mock.calls.map(([{ id }]) => id),
+    active: () => active()?.textContent.trim(),
+    change: (...labels: string[]) => rerender({ nodes: labels.map(node) }),
+  };
+}
+
+test("Enter does not choose the only match left where the one that was active has gone", async () => {
+  const { change, chosen, active } = await searching();
+  await change("Heart");
+  expect(active()).toBeUndefined();
+  await press("Enter");
+  expect(chosen()).toEqual([]);
+});
+
+test("the active match stays that when the nodes come in new objects", async () => {
+  const { change, chosen, active } = await searching();
+  await change("Heart", "Hearing", "Heart valve");
+  expect(active()).toBe("Heart valve");
+  await press("Enter");
+  expect(chosen()).toEqual(["Heart valve"]);
+});
+
+test("a link in the text that is moved keeps the focus", async () => {
+  const data = (...targets: string[]) => ({
+    nodes: ["a", "b", "c", "d"].map((id) => ({ id, label: id })),
+    edges: targets.map((target) => ({ source: "a", target })),
+  });
+  const { rerender } = render(GraphText, {
+    ...{ data: data("b", "c", "d"), words: DEFAULT_MESSAGES, typed: false },
+    ...{ edgeLabels: undefined, selected: undefined, onmenu: undefined },
+    onclick: () => undefined,
+    ...{ asked: true, onask: () => undefined, alone: true },
+  });
+  const link = document.querySelectorAll<HTMLElement>(".skg-link")[2];
+  expect(link.textContent.trim()).toBe("d");
+  link.focus();
+  await rerender({ data: data("d", "b", "c") });
+  await tick();
+  expect(document.activeElement).toBe(link);
+  expect(link.isConnected).toBe(true);
+});
+
+test("the focus in the open text does not hold up other data of thousands of nodes", async () => {
+  const many = (name: string) =>
+    Array.from({ length: 4_000 }, (_, i) => ({
+      id: `${name}${i}`,
+      label: `${i}`,
+    }));
+  const find = vi.spyOn(Array.prototype, "findIndex");
+  const { rerender } = render(GraphText, {
+    ...{ data: { nodes: many("a"), edges: [] }, words: DEFAULT_MESSAGES },
+    ...{ typed: false, edgeLabels: undefined, selected: undefined },
+    ...{ onclick: () => undefined, onmenu: undefined },
+    ...{ asked: true, onask: () => undefined, alone: true },
+  });
+  document.querySelector<HTMLElement>(".skg-name")!.focus();
+  find.mockClear();
+  await rerender({ data: { nodes: many("b"), edges: [] } });
+  await tick();
+  expect(find.mock.calls.length).toBeLessThan(10);
+  expect(document.activeElement?.localName).toBe("summary");
+  find.mockRestore();
+});
+
+test("a hidden node is not told as the current one where nothing is drawn after that", async () => {
+  const { heard, button, pass } = shown({ selected: ["b"] });
+  button().focus();
+  expect(heard.splice(0)).toEqual(["current b"]);
+  await pass([{ id: "a", label: "a" }]);
+  button().blur();
+  button().focus();
+  expect(heard).not.toContain("current b");
+});
+
+// The page's active element is the host there
+function shadow() {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = host.attachShadow({ mode: "open" });
+  return { root, target: root.appendChild(document.createElement("div")) };
+}
+
+test("in a shadow root an entry of the legend that is moved keeps the focus", async () => {
+  const { root, target } = shadow();
+  const props = { nodeTypes: ["a", "b", "c"], ontoggle: () => undefined };
+  const { rerender } = render(GraphLegend, { target, props });
+  const [first] = root.querySelectorAll("button");
+  first.focus();
+  await rerender({ nodeTypes: ["b", "c", "a"] });
+  await tick();
+  expect(root.activeElement).toBe(first);
+});
+
+test("in a shadow root the active match is scrolled into view", async () => {
+  const { root, target } = shadow();
+  const nodes = ["Heart", "Heart valve"].map((id) => ({ id, label: id }));
+  render(GraphSearch, { target, props: { nodes, onchoose: () => undefined } });
+  const field = root.querySelector("input")!;
+  await fireEvent.input(field, { target: { value: "hea" } });
+  const seen = vi.fn();
+  for (const option of root.querySelectorAll("[role=option]"))
+    option.scrollIntoView = seen;
+  await fireEvent.keyDown(field, { key: "ArrowDown" });
+  expect(seen).toHaveBeenCalledTimes(1);
+});
+
+test("a legend with thousands of hidden types does not look through all of them for each", () => {
+  const types = Array.from({ length: 3_000 }, (_, i) => `type ${i}`);
+  const hidden = [...types];
+  const includes = vi.spyOn(hidden, "includes");
+  render(GraphLegend, {
+    ...{ nodeTypes: types, hidden: { node: hidden } },
+    ontoggle: () => undefined,
+  });
+  expect(includes).not.toHaveBeenCalled();
+  expect(document.querySelectorAll(".skg-off")).toHaveLength(3_000);
 });

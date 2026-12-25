@@ -182,10 +182,11 @@
     due = false;
     if (!visited) current = arrival() ?? current;
     visited = true;
-    if (!current) return;
+    // It may be gone, and the next one not known where nothing is drawn
+    if (!named) return;
     // The pointer sees where it presses
-    if (ring) show(current);
-    else oncurrent(current);
+    if (ring) show(named);
+    else oncurrent(named);
   }
 
   // The node that is pressed, unless it is the current one

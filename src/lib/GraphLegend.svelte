@@ -3,7 +3,7 @@
 What the types of nodes and edges look like. Its props are {@link GraphLegendProps}.
 -->
 <script lang="ts">
-  import { tick } from "svelte";
+  import { passFocusOn } from "./focus.js";
   import GraphSample from "./GraphSample.svelte";
   import { DEFAULT_LEGEND_MESSAGES, mergeMessages } from "./messages.js";
   import { isTextual } from "./data.js";
@@ -43,6 +43,8 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
 
   const nodeKeys = $derived(keysOf(nodes));
   const edgeKeys = $derived(keysOf(edges));
+  const hiddenNodes = $derived(new Set(hidden?.node));
+  const hiddenEdges = $derived(new Set(hidden?.edge));
 
   const lists = $derived(
     [
@@ -53,7 +55,7 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
           key: nodeKeys[index],
           type,
           text: textOfType(typeLabels?.node, type),
-          off: hidden?.node?.includes(type) ?? false,
+          off: hiddenNodes.has(type),
           sample: { node: styles.nodes[index] },
         })),
       },
@@ -64,7 +66,7 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
           key: edgeKeys[index],
           type,
           text: textOfType(typeLabels?.edge, type),
-          off: hidden?.edge?.includes(type) ?? false,
+          off: hiddenEdges.has(type),
           sample: { edge: styles.edges[index] },
         })),
       },
@@ -75,11 +77,7 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
   let legend = $state<HTMLElement>();
   $effect.pre(() => {
     void lists;
-    const held = document.activeElement;
-    if (!(held instanceof HTMLElement) || !legend?.contains(held)) return;
-    void tick().then(() => {
-      if (document.activeElement === document.body) held.focus();
-    });
+    if (legend) passFocusOn(legend, () => undefined);
   });
 </script>
 

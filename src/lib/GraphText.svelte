@@ -105,11 +105,11 @@
   };
   const sent = $derived(isFew ? writtenEntries(entries, inWords) : []);
 
-  const indexOf = (id: string) =>
-    data.nodes.findIndex((node) => node.id === id);
-
+  const places = $derived(
+    new Map(data.nodes.map(({ id }, index) => [id, index])),
+  );
   const entryOf = (id: string) =>
-    list?.children[indexOf(id)] as HTMLElement | undefined;
+    list?.children[places.get(id) ?? -1] as HTMLElement | undefined;
 
   function focus(entry: HTMLElement): void {
     const button = entry.querySelector<HTMLElement>(":scope > .skg-name");
@@ -118,7 +118,7 @@
 
   /** Moves the focus to a node's entry, to its button where it has one */
   export async function goTo(id: string): Promise<void> {
-    if (indexOf(id) < 0) return;
+    if (!places.has(id)) return;
     onask(true);
     await tick();
     // Looked up only now: the data may have changed with the same update
@@ -128,7 +128,7 @@
 
   // Of the entries there were, from this one on: the first that is still there, or else the last before it
   function heir(before: readonly string[], at: number) {
-    const isThere = (id: string) => indexOf(id) >= 0;
+    const isThere = (id: string) => places.has(id);
     const id =
       before.slice(at).find(isThere) ?? before.slice(0, at).findLast(isThere);
     return id === undefined ? undefined : entryOf(id);

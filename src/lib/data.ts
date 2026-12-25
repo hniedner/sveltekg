@@ -5,16 +5,14 @@ export interface GraphData {
   readonly edges: readonly GraphEdge[];
 }
 
-// A list in a list may be so deep that making a text of it fails, or fails only where it is asked for from further down.
-// A BigInt, as some databases' drivers give, has no place in JSON, by which edges are told apart
-const isOdd = (value: unknown): boolean =>
-  typeof value === "bigint" ||
-  (Array.isArray(value) && value.some(Array.isArray));
+// A list in a list may be so deep that making a text of it fails, or fails only where it is asked for from further down
+const isNested = (value: unknown): boolean =>
+  Array.isArray(value) && value.some(Array.isArray);
 
 /** Unchecked data may hold an object of which no text can be made */
 export function isTextual(value: unknown): boolean {
   if (typeof value === "string") return true;
-  if (isOdd(value)) return false;
+  if (isNested(value)) return false;
   try {
     [value].join();
     return true;
@@ -22,6 +20,17 @@ export function isTextual(value: unknown): boolean {
     return false;
   }
 }
+
+/** What tells an edge from others: its ends with a label or types, of which unchecked data may have what JSON knows not */
+export const keyOfEdge = (
+  { source, target }: GraphEdge,
+  ...texts: readonly (string | null | undefined)[]
+): string =>
+  JSON.stringify([
+    source,
+    target,
+    ...texts.map((text) => text && String(text)),
+  ]);
 
 const isId = (id: unknown): boolean =>
   typeof id === "string" || typeof id === "number";

@@ -1,6 +1,6 @@
 // What strangers' data and a database's own values can be, where the types of the package say otherwise.
 import { fireEvent, render, screen } from "@testing-library/svelte";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { usableData } from "./data.ts";
 import { findNodes } from "./find.ts";
 import { graphAsText } from "./text.ts";
@@ -12,7 +12,10 @@ import {
   type GraphEdge,
   type GraphNode,
 } from "./index.ts";
+import { toGraph } from "./graph.ts";
 import { written } from "./label-text.ts";
+import { Positions } from "./layout/positions.ts";
+import { resolveStyles } from "./style.ts";
 import { textOfType } from "./type-labels.ts";
 
 const TEXTLESS = JSON.parse('{"toString":1,"valueOf":1}') as string;
@@ -72,7 +75,33 @@ test.each<[string, unknown]>([
   expect(issues.map(({ kind }) => kind)).toContain("unusable-node");
 });
 
-test.each([5n, [[["a"]]], Symbol("a")])(
+const CYCLE: { self?: unknown } = {};
+CYCLE.self = CYCLE;
+// A layout and the drawing tell edges apart by them
+test.each([5n, [5n], { low: 5n }, CYCLE, 7, true])(
+  "edges whose label and type are %o are drawn",
+  (odd) => {
+    const nodes = ["a", "b", "c"].map((id) => ({ id, label: id }));
+    const ends = [
+      ["a", "b"],
+      ["b", "c"],
+    ];
+    const given = ends.map(([source, target]) => ({
+      ...{ source, target, label: odd, type: odd },
+    })) as unknown as GraphEdge[];
+    const data = usableData(nodes, given);
+    expect(data.edges).toHaveLength(2);
+    for (const layout of ["hierarchy", "radial", "force"] as const) {
+      const positions = new Positions(() => undefined);
+      const { positions: places } = positions.update(data, layout, {});
+      const drawn = toGraph(data, resolveStyles(data, {}), places);
+      expect(drawn.size).toBe(2);
+      positions.update({ nodes, edges: [...data.edges] }, layout, {});
+    }
+  },
+);
+
+test.each([[[["a"]]], Symbol("a")])(
   "a label that is %o is told, and its record left out",
   (label) => {
     const node = { id: "a", label } as unknown as GraphNode;
@@ -130,4 +159,32 @@ test("a letter goes to an item of a menu whose label is a number", async () => {
   });
   await fireEvent.keyDown(screen.getByRole("menu"), { key: "7" });
   expect(document.activeElement?.textContent.trim()).toBe("7");
+});
+
+test("accents in any number and order do not hold up the search", async () => {
+  const label = `a${"\u0301\u0323".repeat(499)}`;
+  render(GraphSearch, {
+    nodes: Array.from({ length: 50 }, (_, i) => ({ id: `${i}`, label })),
+    onchoose: () => undefined,
+    limit: 50,
+  });
+  const from = performance.now();
+  await fireEvent.input(screen.getByRole("combobox"), {
+    target: { value: "a" },
+  });
+  expect(textsOf("[role=option] small")).toHaveLength(50);
+  expect(performance.now() - from).toBeLessThan(1_000);
+});
+
+test("where there is no drawing flyTo goes to the entry of a node whose id is a number", async () => {
+  const { component } = render(GraphView, {
+    nodes: [1, 2].map((id) => ({ id, label: `Node ${id}` })) as never,
+    edges: [],
+    label: "Anatomy",
+  });
+  await screen.findByText(/^Graph as text/);
+  (component as unknown as { flyTo(id: unknown): void }).flyTo(2);
+  await vi.waitFor(() =>
+    expect(document.activeElement?.textContent.trim()).toBe("Node 2"),
+  );
 });

@@ -91,7 +91,13 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
 
   // By their labels, for the item that is pressed or has the focus is the one that is chosen, also where the items change
   // meanwhile, in place too
-  const keys = $derived(keysOf(items.map((item) => item.label)));
+  const labels = $derived(items.map((item) => item.label));
+  // Of several with one label none can be told from the others: they are others when there are more or fewer of them
+  const keys = $derived(
+    keysOf(labels).map(
+      (key, i) => `${labels.filter((one) => one === labels[i]).length} ${key}`,
+    ),
+  );
 
   // What had the focus before they changed: a browser takes it from an element that is moved
   let held: Element | null = null;

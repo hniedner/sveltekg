@@ -1,11 +1,8 @@
 import { usableData } from "./data.js";
+import { fewMarks } from "./label-text.js";
 import type { GraphNode } from "./types.ts";
 
 const READ = 1000;
-
-// To put a character's accents in order takes the square of their number, and data may hold any number of them. Unicode
-// has no text with more than thirty in its safe form (UAX 15)
-const MARKS = /(\p{M}{30})\p{M}+/gu;
 
 // A stroke is no accent that a character could be taken apart into
 const STROKED: Readonly<Record<string, string>> = {
@@ -19,9 +16,7 @@ const STROKED: Readonly<Record<string, string>> = {
 // Without case and the accents of the Latin, Greek and Cyrillic scripts; other scripts' marks are letters of their own.
 // In capitals, for the Greek sigma has two small forms; by way of small letters, for the sharp s has two capital ones
 const fold = (text: string | null | undefined): string =>
-  String(text ?? "")
-    .slice(0, READ)
-    .replace(MARKS, "$1")
+  fewMarks(String(text ?? "").slice(0, READ))
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()

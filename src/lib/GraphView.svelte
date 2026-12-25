@@ -20,7 +20,7 @@
   import { own } from "./own.js";
   import { PicturesAsked } from "./pictures-asked.svelte.js";
   import { handlersOf, Pointer } from "./pointer.js";
-  import { present, type Shown, type Wish } from "./present.js";
+  import { isOne, present, type Shown, type Wish } from "./present.js";
   import { optionsOf, start, untracked, type Stage } from "./stage.js";
   import { marksOf } from "./states.js";
   import { resolveStyles } from "./style.js";
@@ -260,7 +260,7 @@
     void asked;
     if (!without || !text) return;
     const { to } = wishes.take();
-    if (typeof to === "string") void untrack(() => text!.goTo(to));
+    if (isOne(to)) void untrack(() => text!.goTo(to));
   });
 
   // On its own: a style that changes with every frame would take each frame back

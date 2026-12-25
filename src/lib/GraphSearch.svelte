@@ -5,7 +5,7 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
 <script lang="ts" generics="Node extends GraphNode = GraphNode">
   import { on } from "svelte/events";
   import { findNodes } from "./find.js";
-  import { seenIn } from "./label-text.js";
+  import { looksOf, seenIn } from "./label-text.js";
   import { DEFAULT_SEARCH_MESSAGES, mergeMessages } from "./messages.js";
   import type { GraphSearchProps } from "./props.ts";
   import { keysOf } from "./type-labels.js";
@@ -30,15 +30,16 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
       : words.none;
   });
 
-  // The node itself, so that other matches leave none active
+  // The node, so that other matches leave none active. The application may hand it in as another object
   let active = $state.raw<Node>();
-  const at = $derived(active ? found.matches.indexOf(active) : -1);
+  const at = $derived(found.matches.findIndex(({ id }) => id === active?.id));
   const idOf = (index: number) => `${id}-${index}`;
 
-  // To the eye, to which a letter with its accent is one, however it is made up
-  const looksOf = ({ label }: Node) => seenIn(label).normalize();
-  const ambiguous = (node: Node) =>
-    found.matches.filter((one) => looksOf(one) === looksOf(node)).length > 1;
+  // Those that look like another one have their ids beside them
+  const looks = $derived(found.matches.map(({ label }) => looksOf(label)));
+  const isAmbiguous = (index: number) =>
+    looks.indexOf(looks[index]) !== index ||
+    looks.includes(looks[index], index + 1);
 
   let list = $state<HTMLElement>();
 
@@ -61,9 +62,9 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
     const { matches } = found;
     const from = at < 0 && step < 0 ? 0 : at;
     active = matches[(from + step + matches.length) % matches.length];
-    document
-      .getElementById(idOf(matches.indexOf(active)))
-      ?.scrollIntoView({ block: "nearest" });
+    list?.children[matches.indexOf(active)].scrollIntoView({
+      block: "nearest",
+    });
   }
 
   function leave(): void {
@@ -75,7 +76,10 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
     ArrowDown: () => move(1),
     ArrowUp: () => move(-1),
     Enter: () =>
-      choose(found.matches[at] ?? (found.total === 1 && found.matches[0])),
+      choose(
+        found.matches[at] ??
+          (active || found.total > 1 ? undefined : found.matches[0]),
+      ),
     Escape: leave,
   };
 
@@ -150,7 +154,9 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
               <!-- Each by itself: a character in a name may turn how what follows is read -->
               {#if seenIn(node.label)}
                 <bdi>{node.label}</bdi>
-                {#if ambiguous(node)}<small>(<bdi>{node.id}</bdi>)</small>{/if}
+                {#if isAmbiguous(index)}<small>
+                    (<bdi>{node.id}</bdi>)
+                  </small>{/if}
               {:else}
                 <bdi>{node.id}</bdi>
               {/if}

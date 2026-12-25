@@ -22,7 +22,7 @@ const PARTS: {
 } = {
   "unusable-node": ({ node }) => [
     Object(node) === node ? (node as object) : GRAPH,
-    "a node has no id that is a text, or a field of which no text can be made",
+    "a node has no id that is a text or a number, or a field of which no text can be made",
   ],
   "unusable-edge": ({ edge }) => [
     Object(edge) === edge ? (edge as object) : GRAPH,

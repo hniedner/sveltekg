@@ -39,6 +39,16 @@ export const seenIn = (label: string | null | undefined): string =>
     .replace(SPACES, " ")
     .trim();
 
+// To put a character's accents in order takes the square of their number, and data may hold any number of them. Unicode
+// has no text with more than thirty in its safe form (UAX 15)
+const MARKS = /(\p{M}{30})\p{M}+/gu;
+/** To be called before a text is normalized */
+export const fewMarks = (text: string): string => text.replace(MARKS, "$1");
+
+/** As `seenIn`, and the same too where a letter with its accent is made up otherwise */
+export const looksOf = (label: string | null | undefined): string =>
+  fewMarks(seenIn(label)).normalize();
+
 // Of what a reader takes for one character, and not of its parts
 const characters = new Intl.Segmenter();
 
