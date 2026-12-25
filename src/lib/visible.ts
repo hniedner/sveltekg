@@ -3,13 +3,13 @@ import type { GraphEdge, GraphNode } from "./types.ts";
 
 const always = () => true;
 
-// A promise, or the text "false", would pass for true
+// A promise, the text "false" or the -1 of `indexOf` would pass for true. Nothing at all shows nothing
 function said(answer: unknown): boolean {
-  if (typeof answer === "string" || answer instanceof Object)
+  if (typeof (answer ?? false) !== "boolean")
     throw new TypeError(
-      "SvelteKG: showNode and showEdge answer true or false at once, not with a promise, a text or another object.",
+      "SvelteKG: showNode and showEdge answer true or false at once, not with a promise, a text, a number or an object.",
     );
-  return Boolean(answer);
+  return answer === true;
 }
 
 /** The data without what the application hides, and without the edges of a hidden node; the same object if nothing is */

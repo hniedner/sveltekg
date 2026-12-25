@@ -1,14 +1,18 @@
 // The words for the types of nodes and edges.
-import { isTextual, type GraphData } from "./data.js";
+import type { GraphData } from "./data.ts";
 import { written } from "./label-text.js";
 import { DEFAULT_MESSAGES, mergeMessages } from "./messages.js";
 import type { GraphTypeLabels, GraphViewMessages, SomeOf } from "./types.ts";
 
 const NONE: Readonly<Record<string, string>> = {};
 
+// They are asked for at each edge: to make a text of a long list each time would take long
+const isWord = (word: unknown) =>
+  typeof word === "string" || typeof word === "number";
+
 // A type may be named as something every object has
 const wordsOf = (of: Readonly<Record<string, string>>, type: string): string =>
-  Object.hasOwn(of, type) && isTextual(of[type]) ? written(of[type]) : "";
+  Object.hasOwn(of, type) && isWord(of[type]) ? written(of[type]) : "";
 
 /**
  * What stands for a type: the type itself where there are no words for it, and nothing for none. The words are written at

@@ -105,7 +105,7 @@ Parallel edges are always curved apart
 
 > `readonly` **width**: `number`
 
-In pixels from 0.01 to 1,000 or 0, where there is room, as the `size` of a node
+In pixels from 0.01 to 50 or 0, where there is room, as the `size` of a node
 
 ***
 
@@ -1330,7 +1330,7 @@ The colour of its border, seen where `borderWidth` is more than 0
 
 > `readonly` **borderWidth**: `number`
 
-In pixels from 0.01 to 1,000, inside the shape; 0 is no border
+In pixels from 0.01 to 200, inside the shape; 0 is no border
 
 ##### color
 
@@ -1348,7 +1348,7 @@ Its outline
 
 > `readonly` **size**: `number`
 
-The radius in pixels, from 0.01 to 1,000. Where neighbours usually stand closer than 2.5 times the graph's own node style is
+The radius in pixels, from 0.01 to 200. Where neighbours usually stand closer than 2.5 times the graph's own node style is
 wide, all nodes, borders and edges are drawn smaller by one factor, down to dots of 2.5 pixels; nodes that are selected,
 hovered or in the spotlight stay near their size
 
@@ -1472,7 +1472,7 @@ The one that the function was asked for
 
 \{ `field`: `string`; `kind`: `"unusable-style"`; `of?`: `Node` \| `Edge`; `value`: `unknown`; \}
 
-A colour that cannot be read, a size of 0, under 0.01 or over 1,000, an unknown shape: the next lower style's value is used
+A colour that cannot be read, a size of 0, under 0.01 or over 200, a width over 50, an unknown shape: the next lower style's value is used
 
 ###### field
 

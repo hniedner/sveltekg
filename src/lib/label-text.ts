@@ -6,6 +6,8 @@ export const WIDEST = 200;
 export const BEYOND = 3;
 
 const LONGEST = 200;
+// So much of a text is looked at
+const READ = 1000;
 // Not half of a character of two code units
 const HALF = /[\uD800-\uDBFF]$/;
 
@@ -23,13 +25,11 @@ export function written(label: string | null | undefined): string {
   const whole = String(label ?? "");
   if (whole.length <= LONGEST) return whole;
   // A reader sees none of what may stand before it
-  const text = whole.replace(BEFORE, "");
+  const text = whole.slice(0, READ).replace(BEFORE, "");
   return text.length > LONGEST
     ? `${text.slice(0, LONGEST - 1).replace(HALF, "")}…`
     : text;
 }
-
-const READ = 1000;
 
 /** What a reader sees of the beginning of a label: empty where that is nothing, and the same for labels that look the same */
 export const seenIn = (label: string | null | undefined): string =>

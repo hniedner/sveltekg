@@ -41,6 +41,8 @@ type Fields = Readonly<Record<string, unknown>>;
 const isObject = (value: unknown): value is Fields =>
   typeof value === "object" && value !== null;
 
+const there = <Item>(items: readonly Item[] | null | undefined) => items ?? [];
+
 /** Whether it can be drawn, and read as text */
 export const isNode = (node: unknown): boolean =>
   isObject(node) && isId(node.id) && [node.label, node.type].every(isTextual);
@@ -51,19 +53,19 @@ const isEdge = (edge: unknown): boolean =>
 
 /**
  * What of the application's data is a graph: the first of several nodes with one id, and the edges that have both
- * their nodes, but for records that are none. The drawing, its text and the counts in its names all read this. The rest is in `issues`.
+ * their nodes, but for records that are none. The drawing, its text and the counts in its names all read this. The rest is in `issues`. What is not there yet is no data.
  */
 export function usableData(
-  nodes: readonly GraphNode[],
-  edges: readonly GraphEdge[],
+  nodes: readonly GraphNode[] | null | undefined,
+  edges: readonly GraphEdge[] | null | undefined,
 ): GraphData & { readonly issues: readonly DataIssue[] } {
   const byId = new Map<string, GraphNode>();
   const issues: DataIssue[] = [];
-  for (const node of nodes)
+  for (const node of there(nodes))
     if (!isNode(node)) issues.push({ kind: "unusable-node", node });
     else if (byId.has(node.id)) issues.push({ kind: "duplicate-node", node });
     else byId.set(node.id, node);
-  const usable = edges.filter((edge) => {
+  const usable = there(edges).filter((edge) => {
     if (!isEdge(edge)) issues.push({ kind: "unusable-edge", edge });
     else if (byId.has(edge.source) && byId.has(edge.target)) return true;
     else issues.push({ kind: "dangling-edge", edge });

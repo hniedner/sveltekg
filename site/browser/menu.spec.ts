@@ -128,7 +128,7 @@ test("larger than the window, it is inside and scrolls to the item that has the 
   await closed(page, "chose Go to 39");
 });
 
-test("items that change while it is open are inside the window too, and one of them has the focus", async ({
+test("items that change while it is open are inside the window too, and where the one that had the focus is gone the menu itself has it", async ({
   page,
 }) => {
   const at = { x: width - 30, y: height - 40 };
@@ -144,11 +144,13 @@ test("items that change while it is open are inside the window too, and one of t
   await arrive(8);
   await expect(items).toHaveCount(8);
   await expect.poll(async () => (await standing(page, at))?.out).toBe(0);
+  await expect(menu).toBeFocused();
+  await page.keyboard.press("ArrowDown");
   await expect(items.first()).toBeFocused();
   await page.keyboard.press("End");
   await arrive(3);
   await expect(items).toHaveCount(3);
-  await expect(menu.locator(":focus")).toHaveCount(1);
+  await expect(menu).toBeFocused();
   await expect.poll(async () => (await standing(page, at))?.out).toBe(0);
   // At the point again, not where the longer one had to begin
   await expect

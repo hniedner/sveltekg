@@ -287,3 +287,14 @@ test("a legend with thousands of hidden types does not look through all of them 
   expect(includes).not.toHaveBeenCalled();
   expect(document.querySelectorAll(".skg-off")).toHaveLength(3_000);
 });
+
+test("the keys act on the node as the application has it by now, also where nothing is drawn after that", async () => {
+  const { heard, doubled, button, pass } = shown({ selected: ["b"] });
+  button().focus();
+  const renamed = { id: "b", label: "Renamed" };
+  await pass([{ id: "a", label: "a" }, renamed]);
+  await press("Enter");
+  expect(doubled[0][0]).toBe(renamed);
+  await press(" ");
+  expect(heard.at(-1)).toBe("click b");
+});

@@ -225,19 +225,20 @@
     if (there) show(there);
   }
 
-  // Not on a node that is gone, whose place the drawing still holds
-  const click = (node: GraphNode, additive = false) => {
-    if (byId.has(node.id)) clicks.click(node, { additive });
+  // On the node as the application has it by now, and not on one that is gone, whose place the drawing still holds
+  const click = ({ id }: GraphNode, additive = false) => {
+    const node = byId.get(id);
+    if (node) clicks.click(node, { additive });
   };
 
   // A key has asked for the menu, for which many browsers send an event as well
   let told = false;
 
   // At the node, over which the button is
-  function menu(node: GraphNode): void {
+  function menu({ id }: GraphNode): void {
     const { x, y, width, height } = button!.getBoundingClientRect();
-    if (byId.has(node.id))
-      onmenu?.(node, { x: x + width / 2, y: y + height / 2 });
+    const node = byId.get(id);
+    if (node) onmenu?.(node, { x: x + width / 2, y: y + height / 2 });
   }
 
   function oncontextmenu(event: MouseEvent): void {
@@ -267,13 +268,9 @@
       told = true;
       if (!held) menu(node);
     },
-    enter: (node, _, held) => {
-      if (
-        !held &&
-        byId.has(node.id) &&
-        !clicks.dblclick(node, { additive: false })
-      )
-        click(node);
+    enter: ({ id }, _, held) => {
+      const node = held ? undefined : byId.get(id);
+      if (node && !clicks.dblclick(node, { additive: false })) click(node);
     },
   };
 

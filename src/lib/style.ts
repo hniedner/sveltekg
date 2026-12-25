@@ -55,19 +55,21 @@ const SHAPES: ReadonlySet<unknown> = new Set<NodeShape>([
 // An application may read a style from data it did not check, so a field's type is no proof of its value
 const isColor = (value: unknown) =>
   typeof value === "string" && COLOR.test(value);
-// More covers all of a drawing, and less is not seen. What is reckoned from them, as by dividing one by the other, stays a
+// More covers most of a drawing, and names, which stand clear of all that, take long to be placed; less is not seen. What is reckoned from them, as by dividing one by the other, stays a
 // number that way
-const [THINNEST, WIDEST] = [0.01, 1000];
-const isWidth = (value: unknown) =>
+const THINNEST = 0.01;
+const [LARGEST, WIDEST] = [200, 50];
+const isUpTo = (most: number) => (value: unknown) =>
   value === 0 ||
-  (typeof value === "number" && value >= THINNEST && value <= WIDEST);
+  (typeof value === "number" && value >= THINNEST && value <= most);
+const isSize = isUpTo(LARGEST);
 const USABLE: Readonly<Record<string, (value: unknown) => boolean>> = {
   shape: (value) => SHAPES.has(value),
   color: isColor,
-  size: (value) => isWidth(value) && value !== 0,
+  size: (value) => isSize(value) && value !== 0,
   borderColor: isColor,
-  borderWidth: isWidth,
-  width: isWidth,
+  borderWidth: isSize,
+  width: isUpTo(WIDEST),
   curved: (value) => typeof value === "boolean",
 };
 

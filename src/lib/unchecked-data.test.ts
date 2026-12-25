@@ -91,15 +91,15 @@ test("edges without ends are not drawn between nodes without ids", async () => {
 });
 
 test.each(["size", "borderWidth"] as const)(
-  "a node's %s of more than 1,000 pixels is not used, and told",
+  "a node's %s of more than 200 pixels is not used, and told",
   (field) => {
     const node = GOOD.nodes[0];
     const styled = (value: number) =>
       resolveStyles(GOOD, {
         nodeStyle: ({ id }) => (id === "a" ? { [field]: value } : undefined),
       });
-    expect(styled(1000).nodes[0][field]).toBe(1000);
-    for (const value of [1001, 1e4, 1e308]) {
+    expect(styled(200).nodes[0][field]).toBe(200);
+    for (const value of [201, 1e4, 1e308]) {
       const { nodes, issues } = styled(value);
       expect(nodes[0]).toEqual(styled(0.5).nodes[1]);
       expect(issues).toEqual([
@@ -127,7 +127,7 @@ test.each<[string, number]>([
 test("the smallest node with the widest loop has its name placed soon", () => {
   const data = graph("a b", "a>a a>a a>b");
   const styles = resolveStyles(data, {
-    graphStyle: { node: { size: 0.01 }, edge: { width: 1000 } },
+    graphStyle: { node: { size: 0.01 }, edge: { width: 50 } },
   });
   expect(styles.issues).toEqual([]);
   const places = new Map([
@@ -155,12 +155,14 @@ test("the smallest node with the widest loop has its name placed soon", () => {
   expect(step.done).toBe(true);
 }, 30_000);
 
-test("an edge's width of more than 1,000 pixels is not used, and told", () => {
-  const { edges, issues } = resolveStyles(GOOD, {
-    edgeStyle: () => ({ width: 1e307 }),
-  });
-  expect(edges).toEqual(resolveStyles(GOOD, {}).edges);
-  expect(issues).toHaveLength(1);
+test("an edge's width of more than 50 pixels is not used, and told", () => {
+  const styled = (width: number) =>
+    resolveStyles(GOOD, { edgeStyle: () => ({ width }) });
+  expect(styled(50).edges[0].width).toBe(50);
+  for (const width of [51, 1e307]) {
+    expect(styled(width).edges).toEqual(resolveStyles(GOOD, {}).edges);
+    expect(styled(width).issues).toHaveLength(1);
+  }
 });
 
 test("a style function that throws for one node leaves that one the lower styles, and is told", () => {
@@ -248,17 +250,18 @@ test.each(["force", "hierarchy", "radial", "auto"] as const)(
   },
 );
 
-test.each(["false", {}, Promise.resolve(false)])(
-  "a showNode that answers %o is refused",
-  (answer) => {
-    expect(() =>
-      render(GraphView, {
-        ...{ ...GOOD, label: "Anatomy" },
-        showNode: () => answer as boolean,
-      }),
-    ).toThrow(/showNode/);
-  },
-);
+test.each([
+  ...["false", {}, Promise.resolve(false)],
+  // As from indexOf, a regular expression's groups, and a count
+  ...[-1, Object.create(null) as object, 1, 0, Symbol("no"), 1n],
+])("a showNode that answers %o is refused", (answer) => {
+  expect(() =>
+    render(GraphView, {
+      ...{ ...GOOD, label: "Anatomy" },
+      showNode: () => answer as unknown as boolean,
+    }),
+  ).toThrow(/showNode/);
+});
 
 // U+202E has all after it read from right to left
 const TURNED = "ab\u202Edef";

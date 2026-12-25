@@ -58,6 +58,8 @@ test("words for a type of which no text can be made leave the type its own", () 
 test("a word for a type is written by its first 200 letters", () => {
   expect(textOfType({ t: "x".repeat(200) }, "t")).toHaveLength(200);
   expect(textOfType({ t: "x".repeat(100_000) }, "t")).toHaveLength(200);
+  expect(textOfType({ t: 7 as never }, "t")).toBe("7");
+  expect(textOfType({ t: ["x"] as never }, "t")).toBe("t");
 });
 
 test.each<[string, unknown]>([
@@ -200,3 +202,14 @@ test("an edge whose label is empty is not the one that has none: the drawing sho
     "part_of",
   ]);
 });
+
+test.each([null, undefined])(
+  "nodes and edges that are %s, as before they are loaded, are none",
+  (none) => {
+    expect(usableData(none, none)).toEqual({
+      nodes: [],
+      edges: [],
+      issues: [],
+    });
+  },
+);

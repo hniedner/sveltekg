@@ -14,8 +14,9 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
     edges and node and edge states built in. On version 3, last published 2026-04-30, the shapes would be shader
     programs we maintain, and curves a further package.
   - Policy, measured with a production build in Chromium, Firefox and WebKit: six shapes with borders, arrows, parallel
-    edges and a loop are drawn without a violation. Sigma adds a `<style>` element only when its `gestureTarget`
-    setting is `"shared"`, and uses blob URLs only for SVG and HTML label attachments. The package uses neither.
+    edges and a loop are drawn without a violation. Sigma adds a `<style>` element only for the hint of its `gestureTarget`
+    `"shared"`, and uses blob URLs only for SVG and HTML label attachments. The package keeps the gestures from sigma that
+    would show the hint, which a browser test holds to, and has no such attachments.
   - One version, not a range (2026-12-24): `src/lib/programs.ts` and `src/lib/label-programs.ts` rest on inner ways of
     sigma, and one that these tests have not seen may draw wrongly without an error. Another version is taken after this
     repository's tests ran on it. A range of patches comes back when the two files go, as when sigma makes its programs side

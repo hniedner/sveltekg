@@ -68,6 +68,31 @@ test("what the page writes counts to the letter: 500,000 of them are there, and 
   expect(listed(500_001)).toBe(false);
 });
 
+test.each<[string, unknown]>([
+  ["spaces before a letter", `${" ".repeat(500_000)}x`],
+  ["a list", Array.from({ length: 100_000 }, () => 1)],
+])(
+  "words for a type that are %s are not read through at each edge",
+  (_, word) => {
+    const props = (of: unknown): Partial<GraphViewProps> => ({
+      nodes: many(100, (i) => ({ id: `${i}`, label: `${i}` })),
+      edges: many(4_900, (i) => ({
+        source: `${i % 100}`,
+        target: `${(i * 7 + 1) % 100}`,
+        type: "t",
+      })),
+      typeLabels: { edge: { t: of as string } },
+    });
+    const time = (of: unknown) => {
+      const from = performance.now();
+      bodyOf(props(of));
+      return performance.now() - from;
+    };
+    time("part of");
+    expect(time(word)).toBeLessThan(5 * time("part of") + 500);
+  },
+);
+
 test("a legend of 40,000 types is written in a time that grows with their number, and not with its square", () => {
   const time = (count: number) => {
     const props: GraphLegendProps = {
