@@ -133,7 +133,9 @@ export function press(
     },
     up() {
       const event = told("up", at, isFinger);
-      browserTells(layer, "up", at, isFinger, { button, buttons: 0 });
+      // Of a second click the library keeps this from the window
+      if (!second)
+        browserTells(layer, "up", at, isFinger, { button, buttons: 0 });
       isUp = true;
       if (button !== 0) return;
       captor.emit(isFinger ? "touchup" : "mouseup", {

@@ -149,6 +149,8 @@ function listenToHand(
   const hand = new Hand(view);
   const [mouse, fingers] = [sigma.getMouseCaptor(), sigma.getTouchCaptor()];
   mouse.on("mousemovebody", ({ original }) => hand.move(original));
+  // Also of a second click, which it keeps from the window
+  mouse.on("mouseup", () => hand.lift());
   fingers.on("touchmove", ({ original }) => hand.move(original));
   const until = new AbortController();
   hand.listen(until.signal);
