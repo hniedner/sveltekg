@@ -2,6 +2,7 @@ import { hydrate, mount } from "svelte";
 import "@coding_doc/sveltekg/styles.css";
 import "./site.css";
 import App from "./App.svelte";
+import Changed from "./Changed.svelte";
 import Chooser from "./Chooser.svelte";
 import Controls from "./Controls.svelte";
 import Focus from "./Focus.svelte";
@@ -44,6 +45,8 @@ else if (page.startsWith("gestures-"))
   mount(Gestures, { target: document.body, props: { page } });
 else if (page.startsWith("scheme"))
   mount(Scheme, { target: document.body, props: { page } });
+else if (page.startsWith("changed-"))
+  mount(Changed, { target: document.body, props: { page } });
 else if (page === "chooser") mount(Chooser, { target: document.body });
 else if (page.startsWith("focus"))
   mount(Focus, { target: document.body, props: { page } });

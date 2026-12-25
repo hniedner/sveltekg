@@ -198,6 +198,31 @@ test("where the browser asks for its menu when the button is let go elsewhere, i
   ]);
 });
 
+test("a press that may yet be the page's is told of later, and of no node where that has gone meanwhile", async () => {
+  const { on, press, events } = await pressed();
+  let now: Under | undefined = HEART;
+  const under = { ...HEART, now: () => now };
+  press(finger(), under, true);
+  expect(on.oncurrent).not.toHaveBeenCalled();
+  events.onClick(finger());
+  expect(on.oncurrent.mock.calls).toEqual([[heart]]);
+  press(finger(), under, true);
+  now = undefined;
+  events.onClick(finger());
+  expect(on.oncurrent).toHaveBeenCalledTimes(1);
+  expect(on.onnodeclick).toHaveBeenCalledTimes(1);
+});
+
+test("a press that the browser tells of twice, as a pen's and a finger's, is one: no double click", async () => {
+  const { on, press, events } = await pressed();
+  press();
+  events.onAgain();
+  press(finger(), {});
+  events.onClick(finger());
+  expect(on.onnodeclick).toHaveBeenCalledTimes(1);
+  expect(on.onbackgroundclick).not.toHaveBeenCalled();
+});
+
 test("a finger that rests on an edge that goes meanwhile asks for no menu", async () => {
   const { on, press } = await pressed();
   let now: Under | undefined = { edge: { ...edges[0] } };

@@ -37,6 +37,18 @@ test("a label that starts with the query comes first, then a word that does, the
   expect(nodes).toEqual(before);
 });
 
+test("up to thirty marks of a letter count in scripts whose marks are letters", () => {
+  // Two vowel signs of Devanagari on one letter, and as many as nobody writes
+  const [short, long] = [
+    "\u0915\u0941\u0902",
+    `\u0915${"\u0941".repeat(40)}\u0915`,
+  ];
+  const nodes = [node(short), node(long)];
+  expect(found(nodes, "\u0941\u0902")).toEqual([short]);
+  expect(found(nodes, "\u0941".repeat(30))).toEqual([long]);
+  expect(found(nodes, `\u0915${"\u0941".repeat(30)}\u0915`)).toEqual([long]);
+});
+
 test("a query of several words matches from a later word on, ahead of one within a word", () => {
   const nodes = [node("Bright atrium"), node("Heart right atrium")];
   expect(found(nodes, "right atr")).toEqual([
