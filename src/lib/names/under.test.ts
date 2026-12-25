@@ -2,12 +2,10 @@
 // of looking at every line and every disc.
 import { expect, test } from "vitest";
 import { random } from "../../../test/graphs.ts";
+import { BESIDE, GROWN, wrongPlaces } from "../../../test/under-reference.ts";
 import { GAP, spotAt, type Side, type Spot } from "./spots.ts";
 import { boundsIn, lastOver, lastThrough, leavesThrough } from "./through.ts";
 import { Under, type Look, type Mark, type Way } from "./under.ts";
-
-const GROWN = { from: 0, to: Infinity, at: 1, by: 0 };
-const BESIDE = 6;
 
 const spot = (x0: number, y0: number, w: number, h = 16): Spot => ({
   ...{ x0, y0, x1: Math.sign(x0) * 10, y1: Math.sign(y0) * 10, w, h },
@@ -65,35 +63,6 @@ function drawing(seed: number) {
 
 type Drawing = ReturnType<typeof drawing>;
 
-// The closest zoom at which a node or a head is under a place, by looking at each
-function discUnder(
-  { nodes, marks }: Drawing,
-  at: number,
-  box: Spot,
-  { heads, near, beyond }: Look,
-  /** Of its radius and the room around it */
-  part = 1,
-) {
-  const own = nodes.map(({ x, y, size }) => ({
-    ...{ x, y, ox: 0, oy: 0 },
-    ...{ r: size + (heads && !near ? beyond : 0), free: GAP },
-  }));
-  const all = [...own, ...(heads ? marks : [])];
-  const seen = near ? { ...box, w: box.w + 2 * BESIDE } : box;
-  return all.reduce((most, disc, i) => {
-    if (i === at) return most;
-    const free = heads && !near ? disc.free : 0;
-    const zoom = lastOver(
-      { ...disc, r: part * disc.r, free: part * free },
-      nodes[at].x,
-      nodes[at].y,
-      seen,
-      GROWN,
-    );
-    return Math.max(most, zoom);
-  }, 0);
-}
-
 // A piece as it is seen from a node: from the end that is at the node, if one is
 function seenFrom(
   { nodes }: Drawing,
@@ -148,13 +117,7 @@ test("a place is told to be taken at a zoom beyond the floor just where a node o
       ...{ beyond: all.pick(0, 0, 12, 40), most: 0 },
     };
     const said = all.under.until(at, all.spots, floor, look);
-    // A disc is taken for a square here: the round one in it is surely under, its corners need not be
-    const wrong = all.spots.filter((box, i) => {
-      const most = discUnder(all, at, box, look);
-      const surely = discUnder(all, at, box, look, Math.SQRT1_2);
-      if (said[i] === floor) return surely > floor;
-      return !(said[i] > floor && said[i] <= most);
-    });
+    const wrong = wrongPlaces(all, at, all.spots, floor, look, said);
     return wrong.length > 0 ? said : undefined;
   };
   expect(failures(check)).toEqual([]);
@@ -238,4 +201,14 @@ test("a thing that leaves a place just at the floor does not hide one that stays
   const under = new Under(nodes, [], [], [GROWN]);
   const look = { heads: true, beyond: 0, most: 0 };
   expect(under.until(0, [RIGHT], floor, look)[0]).toBeGreaterThan(floor);
+});
+
+test("what was looked at is counted, for lines as for nodes", () => {
+  const way = { points: [0, 0, 100, 0], from: 0, to: 1 };
+  const under = new Under([node(0), node(91)], [way], [], [GROWN]);
+  under.linesUnder(0, RIGHT, 1, 9);
+  const forLines = under.looked;
+  under.until(0, [RIGHT], 1, { heads: true, beyond: 0, most: 0 });
+  expect(forLines).toBeGreaterThan(0);
+  expect(under.looked).toBeGreaterThan(forLines);
 });
