@@ -26,6 +26,10 @@ for `graphStyle` and the functions that answer for a node or an edge.
 `ondataissue` hears of what is not drawn as given: a record without an id or with a field of which no text can be made, a
 repeated id, an edge without both its nodes, a style value that cannot be used, a style function or a layout that failed. Without it a development build warns in the console.
 
+Where others decide how much data there is, limit the nodes and edges before you hand them over. The package draws all it is
+given, and the page stands still while it does: with 4,000 nodes and 79,000 edges about 4 seconds on a fast Mac, 16 where
+there is no graphics card.
+
 Two edges with the same ends, `type` and `label` are drawn as one line, in the style of the first; the text and the counts
 have both.
 
