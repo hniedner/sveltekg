@@ -145,24 +145,28 @@ async function setRatio(page: Page, isReal: boolean, ratio: number) {
 }
 
 for (const place of ["column", "zoom", "scrolled"])
-  test(`${place}: after a zoom of the page, or on another screen, a press is on the node that is seen`, async ({
-    page,
-    browserName,
-  }) => {
-    await page.goto(`/?case=placed-${place}`);
-    await page
-      .getByRole("application")
-      .evaluate((element) => element.scrollIntoView({ block: "center" }));
-    await expect.poll(() => seen(page, "red")).toBeDefined();
-    for (const ratio of [0.9, 2, 1.25, 1]) {
-      await setRatio(page, browserName === "chromium", ratio);
-      await expect
-        .poll(() => page.evaluate(() => window.devicePixelRatio))
-        .toBeCloseTo(ratio, 5);
-      await settle(page);
-      await pressEach(page);
-    }
-  });
+  for (const ratios of [
+    [0.9, 2],
+    [1.25, 1],
+  ])
+    test(`${place}: after a zoom of the page, or on another screen, a press is on the node that is seen: ${ratios.join(", then ")}`, async ({
+      page,
+      browserName,
+    }) => {
+      await page.goto(`/?case=placed-${place}`);
+      await page
+        .getByRole("application")
+        .evaluate((element) => element.scrollIntoView({ block: "center" }));
+      await expect.poll(() => seen(page, "red")).toBeDefined();
+      for (const ratio of ratios) {
+        await setRatio(page, browserName === "chromium", ratio);
+        await expect
+          .poll(() => page.evaluate(() => window.devicePixelRatio))
+          .toBeCloseTo(ratio, 5);
+        await settle(page);
+        await pressEach(page);
+      }
+    });
 
 test.describe("in a shadow root", () => {
   const heights = (page: Page) =>
