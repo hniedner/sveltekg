@@ -56,6 +56,10 @@ const LOOKS: Record<string, [Props, () => Props]> = {
   graphStyle: [{ graphStyle }, () => ({ graphStyle: { ...graphStyle } })],
   nodeStyle: [{ nodeStyle }, () => ({ nodeStyle: () => ({ size: 9 }) })],
   edgeStyle: [{ edgeStyle }, () => ({ edgeStyle: () => ({ width: 2 }) })],
+  layoutOptions: [
+    { layoutOptions: { direction: "LR" as const } },
+    () => ({ layoutOptions: { direction: "LR" as const } }),
+  ],
 };
 
 const NAMED = Object.entries(LOOKS).filter(
@@ -183,3 +187,38 @@ test("a predicate that does not answer at once ends the view in an error", () =>
     render(GraphView, { nodes, edges, label: "Anatomy", showNode }),
   ).toThrow("answer true or false at once");
 });
+
+// The sides of the heart, on the screen, that the sentence under the table names for the organ
+const sides = () =>
+  /Both of these draw the organ (.*?)\./.exec(
+    flat(textOf("docs/guide.md")),
+  )![1];
+
+const DIRECTIONS = textOf("docs/guide.md")
+  .split("\n")
+  .filter((line) => /^\| (heart is|organ has)/.test(line))
+  .flatMap((line) => {
+    const [, , source, target, directions] = line
+      .split("|")
+      .map((cell) => [...cell.matchAll(/`(\w+)`/g)].map(([, word]) => word));
+    return directions.map((direction) => [source[0], target[0], direction]);
+  });
+
+test("the guide's table of directions has its five ways", () => {
+  expect(DIRECTIONS).toHaveLength(5);
+});
+
+test.each(DIRECTIONS)(
+  "an edge from %s to %s with direction %s draws the organ on a side of the heart that the guide names",
+  async (source, target, direction) => {
+    const { spot } = await drawnGraph({
+      nodes: ["heart", "organ"].map((id) => ({ id, label: id })),
+      edges: [{ source, target }],
+      layout: "hierarchy",
+      layoutOptions: { direction: direction as "auto" },
+    });
+    const [organ, heart] = [spot("organ")!, spot("heart")!];
+    const side = organ.y > heart.y ? "above" : organ.x < heart.x ? "left" : "?";
+    expect(sides()).toContain(side);
+  },
+);

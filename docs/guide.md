@@ -21,7 +21,7 @@ Nodes need `id` and `label`, edges `source` and `target`; both may have a `type`
 own types: `GraphView<Concept, Relation>` hands them back as they are.
 
 Another array is other data. Keep one array while the data stays: an inline `[]` is another on every update. The same holds
-for `graphStyle`, `layoutOptions` and the functions that answer for a node or an edge.
+for `graphStyle` and the functions that answer for a node or an edge.
 
 `ondataissue` hears of what is not drawn as given: a record without an id or with a field of which no text can be made, a
 repeated id, an edge without both its nodes, a style value that cannot be used, a style function or a layout that failed. Without it a development build warns in the console.
@@ -93,12 +93,12 @@ a size, and an edge is the wider the more it rests on:
     least +
     (most - least) * Math.min(1, Math.max(0, (value - from) / (to - from)));
 
-  const nodeStyle = ({ data }) => ({
-    ...LOOKS[data.status],
-    size: scale(data.uses, [0, 500], [6, 18]),
+  const nodeStyle = (node) => ({
+    ...LOOKS[node.data.status],
+    size: scale(node.data.uses, [0, 500], [6, 18]),
   });
-  const edgeStyle = ({ data }) => ({
-    width: scale(data.sources, [1, 20], [1, 5]),
+  const edgeStyle = (edge) => ({
+    width: scale(edge.data.sources, [1, 20], [1, 5]),
   });
 </script>
 
@@ -197,7 +197,7 @@ may stay up to half as large again as it has to be, so that one node more or les
   are alike. A low and wide view so rather has the parents on top. With edges from parent to child take `TB` or `LR`.
 - `center`: the ids in the middle of `radial`; without it the node with the most edges.
 
-Which way your edges lead decides `direction`. Both of these draw the organ above the heart:
+Which way your edges lead decides `direction`. Both of these draw the organ above the heart or at its left:
 
 | Your edge says       | `source` | `target` | `direction`          |
 | -------------------- | -------- | -------- | -------------------- |
