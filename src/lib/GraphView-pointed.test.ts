@@ -1,8 +1,17 @@
 // The node that is pointed at, on its way from the drawing to the application and back. Which one that is:
 // pointing.test.ts; with a real mouse: site/browser/pointing.spec.ts
+import { render } from "@testing-library/svelte";
 import { flushSync } from "svelte";
+import { SvelteMap } from "svelte/reactivity";
 import { afterEach, expect, test, vi } from "vitest";
-import { drawnGraph, loadingGraph, nodes } from "../../test/drawn-graph.ts";
+import {
+  drawings,
+  drawnGraph,
+  edges,
+  loadingGraph,
+  nodes,
+} from "../../test/drawn-graph.ts";
+import MapHost from "../../test/MapHost.svelte";
 import type { GraphNode } from "./index.ts";
 
 afterEach(() => {
@@ -82,6 +91,26 @@ test("a node that is pointed at from outside is told to the drawing, and to one 
   await change({ pointedNode: undefined });
   expect(given()).toBeUndefined();
   expect(told()).toEqual([]);
+});
+
+// The drawing tells in a task of its own, which may come before the view has seen to the change
+test("a node that is pointed at just as the callback is taken away is told to nobody, and nothing fails", async () => {
+  const stage = await drawings();
+  const onnodepoint = vi.fn();
+  // The application's own state, which the view reads as it is by then
+  const state = new SvelteMap([["onnodepoint", onnodepoint]]);
+  render(MapHost, {
+    ...{ nodes, edges, label: "Anatomy", layout: "grid" },
+    get onnodepoint() {
+      return state.get("onnodepoint");
+    },
+  });
+  await stage.loaded();
+  state.delete("onnodepoint");
+  stage.point(heart);
+  expect(onnodepoint).not.toHaveBeenCalled();
+  flushSync();
+  expect(stage.point(organ)).toBe(false);
 });
 
 type Pointed = Awaited<ReturnType<typeof pointed>>;

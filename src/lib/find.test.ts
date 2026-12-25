@@ -188,3 +188,15 @@ test.each([
 ])("any white space between two words is one space: %s", (_, label, query) => {
   expect(found([node(label)], query)).toEqual([label]);
 });
+
+test("what stands after the first 1,000 characters of a label or id is not searched", () => {
+  const long = (end: string) => `${"x".repeat(1000 - end.length)}${end}`;
+  const nodes = [
+    node(long("heart"), "a"),
+    node(`${long("")}liver`, "b"),
+    node("Lung", `${long("")}spleen`),
+  ];
+  expect(findNodes(nodes, "heart").matches).toEqual([nodes[0]]);
+  expect(findNodes(nodes, "liver").total).toBe(0);
+  expect(findNodes(nodes, "spleen").total).toBe(0);
+});

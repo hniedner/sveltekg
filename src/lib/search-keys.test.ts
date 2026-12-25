@@ -79,3 +79,18 @@ test("in a shadow root, whose elements the document does not find, the arrows go
   window.removeEventListener("error", failed);
   host.remove();
 });
+
+test("a key that comes before the list is on the page, as from a script that types and presses at once, moves to the first option without an error", async () => {
+  render(GraphSearch, { nodes, onchoose: vi.fn() });
+  const input = field();
+  input.focus();
+  input.value = "aor";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  input.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+  );
+  // What a handler throws is thrown again in a task of its own, where the run takes it as this test's failure
+  await new Promise((done) => setTimeout(done));
+  const [first] = screen.getAllByRole("option");
+  expect(first.getAttribute("aria-selected")).toBe("true");
+});
