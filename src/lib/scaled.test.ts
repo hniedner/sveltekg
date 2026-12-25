@@ -1,10 +1,21 @@
 // Where the pointer is in an element that the page shows at another scale. In browsers: site/browser/placed.spec.ts
-import { expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { mendPlaces, scaleOf } from "./scaled.ts";
+
+// What the browser says of each
+const boxes = new Map<Element, DOMRect>();
+beforeEach(() => {
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+    function (this: Element) {
+      return boxes.get(this) ?? new DOMRect();
+    },
+  );
+});
+afterEach(() => vi.restoreAllMocks());
 
 function element(shown: [number, number], own: [number, number]) {
   const it = document.createElement("div");
-  it.getBoundingClientRect = () => new DOMRect(5, 6, ...shown);
+  boxes.set(it, new DOMRect(5, 6, ...shown));
   Object.defineProperties(it, {
     offsetWidth: { value: own[0] },
     offsetHeight: { value: own[1] },
@@ -19,12 +30,10 @@ test("the scale is what is seen to what the element has, and 1 where it has noth
 
 // As much of the library as takes a place: by its own way of asking where its element is
 function library(shown: [number, number], own: [number, number]) {
-  const [container, layer] = [element(shown, own), document.createElement("i")];
-  document.body.appendChild(container).append(layer);
+  const layer = document.body.appendChild(element(shown, own));
   const fingers: ((event: Record<string, object[]>) => void)[] = [];
   let kill = () => {};
   mendPlaces({
-    getContainer: () => container,
     getMouseCaptor: () => ({ container: layer }),
     getTouchCaptor: () => ({
       prependListener: (name, listener) =>

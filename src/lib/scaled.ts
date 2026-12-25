@@ -4,16 +4,19 @@ interface Spot {
   y: number;
 }
 
+// As the browser has it, whatever the element itself answers by now
+const boxOf = (element: HTMLElement): DOMRect =>
+  Element.prototype.getBoundingClientRect.call(element);
+
 /** The window's pixels to one of the element's own */
 export function scaleOf(element: HTMLElement): Readonly<Spot> {
-  const { width, height } = element.getBoundingClientRect();
+  const { width, height } = boxOf(element);
   const { offsetWidth, offsetHeight } = element;
   return { x: width / offsetWidth || 1, y: height / offsetHeight || 1 };
 }
 
 /** The part of the drawing library that is read here */
 interface Hears {
-  getContainer(): HTMLElement;
   getMouseCaptor(): { readonly container: HTMLElement };
   getTouchCaptor(): {
     prependListener(
@@ -44,21 +47,21 @@ const spotOf = (event: Event): Spot => {
  * each event. It is told that it is where this comes true
  */
 export function mendPlaces(sigma: Hears): void {
-  const box = () => sigma.getContainer().getBoundingClientRect();
+  // As wide as sigma takes the drawing for, which itself may be so by a fraction more or less
   const { container: layer } = sigma.getMouseCaptor();
   let at: Spot = { x: 0, y: 0 };
   // Where that is in the element's own pixels
   const own = (): Spot => {
-    const [{ left, top }, { x, y }] = [box(), scaleOf(sigma.getContainer())];
+    const [{ left, top }, { x, y }] = [boxOf(layer), scaleOf(layer)];
     return { x: (at.x - left) / x, y: (at.y - top) / y };
   };
   layer.getBoundingClientRect = () => {
-    const [{ x, y }, { width, height }] = [own(), box()];
+    const [{ x, y }, { width, height }] = [own(), boxOf(layer)];
     return new DOMRect(at.x - x, at.y - y, width, height);
   };
   // Of the other fingers it is so but for the scale between them and the first
   const mend = (places: Spot[]) => {
-    const [first, scale] = [own(), scaleOf(sigma.getContainer())];
+    const [first, scale] = [own(), scaleOf(layer)];
     for (const place of places) {
       place.x = first.x + (place.x - first.x) / scale.x;
       place.y = first.y + (place.y - first.y) / scale.y;

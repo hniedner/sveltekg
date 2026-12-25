@@ -55,7 +55,7 @@ for (const place of ["column", "zoom", "scale", "scrolled", "shadow"])
     await expect(page.locator("output").first()).toHaveText("red green");
   });
 
-for (const place of ["zoom", "scale", "scrolled"])
+for (const place of ["column", "zoom", "scale", "scrolled"])
   test(`${place}: what the mouse comes to is the node that is seen, and the wheel and a drag of the view keep what is under it`, async ({
     page,
   }) => {
@@ -70,17 +70,17 @@ for (const place of ["zoom", "scale", "scrolled"])
       await page.mouse.move(x, y);
       await expect(pointed).toHaveText(id);
     }
-    // On the ground beside the last one
+    // On the ground beside the last one, and away from the edge, where its name would come over it
     const from = (await seen(page, "green"))!;
     const ground = { x: from.x - 40, y: from.y };
     await page.mouse.move(ground.x, ground.y);
     await page.mouse.down();
-    await page.mouse.move(ground.x + 1, ground.y);
-    await page.mouse.move(ground.x + 25, ground.y - 15, { steps: 5 });
-    await page.mouse.move(ground.x + 25, ground.y - 15);
+    await page.mouse.move(ground.x - 1, ground.y);
+    await page.mouse.move(ground.x - 25, ground.y - 15, { steps: 5 });
+    await page.mouse.move(ground.x - 25, ground.y - 15);
     await settle(page);
     const dragged = (await seen(page, "green"))!;
-    expect(Math.abs(dragged.x - from.x - 25)).toBeLessThan(5);
+    expect(Math.abs(dragged.x - from.x + 25)).toBeLessThan(5);
     expect(Math.abs(dragged.y - from.y + 15)).toBeLessThan(5);
     await page.mouse.up();
     const rest = await atRest(page, () => seen(page, "green"));
