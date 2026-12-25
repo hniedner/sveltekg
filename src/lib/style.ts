@@ -53,17 +53,25 @@ const SHAPES: ReadonlySet<unknown> = new Set<NodeShape>([
 ]);
 
 // An application may read a style from data it did not check, so a field's type is no proof of its value
+// No colour is as long as what somebody may have given for one
+const LONG = 200;
 const isColor = (value: unknown) =>
-  typeof value === "string" && COLOR.test(value);
-const isWidth = (value: unknown) =>
-  Number.isFinite(value) && Number(value) >= 0;
+  typeof value === "string" && value.length < LONG && COLOR.test(value);
+// More covers most of a drawing, and names, which stand clear of all that, take long to be placed; less is not seen. What is reckoned from them, as by dividing one by the other, stays a
+// number that way
+const THINNEST = 0.01;
+const [LARGEST, WIDEST] = [200, 50];
+const isUpTo = (most: number) => (value: unknown) =>
+  value === 0 ||
+  (typeof value === "number" && value >= THINNEST && value <= most);
+const isSize = isUpTo(LARGEST);
 const USABLE: Readonly<Record<string, (value: unknown) => boolean>> = {
   shape: (value) => SHAPES.has(value),
   color: isColor,
-  size: (value) => isWidth(value) && value !== 0,
+  size: (value) => isSize(value) && value !== 0,
   borderColor: isColor,
-  borderWidth: isWidth,
-  width: isWidth,
+  borderWidth: isSize,
+  width: isUpTo(WIDEST),
   curved: (value) => typeof value === "boolean",
 };
 
@@ -122,17 +130,37 @@ const ofType = <Style>(
 ): Style | undefined =>
   styles && Object.hasOwn(styles, type) ? styles[type] : undefined;
 
+// The function threw for this node or edge
+type Failed = (of: GraphNode | GraphEdge, error: unknown) => void;
+const rethrow: Failed = (_, error) => {
+  throw error;
+};
+
+function answerOf<Of extends GraphNode | GraphEdge, Style>(
+  callback: ((of: Of) => Style | undefined) | undefined,
+  of: Of,
+  failed: Failed,
+): Style | undefined {
+  try {
+    return callback?.(of);
+  } catch (error) {
+    failed(of, error);
+    return undefined;
+  }
+}
+
 export function resolveNodeStyle(
   node: GraphNode,
   { graphStyle, nodeStyle }: StyleRules,
   report: Report,
+  failed: Failed = rethrow,
 ): NodeStyle {
   return merge(
     NODE,
     [
       [graphStyle?.node],
       [ofType(graphStyle?.nodeTypes, node.type)],
-      [nodeStyle?.(node), node],
+      [answerOf(nodeStyle, node, failed), node],
     ],
     report,
   );
@@ -143,13 +171,14 @@ export const givenEdgeStyle = (
   edge: GraphEdge,
   { graphStyle, edgeStyle }: StyleRules,
   report: Report,
+  failed: Failed = rethrow,
 ): Partial<EdgeStyle> =>
   given<EdgeStyle>(
     fieldsOf(EDGE),
     [
       [graphStyle?.edge],
       [ofType(graphStyle?.edgeTypes, edge.type)],
-      [edgeStyle?.(edge), edge],
+      [answerOf(edgeStyle, edge, failed), edge],
     ],
     report,
   );
@@ -235,10 +264,14 @@ export function resolveStyles(
   const issues: DataIssue[] = [];
   const report: Report = (field, value, of) =>
     issues.push({ kind: "unusable-style", field, value, of });
+  const failed: Failed = (of, error) =>
+    issues.push({ kind: "failed-style", of, error });
   const states = rules.graphStyle?.states ?? {};
-  const given = edges.map((edge) => givenEdgeStyle(edge, rules, report));
+  const given = edges.map((edge) =>
+    givenEdgeStyle(edge, rules, report, failed),
+  );
   return {
-    nodes: nodes.map((node) => resolveNodeStyle(node, rules, report)),
+    nodes: nodes.map((node) => resolveNodeStyle(node, rules, report, failed)),
     edges: given.map((own) => ({ ...EDGE, ...own })),
     given,
     // What cannot be used in it is told for each node already

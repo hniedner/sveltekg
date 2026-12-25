@@ -5,6 +5,8 @@ import type { PictureOptions } from "./types.ts";
 
 const REASONS = {
   empty: "The graph has no nodes, so there is no picture of it.",
+  refused:
+    "It is not known what of the graph is to be hidden, so there is no picture of it.",
   unsupported:
     "There is no drawing without WebGL2, so there is no picture of it.",
   failed: "The drawing could not be loaded, so there is no picture of it.",

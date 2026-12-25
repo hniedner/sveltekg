@@ -91,7 +91,10 @@ export interface GraphViewProps<
   pointedNode?: string | undefined;
   /**
    * Hides the nodes it answers false for, with their edges, from the drawing, the text and the counts. A hidden node
-   * keeps its place, so hiding moves nothing.
+   * keeps its place, so hiding moves nothing. It answers `true` or `false` at once: `null` and nothing hide the node too. With
+   * any other answer, as a number, a text or a promise, or where it throws, nothing of the graph is shown, but a sentence that
+   * says so, and `ondataissue` hears of `failed-filter`. It is for what a user wants to see, and protects
+   * nothing: the page has all the data, and `GraphSearch` finds what is in its own `nodes`.
    */
   showNode?: ((node: Node) => boolean) | undefined;
   /** Hides edges, as `showNode` does nodes */
@@ -188,7 +191,7 @@ export interface GraphLayoutChooserProps {
 
 /** What `GraphSearch` takes */
 export interface GraphSearchProps<Node extends GraphNode = GraphNode> {
-  /** What is searched: usually the array `GraphView` has */
+  /** What is searched: usually the array `GraphView` has, without the nodes that its `showNode` hides */
   nodes: readonly Node[];
   /** Hears of the application's own node. What follows, as to select it and to fly to it, is the application's */
   onchoose: (node: Node) => void;

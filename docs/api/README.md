@@ -105,7 +105,7 @@ Parallel edges are always curved apart
 
 > `readonly` **width**: `number`
 
-In pixels, where there is room, as the `size` of a node
+In pixels from 0.01 to 50 or 0, where there is room, as the `size` of a node
 
 ***
 
@@ -559,7 +559,7 @@ Replaces the component's own words, each on its own
 
 > **nodes**: readonly `Node`[]
 
-What is searched: usually the array `GraphView` has
+What is searched: usually the array `GraphView` has, without the nodes that its `showNode` hides
 
 ##### onchoose
 
@@ -628,7 +628,7 @@ What a state changes, over every other style: muted, then hovered, then selected
 
 ### GraphTypeLabels
 
-The words for the types of nodes and edges, by the types. One without any is called as it is
+The words for the types of nodes and edges, by the types; their first 200 letters are used. One without any is called as it is
 
 #### Properties
 
@@ -745,7 +745,7 @@ The accessible name of the drawing; `label` is the graph's own
 
 > `readonly` **empty**: `string`
 
-In place of a graph without nodes. This and the next five are told by a screen reader when they come
+In place of a graph without nodes. This and the next six are told by a screen reader when they come
 
 ##### failed
 
@@ -820,6 +820,12 @@ The name of the button over the current node, and in the text that of a node wit
 > `readonly` **overview**: `string`
 
 The name of `GraphMinimap`
+
+##### refused
+
+> `readonly` **refused**: `string`
+
+In place of a graph of which `showNode` or `showEdge` does not say what is to be hidden
 
 ##### selected
 
@@ -1224,7 +1230,10 @@ Hides edges, as `showNode` does nodes
 > `optional` **showNode?**: (`node`) => `boolean`
 
 Hides the nodes it answers false for, with their edges, from the drawing, the text and the counts. A hidden node
-keeps its place, so hiding moves nothing.
+keeps its place, so hiding moves nothing. It answers `true` or `false` at once: `null` and nothing hide the node too. With
+any other answer, as a number, a text or a promise, or where it throws, nothing of the graph is shown, but a sentence that
+says so, and `ondataissue` hears of `failed-filter`. It is for what a user wants to see, and protects
+nothing: the page has all the data, and `GraphSearch` finds what is in its own `nodes`.
 
 ###### Parameters
 
@@ -1329,7 +1338,7 @@ The colour of its border, seen where `borderWidth` is more than 0
 
 > `readonly` **borderWidth**: `number`
 
-In pixels, inside the shape; 0 is no border
+In pixels from 0.01 to 200, inside the shape; 0 is no border
 
 ##### color
 
@@ -1347,7 +1356,7 @@ Its outline
 
 > `readonly` **size**: `number`
 
-The radius in pixels, more than 0. Where neighbours usually stand closer than 2.5 times the graph's own node style is
+The radius in pixels, from 0.01 to 200. Where neighbours usually stand closer than 2.5 times the graph's own node style is
 wide, all nodes, borders and edges are drawn smaller by one factor, down to dots of 2.5 pixels; nodes that are selected,
 hovered or in the spotlight stay near their size
 
@@ -1381,7 +1390,7 @@ The whole graph, as `fit` would show it, instead of what is in view
 
 ### DataIssue
 
-> **DataIssue**\<`Node`, `Edge`\> = \{ `kind`: `"duplicate-node"`; `node`: `Node`; \} \| \{ `edge`: `Edge`; `kind`: `"dangling-edge"`; \} \| \{ `kind`: `"unplaced-node"`; `node`: `Node`; \} \| \{ `error`: `unknown`; `kind`: `"failed-layout"`; \} \| \{ `field`: `string`; `kind`: `"unusable-style"`; `of?`: `Node` \| `Edge`; `value`: `unknown`; \}
+> **DataIssue**\<`Node`, `Edge`\> = \{ `kind`: `"unusable-node"`; `node`: `unknown`; \} \| \{ `edge`: `unknown`; `kind`: `"unusable-edge"`; \} \| \{ `kind`: `"duplicate-node"`; `node`: `Node`; \} \| \{ `edge`: `Edge`; `kind`: `"dangling-edge"`; \} \| \{ `kind`: `"unplaced-node"`; `node`: `Node`; \} \| \{ `error`: `unknown`; `kind`: `"failed-layout"`; \} \| \{ `error`: `unknown`; `kind`: `"failed-filter"`; \} \| \{ `error`: `unknown`; `kind`: `"failed-style"`; `of`: `Node` \| `Edge`; \} \| \{ `field`: `string`; `kind`: `"unusable-style"`; `of?`: `Node` \| `Edge`; `value`: `unknown`; \}
 
 Something in the application's data or styles that is not drawn as given
 
@@ -1396,6 +1405,22 @@ Something in the application's data or styles that is not drawn as given
 `Edge` *extends* [`GraphEdge`](#graphedge) = [`GraphEdge`](#graphedge)
 
 #### Union Members
+
+##### Type Literal
+
+\{ `kind`: `"unusable-node"`; `node`: `unknown`; \}
+
+No object, without an id, or its id, label or type cannot be written as text: it is left out
+
+***
+
+##### Type Literal
+
+\{ `edge`: `unknown`; `kind`: `"unusable-edge"`; \}
+
+No object, or one of its fields cannot be written as text: it is left out
+
+***
 
 ##### Type Literal
 
@@ -1431,9 +1456,39 @@ The application's own layout threw, rejected or answered no Map: the graph is la
 
 ##### Type Literal
 
+\{ `error`: `unknown`; `kind`: `"failed-filter"`; \}
+
+`showNode` or `showEdge` threw, or answered neither true nor false: nothing of the graph is shown
+
+***
+
+##### Type Literal
+
+\{ `error`: `unknown`; `kind`: `"failed-style"`; `of`: `Node` \| `Edge`; \}
+
+`nodeStyle` or `edgeStyle` threw for this node or edge: it has the next lower style
+
+###### error
+
+> `readonly` **error**: `unknown`
+
+###### kind
+
+> `readonly` **kind**: `"failed-style"`
+
+###### of
+
+> `readonly` **of**: `Node` \| `Edge`
+
+The one that the function was asked for
+
+***
+
+##### Type Literal
+
 \{ `field`: `string`; `kind`: `"unusable-style"`; `of?`: `Node` \| `Edge`; `value`: `unknown`; \}
 
-A colour that cannot be read, a size of 0, an unknown shape: the next lower style's value is used
+A colour that cannot be read, a size of 0, under 0.01 or over 200, a width over 50, an unknown shape: the next lower style's value is used
 
 ###### field
 

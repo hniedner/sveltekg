@@ -348,3 +348,14 @@ test.each([
   const at = new Map(places.map(([x, y], index) => [`${index}`, { x, y }]));
   expect(boxOf(at)).toEqual(box);
 });
+
+test.each(["hierarchical", "toString", null, 3])(
+  "a layout of %s, as from an address, is taken for auto",
+  (unknown) => {
+    const data = graph("a b c d", "a>b b>c b>d");
+    const options = {};
+    expect(layOut(data, unknown as "auto", options)).toEqual(
+      layOut(data, "auto", options),
+    );
+  },
+);

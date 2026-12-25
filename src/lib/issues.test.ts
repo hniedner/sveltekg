@@ -40,6 +40,18 @@ test.each([
   expect(unheard([], [issue(value)])).toHaveLength(1);
 });
 
+test.each<[string, (one: unknown) => DataIssue]>([
+  ["node", (one) => ({ kind: "unusable-node", node: one })],
+  ["edge", (one) => ({ kind: "unusable-edge", edge: one })],
+])(
+  "each unusable %s that is an object is an issue of its own; what is no object is one for all",
+  (_, unusable) => {
+    const [one, two] = [{}, {}].map(unusable);
+    const none = [null, 5, "x"].map(unusable);
+    expect(unheard([], [one, two, ...none])).toEqual([one, two, none[0]]);
+  },
+);
+
 const unplaced = (of: typeof node): DataIssue => ({
   kind: "unplaced-node",
   node: of,
@@ -107,9 +119,32 @@ test.each<[string, DataIssue, string[]]>([
   ["a style of a text", issue("red"), ["color", '"red"']],
   ["a style of a number", issue(-1), ["color", '"-1"']],
   ["a style without a text form", issue(circular), ["color", "object"]],
+  [
+    "a style function that failed",
+    { kind: "failed-style", of: node, error: undefined },
+    ["style function failed"],
+  ],
+  ["a node without an id", { kind: "unusable-node", node: {} }, ["no id"]],
+  ["an edge of no use", { kind: "unusable-edge", edge: null }, ["edge", "no"]],
 ])("a warning of %s says what it is about", (_, one, words) => {
   const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
   warn(one);
   expect(warned).toHaveBeenCalledOnce();
   for (const word of words) expect(warned.mock.calls[0][0]).toContain(word);
+});
+
+test("a filter that fails is told with what it says, once for the same data", () => {
+  const filter = (error: unknown): DataIssue => ({
+    kind: "failed-filter",
+    error,
+  });
+  const both = [filter(new Error("no rights")), filter(new Error("no rights"))];
+  expect(unheard([], both)).toEqual([both[0]]);
+  const heard = vi.spyOn(console, "warn").mockReturnValue();
+  warn(both[0]);
+  warn(filter("a text"));
+  expect(heard.mock.calls.map(([said]) => String(said))).toEqual([
+    expect.stringMatching(/nothing of the graph is shown: no rights/),
+    expect.stringMatching(/nothing of the graph is shown: it threw no error/),
+  ]);
 });

@@ -119,3 +119,14 @@ test("between two loops of a node there is no less room with wide lines than wit
   expect(room(1)).toBeGreaterThan(0);
   expect(room(6)).toBeGreaterThanOrEqual(room(1));
 });
+
+test("from the twelfth on the loops of a node are as large as that, or hundreds of them would cover the graph", () => {
+  expect(reachOf(10, 2, 11)).toBeGreaterThan(reachOf(10, 2, 10));
+  expect(reachOf(10, 2, 3_000)).toBe(reachOf(10, 2, 11));
+});
+
+// As the middle one of three edges between two nodes is: names look at every piece of a line
+test("a curve that is not bent is one straight piece", () => {
+  const line = { path: "curved", curvature: 0 } as const;
+  expect(pointsOf(from, to, line)).toEqual([0, 100, 200, 100]);
+});

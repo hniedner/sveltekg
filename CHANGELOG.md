@@ -1,5 +1,217 @@
 # @coding_doc/sveltekg
 
+## 0.2.0
+
+### What changes for you
+
+Everything that behaves otherwise than in 0.1.0, for who changes nothing in the application. New features stand further down, with more on each of these.
+
+#### Refused, or done more carefully
+
+**`showNode`, `showEdge`**
+
+- Before: Any answer that JavaScript takes for true showed the node: a promise, the text `"false"`, `-1`.
+- Now: Only `true` shows it. `false`, `null` and nothing hide it. With any other answer, also a number, and where the function throws, nothing of the graph is shown: "This graph cannot be shown." stands in its place, and `ondataissue` hears of `failed-filter`, whose `error` says why. Before, a function that threw took more than the graph away, in SvelteKit the whole page.
+- Who notices: Functions that answer with a number, a text or an object, or that are `async`.
+- What to do: Answer `true` or `false` at once: `Boolean(node.count)` in place of `node.count`. TypeScript finds such functions; in JavaScript look at each, also at those that answer so for some nodes only.
+
+**Names and types of all nodes stand in the source of a page rendered by a server**
+
+- Before: The page had a summary only, with the numbers of nodes and edges.
+- Now: It has the whole graph as text: the name and type of each node and all edges by relation, up to 5,000 nodes and edges together and 500,000 letters. Who opens the page, or a search engine, can read them without a click and without a script. What `showNode` and `showEdge` hide is not in it, nor is `data`.
+- Who notices: Every application that renders on a server, as SvelteKit does by default. With 2,000 nodes and 3,000 edges the page is about 40 kB larger, compressed.
+- What to do: Hand over on the server only what the visitor may read; what a `load` function of SvelteKit answers is in the source in any case. To keep the graph out of the source, render it in the browser only: `{#if browser}<GraphView … />{/if}`, in SvelteKit 3 with `import { browser } from "$app/env"`, in SvelteKit 2 from `"$app/environment"`. The summary and the room for the drawing then come with the script too, so give the element around it a height.
+
+**Sizes**
+
+- Before: Any number over 0.
+- Now: `size` and `borderWidth` from 0.01 to 200 pixels, `width` from 0.01 to 50, both widths also 0. Any other is not used, and told to `ondataissue`: the next lower style's, or the usual size, stands in, and not the nearest bound.
+- Who notices: Styles that are reckoned from data.
+- What to do: Keep them in these bounds, as [the guide's `scale`](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#by-the-properties-of-nodes-and-edges) does.
+
+**Odd records**
+
+- Before: One that was `null`, or had a field of which no text can be made, could keep the graph from being drawn.
+- Now: It is left out and told: `unusable-node`, `unusable-edge`. An `id` is a text or a number.
+- Who notices: A `switch` over `kind` in `ondataissue` that names all kinds, and what reads `issue.node` or `issue.edge` without a look at the kind.
+- What to do: Add these two, whose `node` and `edge` are `unknown`, `failed-style`, which has the node or edge in `of` and the `error`, and `failed-filter`.
+
+**A style function that throws**
+
+- Before: The graph was not drawn.
+- Now: That node or edge has the next lower style, and `failed-style` is told.
+- Who notices: Who relied on the error.
+- What to do: Listen to `ondataissue`.
+
+**Odd options**
+
+- Before: An unknown `layout` or `direction` was an error; `null` as `layout` drew nothing, and as `draggable` or `controls` was off.
+- Now: An unknown one is `auto`, and `null` is the default.
+- Who notices: Settings that are read from an address or a store.
+- What to do: Nothing; to turn one off write `false`.
+
+**`nodeTypes`, `typeLabels`**
+
+- Before: Any words of any length.
+- Now: Words are a text or a number, of which the first 200 letters are used.
+- Who notices: Very long words for types.
+- What to do: Shorten them.
+
+**An open menu whose items change**
+
+- Before: The focus and a press stayed on the place in the list, so that another item than the one meant could run, as "Delete" for "Rename".
+- Now: They stay on the item. Where that is gone the menu itself has the focus, and Enter runs nothing. The same holds for the matches of `GraphSearch`, the legend and the links in the text.
+- Who notices: Menus that show "Loading" first; tests that expect the first new item to have the focus.
+- What to do: Nothing; the first arrow key goes to the first item.
+
+**A focused node that goes**
+
+- Before: The next key acted on the node beside it at once.
+- Now: Space, Enter and the menu's keys do nothing for half a second.
+- Who notices: Tests that press a key right after such a change.
+- What to do: Press an arrow key first, or wait.
+
+**Several nodes with one `id`**
+
+- Before: `GraphSearch` and `findNodes` found all of them.
+- Now: They find the first, which is the one that is drawn.
+- Who notices: Data with ids that repeat.
+- What to do: Make them differ; `duplicate-node` tells of them.
+
+**Layout functions**
+
+- Before: They got the component's own arrays.
+- Now: They get copies.
+- Who notices: One that sorted them, which gave nodes each other's colours.
+- What to do: Nothing.
+
+#### Looks different
+
+**A page with a dark `color-scheme`**
+
+- Before: The drawing stayed white.
+- Now: It is dark, with its labels, the map, the samples of the legend and the PNG picture.
+- Who notices: Pages with `color-scheme: dark`, or `light dark` for a reader whose system is dark; colours that you chose for a white ground.
+- What to do: `--skg-drawing: #ffffff` keeps it light, with black labels.
+
+**`radial` with more than about 100 nodes**
+
+- Before: Branches of one width.
+- Now: Each branch by what hangs on it, on larger rings: fewer crossings, and smaller nodes where the graph is seen whole.
+- Who notices: Pictures that are compared.
+- What to do: Take new ones.
+
+**More than twelve loops at a node**
+
+- Before: Each was larger than the one before.
+- Now: From the twelfth on they are of one size.
+- Who notices: Nodes with very many edges to themselves.
+- What to do: Nothing.
+
+**The place of `GraphSearch`**
+
+- Before: A line for what it says, as "7 nodes found", was kept free beside or under the field.
+- Now: No line is kept free: the search takes up to 32 pixels less, and what comes after it stands higher. What it says lies over the page, under the field.
+- Who notices: Pages with a search, and pictures of them; your own rules for `.skg-said` and `.skg-options`.
+- What to do: Give it a margin if you want the room back.
+
+**More names, and smaller heads of arrows**
+
+- Before: In a graph that is seen whole a name without free ground was left out. The head of an arrow went by the width of its line.
+- Now: Up to a dozen such names stand over a few lines, on a ground of their own; `radial` names the heads of families so in graphs of any size. Another name may give way for them or stand elsewhere. A head is no wider than the node it points at, less a little: smaller at dots, and under wide lines at nodes of any size.
+- Who notices: Pictures that are compared.
+- What to do: Take new ones.
+
+**Without scripts**
+
+- Before: The empty drawing, the search and the choice of layouts were there and did nothing.
+- Now: They are hidden, and the graph is there as text. The buttons over the drawing and its role `application` come with the script and are not in the source of a server's page.
+- Who notices: Readers and tests without scripts.
+- What to do: Nothing.
+
+**The overview map in a drawing under 534 pixels wide**
+
+- Before: 160 by 104 pixels.
+- Now: Three tenths of the width.
+- Who notices: A rule of yours for `.skg-minimap` that sets one side only.
+- What to do: Set both.
+
+#### For those who write tests, CSS or types
+
+**The graph as text**
+
+- Before: A link was called by its relation and its node, and types were not said.
+- Now: A link is called by its node alone, in a group that is called by the relation with its colon, as "part of:". Where nodes have several types each entry says its own: "Heart, organ", in the words of `messages.node`, which so far were for the drawing's button only. A text with more than 20 buttons has one more before it and one after it, by which the keyboard passes them.
+- Who notices: Tests that find them by name; complete `messages` objects in TypeScript.
+- What to do: Look for the button `Heart` within the group `part of:`, and for `Heart, organ` as the entry, which is a button with `onnodeclick` and plain text without. A test that looks for the button `Heart` alone now finds the link in another entry. If your types are codes, give `GraphView` the same `typeLabels` as `GraphLegend`, or the codes are read. Add the texts `toEnd`, `toStart` and `refused`.
+
+**sigma, and how much a page loads**
+
+- Before: sigma `~4.1.2`. About 16 kB at once and 163 kB when a graph is shown, compressed.
+- Now: sigma at exactly 4.1.2. About 18 kB and 168 kB.
+- Who notices: Applications updated with npm, which may keep a newer sigma beside this one, 6 kB more; those that use sigma themselves; checks of a page's size.
+- What to do: Run `npm dedupe` after the update. Use the same version of sigma if you use it yourself.
+
+### Known limits
+
+- **How many graphs a page can hold.** Chromium and WebKit keep 16 drawings at once, Firefox at least 20. With more the browser stops the oldest: a sentence and the graph's text stand in its place.
+- **How large a graph can be.** It is made for a few thousand nodes. `force` goes on settling for about 7.5 seconds at 5,000 nodes on a fast Mac. With 4,000 nodes and 79,000 edges the page stands still for about 4 seconds there, and for 16 without a graphics card. Limit what others can hand in.
+- **Hiding is no protection.** The page has all the data that you hand in, also what `showNode` hides.
+- **A graph that changes more often than about twice a second** in `force`, `hierarchy` or `radial` shows the names of new nodes once it rests, and may grow out of the view: call `fit()`.
+- **Under CSS `zoom`**, not under a transform nor the browser's own zoom: `GraphMenu` opens at its point times the zoom, as in 0.1.0, so hand it a point that is divided by it, `at={{ x: x / 1.4, y: y / 1.4 }}` under `zoom: 1.4`, or place it outside what is zoomed. In WebKit give the overview map its width and height in pixels, or it is misdrawn. Firefox applies the zoom twice to the height of the drawing, which it did not in 0.1.0.
+- **In Safari's engine** a graph that stays on the page is stopped after some fifteen drawings beside it have come and gone: of a graph in a dialog that is opened and closed, or of one that has no nodes for a moment between two data sets. Its text stays; a `{#key}` around it makes it anew.
+- **In a closed shadow root** clicks on the drawing do nothing. Use an open one, `attachShadow({ mode: "open" })`: all works there.
+
+### Minor Changes
+
+- d2ce9ea: On a page whose `color-scheme` is dark the drawing now turns dark by itself, with its labels, the overview map, the legend's samples and the PNG picture, and it follows when the scheme changes. Before, it stayed white until the application set `--skg-drawing` and `--skg-label`. To keep it light on a dark page set `--skg-drawing: #ffffff`; colours that you give in `graphStyle`, `nodeStyle` or `edgeStyle` stay as they are, so see that they show on a dark surface too. Nothing changes on a light page or one that sets no `color-scheme`. When a token changes its colour the labels now take it at once.
+- a1a796e: `radial` names the heads of families: a node with three or more under it has its name also where only lines are, on a ground over them. The picture of a large graph says what each of its fans is. With `labels="pills"` `hierarchy` names more of them too.
+- 74aa758: `fitNodes(ids)` shows some nodes with their names, such as the selection, the matches of a search or a node with its neighbours, and keeps them in view until the user moves it or the graph changes.
+- aa6fef3: `--skg-height` can be a percentage: the graph with the line of its text then fills that share of the element around it, in a flex or grid pane too, and the open text scrolls in it. Until now the drawing had no height then. Lengths stay what they are.
+- 74aa758: `GraphView` tells which node the user points at, by the mouse, a pen or the keyboard's focus: `onnodepoint` hears of the node, and of `undefined` when there is none. `pointedNode` draws a node as if the pointer were over it, for one that is pointed at in another view, such as a table. Nodes that only pass under a mouse at rest, while the view or a layout moves, no longer look hovered.
+- b6885fa: The graph as text is quicker to get through: a link to another node is called by that node alone, in a group with the name of the relation, instead of repeating the relation each time, and a text with more than 20 buttons has one before it that leads past them and one after it that leads back. Their words are the new `messages` `toEnd` and `toStart`. Tests of yours that find such a link by a name with the relation in it need the name of the node, within the group.
+- 3663d9f: `radial` with more than about 100 nodes gives each branch its share of the circle by what hangs on it: in a tree no two lines cross any more, but for those of a very large family far from the middle. The rings are larger where that needs more room, so that such a graph seen whole has smaller nodes than before.
+- b0bda62: `showNode` and `showEdge` that answer with anything but `true`, `false` or nothing at all, as a promise, a text, a number or another object, or that throw, have nothing of the graph shown, on a server too, and the graph's place says so; before, they showed what they may have been about to hide. Write `showNode={(node) => Boolean(node.count)}`, not `node.count`. The guide says that `showNode` hides and does not protect, and that `GraphSearch` finds what is in the `nodes` it is given.
+- `gestures="shared"` leaves a plain wheel and one finger to the page, so that a page around the drawing scrolls; the wheel zooms with Ctrl or Cmd held, and two fingers move and zoom the view.
+- 90c5df7: More names in small graphs, above all in `hierarchy`: where the whole graph is seen, up to a dozen names that find no free
+  ground stand over a few lines. The head of an arrow is smaller where
+  it points at a small dot, so a graph in a narrow view, whose nodes are dots, can be read.
+- 8377cf1: A page rendered by a server has the whole graph as text, up to 5,000 nodes and edges together with up to 500,000 letters, so that it can be read before the script is there and without one. Until then it has no buttons that do nothing and says that the drawing is busy. Where scripts are off, the empty drawing, the search and the choice of layouts are hidden.
+- 1e5a5ad: The token `--skg-text-height` gives the open graph as text a largest height, in which its list scrolls. Without it the text is as long as it takes, as before.
+- b8685fc: `GraphView` takes `typeLabels`, as `GraphLegend` does: the words for the types stand on the hovered edge, in the name of the button over the current node and in the graph as text. The graph as text now says the type of each node, with or without `typeLabels`, unless all nodes have the same.
+- 8377cf1: Data that nobody has checked no longer take the graph away. `ondataissue` hears of four more kinds, which a `switch` over `kind` may want to name: `failed-filter` for `showNode` and `showEdge`, `unusable-node` and `unusable-edge` for a record that is no object, has no id that is a text or a number, or a field of which no text can be made, which is left out, and `failed-style` for a node or edge for which `nodeStyle` or `edgeStyle` threw, which has the next lower style. A `size` or `borderWidth` is used from 0.01 to 200 pixels and a `width` to 50; any other is not used, and told; `borderWidth` and `width` can still be 0. Before, one very large node, or many loops at one, held up the page while names were placed; loops from the twelfth on are now as large as that. A `layout` that is no layout's name, as from an address, is taken for `auto`, as is an unknown `direction`; `null` in `layoutOptions` counts for nothing, as does what is no list in `hierarchyTypes` or `center`. `nodes` and `edges` of `null` are none. A layout function gets arrays of its own: one that sorted them gave nodes each other's colours.
+  
+  A name with a character that turns the direction of reading no longer turns the id beside it in `GraphSearch` or the names after it in the text. Labels that look the same have their ids in the search, also where they differ in characters that are not seen or in how an accent is made up. Of several nodes with one id the search finds the one that is drawn. An edge whose label shows nothing is named by its type in the text. `flyTo` goes to a node whose id is a number too.
+  
+  `GraphLegend` takes types that read alike, as `1` and `"1"`, which kept the page from starting, and a list of tens of thousands no longer holds up the page or the server. Of the words in `typeLabels` the first 200 letters are used.
+
+### Patch Changes
+
+- 5856026: A menu that changed while it was open could run another item than the one that was pressed or had the focus, such as "Delete" in place of "Rename"; and the search could choose another node than the one that was pressed. What is pressed or has the focus now stays what it was. Where that item goes, the menu itself has the focus, and Enter chooses nothing. The click of a finger, which a browser gives to what is under it when it is lifted, counts for what it came down on only. A key that was on its way when the focused node went no longer acts on the node beside it. A finger that rests on an edge that goes meanwhile asks for no menu, and the button on the current node names none that is hidden, also while the browser has taken the drawing away.
+- After the page was zoomed, or the window moved to a screen with other pixels, a click could be on another node than the one that was seen, until the drawing got another size: nodes were drawn beside their names. The drawing now follows at once. In a page or part that is shown at another scale, by CSS `zoom` or a transform, the pointer missed the nodes; it is now on what is seen.
+- A node whose label has changed no longer shows the old one until names are chosen again, which took as long as the graph went on changing. In a shadow root `--skg-height` works as in the page. An entry of the legend that goes with the focus leaves it to the legend.
+- 5cde552: The search is quicker in labels with many accents on one letter.
+- cdf2be5: The first picture of a graph comes earlier. At 99 nodes in `hierarchy` it takes 125 ms instead of 170 in Chromium on an Apple M4 Max. The browser makes only those programs of the drawing that it needs, and makes them side by side where it can. The picture is the same. The package now takes sigma at exactly 4.1.2, on whose inner ways this rests.
+- 660a503: The guide says where to set the tokens so that the legend has them too, which lines of SvelteKit's configuration keep its own element for route changes working under a strict policy, and where all English words stand for a translation.
+- 030b040: A `force` layout waits while its graph is hidden, as by `display: none`, and goes on when it is shown. `toPng()` with `prefers-reduced-motion`, which waits for the end of such a layout, so waits until the graph is shown.
+- 56a255e: In `GraphView` a `layout`, `draggable` or `controls` that is `null` now takes its default, as `undefined` does; before, `null` as the layout drew nothing, and the other two were off.
+- 44fbe54: A node that is dragged out of the drawing and let go there no longer looks as if the pointer were still over it.
+- ce532f4: The README and the guide show how to link the graph with a table, such as SvelteDT.
+- 5884965: A graph that is flown to a node while its panel slides open, at the moment when the drawing is 60 pixels high, no longer stays empty for good. On a slow machine a graph in a panel that slides open is laid out for the size at which the panel stops, and no longer for one on its way.
+- 3b09d1c: A click, a long press and a secondary click count for what was pressed, also where what the page shows on `oncurrent` has pushed the drawing away from under the pointer; before, the click was lost, and the menu was that of what was there by then.
+- d946ceb: `force` lays out a small graph with more than 300 edges sooner: it no longer tries places for each node there. In the graph as text a long name stands in full in its node's own entry, and by its first 200 characters in those of its neighbours.
+- ff64493: Names no longer run over their ground, their neighbours or the edge of the view in a page whose language has another font for
+  the same letters, as Japanese has, or that sets its letters apart: the layout measured them as in no page at all.
+- 2bb96e8: The first picture of a large graph comes earlier: its names are measured once, and the graph is read once to find room for
+  them and to place them.
+- c6c7e14: The guide says which browsers draw the graph on a machine without a graphics card, how fast, and which settings decide it.
+- ab9bb7b: On Windows the first picture of a graph comes in about 1.4 seconds instead of more than 6 (Chrome on a machine without a graphics card, 99 nodes, in every layout). All lines of edges are now one short program for the graphics card, where each kind had its own. They look and run as before.
+- 946b3bf: A tap with a pen on a tablet, whose browser sends the events of a finger for it as well, is one click and no longer two.
+- 977beb7: The links in the README of the installed package lead to the repository; before, they led to files that are not in the package.
+- 38c9602: `relayout()` in the same step in which the application gives the graph another size lays it out for that size, also where an effect of the application's own sets it after the graph's. Until now it could be laid out for the size it had before.
+- 62d647a: What `GraphSearch` says of its matches, as how many there are, stands under the field over the page, with the matches below it, and no longer moves what is beside the search. In a drawing less than 534 pixels wide the overview map takes three tenths of the width, and its height goes with its width. A rule of yours for `.skg-minimap` that sets both holds as before; where it sets one of them, set the other too.
+- 100f467: When the drawing gets another size, as by a divider that is dragged, each frame has the graph and its names for that size. Until now many frames had stretched names and no graph, and a graph that was shown again came with an empty frame and one with lines too heavy.
+
 ## 0.1.0
 
 ### Minor Changes

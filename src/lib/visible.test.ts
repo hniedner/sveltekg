@@ -34,3 +34,24 @@ test.each([
 ])("%s it is the same data object", (_, showNode, showEdge) => {
   expect(visibleData(data, showNode, showEdge)).toBe(data);
 });
+
+test.each(["showNode", "showEdge"] as const)(
+  "with a promise from %s, or where it throws, nothing is shown, and why is told",
+  (name) => {
+    const fails = [
+      () => Promise.resolve(false) as unknown as boolean,
+      () => {
+        throw new TypeError("no rights yet");
+      },
+    ];
+    for (const [i, fail] of fails.entries()) {
+      const [node, edge] =
+        name === "showNode" ? [fail, undefined] : [undefined, fail];
+      const { failed, ...rest } = visibleData(data, node, edge);
+      expect(rest).toEqual({ nodes: [], edges: [] });
+      expect(failed?.kind).toBe("failed-filter");
+      const { error } = failed as { error: Error };
+      expect(error.message).toMatch(i === 0 ? /not with a promise/ : /rights/);
+    }
+  },
+);

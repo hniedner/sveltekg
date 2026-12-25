@@ -21,10 +21,17 @@ Nodes need `id` and `label`, edges `source` and `target`; both may have a `type`
 own types: `GraphView<Concept, Relation>` hands them back as they are.
 
 Another array is other data. Keep one array while the data stays: an inline `[]` is another on every update. The same holds
-for `graphStyle`, `layoutOptions` and the functions that answer for a node or an edge.
+for `graphStyle` and the functions that answer for a node or an edge.
 
-`ondataissue` hears of what is not drawn as given: a repeated id, an edge without both its nodes, a style value that cannot
-be used, a layout that failed. Without it a development build warns in the console.
+`ondataissue` hears of what is not drawn as given: a record without an id that is a text or a number, or with a field of which no text can be made, a
+repeated id, an edge without both its nodes, a style value that cannot be used, a style function or a layout that failed. Without it a development build warns in the console.
+
+Where others decide how much data there is, limit the nodes and edges before you hand them over. The package draws all it is
+given, and the page stands still while it does: with 4,000 nodes and 79,000 edges about 4 seconds on a fast Mac, 16 where
+there is no graphics card.
+
+Two edges with the same ends, `type` and `label` are drawn as one line, in the style of the first; the text and the counts
+have both.
 
 ## Styles
 
@@ -33,7 +40,7 @@ be used, a layout that failed. Without it a development build warns in the conso
 answer for a single one, and `graphStyle.states` sets how muted, hovered and selected ones look. Field by field the later of these wins: for all, by type, the function's answer, then muted, hovered and selected.
 
 - Shapes are `circle`, `square`, `diamond`, `triangle`, `octagon` and `rectangle`.
-- `size` is a node's radius.
+- `size` is a node's radius. It and `borderWidth` are used from 0.01 to 200 pixels, the `width` of an edge to 50, and both widths also as 0.
 - Colours are hex, or `rgb()` with commas: the drawing is no HTML and knows no CSS variable.
 - Sizes are pixels wherever there is room. In a crowd all things are drawn smaller together, down to dots, and grow to
   their size as the view comes closer. Hovered, selected and spotlit nodes stay large.
@@ -90,12 +97,12 @@ a size, and an edge is the wider the more it rests on:
     least +
     (most - least) * Math.min(1, Math.max(0, (value - from) / (to - from)));
 
-  const nodeStyle = ({ data }) => ({
-    ...LOOKS[data.status],
-    size: scale(data.uses, [0, 500], [6, 18]),
+  const nodeStyle = (node) => ({
+    ...LOOKS[node.data.status],
+    size: scale(node.data.uses, [0, 500], [6, 18]),
   });
-  const edgeStyle = ({ data }) => ({
-    width: scale(data.sources, [1, 20], [1, 5]),
+  const edgeStyle = (edge) => ({
+    width: scale(edge.data.sources, [1, 20], [1, 5]),
   });
 </script>
 
@@ -162,7 +169,7 @@ are written:
 | `concentric` | the nodes with the most edges in the middle                                                          |
 | `grid`       | rows and columns                                                                                     |
 
-`auto` is the default, and chooses by the data alone:
+`auto` is the default, also for a name that is none of these, and chooses by the data alone:
 
 1. Where one node is joined to more than half of the others, three at least, it is `radial`.
 2. Otherwise it is `hierarchy` where most edges are of the `hierarchyTypes` or all of them are nearly a tree, and `force`
@@ -194,7 +201,7 @@ may stay up to half as large again as it has to be, so that one node more or les
   are alike. A low and wide view so rather has the parents on top. With edges from parent to child take `TB` or `LR`.
 - `center`: the ids in the middle of `radial`; without it the node with the most edges.
 
-Which way your edges lead decides `direction`. Both of these draw the organ above the heart:
+Which way your edges lead decides `direction`. Both of these draw the organ above the heart or at its left:
 
 | Your edge says       | `source` | `target` | `direction`          |
 | -------------------- | -------- | -------- | -------------------- |
@@ -256,8 +263,12 @@ told to `ondataissue`. The package does not test or maintain other layouts.
 ## State and events
 
 The application owns the state and passes it in: `selected` (ids), `spotlight` (the id of a node: all but it and its
-neighbours is muted), `pointedNode` (the id of a node that looks as if the pointer were over it), `showNode` and `showEdge` (what they hide keeps its place). It hears of `onnodeclick`,
+neighbours is muted), `pointedNode` (the id of a node that looks as if the pointer were over it), `showNode` and `showEdge` (what they hide keeps its place; they answer true or false at once, and protect nothing, since the page has all the data). It hears of `onnodeclick`,
 `onnodedblclick` and `onbackgroundclick`. The second argument of a click on a node says whether it is `additive`, with Ctrl, Cmd or Shift: for a selection of several. On a Mac a click with Ctrl is the secondary one, which asks for a menu: there it is Cmd or Shift. A node can be dragged and stays there until the next layout, unless `draggable={false}`. `controls={false}` takes the buttons to zoom away.
+
+`showNode` and `showEdge` answer `true` or `false`; `null` and nothing hide. With any other answer nothing of the graph is shown,
+as it is not known what is to be hidden, nor where one of them throws: a sentence stands in its place, on a server too, and
+`ondataissue` hears of `failed-filter`. Of a number, as `node.count`, make `Boolean(node.count)`.
 
 Over the drawing the wheel zooms and one finger moves the view, and the page does not scroll. Where the view lies in a page
 that scrolls, above all on a phone, give it `gestures="shared"`, or a finger that comes down on the drawing never gets past
@@ -283,6 +294,9 @@ not move the view from it.
 
 ## Opening nodes and other data
 
+A graph that changes more often than about twice a second in `force`, `hierarchy` or `radial` shows the names of new nodes once it
+rests: gather what comes that fast.
+
 An explorer starts small and adds what the user asks for. Change the data and, in the same step, say what is to be in view:
 nothing has to be awaited. The methods act on the data as they are once your change is on the page, and wait for a drawing
 that is still loading.
@@ -302,7 +316,7 @@ that is still loading.
   let graph = $state<GraphView>();
 
   const keyOf = ({ source, target, type }: GraphEdge) =>
-    `${source} ${type} ${target}`;
+    JSON.stringify([source, type, target]);
 
   async function open({ id }: GraphNode) {
     const more: { nodes: GraphNode[]; edges: GraphEdge[] } = await load(id);
@@ -339,7 +353,8 @@ To point the neighbours out and leave the rest there, `spotlight` is enough.
 **Another data set.** When two or more nodes are in both, as in another extract of the same terminology, the graph takes it for
 one that has grown or shrunk, and keeps its picture and the layout that `auto` has chosen. Call `relayout()` in the same step as
 you hand it in: it is then laid out as if it were the first. A `{#key}` around `GraphView` does so too, and makes everything
-anew: the drawing, the focus in it and whether the text is open.
+anew: the drawing, the focus in it and whether the text is open. An answer that is still on its way then, as in `open` above,
+belongs to the data before: leave it out.
 
 **What is hidden or gone** stays in what you hold. A node in `selected` or `spotlight` that is hidden or no longer there is
 passed over, and is marked again when it is back. Clear it yourself where a panel beside the graph would go on showing it.
@@ -347,7 +362,8 @@ passed over, and is marked again when it is back. Clear it yourself where a pane
 ## Parts
 
 - **`GraphSearch`** finds nodes by label or id as the user types and hands the chosen one to `onchoose`.
-  `findNodes(nodes, query, limit)` is the search alone.
+  `findNodes(nodes, query, limit)` is the search alone. Both find what is in the `nodes` they are given: where `showNode` hides
+  some in the graph, pass them `nodes.filter(isShown)`.
 - **`GraphLegend`** lists the types with samples from the same `graphStyle`. With `ontoggle` its entries are buttons; you hold
   what is hidden, pass it to `hidden` and leave it out by `showNode` and `showEdge`. `typeLabels` gives the types [other words](#types-in-words), and `nodeTypes` and `edgeTypes` say which are listed.
 - **`GraphLayoutChooser`** is a select of the `layouts` you offer. Pass what `onlayout` reports as `resolved`, and it names the layout that `auto` stands for.
@@ -383,6 +399,9 @@ passed over, and is marked again when it is back. Clear it yourself where a pane
     onclose={() => (at = undefined)}
   />
   ```
+
+  Its items may change while it is open. What is pressed or has the focus then stays what it was; where that item goes, the
+  menu itself has the focus, and Enter runs nothing. Items with one label cannot be told apart, so give each its own.
 
 - **What else you put between the tags** of `GraphView` lies over the drawing, positioned by your own rules.
 
@@ -545,7 +564,8 @@ selection (`additive`); a Mac may keep Space with Ctrl or Cmd for itself, so nam
 without the clicks that come before one of the mouse: where a click selects and a double click opens, let the double click
 select too. `+`, `-` and
 `0` zoom, and Shift with an arrow key moves the view. The focus is on a button over the current node, and `oncurrent` hears
-which that is.
+which that is. Where that node goes, the one nearest to it has the focus: Space, Enter and the keys for a menu then do nothing
+for half a second, as they may have been meant for the one that is gone.
 
 "Graph as text" under the drawing lists every node with its [type](#types-in-words) and the edges that leave it and those that arrive, by relation. The node at
 the other end is a button that goes to its entry. It is called by that node alone, in a group that is called by the relation. Each
@@ -587,6 +607,9 @@ For those who look after such machines, as virtual desktops often are:
   drawing back where Chrome gives none, as on Linux. Chrome calls it unsafe and is going to remove it, so weigh that first.
 - Products that show a remote desktop have settings of their own and were not tried. Where the graph is text, a sentence
   over it says so.
+
+A page can have 16 graphs drawn at once in Chromium and WebKit, and in Firefox at least 20, as tried in December 2026. With more
+of them the browser stops the drawing of the oldest. A sentence in its place says so, and its text can be read.
 
 A drawing that could not be loaded, as when the network failed for a moment, is not tried again by itself. It is when the
 component is mounted anew, by a `{#key}` around it for example.
@@ -645,6 +668,11 @@ pane's height:
 - When your application switches the arrangement, as from beside the table to above it, call `graph.relayout()` in the same
   step. The graph is then laid out for the new shape and shown whole. That gives up where nodes were dragged to and the
   view that the user had, so do not call it for each step of a divider.
+
+**At another scale, and in a shadow root.** The page may be zoomed, moved to another screen, or show the graph larger or smaller by
+CSS `zoom` or `transform: scale()`; a rotated one is not reckoned with. Under `zoom` hand `GraphMenu` a
+point that is divided by it, as it stands at its point times the zoom of what it is in. In an open shadow root, import the stylesheet there;
+in a closed one clicks on the drawing do nothing.
 
 **A graph that is hidden, or gets another shape.** Hide it by CSS, as with `display: none`, and not by `{#if}`, which forgets where
 nodes were dragged to, the view, the node the keyboard was on and whether the text is open. When the drawing gets another shape, a graph
@@ -715,8 +743,11 @@ Tried with SvelteKit 3.7 in Chromium, Firefox and WebKit. Where another version 
 names its hash. If you leave the style refused, there is a message in the console, and in Firefox the page's title stands in the
 page after a change of route.
 
-The drawing library is loaded in the browser only. A server's page has the graph as text, under its summary and in words alone,
-up to 5,000 nodes and edges together, whose names take up to 500,000 letters there: each stands in its own entry, and once more for each end of an edge, by its first 200 letters; with 2,000 nodes and 3,000 edges that is about 30 kB, compressed. A larger graph has its
+The drawing library is loaded in the browser only. **A server's page has the names and types of all nodes in its source**, so hand
+over there only what the visitor may read, or render the graph in the browser only: in SvelteKit within `{#if browser}`, with
+`browser` from `$app/env` (`$app/environment` in SvelteKit 2) and a height for the element around it, as the room for the drawing then comes with the script. It has the graph as text, under its summary and in words alone,
+up to 5,000 nodes and edges together and up to 500,000 letters, counted as they are written there: a long name or type stands
+at each of its nodes and edges, though a name at the other end of an edge, and the words of `typeLabels`, by the first 200 letters only. With 2,000 nodes and 3,000 edges that is about 40 kB, compressed. A larger graph has its
 summary there, so put what matters of it in a `<noscript>` of your own if it is to be read without a script. The buttons over the
 drawing come with the script, the room for it is kept from the start, and the drawing is `aria-busy` until it is there. Where
 scripts are off the drawing, the search and the choice of layouts are hidden, and the text can be opened.

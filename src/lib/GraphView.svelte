@@ -20,8 +20,8 @@
   import { own } from "./own.js";
   import { PicturesAsked } from "./pictures-asked.svelte.js";
   import { handlersOf, Pointer } from "./pointer.js";
-  import { present, type Shown, type Wish } from "./present.js";
-  import { start, untracked, type Stage } from "./stage.js";
+  import { isOne, present, type Shown, type Wish } from "./present.js";
+  import { optionsOf, start, untracked, type Stage } from "./stage.js";
   import { marksOf } from "./states.js";
   import { resolveStyles } from "./style.js";
   import { areTyped, viewWords } from "./type-labels.js";
@@ -32,7 +32,7 @@
     PictureOptions,
     ResolvedLayout,
   } from "./types.ts";
-  import { visibleData } from "./visible.js";
+  import { issuesOf, noneOf, visibleData } from "./visible.js";
   import { webGL2 } from "./webgl.js";
   import { Wishes } from "./wishes.js";
 
@@ -93,7 +93,7 @@
       edgeStyle: own(sameEdgeStyle),
     }),
   );
-  const options = $derived(layoutOptions ?? {});
+  const options = $derived(optionsOf(layoutOptions));
   const givenLayout = $derived(layout ?? "auto");
   const sameLayout = $derived(untracked(own(givenLayout)));
   // Known once the script is there: what is offered before, as from a server, nobody would hear
@@ -114,8 +114,8 @@
   let textAsked = $state<boolean>();
   let text = $state<{ goTo(id: string): Promise<void> }>();
   let view = $state<HTMLElement>();
-  const isEmpty = $derived(data.nodes.length === 0);
-  const notice = $derived(isEmpty ? "empty" : (without ?? (lost && "lost")));
+  const none = $derived(noneOf(data, visible));
+  const notice = $derived(none || (without ?? (lost && "lost")));
   let shown: Shown | undefined;
   // The nodes are still on their way, which a user who prefers reduced motion is told instead of shown
   let moving = $state.raw<Positions["moving"]>();
@@ -260,7 +260,7 @@
     void asked;
     if (!without || !text) return;
     const { to } = wishes.take();
-    if (typeof to === "string") void untrack(() => text!.goTo(to));
+    if (isOne(to)) void untrack(() => text!.goTo(to));
   });
 
   // On its own: a style that changes with every frame would take each frame back
@@ -305,19 +305,19 @@
     if (now) untrack(() => onlayout?.(now === "own" ? undefined : now));
   });
 
-  $effect(() => tell(data, [...data.issues, ...styles.issues]));
+  $effect(() => tell(data, issuesOf(visible, data, styles)));
 
   // With the last node that is shown, or with the drawing, goes what may hold the focus. It hears of both at any time, but
   // not of other data, for which the text itself passes it on
   const isBare = $derived(visible.nodes.length === 0);
   $effect.pre(() => {
-    if (view && (isEmpty || isBare || without)) passFocusOn(view);
+    if (view && (none || isBare || without)) passFocusOn(view);
   });
 </script>
 
 <div bind:this={view} class="skg" role="group" aria-label={label}>
   <GraphNotices {words} notice={notice || (slow && "slow")} {arranging} />
-  {#if !isEmpty}
+  {#if !none}
     {#if !without}
       <div class="skg-stage">
         <GraphKeys

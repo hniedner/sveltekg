@@ -296,6 +296,39 @@ test("chosen again when their nodes have moved onto each other, a name in full k
   expect(once(named(moved)(1)).get(0)).toBe(once(apart).get(0));
 });
 
+// All ways there are, as few words have them
+function widest(sums: number[], from: number, count: number): number {
+  const end = sums.length - 1;
+  if (count === 1) return sums[end] - sums[from];
+  const ways = Array.from({ length: end - count + 1 - from }, (_, i) => i + 1);
+  return Math.min(
+    ...ways.map((more) =>
+      Math.max(
+        sums[from + more] - sums[from],
+        widest(sums, from + more, count - 1),
+      ),
+    ),
+  );
+}
+
+test("the lines of a name are as even as any way to break it makes them", () => {
+  let seed = 5;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let round = 0; round < 300; round += 1) {
+    const sums = [0];
+    const words = 6 + Math.floor(random() * 5);
+    for (let i = 0; i < words; i += 1)
+      sums.push(sums[i] + Math.floor(random() * 5));
+    for (const count of [2, 3, 4, 6]) {
+      const { at, wide } = endsOf(sums, 0, count);
+      expect(wide).toBe(widest(sums, 0, count));
+      const lines = at.map((to, i) => sums[to] - sums[at[i - 1] ?? 0]);
+      expect([at.length, Math.max(...lines)]).toEqual([count, wide]);
+      expect(at.every((to, i) => to > (at[i - 1] ?? 0))).toBe(true);
+    }
+  }
+});
+
 test("two hundred letters in very short words are broken into six lines, and each end of a line is looked for only once", () => {
   const sums = [0];
   for (let i = 0; i < 100; i += 1) sums.push(sums[i] + 6 * (2 + (i % 2)));
@@ -310,6 +343,6 @@ test("two hundred letters in very short words are broken into six lines, and eac
   expect(at).toHaveLength(6);
   // Not more than a word longer than each would be
   expect(wide).toBeLessThan(sums[100] / 6 + 18);
-  // By six lines, a hundred words and the seventeen of a line; many millions where each way was gone through
-  expect(read).toBeLessThan(100_000);
+  // Not each way, nor each end of a line for each end of the one before
+  expect(read).toBeLessThan(10_000);
 });

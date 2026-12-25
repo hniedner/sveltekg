@@ -117,6 +117,31 @@ test.each(Object.entries(LIES))(
   },
 );
 
+test.each([
+  ["one node that is twenty times as large", 1, 0],
+  ["thousands of loops at one node", 0, 3_000],
+  ["both, and more of them than are looked at one by one", 100, 3_000],
+])(
+  "beside %s the names of the others look at few things",
+  (_, large, loops) => {
+    const nodes = SQUARE.map((place, i) => ({
+      ...place,
+      size: i < large ? 200 : 10,
+    }));
+    const marks = Array.from({ length: loops }, (_, i) => ({
+      ...{ ...nodes[0], ox: 0, oy: 0, free: 0, at: 0 },
+      // As those that stand around each other, which end at one size
+      r: 40 + 12 * Math.min(i, 11),
+    }));
+    const phases = [{ from: 0, to: Infinity, at: 1, by: 0 }];
+    const under = new Under(nodes, [], marks, phases);
+    const look = { heads: true, beyond: 0, most: 2 };
+    for (const node of nodes.keys()) under.until(node, SPOTS, 1, look);
+    // With one reach for all it was each of them
+    expect(under.looked / nodes.length).toBeLessThan(nodes.length / 8);
+  },
+);
+
 test("of nodes on one place the most important has a name, and the others have none in its way", () => {
   const data = graph("leaf hub other far", "leaf>hub other>hub far>hub");
   const at = (x: number) => ({ x, y: 2 });

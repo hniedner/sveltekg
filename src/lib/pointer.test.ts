@@ -145,8 +145,8 @@ test.each<[Under, string]>([
 test("a click is that of the node as it is by then, and none where it has gone since the press", () => {
   const { heard, double } = pointer();
   const renamed = { ...heart, label: "The heart" };
-  double({ node: lung, now: () => renamed });
-  double({ node: lung, now: () => renamed });
+  double({ node: lung, now: () => ({ node: renamed }) });
+  double({ node: lung, now: () => ({ node: renamed }) });
   double({ node: heart, now: () => undefined });
   expect(heard).toEqual([
     "click heart",
@@ -182,3 +182,47 @@ test("a press that is told once more is one: the click after it is the second of
     "no zoom",
   ]);
 });
+
+test("a double click on what has gone since its press does not zoom", () => {
+  const { heard, double } = pointer();
+  double({ node: heart, now: () => undefined });
+  expect(heard).toEqual(["no zoom"]);
+});
+
+test("a node that the application takes away at the second click is told of no double click", () => {
+  let isThere = true;
+  let clicks = 0;
+  const dblclick = vi.fn(() => true);
+  const it = new Pointer({
+    click: () => {
+      clicks += 1;
+      isThere = clicks < 2;
+    },
+    dblclick,
+    background: vi.fn(),
+  });
+  const under: Under = {
+    node: heart,
+    now: () => (isThere ? { node: heart } : undefined),
+  };
+  it.press(here, under);
+  it.click(event);
+  it.press(here, under);
+  expect(() => it.double(event, vi.fn())).not.toThrow();
+  expect(clicks).toBe(2);
+  expect(dblclick).not.toHaveBeenCalled();
+});
+
+test.each([
+  [10, 0, false],
+  [0, -10, false],
+  [11, 0, true],
+  [8, 8, true],
+])(
+  "a pointer that is let go %s px beside and %s px below where it was pressed has moved: %s",
+  (x, y, moved) => {
+    const { it } = pointer();
+    it.press(here, { node: heart });
+    expect(it.hasMoved({ x: here.x + x, y: here.y + y })).toBe(moved);
+  },
+);

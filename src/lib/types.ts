@@ -32,8 +32,10 @@ export interface GraphEdge {
  * of the other parts, are in `dist/messages.js` of the package
  */
 export interface GraphViewMessages {
-  /** In place of a graph without nodes. This and the next five are told by a screen reader when they come */
+  /** In place of a graph without nodes. This and the next six are told by a screen reader when they come */
   readonly empty: string;
+  /** In place of a graph of which `showNode` or `showEdge` does not say what is to be hidden */
+  readonly refused: string;
   /** In place of the drawing in a browser without WebGL2 */
   readonly unsupported: string;
   /**
@@ -111,14 +113,14 @@ export interface NodeStyle {
   /** What fills it */
   readonly color: string;
   /**
-   * The radius in pixels, more than 0. Where neighbours usually stand closer than 2.5 times the graph's own node style is
+   * The radius in pixels, from 0.01 to 200. Where neighbours usually stand closer than 2.5 times the graph's own node style is
    * wide, all nodes, borders and edges are drawn smaller by one factor, down to dots of 2.5 pixels; nodes that are selected,
    * hovered or in the spotlight stay near their size
    */
   readonly size: number;
   /** The colour of its border, seen where `borderWidth` is more than 0 */
   readonly borderColor: string;
-  /** In pixels, inside the shape; 0 is no border */
+  /** In pixels from 0.01 to 200, inside the shape; 0 is no border */
   readonly borderWidth: number;
 }
 
@@ -126,7 +128,7 @@ export interface NodeStyle {
 export interface EdgeStyle {
   /** The colour of its line and arrow */
   readonly color: string;
-  /** In pixels, where there is room, as the `size` of a node */
+  /** In pixels from 0.01 to 50 or 0, where there is room, as the `size` of a node */
   readonly width: number;
   /** Parallel edges are always curved apart */
   readonly curved: boolean;
@@ -173,6 +175,10 @@ export type DataIssue<
   Node extends GraphNode = GraphNode,
   Edge extends GraphEdge = GraphEdge,
 > =
+  /** No object, without an id, or its id, label or type cannot be written as text: it is left out */
+  | { readonly kind: "unusable-node"; readonly node: unknown }
+  /** No object, or one of its fields cannot be written as text: it is left out */
+  | { readonly kind: "unusable-edge"; readonly edge: unknown }
   /** Its id is taken: the first node with an id is drawn */
   | { readonly kind: "duplicate-node"; readonly node: Node }
   /** One of its nodes is not in the data, as in a part of a larger graph */
@@ -181,7 +187,16 @@ export type DataIssue<
   | { readonly kind: "unplaced-node"; readonly node: Node }
   /** The application's own layout threw, rejected or answered no Map: the graph is laid out by `force` */
   | { readonly kind: "failed-layout"; readonly error: unknown }
-  /** A colour that cannot be read, a size of 0, an unknown shape: the next lower style's value is used */
+  /** `showNode` or `showEdge` threw, or answered neither true nor false: nothing of the graph is shown */
+  | { readonly kind: "failed-filter"; readonly error: unknown }
+  /** `nodeStyle` or `edgeStyle` threw for this node or edge: it has the next lower style */
+  | {
+      readonly kind: "failed-style";
+      /** The one that the function was asked for */
+      readonly of: Node | Edge;
+      readonly error: unknown;
+    }
+  /** A colour that cannot be read, a size of 0, under 0.01 or over 200, a width over 50, an unknown shape: the next lower style's value is used */
   | {
       readonly kind: "unusable-style";
       readonly field: string;
@@ -246,7 +261,7 @@ export interface GraphLayoutChooserMessages {
   readonly automatic: (name: string, auto: string) => string;
 }
 
-/** The words for the types of nodes and edges, by the types. One without any is called as it is */
+/** The words for the types of nodes and edges, by the types; their first 200 letters are used. One without any is called as it is */
 export interface GraphTypeLabels {
   /** By the `type` of a node */
   readonly node?: Readonly<Record<string, string>> | undefined;

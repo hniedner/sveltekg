@@ -1,5 +1,11 @@
 // What lies under the names of a graph: its lines, its nodes and the heads of its arrows.
-import { linesIn, placesIn, sizingOf, type Sizes } from "./cells.js";
+import {
+  linesIn,
+  placesIn,
+  sizingOf,
+  type Sizes,
+  type Sizing,
+} from "./cells.js";
 import { around, Search, strikes } from "./search.js";
 import { GAP, type Spot } from "./spots.js";
 import type { Phase } from "./swell.ts";
@@ -53,6 +59,47 @@ function apart(discs: readonly Disc[]): number[] {
   });
 }
 
+/** Discs that reach about as far from their places */
+interface Far {
+  /** At most */
+  readonly reach: number;
+  /** Without cells there are so few that all are looked at: a search that goes far would look at many empty cells */
+  readonly cells: Sizes | undefined;
+  readonly all: readonly number[];
+}
+
+// So many are few
+const FEW = 64;
+
+// From one group of them to the next
+const FURTHER = 4;
+
+const reachOf = ({ ox, oy, r, free }: Disc) => Math.hypot(ox, oy) + r + free;
+
+// `found` are the numbers of those that count
+function byReach(
+  discs: readonly Disc[],
+  found: readonly number[],
+  sizing: Sizing,
+): Far[] {
+  const reaches = discs.map(reachOf);
+  const order = [...found].sort((a, b) => reaches[a] - reaches[b]);
+  const groups: Far[] = [];
+  let from = 0;
+  while (from < order.length) {
+    // The first half are of one group in any case
+    const least = Math.max(from, Math.floor(order.length / 2));
+    const most = FURTHER * reaches[order[least]];
+    const next = order.findIndex((i, at) => at > least && reaches[i] > most);
+    const all = order.slice(from, next < 0 ? undefined : next);
+    const reach = reaches[all.at(-1)!];
+    const cells = all.length > FEW ? placesIn(discs, sizing, all) : undefined;
+    groups.push({ reach, cells, all });
+    from += all.length;
+  }
+  return groups;
+}
+
 // Without those that have no length, as between nodes that share their place
 const partsOf = ({ points, from, to }: Way, way: number): Part[] =>
   Array.from({ length: Math.max(0, points.length / 2 - 1) }, (_, i) => {
@@ -79,13 +126,11 @@ export class Things {
   // The same with nothing free around them: made once, as so many are looked at
   readonly bare: readonly Disc[];
   readonly lineCells: Sizes;
-  readonly discCells: Sizes;
+  /** The discs, those that reach further than most apart: a search has to go as far as the furthest of them reaches */
+  readonly far: readonly Far[];
   /** By the number of the node */
   readonly own: readonly Part[][];
   readonly marks: readonly Mark[][];
-  /** How far the discs reach from their places, at most */
-  readonly reach: number;
-
   constructor(
     nodes: readonly Node[],
     ways: readonly Way[],
@@ -111,15 +156,10 @@ export class Things {
     this.own = own;
     const sizing = sizingOf(nodes);
     this.lineCells = linesIn(this.parts, sizing);
-    this.discCells = placesIn(
+    this.far = byReach(
       this.discs,
+      sizing.isEven ? [...this.discs.keys()] : apart(this.discs),
       sizing,
-      sizing.isEven ? undefined : apart(this.discs),
-    );
-    this.reach = this.discs.reduce(
-      (most, { ox, oy, r, free }) =>
-        Math.max(most, Math.hypot(ox, oy) + r + free),
-      0,
     );
   }
 }
@@ -178,18 +218,19 @@ export class Under {
     const boxes = look.near ? spots.map((it) => this.#withGround(it)) : spots;
     const search = new Search(boxes, floor, this.#phases);
     const count = look.heads ? this.#all.discs.length : this.#all.nodes.length;
-    const more = this.#all.reach + look.beyond;
-    this.#all.discCells.around(
-      at,
-      around(at, spots, floor, more),
-      () => search.reach(more),
-      (index) => {
-        this.#looked += 1;
-        if (index !== node && index < count)
-          search.disc(this.#discFor(index, look), at);
-        return search.isDone;
-      },
-    );
+    const visit = (index: number) => {
+      this.#looked += 1;
+      if (index !== node && index < count)
+        search.disc(this.#discFor(index, look), at);
+      return search.isDone;
+    };
+    this.#all.far.some(({ reach, cells, all }) => {
+      const more = reach + look.beyond;
+      const within = around(at, spots, floor, more);
+      if (cells) cells.around(at, within, () => search.reach(more), visit);
+      else all.some(visit);
+      return search.isDone;
+    });
     return search.last;
   }
 

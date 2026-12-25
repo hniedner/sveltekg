@@ -1,7 +1,7 @@
 // @vitest-environment node
 // Plain Node, as a server render runs: no DOM and no WebGL.
 import { render } from "svelte/server";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import MapHost from "../../test/MapHost.svelte";
 import { unusable } from "../../test/unusable-words.ts";
 import type { GraphViewProps } from "./index.ts";
@@ -58,11 +58,20 @@ const markupOf = async (props: Partial<GraphViewProps> = {}) => {
   const { GraphView } = await import("./index.ts");
   return render(GraphView, { props: { ...ANATOMY, ...props } }).body;
 };
+// Comments of Svelte's own, and elements that only keep names apart: what is beside them reads on
+const WITHIN = ["!--", "bdi>", "/bdi>"];
 // What is there to read, element by element
 const read = (markup: string) =>
   markup
     .split("<")
-    .map((part) => part.slice(part.indexOf(">") + 1).trim())
+    .reduce<string[]>((texts, part) => {
+      const text = part.slice(part.indexOf(">") + 1);
+      const isWithin = WITHIN.some((start) => part.startsWith(start));
+      return isWithin
+        ? [...texts.slice(0, -1), `${texts.at(-1) ?? ""}${text}`]
+        : [...texts, text];
+    }, [])
+    .map((text) => text.trim())
     .filter(Boolean);
 
 test("a server's page has the whole graph as text, each node with its type and its edges, in a part that is closed", async () => {
@@ -96,6 +105,17 @@ test("a server's page says which nodes are selected", async () => {
   expect(read(markup)).toContain("Lung, organ, selected");
 });
 
+test("in a server's page a name that turns the direction of reading keeps that to itself", async () => {
+  const turned = "Eve\u202E";
+  const markup = await markupOf({
+    nodes: [{ id: "a", label: turned }, ...ANATOMY.nodes.slice(1)],
+    edges: ANATOMY.edges.slice(0, 1).map((edge) => ({ ...edge, type: turned })),
+  });
+  // Its own entry, the relation at both ends, and its name at the other end
+  expect(markup.match(/<bdi>[^<]*\u202E[^<]*<\/bdi>/g)).toHaveLength(4);
+  expect(markup.replace(/<bdi>[^<]*<\/bdi>/g, "")).not.toContain("\u202E");
+});
+
 test("a server's page offers nothing that works only with the script, and says that the drawing is yet to come", async () => {
   const markup = await markupOf({
     onnodeclick: () => {},
@@ -124,6 +144,27 @@ test("a server's page has the text of a graph with 2,000 nodes and 3,000 edges, 
   ]);
 });
 
+test("nothing of a hidden node or edge is in a server's page, whatever else points at it", async () => {
+  const secret = { id: "secret-id", label: "Secret name", type: "secret-type" };
+  const markup = await markupOf({
+    nodes: [...ANATOMY.nodes, secret],
+    edges: [
+      ...ANATOMY.edges,
+      { source: "a", target: "secret-id", label: "Secret way" },
+      { source: "a", target: "c", label: "Secret bond" },
+    ],
+    showNode: ({ id }) => id !== "secret-id",
+    showEdge: ({ label }) => label !== "Secret bond",
+    selected: ["secret-id"],
+    spotlight: "secret-id",
+    pointedNode: "secret-id",
+    typeLabels: { node: { "secret-type": "Secret sort" } },
+    onnodeclick: () => undefined,
+  });
+  expect(markup).toContain("3 nodes, 3 edges");
+  expect(markup).not.toMatch(/secret/i);
+});
+
 // Two nodes, or one among many, with a long name that each edge would have written once more
 test.each([
   ["between two nodes", 2, 4_000],
@@ -144,6 +185,35 @@ test.each([
     expect(markup.length).toBeLessThan(1_500_000);
   },
 );
+
+// A node that is told by its type alone is named by the words for that
+test("the words for a node are asked for a few times, however many edges it has, and with no more of a long type than is read", async () => {
+  const node = vi.fn(DEFAULT_MESSAGES.node);
+  const nodes = [
+    { id: "a", label: "", type: "x".repeat(50_000) },
+    { id: "b", label: "Heart" },
+  ];
+  const edges = Array.from({ length: 4_000 }, () => ({
+    source: "b",
+    target: "a",
+  }));
+  const markup = await markupOf({ nodes, edges, messages: { node } });
+  expect(node.mock.calls.length).toBeLessThan(20);
+  expect(markup.length).toBeLessThan(1_500_000);
+});
+
+test("long relations and types count for how large a server's page is", async () => {
+  const relations = async (letters: number) =>
+    read(
+      await markupOf({
+        edges: [{ source: "a", target: "b", label: "&".repeat(letters) }],
+      }),
+    ).length;
+  expect(await relations(100)).toBeGreaterThan(1);
+  expect(await relations(600_000)).toBe(1);
+  const typed = { nodes: [{ id: "a", label: "", type: "x".repeat(600_000) }] };
+  expect(read(await markupOf({ ...typed, edges: [] }))).toHaveLength(1);
+});
 
 test.each(unusable(DEFAULT_MESSAGES))(
   "%s leave the drawing and the text their own names",
@@ -250,4 +320,11 @@ test("a server render of a graph with an overview map has what else lies over th
   expect(body).not.toContain("Overview of the graph");
   expect(body).not.toContain("skg-minimap");
   expect(body).not.toMatch(/\sstyle=/);
+});
+
+test("a filter that fails costs a server the graph and not the page, and nothing of the data is in it", async () => {
+  const count = (() => 3) as unknown as () => boolean;
+  const markup = await markupOf({ showNode: count });
+  expect(read(markup)).toEqual(["This graph cannot be shown."]);
+  expect(markup).not.toMatch(/Heart|Lung|organ/);
 });

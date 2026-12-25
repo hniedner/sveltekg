@@ -114,7 +114,8 @@ button:not([class]) {
 /* The same by a transition, slow enough for something to be asked for on the way */
 .sliding {
   --skg-height: var(--opened);
-  transition: --opened 2s linear;
+  /* Long enough for a loaded machine to do something meanwhile */
+  transition: --opened 5s linear;
 }
 @starting-style {
   .sliding {
@@ -215,4 +216,38 @@ button:not([class]) {
 }
 .about-far {
   height: 80px;
+}
+
+/* Where a pixel is not one of the page's, and a shadow root: Placed.svelte */
+.placed-column {
+  width: 600px;
+}
+
+.placed-zoom {
+  width: 500px;
+  zoom: 1.4;
+}
+
+.placed-scale {
+  width: 600px;
+  transform: scale(0.8);
+  transform-origin: 0 0;
+}
+
+.placed-scrolled {
+  width: 500px;
+  height: 460px;
+  margin: 700px 0 400px 40px;
+  overflow: auto;
+  transform: translate(30px, 20px) scale(1.2);
+  transform-origin: 0 0;
+}
+
+.placed-scrolled .skg {
+  margin: 600px 0 300px 60px;
+}
+
+.placed-shadow .host {
+  width: 600px;
+  height: 500px;
 }

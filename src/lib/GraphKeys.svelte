@@ -4,6 +4,7 @@
   import { meant, type Meant } from "./keys.js";
   import { nearest, nextNode, type Direction } from "./layout/direction.js";
   import type { Place } from "./layout/place.ts";
+  import { knowHeights } from "./own-height.js";
   import type { Handlers } from "./pointer.ts";
   import type { GraphViewMessages, GraphNode, MenuPoint } from "./types.ts";
 
@@ -45,6 +46,8 @@
   // The least size of the button, and how far it reaches beyond its node, in pixels
   const LEAST = 24;
   const BEYOND = 5;
+  // Sooner nobody answers to what they see or hear, in milliseconds
+  const SOON = 500;
 
   const uid = $props.id();
   // Until the drawing is there no key does anything
@@ -54,6 +57,9 @@
   let button = $state<HTMLButtonElement>();
   // The node the button is over. Kept when it is gone, until the next one is known: the focus is on the button
   let current = $state.raw<GraphNode>();
+  // As it is by now. The button names none that is gone: where the browser has taken the drawing away the next one is not
+  // known for long
+  const named = $derived(current && byId.get(current.id));
   let spot: Place | undefined;
   // The focus has been there, or a press: else it is only where the focus would arrive by now
   let visited = false;
@@ -68,6 +74,9 @@
   let left: string | undefined;
   // Until when the page scrolls to the button, in the time of `performance.now()`: a glide of the view takes 500 ms
   let until = 0;
+  // Until when a key is not meant for this node: the one that had the focus has just gone
+  let taken = 0;
+  const isMeant = () => performance.now() >= taken;
 
   const isFocused = () => button?.matches(":focus") ?? false;
 
@@ -77,13 +86,16 @@
 
   // Of those that the drawing has and the application still does: for a moment they may differ
   function nearestTo(to: Place): GraphNode | undefined {
-    const known = [...drawing!.spots()].filter(([id]) => byId.has(id));
+    // Read once: outside of what follows it, each time asks of all the nodes whether they have changed
+    const now = byId;
+    const known = [...drawing!.spots()].filter(([id]) => now.has(id));
     return nodeOf(nearest(new Map(known), to));
   }
 
   function arrival(): GraphNode | undefined {
-    const chosen = selected?.find((id) => byId.has(id));
-    if (chosen !== undefined) return byId.get(chosen);
+    const now = byId;
+    const chosen = selected?.find((id) => now.has(id));
+    if (chosen !== undefined) return now.get(chosen);
     const { clientWidth, clientHeight } = box!;
     return nearestTo({ x: clientWidth / 2, y: clientHeight / 2 });
   }
@@ -135,8 +147,10 @@
   // Without another node the button waits where it is
   function replace(): void {
     const node = spot ? nearestTo(spot) : arrival();
-    if (node && isFocused()) goTo(node);
-    else current = node ?? current;
+    if (node && isFocused()) {
+      taken = performance.now() + SOON;
+      goTo(node);
+    } else current = node ?? current;
   }
 
   // Untracked: the drawing may be drawn within an effect
@@ -179,10 +193,11 @@
     due = false;
     if (!visited) current = arrival() ?? current;
     visited = true;
-    if (!current) return;
+    // It may be gone, and the next one not known where nothing is drawn
+    if (!named) return;
     // The pointer sees where it presses
-    if (ring) show(current);
-    else oncurrent(current);
+    if (ring) show(named);
+    else oncurrent(named);
   }
 
   // The node that is pressed, unless it is the current one
@@ -215,21 +230,25 @@
   function step(node: GraphNode, to: Direction): void {
     const spots = drawing!.spots();
     const there = nodeOf(nextNode(spots, node.id, ON_SCREEN[to]));
-    if (there) show(there);
+    if (!there) return;
+    taken = 0;
+    show(there);
   }
 
-  // Not on a node that is gone, whose place the drawing still holds
-  const click = (node: GraphNode, additive = false) => {
-    if (byId.has(node.id)) clicks.click(node, { additive });
+  // On the node as the application has it by now, and not on one that is gone, whose place the drawing still holds
+  const click = ({ id }: GraphNode, additive = false) => {
+    const node = byId.get(id);
+    if (node && isMeant()) clicks.click(node, { additive });
   };
 
   // A key has asked for the menu, for which many browsers send an event as well
   let told = false;
 
   // At the node, over which the button is
-  function menu(node: GraphNode): void {
+  function menu({ id }: GraphNode): void {
     const { x, y, width, height } = button!.getBoundingClientRect();
-    if (byId.has(node.id))
+    const node = byId.get(id);
+    if (node && isMeant())
       onmenu?.(node, { x: x + width / 2, y: y + height / 2 });
   }
 
@@ -260,13 +279,9 @@
       told = true;
       if (!held) menu(node);
     },
-    enter: (node, _, held) => {
-      if (
-        !held &&
-        byId.has(node.id) &&
-        !clicks.dblclick(node, { additive: false })
-      )
-        click(node);
+    enter: ({ id }, _, held) => {
+      const node = held || !isMeant() ? undefined : byId.get(id);
+      if (node && !clicks.dblclick(node, { additive: false })) click(node);
     },
   };
 
@@ -324,6 +339,7 @@
   aria-label={isUsable ? label : undefined}
   aria-describedby={isUsable ? uid : undefined}
   bind:this={box}
+  {@attach knowHeights}
 >
   {@render children()}
   {#if isUsable}
@@ -332,8 +348,10 @@
       <button
         type="button"
         class={["skg-current", ring && "skg-ring"]}
-        aria-label={words.node(String(current.label ?? ""), current.type)}
-        aria-pressed={selected?.includes(current.id)}
+        aria-label={named
+          ? words.node(String(named.label ?? ""), named.type)
+          : label}
+        aria-pressed={named && selected?.includes(named.id)}
         bind:this={button}
         {onfocus}
         {onblur}

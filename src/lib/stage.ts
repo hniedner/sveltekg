@@ -11,7 +11,12 @@ import { lettersOf } from "./legible.js";
 import { MenuPress, pointOf, type Tell } from "./menu-press.js";
 import type { Pointer } from "./pointer.ts";
 import { framesOf, sizing } from "./sizing.js";
-import type { GraphLayout, GraphNode, LayoutFunction } from "./types.ts";
+import type {
+  GraphLayout,
+  GraphNode,
+  LayoutFunction,
+  LayoutOptions,
+} from "./types.ts";
 
 /** The drawing and where its nodes stand, once the library is loaded */
 export interface Stage {
@@ -179,3 +184,23 @@ export const untracked = (layout: GraphLayout | LayoutFunction) =>
   typeof layout === "function"
     ? (...asks: Parameters<LayoutFunction>) => untrack(() => layout(...asks))
     : layout;
+
+const LISTS = ["hierarchyTypes", "center"];
+// A text is read as the one that is in it
+const isList = (value: unknown) =>
+  Array.isArray(value) || typeof value === "string";
+const isGiven = ([name, value]: [string, unknown]) =>
+  value !== null &&
+  (value === undefined || !LISTS.includes(name) || isList(value));
+
+/**
+ * The options but for what is null, or no list where there is to be one, as from a stored setting. A layout of the
+ * application's own finds its object as it is where all can be used
+ */
+export function optionsOf(
+  given: LayoutOptions | null | undefined,
+): LayoutOptions {
+  if (!given) return {};
+  const all = Object.entries(given);
+  return all.every(isGiven) ? given : Object.fromEntries(all.filter(isGiven));
+}

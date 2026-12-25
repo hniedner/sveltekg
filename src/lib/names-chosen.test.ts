@@ -212,7 +212,7 @@ test("names reach as far from their node as their box, as large as their letters
     ...{ x0: 20, y0: 8, x1: 4, y1: 4, w: 40, h: 16, from: 1, ground: false },
     ...{ lines: ["Name"], side: "right up" as const },
   };
-  const placed = new Map([["a", { x: 3, y: 5, spot }]]);
+  const placed = new Map([["a", { x: 3, y: 5, label: "Name", spot }]]);
   const [end] = endsOf({ ...NOTHING, placed, share: 0.5, letters: 2 });
   expect(end).toEqual({
     ...{ x: 3, y: 5, from: 0 },

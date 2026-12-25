@@ -13,6 +13,9 @@ const inWords = (value: unknown) =>
     ? `"${value}"`
     : `of the type ${typeof value}`;
 
+const reasonOf = (error: unknown) =>
+  error instanceof Error ? error.message : "it threw no error";
+
 type Told = [about: object, fault: string];
 type Kind = DataIssue["kind"];
 
@@ -20,6 +23,14 @@ type Kind = DataIssue["kind"];
 const PARTS: {
   [K in Kind]: (issue: Extract<DataIssue, { kind: K }>) => Told;
 } = {
+  "unusable-node": ({ node }) => [
+    Object(node) === node ? (node as object) : GRAPH,
+    "a node has no id that is a text or a number, or a field of which no text can be made",
+  ],
+  "unusable-edge": ({ edge }) => [
+    Object(edge) === edge ? (edge as object) : GRAPH,
+    "an edge is no object, or has a field of which no text can be made",
+  ],
   "duplicate-node": ({ node }) => [node, `the node id "${node.id}" is taken`],
   "dangling-edge": ({ edge }) => [
     edge,
@@ -33,6 +44,14 @@ const PARTS: {
     // A function may throw anything
     error instanceof Object ? error : FAILURE,
     "the application's layout failed, and force stands in for it",
+  ],
+  "failed-filter": ({ error }) => [
+    FAILURE,
+    `showNode or showEdge failed, so nothing of the graph is shown: ${reasonOf(error)}`,
+  ],
+  "failed-style": ({ of }) => [
+    of,
+    "the application's style function failed for it, and the next lower style stands in",
   ],
   "unusable-style": ({ of, field, value }) => [
     of ?? GRAPH,

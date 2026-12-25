@@ -101,15 +101,35 @@ function findEnds(
   const wideTo = (to: number) => sums[to] - sums[from];
   const end = sums.length - 1;
   if (count === 1) return { at: [end], wide: wideTo(end) };
-  let best: Ends = { at: [], wide: Infinity };
-  // With each word more the first line only gets wider
-  for (let to = from + 1; wideTo(to) < best.wide; to += 1) {
-    if (to > end - count + 1) break;
-    const rest = endsOf(sums, to, count - 1, known);
-    const wide = Math.max(wideTo(to), rest.wide);
-    if (wide < best.wide) best = { at: [to, ...rest.at], wide };
+  const rest = (to: number) => endsOf(sums, to, count - 1, known);
+  // With each word more the first line only gets wider, and the rest less wide: the best is where one passes the other
+  const last = end - count + 1;
+  const passes = firstOf(from + 1, last, (to) => wideTo(to) >= rest(to).wide);
+  const before = passes - 1 > from ? rest(passes - 1).wide : Infinity;
+  const isWider = before <= wideTo(passes);
+  // Of several that are as good the shortest first line
+  const to = isWider
+    ? firstOf(from + 1, passes, (to) => rest(to).wide <= before)
+    : passes;
+  return {
+    at: [to, ...rest(to).at],
+    wide: Math.max(wideTo(to), rest(to).wide),
+  };
+}
+
+// The first number of these of which something holds that holds of all after it too; the last where it holds of none
+function firstOf(
+  from: number,
+  last: number,
+  holds: (it: number) => boolean,
+): number {
+  let [low, high] = [from, Math.max(from, last)];
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (holds(middle)) high = middle;
+    else low = middle + 1;
   }
-  return best;
+  return low;
 }
 
 // Nothing where there are fewer words than lines

@@ -2,7 +2,13 @@
 // first-size.test.ts.
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { UNSEEN } from "./layout/seen.ts";
-import { hearSizes, sizing, type Rested } from "./sizing.ts";
+import {
+  framesOf,
+  hearRatio,
+  hearSizes,
+  sizing,
+  type Rested,
+} from "./sizing.ts";
 
 const told = new Set<() => void>();
 
@@ -41,7 +47,7 @@ function element(width = 1000, height = 600) {
     Object.assign(size, { width: to, height: down });
     told.forEach((tell) => tell());
   };
-  return { it, resize, rest: () => vi.advanceTimersByTime(1000) };
+  return { it, size, resize, rest: () => vi.advanceTimersByTime(1000) };
 }
 
 test("of several changes in a row each is told, and only the last one as at rest", () => {
@@ -54,6 +60,35 @@ test("of several changes in a row each is told, and only the last one as at rest
   }
   vi.advanceTimersByTime(1000);
   expect(heard.each).toHaveBeenCalledTimes(3);
+  expect(heard.calm).toHaveBeenCalledTimes(1);
+});
+
+test("in a page whose frames take longer than a size is waited for, one on its way is not taken for one at rest", () => {
+  let asked: (() => void)[] = [];
+  vi.stubGlobal("requestAnimationFrame", (next: () => void) =>
+    asked.push(next),
+  );
+  const frame = () => {
+    const now = asked;
+    asked = [];
+    now.forEach((next) => next());
+  };
+  vi.stubGlobal("cancelAnimationFrame", (id: number) =>
+    asked.splice(id - 1, 1),
+  );
+  const { it, resize } = element();
+  const heard = { calm: vi.fn() };
+  hearSizes([it], heard);
+  // The browser tells of a size in a frame, after what was asked for that frame has run
+  for (const width of [900, 800, 700]) {
+    vi.advanceTimersByTime(400);
+    frame();
+    resize(width);
+  }
+  expect(heard.calm).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(400);
+  frame();
+  frame();
   expect(heard.calm).toHaveBeenCalledTimes(1);
 });
 
@@ -144,4 +179,93 @@ test("something drawn in another size meanwhile is heard of, though the size at 
   view.resize(1000);
   view.rest();
   expect(heard).toEqual([{ isLayout: false, isDrawing: true }]);
+});
+
+// The queries of a screen's pixels: each tells when it comes to match, or ceases to
+function screenOf(first: number) {
+  const queries: { of: number; matches: boolean; it: EventTarget }[] = [];
+  const asked: string[] = [];
+  vi.stubGlobal("devicePixelRatio", first);
+  vi.stubGlobal("matchMedia", (query: string) => {
+    asked.push(query);
+    const it = new EventTarget();
+    const of = Number(/[\d.]+/.exec(query)![0]);
+    queries.push({ of, matches: of === window.devicePixelRatio, it });
+    return it;
+  });
+  /** The page is zoomed, or the window moved, of which the screen's queries tell */
+  const show = (ratio: number) => {
+    vi.stubGlobal("devicePixelRatio", ratio);
+    for (const query of [...queries]) {
+      if (query.matches === (query.of === ratio)) continue;
+      query.matches = !query.matches;
+      query.it.dispatchEvent(new Event("change"));
+    }
+  };
+  return { asked, show };
+}
+
+test("another ratio of the screen's pixels is told once, by the window or by the screen itself, until that is ended", () => {
+  const { asked, show } = screenOf(1);
+  const changed = vi.fn();
+  const end = hearRatio(changed);
+  const resize = () => window.dispatchEvent(new Event("resize"));
+  resize();
+  expect(changed).not.toHaveBeenCalled();
+  // The window alone
+  vi.stubGlobal("devicePixelRatio", 1.25);
+  resize();
+  expect(changed).toHaveBeenCalledTimes(1);
+  // The screen alone
+  show(2);
+  expect(changed).toHaveBeenCalledTimes(2);
+  expect(asked).toEqual([1, 1.25, 2].map((of) => `(resolution: ${of}dppx)`));
+  end();
+  // Back to each that was asked for, and to another
+  for (const ratio of [1, 1.25, 2, 3]) {
+    show(ratio);
+    resize();
+  }
+  expect(changed).toHaveBeenCalledTimes(2);
+});
+
+// The browser's frames, which come when the test has them come
+function stubFrames() {
+  const asked: (() => void)[] = [];
+  vi.stubGlobal("requestAnimationFrame", (next: () => void) =>
+    asked.push(next),
+  );
+  return () => asked.splice(0).forEach((next) => next());
+}
+
+test("a frame that is asked for while an element is hidden comes once, when it is shown", () => {
+  const frame = stubFrames();
+  const { it, resize } = element(0, 0);
+  const next = vi.fn();
+  framesOf(it).frame(next);
+  // Still without a height
+  resize(600, 0);
+  frame();
+  expect(next).not.toHaveBeenCalled();
+  resize(600, 400);
+  frame();
+  expect(next).toHaveBeenCalledTimes(1);
+  resize(800, 400);
+  frame();
+  expect(next).toHaveBeenCalledTimes(1);
+});
+
+// The browser tells of a size after what was asked for the frame has run
+test("an element that is hidden in the very frame in which its size would be at rest does not come to rest", () => {
+  const frame = stubFrames();
+  const { it, size, resize } = element();
+  const rested = vi.fn();
+  sizing(it, rested).anew();
+  resize(900);
+  vi.advanceTimersByTime(1000);
+  frame();
+  // Not yet told of
+  Object.assign(size, { width: 0, height: 0 });
+  expect(frame).not.toThrow();
+  expect(rested).not.toHaveBeenCalled();
 });

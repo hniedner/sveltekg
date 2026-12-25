@@ -314,3 +314,12 @@ test("an edge's own width of 0 goes over the graph's", () => {
   expect(edgeStyleOf(edge, rules, report)?.width).toBe(0);
   expect(report).not.toHaveBeenCalled();
 });
+
+test("a style function that throws is heard of where nobody else is told", () => {
+  const nodeStyle = () => {
+    throw new Error("no data");
+  };
+  expect(() => resolveNodeStyle(node, { nodeStyle }, vi.fn())).toThrow(
+    "no data",
+  );
+});

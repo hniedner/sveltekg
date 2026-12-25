@@ -20,17 +20,54 @@ export function hearSizes(
   elements: readonly [HTMLElement, ...HTMLElement[]],
   heard: { readonly each?: () => void; readonly calm: () => void },
 ): () => void {
-  let waiting: ReturnType<typeof setTimeout> | undefined;
+  let forget = () => {};
+  // Not in a page whose frames are longer than the time to wait: it is told of a size once in each. So one more is to come
+  // that brings no other
+  const wait = () => {
+    const waiting = setTimeout(() => {
+      forget = FRAMES.frame(() => {
+        forget = FRAMES.frame(heard.calm);
+      });
+    }, CALM);
+    forget = () => clearTimeout(waiting);
+  };
   const observer = new ResizeObserver(() => {
-    clearTimeout(waiting);
+    forget();
     if (!sizeOf(elements[0])) return;
     heard.each?.();
-    waiting = setTimeout(heard.calm, CALM);
+    wait();
   });
   elements.forEach((element) => observer.observe(element));
   return () => {
     observer.disconnect();
-    clearTimeout(waiting);
+    forget();
+  };
+}
+
+/**
+ * Tells when the screen has more or fewer pixels to one of the page's: the user zooms the page, or moves the window to
+ * another screen. What it returns ends that
+ */
+export function hearRatio(changed: () => void): () => void {
+  let last = window.devicePixelRatio;
+  let query: MediaQueryList;
+  const look = () => {
+    if (window.devicePixelRatio === last) return;
+    last = window.devicePixelRatio;
+    query.removeEventListener("change", look);
+    follow();
+    changed();
+  };
+  // There is no event for it, but the ratio of now ceases to be the one
+  const follow = () => {
+    query = matchMedia(`(resolution: ${last}dppx)`);
+    query.addEventListener("change", look);
+  };
+  follow();
+  window.addEventListener("resize", look);
+  return () => {
+    query.removeEventListener("change", look);
+    window.removeEventListener("resize", look);
   };
 }
 

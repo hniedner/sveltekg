@@ -92,8 +92,8 @@ export interface Drawing {
 export interface Under {
   readonly node?: GraphNode | undefined;
   readonly edge?: GraphEdge | undefined;
-  /** The node as it is later on, if it is still drawn */
-  readonly now?: () => GraphNode | undefined;
+  /** The same as it is later on, if it is still drawn */
+  readonly now?: () => Under | undefined;
 }
 
 export interface DrawingEvents {

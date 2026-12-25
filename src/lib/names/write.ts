@@ -143,10 +143,20 @@ export class Writer {
       this.#pen.block(spot, it, under, letters);
   }
 
-  // What is at rest: a node may be hidden since the names were chosen
+  // The place of its name: a node may be hidden since the names were chosen, or be called otherwise
+  #keptOf(key: string): Kept | undefined {
+    const graph = this.#sigma.getGraph();
+    const kept = this.#now.placed().get(key);
+    const isSame =
+      graph.hasNode(key) &&
+      graph.getNodeAttribute(key, "label") === kept?.label;
+    return isSame ? kept : undefined;
+  }
+
+  // What is at rest
   #resting(key: string, spot: Standing): Written | undefined {
     const graph = this.#sigma.getGraph();
-    if (!graph.hasNode(key) || this.#sigma.getNodeState(key).muted)
+    if (!this.#keptOf(key) || this.#sigma.getNodeState(key).muted)
       return undefined;
     const { share, way } = this.#now;
     const letters = this.#now.letters();
@@ -167,7 +177,7 @@ export class Writer {
       .filter(({ rank, label }) => rank >= 0 && label.trim() !== "")
       .sort((a, b) => a.rank - b.rank);
     const { placed, way } = this.#now;
-    const keys = new Set(ranks.map(({ key }) => key));
+    const keys = new Set(ranks.map(({ key }) => this.#called(key)));
     this.#stands.begin([placed(), way()], keys);
     return new Map(
       ranks.map(({ key }) => [key, this.#single(key, key === current, shows)]),
@@ -204,16 +214,21 @@ export class Writer {
   // At the side where it stood when it was singled out: with the lines that it has there by now, if it does not stand
   // elsewhere closer up
   #standOf(key: string, isWhole: boolean, shows: Shows): Stand {
-    const kept = this.#now.placed().get(key);
+    const kept = this.#keptOf(key);
     // With labels off nobody sees where it is at rest
     const isOff = this.#now.way() === "off";
     const rest = isOff ? undefined : restOf(kept, isWhole, shows);
     if (!this.#isNear(key)) return closerUp(kept);
     const first = this.#stands.of(
-      key,
+      this.#called(key),
       () => rest ?? this.#freeOf(key) ?? closerUp(kept),
     );
     return rest?.side === first.side ? rest : first;
+  }
+
+  // A node with its name: with another one it is singled out anew
+  #called(key: string): string {
+    return `${key} ${this.#sigma.getGraph().getNodeAttribute(key, "label")}`;
   }
 
   // Whether some of its name may be in view

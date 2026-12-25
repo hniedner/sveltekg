@@ -100,6 +100,18 @@ test("where they are shared a node is dragged by the mouse and not by a finger o
   expect(settings).toHaveBeenLastCalledWith(finger);
 });
 
+test("the library is told where the gestures come to be shared, or no longer are, though nodes are dragged as before", () => {
+  const { it, settings } = setup("drawing");
+  it.pointer(pointer("mouse"));
+  settings.mockClear();
+  it.choose("shared", true);
+  it.choose("drawing", true);
+  expect(settings.mock.calls).toEqual([
+    [{ gestureTarget: "shared", enableNodeDrag: true }],
+    [{ gestureTarget: "graph", enableNodeDrag: true }],
+  ]);
+});
+
 test("fingers that move the view take it where the gestures are shared, as one may have come down beside the drawing; else the press has", () => {
   const heard: string[] = [];
   const view = {

@@ -24,6 +24,19 @@ test("the touch that comes where a pen has just come down is the pen's, once", (
   expect(times()).toBe(1);
 });
 
+test.each([
+  [1.9, 1],
+  [2, 0],
+])(
+  "a touch %d pixels from the pen is the pen's %i times: a browser may round the place",
+  (by, count) => {
+    const { it, times } = pens();
+    it.down(down("pen"));
+    it.touch(touch({ ...AT, clientX: AT.clientX + by }));
+    expect(times()).toBe(count);
+  },
+);
+
 test("a browser may tell of the pen and a finger beside it together", () => {
   const { it, times } = pens();
   it.down(down("pen"));

@@ -50,7 +50,9 @@ function ask(
   later: (answer: Answer) => void,
 ): Answer | undefined {
   try {
-    const answer: unknown = layout({ nodes, edges }, options);
+    // Of its own: an application may sort them, and the styles go by the order
+    const own = { nodes: [...nodes], edges: [...edges] };
+    const answer: unknown = layout(own, options);
     if (!isPromise(answer)) return checked(answer, nodes);
     void Promise.resolve(answer)
       .then((places) => checked(places, nodes))

@@ -5,8 +5,11 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
 <script lang="ts" generics="Node extends GraphNode = GraphNode">
   import { on } from "svelte/events";
   import { findNodes } from "./find.js";
+  import { pressedOnly } from "./press-list.js";
+  import { looksOf, seenIn } from "./label-text.js";
   import { DEFAULT_SEARCH_MESSAGES, mergeMessages } from "./messages.js";
   import type { GraphSearchProps } from "./props.ts";
+  import { keysOf } from "./type-labels.js";
   import type { GraphNode } from "./types.ts";
 
   const { nodes, onchoose, limit, messages }: GraphSearchProps<Node> = $props();
@@ -18,6 +21,8 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
   // The user is asking: not after a choice, Escape or when the focus has left
   let asking = $state(false);
   const found = $derived(findNodes(nodes, asking ? query : "", limit));
+  // By the node, for a match that is pressed is the one that is chosen, also where another comes before it meanwhile
+  const keys = $derived(keysOf(found.matches.map((node) => node.id)));
   const open = $derived(found.matches.length > 0);
   const said = $derived.by(() => {
     if (!asking || query.trim() === "") return "";
@@ -26,13 +31,16 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
       : words.none;
   });
 
-  // The node itself, so that other matches leave none active
+  // The node, so that other matches leave none active. The application may hand it in as another object
   let active = $state.raw<Node>();
-  const at = $derived(active ? found.matches.indexOf(active) : -1);
+  const at = $derived(found.matches.findIndex(({ id }) => id === active?.id));
   const idOf = (index: number) => `${id}-${index}`;
 
-  const ambiguous = ({ label }: Node) =>
-    found.matches.filter((one) => one.label === label).length > 1;
+  // Those that look like another one have their ids beside them
+  const looks = $derived(found.matches.map(({ label }) => looksOf(label)));
+  const isAmbiguous = (index: number) =>
+    looks.indexOf(looks[index]) !== index ||
+    looks.includes(looks[index], index + 1);
 
   let list = $state<HTMLElement>();
 
@@ -45,7 +53,7 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
 
   function choose(node: Node | undefined): void {
     if (!node) return;
-    query = String(node.label || node.id);
+    query = String(seenIn(node.label) ? node.label : node.id);
     asking = false;
     onchoose(node);
   }
@@ -55,9 +63,9 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
     const { matches } = found;
     const from = at < 0 && step < 0 ? 0 : at;
     active = matches[(from + step + matches.length) % matches.length];
-    document
-      .getElementById(idOf(matches.indexOf(active)))
-      ?.scrollIntoView({ block: "nearest" });
+    list?.children[matches.indexOf(active)].scrollIntoView({
+      block: "nearest",
+    });
   }
 
   function leave(): void {
@@ -65,11 +73,14 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
     else query = "";
   }
 
-  const keys: Readonly<Record<string, () => void>> = {
+  const acts: Readonly<Record<string, () => void>> = {
     ArrowDown: () => move(1),
     ArrowUp: () => move(-1),
     Enter: () =>
-      choose(found.matches[at] ?? (found.total === 1 && found.matches[0])),
+      choose(
+        found.matches[at] ??
+          (active || found.total > 1 ? undefined : found.matches[0]),
+      ),
     Escape: leave,
   };
 
@@ -89,11 +100,11 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
 
   function onkeydown(event: KeyboardEvent): void {
     if (isTheirs(event)) return;
-    if (!Object.hasOwn(keys, event.key)) return;
+    if (!Object.hasOwn(acts, event.key)) return;
     // An empty field leaves Escape to what the search stands in, as a dialog
     if (event.key === "Escape" && query === "") return;
     event.preventDefault();
-    keys[event.key]();
+    acts[event.key]();
   }
 </script>
 
@@ -127,13 +138,14 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
       {#if open}
         <ul
           bind:this={list}
+          {@attach pressedOnly}
           id="{id}-list"
           class="skg-options"
           role="listbox"
           aria-label={words.label}
           tabindex="-1"
         >
-          {#each found.matches as node, index (index)}
+          {#each found.matches as node, index (keys[index])}
             <li
               id={idOf(index)}
               class={["skg-option", index === at && "skg-active"]}
@@ -141,8 +153,15 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
               aria-selected={index === at}
               {@attach pressed(() => choose(node))}
             >
-              {node.label || node.id}
-              {#if node.label && ambiguous(node)}<small>({node.id})</small>{/if}
+              <!-- Each by itself: a character in a name may turn how what follows is read -->
+              {#if seenIn(node.label)}
+                <bdi>{node.label}</bdi>
+                {#if isAmbiguous(index)}<small>
+                    (<bdi>{node.id}</bdi>)
+                  </small>{/if}
+              {:else}
+                <bdi>{node.id}</bdi>
+              {/if}
             </li>
           {/each}
         </ul>

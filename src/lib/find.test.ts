@@ -1,5 +1,5 @@
 // findNodes on its own, for an application with a search field of its own.
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { findNodes, type GraphNode } from "./index.ts";
 
 const node = (label: string, id = `#${label}`): GraphNode => ({ id, label });
@@ -35,6 +35,18 @@ test("a label that starts with the query comes first, then a word that does, the
   ]);
   // The application's array stays as it was
   expect(nodes).toEqual(before);
+});
+
+test("up to thirty marks of a letter count in scripts whose marks are letters", () => {
+  // Two vowel signs of Devanagari on one letter, and as many as nobody writes
+  const [short, long] = [
+    "\u0915\u0941\u0902",
+    `\u0915${"\u0941".repeat(40)}\u0915`,
+  ];
+  const nodes = [node(short), node(long)];
+  expect(found(nodes, "\u0941\u0902")).toEqual([short]);
+  expect(found(nodes, "\u0941".repeat(30))).toEqual([long]);
+  expect(found(nodes, `\u0915${"\u0941".repeat(30)}\u0915`)).toEqual([long]);
 });
 
 test("a query of several words matches from a later word on, ahead of one within a word", () => {
@@ -131,6 +143,24 @@ test("a label or id of thousands of accents, as hostile data may have, is search
   expect(performance.now() - start).toBeLessThan(500);
 });
 
+test("no more than thirty marks on one letter are put in order, in a label, an id or a query", () => {
+  const sorted = vi.spyOn(String.prototype, "normalize");
+  const marks = `a${"\u0301\u0316".repeat(400)}b`;
+  const nodes = [node(marks, marks)];
+  expect(findNodes(nodes, marks).matches).toEqual(nodes);
+  expect(findNodes(nodes, "ab").matches).toEqual(nodes);
+  const longest = sorted.mock.contexts.map((text) =>
+    Math.max(
+      ...String(text)
+        .split(/\P{M}/u)
+        .map((run) => run.length),
+    ),
+  );
+  sorted.mockRestore();
+  expect(longest.length).toBeGreaterThan(3);
+  expect(Math.max(...longest)).toBeLessThanOrEqual(30);
+});
+
 test("a label or id that is a number, as unchecked data may have, is found as it is written", () => {
   const nodes = [{ id: 7, label: 2107 }] as unknown as GraphNode[];
   expect(findNodes(nodes, "210").total).toBe(1);
@@ -157,4 +187,16 @@ test.each([
   ["in the query", "Aortic arch", "aortic \t  arch"],
 ])("any white space between two words is one space: %s", (_, label, query) => {
   expect(found([node(label)], query)).toEqual([label]);
+});
+
+test("what stands after the first 1,000 characters of a label or id is not searched", () => {
+  const long = (end: string) => `${"x".repeat(1000 - end.length)}${end}`;
+  const nodes = [
+    node(long("heart"), "a"),
+    node(`${long("")}liver`, "b"),
+    node("Lung", `${long("")}spleen`),
+  ];
+  expect(findNodes(nodes, "heart").matches).toEqual([nodes[0]]);
+  expect(findNodes(nodes, "liver").total).toBe(0);
+  expect(findNodes(nodes, "spleen").total).toBe(0);
 });

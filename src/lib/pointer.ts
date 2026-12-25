@@ -82,12 +82,10 @@ export class Pointer {
     this.#isAgain = true;
   }
 
-  /** What was pressed, as it is by now. Nothing, if it is a node that has gone since */
+  /** What was pressed, as it is by now. Nothing, if it is a node or an edge that has gone since */
   get pressed(): Under | undefined {
     const { now } = this.#under;
-    if (!now) return this.#under;
-    const node = now();
-    return node && { node };
+    return now ? now() : this.#under;
   }
 
   /** Since the press, by so much that it is no click */

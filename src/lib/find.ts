@@ -1,6 +1,7 @@
+import { usableData } from "./data.js";
+import { fewMarks } from "./label-text.js";
 import type { GraphNode } from "./types.ts";
 
-// To put a character's accents in order takes the square of their number, and data may hold any number of them
 const READ = 1000;
 
 // A stroke is no accent that a character could be taken apart into
@@ -15,8 +16,7 @@ const STROKED: Readonly<Record<string, string>> = {
 // Without case and the accents of the Latin, Greek and Cyrillic scripts; other scripts' marks are letters of their own.
 // In capitals, for the Greek sigma has two small forms; by way of small letters, for the sharp s has two capital ones
 const fold = (text: string | null | undefined): string =>
-  String(text ?? "")
-    .slice(0, READ)
+  fewMarks(String(text ?? "").slice(0, READ))
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
@@ -63,7 +63,8 @@ export function findNodes<Node extends GraphNode>(
   const wanted = fold(query);
   if (wanted === "") return { matches: [], total: 0 };
   const ranks: Node[][] = [[], [], [], []];
-  for (const node of nodes) {
+  // Those that a graph of them draws
+  for (const node of usableData(nodes, []).nodes as readonly Node[]) {
     const rank = rankOf(node, wanted);
     if (rank !== undefined) ranks[rank].push(node);
   }

@@ -56,10 +56,17 @@ test("one node is in the middle, as close as the view goes to it from the whole 
   const { seen } = twenty();
   const { seen: other } = twenty();
   other.it.jumpTo("n7");
+  // Its own name, however long, moves it out of the middle no more than a jump does
+  const named = twenty({
+    reach: () => [endAt(rows(20).places.get("n7")!, 350)],
+  }).seen;
+  named.it.fitTo(["n7"], true);
   const there = other.now();
   seen.it.fitTo(["n7"], true);
-  for (const side of ["x", "y", "ratio"] as const)
+  for (const side of ["x", "y", "ratio"] as const) {
     expect(seen.now()[side]).toBeCloseTo(there[side], 6);
+    expect(named.now()[side]).toBeCloseTo(there[side], 6);
+  }
 });
 
 test("the nodes at the ends of the graph are seen from no further than the whole of it, also where names need room", () => {
@@ -70,8 +77,10 @@ test("the nodes at the ends of the graph are seen from no further than the whole
     reach: () => [endAt(last, 300)],
   });
   const whole = zoomOf(seen);
+  // From close to one end of it
+  seen.wheel(8);
   seen.it.fitTo(["n0", "n17"], true);
-  expect(zoomOf(seen)).toBeGreaterThanOrEqual(whole - 1e-6);
+  expect(zoomOf(seen)).toBeCloseTo(whole, 6);
   expect(margin(seen, ["n0", "n17"])).toBeGreaterThan(0);
   // As the whole has it, whose name there ends in view
   expect(seen.it.spot("n17")!.x + 100).toBeLessThanOrEqual(SCREEN.width);
@@ -79,14 +88,22 @@ test("the nodes at the ends of the graph are seen from no further than the whole
   expect(seen.it.spot("n17")!.x + 100).toBeLessThanOrEqual(SCREEN.width);
 });
 
-test("a node that was dragged out of the whole picture is in view with the others", () => {
-  const { places, seen } = twenty();
-  const far = new Map(places).set("n2", { x: 900, y: 0 });
-  seen.it.stay();
-  seen.arrive(far, true);
-  seen.it.fitTo(SOME, true);
-  expect(margin(seen, SOME)).toBeGreaterThan(0);
-});
+test.each([
+  ["to the right", { x: 900, y: 0 }],
+  ["to the left", { x: -900, y: 0 }],
+  ["upwards", { x: 100, y: 900 }],
+  ["downwards", { x: 100, y: -900 }],
+])(
+  "a node that was dragged out of the whole picture %s is in view with the others",
+  (_, to) => {
+    const { places, seen } = twenty();
+    const far = new Map(places).set("n2", to);
+    seen.it.stay();
+    seen.arrive(far, true);
+    seen.it.fitTo(SOME, true);
+    expect(margin(seen, SOME)).toBeGreaterThan(0);
+  },
+);
 
 test("the names of these nodes have room beside them, and those of no other", () => {
   const { data, places } = rows(20);
@@ -100,6 +117,21 @@ test("the names of these nodes have room beside them, and those of no other", ()
   seen.it.fitTo(SOME, true);
   expect(seen.it.spot("n2")!.x + 350).toBeLessThanOrEqual(SCREEN.width);
   expect(asked.flat().sort()).toEqual([...SOME].sort());
+});
+
+test("the names are asked for as large as they are where the view would be that close", () => {
+  const { data, places } = rows(20);
+  const asked: [zoom: number, ratio: number][] = [];
+  const seen = staged(data, places, 10, {
+    reach: (_, zoom, ratio) => {
+      asked.push([zoom, ratio]);
+      return [];
+    },
+  });
+  const whole = zoomOf(seen);
+  seen.it.fitTo(SOME, true);
+  expect(asked).not.toHaveLength(0);
+  for (const [zoom, ratio] of asked) expect(zoom * ratio).toBeCloseTo(whole, 6);
 });
 
 test("the view glides to them, unless it is to be still", () => {
@@ -144,15 +176,21 @@ test("in a graph that has changed the view waits for the nodes to arrive, and go
 test("in a view of another size the nodes are fitted again, but not in one of the same, nor once the user has moved it", () => {
   const screen = { ...SCREEN };
   const { seen } = twenty({ screen });
-  const three = ["n0", "n1", "n2"];
-  seen.it.fitTo(three, false);
+  // How close these are seen goes by the shape of the view
+  const apart = ["n0", "n4"];
+  seen.it.fitTo(apart, false);
   const { length } = seen.glides;
   const before = seen.now();
   seen.it.resized();
   expect(seen.now()).toEqual(before);
-  Object.assign(screen, { width: 300, height: 900 });
+  Object.assign(screen, { width: 2000, height: 300 });
   seen.it.resized();
-  expect(margin(seen, three, screen)).toBeGreaterThan(0);
+  // As they are by a view that has had this size all along
+  const { seen: fresh } = twenty({ screen });
+  fresh.it.fitTo(apart, true);
+  for (const side of ["x", "y", "ratio"] as const)
+    expect(seen.now()[side]).toBeCloseTo(fresh.now()[side], 6);
+  expect(margin(seen, apart, screen)).toBeGreaterThan(0);
   expect(seen.now().ratio).toBeLessThan(0.9);
   expect(seen.glides).toHaveLength(length);
   seen.it.leave();
@@ -173,6 +211,37 @@ test("another graph without one of them keeps the rest in view in another size",
   seen.it.resized();
   expect(margin(seen, SOME, screen)).toBeGreaterThan(0);
   expect(seen.now().ratio).toBeLessThan(0.9);
+});
+
+test.each(["jumpTo", "glideTo"] as const)(
+  "after %s, which goes to a node once, another size of the view leaves it",
+  (method) => {
+    const screen = { ...SCREEN };
+    const { data, places } = rows(20);
+    const seen = staged(data, places, 10, { screen });
+    seen.it[method]("n7");
+    const there = seen.now();
+    seen.replace(data, spread(places, 2));
+    Object.assign(screen, { width: 300, height: 900 });
+    seen.it.resized();
+    expect(seen.now()).toEqual(there);
+  },
+);
+
+test("nodes that are not there, or none, leave the view as it is", () => {
+  const { seen } = twenty();
+  seen.wheel(2);
+  const before = seen.now();
+  seen.it.fitTo(["gone"], true);
+  seen.it.fitTo([], true);
+  expect(seen.now()).toEqual(before);
+});
+
+test("a view that the free edges fill shows the whole graph, as none of it can be shown closer", () => {
+  const { seen } = twenty({ screen: { width: 2 * PADDING, height: 600 } });
+  const whole = seen.now();
+  seen.it.fitTo(SOME, true);
+  expect(seen.now()).toEqual(whole);
 });
 
 test.each([
