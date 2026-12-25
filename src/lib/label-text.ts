@@ -9,20 +9,26 @@ const LONGEST = 200;
 // Not half of a character of two code units
 const HALF = /[\uD800-\uDBFF]$/;
 
+// What a font shows nothing of, whatever it stands between
+const UNSEEN = /[\p{Default_Ignorable_Code_Point}\uFFF9-\uFFFB]/gu;
+const SPACES = /[\p{Z}\p{Cc}\u2800]+/gu;
+const BEFORE =
+  /^[\p{Default_Ignorable_Code_Point}\uFFF9-\uFFFB\p{Z}\p{Cc}\u2800]+/u;
+
 /**
  * As much of a label as is ever drawn and measured: by mistake it can be a whole text, or in unchecked data a number or
  * missing
  */
 export function written(label: string | null | undefined): string {
-  const text = String(label ?? "");
+  const whole = String(label ?? "");
+  if (whole.length <= LONGEST) return whole;
+  // A reader sees none of what may stand before it
+  const text = whole.replace(BEFORE, "");
   return text.length > LONGEST
     ? `${text.slice(0, LONGEST - 1).replace(HALF, "")}…`
     : text;
 }
 
-// What a font shows nothing of, whatever it stands between
-const UNSEEN = /[\p{Default_Ignorable_Code_Point}\uFFF9-\uFFFB]/gu;
-const SPACES = /[\p{Z}\p{Cc}\u2800]+/gu;
 const READ = 1000;
 
 /** What a reader sees of the beginning of a label: empty where that is nothing, and the same for labels that look the same */

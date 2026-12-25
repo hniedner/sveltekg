@@ -23,7 +23,7 @@ own types: `GraphView<Concept, Relation>` hands them back as they are.
 Another array is other data. Keep one array while the data stays: an inline `[]` is another on every update. The same holds
 for `graphStyle` and the functions that answer for a node or an edge.
 
-`ondataissue` hears of what is not drawn as given: a record without an id or with a field of which no text can be made, a
+`ondataissue` hears of what is not drawn as given: a record without an id that is a text, or with a field of which no text can be made, a
 repeated id, an edge without both its nodes, a style value that cannot be used, a style function or a layout that failed. Without it a development build warns in the console.
 
 Where others decide how much data there is, limit the nodes and edges before you hand them over. The package draws all it is
@@ -309,7 +309,7 @@ that is still loading.
   let graph = $state<GraphView>();
 
   const keyOf = ({ source, target, type }: GraphEdge) =>
-    `${source} ${type} ${target}`;
+    JSON.stringify([source, type, target]);
 
   async function open({ id }: GraphNode) {
     const more: { nodes: GraphNode[]; edges: GraphEdge[] } = await load(id);
@@ -724,7 +724,8 @@ names its hash. If you leave the style refused, there is a message in the consol
 page after a change of route.
 
 The drawing library is loaded in the browser only. A server's page has the graph as text, under its summary and in words alone,
-up to 5,000 nodes and edges together with up to 500,000 letters. A name counts in its own entry and, by its first 200 letters, for each end of an edge once more; types and relations count too. With 2,000 nodes and 3,000 edges that is about 30 kB, compressed. A larger graph has its
+up to 5,000 nodes and edges together and up to 500,000 letters, counted as they are written there: a long name or type stands
+at each of its nodes and edges, though a name at the other end of an edge, and the words of `typeLabels`, by the first 200 letters only. With 2,000 nodes and 3,000 edges that is about 40 kB, compressed. A larger graph has its
 summary there, so put what matters of it in a `<noscript>` of your own if it is to be read without a script. The buttons over the
 drawing come with the script, the room for it is kept from the start, and the drawing is `aria-busy` until it is there. Where
 scripts are off the drawing, the search and the choice of layouts are hidden, and the text can be opened.

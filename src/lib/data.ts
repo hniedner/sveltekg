@@ -5,9 +5,16 @@ export interface GraphData {
   readonly edges: readonly GraphEdge[];
 }
 
-// Unchecked data may hold an object of which no text can be made
-function isTextual(value: unknown): boolean {
+// A list in a list may be so deep that making a text of it fails, or fails only where it is asked for from further down.
+// A BigInt, as some databases' drivers give, has no place in JSON, by which edges are told apart
+const isOdd = (value: unknown): boolean =>
+  typeof value === "bigint" ||
+  (Array.isArray(value) && value.some(Array.isArray));
+
+/** Unchecked data may hold an object of which no text can be made */
+export function isTextual(value: unknown): boolean {
   if (typeof value === "string") return true;
+  if (isOdd(value)) return false;
   try {
     [value].join();
     return true;
@@ -16,15 +23,16 @@ function isTextual(value: unknown): boolean {
   }
 }
 
+const isId = (id: unknown): boolean =>
+  typeof id === "string" || typeof id === "number";
+
 type Fields = Readonly<Record<string, unknown>>;
 const isObject = (value: unknown): value is Fields =>
   typeof value === "object" && value !== null;
 
 /** Whether it can be drawn, and read as text */
 export const isNode = (node: unknown): boolean =>
-  isObject(node) &&
-  (node.id ?? undefined) !== undefined &&
-  [node.id, node.label, node.type].every(isTextual);
+  isObject(node) && isId(node.id) && [node.label, node.type].every(isTextual);
 
 const isEdge = (edge: unknown): boolean =>
   isObject(edge) &&

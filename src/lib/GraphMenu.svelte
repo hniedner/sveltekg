@@ -147,7 +147,7 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
     const from = current() + 1;
     const order = [...items.keys()].map((i) => (from + i) % items.length);
     const found = order.find((i) =>
-      items[i].label.trim().toLowerCase().startsWith(wanted),
+      String(items[i].label).trim().toLowerCase().startsWith(wanted),
     );
     if (found !== undefined) focus(found);
   }

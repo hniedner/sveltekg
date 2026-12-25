@@ -1,4 +1,4 @@
-import { isNode } from "./data.js";
+import { usableData } from "./data.js";
 import type { GraphNode } from "./types.ts";
 
 const READ = 1000;
@@ -68,7 +68,8 @@ export function findNodes<Node extends GraphNode>(
   const wanted = fold(query);
   if (wanted === "") return { matches: [], total: 0 };
   const ranks: Node[][] = [[], [], [], []];
-  for (const node of nodes.filter(isNode)) {
+  // Those that a graph of them draws
+  for (const node of usableData(nodes, []).nodes as readonly Node[]) {
     const rank = rankOf(node, wanted);
     if (rank !== undefined) ranks[rank].push(node);
   }

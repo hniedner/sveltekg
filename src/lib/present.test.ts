@@ -6,6 +6,7 @@ import { resolveStyles } from "./style.ts";
 
 const data = { nodes: [{ id: "a", label: "a" }], edges: [] };
 const more = { nodes: [...data.nodes, { id: "b", label: "b" }], edges: [] };
+const numbered = { nodes: [{ id: 0 as never, label: "a" }], edges: [] };
 const positions = new Map([["a", { x: 0, y: 0 }]]);
 const moved = new Map([["a", { x: 1, y: 0 }]]);
 const shown = { data, positions };
@@ -103,6 +104,14 @@ test.each([
     stay,
     { ...no, whole: true, zoom: 1 },
     ["restyle", "fit", "zoom 1"],
+  ],
+  [
+    "the view goes to a node whose id is a number, as in unchecked data",
+    shown,
+    numbered,
+    stay,
+    { ...no, to: 0 as never },
+    ["show", "glide to 0"],
   ],
   [
     "an unknown node moves nothing",

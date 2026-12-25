@@ -1,4 +1,5 @@
 import type { GraphData } from "./data.ts";
+import { seenIn } from "./label-text.js";
 import { textOfType } from "./type-labels.js";
 import type { GraphNode } from "./types.ts";
 
@@ -47,7 +48,9 @@ export function graphAsText(
     const from = items.get(edge.source)!;
     const to = items.get(edge.target)!;
     const relation =
-      edge.label || textOfType(edgeLabels, edge.type) || undefined;
+      (seenIn(edge.label) && edge.label) ||
+      textOfType(edgeLabels, edge.type) ||
+      undefined;
     put(from.leaving, relation, to.node);
     put(to.arriving, relation, from.node);
   }
@@ -58,29 +61,39 @@ export function graphAsText(
   }));
 }
 
+/** An entry as it is written in a server's page: its node, and each of its relations with the names of its nodes */
+export interface WrittenEntry {
+  readonly key: string;
+  readonly title: string;
+  readonly lines: readonly {
+    readonly heading: string;
+    readonly names: readonly string[];
+  }[];
+}
+
 // So many letters, or a server's page is larger than what it is for
 const MOST_LETTERS = 500_000;
 
-const lengthOf = (text: string | undefined): number =>
-  String(text ?? "").length;
+const lettersOf = ({ title, lines }: WrittenEntry): number =>
+  lines
+    .flatMap(({ heading, names }) => [heading, ...names])
+    .reduce((sum, text) => sum + text.length, title.length);
 
-const lettersOf = (
-  { node, leaving, arriving }: TextEntry,
-  links: ReadonlyMap<GraphNode, string>,
-): number => {
-  const groups = [...leaving, ...arriving];
-  const texts = [
-    ...[node.label, node.type],
-    ...groups.map(({ relation }) => relation),
-    ...groups.flatMap(({ nodes }) => nodes.map((other) => links.get(other))),
-  ];
-  return texts.reduce((sum, text) => sum + lengthOf(text), 0);
-};
-
-/** Whether a server's page is to have them. `links`: what a node is called at the other end of an edge */
-export const isShort = (
+/**
+ * The entries as `write` has them, or none where they have too many letters. It is what is written that counts, since one
+ * long text in the data, or in the words for them, may stand in the page at each node
+ */
+export function writtenEntries(
   entries: readonly TextEntry[],
-  links: ReadonlyMap<GraphNode, string>,
-): boolean =>
-  entries.reduce((sum, entry) => sum + lettersOf(entry, links), 0) <=
-  MOST_LETTERS;
+  write: (entry: TextEntry) => WrittenEntry,
+): WrittenEntry[] {
+  const all: WrittenEntry[] = [];
+  let left = MOST_LETTERS;
+  for (const entry of entries) {
+    const one = write(entry);
+    left -= lettersOf(one);
+    if (left < 0) return [];
+    all.push(one);
+  }
+  return all;
+}

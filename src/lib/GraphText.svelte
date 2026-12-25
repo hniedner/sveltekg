@@ -4,7 +4,7 @@
   import { passFocusOn } from "./focus.js";
   import { seenIn, written } from "./label-text.js";
   import { isAdditive, type NodeClick } from "./pointer.js";
-  import { graphAsText, isShort, type TextEntry } from "./text.js";
+  import { graphAsText, writtenEntries, type TextEntry } from "./text.js";
   import type { GraphViewMessages, GraphNode, MenuPoint } from "./types.ts";
 
   interface Props {
@@ -42,7 +42,7 @@
   const IS_SERVER = typeof document === "undefined";
   // Making very many entries stops the page
   const MOST = 10_000;
-  // A server's page carries no more: with 2,000 nodes and 3,000 edges the list has 400 kB, about 30 kB compressed, a
+  // A server's page carries no more: with 2,000 nodes and 3,000 edges the list has 500 kB, about 40 kB compressed, a
   // little more than the data. The first picture comes some hundredths of a second later for it
   const MOST_SENT = 5_000;
   const size = $derived(data.nodes.length + data.edges.length);
@@ -79,7 +79,6 @@
     new Map(entries.map(({ node }) => [node, written(nameOf(node))])),
   );
   const linkOf = (node: GraphNode) => links.get(node)!;
-  const sent = $derived(isFew && isShort(entries, links));
 
   // In its own entry
   const titleOf = (node: GraphNode) =>
@@ -88,15 +87,22 @@
   const sayOf = (node: GraphNode) =>
     chosen.has(node.id) ? words.selected(titleOf(node)) : titleOf(node);
 
-  // An entry's edges in words alone. Names have commas of their own
-  const linesOf = ({ leaving, arriving }: TextEntry) => {
-    const line = (heading: string, nodes: readonly GraphNode[]) =>
-      `${heading} ${nodes.map(linkOf).join("; ")}`;
-    return [
-      ...leaving.map((to) => line(words.leaving(to.relation), to.nodes)),
-      ...arriving.map((by) => line(words.arriving(by.relation), by.nodes)),
-    ];
+  // An entry in words alone
+  const inWords = ({ node, leaving, arriving }: TextEntry) => {
+    const line = (heading: string, nodes: readonly GraphNode[]) => ({
+      heading,
+      names: nodes.map(linkOf),
+    });
+    return {
+      key: node.id,
+      title: sayOf(node),
+      lines: [
+        ...leaving.map((to) => line(words.leaving(to.relation), to.nodes)),
+        ...arriving.map((by) => line(words.arriving(by.relation), by.nodes)),
+      ],
+    };
   };
+  const sent = $derived(isFew ? writtenEntries(entries, inWords) : []);
 
   const indexOf = (id: string) =>
     data.nodes.findIndex((node) => node.id === id);
@@ -229,18 +235,23 @@
         {words.toStart}
       </button>
     {/if}
-  {:else if sent}
+  {:else if sent.length > 0}
     <!-- For who reads the page without a script, and until it is there: no button, since none would do anything. The browser
       takes the list away unseen, and makes the entries above when the text is opened -->
     <ul class="skg-list">
-      {#each entries as entry (entry.node.id)}
-        {@const lines = linesOf(entry)}
+      {#each sent as { key, title, lines } (key)}
         <li>
-          {sayOf(entry.node)}
+          <bdi>{title}</bdi>
           {#if lines.length > 0}
             <ul>
-              {#each lines as line, index (index)}
-                <li>{line}</li>
+              {#each lines as { heading, names }, index (index)}
+                <li>
+                  <bdi>{heading}</bdi>
+                  <!-- Names have commas of their own -->
+                  {#each names as name, at (at)}{at > 0 ? "; " : ""}<bdi>
+                      {name}
+                    </bdi>{/each}
+                </li>
               {/each}
             </ul>
           {/if}

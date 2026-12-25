@@ -58,9 +58,10 @@ const markupOf = async (props: Partial<GraphViewProps> = {}) => {
   const { GraphView } = await import("./index.ts");
   return render(GraphView, { props: { ...ANATOMY, ...props } }).body;
 };
-// What is there to read, element by element
+// What is there to read, element by element, but for those that only keep names apart
 const read = (markup: string) =>
   markup
+    .replace(/<\/?bdi>|<!--.*?-->/g, "")
     .split("<")
     .map((part) => part.slice(part.indexOf(">") + 1).trim())
     .filter(Boolean);
@@ -94,6 +95,17 @@ test("in a server's page the entry of a node without edges has no list, which wo
 test("a server's page says which nodes are selected", async () => {
   const markup = await markupOf({ selected: ["c"] });
   expect(read(markup)).toContain("Lung, organ, selected");
+});
+
+test("in a server's page a name that turns the direction of reading keeps that to itself", async () => {
+  const turned = "Eve\u202E";
+  const markup = await markupOf({
+    nodes: [{ id: "a", label: turned }, ...ANATOMY.nodes.slice(1)],
+    edges: ANATOMY.edges.slice(0, 1).map((edge) => ({ ...edge, type: turned })),
+  });
+  // Its own entry, the relation at both ends, and its name at the other end
+  expect(markup.match(/<bdi>[^<]*\u202E[^<]*<\/bdi>/g)).toHaveLength(4);
+  expect(markup.replace(/<bdi>[^<]*<\/bdi>/g, "")).not.toContain("\u202E");
 });
 
 test("a server's page offers nothing that works only with the script, and says that the drawing is yet to come", async () => {

@@ -75,8 +75,9 @@ function fitTo(
 
 function move(drawing: Moves, view: View, places: Places, wish: Wish): void {
   const { to, still } = wish;
-  if (typeof to === "string") flyTo(drawing, view.visible, to, still);
-  else if (to) fitTo(drawing, view, places, to, still);
+  // An id may be a number in unchecked data
+  if (Array.isArray(to)) fitTo(drawing, view, places, to, still);
+  else if (to !== undefined) flyTo(drawing, view.visible, to as string, still);
   if (wish.zoom !== 0) drawing.zoom(wish.zoom, wish.still);
 }
 

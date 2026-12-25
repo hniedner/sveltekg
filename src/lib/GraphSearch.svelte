@@ -32,10 +32,10 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
   const at = $derived(active ? found.matches.indexOf(active) : -1);
   const idOf = (index: number) => `${id}-${index}`;
 
-  // To the eye
-  const ambiguous = ({ label }: Node) =>
-    found.matches.filter((one) => seenIn(one.label) === seenIn(label)).length >
-    1;
+  // To the eye, to which a letter with its accent is one, however it is made up
+  const looksOf = ({ label }: Node) => seenIn(label).normalize();
+  const ambiguous = (node: Node) =>
+    found.matches.filter((one) => looksOf(one) === looksOf(node)).length > 1;
 
   let list = $state<HTMLElement>();
 
