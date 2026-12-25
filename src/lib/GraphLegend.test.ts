@@ -301,6 +301,14 @@ test("types that the application lists need no style of the graph", () => {
   expect(screen.getAllByRole("list")).toHaveLength(1);
 });
 
+// As from unchecked data: it could be neither shown nor told apart
+test("a listed type of which no text can be made is left out, and the others are listed", () => {
+  const listed = [Object.create(null) as string, "is_a"];
+  render(GraphLegend, { nodeTypes: listed, edgeTypes: listed });
+  expect(entries("Nodes")).toEqual(["is_a"]);
+  expect(entries("Edges")).toEqual(["is_a"]);
+});
+
 test("a type that is listed twice is there twice", () => {
   render(GraphLegend, { nodeTypes: ["a", "b", "a"] });
   expect(entries("Nodes")).toEqual(["a", "b", "a"]);

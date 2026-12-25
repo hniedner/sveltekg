@@ -261,24 +261,32 @@ test("a primary press sends the view there, and while it is held a move does", a
   expect(await fireEvent.mouseDown(map)).toBe(false);
 });
 
-test("a press counts from inside the map's border, wherever the map is on the page", async () => {
-  const { map, center } = shown();
-  vi.spyOn(map, "getBoundingClientRect").mockReturnValue(
-    new DOMRect(300, 200, 162, 106),
-  );
-  vi.spyOn(map, "offsetWidth", "get").mockReturnValue(162);
-  vi.spyOn(map, "offsetHeight", "get").mockReturnValue(106);
-  vi.spyOn(map, "clientLeft", "get").mockReturnValue(1);
-  vi.spyOn(map, "clientTop", "get").mockReturnValue(1);
-  await fireEvent.pointerDown(map, {
-    pointerId: 1,
-    isPrimary: true,
-    button: 0,
-    // The right end of the graph, and 14 pixels above its middle
-    clientX: 300 + 1 + 150,
-    clientY: 200 + 1 + 38,
-  });
-  const [place] = center.mock.calls[0] as [Place];
-  expect(place.x).toBeCloseTo(100, 6);
-  expect(place.y).toBeCloseTo(10, 6);
-});
+test.each([
+  ["its own", 1],
+  // As by a transform or `zoom` around it
+  ["twice its own", 2],
+])(
+  "a press counts from inside the map's border, wherever the map is on the page, shown at %s size",
+  async (_, scale) => {
+    const { map, center } = shown();
+    // The map's alone is read, and also by way of the prototype
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(300, 200, 162 * scale, 106 * scale),
+    );
+    vi.spyOn(map, "offsetWidth", "get").mockReturnValue(162);
+    vi.spyOn(map, "offsetHeight", "get").mockReturnValue(106);
+    vi.spyOn(map, "clientLeft", "get").mockReturnValue(1);
+    vi.spyOn(map, "clientTop", "get").mockReturnValue(1);
+    await fireEvent.pointerDown(map, {
+      pointerId: 1,
+      isPrimary: true,
+      button: 0,
+      // The right end of the graph, and 14 pixels above its middle
+      clientX: 300 + (1 + 150) * scale,
+      clientY: 200 + (1 + 38) * scale,
+    });
+    const [place] = center.mock.calls[0] as [Place];
+    expect(place.x).toBeCloseTo(100, 6);
+    expect(place.y).toBeCloseTo(10, 6);
+  },
+);

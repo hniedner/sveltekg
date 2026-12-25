@@ -1,14 +1,16 @@
 // What the view has its drawing do: its methods, its buttons and what of the props is the drawing's. How that looks:
 // site/browser/controls.spec.ts, interaction.spec.ts and png.spec.ts
-import { fireEvent, screen } from "@testing-library/svelte";
+import { fireEvent, render, screen } from "@testing-library/svelte";
 import { flushSync } from "svelte";
 import { afterEach, expect, test, vi } from "vitest";
 import {
   drawnGraph,
+  edges,
   loadingGraph,
   nodes,
   type Methods,
 } from "../../test/drawn-graph.ts";
+import { GraphView } from "./index.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -191,6 +193,18 @@ test("while the browser has taken the drawing away a picture is refused with tha
   await expect(graph.toPng()).rejects.toThrow(/taken the drawing away/);
   events().onRestored();
   expect(await read(graph.toPng())).toMatchObject({ of: ["a", "b", "c"] });
+});
+
+test("where the callback that says what is hidden fails, a picture is refused, and the reason says so", async () => {
+  const showNode = () => {
+    throw new Error("the application's own");
+  };
+  const props = { nodes, edges, label: "Anatomy", showNode };
+  const { component } = render(GraphView, props);
+  const graph = component as unknown as Methods;
+  await expect(graph.toPng()).rejects.toThrow(
+    /what of the graph is to be hidden/,
+  );
 });
 
 test("fitNodes() has the nodes in view", async () => {
