@@ -1,6 +1,6 @@
 {
   "name": "@coding_doc/sveltekg",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Graph view for Svelte 5 and SvelteKit: draws knowledge graphs, ontologies and terminologies (labelled nodes, typed edges) with WebGL. Layouts, keyboard access and a text alternative. CSP-safe, plain CSS.",
   "keywords": [
     "svelte",
