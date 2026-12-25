@@ -141,9 +141,10 @@ test.each([
     const { layout, answer } = later();
     const it = await realGraph(SQUARE, { layout }, on);
     answer();
+    // Its own places, where c is above a: until then the nodes stand in a grid
     await vi.waitFor(() => {
       it.settle();
-      expect(it.spots().b.x - it.spots().a.x).toBeGreaterThan(500);
+      expect(it.spots().c.y).toBeLessThan(it.spots().a.y);
     });
     const before = it.seen();
     await it.change(FAR, { edges: [{ source: "d", target: "far" }] });

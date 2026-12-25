@@ -9,6 +9,7 @@ import type { Place } from "../src/lib/layout/place.ts";
 import { browser, frames, sizes, type Browser } from "./drawn-graph.ts";
 import { FakeSigma } from "./fake-sigma.ts";
 import MapHost from "./MapHost.svelte";
+import { press, told, type Held } from "./real-pointer.ts";
 
 // All that the drawing has made since the test began
 let made: FakeSigma[] = [];
@@ -111,12 +112,13 @@ export async function realGraph(at: At, props: Props = {}, on: Browser = {}) {
       ]),
     );
 
-  const original = (type: string) => new MouseEvent(type);
-  const told = (x: number, y: number, type: string) => ({
-    ...{ x, y, original: original(type) },
-    sigmaDefaultPrevented: false,
-    preventSigmaDefault: () => undefined,
-  });
+  const keyOf = (id: string) =>
+    sigma.graph.findNode((_, drawn) => drawn.node.id === id)!;
+  /** A button or a finger comes down on a node, or beside the graph, and stays */
+  const hold = (id?: string, how?: Parameters<typeof press>[3]): Held =>
+    id === undefined
+      ? press(sigma, { x: 20, y: 20 }, undefined, how)
+      : press(sigma, spots()[id], keyOf(id), how);
   return {
     ...clock,
     graph,
@@ -146,49 +148,29 @@ export async function realGraph(at: At, props: Props = {}, on: Browser = {}) {
     },
     show: (showNode: (node: GraphNode) => boolean) =>
       view.rerender({ showNode } as never).then(settle),
+    hold,
     // The pointer, as the library tells of it
     drag(dx: number, dy: number): void {
-      sigma.events.emit("downStage", {
-        event: told(20, 20, "mousedown"),
-      });
-      sigma.mouse.emit("mousedown", told(20, 20, "mousedown"));
-      sigma.mouse.emit("mousemovebody", told(20 + dx, 20 + dy, "mousemove"));
-      const { ratio, x, y } = sigma.state;
-      sigma.set({ x: x - (dx / 500) * ratio, y: y + (dy / 500) * ratio });
-      sigma.mouse.emit("mouseup", told(20 + dx, 20 + dy, "mouseup"));
+      const held = hold();
+      held.move(dx, dy);
+      held.up();
       settle();
     },
     /** A node is taken elsewhere, so many pixels away */
     dragNode(id: string, dx: number, dy: number): void {
-      const node = sigma.graph.findNode((_, drawn) => drawn.node.id === id);
-      const from = spots()[id];
-      const at = (x: number, y: number, type: string) => ({
-        ...{ node, event: told(x, y, type) },
-        preventSigmaDefault: () => undefined,
-      });
-      sigma.events.emit("downNode", at(from.x, from.y, "mousedown"));
-      sigma.mouse.emit("mousedown", told(from.x, from.y, "mousedown"));
-      const [x, y] = [from.x + dx, from.y + dy];
-      sigma.events.emit("nodeDragStart", at(from.x, from.y, "mousemove"));
-      sigma.events.emit("nodeDrag", at(x, y, "mousemove"));
-      sigma.events.emit("nodeDragEnd", at(x, y, "mouseup"));
-      sigma.mouse.emit("mouseup", told(x, y, "mouseup"));
+      const held = hold(id);
+      held.move(dx, dy);
+      held.up();
       settle();
     },
     /** A press and release on a node, which does not move */
     click(id: string): void {
-      const key = sigma.graph.findNode((_, drawn) => drawn.node.id === id);
-      const { x, y } = spots()[id];
-      const at = () => ({ node: key, event: told(x, y, "mousedown") });
-      sigma.events.emit("downNode", at());
-      sigma.mouse.emit("mousedown", told(x, y, "mousedown"));
-      sigma.mouse.emit("mouseup", told(x, y, "mouseup"));
-      sigma.events.emit("clickNode", at());
+      hold(id).up();
       settle();
     },
     wheel(factor: number): void {
       sigma.mouse.emit("wheel", {
-        ...told(500, 300, "wheel"),
+        ...told("move", { x: 500, y: 300 }),
         original: new WheelEvent("wheel", { deltaY: factor }),
       });
       sigma.set({ ratio: sigma.state.ratio * factor });
@@ -196,7 +178,7 @@ export async function realGraph(at: At, props: Props = {}, on: Browser = {}) {
     },
     doubleClick(): void {
       sigma.events.emit("doubleClickStage", {
-        event: told(500, 300, "dblclick"),
+        event: told("up", { x: 500, y: 300 }),
         preventSigmaDefault: () => undefined,
       });
       sigma.set({ ratio: sigma.state.ratio / 2 });
@@ -249,6 +231,12 @@ export const around = (part: number): At => ({
 });
 /** The one in the middle alone */
 export const inner = (part: number): At => corners(part, "inner");
+
+/** The nodes that are not in the view */
+export const outside = ({ spots }: Real, { width, height } = VIEW): string[] =>
+  Object.entries(spots())
+    .filter(([, { x, y }]) => x < 0 || x > width || y < 0 || y > height)
+    .map(([id]) => id);
 
 /** The nodes of `before` that are not where they were on the screen, to half a pixel */
 export const moved = (
