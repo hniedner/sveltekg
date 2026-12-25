@@ -36,15 +36,22 @@ test.each([
 });
 
 test.each(["showNode", "showEdge"] as const)(
-  "a promise from %s is refused, and does not show what it may be about to hide",
+  "with a promise from %s, or where it throws, nothing is shown, and why is told",
   (name) => {
-    const later = (() => Promise.resolve(false)) as unknown as () => boolean;
-    const data = {
-      nodes: [{ id: "a", label: "A" }],
-      edges: [{ source: "a", target: "a" }],
-    };
-    const [node, edge] =
-      name === "showNode" ? [later, undefined] : [undefined, later];
-    expect(() => visibleData(data, node, edge)).toThrow(/promise/);
+    const fails = [
+      () => Promise.resolve(false) as unknown as boolean,
+      () => {
+        throw new TypeError("no rights yet");
+      },
+    ];
+    for (const [i, fail] of fails.entries()) {
+      const [node, edge] =
+        name === "showNode" ? [fail, undefined] : [undefined, fail];
+      const { failed, ...rest } = visibleData(data, node, edge);
+      expect(rest).toEqual({ nodes: [], edges: [] });
+      expect(failed?.kind).toBe("failed-filter");
+      const { error } = failed as { error: Error };
+      expect(error.message).toMatch(i === 0 ? /not with a promise/ : /rights/);
+    }
   },
 );

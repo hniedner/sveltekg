@@ -8,6 +8,7 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
   import { placeIn } from "./menu-place.js";
   import type { GraphMenuProps } from "./props.ts";
   import { pressedOnly } from "./press-list.js";
+  import { scaleOf } from "./scaled.js";
   import { keysOf } from "./type-labels.js";
   import type { GraphMenuItem, MenuPoint } from "./types.ts";
 
@@ -52,8 +53,12 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
     // Where it has room for its whole width
     style.left = style.top = "0";
     const { clientWidth, clientHeight } = document.documentElement;
-    style.left = `${placeIn(x, element.offsetWidth, clientWidth)}px`;
-    style.top = `${placeIn(y, element.offsetHeight, clientHeight)}px`;
+    // In the window's pixels, which are others than its own where the page is shown at another scale
+    const scale = scaleOf(element);
+    const wide = element.offsetWidth * scale.x;
+    const high = element.offsetHeight * scale.y;
+    style.left = `${placeIn(x, wide, clientWidth) / scale.x}px`;
+    style.top = `${placeIn(y, high, clientHeight) / scale.y}px`;
   }
 
   const STAY = { preventScroll: true };

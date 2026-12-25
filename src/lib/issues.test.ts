@@ -132,3 +132,19 @@ test.each<[string, DataIssue, string[]]>([
   expect(warned).toHaveBeenCalledOnce();
   for (const word of words) expect(warned.mock.calls[0][0]).toContain(word);
 });
+
+test("a filter that fails is told with what it says, once for the same data", () => {
+  const filter = (error: unknown): DataIssue => ({
+    kind: "failed-filter",
+    error,
+  });
+  const both = [filter(new Error("no rights")), filter(new Error("no rights"))];
+  expect(unheard([], both)).toEqual([both[0]]);
+  const heard = vi.spyOn(console, "warn").mockReturnValue();
+  warn(both[0]);
+  warn(filter("a text"));
+  expect(heard.mock.calls.map(([said]) => String(said))).toEqual([
+    expect.stringMatching(/nothing of the graph is shown: no rights/),
+    expect.stringMatching(/nothing of the graph is shown: it threw no error/),
+  ]);
+});

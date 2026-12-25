@@ -2,14 +2,13 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { flushSync, tick } from "svelte";
 import { expect, test, vi } from "vitest";
-import BoundaryHost from "../../test/BoundaryHost.svelte";
 import StateTextHost from "../../test/StateTextHost.svelte";
 import { shown } from "../../test/graph-keys.ts";
 import { edges, nodes } from "../../test/drawn-graph.ts";
 import { Keys, toGraph } from "./graph.ts";
 import { edgeUnder, nodeUnder } from "./pressed.ts";
 import GraphText from "./GraphText.svelte";
-import { GraphLegend, GraphMenu, GraphSearch } from "./index.ts";
+import { GraphLegend, GraphMenu, GraphSearch, GraphView } from "./index.ts";
 import { DEFAULT_MESSAGES } from "./messages.ts";
 import { resolveStyles } from "./style.ts";
 
@@ -142,14 +141,17 @@ test("what is pressed is found again among other data: a node by its id, an edge
   expect(node.now!()).toBeUndefined();
 });
 
-test("where showNode fails later on, a boundary around the graph takes the picture away", async () => {
-  const failure = vi.spyOn(console, "error").mockReturnValue();
-  const { rerender } = render(BoundaryHost, { hides: false });
-  expect(screen.getByText(/2 nodes/)).toBeTruthy();
-  await rerender({ hides: true });
-  expect(screen.getByText("No graph")).toBeTruthy();
-  expect(screen.queryByText(/2 nodes/)).toBeNull();
-  failure.mockRestore();
+test("where showNode fails later on the picture and the text go, and come back when it answers", async () => {
+  const props = { nodes, edges, label: "Anatomy", ondataissue: () => {} };
+  const { rerender, container } = render(GraphView, props);
+  expect(screen.getByText(/3 nodes/)).toBeTruthy();
+  const fails = (): boolean => {
+    throw new Error("no rights yet");
+  };
+  await rerender({ ...props, showEdge: fails });
+  expect(container.textContent.trim()).toBe("This graph cannot be shown.");
+  await rerender({ ...props, showEdge: () => true });
+  expect(screen.getByText(/3 nodes/)).toBeTruthy();
 });
 
 test("of two items with one label, of which one goes, the focus is on neither", async () => {

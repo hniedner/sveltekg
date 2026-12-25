@@ -263,13 +263,12 @@ told to `ondataissue`. The package does not test or maintain other layouts.
 ## State and events
 
 The application owns the state and passes it in: `selected` (ids), `spotlight` (the id of a node: all but it and its
-neighbours is muted), `pointedNode` (the id of a node that looks as if the pointer were over it), `showNode` and `showEdge` (what they hide keeps its place; they answer true or false at once, or the view ends in an error, and protect nothing, since the page has all the data). It hears of `onnodeclick`,
+neighbours is muted), `pointedNode` (the id of a node that looks as if the pointer were over it), `showNode` and `showEdge` (what they hide keeps its place; they answer true or false at once, and protect nothing, since the page has all the data). It hears of `onnodeclick`,
 `onnodedblclick` and `onbackgroundclick`. The second argument of a click on a node says whether it is `additive`, with Ctrl, Cmd or Shift: for a selection of several. On a Mac a click with Ctrl is the secondary one, which asks for a menu: there it is Cmd or Shift. A node can be dragged and stays there until the next layout, unless `draggable={false}`. `controls={false}` takes the buttons to zoom away.
 
-An answer of `showNode` or `showEdge` that is neither, as the number of `node.count`, is an error: write `Boolean(node.count)`. Without
-a `<svelte:boundary>` SvelteKit shows its error page in place of the whole page, and answers 500 where it happens on the server;
-elsewhere a picture that is there already stays as it was, with what was about to be hidden. With a boundary around `GraphView`
-that has a `failed` part the graph alone goes, in the browser.
+`showNode` and `showEdge` answer `true` or `false`; `null` and nothing hide. With any other answer nothing of the graph is shown,
+as it is not known what is to be hidden, nor where one of them throws: a sentence stands in its place, on a server too, and
+`ondataissue` hears of `failed-filter`. Of a number, as `node.count`, make `Boolean(node.count)`.
 
 Over the drawing the wheel zooms and one finger moves the view, and the page does not scroll. Where the view lies in a page
 that scrolls, above all on a phone, give it `gestures="shared"`, or a finger that comes down on the drawing never gets past

@@ -32,8 +32,10 @@ export interface GraphEdge {
  * of the other parts, are in `dist/messages.js` of the package
  */
 export interface GraphViewMessages {
-  /** In place of a graph without nodes. This and the next five are told by a screen reader when they come */
+  /** In place of a graph without nodes. This and the next six are told by a screen reader when they come */
   readonly empty: string;
+  /** In place of a graph of which `showNode` or `showEdge` does not say what is to be hidden */
+  readonly refused: string;
   /** In place of the drawing in a browser without WebGL2 */
   readonly unsupported: string;
   /**
@@ -185,6 +187,8 @@ export type DataIssue<
   | { readonly kind: "unplaced-node"; readonly node: Node }
   /** The application's own layout threw, rejected or answered no Map: the graph is laid out by `force` */
   | { readonly kind: "failed-layout"; readonly error: unknown }
+  /** `showNode` or `showEdge` threw, or answered neither true nor false: nothing of the graph is shown */
+  | { readonly kind: "failed-filter"; readonly error: unknown }
   /** `nodeStyle` or `edgeStyle` threw for this node or edge: it has the next lower style */
   | {
       readonly kind: "failed-style";

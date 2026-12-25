@@ -180,12 +180,14 @@ test("a search finds what is in the nodes it is given: hidden ones too, unless t
   expect(await found(nodes.filter(isShown))).toBe(0);
 });
 
-test("a predicate that does not answer at once ends the view in an error", () => {
-  says("they answer true or false at once, or the view ends in an error");
+test("a predicate that does not answer at once costs the graph, and not the page", () => {
+  says("With any other answer nothing of the graph is shown");
   const showNode = (() => Promise.resolve(true)) as unknown as () => boolean;
-  expect(() =>
-    render(GraphView, { nodes, edges, label: "Anatomy", showNode }),
-  ).toThrow("answer true or false at once");
+  render(GraphView, {
+    ...{ nodes, edges, label: "Anatomy", showNode },
+    ondataissue: () => undefined,
+  });
+  expect(screen.getByText("This graph cannot be shown.")).toBeTruthy();
 });
 
 // The sides of the heart, on the screen, that the sentence under the table names for the organ

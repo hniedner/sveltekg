@@ -313,3 +313,10 @@ test("a server render of a graph with an overview map has what else lies over th
   expect(body).not.toContain("skg-minimap");
   expect(body).not.toMatch(/\sstyle=/);
 });
+
+test("a filter that fails costs a server the graph and not the page, and nothing of the data is in it", async () => {
+  const count = (() => 3) as unknown as () => boolean;
+  const markup = await markupOf({ showNode: count });
+  expect(read(markup)).toEqual(["This graph cannot be shown."]);
+  expect(markup).not.toMatch(/Heart|Lung|organ/);
+});

@@ -1,7 +1,12 @@
 <script lang="ts">
   import { mount, untrack } from "svelte";
   import styles from "@coding_doc/sveltekg/styles.css?inline";
-  import { GraphView, type GraphNode } from "@coding_doc/sveltekg";
+  import {
+    GraphMenu,
+    GraphView,
+    type GraphNode,
+    type MenuPoint,
+  } from "@coding_doc/sveltekg";
 
   // A graph in places that change what a pixel is, or what a stylesheet says there. Synthetic data, three nodes.
   // ?case=placed-column has a width of its own, -zoom and -scale show it at another scale, -scrolled lies far down in a
@@ -24,6 +29,8 @@
     ]);
   let clicked = $state("");
   let asked = $state("");
+  let pointed = $state("");
+  let at = $state<MenuPoint>();
   const given = {
     ...{ nodes, edges: [], label: "Placed", layout },
     nodeStyle: ({ id }: GraphNode) => ({
@@ -31,7 +38,11 @@
       size: 12,
     }),
     onnodeclick: ({ id }: GraphNode) => (clicked = id),
-    onnodecontextmenu: ({ id }: GraphNode) => (asked = id),
+    onnodepoint: (node: GraphNode | undefined) => (pointed = node?.id ?? ""),
+    onnodecontextmenu({ id }: GraphNode, point: MenuPoint) {
+      asked = id;
+      if (page.endsWith("menu")) at = point;
+    },
   };
 
   function shadowed(host: HTMLElement): void {
@@ -50,6 +61,13 @@
     <div class="host" {@attach shadowed}></div>
   {:else}
     <GraphView {...given} />
+    <GraphMenu
+      {at}
+      label="Node"
+      items={[{ label: "Open", onselect: () => undefined }]}
+      onclose={() => (at = undefined)}
+    />
   {/if}
 </main>
 <output>{clicked} {asked}</output>
+<output aria-label="Pointed">{pointed}</output>

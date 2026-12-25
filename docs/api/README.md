@@ -745,7 +745,7 @@ The accessible name of the drawing; `label` is the graph's own
 
 > `readonly` **empty**: `string`
 
-In place of a graph without nodes. This and the next five are told by a screen reader when they come
+In place of a graph without nodes. This and the next six are told by a screen reader when they come
 
 ##### failed
 
@@ -820,6 +820,12 @@ The name of the button over the current node, and in the text that of a node wit
 > `readonly` **overview**: `string`
 
 The name of `GraphMinimap`
+
+##### refused
+
+> `readonly` **refused**: `string`
+
+In place of a graph of which `showNode` or `showEdge` does not say what is to be hidden
 
 ##### selected
 
@@ -1224,8 +1230,9 @@ Hides edges, as `showNode` does nodes
 > `optional` **showNode?**: (`node`) => `boolean`
 
 Hides the nodes it answers false for, with their edges, from the drawing, the text and the counts. A hidden node
-keeps its place, so hiding moves nothing. It answers `true` or `false` at once: `null` and nothing hide the node too, and
-any other answer, as a number, a text or a promise, is an error. It is for what a user wants to see, and protects
+keeps its place, so hiding moves nothing. It answers `true` or `false` at once: `null` and nothing hide the node too. With
+any other answer, as a number, a text or a promise, or where it throws, nothing of the graph is shown, but a sentence that
+says so, and `ondataissue` hears of `failed-filter`. It is for what a user wants to see, and protects
 nothing: the page has all the data, and `GraphSearch` finds what is in its own `nodes`.
 
 ###### Parameters
@@ -1383,7 +1390,7 @@ The whole graph, as `fit` would show it, instead of what is in view
 
 ### DataIssue
 
-> **DataIssue**\<`Node`, `Edge`\> = \{ `kind`: `"unusable-node"`; `node`: `unknown`; \} \| \{ `edge`: `unknown`; `kind`: `"unusable-edge"`; \} \| \{ `kind`: `"duplicate-node"`; `node`: `Node`; \} \| \{ `edge`: `Edge`; `kind`: `"dangling-edge"`; \} \| \{ `kind`: `"unplaced-node"`; `node`: `Node`; \} \| \{ `error`: `unknown`; `kind`: `"failed-layout"`; \} \| \{ `error`: `unknown`; `kind`: `"failed-style"`; `of`: `Node` \| `Edge`; \} \| \{ `field`: `string`; `kind`: `"unusable-style"`; `of?`: `Node` \| `Edge`; `value`: `unknown`; \}
+> **DataIssue**\<`Node`, `Edge`\> = \{ `kind`: `"unusable-node"`; `node`: `unknown`; \} \| \{ `edge`: `unknown`; `kind`: `"unusable-edge"`; \} \| \{ `kind`: `"duplicate-node"`; `node`: `Node`; \} \| \{ `edge`: `Edge`; `kind`: `"dangling-edge"`; \} \| \{ `kind`: `"unplaced-node"`; `node`: `Node`; \} \| \{ `error`: `unknown`; `kind`: `"failed-layout"`; \} \| \{ `error`: `unknown`; `kind`: `"failed-filter"`; \} \| \{ `error`: `unknown`; `kind`: `"failed-style"`; `of`: `Node` \| `Edge`; \} \| \{ `field`: `string`; `kind`: `"unusable-style"`; `of?`: `Node` \| `Edge`; `value`: `unknown`; \}
 
 Something in the application's data or styles that is not drawn as given
 
@@ -1444,6 +1451,14 @@ The application's own layout gave it no usable place: it stands near its neighbo
 \{ `error`: `unknown`; `kind`: `"failed-layout"`; \}
 
 The application's own layout threw, rejected or answered no Map: the graph is laid out by `force`
+
+***
+
+##### Type Literal
+
+\{ `error`: `unknown`; `kind`: `"failed-filter"`; \}
+
+`showNode` or `showEdge` threw, or answered neither true nor false: nothing of the graph is shown
 
 ***
 

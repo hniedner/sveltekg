@@ -15,6 +15,7 @@ function counts(nodeCount: number, edgeCount: number): string {
 
 export const DEFAULT_MESSAGES: GraphViewMessages = {
   empty: "No graph to show",
+  refused: "This graph cannot be shown.",
   unsupported:
     "This browser cannot draw the graph, which is shown as text below.",
   slow: "This browser draws without a graphics card, so the graph is shown without animation.",

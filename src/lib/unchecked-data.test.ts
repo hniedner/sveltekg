@@ -254,14 +254,32 @@ test.each([
   ...["false", {}, Promise.resolve(false)],
   // As from indexOf, a regular expression's groups, and a count
   ...[-1, Object.create(null) as object, 1, 0, Symbol("no"), 1n],
-])("a showNode that answers %o is refused", (answer) => {
-  expect(() =>
+])(
+  "with a showNode that answers %o nothing is shown but a sentence, and it is told",
+  (answer) => {
+    const ondataissue = vi.fn<(issue: DataIssue) => void>();
+    const { container } = render(GraphView, {
+      ...{ ...GOOD, label: "Anatomy", ondataissue },
+      showNode: () => answer as unknown as boolean,
+    });
+    expect(container.textContent.trim()).toBe("This graph cannot be shown.");
+    expect(container.innerHTML).not.toMatch(/Heart|Aorta/);
+    expect(ondataissue.mock.calls.map(([issue]) => issue)).toEqual([
+      { kind: "failed-filter", error: expect.any(TypeError) as Error },
+    ]);
+  },
+);
+
+test.each([null, undefined])(
+  "without a filter, as %s, all is shown",
+  (none) => {
     render(GraphView, {
       ...{ ...GOOD, label: "Anatomy" },
-      showNode: () => answer as unknown as boolean,
-    }),
-  ).toThrow(/showNode/);
-});
+      ...{ showNode: none as undefined, showEdge: none as undefined },
+    });
+    expect(screen.getByText("Graph as text: 2 nodes, 1 edge")).toBeTruthy();
+  },
+);
 
 // U+202E has all after it read from right to left
 const TURNED = "ab\u202Edef";

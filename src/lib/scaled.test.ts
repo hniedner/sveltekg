@@ -17,32 +17,81 @@ test("the scale is what is seen to what the element has, and 1 where it has noth
   expect(scaleOf(element([0, 0], [0, 0]))).toEqual({ x: 1, y: 1 });
 });
 
-test("the drawing library hears of each place in the element's own pixels, before it reads it", () => {
-  const captor = () => {
-    const listeners = new Map<string, ((event: never) => void)[]>();
-    return {
-      prependListener: (name: string, listener: (event: never) => void) =>
-        listeners.set(name, [listener, ...(listeners.get(name) ?? [])]),
-      tell: (name: string, event: object) =>
-        listeners.get(name)?.forEach((listener) => listener(event as never)),
-    };
-  };
-  const [mouse, fingers] = [captor(), captor()];
+// As much of the library as takes a place: by its own way of asking where its element is
+function library(shown: [number, number], own: [number, number]) {
+  const [container, layer] = [element(shown, own), document.createElement("i")];
+  document.body.appendChild(container).append(layer);
+  const fingers: ((event: Record<string, object[]>) => void)[] = [];
+  let kill = () => {};
   mendPlaces({
-    getContainer: () => element([300, 100], [200, 200]),
-    getMouseCaptor: () => mouse,
-    getTouchCaptor: () => fingers,
+    getContainer: () => container,
+    getMouseCaptor: () => ({ container: layer }),
+    getTouchCaptor: () => ({
+      prependListener: (name, listener) =>
+        name === "touchmove" && fingers.unshift(listener as never),
+    }),
+    on: (_, listener) => (kill = listener),
   });
-  const at = { x: 30, y: 40 };
-  mouse.tell("mousedown", at);
-  expect(at).toEqual({ x: 20, y: 80 });
-  const touch = {
-    touches: [{ x: 3, y: 1 }],
-    previousTouches: [{ x: 6, y: 2 }],
+  const place = ({ clientX, clientY }: MouseEventInit) => {
+    const { left, top } = layer.getBoundingClientRect();
+    return { x: clientX! - left, y: clientY! - top };
   };
-  fingers.tell("tap", touch);
-  expect(touch).toEqual({
-    touches: [{ x: 2, y: 2 }],
-    previousTouches: [{ x: 4, y: 4 }],
+  return {
+    kill: () => kill(),
+    press: (at: MouseEventInit, type = "pointerdown") => {
+      layer.dispatchEvent(new MouseEvent(type, at));
+      return place(at);
+    },
+    touch: (down: MouseEventInit[], before: MouseEventInit[]) => {
+      const event = Object.assign(new Event("touchmove"), { touches: down });
+      layer.dispatchEvent(event);
+      const told = {
+        touches: down.map(place),
+        previousTouches: before.map(place),
+      };
+      fingers.forEach((listener) => listener(told));
+      return told;
+    },
+  };
+}
+
+test.each(["pointerdown", "pointermove", "wheel", "dblclick", "pointerleave"])(
+  "the drawing library finds the place of a %s in the element's own pixels, each time it asks",
+  (type) => {
+    // The element is at 5, 6
+    const { press } = library([300, 100], [200, 200]);
+    expect(press({ clientX: 35, clientY: 46 }, type)).toEqual({ x: 20, y: 80 });
+    expect(press({ clientX: 5, clientY: 6 }, type)).toEqual({ x: 0, y: 0 });
+  },
+);
+
+test("each of two fingers is where it is in the element, and was", () => {
+  const { touch } = library([300, 100], [200, 200]);
+  const [a, b] = [
+    { clientX: 35, clientY: 46 },
+    { clientX: 65, clientY: 26 },
+  ];
+  const [atA, atB] = [
+    { x: 20, y: 80 },
+    { x: 40, y: 40 },
+  ];
+  const { touches, previousTouches } = touch([a, b], [b, a]);
+  [...touches, ...previousTouches].forEach((place, i) => {
+    const { x, y } = [atA, atB, atB, atA][i];
+    expect(place.x).toBeCloseTo(x, 10);
+    expect(place.y).toBeCloseTo(y, 10);
   });
+});
+
+test("where nothing is scaled a place is what the library takes it for", () => {
+  const { press } = library([300, 100], [300, 100]);
+  expect(press({ clientX: 35, clientY: 46 })).toEqual({ x: 30, y: 40 });
+});
+
+test("once the drawing is gone the page is not listened to", () => {
+  const { press, kill } = library([300, 100], [200, 200]);
+  press({ clientX: 35, clientY: 46 });
+  kill();
+  // It keeps the place of the last event that it heard of
+  expect(press({ clientX: 65, clientY: 46 })).toEqual({ x: 50, y: 80 });
 });

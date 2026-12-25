@@ -11,9 +11,9 @@ Everything that behaves otherwise than in 0.1.0, for who changes nothing in the 
 **`showNode`, `showEdge`**
 
 - Before: Any answer that JavaScript takes for true showed the node: a promise, the text `"false"`, `-1`.
-- Now: Only `true` shows it. `false`, `null` and nothing hide it. Any other answer, also a number, is an error, and an error while a page is drawn takes more than the graph away: SvelteKit shows its error page in place of the whole page, and answers 500 where it happens on the server.
+- Now: Only `true` shows it. `false`, `null` and nothing hide it. With any other answer, also a number, and where the function throws, nothing of the graph is shown: "This graph cannot be shown." stands in its place, and `ondataissue` hears of `failed-filter`, whose `error` says why. Before, a function that threw took more than the graph away, in SvelteKit the whole page.
 - Who notices: Functions that answer with a number, a text or an object, or that are `async`.
-- What to do: Answer `true` or `false` at once: `Boolean(node.count)` in place of `node.count`. TypeScript finds such functions; in JavaScript look at each. A `<svelte:boundary>` around `GraphView` keeps the rest of the page in the browser.
+- What to do: Answer `true` or `false` at once: `Boolean(node.count)` in place of `node.count`. TypeScript finds such functions; in JavaScript look at each, also at those that answer so for some nodes only.
 
 **Names and types of all nodes stand in the source of a page rendered by a server**
 
@@ -34,7 +34,7 @@ Everything that behaves otherwise than in 0.1.0, for who changes nothing in the 
 - Before: One that was `null`, or had a field of which no text can be made, could keep the graph from being drawn.
 - Now: It is left out and told: `unusable-node`, `unusable-edge`. An `id` is a text or a number.
 - Who notices: A `switch` over `kind` in `ondataissue` that names all kinds.
-- What to do: Add these two, whose `node` and `edge` are `unknown`, and `failed-style`, which has the node or edge in `of` and the `error`.
+- What to do: Add these two, whose `node` and `edge` are `unknown`, `failed-style`, which has the node or edge in `of` and the `error`, and `failed-filter`.
 
 **A style function that throws**
 
@@ -143,7 +143,7 @@ Everything that behaves otherwise than in 0.1.0, for who changes nothing in the 
 - Before: A link was called by its relation and its node, and types were not said.
 - Now: A link is called by its node alone, in a group that is called by the relation with its colon, as "part of:". Where nodes have several types each entry says its own: "Heart, organ", in the words of `messages.node`, which so far were for the drawing's button only. A text with more than 20 buttons has one more before it and one after it, by which the keyboard passes them.
 - Who notices: Tests that find them by name; complete `messages` objects in TypeScript.
-- What to do: Look for the button `Heart` within the group `part of:`, and for `Heart, organ` as the entry, which is a button with `onnodeclick` and plain text without. A test that looks for the button `Heart` alone now finds the link in another entry. Add the texts `toEnd` and `toStart`.
+- What to do: Look for the button `Heart` within the group `part of:`, and for `Heart, organ` as the entry, which is a button with `onnodeclick` and plain text without. A test that looks for the button `Heart` alone now finds the link in another entry. Add the texts `toEnd`, `toStart` and `refused`.
 
 **sigma, and how much a page loads**
 
@@ -157,7 +157,9 @@ Everything that behaves otherwise than in 0.1.0, for who changes nothing in the 
 - **How many graphs a page can hold.** Chromium and WebKit keep 16 drawings at once, Firefox at least 20. With more the browser stops the oldest: a sentence and the graph's text stand in its place.
 - **How large a graph can be.** It is made for a few thousand nodes. `force` goes on settling for about 7.5 seconds at 5,000 nodes on a fast Mac. With 4,000 nodes and 79,000 edges the page stands still for about 4 seconds there, and for 16 without a graphics card. Limit what others can hand in.
 - **Hiding is no protection.** The page has all the data that you hand in, also what `showNode` hides.
-- **A graph that changes more often than about twice a second** in `force`, `hierarchy` or `radial` shows the names of new nodes once it rests.
+- **A graph that changes more often than about twice a second** in `force`, `hierarchy` or `radial` shows the names of new nodes once it rests, and may grow out of the view: call `fit()`.
+- **A page shown at another scale** by CSS `zoom` or a transform: in WebKit give the overview map its width and height in pixels, or it is misdrawn; Firefox applies `zoom` twice to the height of the drawing.
+- **In Safari's engine** a graph that stays on the page is stopped after some fifteen others were opened and closed, as in a dialog. Its text stays; a `{#key}` around it makes it anew.
 - **In a closed shadow root** clicks on the drawing do nothing. Use an open one, `attachShadow({ mode: "open" })`: all works there.
 
 ### Minor Changes
@@ -169,7 +171,7 @@ Everything that behaves otherwise than in 0.1.0, for who changes nothing in the 
 - 74aa758: `GraphView` tells which node the user points at, by the mouse, a pen or the keyboard's focus: `onnodepoint` hears of the node, and of `undefined` when there is none. `pointedNode` draws a node as if the pointer were over it, for one that is pointed at in another view, such as a table. Nodes that only pass under a mouse at rest, while the view or a layout moves, no longer look hovered.
 - b6885fa: The graph as text is quicker to get through: a link to another node is called by that node alone, in a group with the name of the relation, instead of repeating the relation each time, and a text with more than 20 buttons has one before it that leads past them and one after it that leads back. Their words are the new `messages` `toEnd` and `toStart`. Tests of yours that find such a link by a name with the relation in it need the name of the node, within the group.
 - 3663d9f: `radial` with more than about 100 nodes gives each branch its share of the circle by what hangs on it: in a tree no two lines cross any more, but for those of a very large family far from the middle. The rings are larger where that needs more room, so that such a graph seen whole has smaller nodes than before.
-- b0bda62: `showNode` and `showEdge` that answer with anything but `true`, `false` or nothing at all, as a promise, a text, a number or another object, end in an error; before, they showed what they may have been about to hide. Write `showNode={(node) => Boolean(node.count)}`, not `node.count`. The guide says that `showNode` hides and does not protect, and that `GraphSearch` finds what is in the `nodes` it is given.
+- b0bda62: `showNode` and `showEdge` that answer with anything but `true`, `false` or nothing at all, as a promise, a text, a number or another object, or that throw, have nothing of the graph shown, on a server too, and the graph's place says so; before, they showed what they may have been about to hide. Write `showNode={(node) => Boolean(node.count)}`, not `node.count`. The guide says that `showNode` hides and does not protect, and that `GraphSearch` finds what is in the `nodes` it is given.
 - `gestures="shared"` leaves a plain wheel and one finger to the page, so that a page around the drawing scrolls; the wheel zooms with Ctrl or Cmd held, and two fingers move and zoom the view.
 - 90c5df7: More names in small graphs, above all in `hierarchy`: where the whole graph is seen, up to a dozen names that find no free
   ground stand over a few lines. The head of an arrow is smaller where
@@ -177,7 +179,7 @@ Everything that behaves otherwise than in 0.1.0, for who changes nothing in the 
 - 8377cf1: A page rendered by a server has the whole graph as text, up to 5,000 nodes and edges together with up to 500,000 letters, so that it can be read before the script is there and without one. Until then it has no buttons that do nothing and says that the drawing is busy. Where scripts are off, the empty drawing, the search and the choice of layouts are hidden.
 - 1e5a5ad: The token `--skg-text-height` gives the open graph as text a largest height, in which its list scrolls. Without it the text is as long as it takes, as before.
 - b8685fc: `GraphView` takes `typeLabels`, as `GraphLegend` does: the words for the types stand on the hovered edge, in the name of the button over the current node and in the graph as text. The graph as text now says the type of each node, with or without `typeLabels`, unless all nodes have the same.
-- 8377cf1: Data that nobody has checked no longer take the graph away. `ondataissue` hears of three more kinds, which a `switch` over `kind` may want to name: `unusable-node` and `unusable-edge` for a record that is no object, has no id that is a text or a number, or a field of which no text can be made, which is left out, and `failed-style` for a node or edge for which `nodeStyle` or `edgeStyle` threw, which has the next lower style. A `size` or `borderWidth` is used from 0.01 to 200 pixels and a `width` to 50; any other is not used, and told; `borderWidth` and `width` can still be 0. Before, one very large node, or many loops at one, held up the page while names were placed; loops from the twelfth on are now as large as that. A `layout` that is no layout's name, as from an address, is taken for `auto`, as is an unknown `direction`; `null` in `layoutOptions` counts for nothing, as does what is no list in `hierarchyTypes` or `center`. `nodes` and `edges` of `null` are none. A layout function gets arrays of its own: one that sorted them gave nodes each other's colours.
+- 8377cf1: Data that nobody has checked no longer take the graph away. `ondataissue` hears of four more kinds, which a `switch` over `kind` may want to name: `failed-filter` for `showNode` and `showEdge`, `unusable-node` and `unusable-edge` for a record that is no object, has no id that is a text or a number, or a field of which no text can be made, which is left out, and `failed-style` for a node or edge for which `nodeStyle` or `edgeStyle` threw, which has the next lower style. A `size` or `borderWidth` is used from 0.01 to 200 pixels and a `width` to 50; any other is not used, and told; `borderWidth` and `width` can still be 0. Before, one very large node, or many loops at one, held up the page while names were placed; loops from the twelfth on are now as large as that. A `layout` that is no layout's name, as from an address, is taken for `auto`, as is an unknown `direction`; `null` in `layoutOptions` counts for nothing, as does what is no list in `hierarchyTypes` or `center`. `nodes` and `edges` of `null` are none. A layout function gets arrays of its own: one that sorted them gave nodes each other's colours.
   
   A name with a character that turns the direction of reading no longer turns the id beside it in `GraphSearch` or the names after it in the text. Labels that look the same have their ids in the search, also where they differ in characters that are not seen or in how an accent is made up. Of several nodes with one id the search finds the one that is drawn. An edge whose label shows nothing is named by its type in the text. `flyTo` goes to a node whose id is a number too.
   

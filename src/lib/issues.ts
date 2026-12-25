@@ -13,6 +13,9 @@ const inWords = (value: unknown) =>
     ? `"${value}"`
     : `of the type ${typeof value}`;
 
+const reasonOf = (error: unknown) =>
+  error instanceof Error ? error.message : "it threw no error";
+
 type Told = [about: object, fault: string];
 type Kind = DataIssue["kind"];
 
@@ -41,6 +44,10 @@ const PARTS: {
     // A function may throw anything
     error instanceof Object ? error : FAILURE,
     "the application's layout failed, and force stands in for it",
+  ],
+  "failed-filter": ({ error }) => [
+    FAILURE,
+    `showNode or showEdge failed, so nothing of the graph is shown: ${reasonOf(error)}`,
   ],
   "failed-style": ({ of }) => [
     of,

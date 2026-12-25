@@ -1,7 +1,7 @@
 // A graph where a pixel of the page is not one of the window's, or of the screen's, and in a shadow root: what is under the
 // pointer is what is seen there.
 import { expect, test, type Page } from "@playwright/test";
-import { decode, like, search, settle, type Rgb } from "./page.ts";
+import { atRest, decode, like, search, settle, type Rgb } from "./page.ts";
 
 test.use({ hasTouch: true });
 
@@ -26,7 +26,7 @@ async function seen(page: Page, id: string) {
 }
 
 async function pressEach(page: Page): Promise<void> {
-  const said = page.locator("output");
+  const said = page.locator("output").first();
   for (const id of Object.keys(COLOURS)) {
     await expect.poll(() => seen(page, id)).toBeDefined();
     const { x, y } = (await seen(page, id))!;
@@ -52,7 +52,62 @@ for (const place of ["column", "zoom", "scale", "scrolled", "shadow"])
       .getByRole("application")
       .evaluate((element) => element.scrollIntoView({ block: "center" }));
     await pressEach(page);
-    await expect(page.locator("output")).toHaveText("red green");
+    await expect(page.locator("output").first()).toHaveText("red green");
+  });
+
+for (const place of ["zoom", "scale", "scrolled"])
+  test(`${place}: what the mouse comes to is the node that is seen, and the wheel and a drag of the view keep what is under it`, async ({
+    page,
+  }) => {
+    await page.goto(`/?case=placed-${place}`);
+    await page
+      .getByRole("application")
+      .evaluate((element) => element.scrollIntoView({ block: "center" }));
+    const pointed = page.getByLabel("Pointed");
+    for (const id of Object.keys(COLOURS)) {
+      await expect.poll(() => seen(page, id)).toBeDefined();
+      const { x, y } = (await seen(page, id))!;
+      await page.mouse.move(x, y);
+      await expect(pointed).toHaveText(id);
+    }
+    // On the ground beside the last one
+    const from = (await seen(page, "green"))!;
+    const ground = { x: from.x - 40, y: from.y };
+    await page.mouse.move(ground.x, ground.y);
+    await page.mouse.down();
+    await page.mouse.move(ground.x + 1, ground.y);
+    await page.mouse.move(ground.x + 25, ground.y - 15, { steps: 5 });
+    await page.mouse.move(ground.x + 25, ground.y - 15);
+    await settle(page);
+    const dragged = (await seen(page, "green"))!;
+    expect(Math.abs(dragged.x - from.x - 25)).toBeLessThan(5);
+    expect(Math.abs(dragged.y - from.y + 15)).toBeLessThan(5);
+    await page.mouse.up();
+    const rest = await atRest(page, () => seen(page, "green"));
+    await page.mouse.move(rest!.x, rest!.y);
+    for (let turn = 0; turn < 2; turn += 1) {
+      await page.mouse.wheel(0, -120);
+      await atRest(page, () => seen(page, "green"));
+    }
+    const closer = (await seen(page, "green"))!;
+    expect(Math.abs(closer.x - rest!.x)).toBeLessThan(5);
+    expect(Math.abs(closer.y - rest!.y)).toBeLessThan(5);
+  });
+
+for (const place of ["column", "zoom", "scale", "scrolled"])
+  test(`${place}: a menu opens where it was asked for`, async ({ page }) => {
+    await page.goto(`/?case=placed-${place}-menu`);
+    await page
+      .getByRole("application")
+      .evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await expect.poll(() => seen(page, "red")).toBeDefined();
+    const { x, y } = (await seen(page, "red"))!;
+    await page.mouse.click(x, y, { button: "right" });
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    const box = (await menu.boundingBox())!;
+    expect(Math.abs(box.x - x)).toBeLessThan(3);
+    expect(Math.abs(box.y - y)).toBeLessThan(3);
   });
 
 test("a node goes with the pointer where the page shows the graph at another scale", async ({
