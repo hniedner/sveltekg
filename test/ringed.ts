@@ -120,3 +120,21 @@ export const without = (
   nodes: nodes.filter(({ id }) => !isGone(id)),
   edges: edges.filter(({ source, target }) => ![source, target].some(isGone)),
 });
+
+/** A family in few words: a number is so many nodes without children, a list is one node and its family */
+export type Spec = readonly (number | Spec)[];
+
+/** The tree round `n0` of which `spec` names the children; the nodes are numbered as they are read */
+export function familiesOf(spec: Spec): GraphData {
+  const parents: number[] = [];
+  const add = (parent: number, family: Spec): void =>
+    family.forEach((member) => {
+      const alike = typeof member === "number" ? member : 1;
+      for (let i = 0; i < alike; i += 1) {
+        parents.push(parent);
+        if (typeof member !== "number") add(parents.length, member);
+      }
+    });
+  add(0, spec);
+  return treeOf(parents.length + 1, (node) => parents[node - 1]);
+}
