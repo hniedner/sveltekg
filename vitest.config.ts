@@ -22,6 +22,8 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    // Through Vite, so that a test can spy on sigma's class and put a fake in its place (test/real-drawing.ts)
+    server: { deps: { inline: ["sigma"] } },
     include: ["src/**/*.test.ts", "site/**/*.test.ts"],
     setupFiles: ["./test/vitest-setup.ts"],
     // A test without an assertion fails

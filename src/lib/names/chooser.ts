@@ -26,7 +26,7 @@ import type { Spot, Text } from "./spots.ts";
 // The names are chosen anew where the whole graph is drawn so many times larger or smaller, as in another window
 const OTHER = 1.25;
 // For so many nodes it is done at once, within a frame. For more it goes on for so many milliseconds at a time
-const AT_ONCE = 150;
+export const AT_ONCE = 150;
 const PART = 12;
 
 const BY_EDGES: Naming = {

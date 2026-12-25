@@ -54,12 +54,16 @@ package/dist/gestures.d.ts
 package/dist/gestures.js
 package/dist/graph.d.ts
 package/dist/graph.js
+package/dist/hand.d.ts
+package/dist/hand.js
 package/dist/in-view.d.ts
 package/dist/in-view.js
 package/dist/index.d.ts
 package/dist/index.js
 package/dist/issues.d.ts
 package/dist/issues.js
+package/dist/keep.d.ts
+package/dist/keep.js
 package/dist/keys.d.ts
 package/dist/keys.js
 package/dist/label-pen.d.ts

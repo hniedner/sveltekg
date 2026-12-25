@@ -122,7 +122,7 @@ test.each<[string, (it: View) => void]>([
 );
 
 test.each<[string, (it: View) => void]>([
-  ["a press", (it) => it.release()],
+  ["a press", (it) => it.press()],
   ["a move by the user", (it) => it.leave()],
   ["a still step", (it) => it.zoom(1, true)],
 ])(

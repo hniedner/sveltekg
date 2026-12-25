@@ -99,7 +99,9 @@ function apartOf(
   return (apart * usualDistance(left)) / usualDistance(places);
 }
 
-type Moving = Partial<Pick<Positions, "run" | "moving" | "drawn" | "active">> &
+type Moving = Partial<
+  Pick<Positions, "run" | "moving" | "awaited" | "drawn" | "active">
+> &
   Pick<Positions, "runOf">;
 
 function draw(
@@ -134,10 +136,24 @@ function show(
   shown: Shown | undefined,
   { positions }: Shown,
   { whole, still }: Wish,
+  areThere: boolean,
 ): void {
   if (whole) drawing.fit(positions);
-  else if (still && positions !== shown?.positions)
-    drawing.place(positions, true, true);
+  else if (areThere && positions !== shown?.positions)
+    drawing.place(positions, true, still);
+}
+
+// Has the nodes set out, and answers whether they are to be seen at their places at once: when `still`, also at those they
+// have until the change is over
+function begin(
+  drawing: Pick<Drawing, "stay">,
+  places: Pick<Positions, "settle"> & Moving,
+  still: boolean,
+): boolean {
+  if (!places.settle(still)) return still;
+  const isOver = (places.awaited ?? places.moving) === undefined;
+  drawing.stay(still && !isOver);
+  return still || isOver;
 }
 
 /** Brings the drawing to `view`. Where neither the data nor a place has changed, only the styles do. */
@@ -162,10 +178,10 @@ export function present(
   const { data, visible, layout, layoutOptions } = view;
   if (wish.anew) places.forget();
   const { positions, fit } = places.update(data, layout, layoutOptions);
-  if (places.settle(wish.still)) drawing.stay();
+  const areThere = begin(drawing, places, wish.still);
   const now = { data: visible, positions };
   draw(drawing, shown, now, view, places, fit);
-  show(drawing, shown, now, { ...wish, whole: fit || wish.whole });
+  show(drawing, shown, now, { ...wish, whole: fit || wish.whole }, areThere);
   move(drawing, view, positions, wish);
   return now;
 }

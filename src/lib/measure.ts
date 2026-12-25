@@ -2,7 +2,7 @@ import type { CameraState } from "sigma/types";
 import type { DrawnGraph } from "./graph.ts";
 import { boxOf, type Place, type Places } from "./layout/place.js";
 import { usualDistance } from "./layout/place-new.js";
-import { closestAt, dottedAt, mostAt, shareAt } from "./legible.js";
+import { closestAt, dottedAt, FURTHEST, mostAt, shareAt } from "./legible.js";
 import { withRoom, zoomOf, type End } from "./room.js";
 
 /** Sigma's own state for the whole of its box */
@@ -13,6 +13,9 @@ const NEAR = 0.5;
 // Nodes that are closer than this part of the graph's length stand on one place, but for what the numbers lose. They, and
 // one node alone, have all the room
 const SAME = 1e-6;
+
+// Between which ratios the camera may be, until the graph is measured
+const LIMITS = { minCameraRatio: 0, maxCameraRatio: FURTHEST };
 
 type Box = ReturnType<typeof boxOf>;
 /** Where the labels end that show once the whole graph is seen at a zoom */
@@ -25,7 +28,7 @@ interface Seen {
     seen?: { readonly cameraState: CameraState },
   ): Place;
   getDimensions(): { width: number; height: number };
-  setSetting(key: "minCameraRatio", ratio: number): unknown;
+  setSetting(key: keyof typeof LIMITS, ratio: number): unknown;
   getCamera(): { readonly ratio: number };
 }
 
@@ -60,8 +63,8 @@ export interface Measured {
     /** One unit of its places is a pixel, as in the package's own layouts: the whole view enlarges it no further */
     inPixels?: boolean,
   ) => void;
-  /** The view may from now on come as close as the graph allows, or as it is already */
-  readonly limit: (this: void) => void;
+  /** The view may from now on come as close as the graph allows, or as it is already; or it is to have this ratio */
+  readonly limit: (this: void, ratio?: number) => void;
   /** Answers with what brings back what is measured now */
   readonly keep: (this: void) => () => void;
   readonly closest: (this: void) => number;
@@ -135,20 +138,34 @@ function roomyFor(
   return both;
 }
 
+function limiter(sigma: Pick<Seen, "setSetting">) {
+  let limited = LIMITS;
+  return {
+    limited: () => limited,
+    // Another one has all drawn once more
+    limitTo(this: void, now: typeof LIMITS): void {
+      for (const key of ["minCameraRatio", "maxCameraRatio"] as const)
+        if (now[key] !== limited[key]) sigma.setSetting(key, now[key]);
+      limited = now;
+    },
+  };
+}
+
 /** How much room there is between the nodes, by which things are drawn smaller and the view comes closer */
 export function measurer(sigma: Seen): Measured {
   const camera = sigma.getCamera();
   const { measure, room, keep, grant } = ruler(sigma);
   let size = 1;
   let most = Infinity;
-  let limited = 0;
+  const { limited, limitTo } = limiter(sigma);
   // A view that is closer already stays, until the user has left it
-  const closest = () => Math.min(closestAt(room(), size), camera.ratio);
-  const limitTo = (now: number) => {
-    if (now !== limited) sigma.setSetting("minCameraRatio", now);
-    limited = now;
-  };
-  const limit = () => limitTo(closest());
+  const closest = (ratio = camera.ratio) =>
+    Math.min(closestAt(room(), size), ratio);
+  const limit = (ratio = camera.ratio) =>
+    limitTo({
+      minCameraRatio: closest(ratio),
+      maxCameraRatio: Math.max(FURTHEST, ratio),
+    });
   const share = (ratio = camera.ratio) => {
     const even = mostAt(sigma.getGraph().order, sigma.getDimensions(), ratio);
     return dottedAt(Math.min(even, shareAt(room() / ratio, size)), size);
@@ -170,7 +187,7 @@ export function measurer(sigma: Seen): Measured {
     },
     limit,
     keep() {
-      const [back, before] = [keep(), limited];
+      const [back, before] = [keep(), limited()];
       return () => {
         back();
         limitTo(before);
@@ -181,7 +198,7 @@ export function measurer(sigma: Seen): Measured {
     near() {
       // Not by the share they are drawn at, which has dots a little larger than their distance gives them
       const ratio = Math.min(NEAR, shareAt(room(), size));
-      if (ratio < limited) limit();
+      if (ratio < limited().minCameraRatio) limit();
       return ratio;
     },
   };

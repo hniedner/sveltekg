@@ -65,8 +65,12 @@ export interface Drawing {
    * as before
    */
   place(places: Places, arrived: boolean, still: boolean, runOf?: RunOf): void;
-  /** The nodes will move by a change of the graph: the view stays, and goes with nothing it was sent to before */
-  stay(): void;
+  /**
+   * The nodes will move by a change of the graph: the view stays, and goes with nothing it was sent to before. Where it
+   * showed the whole graph it does so again once they have arrived, if part of that is out of sight or it is small by
+   * then. `isEarly`: the first arrival that is told is not that of the change
+   */
+  stay(isEarly?: boolean): void;
   /** Puts a node elsewhere, if it is drawn */
   put(id: string, place: Place): void;
   /** Whose the wheel and one finger are, and whether nodes can be dragged. Moves nothing */

@@ -33,11 +33,12 @@ export function mover(camera: Camera, closest: () => number) {
     goal = to;
     camera.animate(to, GLIDE);
   };
+  /** By itself, not by the user */
+  const isGliding = () => goal !== undefined && camera.isAnimating();
   // Where it is, or where its own glide goes
-  const aim = () => ({
-    ratio: camera.ratio,
-    ...(camera.isAnimating() && goal),
-  });
+  const aim = () => ({ ratio: camera.ratio, ...(isGliding() && goal) });
+  /** All of that */
+  const state = () => ({ ...camera.getState(), ...aim() });
   const zoom = (steps: number, still: boolean) => {
     const from = aim();
     const ratio = from.ratio / STEP ** steps;
@@ -48,5 +49,5 @@ export function mover(camera: Camera, closest: () => number) {
     if (still) jump(to);
     else glide(to);
   };
-  return { aim, jump, glide, zoom, forget };
+  return { isGliding, aim, state, jump, glide, zoom, forget };
 }

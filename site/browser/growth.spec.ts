@@ -4,6 +4,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   STILL,
   atRest,
+  drag,
   spots as spotsOf,
   watch,
   type Rgb,
@@ -33,14 +34,27 @@ const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
 // The first picture alone can take five seconds on a loaded machine
 const SLOW = { timeout: 15_000 };
 
+// The view is the user's, who has moved it a little: one that shows the whole graph would go on doing so
+// (keep-whole.spec.ts)
 async function open(page: Page) {
   const { errors } = watch(page);
   await page.clock.install();
+  // Which all pages of a test share: another one may have paused it
+  await page.clock.resume();
   await page.goto("/?case=layout-expand");
   const drawing = page.getByRole("img", { name: /^Layouts: / });
   await expect
     .poll(async () => Object.keys(await spots(drawing)), SLOW)
     .toEqual(FIRST);
+  // The size of the drawing is at rest by then, after which the graph is no longer laid out for it
+  await page.clock.runFor(1000);
+  const whole = (await atRest(page, () => spots(drawing))) as Record<Id, Spot>;
+  await drag(page, drawing, { x: 12, y: 0 });
+  await page.mouse.move(0, 0);
+  await expect
+    .poll(() => fromNow(drawing, "child", whole.child))
+    .toBeGreaterThan(8);
+  await atRest(page, () => spots(drawing));
   await page.clock.pauseAt(Date.now() + 60_000);
   const before = (await spots(drawing)) as Record<Id, Spot>;
   return { drawing, errors, before };

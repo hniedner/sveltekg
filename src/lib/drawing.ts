@@ -289,8 +289,8 @@ export function createDrawing(
   const made = make(graph(), container, keys, () => written);
   const { sigma, singles, seen } = made;
   const nodeAt = (key: string) => nodeOf(graph(), key);
-  const { follow, leave, release, pinch, measure, ...camera } = seen;
-  const gestures = listen(sigma, events, nodeAt, { leave, release, pinch });
+  const { follow, leave, press, lift, pinch, measure, ...camera } = seen;
+  const gestures = listen(sigma, events, nodeAt, { leave, press, lift, pinch });
   const showGraph = listenToDrags(sigma, events, nodeAt);
   const written = write(sigma, container, seen);
   const { marks, pointed } = marking(sigma, keys, nodeAt, singles, written);

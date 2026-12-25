@@ -50,11 +50,13 @@ export interface View extends Pick<
   /** It has another size: the labels beside a graph that is shown whole need other room */
   readonly resized: (this: void) => void;
   /** The user moves it: it goes with nothing, until it is sent somewhere again */
-  readonly leave: () => void;
+  readonly leave: (this: void) => void;
   /** Two fingers move and zoom it, or one that is left alone */
   readonly pinch: (this: void, event: Touches) => void;
-  /** The user takes hold of it: it also stops */
-  readonly release: () => void;
+  /** The user takes hold of it: it stops, and is not theirs until they move it */
+  readonly press: (this: void) => void;
+  /** The user has let go of it: what they have not moved goes on */
+  readonly lift: (this: void) => void;
 }
 
 // Asks as if the camera were there
@@ -72,7 +74,7 @@ export interface Seen {
   getCustomBBox(): ReturnType<typeof boxOf> | null;
   setCustomBBox(box: ReturnType<typeof boxOf> | null): unknown;
   refresh(): unknown;
-  setSetting(key: "minCameraRatio", ratio: number): unknown;
+  setSetting(key: "minCameraRatio" | "maxCameraRatio", ratio: number): unknown;
   getCamera(): Camera;
 }
 
@@ -99,18 +101,34 @@ function spotter(sigma: Seen, keys: Keys): Pick<View, "spot" | "spots"> {
 
 // Sigma scales the graph to its box. The box is held in between, so a node that is added beyond it, or hidden, moves no
 // other on the screen
-const scaler = (sigma: Seen, measured: Measured, ends: Ends) => ({
-  ...measured,
+function scaler(sigma: Seen, measured: Measured, ends: Ends) {
   /** From when the graph is drawn again */
-  prepare(this: void, places: Places, isWhole: boolean) {
+  const prepare = (places: Places, isWhole: boolean) => {
     const box = withSides(boxOf(places));
     // Before it is measured, which sigma does by its box
     sigma.setCustomBBox(box);
     const roomy = measured.scale(box, isWhole ? ends : () => []);
     if (roomy !== box) sigma.setCustomBBox(roomy);
     return roomy;
-  },
-});
+  };
+  return {
+    ...measured,
+    ends,
+    prepare,
+    /** Asks as if the whole of these places were shown, in a box for which all is measured until then */
+    asWhole<Answer>(
+      this: void,
+      places: Places,
+      ask: (box: ReturnType<typeof boxOf>) => Answer,
+    ): Answer {
+      const [before, back] = [sigma.getCustomBBox(), measured.keep()];
+      const answer = ask(prepare(places, true));
+      sigma.setCustomBBox(before);
+      back();
+      return answer;
+    },
+  };
+}
 export type Scaled = ReturnType<typeof scaler>;
 
 const glimpser =
@@ -146,7 +164,7 @@ export function view(
   const measured = scaler(sigma, measurer(sigma), ends);
   const { measure, share, limit, closest } = measured;
   const moves = mover(camera, closest);
-  const { stop, ...sent } = sender(sigma, keys, moves, measured, reach);
+  const { stop, press, ...sent } = sender(sigma, keys, moves, measured, reach);
   const leave = () => {
     moves.forget();
     stop();
@@ -166,8 +184,10 @@ export function view(
       moves.zoom(steps, still);
     },
     leave,
-    release: () => {
-      leave();
+    press() {
+      press();
+      moves.forget();
+      limit();
       // Sigma lets a view that still moves go on, against the pointer that now holds it
       camera.cancelAnimation();
     },

@@ -8,6 +8,7 @@ import Controls from "./Controls.svelte";
 import Focus from "./Focus.svelte";
 import Gestures from "./Gestures.svelte";
 import Interaction from "./Interaction.svelte";
+import Keep from "./Keep.svelte";
 import Keyboard from "./Keyboard.svelte";
 import Labels from "./Labels.svelte";
 import Layouts from "./Layouts.svelte";
@@ -57,6 +58,8 @@ else if (page.startsWith("search"))
   mount(Search, { target: document.body, props: { page } });
 else if (page.startsWith("controls"))
   mount(Controls, { target: document.body, props: { page } });
+else if (page.startsWith("keep-"))
+  mount(Keep, { target: document.body, props: { page } });
 else if (page.startsWith("keys"))
   mount(Keyboard, { target: document.body, props: { page } });
 else if (page.startsWith("act-"))
