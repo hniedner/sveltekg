@@ -21,16 +21,14 @@ export function isTextual(value: unknown): boolean {
   }
 }
 
+const isNothing = (value: unknown) => value === undefined || value === null;
+
 /** What tells an edge from others: its ends with a label or types, of which unchecked data may have what JSON knows not */
 export const keyOfEdge = (
   { source, target }: GraphEdge,
   ...texts: readonly (string | null | undefined)[]
 ): string =>
-  JSON.stringify([
-    source,
-    target,
-    ...texts.map((text) => text && String(text)),
-  ]);
+  JSON.stringify([source, target, ...texts.map((text) => String(text ?? ""))]);
 
 const isId = (id: unknown): boolean =>
   typeof id === "string" || typeof id === "number";

@@ -128,7 +128,9 @@
 
   // Of the entries there were, from this one on: the first that is still there, or else the last before it
   function heir(before: readonly string[], at: number) {
-    const isThere = (id: string) => places.has(id);
+    // Read once: outside of what follows it, each time asks of all the nodes whether they have changed
+    const now = places;
+    const isThere = (id: string) => now.has(id);
     const id =
       before.slice(at).find(isThere) ?? before.slice(0, at).findLast(isThere);
     return id === undefined ? undefined : entryOf(id);

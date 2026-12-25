@@ -80,13 +80,16 @@
 
   // Of those that the drawing has and the application still does: for a moment they may differ
   function nearestTo(to: Place): GraphNode | undefined {
-    const known = [...drawing!.spots()].filter(([id]) => byId.has(id));
+    // Read once: outside of what follows it, each time asks of all the nodes whether they have changed
+    const now = byId;
+    const known = [...drawing!.spots()].filter(([id]) => now.has(id));
     return nodeOf(nearest(new Map(known), to));
   }
 
   function arrival(): GraphNode | undefined {
-    const chosen = selected?.find((id) => byId.has(id));
-    if (chosen !== undefined) return byId.get(chosen);
+    const now = byId;
+    const chosen = selected?.find((id) => now.has(id));
+    if (chosen !== undefined) return now.get(chosen);
     const { clientWidth, clientHeight } = box!;
     return nearestTo({ x: clientWidth / 2, y: clientHeight / 2 });
   }

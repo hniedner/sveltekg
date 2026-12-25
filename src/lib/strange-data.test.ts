@@ -78,7 +78,7 @@ test.each<[string, unknown]>([
 const CYCLE: { self?: unknown } = {};
 CYCLE.self = CYCLE;
 // A layout and the drawing tell edges apart by them
-test.each([5n, [5n], { low: 5n }, CYCLE, 7, true])(
+test.each([5n, 0n, [5n], { low: 5n }, CYCLE, 7, true])(
   "edges whose label and type are %o are drawn",
   (odd) => {
     const nodes = ["a", "b", "c"].map((id) => ({ id, label: id }));

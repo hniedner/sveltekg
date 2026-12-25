@@ -1,8 +1,9 @@
 // What the user has under the pointer or the focus stays that when the data or the items change: nothing else is chosen.
 import { fireEvent, render, screen } from "@testing-library/svelte";
-import { tick } from "svelte";
+import { flushSync, tick } from "svelte";
 import { expect, test, vi } from "vitest";
 import BoundaryHost from "../../test/BoundaryHost.svelte";
+import StateTextHost from "../../test/StateTextHost.svelte";
 import { shown } from "../../test/graph-keys.ts";
 import { edges, nodes } from "../../test/drawn-graph.ts";
 import { Keys, toGraph } from "./graph.ts";
@@ -217,26 +218,22 @@ test("a link in the text that is moved keeps the focus", async () => {
 });
 
 test("the focus in the open text does not hold up other data of thousands of nodes", async () => {
-  const many = (name: string) =>
-    Array.from({ length: 4_000 }, (_, i) => ({
-      id: `${name}${i}`,
-      label: `${i}`,
-    }));
-  const find = vi.spyOn(Array.prototype, "findIndex");
-  const { rerender } = render(GraphText, {
-    ...{ data: { nodes: many("a"), edges: [] }, words: DEFAULT_MESSAGES },
-    ...{ typed: false, edgeLabels: undefined, selected: undefined },
-    ...{ onclick: () => undefined, onmenu: undefined },
-    ...{ asked: true, onask: () => undefined, alone: true },
-  });
-  document.querySelector<HTMLElement>(".skg-name")!.focus();
-  find.mockClear();
-  await rerender({ data: { nodes: many("b"), edges: [] } });
-  await tick();
-  expect(find.mock.calls.length).toBeLessThan(10);
-  expect(document.activeElement?.localName).toBe("summary");
-  find.mockRestore();
-});
+  const time = async (isFocused: boolean) => {
+    const { component, unmount } = render(StateTextHost, { count: 3_000 });
+    if (isFocused) document.querySelector<HTMLElement>(".skg-name")!.focus();
+    const from = performance.now();
+    (component as unknown as { replace(): void }).replace();
+    flushSync();
+    await tick();
+    const taken = performance.now() - from;
+    if (isFocused) expect(document.activeElement?.localName).toBe("summary");
+    unmount();
+    return taken;
+  };
+  await time(false);
+  // By the square of their number it was more than two seconds longer
+  expect(await time(true)).toBeLessThan(2 * (await time(false)) + 500);
+}, 30_000);
 
 test("a hidden node is not told as the current one where nothing is drawn after that", async () => {
   const { heard, button, pass } = shown({ selected: ["b"] });
