@@ -49,7 +49,13 @@ async function hidden(
         vi.advanceTimersByTime(each);
       }),
     );
-  const wait = () => it.after(() => vi.advanceTimersByTime(1000));
+  // A size is at rest after a while and two frames
+  const wait = () =>
+    it.after(() => {
+      vi.advanceTimersByTime(1000);
+      it.frame();
+      it.frame();
+    });
   return { ...it, open, wait };
 }
 
@@ -101,7 +107,9 @@ test("hidden after it was seen, it stays as it is, and grows as in the view it h
   expect(it.since()).not.toContain("fit");
   while (it.waiting()) it.frame();
   expect(form(it)).toBe("one column");
-  expect([...it.open([[300, 480]]), ...it.wait()]).toEqual([]);
+  // The nodes go on to their places
+  const asked = [...it.open([[300, 480]]), ...it.wait()];
+  expect(asked.filter((what) => !what.startsWith("place"))).toEqual([]);
 });
 
 test("the last node that is flown to while the graph is hidden is where the view goes once it is seen", async () => {

@@ -57,6 +57,35 @@ test("of several changes in a row each is told, and only the last one as at rest
   expect(heard.calm).toHaveBeenCalledTimes(1);
 });
 
+test("in a page whose frames take longer than a size is waited for, one on its way is not taken for one at rest", () => {
+  let asked: (() => void)[] = [];
+  vi.stubGlobal("requestAnimationFrame", (next: () => void) =>
+    asked.push(next),
+  );
+  const frame = () => {
+    const now = asked;
+    asked = [];
+    now.forEach((next) => next());
+  };
+  vi.stubGlobal("cancelAnimationFrame", (id: number) =>
+    asked.splice(id - 1, 1),
+  );
+  const { it, resize } = element();
+  const heard = { calm: vi.fn() };
+  hearSizes([it], heard);
+  // The browser tells of a size in a frame, after what was asked for that frame has run
+  for (const width of [900, 800, 700]) {
+    vi.advanceTimersByTime(400);
+    frame();
+    resize(width);
+  }
+  expect(heard.calm).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(400);
+  frame();
+  frame();
+  expect(heard.calm).toHaveBeenCalledTimes(1);
+});
+
 test("once it is ended nothing more is told, neither of a change that was waited for nor of one since", () => {
   const { it, resize, rest } = element();
   const heard = { each: vi.fn(), calm: vi.fn() };

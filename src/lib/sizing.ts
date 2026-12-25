@@ -20,17 +20,27 @@ export function hearSizes(
   elements: readonly [HTMLElement, ...HTMLElement[]],
   heard: { readonly each?: () => void; readonly calm: () => void },
 ): () => void {
-  let waiting: ReturnType<typeof setTimeout> | undefined;
+  let forget = () => {};
+  // Not in a page whose frames are longer than the time to wait: it is told of a size once in each. So one more is to come
+  // that brings no other
+  const wait = () => {
+    const waiting = setTimeout(() => {
+      forget = FRAMES.frame(() => {
+        forget = FRAMES.frame(heard.calm);
+      });
+    }, CALM);
+    forget = () => clearTimeout(waiting);
+  };
   const observer = new ResizeObserver(() => {
-    clearTimeout(waiting);
+    forget();
     if (!sizeOf(elements[0])) return;
     heard.each?.();
-    waiting = setTimeout(heard.calm, CALM);
+    wait();
   });
   elements.forEach((element) => observer.observe(element));
   return () => {
     observer.disconnect();
-    clearTimeout(waiting);
+    forget();
   };
 }
 

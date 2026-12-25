@@ -105,13 +105,16 @@ test("under a drawing, an entry's button is a click on its node, which the appli
 
 test("the keyboard gets past a long text with one key and is back at its summary with another", async ({
   page,
+  browserName,
 }) => {
   await withoutWebGL2(page);
   await page.goto("/?case=text");
   const { graph, summary } = parts(page);
   await expect(summary).toBeVisible();
   await summary.focus();
-  await page.keyboard.press("Tab");
+  // WebKit, as Safari, takes Tab to every control only with Alt
+  const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
+  await page.keyboard.press(tab);
   await expect(
     graph.getByRole("button", { name: "To the end of the text" }),
   ).toBeFocused();
@@ -119,7 +122,7 @@ test("the keyboard gets past a long text with one key and is back at its summary
   const last = graph.getByRole("button", { name: "To the start of the text" });
   await expect(last).toBeFocused();
   await expect(last).toBeInViewport();
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(tab);
   await expect(graph.locator(":focus")).toHaveCount(0);
   await last.press("Enter");
   await expect(summary).toBeFocused();
@@ -140,7 +143,8 @@ test("a text with a largest height scrolls in itself, by the wheel and with the 
   await page.evaluate(() =>
     document.documentElement.style.setProperty("--skg-text-height", "200px"),
   );
-  await expect.poll(height).toBeLessThanOrEqual(200);
+  // Firefox has it a hundred-thousandth more
+  await expect.poll(height).toBeLessThan(200.01);
   const scrolled = () => list.evaluate(({ scrollTop }) => scrollTop);
   const paged = () => page.evaluate(() => window.scrollY);
   // The page itself has something to scroll
