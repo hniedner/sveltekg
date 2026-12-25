@@ -19,7 +19,11 @@ type State = { x: number; y: number; angle: number; ratio: number };
 export type Ends = NonNullable<Parameters<typeof view>[2]>;
 type End = ReturnType<Ends>[number];
 // The same of some nodes, by their ids
-type Reach = (ids: readonly string[]) => readonly End[];
+type Reach = (
+  ids: readonly string[],
+  zoom: number,
+  ratio: number,
+) => readonly End[];
 /** A label right of the node at a place: how many pixels right of that it ends, and the zoom from which it shows */
 export const endAt = ({ x, y }: Place, right: number, from = 0): End => ({
   ...{ x, y, from, right },
@@ -118,8 +122,12 @@ export function staged(
     }),
   };
   const idOf = (key: string) => shown.getNodeAttribute(key, "node").id;
-  const it = viewing(sigma, keys, ends, (of: readonly string[]) =>
-    reach(of.map(idOf)),
+  const it = viewing(
+    sigma,
+    keys,
+    ends,
+    (of: readonly string[], zoom: number, ratio: number) =>
+      reach(of.map(idOf), zoom, ratio),
   );
   it.measure(size);
   it.fit(places);

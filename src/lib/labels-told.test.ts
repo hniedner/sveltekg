@@ -1,6 +1,7 @@
 // What the labels of a drawing are told, and how they fit a small view.
 import { expect, test } from "vitest";
-import { stage, withFonts } from "../../test/label-stage.ts";
+import { COLUMN, stage, withFonts } from "../../test/label-stage.ts";
+import { wordsOf } from "./names/spots.ts";
 
 withFonts();
 
@@ -67,4 +68,25 @@ test("where a graph is seen whole with smaller letters, none is smaller than 11 
   );
   expect(heights.length).toBeGreaterThan(0);
   for (const height of heights) expect(height).toBeCloseTo(11, 6);
+});
+
+test("a layout is told the names as large as they are written by then, also before any was drawn", () => {
+  const { it, element } = stage();
+  // Half as wide as the font is high, a character, by this canvas
+  expect(it.ruler().width("four")).toBe(32);
+  element.style.font = "20px Georgia";
+  expect(it.ruler().width("four")).toBe(40);
+});
+
+test("what a layout has measured is kept for its graph, also of names that the graph before had", () => {
+  const { it, look, measured } = stage();
+  look();
+  it.moved({ arrived: true });
+  const { width } = it.ruler();
+  for (const { label } of COLUMN.nodes)
+    [label, ...wordsOf(label)].forEach(width);
+  measured();
+  it.moved({ arrived: true });
+  look();
+  expect(measured()).toBe(0);
 });

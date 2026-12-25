@@ -182,3 +182,33 @@ test("a press that is told once more is one: the click after it is the second of
     "no zoom",
   ]);
 });
+
+test("a double click on what has gone since its press does not zoom", () => {
+  const { heard, double } = pointer();
+  double({ node: heart, now: () => undefined });
+  expect(heard).toEqual(["no zoom"]);
+});
+
+test("a node that the application takes away at the second click is told of no double click", () => {
+  let isThere = true;
+  let clicks = 0;
+  const dblclick = vi.fn(() => true);
+  const it = new Pointer({
+    click: () => {
+      clicks += 1;
+      isThere = clicks < 2;
+    },
+    dblclick,
+    background: vi.fn(),
+  });
+  const under: Under = {
+    node: heart,
+    now: () => (isThere ? { node: heart } : undefined),
+  };
+  it.press(here, under);
+  it.click(event);
+  it.press(here, under);
+  expect(() => it.double(event, vi.fn())).not.toThrow();
+  expect(clicks).toBe(2);
+  expect(dblclick).not.toHaveBeenCalled();
+});

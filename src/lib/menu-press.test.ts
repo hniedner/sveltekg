@@ -1,6 +1,6 @@
 // What on the drawing asks for a menu. With a real pointer: site/browser/context-menu.spec.ts
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { MenuPress, menuOf } from "./menu-press.ts";
+import { MenuPress, menuOf, pointOf } from "./menu-press.ts";
 import { placeIn } from "./menu-place.ts";
 
 beforeEach(() => vi.useFakeTimers());
@@ -92,6 +92,12 @@ test("a finger that stays asks after half a second, where it is in the window, a
   expect(tell).toHaveBeenCalledTimes(1);
   press.down(touch([50, 60]), undefined);
   expect([press.isOther, press.isMenu]).toEqual([false, false]);
+});
+
+test("where a finger is, and where one that is lifted was", () => {
+  expect(pointOf(touch([50, 60], [70, 80]))).toEqual({ x: 50, y: 60 });
+  const lifted = { touches: [], changedTouches: [{ clientX: 5, clientY: 6 }] };
+  expect(pointOf(lifted as unknown as TouchEvent)).toEqual(at);
 });
 
 test.each<[string, (press: MenuPress) => void]>([
