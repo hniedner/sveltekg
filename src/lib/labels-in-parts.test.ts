@@ -96,6 +96,29 @@ test("in a small graph all is done with the next drawing", () => {
   expect(vi.getTimerCount()).toBe(0);
 });
 
+test("in a graph of exactly 150 nodes too all is done with the next drawing", () => {
+  const { texts, show } = stage(crowd(150), placesOf(150));
+  texts();
+  show(crowd(150, NEW));
+  expect(texts()[0]).toMatch(/^New/);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+test("asking how far names reach in a large graph looks for none: it tells of those that are chosen by now", () => {
+  const { it, keys, texts, zoomTo } = large();
+  texts();
+  const all = keys(...crowd(MANY).nodes.map(({ id }) => id));
+  const closer = () => it.reach(all, CLOSE, 1 / CLOSE).length;
+  const byNow = closer();
+  // Even where the machine is so fast that a part would find all of them
+  vi.spyOn(performance, "now").mockReturnValue(0);
+  expect(closer()).toBe(byNow);
+  zoomTo(CLOSE);
+  texts();
+  goOn();
+  expect(closer()).toBeGreaterThan(byNow);
+});
+
 test("a view that comes closer keeps its names until it has more", () => {
   const it = large();
   const before = it.texts();

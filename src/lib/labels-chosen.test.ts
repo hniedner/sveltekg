@@ -130,3 +130,28 @@ test("while the nodes are on their way no name is said to take room", () => {
   it.moved({ arrived: false });
   expect(it.reach(keys("b"), FAR, 1)).toEqual([]);
 });
+
+test("in a view whose letters are smaller, the room said for names is that of each where it is written", () => {
+  const nodes = ["a", "b"].map((id) => ({ id, label: `Label ${id}` }));
+  const places = new Map([
+    ["a", { x: 0, y: 0 }],
+    ["b", { x: 0, y: 18 }],
+  ]);
+  const { it, keys, text, spot, pan, resize, setShare } = stage(
+    { nodes, edges: [] },
+    places,
+  );
+  // So small a view has two nodes fill it: nodes and letters are drawn smaller, and the
+  // names are looked for as for full letters that much closer, from where both show
+  resize(200, 200);
+  pan(0, -450);
+  setShare(0.5);
+  expect(text("Label a")?.height).toBeCloseTo(0.85 * 16);
+  const written = ["a", "b"].map((id) => {
+    const { x, width } = text(`Label ${id}`)!;
+    return x + width - spot(id).x;
+  });
+  const said = it.reach(keys("a", "b"), FAR, 1).map(({ right }) => right);
+  expect(said).toHaveLength(2);
+  said.forEach((right, i) => expect(right).toBeCloseTo(written[i], 10));
+});

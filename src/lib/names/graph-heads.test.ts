@@ -13,6 +13,7 @@ function read(
   edges: string,
   widths: number[] = [],
   ranks: Naming["ranks"] = new Map(),
+  { parents = new Map<string, string>(), sizes = [] as number[] } = {},
 ) {
   const data = graph(ids, edges);
   const places = new Map(
@@ -25,11 +26,10 @@ function read(
   drawn.edges().forEach((key, i) => {
     drawn.setEdgeAttribute(key, "full", widths[i] ?? 1);
   });
-  const naming: Naming = {
-    order: ids.split(" "),
-    ranks,
-    parents: new Map(),
-  };
+  drawn.nodes().forEach((key, i) => {
+    if (sizes[i]) drawn.setNodeAttribute(key, "size", sizes[i]);
+  });
+  const naming: Naming = { order: ids.split(" "), ranks, parents };
   const { names, marks } = readGraph(drawn, naming, new Map());
   const byLabel = new Map(names.map((name) => [name.label, name]));
   return { name: (id: string) => byLabel.get(id)!, marks };
@@ -87,3 +87,26 @@ test("a node that the layout ranks lower makes way for one ranked higher, and no
   expect(givesWay(name("b"), name("a"), 1)).toBe(true);
   expect(givesWay(name("a"), name("b"), 1)).toBe(false);
 });
+
+test.each([
+  ["a quarter larger than the usual one", 10, true],
+  ["not quite a quarter larger", 9.9, false],
+])("a node %s is one to name: %s", (_, size, isMarked) => {
+  const { name } = read("a b c", "", [], new Map(), { sizes: [8, 8, size] });
+  expect(name("c").marked).toBe(isMarked);
+});
+
+test.each([
+  ["none", 0, { leads: false, family: false }],
+  ["one", 1, { leads: true, family: false }],
+  ["two", 2, { leads: true, family: false }],
+  ["three", 3, { leads: true, family: true }],
+])(
+  "a node with %s under it leads others, or heads a family",
+  (_, count, as) => {
+    const under = ["b", "c", "d"].slice(0, count);
+    const parents = new Map(under.map((id) => [id, "a"]));
+    const { name } = read("a b c d", "", [], new Map(), { parents });
+    expect(name("a")).toMatchObject(as);
+  },
+);
