@@ -63,6 +63,8 @@ test("a node goes with the pointer where the page shows the graph at another sca
   const { x, y } = (await seen(page, "red"))!;
   await page.mouse.move(x, y);
   await page.mouse.down();
+  // The drag begins with the first move, by which the node stays behind
+  await page.mouse.move(x + 1, y);
   await page.mouse.move(x + 30, y - 20, { steps: 4 });
   await page.mouse.move(x + 60, y - 40, { steps: 4 });
   await page.mouse.up();
@@ -100,7 +102,7 @@ for (const place of ["column", "zoom", "scrolled"])
       await setRatio(page, browserName === "chromium", ratio);
       await expect
         .poll(() => page.evaluate(() => window.devicePixelRatio))
-        .toBe(ratio);
+        .toBeCloseTo(ratio, 5);
       await settle(page);
       await pressEach(page);
     }

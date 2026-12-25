@@ -17,7 +17,7 @@
   const chosen = $state<string[]>([]);
   let at = $state<MenuPoint>();
   const among = (...names: string[]) =>
-    names.filter((name) => isChanged || !name.startsWith("New"));
+    names.filter((name) => isChanged || !name.includes("New"));
 
   $effect(() => {
     const change = ({ target }: Event) => {
@@ -44,7 +44,7 @@
     onclose={() => (at = undefined)}
   />
   <GraphSearch
-    nodes={among("New heart", "Heart valve").map((label) => ({
+    nodes={among("Heart (New)", "Heart valve").map((label) => ({
       id: label,
       label,
     }))}
