@@ -28,7 +28,11 @@ export const keyOfEdge = (
   { source, target }: GraphEdge,
   ...texts: readonly (string | null | undefined)[]
 ): string =>
-  JSON.stringify([source, target, ...texts.map((text) => String(text ?? ""))]);
+  JSON.stringify([
+    source,
+    target,
+    ...texts.map((text) => (isNothing(text) ? null : String(text))),
+  ]);
 
 const isId = (id: unknown): boolean =>
   typeof id === "string" || typeof id === "number";
