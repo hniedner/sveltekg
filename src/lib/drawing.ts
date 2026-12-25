@@ -37,7 +37,7 @@ import { pictures } from "./picture.js";
 import { beginAll } from "./programs.js";
 import { mapped } from "./mapped.js";
 import { middleOf, PADDING } from "./room.js";
-import { hearSizes } from "./sizing.js";
+import { hearRatio, hearSizes } from "./sizing.js";
 import { view } from "./view.js";
 
 const PRIMITIVES = {
@@ -266,15 +266,16 @@ const followSize = (
   { resized }: Pick<ReturnType<typeof view>, "resized">,
   { sight }: Pick<ReturnType<typeof dressed>, "sight">,
   ...elements: Parameters<typeof hearSizes>[0]
-) =>
-  hearSizes(elements, {
-    each() {
-      sigma.resize();
-      sight();
-      sigma.refresh();
-    },
-    calm: resized,
-  });
+) => {
+  const each = () => {
+    // By itself it leaves the canvases as they are where only the pixels of the screen have changed (4.1.2)
+    sigma.resize(true);
+    sight();
+    sigma.refresh();
+  };
+  const ends = [hearSizes(elements, { each, calm: resized }), hearRatio(each)];
+  return () => ends.forEach((end) => end());
+};
 
 /** Draws into `container`, whose size it follows. */
 export function createDrawing(

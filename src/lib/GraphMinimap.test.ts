@@ -266,6 +266,8 @@ test("a press counts from inside the map's border, wherever the map is on the pa
   vi.spyOn(map, "getBoundingClientRect").mockReturnValue(
     new DOMRect(300, 200, 162, 106),
   );
+  vi.spyOn(map, "offsetWidth", "get").mockReturnValue(162);
+  vi.spyOn(map, "offsetHeight", "get").mockReturnValue(106);
   vi.spyOn(map, "clientLeft", "get").mockReturnValue(1);
   vi.spyOn(map, "clientTop", "get").mockReturnValue(1);
   await fireEvent.pointerDown(map, {

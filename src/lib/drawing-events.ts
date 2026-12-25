@@ -3,6 +3,7 @@
 import { Held } from "./drag.js";
 import { Gestures } from "./gestures.js";
 import { PenTouches } from "./pen-touches.js";
+import { mendPlaces } from "./scaled.js";
 import type { SigmaEventPayload } from "sigma/types";
 import type { Drawn } from "./drawing.ts";
 import type { Drawing, DrawingEvents, Under } from "./drawing-types.ts";
@@ -172,6 +173,8 @@ export function listen(
   sigma.on("doubleClickStage", double);
   sigma.on("webglContextLost", () => events.onLost());
   sigma.on("webglContextRestored", () => events.onRestored());
+  // After all that listen before sigma: the last is the first to hear
+  mendPlaces(sigma);
   return gestures;
 }
 

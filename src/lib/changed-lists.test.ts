@@ -298,3 +298,47 @@ test("the keys act on the node as the application has it by now, also where noth
   await press(" ");
   expect(heard.at(-1)).toBe("click b");
 });
+
+test("a key that was on its way when the node with the focus went is not for the one that has come to its place", async () => {
+  const { heard, doubled, button, show } = shown({ selected: ["b"] });
+  button().focus();
+  const now = vi.spyOn(performance, "now").mockReturnValue(10_000);
+  await show([
+    { id: "a", label: "a" },
+    { id: "c", label: "c" },
+  ]);
+  const [last] = heard.splice(0).slice(-1);
+  expect(["current a", "current c"]).toContain(last);
+  now.mockReturnValue(10_100);
+  await press(" ");
+  await press("Enter");
+  await press("ContextMenu");
+  expect([heard, doubled]).toEqual([[], []]);
+  now.mockReturnValue(10_600);
+  await press(" ");
+  expect(heard).toEqual([last.replace("current", "click")]);
+  now.mockRestore();
+});
+
+test("a key counts at once for the node that the user has gone to since", async () => {
+  const { heard, button, show } = shown({ selected: ["a"] });
+  button().focus();
+  const now = vi.spyOn(performance, "now").mockReturnValue(10_000);
+  await show([
+    { id: "b", label: "b" },
+    { id: "c", label: "c" },
+  ]);
+  await press("ArrowRight");
+  await press(" ");
+  expect(heard.slice(-2)).toEqual(["current c", "click c"]);
+  now.mockRestore();
+});
+
+test("where the entry of the legend that has the focus goes, the legend has it", async () => {
+  const props = { nodeTypes: ["a", "b"], ontoggle: () => undefined };
+  const { rerender } = render(GraphLegend, props);
+  screen.getByRole("button", { name: "a" }).focus();
+  await rerender({ nodeTypes: ["b"] });
+  await tick();
+  expect(document.activeElement).toBe(screen.getByRole("group"));
+});

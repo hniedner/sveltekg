@@ -6,7 +6,7 @@ export const isFocusLost = (): boolean =>
   document.activeElement === document.body;
 
 // To an element that has none of its own, and that a press does not give it to either. It keeps it while the window has none
-function lend(element: HTMLElement): void {
+export function lend(element: HTMLElement): void {
   element.tabIndex = -1;
   const leave = () => {
     const { activeElement } = element.getRootNode() as Document | ShadowRoot;

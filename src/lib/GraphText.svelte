@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import type { GraphData } from "./data.ts";
+  import { actOnce, pressedOnly } from "./press-list.js";
   import { passFocusOn } from "./focus.js";
   import { seenIn, written } from "./label-text.js";
   import { isAdditive, type NodeClick } from "./pointer.js";
@@ -186,7 +187,13 @@
         {words.toEnd}
       </button>
     {/if}
-    <ul class="skg-list" bind:this={list}>
+    <!-- A key that is held acts once: the next entry may have come to the place of the one that it has taken away -->
+    <ul
+      class="skg-list"
+      bind:this={list}
+      {@attach pressedOnly}
+      {@attach actOnce}
+    >
       {#each entries as { node, leaving, arriving } (node.id)}
         <li class="skg-item" tabindex="-1">
           {#if onclick}

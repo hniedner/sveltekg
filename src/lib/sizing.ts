@@ -44,6 +44,33 @@ export function hearSizes(
   };
 }
 
+/**
+ * Tells when the screen has more or fewer pixels to one of the page's: the user zooms the page, or moves the window to
+ * another screen. What it returns ends that
+ */
+export function hearRatio(changed: () => void): () => void {
+  let last = window.devicePixelRatio;
+  let query: MediaQueryList;
+  const look = () => {
+    if (window.devicePixelRatio === last) return;
+    last = window.devicePixelRatio;
+    query.removeEventListener("change", look);
+    follow();
+    changed();
+  };
+  // There is no event for it, but the ratio of now ceases to be the one
+  const follow = () => {
+    query = matchMedia(`(resolution: ${last}dppx)`);
+    query.addEventListener("change", look);
+  };
+  follow();
+  window.addEventListener("resize", look);
+  return () => {
+    query.removeEventListener("change", look);
+    window.removeEventListener("resize", look);
+  };
+}
+
 /** The browser's frames while an element is seen. What is asked for while it is hidden comes once it is shown */
 export const framesOf = (element: HTMLElement): Clock => ({
   now: FRAMES.now,

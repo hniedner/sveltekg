@@ -4,6 +4,7 @@
   import { meant, type Meant } from "./keys.js";
   import { nearest, nextNode, type Direction } from "./layout/direction.js";
   import type { Place } from "./layout/place.ts";
+  import { knowHeights } from "./own-height.js";
   import type { Handlers } from "./pointer.ts";
   import type { GraphViewMessages, GraphNode, MenuPoint } from "./types.ts";
 
@@ -45,6 +46,8 @@
   // The least size of the button, and how far it reaches beyond its node, in pixels
   const LEAST = 24;
   const BEYOND = 5;
+  // Sooner nobody answers to what they see or hear, in milliseconds
+  const SOON = 500;
 
   const uid = $props.id();
   // Until the drawing is there no key does anything
@@ -71,6 +74,9 @@
   let left: string | undefined;
   // Until when the page scrolls to the button, in the time of `performance.now()`: a glide of the view takes 500 ms
   let until = 0;
+  // Until when a key is not meant for this node: the one that had the focus has just gone
+  let taken = 0;
+  const isMeant = () => performance.now() >= taken;
 
   const isFocused = () => button?.matches(":focus") ?? false;
 
@@ -141,8 +147,10 @@
   // Without another node the button waits where it is
   function replace(): void {
     const node = spot ? nearestTo(spot) : arrival();
-    if (node && isFocused()) goTo(node);
-    else current = node ?? current;
+    if (node && isFocused()) {
+      taken = performance.now() + SOON;
+      goTo(node);
+    } else current = node ?? current;
   }
 
   // Untracked: the drawing may be drawn within an effect
@@ -222,13 +230,15 @@
   function step(node: GraphNode, to: Direction): void {
     const spots = drawing!.spots();
     const there = nodeOf(nextNode(spots, node.id, ON_SCREEN[to]));
-    if (there) show(there);
+    if (!there) return;
+    taken = 0;
+    show(there);
   }
 
   // On the node as the application has it by now, and not on one that is gone, whose place the drawing still holds
   const click = ({ id }: GraphNode, additive = false) => {
     const node = byId.get(id);
-    if (node) clicks.click(node, { additive });
+    if (node && isMeant()) clicks.click(node, { additive });
   };
 
   // A key has asked for the menu, for which many browsers send an event as well
@@ -238,7 +248,8 @@
   function menu({ id }: GraphNode): void {
     const { x, y, width, height } = button!.getBoundingClientRect();
     const node = byId.get(id);
-    if (node) onmenu?.(node, { x: x + width / 2, y: y + height / 2 });
+    if (node && isMeant())
+      onmenu?.(node, { x: x + width / 2, y: y + height / 2 });
   }
 
   function oncontextmenu(event: MouseEvent): void {
@@ -269,7 +280,7 @@
       if (!held) menu(node);
     },
     enter: ({ id }, _, held) => {
-      const node = held ? undefined : byId.get(id);
+      const node = held || !isMeant() ? undefined : byId.get(id);
       if (node && !clicks.dblclick(node, { additive: false })) click(node);
     },
   };
@@ -328,6 +339,7 @@
   aria-label={isUsable ? label : undefined}
   aria-describedby={isUsable ? uid : undefined}
   bind:this={box}
+  {@attach knowHeights}
 >
   {@render children()}
   {#if isUsable}

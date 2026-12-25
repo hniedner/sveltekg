@@ -53,8 +53,10 @@ const SHAPES: ReadonlySet<unknown> = new Set<NodeShape>([
 ]);
 
 // An application may read a style from data it did not check, so a field's type is no proof of its value
+// No colour is as long as what somebody may have given for one
+const LONG = 200;
 const isColor = (value: unknown) =>
-  typeof value === "string" && COLOR.test(value);
+  typeof value === "string" && value.length < LONG && COLOR.test(value);
 // More covers most of a drawing, and names, which stand clear of all that, take long to be placed; less is not seen. What is reckoned from them, as by dividing one by the other, stays a
 // number that way
 const THINNEST = 0.01;

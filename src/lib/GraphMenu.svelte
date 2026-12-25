@@ -7,6 +7,7 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
   import { focusView, isFocusLost } from "./focus.js";
   import { placeIn } from "./menu-place.js";
   import type { GraphMenuProps } from "./props.ts";
+  import { pressedOnly } from "./press-list.js";
   import { keysOf } from "./type-labels.js";
   import type { GraphMenuItem, MenuPoint } from "./types.ts";
 
@@ -182,6 +183,7 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
 {#if at}
   <div
     bind:this={menu}
+    {@attach pressedOnly}
     popover="manual"
     class="skg-menu"
     role="menu"

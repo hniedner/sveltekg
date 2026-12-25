@@ -246,6 +246,8 @@ package/dist/outline.d.ts
 package/dist/outline.js
 package/dist/over.d.ts
 package/dist/over.js
+package/dist/own-height.d.ts
+package/dist/own-height.js
 package/dist/own.d.ts
 package/dist/own.js
 package/dist/pan.d.ts
@@ -266,6 +268,8 @@ package/dist/pointing.d.ts
 package/dist/pointing.js
 package/dist/present.d.ts
 package/dist/present.js
+package/dist/press-list.d.ts
+package/dist/press-list.js
 package/dist/pressed.d.ts
 package/dist/pressed.js
 package/dist/programs.d.ts
@@ -274,6 +278,8 @@ package/dist/props.d.ts
 package/dist/props.js
 package/dist/room.d.ts
 package/dist/room.js
+package/dist/scaled.d.ts
+package/dist/scaled.js
 package/dist/sent.d.ts
 package/dist/sent.js
 package/dist/sizing.d.ts

@@ -18,6 +18,7 @@ import Menu from "./Menu.svelte";
 import MenuAlone from "./MenuAlone.svelte";
 import OverviewMap from "./OverviewMap.svelte";
 import OwnLayout from "./OwnLayout.svelte";
+import Placed from "./Placed.svelte";
 import Pointing from "./Pointing.svelte";
 import Panes from "./Panes.svelte";
 import Png from "./Png.svelte";
@@ -47,6 +48,8 @@ else if (page.startsWith("scheme"))
   mount(Scheme, { target: document.body, props: { page } });
 else if (page.startsWith("changed-"))
   mount(Changed, { target: document.body, props: { page } });
+else if (page.startsWith("placed"))
+  mount(Placed, { target: document.body, props: { page } });
 else if (page === "chooser") mount(Chooser, { target: document.body });
 else if (page.startsWith("focus"))
   mount(Focus, { target: document.body, props: { page } });

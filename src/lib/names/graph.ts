@@ -105,6 +105,8 @@ function readWays(graph: DrawnGraph, index: ReadonlyMap<string, number>) {
 export interface Kept {
   readonly x: number;
   readonly y: number;
+  /** What was written then: another name of the node is chosen a place for by itself */
+  readonly label: string;
   readonly spot: Standing;
 }
 

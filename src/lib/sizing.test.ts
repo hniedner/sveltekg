@@ -2,7 +2,7 @@
 // first-size.test.ts.
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { UNSEEN } from "./layout/seen.ts";
-import { hearSizes, sizing, type Rested } from "./sizing.ts";
+import { hearRatio, hearSizes, sizing, type Rested } from "./sizing.ts";
 
 const told = new Set<() => void>();
 
@@ -173,4 +173,35 @@ test("something drawn in another size meanwhile is heard of, though the size at 
   view.resize(1000);
   view.rest();
   expect(heard).toEqual([{ isLayout: false, isDrawing: true }]);
+});
+
+test("another ratio of the screen's pixels is told once, by the window or by the screen itself, until that is ended", () => {
+  const listeners = new Set<() => void>();
+  const asked: string[] = [];
+  vi.stubGlobal("matchMedia", (query: string) => {
+    asked.push(query);
+    return {
+      addEventListener: (_: string, listener: () => void) =>
+        listeners.add(listener),
+      removeEventListener: (_: string, listener: () => void) =>
+        listeners.delete(listener),
+    };
+  });
+  vi.stubGlobal("devicePixelRatio", 1);
+  const changed = vi.fn();
+  const end = hearRatio(changed);
+  window.dispatchEvent(new Event("resize"));
+  expect(changed).not.toHaveBeenCalled();
+  vi.stubGlobal("devicePixelRatio", 1.25);
+  window.dispatchEvent(new Event("resize"));
+  listeners.forEach((listener) => listener());
+  expect(changed).toHaveBeenCalledTimes(1);
+  vi.stubGlobal("devicePixelRatio", 2);
+  [...listeners].forEach((listener) => listener());
+  expect(changed).toHaveBeenCalledTimes(2);
+  expect(asked).toEqual([1, 1.25, 2].map((of) => `(resolution: ${of}dppx)`));
+  end();
+  vi.stubGlobal("devicePixelRatio", 1);
+  window.dispatchEvent(new Event("resize"));
+  expect([changed.mock.calls.length, listeners.size]).toEqual([2, 0]);
 });

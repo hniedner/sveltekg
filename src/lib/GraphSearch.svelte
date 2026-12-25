@@ -5,6 +5,7 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
 <script lang="ts" generics="Node extends GraphNode = GraphNode">
   import { on } from "svelte/events";
   import { findNodes } from "./find.js";
+  import { pressedOnly } from "./press-list.js";
   import { looksOf, seenIn } from "./label-text.js";
   import { DEFAULT_SEARCH_MESSAGES, mergeMessages } from "./messages.js";
   import type { GraphSearchProps } from "./props.ts";
@@ -137,6 +138,7 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
       {#if open}
         <ul
           bind:this={list}
+          {@attach pressedOnly}
           id="{id}-list"
           class="skg-options"
           role="listbox"

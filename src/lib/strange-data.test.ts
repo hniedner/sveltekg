@@ -16,7 +16,7 @@ import { toGraph } from "./graph.ts";
 import { written } from "./label-text.ts";
 import { Positions } from "./layout/positions.ts";
 import { resolveStyles } from "./style.ts";
-import { textOfType } from "./type-labels.ts";
+import { keysOf, textOfType } from "./type-labels.ts";
 
 const TEXTLESS = JSON.parse('{"toString":1,"valueOf":1}') as string;
 const textsOf = (selector: string) =>
@@ -34,6 +34,21 @@ test.each<[string, unknown[]]>([
 ])("a legend with types that read alike, %s, has them all", (_, types) => {
   render(GraphLegend, { nodeTypes: types as string[] });
   expect(screen.getAllByRole("listitem")).toHaveLength(types.length);
+});
+
+test("what is a number and the same as a text keep their keys when the other comes before", () => {
+  const [only] = keysOf(["1"]);
+  expect(keysOf([1 as never, "1"])[1]).toBe(only);
+  expect(keysOf(["1", 1 as never])[0]).toBe(only);
+});
+
+test("a colour as long as a text is none, and is not read through", () => {
+  const long = `${" ".repeat(1_000_000)}red`;
+  const { issues } = resolveStyles(
+    { nodes: [{ id: "a", label: "A" }], edges: [] },
+    { nodeStyle: () => ({ color: long }) },
+  );
+  expect(issues.map(({ kind }) => kind)).toEqual(["unusable-style"]);
 });
 
 test("a type of which no text can be made has no entry in a legend", () => {

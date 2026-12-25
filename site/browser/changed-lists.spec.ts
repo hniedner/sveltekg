@@ -41,6 +41,40 @@ for (const [list, open] of Object.entries(LISTS))
       );
     });
 
+// As a browser sends it: the click of a tap goes to what is under the finger when it is lifted, whatever it came down on
+for (const [list, open] of Object.entries(LISTS))
+  test(`${list}: what comes under a finger before it is lifted is not chosen`, async ({
+    page,
+  }) => {
+    await page.goto("/?case=changed-pointerdown");
+    const pressed = await open(page);
+    const entry = page.locator(
+      `[role=menuitem], [role=option], [aria-pressed]`,
+      { hasText: pressed },
+    );
+    const { x, y, width, height } = (await entry.boundingBox())!;
+    const under = await page.evaluate(
+      async ([clientX, clientY]) => {
+        const how = { clientX, clientY, bubbles: true, cancelable: true };
+        const send = (type: string) => {
+          const to = document.elementFromPoint(clientX, clientY)!;
+          const finger = { ...how, pointerType: "touch", detail: 1 };
+          to.dispatchEvent(new PointerEvent(type, finger));
+          return to.textContent;
+        };
+        send("pointerdown");
+        await new Promise((drawn) =>
+          requestAnimationFrame(() => requestAnimationFrame(drawn)),
+        );
+        send("pointerup");
+        return send("click");
+      },
+      [x + width / 2, y + height / 2],
+    );
+    expect(under).toContain("New");
+    await expect(page.locator("output")).toHaveText("changed:");
+  });
+
 test("menu: Enter chooses the item that has the focus, also when others have come before it", async ({
   page,
 }) => {

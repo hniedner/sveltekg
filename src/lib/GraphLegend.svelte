@@ -3,7 +3,8 @@
 What the types of nodes and edges look like. Its props are {@link GraphLegendProps}.
 -->
 <script lang="ts">
-  import { passFocusOn } from "./focus.js";
+  import { lend, passFocusOn } from "./focus.js";
+  import { pressedOnly } from "./press-list.js";
   import GraphSample from "./GraphSample.svelte";
   import { DEFAULT_LEGEND_MESSAGES, mergeMessages } from "./messages.js";
   import { isTextual } from "./data.js";
@@ -77,7 +78,7 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
   let legend = $state<HTMLElement>();
   $effect.pre(() => {
     void lists;
-    if (legend) passFocusOn(legend, () => undefined);
+    if (legend) passFocusOn(legend, () => lend(legend!));
   });
 </script>
 
@@ -86,6 +87,7 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
   role="group"
   aria-label={words.label}
   bind:this={legend}
+  {@attach pressedOnly}
 >
   {#each lists as { kind, name, entries } (kind)}
     <div class="skg-legend-part">

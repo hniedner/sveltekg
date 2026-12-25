@@ -3,6 +3,7 @@
 The overview map: the whole graph and the part in view. A child of {@link GraphView}; it takes no props.
 -->
 <script lang="ts">
+  import { scaleOf } from "./scaled.js";
   import { untrack } from "svelte";
   import { on } from "svelte/events";
   import type { Drawing } from "./drawing-types.ts";
@@ -73,7 +74,11 @@ The overview map: the whole graph and the part in view. A child of {@link GraphV
   function go({ clientX, clientY }: PointerEvent): void {
     const { left, top } = map!.getBoundingClientRect();
     const { clientLeft, clientTop } = map!;
-    const at = { x: clientX - left - clientLeft, y: clientY - top - clientTop };
+    const { x, y } = scaleOf(map!);
+    const at = {
+      x: (clientX - left) / x - clientLeft,
+      y: (clientY - top) / y - clientTop,
+    };
     if (way && dots.length > 0) drawing()?.center(way.from(at));
   }
 

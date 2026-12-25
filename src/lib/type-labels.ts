@@ -32,7 +32,7 @@ export function textOfType<Type extends string | undefined>(
 export function keysOf(names: readonly string[]): string[] {
   const counts = new Map<string, number>();
   return names.map((name) => {
-    const text = String(name);
+    const text = `${typeof name} ${String(name)}`;
     const count = counts.get(text) ?? 0;
     counts.set(text, count + 1);
     return `${count} ${text}`;

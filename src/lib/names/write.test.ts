@@ -51,7 +51,8 @@ function written(zoom: number, state: Partial<typeof REST>, current?: string) {
     }),
     share: () => 1,
     letters: () => 1,
-    placed: () => new Map([[keys.of("a"), KEPT]]),
+    placed: () =>
+      new Map([[keys.of("a"), { ...KEPT, label: "aaa bbb ccc ddd" }]]),
     freeFor: () => [],
   });
   writer.write(
