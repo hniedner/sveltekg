@@ -146,3 +146,12 @@ test("a narrow view reads in one column what a wide one reads down both, a share
   );
   expect(narrow).toEqual(wide);
 });
+
+test.each([7, 9, 13])(
+  "%i neighbours of one kind are shared by two columns that differ by one row at most",
+  (count) => {
+    const [left, right] = columns(placesOf(kind("a", count)));
+    expect(left.length + right.length).toBe(count);
+    expect(Math.abs(left.length - right.length)).toBeLessThanOrEqual(1);
+  },
+);
