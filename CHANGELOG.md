@@ -25,7 +25,7 @@ Everything that behaves otherwise than in 0.1.0, for who changes nothing in the 
 **Sizes**
 
 - Before: Any number over 0.
-- Now: `size` and `borderWidth` from 0.01 to 200 pixels, `width` from 0.01 to 50, both widths also 0. Any other is not used, and told to `ondataissue`.
+- Now: `size` and `borderWidth` from 0.01 to 200 pixels, `width` from 0.01 to 50, both widths also 0. Any other is not used, and told to `ondataissue`: the next lower style's, or the usual size, stands in, and not the nearest bound.
 - Who notices: Styles that are reckoned from data.
 - What to do: Keep them in these bounds, as [the guide's `scale`](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#by-the-properties-of-nodes-and-edges) does.
 
@@ -33,7 +33,7 @@ Everything that behaves otherwise than in 0.1.0, for who changes nothing in the 
 
 - Before: One that was `null`, or had a field of which no text can be made, could keep the graph from being drawn.
 - Now: It is left out and told: `unusable-node`, `unusable-edge`. An `id` is a text or a number.
-- Who notices: A `switch` over `kind` in `ondataissue` that names all kinds.
+- Who notices: A `switch` over `kind` in `ondataissue` that names all kinds, and what reads `issue.node` or `issue.edge` without a look at the kind.
 - What to do: Add these two, whose `node` and `edge` are `unknown`, `failed-style`, which has the node or edge in `of` and the `error`, and `failed-filter`.
 
 **A style function that throws**
@@ -118,14 +118,14 @@ Everything that behaves otherwise than in 0.1.0, for who changes nothing in the 
 **More names, and smaller heads of arrows**
 
 - Before: In a graph that is seen whole a name without free ground was left out. The head of an arrow went by the width of its line.
-- Now: Up to a dozen such names stand over a few lines, on a ground of their own; `radial` names the heads of families so in graphs of any size. A head is no wider than the node it points at, less a little: smaller at dots, and under wide lines at nodes of any size.
+- Now: Up to a dozen such names stand over a few lines, on a ground of their own; `radial` names the heads of families so in graphs of any size. Another name may give way for them or stand elsewhere. A head is no wider than the node it points at, less a little: smaller at dots, and under wide lines at nodes of any size.
 - Who notices: Pictures that are compared.
 - What to do: Take new ones.
 
 **Without scripts**
 
 - Before: The empty drawing, the search and the choice of layouts were there and did nothing.
-- Now: They are hidden, and the graph is there as text.
+- Now: They are hidden, and the graph is there as text. The buttons over the drawing and its role `application` come with the script and are not in the source of a server's page.
 - Who notices: Readers and tests without scripts.
 - What to do: Nothing.
 
@@ -143,7 +143,7 @@ Everything that behaves otherwise than in 0.1.0, for who changes nothing in the 
 - Before: A link was called by its relation and its node, and types were not said.
 - Now: A link is called by its node alone, in a group that is called by the relation with its colon, as "part of:". Where nodes have several types each entry says its own: "Heart, organ", in the words of `messages.node`, which so far were for the drawing's button only. A text with more than 20 buttons has one more before it and one after it, by which the keyboard passes them.
 - Who notices: Tests that find them by name; complete `messages` objects in TypeScript.
-- What to do: Look for the button `Heart` within the group `part of:`, and for `Heart, organ` as the entry, which is a button with `onnodeclick` and plain text without. A test that looks for the button `Heart` alone now finds the link in another entry. Add the texts `toEnd`, `toStart` and `refused`.
+- What to do: Look for the button `Heart` within the group `part of:`, and for `Heart, organ` as the entry, which is a button with `onnodeclick` and plain text without. A test that looks for the button `Heart` alone now finds the link in another entry. If your types are codes, give `GraphView` the same `typeLabels` as `GraphLegend`, or the codes are read. Add the texts `toEnd`, `toStart` and `refused`.
 
 **sigma, and how much a page loads**
 
