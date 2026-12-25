@@ -31,15 +31,15 @@ test("the scale is what is seen to what the element has, and 1 where it has noth
 // As much of the library as takes a place: by its own way of asking where its element is
 function library(shown: [number, number], own: [number, number]) {
   const layer = document.body.appendChild(element(shown, own));
-  const fingers: ((event: Record<string, object[]>) => void)[] = [];
+  // The drawing library's own events, by their names
+  const fingers = new Map<string, (event: Record<string, object[]>) => void>();
   let kill = () => {};
   mendPlaces({
     getMouseCaptor: () => ({ container: layer }),
     getTouchCaptor: () => ({
-      prependListener: (name, listener) =>
-        name === "touchmove" && fingers.unshift(listener as never),
+      prependListener: (name, listener) => fingers.set(name, listener as never),
     }),
-    on: (_, listener) => (kill = listener),
+    on: (name, listener) => name === "kill" && (kill = listener),
   });
   const place = ({ clientX, clientY }: MouseEventInit) => {
     const { left, top } = layer.getBoundingClientRect();
@@ -51,20 +51,39 @@ function library(shown: [number, number], own: [number, number]) {
       layer.dispatchEvent(new MouseEvent(type, at));
       return place(at);
     },
-    touch: (down: MouseEventInit[], before: MouseEventInit[]) => {
+    // A finger that is lifted is none of those that are down
+    finger: (type: string, at: MouseEventInit, list: string) => {
+      const event = Object.assign(new Event(type), {
+        touches: [],
+        [list]: [at],
+      });
+      layer.dispatchEvent(event);
+      return place(at);
+    },
+    touch: (name: string, down: MouseEventInit[], before: MouseEventInit[]) => {
       const event = Object.assign(new Event("touchmove"), { touches: down });
       layer.dispatchEvent(event);
       const told = {
         touches: down.map(place),
         previousTouches: before.map(place),
       };
-      fingers.forEach((listener) => listener(told));
+      fingers.get(name)?.(told);
       return told;
     },
   };
 }
 
-test.each(["pointerdown", "pointermove", "wheel", "dblclick", "pointerleave"])(
+test.each([
+  "pointerdown",
+  "pointermove",
+  "pointerup",
+  "pointercancel",
+  "pointerenter",
+  "pointerleave",
+  "wheel",
+  "dblclick",
+  "contextmenu",
+])(
   "the drawing library finds the place of a %s in the element's own pixels, each time it asks",
   (type) => {
     // The element is at 5, 6
@@ -74,23 +93,40 @@ test.each(["pointerdown", "pointermove", "wheel", "dblclick", "pointerleave"])(
   },
 );
 
-test("each of two fingers is where it is in the element, and was", () => {
-  const { touch } = library([300, 100], [200, 200]);
-  const [a, b] = [
-    { clientX: 35, clientY: 46 },
-    { clientX: 65, clientY: 26 },
-  ];
-  const [atA, atB] = [
-    { x: 20, y: 80 },
-    { x: 40, y: 40 },
-  ];
-  const { touches, previousTouches } = touch([a, b], [b, a]);
-  [...touches, ...previousTouches].forEach((place, i) => {
-    const { x, y } = [atA, atB, atB, atA][i];
-    expect(place.x).toBeCloseTo(x, 10);
-    expect(place.y).toBeCloseTo(y, 10);
-  });
-});
+test.each([
+  ["touchstart", "touches"],
+  ["touchmove", "touches"],
+  ["touchend", "changedTouches"],
+  ["touchcancel", "changedTouches"],
+])(
+  "the drawing library finds the place of the finger of a %s in the element's own pixels",
+  (type, list) => {
+    const { finger } = library([300, 100], [200, 200]);
+    const at = { clientX: 35, clientY: 46 };
+    expect(finger(type, at, list)).toEqual({ x: 20, y: 80 });
+  },
+);
+
+test.each(["touchdown", "touchmove", "touchup", "tap", "doubletap"])(
+  "at a %s of the drawing library each of two fingers is where it is in the element, and was",
+  (name) => {
+    const { touch } = library([300, 100], [200, 200]);
+    const [a, b] = [
+      { clientX: 35, clientY: 46 },
+      { clientX: 65, clientY: 26 },
+    ];
+    const [atA, atB] = [
+      { x: 20, y: 80 },
+      { x: 40, y: 40 },
+    ];
+    const { touches, previousTouches } = touch(name, [a, b], [b, a]);
+    [...touches, ...previousTouches].forEach((place, i) => {
+      const { x, y } = [atA, atB, atB, atA][i];
+      expect(place.x).toBeCloseTo(x, 10);
+      expect(place.y).toBeCloseTo(y, 10);
+    });
+  },
+);
 
 test("where nothing is scaled a place is what the library takes it for", () => {
   const { press } = library([300, 100], [300, 100]);

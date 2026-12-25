@@ -179,3 +179,66 @@ test("a text that is emptied under the focus and taken away at once gives the fo
   expect(unhandled).toEqual([]);
   expect(document.activeElement).toBe(document.body);
 });
+
+// A link of an entry and each button of a node is one stop
+test.each([
+  ["a menu each, 20 nodes", 20, undefined, () => {}, false],
+  ["a menu each, 21 nodes", 21, undefined, () => {}, true],
+  ["a name to click each, 20 nodes", 20, () => {}, undefined, false],
+  ["both, 11 nodes", 11, () => {}, () => {}, true],
+  ["neither, 30 nodes", 30, undefined, undefined, false],
+])(
+  "a text has its buttons to jump from more than 20 Tab stops on: %s",
+  (_, size, onclick, onmenu, long) => {
+    const data = { nodes: star(size).nodes, edges: [] };
+    render(GraphText, { ...PROPS, data, onclick, onmenu });
+    expect(jump(/end of the text/) !== null).toBe(long);
+  },
+);
+
+test("a text that is closed does not go through the graph, which may be very large", () => {
+  let read = 0;
+  const counted = {
+    get source() {
+      read += 1;
+      return "a";
+    },
+    target: "a",
+  };
+  const data = { nodes: [{ id: "a", label: "Heart" }], edges: [counted] };
+  render(GraphText, { ...PROPS, data, asked: false });
+  expect(read).toBe(0);
+});
+
+// What it is called in the entry of another node, at whose end of an edge it is
+const linkedAs = (label: string) => {
+  alone({
+    nodes: [
+      { id: "a", label },
+      { id: "b", label: "Chest" },
+    ],
+    edges: [{ source: "b", target: "a" }],
+  });
+  return entries()[1].querySelector(".skg-link")!.textContent.trim();
+};
+
+// As a database pads a column of a fixed width
+test("a name that is padded with blanks is written without them, and without an ellipsis", () => {
+  expect(linkedAs(`Heart${" ".repeat(250)}`)).toBe("Heart");
+});
+
+test("a label of which nothing is seen as far as it is read is named like none, and no link is empty", () => {
+  expect(linkedAs(`${"\u200B".repeat(1_000)}Heart`)).toBe(
+    DEFAULT_MESSAGES.node("", undefined),
+  );
+});
+
+// The stylesheet gives it the whole place by this
+test.each([true, false])(
+  "a text says to the stylesheet whether there is no drawing beside it: %s",
+  (isAlone) => {
+    render(GraphText, { ...PROPS, alone: isAlone });
+    const { classList } = document.querySelector("details")!;
+    expect(classList.contains("skg-alone")).toBe(isAlone);
+  },
+);

@@ -71,6 +71,16 @@ test("a press of long ago is not ended by the end of the one before it", () => {
   expect(chosen).toEqual([]);
 });
 
+// As where the browser takes a finger for a scroll
+test("a press that the browser cancels ends too, after which a click that comes without one counts", () => {
+  const { chosen, rename, remove, send } = listed();
+  send("pointerdown", rename);
+  send("pointercancel", rename);
+  vi.advanceTimersByTime(1_000);
+  send("click", remove);
+  expect(chosen).toEqual(["Delete"]);
+});
+
 test("once the list is gone the page is not listened to", () => {
   const { leave, rename, remove, chosen, send } = listed();
   leave();
