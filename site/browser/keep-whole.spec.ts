@@ -10,6 +10,7 @@ import {
   type Pixels,
   type Rgb,
 } from "./page.ts";
+import { finger } from "./touch.ts";
 
 // The node that opens, and its eleven children
 const CHILDREN = {
@@ -132,6 +133,55 @@ for (const [what, query, before, after, change] of STORIES)
     await expect
       .poll(async () => apart(await pixels(drawing), wanted), SLOW)
       .toBeLessThan(0.1);
+    expect(errors).toEqual([]);
+  });
+
+const part = async (page: Page) => {
+  await page.getByRole("button", { name: "Show a part" }).click();
+  await nodes(drawingOf(page), 21);
+};
+const beside = { x: 30, y: 30 };
+
+// The library itself tells of neither that it is over
+const GESTURES = [
+  [
+    "a secondary click and the way to a menu's item",
+    async (page: Page, drawing: Locator) => {
+      await drawing.click({ button: "right", position: beside });
+      const { x, y } = (await drawing.boundingBox())!;
+      await page.mouse.move(x + 130, y + 90, { steps: 4 });
+    },
+  ],
+  [
+    "two fingers that are lifted one after the other, and the button for the whole graph",
+    async (page: Page, drawing: Locator) => {
+      const [one, other] = [
+        { x: 200, y: 150 },
+        { x: 300, y: 150 },
+      ];
+      await finger(drawing, "start", [one]);
+      await finger(drawing, "start", [one, other]);
+      await finger(drawing, "move", [one, { x: 340, y: 150 }]);
+      await finger(drawing, "end", [one], other);
+      await finger(drawing, "end", [], one);
+      await whole(page);
+    },
+  ],
+] as const;
+
+for (const [what, gesture] of GESTURES)
+  test(`after ${what} the view still goes on showing the whole graph`, async ({
+    page,
+  }) => {
+    const { drawing, errors } = await visit(page, "keep-few", 400);
+    await gesture(page, drawing);
+    await rested(page);
+    await part(page);
+    await page.mouse.move(0, 0);
+    const shown = await rested(page);
+    await whole(page);
+    await page.mouse.move(0, 0);
+    expect(apart(shown, await rested(page))).toBeLessThan(0.1);
     expect(errors).toEqual([]);
   });
 

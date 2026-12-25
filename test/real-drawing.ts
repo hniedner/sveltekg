@@ -9,7 +9,7 @@ import type { Place } from "../src/lib/layout/place.ts";
 import { browser, frames, sizes, type Browser } from "./drawn-graph.ts";
 import { FakeSigma } from "./fake-sigma.ts";
 import MapHost from "./MapHost.svelte";
-import { press, told, type Held } from "./real-pointer.ts";
+import { pinch, press, told, type Held } from "./real-pointer.ts";
 
 // All that the drawing has made since the test began
 let made: FakeSigma[] = [];
@@ -184,18 +184,9 @@ export async function realGraph(at: At, props: Props = {}, on: Browser = {}) {
       sigma.set({ ratio: sigma.state.ratio / 2 });
       settle();
     },
+    /** Two fingers go apart, and are lifted one after the other */
     pinch(): void {
-      const fingers = (apart: number) => [
-        { x: 500 - apart, y: 300 },
-        { x: 500 + apart, y: 300 },
-      ];
-      sigma.touch.emit("touchmove", {
-        touches: fingers(100),
-        previousTouches: fingers(50),
-        original: { type: "touchmove", touches: [{}, {}] },
-        sigmaDefaultPrevented: false,
-        preventSigmaDefault: () => undefined,
-      });
+      pinch(sigma, { x: 460, y: 300 });
       settle();
     },
     lose: () => act(() => sigma.events.emit("webglContextLost")),

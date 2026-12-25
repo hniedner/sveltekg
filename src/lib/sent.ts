@@ -141,9 +141,10 @@ function waiting() {
   let isPressed = false;
   let due: () => void = nowhere;
   return {
+    /** `next` is due when it is let go, if nothing else is by then */
     press(this: void, next: () => void) {
       isPressed = true;
-      due = next;
+      if (due === nowhere) due = next;
     },
     lift(this: void) {
       const go = due;

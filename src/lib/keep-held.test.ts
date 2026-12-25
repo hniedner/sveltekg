@@ -145,3 +145,69 @@ test.each([
     expect([it.seen(), it.glides()]).toEqual([seen, glides]);
   },
 );
+
+// Sigma tells that another button than the first came down, and not that it was let go
+test.each([
+  ["a secondary click", 2, 0],
+  ["a secondary click and a way to the menu's item", 2, 60],
+  ["a middle click and a way beside it", 1, 60],
+])(
+  "%s is no move of the view: a node that comes outside is shown",
+  async (_, button, way) => {
+    const it = await realGraph(SQUARE);
+    const held = it.hold("b", { button });
+    held.up();
+    if (way > 0) held.move(way, 0);
+    it.settle();
+    await it.change(FAR);
+    expect(offWhole(it)).toEqual([]);
+  },
+);
+
+test("a secondary click while the view glides to the whole leaves it on its way", async () => {
+  const it = await realGraph(SQUARE);
+  await it.data(FAR);
+  it.rest();
+  it.hold("b", { button: 2 }).up();
+  it.settle();
+  expect(outside(it)).toEqual([]);
+});
+
+test("after a pinch and a press on the button for the whole graph, nodes that come are shown", async () => {
+  const it = await realGraph(SQUARE);
+  it.pinch();
+  it.act(() => it.graph.fit());
+  await it.change(FAR);
+  expect(offWhole(it)).toEqual([]);
+});
+
+// Where the browser has not told that a button was let go, as outside of the window
+test("a pointer that moves without a button holds nothing", async () => {
+  const it = await realGraph(SQUARE);
+  const held = it.hold();
+  await it.change(FAR);
+  expect(it.glides()).toBe(0);
+  held.hover(5, 0);
+  it.settle();
+  expect(offWhole(it)).toEqual([]);
+});
+
+test("a view that is shown whole during a drag is the user's once they drag on", async () => {
+  const it = await realGraph(SQUARE);
+  const held = it.hold();
+  held.move(40, 0);
+  it.act(() => it.graph.fit());
+  held.move(240, 160);
+  held.up();
+  it.settle();
+  const before = it.spots();
+  await it.change(FAR);
+  expect(moved(before, it.spots())).toEqual([]);
+});
+
+test("a node that was hidden when it came is in view once it is shown", async () => {
+  const it = await realGraph(SQUARE);
+  await it.change(FAR, { showNode: ({ id }) => id !== "far" });
+  await it.show(() => true);
+  expect(offWhole(it)).toEqual([]);
+});

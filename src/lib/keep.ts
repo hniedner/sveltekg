@@ -28,6 +28,12 @@ export function lookOf(sigma: Seen, cameraState: CameraState): Look {
   };
 }
 
+// What reaches as far from its middle to each side
+const dotAt = ({ x, y }: Place, radius = 0): End => ({
+  ...{ x, y, from: 0 },
+  ...{ left: radius, right: radius, up: radius, down: radius },
+});
+
 const isBeyond =
   (
     { middle, zoom }: Look,
@@ -53,17 +59,17 @@ export function isLost(
 ): boolean {
   const view = sigma.getDimensions();
   const share = measured.share();
-  const nodes = sigma.getGraph().mapNodes((_, { x, y, size }) => {
-    const radius = size * share;
-    const [left, right, up, down] = Array<number>(4).fill(radius);
-    return { x, y, left, right, up, down, from: 0 };
-  });
+  const nodes = sigma
+    .getGraph()
+    .mapNodes((_, { x, y, size }) => dotAt({ x, y }, size * share));
   const areNamesOut = (at: Look) =>
     measured
       .ends(at.zoom)
       .filter(({ from }) => from <= at.zoom)
       .some(isBeyond(at, view));
-  if (nodes.some(isBeyond(look, view))) return true;
+  // Also those that are hidden, for which there is room in the whole too
+  const spots = [...places.values()].map((place) => dotAt(place));
+  if ([...nodes, ...spots].some(isBeyond(look, view))) return true;
   const isSmall = (whole: number) => look.zoom < whole * LEAST;
   // The names only make it smaller
   const isSmallAlone = isSmall(zoomOf(withSides(boxOf(places)), view));

@@ -149,9 +149,10 @@ function listenToHand(
   const hand = new Hand(view);
   const [mouse, fingers] = [sigma.getMouseCaptor(), sigma.getTouchCaptor()];
   mouse.on("mousemovebody", ({ original }) => hand.move(original));
-  mouse.on("mouseup", ({ original }) => hand.lift(original));
   fingers.on("touchmove", ({ original }) => hand.move(original));
-  fingers.on("touchup", ({ original }) => hand.lift(original));
+  const until = new AbortController();
+  hand.listen(until.signal);
+  sigma.on("kill", () => until.abort());
   return hand;
 }
 
