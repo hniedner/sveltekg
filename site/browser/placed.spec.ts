@@ -100,14 +100,15 @@ for (const place of ["column", "zoom", "scale", "scrolled"])
     await page
       .getByRole("application")
       .evaluate((element) => element.scrollIntoView({ block: "center" }));
-    await expect.poll(() => seen(page, "red")).toBeDefined();
-    const { x, y } = (await seen(page, "red"))!;
+    // A narrow menu far to the right: what is lost of its width by rounding would have it stand elsewhere
+    await expect.poll(() => seen(page, "green")).toBeDefined();
+    const { x, y } = (await seen(page, "green"))!;
     await page.mouse.click(x, y, { button: "right" });
     const menu = page.getByRole("menu");
     await expect(menu).toBeVisible();
     const box = (await menu.boundingBox())!;
-    expect(Math.abs(box.x - x)).toBeLessThan(3);
-    expect(Math.abs(box.y - y)).toBeLessThan(3);
+    expect(Math.abs(box.x - x)).toBeLessThan(1);
+    expect(Math.abs(box.y - y)).toBeLessThan(1);
   });
 
 test("a node goes with the pointer where the page shows the graph at another scale", async ({

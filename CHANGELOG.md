@@ -159,7 +159,7 @@ Everything that behaves otherwise than in 0.1.0, for who changes nothing in the 
 - **Hiding is no protection.** The page has all the data that you hand in, also what `showNode` hides.
 - **A graph that changes more often than about twice a second** in `force`, `hierarchy` or `radial` shows the names of new nodes once it rests, and may grow out of the view: call `fit()`.
 - **A page shown at another scale** by CSS `zoom` or a transform: in WebKit give the overview map its width and height in pixels, or it is misdrawn; Firefox applies `zoom` twice to the height of the drawing.
-- **In Safari's engine** a graph that stays on the page is stopped after some fifteen others were opened and closed, as in a dialog. Its text stays; a `{#key}` around it makes it anew.
+- **In Safari's engine** a graph that stays on the page is stopped after some fifteen drawings beside it have come and gone: of a graph in a dialog that is opened and closed, or of one that has no nodes for a moment between two data sets. Its text stays; a `{#key}` around it makes it anew.
 - **In a closed shadow root** clicks on the drawing do nothing. Use an open one, `attachShadow({ mode: "open" })`: all works there.
 
 ### Minor Changes

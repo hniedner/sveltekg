@@ -64,7 +64,7 @@
     <GraphMenu
       {at}
       label="Node"
-      items={[{ label: "Open", onselect: () => undefined }]}
+      items={[{ label: "Go", onselect: () => undefined }]}
       onclose={() => (at = undefined)}
     />
   {/if}
