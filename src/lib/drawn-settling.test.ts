@@ -116,6 +116,17 @@ test.each([
   },
 );
 
+test("without a layout, types of a hierarchy that are named later make the graph one", async () => {
+  const onlayout = vi.fn();
+  const { change } = await drawnGraph({
+    edges: closed,
+    layout: undefined,
+    onlayout,
+  });
+  await change({ layoutOptions: { hierarchyTypes: ["is_a"] } });
+  expect(onlayout.mock.calls).toEqual([["force"], ["hierarchy"]]);
+});
+
 // A layout of the application's own that answers when the test has it answer
 function answering() {
   const answers: ((places: ReturnType<LayoutFunction>) => void)[] = [];

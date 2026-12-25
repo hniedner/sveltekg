@@ -54,12 +54,19 @@ function zoomOf(sigma: Seen): number {
   return Math.hypot(to.x - from.x, to.y - from.y);
 }
 
+// Of a sample, whose colours are the element's: for another one there is no event
+const TOLD = "color 1ms, background-color 1ms";
+
 // Is as large as a text in the element's font
 function sampleIn(element: HTMLElement): HTMLElement {
   const sample = document.createElement("span");
   sample.className = "skg-font";
   sample.setAttribute("aria-hidden", "true");
   sample.textContent = "Mgi";
+  // Before all rules of the page, as those that stop transitions while its scheme changes: this one is how the drawing hears
+  // of other colours, which are then to be there at once
+  sample.style.setProperty("transition", TOLD, "important");
+  element.style.setProperty("transition", "none", "important");
   element.append(sample);
   return sample;
 }
@@ -158,9 +165,11 @@ export function labels(canvas: HTMLCanvasElement, parts: Parts) {
     redraw();
   };
   const leaveFonts = hearFonts(loaded);
+  // The element has another colour by now: the page's scheme or a token has changed
+  sample.addEventListener("transitionrun", redraw);
   const parted = inParts(choice, redraw);
   return {
-    /** Its size changes with the element's font: `redraw` then */
+    /** Its size changes with the element's font: `redraw` then. Of other colours it hears by itself */
     sample,
     /** To be called after each time the graph is drawn */
     draw(): void {

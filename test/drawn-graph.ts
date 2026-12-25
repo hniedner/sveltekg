@@ -54,9 +54,11 @@ export function browser({ slow = false, still = false }: Browser = {}): void {
     slow && how?.failIfMajorPerformanceCaveat
       ? null
       : context) as unknown as HTMLCanvasElement["getContext"]);
-  vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: still && query === "(prefers-reduced-motion: reduce)",
-  }));
+  vi.stubGlobal("matchMedia", (query: string) =>
+    Object.assign(new EventTarget(), {
+      matches: still && query === "(prefers-reduced-motion: reduce)",
+    }),
+  );
 }
 
 /** The browser's frames, which come when the test has them come */
@@ -121,6 +123,7 @@ function noting(heard: string[]) {
   // Its own, as a drawing has: the layout moves the places it has given
   let places = new Map<string, Place>();
   let marks: Parameters<Drawing["mark"]> | undefined;
+  let styled: Parameters<Drawing["show"]>[1] | undefined;
   let gestures: Parameters<Drawing["setGestures"]> | undefined;
   let restyled = 0;
   // As a drawing is before it is told anything
@@ -138,13 +141,17 @@ function noting(heard: string[]) {
   const drawing: Drawing = {
     // Spread, so that the fake does not depend on the drawing's type having it
     ...{ setLabels: (now: unknown) => void (way = now) },
-    show(data, _, at) {
+    show(data, styles, at) {
+      styled = styles;
       ids = data.nodes.map(({ id }) => id);
       places = new Map(at);
       heard.push(`show ${ids.join(" ")}`);
       listeners.forEach((listener) => listener());
     },
-    restyle: () => void (restyled += 1),
+    restyle(styles) {
+      styled = styles;
+      restyled += 1;
+    },
     ruler: () => ({
       ...{ width: (text) => 7 * text.length, height: 16.8, font: 14 },
     }),
@@ -199,6 +206,8 @@ function noting(heard: string[]) {
   return {
     drawing,
     spot: spotOf,
+    /** The style of each node and edge that the drawing was given last, in the order of the data */
+    styled: () => styled!,
     gestures: () => gestures,
     restyled: () => restyled,
     /** The node that the application points at from outside */
@@ -224,8 +233,8 @@ function noting(heard: string[]) {
 
 type Props = Partial<GraphViewProps<GraphNode>>;
 
-/** A graph whose drawing is still loading, under an overview map */
-export async function loadingGraph(props: Props = {}, on?: Browser) {
+/** A browser in which every graph that is rendered next gets such a drawing */
+export async function drawings(on?: Browser) {
   browser(on);
   const resize = sizes(on?.view ?? UNSEEN.view);
   const clock = frames();
@@ -239,8 +248,6 @@ export async function loadingGraph(props: Props = {}, on?: Browser) {
       made.push(one);
       return one.drawing;
     });
-  const all = { nodes, edges, label: "Anatomy", layout: "grid", ...props };
-  const view = render(MapHost, all as { nodes: GraphNode[] });
   const now = () => made[made.length - 1];
   return {
     ...clock,
@@ -257,9 +264,9 @@ export async function loadingGraph(props: Props = {}, on?: Browser) {
       flushSync();
       return heard.splice(0);
     },
-    graph: (view.component as unknown as { graph(): Methods }).graph(),
     events: () => now().events,
     spot: (id: string) => now().spot(id),
+    styled: () => now().styled(),
     gestures: () => now().gestures(),
     /** How often the styles of what is drawn were gone through again */
     restyled: () => now().restyled(),
@@ -267,14 +274,25 @@ export async function loadingGraph(props: Props = {}, on?: Browser) {
     given: () => now().given(),
     point: (node?: GraphNode) => now().point(node),
     way: () => now().way(),
-    change: (more: Props) => view.rerender(more),
-    leave: () => view.unmount(),
     loaded: async (count = 1): Promise<void> => {
       await waitFor(() => {
         if (made.length < count) throw new Error("no drawing yet");
       });
       flushSync();
     },
+  };
+}
+
+/** A graph whose drawing is still loading, under an overview map */
+export async function loadingGraph(props: Props = {}, on?: Browser) {
+  const stage = await drawings(on);
+  const all = { nodes, edges, label: "Anatomy", layout: "grid", ...props };
+  const view = render(MapHost, all as { nodes: GraphNode[] });
+  return {
+    ...stage,
+    graph: (view.component as unknown as { graph(): Methods }).graph(),
+    change: (more: Props) => view.rerender(more),
+    leave: () => view.unmount(),
   };
 }
 

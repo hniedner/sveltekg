@@ -125,3 +125,15 @@ test("nodes that are put elsewhere keep their lines, unless the layout tells of 
     ranks: { along: "y", from: 0.3, to: 0.7 },
   });
 });
+
+test("while nodes move the drawing library is told of their places alone, so it does no more than it must", () => {
+  const it = drawn(WHITE);
+  const told: unknown[] = [];
+  it.dress
+    .graph()
+    .on("eachNodeAttributesUpdated", (what) =>
+      told.push(what?.hints?.attributes),
+    );
+  it.dress.place(places, undefined);
+  expect(told).toEqual([["x", "y"]]);
+});

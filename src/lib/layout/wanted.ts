@@ -1,5 +1,5 @@
 // By what a layout is told from another, and data from the same graph in new objects.
-import type { GraphData } from "../data.ts";
+import { keyOfEdge, type GraphData } from "../data.js";
 import type { GraphLayout, LayoutOptions } from "../types.ts";
 import type { LayoutName } from "./layout.ts";
 import { centre } from "./rings.js";
@@ -30,9 +30,7 @@ export function sameShape(a: GraphData, b: GraphData, typed: boolean): boolean {
     JSON.stringify([
       nodes.map(({ id }) => id).sort(),
       edges
-        .map(({ source, target, type }) =>
-          JSON.stringify([source, target, typed && type]),
-        )
+        .map((edge) => keyOfEdge(edge, typed ? edge.type : undefined))
         .sort(),
     ]);
   return shape(a) === shape(b);

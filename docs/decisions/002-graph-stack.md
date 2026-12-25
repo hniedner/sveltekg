@@ -14,12 +14,13 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
     edges and node and edge states built in. On version 3, last published 2026-04-30, the shapes would be shader
     programs we maintain, and curves a further package.
   - Policy, measured with a production build in Chromium, Firefox and WebKit: six shapes with borders, arrows, parallel
-    edges and a loop are drawn without a violation. Sigma adds a `<style>` element only when its `gestureTarget`
-    setting is `"shared"`, and uses blob URLs only for SVG and HTML label attachments. The package uses neither.
+    edges and a loop are drawn without a violation. Sigma adds a `<style>` element only for the hint of its `gestureTarget`
+    `"shared"`, and uses blob URLs only for SVG and HTML label attachments. The package keeps the gestures from sigma that
+    would show the hint, which a browser test holds to, and has no such attachments.
   - One version, not a range (2026-12-24): `src/lib/programs.ts` and `src/lib/label-programs.ts` rest on inner ways of
     sigma, and one that these tests have not seen may draw wrongly without an error. Another version is taken after this
     repository's tests ran on it. A range of patches comes back when the two files go, as when sigma makes its programs side
-    by side and those of labels on first use by itself. 4.1.0 changed behaviour in a minor, so it takes no more than that.
+    by side and those of labels on first use by itself, which is proposed to it (https://github.com/jacomyal/sigma.js/issues/1587). 4.1.0 changed behaviour in a minor, so it takes no more than that.
 - **Size:** the drawing part with sigma, graphology, borders and shapes is 113,972 bytes gzip (measured, before
   layouts); sigma alone is about 96 KB. Sigma 3 with arrows and curves is about 30 KB without the shape programs, so
   the two are not like for like.
@@ -61,9 +62,6 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
     Windows: a virtual machine of GitHub's, Direct3D 11 through ANGLE, 11 runs. The M4 Max: 13 runs under a load of 12 to
     24, by which all are late; the spreads of Firefox and WebKit overlap. In Chromium's software drawing there no difference
     shows.
-    **Known weakness:** five seconds on that Windows machine are far too long. Shaders are translated and compiled for
-    Direct3D there on the processor, which may also be so with a graphics card (not measured).
-
     The second alone, until the first picture, in ms: medians of 15 runs at 99 nodes and of 7 above, Chromium on an Apple M4 Max with a load
     of 7 to 11, 2026-12-24.
 
@@ -73,6 +71,43 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
     | 500   | 246                | 200 | 217             | 165 | 167            | 117 |
     | 2,000 | 482                | 435 | 323             | 285 | 226            | 178 |
     | 5,000 | 1,018              | 974 | 628             | 582 | 349            | 308 |
+
+  - All lines of edges are one path, without a branch (`src/lib/path-one.ts`): straight, bent, loops, along the ranks and
+    round others. Sigma writes out the place on each path about ten times in its programs of edges, twice of them in a
+    search for where the line leaves its node, with all shapes of nodes in it. HLSL has no calls, so on Windows the browser
+    hands Direct3D's compiler all of that. Each program alone in Chrome 159 on GitHub's Windows machine, in ms, medians
+    of 3 runs:
+
+    | Paths                                                 | Program that cuts lines at nodes | Program of edges, each of two |
+    | ----------------------------------------------------- | -------------------------------- | ----------------------------- |
+    | straight                                              | 249                              | 60                            |
+    | straight, bent, loop, sigma's own                     | 1,525                            | 228                           |
+    | those and two of ours with branches and early returns | 5,389                            | 1,372                         |
+    | one for all lines, without a branch                   | 869                              | 422                           |
+
+    The first two rows are of another run, in which the third took 4,952 and 1,406. All other programs take under 60 ms each. It is not the unrolling of loops: with a count that the compiler cannot know the
+    search takes nearly as long. With one shape of nodes in place of six the one path would take 541. The lines run where
+    they ran: over eight kinds of lines, four states, two widths and two zooms in three engines no pixel differs by more
+    than 2 of 255, but at one spot in Firefox by 20, and of 720,000 points under the pointer 6 at the border of a line have another answer.
+
+    First picture at 99 nodes in ms, medians. The columns are the drawing before 2026-12-24, with fewer programs that are
+    begun together (above), and with one path as well. GitHub's Windows machines differ from run to run, so only what is
+    beside each other in one row was measured in turns:
+
+    | Browser                               | Layout      | before | begun together | one path as well |
+    | ------------------------------------- | ----------- | ------ | -------------- | ---------------- |
+    | Chrome 159, Windows, no graphics card | `hierarchy` | 7,201  | 4,824          |                  |
+    |                                       | `force`     | 7,698  | 5,416          |                  |
+    | the same, another run                 | `hierarchy` |        | 6,468          | 1,403            |
+    |                                       | `radial`    |        | 6,384          | 1,369            |
+    |                                       | `force`     |        | 6,275          | 1,260            |
+    | Chromium, Apple M4 Max                | `hierarchy` | 170    | 125            | not measured     |
+    |                                       | `radial`    | 159    | 111            | not measured     |
+    |                                       | `force`     | 142    | 92             | not measured     |
+
+    With one path the programs that are begun together still save 0.84 seconds there, and those of labels 0.1. While the view
+    is dragged, that machine shows as many pictures a second as before or more, from 47.6 to 56.2 at 500 nodes in
+    `hierarchy` and from 16 to 18 at 2,000.
 
   - A browser keeps only so many WebGL contexts and takes the oldest away for a new one: of 21 graphs on one page,
     Chromium and WebKit left the oldest without a drawing (measured). The component then shows a notice.

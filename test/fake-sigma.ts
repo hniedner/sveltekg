@@ -50,7 +50,11 @@ export class FakeSigma {
   graph: DrawnGraph;
   readonly container: HTMLElement;
   readonly settings: Settings;
-  readonly mouse = emitter();
+  // Its layer, by which it asks where the drawing is
+  readonly mouse = {
+    ...emitter(),
+    container: document.createElement("div"),
+  };
   readonly touch = emitter();
   readonly events = emitter();
   readonly cameraEvents = emitter();
@@ -65,6 +69,7 @@ export class FakeSigma {
   ) {
     this.graph = graph;
     this.container = container;
+    container.append(this.mouse.container);
     this.settings = { ...options.settings };
   }
 

@@ -17,6 +17,13 @@ test.each([
   ],
   ["a tree with one edge more", "hierarchy", IDS, `${CHAIN} a>c`],
   [
+    "a quarter more edges than a tree of nine has",
+    "hierarchy",
+    IDS,
+    `${CHAIN} a>c b>d`,
+  ],
+  ["one edge more than that", "force", IDS, `${CHAIN} a>c b>d c>e`],
+  [
     "much more edges than nodes, without a circle",
     "force",
     IDS,

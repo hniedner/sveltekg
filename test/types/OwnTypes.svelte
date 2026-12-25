@@ -27,6 +27,7 @@
     type GraphPlace,
     type GraphSearchMessages,
     type GraphSearchProps,
+    type GraphTypeLabels,
     type GraphViewMessages,
     type GraphViewProps,
     type ResolvedLayout,
@@ -98,6 +99,10 @@
 
   // The props of each component by their name, as an application hands them on from a component of its own
   const words: Partial<GraphViewMessages> = { fit: "All of it" };
+  const typeLabels: GraphTypeLabels = {
+    node: { organ: "Organ" },
+    edge: { is_a: "is a" },
+  };
   const viewProps: GraphViewProps<TermNode, Relation> = {
     nodes,
     edges,
@@ -111,6 +116,7 @@
     ondataissue: hear,
     showEdge: ({ evidence }) => evidence > 0,
     messages: words,
+    typeLabels,
   };
   const plainProps: GraphViewProps = {
     nodes: plain,
@@ -129,7 +135,7 @@
   };
   const legendWords: Partial<GraphLegendMessages> = { nodes: "Terms" };
   const legendProps: GraphLegendProps = {
-    typeLabels: { node: { organ: "Organ" }, edge: { is_a: "is a" } },
+    typeLabels,
     hidden,
     ontoggle: ({ kind, type }) => hidden[kind].push(type),
     messages: legendWords,

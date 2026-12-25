@@ -11,6 +11,7 @@ import {
 import type { Name, Standing } from "./named.ts";
 import { finished } from "./parts.ts";
 import { Placing } from "./place.ts";
+import { phasesOf } from "./swell.ts";
 
 const scene = (names: readonly Name[], more: Partial<Crowded> = {}) =>
   placedIn({ names, ways: [], whole: 1, isGrown: true, ...more });
@@ -34,8 +35,8 @@ test("a name that is in another's only place goes elsewhere, and both show, clos
   expect([...at(4).keys()].sort()).toEqual([0, 1]);
 });
 
-// Three lines run by the upper one at the left, above and below: too many for its name to cut
-const HEMMED = [-12, -14, -16].flatMap((far) => [
+// Five lines run by the upper one at the left, above and below: too many for its name to cut
+const HEMMED = [-10, -11, -12, -14, -16].flatMap((far) => [
   wall(far, -300, far, 300),
   wall(-300, 2 - far, 300, 2 - far),
   wall(-300, far - 8, 300, far - 8),
@@ -193,4 +194,54 @@ test("a long name that has no room on three lines is on more, but only from far 
   const { lines } = at(40).get(0)!;
   expect(lines.join(" ")).toBe(label);
   expect(lines.length).toBeGreaterThan(3);
+});
+
+test("a name that had to make way takes another side that has become free, in the same picture", () => {
+  // Close together where the whole graph is seen; the third is to be named in any case, and takes what two others had
+  const names = [
+    name("of", 5, 26),
+    name("with", 3, 20),
+    name("lantern of lantern a of of a handle", 21, 5, { marked: true }),
+    name("with", 34, -20),
+    name("with", -28, -6),
+  ];
+  const shown = scene(names, { whole: 0.5, isGrown: false })(1);
+  // The first has no side that is free of the others
+  expect([...shown.keys()].sort()).toEqual([1, 2, 3, 4]);
+});
+
+test("placing names ends, though writing one in full keeps making room for another to be written anew", () => {
+  const only = { side: "right", lines: 2, width: 46, only: true } as const;
+  const names = [
+    name("drum handle amber handle of", 123, -13, {
+      room: { ...only, width: 75, only: false },
+    }),
+    name("handle with a northern", 126, -66, {
+      ...{ marked: true, rank: 3, room: only },
+    }),
+    name("amber", -31, 12),
+    name("kettle kettle", 21, 44),
+    name("of", -100, -31),
+  ];
+  const ways = [
+    { points: [126, -66, 21, 44], from: 1, to: 3 },
+    { points: [-31, 12, -100, -31], from: 2, to: 4 },
+  ];
+  // Nodes of half their size where the whole graph is seen, in a view of this size
+  const phases = phasesOf((ratio) => Math.min(1, 0.5 / ratio), 0.5, 10);
+  const placing = new Placing(
+    { names, ways, marks: [] },
+    { far: 0.125, whole: 0.5, phases },
+    TEXT,
+    {
+      shows: ({ x, y }, { dx, dy, w, h }, zoom) =>
+        Math.abs(x * zoom + dx) + w / 2 <= 381 / 2 &&
+        Math.abs(y * zoom + dy) + h / 2 <= 327 / 2,
+    },
+  );
+  // It is done in small parts, of which so few names take only some
+  const work = placing.to(0.5);
+  let parts = 0;
+  while (parts < 1000 && !work.next().done) parts += 1;
+  expect(parts).toBeLessThan(1000);
 });

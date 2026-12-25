@@ -1,0 +1,350 @@
+// What the user has under the pointer or the focus stays that when the data or the items change: nothing else is chosen.
+import { fireEvent, render, screen } from "@testing-library/svelte";
+import { flushSync, tick } from "svelte";
+import { expect, test, vi } from "vitest";
+import StateTextHost from "../../test/StateTextHost.svelte";
+import { shown } from "../../test/graph-keys.ts";
+import { edges, nodes } from "../../test/drawn-graph.ts";
+import { Keys, toGraph } from "./graph.ts";
+import { edgeUnder, nodeUnder } from "./pressed.ts";
+import GraphText from "./GraphText.svelte";
+import { GraphLegend, GraphMenu, GraphSearch, GraphView } from "./index.ts";
+import { DEFAULT_MESSAGES } from "./messages.ts";
+import { resolveStyles } from "./style.ts";
+
+const focused = () => document.activeElement?.textContent.trim();
+const press = (key: string) =>
+  fireEvent.keyDown(document.activeElement!, { key });
+
+function menu(...labels: string[]) {
+  const chosen: string[] = [];
+  const items = (of: string[]) =>
+    of.map((label) => ({ label, onselect: () => void chosen.push(label) }));
+  const view = render(GraphMenu, {
+    at: { x: 0, y: 0 },
+    items: items(labels),
+    label: "Heart",
+    onclose: () => undefined,
+  });
+  return {
+    chosen,
+    change: (...now: string[]) => view.rerender({ items: items(now) }),
+    item: (name: string) => screen.getByRole("menuitem", { name }),
+  };
+}
+
+test.each([
+  ["before it", ["Open", "Delete", "Rename"]],
+  ["and is the first by now", ["Rename", "Delete", "Open"]],
+  ["with the others the other way round", ["Delete", "Rename", "Open"]],
+])(
+  "an item that has the focus keeps it when another comes %s, and Enter chooses it",
+  async (_, now) => {
+    const { chosen, change } = menu("Open", "Rename", "Delete");
+    await press("ArrowDown");
+    expect(focused()).toBe("Rename");
+    await change(...now);
+    expect(focused()).toBe("Rename");
+    await press("Enter");
+    expect(chosen).toEqual(["Rename"]);
+  },
+);
+
+test("where the item that has the focus goes, Enter chooses no other, and the arrows go on", async () => {
+  const { chosen, change } = menu("Open", "Rename", "Delete");
+  await press("ArrowDown");
+  await change("Open", "Delete");
+  expect(document.activeElement).toBe(screen.getByRole("menu"));
+  await press("Enter");
+  await press(" ");
+  expect(chosen).toEqual([]);
+  await press("ArrowDown");
+  expect(focused()).toBe("Open");
+});
+
+test("an item that is pressed is the same element when others come before it", async () => {
+  const { change, item } = menu("Open", "Rename", "Delete");
+  const pressed = item("Rename");
+  await change("Open", "Delete", "Rename");
+  expect(item("Rename")).toBe(pressed);
+});
+
+test("a match that is pressed is the same element when another comes before it", async () => {
+  const vessel = { id: "v", label: "Heart valve" };
+  const { rerender } = render(GraphSearch, {
+    nodes: [vessel],
+    onchoose: () => undefined,
+  });
+  await fireEvent.input(screen.getByRole("combobox"), {
+    target: { value: "hear" },
+  });
+  const pressed = screen.getByRole("option");
+  await rerender({ nodes: [{ id: "h", label: "Heart" }, { ...vessel }] });
+  expect(screen.getAllByRole("option")).toHaveLength(2);
+  expect(screen.getAllByRole("option")[1]).toBe(pressed);
+});
+
+test("a link in the text is the same element when another comes before it, and twice the same node has two", async () => {
+  const data = { nodes, edges: [{ source: "a", target: "c" }] };
+  const { rerender } = render(GraphText, {
+    ...{ data, words: DEFAULT_MESSAGES, edgeLabels: undefined, typed: false },
+    ...{ selected: undefined, onclick: undefined, onmenu: undefined },
+    ...{ asked: true, onask: () => undefined, alone: true },
+  });
+  const [link] = screen.getAllByRole("button", { name: "Chest" });
+  await rerender({
+    data: {
+      nodes,
+      edges: ["b", "c", "c"].map((target) => ({ source: "a", target })),
+    },
+  });
+  const links = [...document.querySelectorAll(".skg-link")].slice(0, 3);
+  expect(links.map(({ textContent }) => textContent.trim())).toEqual([
+    "Organ",
+    "Chest",
+    "Chest",
+  ]);
+  expect(links[1]).toBe(link);
+});
+
+test("the button on the current node does not name one that is hidden, also where nothing is drawn after that", async () => {
+  const { button, pass } = shown({ selected: ["b"] });
+  button().focus();
+  expect(button().getAttribute("aria-label")).toBe("b");
+  await pass([
+    { id: "a", label: "a" },
+    { id: "c", label: "c" },
+  ]);
+  expect(button().getAttribute("aria-label")).toBe("Anatomy");
+  await pass([{ id: "b", label: "Renamed" }]);
+  expect(button().getAttribute("aria-label")).toBe("Renamed");
+});
+
+test("what is pressed is found again among other data: a node by its id, an edge by its ends, type and label", () => {
+  const graph = (of: typeof edges, among = nodes) => {
+    const data = { nodes: among, edges: of };
+    const places = new Map(nodes.map(({ id }, i) => [id, { x: i, y: 0 }]));
+    return toGraph(data, resolveStyles(data, {}), places, keys);
+  };
+  const keys = new Keys();
+  const [first, second] = edges;
+  let now = graph(edges);
+  const pressed = edgeUnder(() => now, "1");
+  const node = nodeUnder(() => now, keys.of("c"));
+  expect([pressed.edge, node.node]).toEqual([second, nodes[2]]);
+  const again = { ...second };
+  now = graph([again, first]);
+  expect(pressed.now!()!.edge).toBe(again);
+  expect(node.now!()!.node).toBe(nodes[2]);
+  now = graph([first], nodes.slice(0, 2));
+  expect(pressed.now!()).toBeUndefined();
+  expect(node.now!()).toBeUndefined();
+});
+
+test("where showNode fails later on the picture and the text go, and come back when it answers", async () => {
+  const props = { nodes, edges, label: "Anatomy", ondataissue: () => {} };
+  const { rerender, container } = render(GraphView, props);
+  expect(screen.getByText(/3 nodes/)).toBeTruthy();
+  const fails = (): boolean => {
+    throw new Error("no rights yet");
+  };
+  await rerender({ ...props, showEdge: fails });
+  expect(container.textContent.trim()).toBe("This graph cannot be shown.");
+  await rerender({ ...props, showEdge: () => true });
+  expect(screen.getByText(/3 nodes/)).toBeTruthy();
+});
+
+test("of two items with one label, of which one goes, the focus is on neither", async () => {
+  const { chosen, change } = menu("Open", "Open", "Delete");
+  await change("Open", "Delete");
+  expect(document.activeElement).toBe(screen.getByRole("menu"));
+  await press("Enter");
+  expect(chosen).toEqual([]);
+});
+
+async function searching() {
+  const onchoose = vi.fn<(node: { id: string }) => void>();
+  const node = (label: string) => ({ id: label, label });
+  const { rerender } = render(GraphSearch, {
+    nodes: [node("Heart"), node("Heart valve")],
+    onchoose,
+  });
+  const field = screen.getByRole("combobox");
+  field.focus();
+  await fireEvent.input(field, { target: { value: "hea" } });
+  await press("ArrowDown");
+  await press("ArrowDown");
+  const active = () => document.querySelector("[aria-selected=true]");
+  expect(active()?.textContent.trim()).toBe("Heart valve");
+  return {
+    chosen: () => onchoose.mock.calls.map(([{ id }]) => id),
+    active: () => active()?.textContent.trim(),
+    change: (...labels: string[]) => rerender({ nodes: labels.map(node) }),
+  };
+}
+
+test("Enter does not choose the only match left where the one that was active has gone", async () => {
+  const { change, chosen, active } = await searching();
+  await change("Heart");
+  expect(active()).toBeUndefined();
+  await press("Enter");
+  expect(chosen()).toEqual([]);
+});
+
+test("the active match stays that when the nodes come in new objects", async () => {
+  const { change, chosen, active } = await searching();
+  await change("Heart", "Hearing", "Heart valve");
+  expect(active()).toBe("Heart valve");
+  await press("Enter");
+  expect(chosen()).toEqual(["Heart valve"]);
+});
+
+test("a link in the text that is moved keeps the focus", async () => {
+  const data = (...targets: string[]) => ({
+    nodes: ["a", "b", "c", "d"].map((id) => ({ id, label: id })),
+    edges: targets.map((target) => ({ source: "a", target })),
+  });
+  const { rerender } = render(GraphText, {
+    ...{ data: data("b", "c", "d"), words: DEFAULT_MESSAGES, typed: false },
+    ...{ edgeLabels: undefined, selected: undefined, onmenu: undefined },
+    onclick: () => undefined,
+    ...{ asked: true, onask: () => undefined, alone: true },
+  });
+  const link = document.querySelectorAll<HTMLElement>(".skg-link")[2];
+  expect(link.textContent.trim()).toBe("d");
+  link.focus();
+  const focus = vi.spyOn(HTMLElement.prototype, "focus");
+  await rerender({ data: data("d", "b", "c") });
+  await tick();
+  // The page is not scrolled for it: the user may have scrolled elsewhere
+  expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+  focus.mockRestore();
+  expect(document.activeElement).toBe(link);
+  expect(link.isConnected).toBe(true);
+});
+
+test("the focus in the open text does not hold up other data of thousands of nodes", async () => {
+  const time = async (isFocused: boolean) => {
+    const { component, unmount } = render(StateTextHost, { count: 3_000 });
+    if (isFocused) document.querySelector<HTMLElement>(".skg-name")!.focus();
+    const from = performance.now();
+    (component as unknown as { replace(): void }).replace();
+    flushSync();
+    await tick();
+    const taken = performance.now() - from;
+    if (isFocused) expect(document.activeElement?.localName).toBe("summary");
+    unmount();
+    return taken;
+  };
+  await time(false);
+  // By the square of their number it was more than two seconds longer
+  expect(await time(true)).toBeLessThan(2 * (await time(false)) + 500);
+}, 30_000);
+
+test("a hidden node is not told as the current one where nothing is drawn after that", async () => {
+  const { heard, button, pass } = shown({ selected: ["b"] });
+  button().focus();
+  expect(heard.splice(0)).toEqual(["current b"]);
+  await pass([{ id: "a", label: "a" }]);
+  button().blur();
+  button().focus();
+  expect(heard).not.toContain("current b");
+});
+
+// The page's active element is the host there
+function shadow() {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = host.attachShadow({ mode: "open" });
+  return { root, target: root.appendChild(document.createElement("div")) };
+}
+
+test("in a shadow root an entry of the legend that is moved keeps the focus", async () => {
+  const { root, target } = shadow();
+  const props = { nodeTypes: ["a", "b", "c"], ontoggle: () => undefined };
+  const { rerender } = render(GraphLegend, { target, props });
+  const [first] = root.querySelectorAll("button");
+  first.focus();
+  await rerender({ nodeTypes: ["b", "c", "a"] });
+  await tick();
+  expect(root.activeElement).toBe(first);
+});
+
+test("in a shadow root the active match is scrolled into view", async () => {
+  const { root, target } = shadow();
+  const nodes = ["Heart", "Heart valve"].map((id) => ({ id, label: id }));
+  render(GraphSearch, { target, props: { nodes, onchoose: () => undefined } });
+  const field = root.querySelector("input")!;
+  await fireEvent.input(field, { target: { value: "hea" } });
+  const seen = vi.fn();
+  for (const option of root.querySelectorAll("[role=option]"))
+    option.scrollIntoView = seen;
+  await fireEvent.keyDown(field, { key: "ArrowDown" });
+  expect(seen).toHaveBeenCalledTimes(1);
+});
+
+test("a legend with thousands of hidden types does not look through all of them for each", () => {
+  const types = Array.from({ length: 3_000 }, (_, i) => `type ${i}`);
+  const hidden = [...types];
+  const includes = vi.spyOn(hidden, "includes");
+  render(GraphLegend, {
+    ...{ nodeTypes: types, hidden: { node: hidden } },
+    ontoggle: () => undefined,
+  });
+  expect(includes).not.toHaveBeenCalled();
+  expect(document.querySelectorAll(".skg-off")).toHaveLength(3_000);
+});
+
+test("the keys act on the node as the application has it by now, also where nothing is drawn after that", async () => {
+  const { heard, doubled, button, pass } = shown({ selected: ["b"] });
+  button().focus();
+  const renamed = { id: "b", label: "Renamed" };
+  await pass([{ id: "a", label: "a" }, renamed]);
+  await press("Enter");
+  expect(doubled[0][0]).toBe(renamed);
+  await press(" ");
+  expect(heard.at(-1)).toBe("click b");
+});
+
+test("a key that was on its way when the node with the focus went is not for the one that has come to its place", async () => {
+  const { heard, doubled, button, show } = shown({ selected: ["b"] });
+  button().focus();
+  const now = vi.spyOn(performance, "now").mockReturnValue(10_000);
+  await show([
+    { id: "a", label: "a" },
+    { id: "c", label: "c" },
+  ]);
+  const [last] = heard.splice(0).slice(-1);
+  expect(["current a", "current c"]).toContain(last);
+  now.mockReturnValue(10_100);
+  await press(" ");
+  await press("Enter");
+  await press("ContextMenu");
+  expect([heard, doubled]).toEqual([[], []]);
+  now.mockReturnValue(10_600);
+  await press(" ");
+  expect(heard).toEqual([last.replace("current", "click")]);
+  now.mockRestore();
+});
+
+test("a key counts at once for the node that the user has gone to since", async () => {
+  const { heard, button, show } = shown({ selected: ["a"] });
+  button().focus();
+  const now = vi.spyOn(performance, "now").mockReturnValue(10_000);
+  await show([
+    { id: "b", label: "b" },
+    { id: "c", label: "c" },
+  ]);
+  await press("ArrowRight");
+  await press(" ");
+  expect(heard.slice(-2)).toEqual(["current c", "click c"]);
+  now.mockRestore();
+});
+
+test("where the entry of the legend that has the focus goes, the legend has it", async () => {
+  const props = { nodeTypes: ["a", "b"], ontoggle: () => undefined };
+  const { rerender } = render(GraphLegend, props);
+  screen.getByRole("button", { name: "a" }).focus();
+  await rerender({ nodeTypes: ["b"] });
+  await tick();
+  expect(document.activeElement).toBe(screen.getByRole("group"));
+});

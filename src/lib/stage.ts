@@ -6,11 +6,17 @@ import type { Drawing, DrawingEvents, Under } from "./drawing-types.ts";
 import type { Positions } from "./layout/positions.ts";
 import type { Ruler } from "./label-pen.ts";
 import type { Seen } from "./layout/seen.ts";
+import type { Clock } from "./layout/settle.ts";
 import { lettersOf } from "./legible.js";
 import { MenuPress, pointOf, type Tell } from "./menu-press.js";
 import type { Pointer } from "./pointer.ts";
-import { sizing } from "./sizing.js";
-import type { GraphLayout, GraphNode, LayoutFunction } from "./types.ts";
+import { framesOf, sizing } from "./sizing.js";
+import type {
+  GraphLayout,
+  GraphNode,
+  LayoutFunction,
+  LayoutOptions,
+} from "./types.ts";
 
 /** The drawing and where its nodes stand, once the library is loaded */
 export interface Stage {
@@ -18,6 +24,8 @@ export interface Stage {
   readonly positions: Positions;
   /** To be called when something was drawn. Answers whether it can be looked at, or something else will take its place */
   readonly drew: () => boolean;
+  /** For what moves there: it rests while the element is hidden */
+  readonly clock: Clock;
 }
 
 interface Hears {
@@ -55,48 +63,70 @@ const load = () =>
 
 type Presses = Omit<DrawingEvents, "onLost" | "onRestored">;
 
+// What a press is when it is let go
+function clicking(
+  pointer: Pointer,
+  press: MenuPress,
+): Pick<Presses, "onLift" | "onClick" | "onDouble"> {
+  const isClick = (event: MouseEvent | TouchEvent) =>
+    !press.isOther && !pointer.hasMoved(pointOf(event));
+  return {
+    onLift(event, keep) {
+      press.end();
+      if (!isClick(event)) keep();
+    },
+    onClick(event) {
+      if (!isClick(event)) return;
+      press.taken();
+      pointer.click(event);
+    },
+    onDouble(event, keep) {
+      if (!isClick(event)) return keep();
+      press.taken();
+      pointer.double(event, keep);
+    },
+  };
+}
+
 // Clicks, drags and what asks for a menu: a press is one of them
-const pressing = (
+function pressing(
   pointer: Pointer,
   hears: Pick<Hears, "press" | "menu">,
   press: MenuPress,
   drags: Pick<Presses, "onDragStart" | "onDrag">,
-): Presses => ({
-  onPress(at, there, event, waits) {
-    const under = pointer.press(pointOf(event), there);
-    press.down(event, at, hears.menu(under));
-    press.tell(() => hears.press(under.node), waits);
-  },
-  onAgain: () => pointer.again(),
-  onFingers(at, keep, stay) {
-    if (press.move(at)) keep();
-    if (press.isMenu) stay();
-  },
-  onPointer(keep) {
-    if (press.isOther) keep();
-  },
-  onLift: () => press.end(),
-  onCancel: () => press.cancel(),
-  onMenu: (under, event) => press.menu(event, hears.menu(under)),
-  onClick(target, event) {
-    if (press.isOther) return;
-    const at = pointOf(event);
-    if (!pointer.hasMoved(at)) press.taken();
-    pointer.click(target, at, event);
-  },
-  onDouble(target, event, keep) {
-    if (press.isOther) return keep();
-    const at = pointOf(event);
-    if (!pointer.hasMoved(at)) press.taken();
-    pointer.double(target, at, event, keep);
-  },
-  onDragStart(node, at, cancel) {
-    drags.onDragStart(press.isOther ? undefined : node, at, cancel);
-  },
-  onDrag(...what) {
-    if (!press.isStill) drags.onDrag(...what);
-  },
-});
+): Presses {
+  const menu = (): Tell => pointer.pressed && hears.menu(pointer.pressed);
+  return {
+    onPress(under, event, waits) {
+      pointer.press(pointOf(event), under);
+      press.down(event, menu() && ((at) => menu()?.(at)));
+      press.tell(() => hears.press(pointer.pressed?.node), waits);
+    },
+    onAgain: () => pointer.again(),
+    onFingers(event, keep, stay) {
+      if (event.touches.length > 1 || pointer.hasMoved(pointOf(event)))
+        press.end();
+      if (press.isStill) keep();
+      if (press.isMenu) stay();
+    },
+    onPointer(keep) {
+      if (press.isOther) keep();
+    },
+    ...clicking(pointer, press),
+    onCancel: () => press.cancel(),
+    onMenu(there, event) {
+      // Some browsers ask when the button is let go, which may be elsewhere
+      const isElsewhere = pointer.hasMoved(pointOf(event));
+      press.menu(event, isElsewhere ? hears.menu(there) : menu());
+    },
+    onDragStart(node, at, cancel) {
+      drags.onDragStart(press.isOther ? undefined : node, at, cancel);
+    },
+    onDrag(...what) {
+      if (!press.isStill) drags.onDrag(...what);
+    },
+  };
+}
 
 /** Loads the drawing library and draws into the element; returns what ends both */
 export function start(
@@ -133,7 +163,8 @@ export function start(
         onRestored: () => hears.lost(false),
       });
       const drew = () => size.drew() && positions.awaited !== "anew";
-      hears.ready({ drawing: own, positions, drew });
+      const clock = framesOf(element);
+      hears.ready({ drawing: own, positions, drew, clock });
     })
     .catch((error: unknown) => {
       if (ended) return;
@@ -153,3 +184,23 @@ export const untracked = (layout: GraphLayout | LayoutFunction) =>
   typeof layout === "function"
     ? (...asks: Parameters<LayoutFunction>) => untrack(() => layout(...asks))
     : layout;
+
+const LISTS = ["hierarchyTypes", "center"];
+// A text is read as the one that is in it
+const isList = (value: unknown) =>
+  Array.isArray(value) || typeof value === "string";
+const isGiven = ([name, value]: [string, unknown]) =>
+  value !== null &&
+  (value === undefined || !LISTS.includes(name) || isList(value));
+
+/**
+ * The options but for what is null, or no list where there is to be one, as from a stored setting. A layout of the
+ * application's own finds its object as it is where all can be used
+ */
+export function optionsOf(
+  given: LayoutOptions | null | undefined,
+): LayoutOptions {
+  if (!given) return {};
+  const all = Object.entries(given);
+  return all.every(isGiven) ? given : Object.fromEntries(all.filter(isGiven));
+}

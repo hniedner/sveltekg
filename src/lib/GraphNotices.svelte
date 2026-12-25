@@ -4,7 +4,8 @@
   interface Props {
     words: GraphViewMessages;
     /** What there is to say of the graph, if anything */
-    notice: "empty" | "unsupported" | "failed" | "lost" | "slow" | false;
+    notice:
+      "empty" | "refused" | "unsupported" | "failed" | "lost" | "slow" | false;
     /** The nodes are on their way, out of sight */
     arranging: boolean;
   }
@@ -17,6 +18,6 @@
     <p class="skg-notice">{words[notice]}</p>
   {/if}
   {#if arranging}
-    <p class="skg-notice">{words.arranging}</p>
+    <p class="skg-notice skg-passing">{words.arranging}</p>
   {/if}
 </div>

@@ -16,9 +16,14 @@ function parts(page: Page, label = "Text") {
     summary: graph.getByText(/^Graph as text/),
     entries: graph.getByRole("listitem"),
     // A node's own button, and the button in another node's entry that leads to it
-    own: (name: string) => graph.getByRole("button", { name, exact: true }),
+    own: (name: string) =>
+      graph
+        .locator(".skg-name")
+        .filter({ hasText: new RegExp(`^\\s*${name}`) }),
     link: (relation: string, name: string) =>
-      graph.getByRole("button", { name: new RegExp(`${relation}.*${name}$`) }),
+      graph
+        .getByRole("group", { name: new RegExp(`^${relation}`) })
+        .getByRole("button", { name, exact: true }),
   };
 }
 
@@ -98,6 +103,67 @@ test("under a drawing, an entry's button is a click on its node, which the appli
   ]);
 });
 
+test("the keyboard gets past a long text with one key and is back at its summary with another", async ({
+  page,
+  browserName,
+}) => {
+  await withoutWebGL2(page);
+  await page.goto("/?case=text");
+  const { graph, summary } = parts(page);
+  await expect(summary).toBeVisible();
+  await summary.focus();
+  // WebKit, as Safari, takes Tab to every control only with Alt
+  const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
+  await page.keyboard.press(tab);
+  await expect(
+    graph.getByRole("button", { name: "To the end of the text" }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+  const last = graph.getByRole("button", { name: "To the start of the text" });
+  await expect(last).toBeFocused();
+  await expect(last).toBeInViewport();
+  await page.keyboard.press(tab);
+  await expect(graph.locator(":focus")).toHaveCount(0);
+  await last.press("Enter");
+  await expect(summary).toBeFocused();
+  await expect(summary).toBeInViewport();
+});
+
+test("a text with a largest height scrolls in itself, by the wheel and with the focus, lets the page scroll on at its end, and is printed whole", async ({
+  page,
+}) => {
+  await withoutWebGL2(page);
+  await page.goto("/?case=text");
+  const { graph, own } = parts(page);
+  await expect(own("Heart")).toBeVisible();
+  const list = graph.locator("details > ul");
+  const height = async () => (await list.boundingBox())!.height;
+  const whole = await height();
+  expect(whole).toBeGreaterThan(600);
+  await page.evaluate(() =>
+    document.documentElement.style.setProperty("--skg-text-height", "200px"),
+  );
+  // Firefox has it a hundred-thousandth more
+  await expect.poll(height).toBeLessThan(200.01);
+  const scrolled = () => list.evaluate(({ scrollTop }) => scrollTop);
+  const paged = () => page.evaluate(() => window.scrollY);
+  // The page itself has something to scroll
+  await page.setViewportSize({ width: 640, height: 260 });
+  await own("Heart").focus();
+  await own("Chest").focus();
+  await expect(own("Chest")).toBeInViewport();
+  expect(await scrolled()).toBeGreaterThan(400);
+  // At its end the wheel is the page's
+  await list.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const { x, y } = (await list.boundingBox())!;
+  await page.mouse.move(x + 50, y + 20);
+  await page.mouse.wheel(0, 100);
+  await expect.poll(paged).toBeGreaterThan(0);
+  await page.emulateMedia({ media: "print" });
+  await expect.poll(height).toBeGreaterThanOrEqual(whole);
+});
+
 test("the other nodes in an entry have the look of links", async ({ page }) => {
   await withoutWebGL2(page);
   await page.goto("/?case=text");
@@ -139,7 +205,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await withoutWebGL2(page);
       await page.goto(`/?case=${query}`);
       await expect(
-        page.getByRole("button", { name: /is_a.*(One|Organ)$/ }).first(),
+        page.getByRole("group", { name: "is_a:" }).first(),
       ).toBeVisible();
       const results = await new AxeBuilder({ page }).analyze();
       expect(results.violations).toEqual([]);
@@ -195,12 +261,29 @@ test("without a drawing, the legend hides nodes and edges from the text and brin
   expect(errors).toEqual([]);
 });
 
+test("the text and the legend call the types of nodes and edges by the same words", async ({
+  page,
+}) => {
+  await withoutWebGL2(page);
+  await page.goto("/?case=legend");
+  const { graph, entries } = parts(page, "Types");
+  const legend = page.getByRole("group", { name: "Legend", exact: true });
+  for (const name of ["Organ", "is a", "part of"])
+    await expect(legend.getByRole("button", { name })).toBeVisible();
+  await expect(entries.first()).toContainText(
+    /^\s*Node without a label, Organ/,
+  );
+  await expect(graph.getByText("is a:", { exact: true })).toBeVisible();
+  await expect(graph.getByText("part of:", { exact: true })).toHaveCount(2);
+});
+
 test("a selected node's name looks unlike the others", async ({ page }) => {
   await withoutWebGL2(page);
   await page.goto("/?case=text");
-  const heart = page.getByRole("button", { name: "Heart", exact: true });
+  const { own } = parts(page);
+  const heart = own("Heart");
   await expect(heart).toBeVisible();
-  await page.getByRole("button", { name: "Organ", exact: true }).click();
+  await own("Organ").click();
   await page.mouse.move(0, 0);
   const before = await heart.screenshot();
   await heart.dispatchEvent("click");

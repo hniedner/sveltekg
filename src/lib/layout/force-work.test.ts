@@ -1,8 +1,10 @@
 // What a step of the force layout costs, counted and not timed.
 import { expect, test, vi } from "vitest";
+import { SeenForce } from "./force-seen.ts";
 import { ForceRun } from "./force.ts";
 import { forceStep } from "./libraries.js";
 import type { Place } from "./place.ts";
+import { UNSEEN } from "./seen.ts";
 import { distance, graph } from "../../../test/graphs.ts";
 
 const names = (count: number) =>
@@ -113,3 +115,18 @@ test("in a large graph a step of the forces does not weigh each node against eac
   // Five times as many nodes are 25 times as many pairs
   expect(step(2000) / step(400)).toBeLessThan(12);
 });
+
+test("a few nodes that are all joined to each other are laid out soon, however many edges that makes", () => {
+  const nodes = Array.from({ length: 79 }, (_, i) => ({
+    id: `n${i}`,
+    label: `Node ${i}`,
+  }));
+  const edges = nodes.flatMap(({ id: source }, i) =>
+    nodes.slice(i + 1).map(({ id: target }) => ({ source, target })),
+  );
+  const run = new SeenForce({ nodes, edges }, UNSEEN);
+  // It takes a small part of this, and minutes where each place that is tried is held against each edge
+  const until = performance.now() + 5_000;
+  while (!run.done && performance.now() < until) run.step();
+  expect(run.done).toBe(true);
+}, 30_000);

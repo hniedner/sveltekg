@@ -6,7 +6,7 @@ export const isFocusLost = (): boolean =>
   document.activeElement === document.body;
 
 // To an element that has none of its own, and that a press does not give it to either. It keeps it while the window has none
-function lend(element: HTMLElement): void {
+export function lend(element: HTMLElement): void {
   element.tabIndex = -1;
   const leave = () => {
     const { activeElement } = element.getRootNode() as Document | ShadowRoot;
@@ -27,7 +27,7 @@ export function focusView(view: HTMLElement): void {
 
 /**
  * To be called before the page changes. If the focus is in this element, in a shadow root too, and is lost with the
- * change, `to` is called with what had it, to give it to something else: in a view to what is left of that
+ * change, what had it gets it back; where that is gone `to` is called with it, to give it to something else: in a view to what is left of that
  */
 export function passFocusOn(
   element: HTMLElement,
@@ -36,6 +36,9 @@ export function passFocusOn(
   const { activeElement } = element.getRootNode() as Document | ShadowRoot;
   if (!activeElement || !element.contains(activeElement)) return;
   void tick().then(() => {
+    if (!isFocusLost()) return;
+    // It may only have been moved
+    (activeElement as HTMLElement).focus({ preventScroll: true });
     if (isFocusLost()) to(activeElement);
   });
 }

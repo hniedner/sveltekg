@@ -285,7 +285,7 @@ test("two nodes with one id, as unchecked data may have, break nothing", async (
   const twins = [node("Aorta", "a"), node("Aortic arch", "a")];
   const { onchoose } = open({ nodes: twins });
   await type("aor");
-  expect(options()).toHaveLength(2);
+  expect(options()).toHaveLength(1);
   await press("ArrowDown");
   await press("Enter");
   expect(onchoose.mock.calls[0][0]).toBe(twins[0]);

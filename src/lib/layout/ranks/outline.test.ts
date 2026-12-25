@@ -1,5 +1,7 @@
-// The lines beside the column of a folded hierarchy, each given by the rows that it runs between.
+// A folded hierarchy: how near its graphs stand, and the lines beside its column, each by the rows it runs between.
 import { expect, test } from "vitest";
+import { graph } from "../../../../test/graphs.ts";
+import { arrange } from "../layout.ts";
 import { lanesFor } from "./outline.ts";
 
 // `key from to`, the rows counted from the top
@@ -40,4 +42,47 @@ test.each<[string, string[], string[][]]>([
   ],
 ])("%s", (_, lines, lanes) => {
   expect(lanesFor(spans(...lines))).toEqual(lanes);
+});
+
+// A thousand lines round each other, and four thousand
+test("four times as many lines are not sixteen times the work", () => {
+  const looks = (count: number) => {
+    let reads = 0;
+    const lines = Array.from({ length: count }, (_, i) => {
+      const line = { key: String(i), from: count - i };
+      return Object.defineProperty(line, "to", {
+        get: () => ((reads += 1), count + i),
+      }) as typeof line & { to: number };
+    });
+    lanesFor(lines);
+    return reads;
+  };
+  expect(looks(4_000) / looks(1_000)).toBeLessThan(8);
+});
+
+test("where there are too many lanes a line still has one of its own that is free", () => {
+  const round = Array.from({ length: 700 }, (_, i) => ({
+    key: `round ${i}`,
+    from: 0,
+    to: 1000 + i,
+  }));
+  const below = { key: "below", from: 3000, to: 6000 };
+  const lanes = lanesFor([...round, below]);
+  expect(lanes.length).toBeLessThan(700);
+  expect(lanes[0]).toEqual(["round 0", "below"]);
+});
+
+test("in one column two graphs stand no farther apart than the two nodes of each", () => {
+  const view = { width: 200, height: 700 };
+  const seen = { width: () => 120, line: 16, view };
+  const { places } = arrange(
+    graph("a b c d", "b>a d>c"),
+    "hierarchy",
+    {},
+    seen,
+  );
+  const y = (id: string) => places.get(id)!.y;
+  expect(y("c") - y("d")).toBeCloseTo(y("a") - y("b"));
+  expect(y("b") - y("c")).toBeGreaterThan(0);
+  expect(y("b") - y("c")).toBeLessThanOrEqual(y("a") - y("b"));
 });

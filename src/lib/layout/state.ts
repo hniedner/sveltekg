@@ -1,5 +1,5 @@
 // What `Positions` keeps from one change of the data to the next.
-import type { GraphData } from "../data.ts";
+import { keyOfEdge, type GraphData } from "../data.js";
 import type { GraphEdge, GraphNode, LayoutOptions } from "../types.ts";
 import { bent } from "./bends.js";
 import { runsOf, type RunOf } from "./drawn.js";
@@ -106,8 +106,7 @@ function inOrderOf<Of>(
 }
 
 const nodeKey = ({ id }: GraphNode) => id;
-const edgeKey = ({ source, target, type }: GraphEdge) =>
-  JSON.stringify([source, target, type]);
+const edgeKey = (edge: GraphEdge) => keyOfEdge(edge, edge.type);
 
 function inOrder(before: GraphData, now: GraphData): GraphData {
   const nodes = inOrderOf(before.nodes, now.nodes, nodeKey);

@@ -51,7 +51,7 @@
   let hidden = $state<string>();
   let mutedColor = $state<string>();
   // act-moved-…: what the page then shows of a node that is pressed pushes the drawing down, by 30 pixels or by the 80
-  // from row to row; or the node goes
+  // from row to row; or the node goes. act-moved-menu listens to what asks for a menu too
   const pushes = page.startsWith("act-moved");
   let about = $state<string>();
   function oncurrent({ id }: GraphNode) {
@@ -97,6 +97,12 @@
       ? (of: GraphNode, how: NodeClick) =>
           events.push(`double click ${of.id}${how.additive ? " additive" : ""}`)
       : undefined;
+  const menus = page === "act-moved-menu" && {
+    onnodecontextmenu: ({ id }: GraphNode) => events.push(`menu ${id}`),
+    onedgecontextmenu: ({ source, target }: GraphEdge) =>
+      events.push(`menu ${source}-${target}`),
+    onbackgroundcontextmenu: () => events.push("menu background"),
+  };
 
   const buttons: [string, () => void][] = [
     ["Select a and b", () => (selected = ["a", "b"])],
@@ -147,6 +153,7 @@
       {onnodedblclick}
       {onbackgroundclick}
       {oncurrent}
+      {...menus}
     />
   </div>
   <ul aria-label="Events">

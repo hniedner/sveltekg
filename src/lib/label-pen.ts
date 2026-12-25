@@ -96,7 +96,8 @@ export class Pen {
   });
   // Names are cut to the same twice: when room is made for them, and for the picture
   readonly #cuts = new Map<string, string>();
-  #font = "";
+  // The font, and what else its widths go by
+  #taken = "";
   #slantedFont = "";
   #height = 0;
 
@@ -160,13 +161,16 @@ export class Pen {
     return this.takeFont();
   }
 
-  /** Of the element, as it is by now. Answers whether it is another one than before */
+  /** Of the element, as it is by now, in its language and spacing. Answers whether it is another one than before */
   takeFont(): boolean {
-    const { fontStyle, fontWeight, fontSize, fontFamily } = this.#style;
+    const { fontStyle, fontWeight, fontSize, fontFamily, letterSpacing } =
+      this.#style;
     const font = `${fontStyle} ${fontWeight} ${fontSize} ${fontFamily}`;
     this.#context.font = font;
-    if (font === this.#font) return false;
-    this.#font = font;
+    const language = this.#canvas.closest("[lang]")?.getAttribute("lang");
+    const taken = `${font} ${letterSpacing} ${language}`;
+    if (taken === this.#taken) return false;
+    this.#taken = taken;
     this.#slantedFont = `italic ${fontWeight} ${fontSize} ${fontFamily}`;
     this.#height = LINE * parseFloat(fontSize);
     this.forget();

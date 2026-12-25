@@ -65,13 +65,19 @@ test("the first names of a large graph are there with the first drawing", () => 
   expect(vi.getTimerCount()).toBe(0);
 });
 
-test("names that are chosen anew show once all are found, and until then those before stay", () => {
+test("names that are chosen anew show once all are found, and until then those before stay, but for nodes that are called otherwise", () => {
   const { texts, show, redraw } = large();
   const before = texts();
-  show(crowd(MANY, NEW));
-  expect(texts()).toEqual(before);
+  const isOdd = (i: number) => i % 2 === 1;
+  show(crowd(MANY, (i) => (isOdd(i) ? NEW(i) : label(i))));
+  const kept = before.filter((text) => !isOdd(Number(/\d+/.exec(text)![0])));
+  expect(texts()).toEqual(kept);
   vi.runOnlyPendingTimers();
-  expect(texts()).toEqual(before);
+  expect(texts()).toEqual(kept);
+  show(crowd(MANY, NEW));
+  // An old name may be one that is not to be read any more
+  expect(texts()).toEqual([]);
+  vi.runOnlyPendingTimers();
   expect(redraw).not.toHaveBeenCalled();
 
   expect(goOn()).toBeGreaterThan(20);
@@ -88,6 +94,29 @@ test("in a small graph all is done with the next drawing", () => {
   show(crowd(FEW, NEW));
   expect(texts()[0]).toMatch(/^New/);
   expect(vi.getTimerCount()).toBe(0);
+});
+
+test("in a graph of exactly 150 nodes too all is done with the next drawing", () => {
+  const { texts, show } = stage(crowd(150), placesOf(150));
+  texts();
+  show(crowd(150, NEW));
+  expect(texts()[0]).toMatch(/^New/);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+test("asking how far names reach in a large graph looks for none: it tells of those that are chosen by now", () => {
+  const { it, keys, texts, zoomTo } = large();
+  texts();
+  const all = keys(...crowd(MANY).nodes.map(({ id }) => id));
+  const closer = () => it.reach(all, CLOSE, 1 / CLOSE).length;
+  const byNow = closer();
+  // Even where the machine is so fast that a part would find all of them
+  vi.spyOn(performance, "now").mockReturnValue(0);
+  expect(closer()).toBe(byNow);
+  zoomTo(CLOSE);
+  texts();
+  goOn();
+  expect(closer()).toBeGreaterThan(byNow);
 });
 
 test("a view that comes closer keeps its names until it has more", () => {
@@ -156,7 +185,7 @@ test("a picture has all of its names, also while they are chosen anew", () => {
 
 test("after a picture of another size the choice that was on its way goes on", () => {
   const it = large();
-  const before = it.texts();
+  it.texts();
   it.show(crowd(MANY, NEW));
   it.texts();
   const back = it.it.keep();
@@ -164,7 +193,7 @@ test("after a picture of another size the choice that was on its way goes on", (
   expect(atOnce(it)[0]).toMatch(/^New/);
   it.enlarge(1 / 3);
   back();
-  expect(it.texts()).toEqual(before);
+  expect(it.texts()).toEqual([]);
   goOn();
   expect(it.texts()[0]).toMatch(/^New/);
 });

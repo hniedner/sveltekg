@@ -233,10 +233,10 @@ export function* choose(
   const find = inTurn(function* (zoom) {
     const found = yield* placing.to(zoom);
     found.forEach((spot, i) => {
-      const { x, y } = graph.names[i];
+      const { x, y, label } = graph.names[i];
       const before = placed.get(graph.keys[i])?.spot;
       const short = spot.short ?? shortBefore(before, Infinity);
-      placed.set(graph.keys[i], { x, y, spot: { ...spot, short } });
+      placed.set(graph.keys[i], { x, y, label, spot: { ...spot, short } });
     });
   });
   yield* find(whole);

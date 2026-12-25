@@ -10,6 +10,7 @@ function parts(page: Page, label: string) {
     graph,
     drawing: graph.getByRole("img"),
     // By the class that an application styles it by: where there is to be none, its words say nothing
+    // That the graph is being arranged can stand there too for a moment, so ask for a list: it waits for that to go
     notices: graph.locator("p.skg-notice"),
   };
 }
@@ -26,7 +27,7 @@ test("in software a sentence beside the drawing says that the graph is drawn wit
   await withSoftwareWebGL2(page);
   await page.goto("/");
   const { graph, drawing, notices } = parts(page, "Anatomy sample");
-  await expect(notices).toHaveText(/without animation/i);
+  await expect(notices).toHaveText([/without animation/i]);
   await expect(notices).toBeVisible();
   // Not over the drawing, nor under it, but for the rounding of Firefox
   await expect
@@ -60,9 +61,9 @@ test("with a graphics card there is no such sentence", async ({ page }) => {
 test("in software the sentence is the application's", async ({ page }) => {
   await withSoftwareWebGL2(page);
   await page.goto("/?case=controls");
-  await expect(parts(page, "Controls").notices).toHaveText(
+  await expect(parts(page, "Controls").notices).toHaveText([
     "Drawn plainly here",
-  );
+  ]);
 });
 
 test("in software the sentence gives way to the notice of a drawing taken away, and comes back with the drawing", async ({
@@ -71,7 +72,7 @@ test("in software the sentence gives way to the notice of a drawing taken away, 
   await withSoftwareWebGL2(page);
   await page.goto("/?case=single");
   const { drawing, notices } = parts(page, "Single node");
-  await expect(notices).toHaveText(/without animation/i);
+  await expect(notices).toHaveText([/without animation/i]);
   await isDrawn(page, "Single node");
   const extension = await drawing
     .locator("canvas")
@@ -92,9 +93,9 @@ for (const colorScheme of ["light", "dark"] as const)
     await page.emulateMedia({ colorScheme });
     await withSoftwareWebGL2(page);
     await page.goto("/");
-    await expect(parts(page, "Anatomy sample").notices).toHaveText(
+    await expect(parts(page, "Anatomy sample").notices).toHaveText([
       /without animation/i,
-    );
+    ]);
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations).toEqual([]);
   });

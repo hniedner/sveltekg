@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { flushSync, tick } from "svelte";
 import { afterEach, expect, test, vi } from "vitest";
 import { drawnGraph, loadingGraph, nodes } from "../../test/drawn-graph.ts";
+import { ownButton } from "../../test/text-buttons.ts";
 import RemoveHost from "../../test/RemoveHost.svelte";
 import { GraphView, type GraphNode, type GraphViewProps } from "./index.ts";
 
@@ -26,7 +27,7 @@ const menus = { onnodecontextmenu: () => {} };
 const entries = () => [
   ...document.querySelectorAll<HTMLElement>("details > ul > li"),
 ];
-const button = (name: string) => screen.getByRole("button", { name });
+const button = (name: string) => ownButton(name)!;
 const focused = () => document.activeElement as HTMLElement;
 // What the focus is on: an entry is told by its node, a button by its name, the summary by its tag
 function on(): string {

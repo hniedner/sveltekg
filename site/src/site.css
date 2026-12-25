@@ -114,7 +114,8 @@ button:not([class]) {
 /* The same by a transition, slow enough for something to be asked for on the way */
 .sliding {
   --skg-height: var(--opened);
-  transition: --opened 2s linear;
+  /* Long enough for a loaded machine to do something meanwhile */
+  transition: --opened 5s linear;
 }
 @starting-style {
   .sliding {
@@ -142,6 +143,68 @@ button:not([class]) {
   width: 20rem;
 }
 
+/* A pane whose size the user sets, and what stands below it. The names have a colour that nothing else there has */
+.panes {
+  --skg-label: #ff6600;
+  /* On whole pixels in any font, or a picture of the drawing has the page beside it too; and all in the window, or it would
+     scroll */
+  position: absolute;
+  top: 108px;
+  left: 8px;
+  display: flex;
+  flex-direction: column;
+  width: 900px;
+  height: 600px;
+}
+.pane {
+  flex: none;
+}
+/* What gives the drawing its height */
+.pane-cqh {
+  --skg-height: calc(100cqh - 2.5rem - 2px);
+  overflow: auto;
+  container-type: size;
+}
+.pane-share {
+  --skg-height: 100%;
+}
+.pane-half {
+  --skg-height: 50%;
+}
+.pane-mixed {
+  --skg-height: calc(100% - 3rem);
+}
+.pane-length {
+  --skg-height: 200px;
+}
+/* How it lays out what is in it */
+.pane-row {
+  display: flex;
+}
+.pane-row > :last-child {
+  flex: 1;
+}
+.pane-column {
+  display: flex;
+  flex-direction: column;
+}
+.pane-grid {
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+.pane-divider {
+  flex: none;
+  height: 8px;
+  background: GrayText;
+  cursor: row-resize;
+  touch-action: none;
+}
+.pane-rest {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+}
+
 .bar {
   display: flex;
   align-items: center;
@@ -153,4 +216,38 @@ button:not([class]) {
 }
 .about-far {
   height: 80px;
+}
+
+/* Where a pixel is not one of the page's, and a shadow root: Placed.svelte */
+.placed-column {
+  width: 600px;
+}
+
+.placed-zoom {
+  width: 500px;
+  zoom: 1.4;
+}
+
+.placed-scale {
+  width: 600px;
+  transform: scale(0.8);
+  transform-origin: 0 0;
+}
+
+.placed-scrolled {
+  width: 500px;
+  height: 460px;
+  margin: 700px 0 400px 40px;
+  overflow: auto;
+  transform: translate(30px, 20px) scale(1.2);
+  transform-origin: 0 0;
+}
+
+.placed-scrolled .skg {
+  margin: 600px 0 300px 60px;
+}
+
+.placed-shadow .host {
+  width: 600px;
+  height: 500px;
 }

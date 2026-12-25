@@ -1,4 +1,5 @@
 import { DEV } from "esm-env";
+import { untrack } from "svelte";
 import type { DataIssue } from "./types.ts";
 
 // What an issue without a node or edge is about. The graph's style is no such object: an application may build it anew
@@ -12,6 +13,9 @@ const inWords = (value: unknown) =>
     ? `"${value}"`
     : `of the type ${typeof value}`;
 
+const reasonOf = (error: unknown) =>
+  error instanceof Error ? error.message : "it threw no error";
+
 type Told = [about: object, fault: string];
 type Kind = DataIssue["kind"];
 
@@ -19,6 +23,14 @@ type Kind = DataIssue["kind"];
 const PARTS: {
   [K in Kind]: (issue: Extract<DataIssue, { kind: K }>) => Told;
 } = {
+  "unusable-node": ({ node }) => [
+    Object(node) === node ? (node as object) : GRAPH,
+    "a node has no id that is a text or a number, or a field of which no text can be made",
+  ],
+  "unusable-edge": ({ edge }) => [
+    Object(edge) === edge ? (edge as object) : GRAPH,
+    "an edge is no object, or has a field of which no text can be made",
+  ],
   "duplicate-node": ({ node }) => [node, `the node id "${node.id}" is taken`],
   "dangling-edge": ({ edge }) => [
     edge,
@@ -32,6 +44,14 @@ const PARTS: {
     // A function may throw anything
     error instanceof Object ? error : FAILURE,
     "the application's layout failed, and force stands in for it",
+  ],
+  "failed-filter": ({ error }) => [
+    FAILURE,
+    `showNode or showEdge failed, so nothing of the graph is shown: ${reasonOf(error)}`,
+  ],
+  "failed-style": ({ of }) => [
+    of,
+    "the application's style function failed for it, and the next lower style stands in",
   ],
   "unusable-style": ({ of, field, value }) => [
     of ?? GRAPH,
@@ -76,4 +96,18 @@ export function listener(): (
     of = data;
     return fresh;
   };
+}
+
+/**
+ * Tells `to`, whoever that is by then, of each issue once for the same data, and warns where nobody listens. Untracked: a
+ * handler may read and change the application's state
+ */
+export function teller(
+  to: () => ((issue: DataIssue) => void) | undefined,
+): (data: object, now: readonly DataIssue[]) => void {
+  const fresh = listener();
+  return (data, now) =>
+    untrack(() => {
+      for (const issue of fresh(data, now)) (to() ?? warn)(issue);
+    });
 }

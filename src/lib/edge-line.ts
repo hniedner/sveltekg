@@ -39,12 +39,15 @@ export const middleOf = (
   share = 0.5,
 ): Place => flipped(placeOn(line, flipped(from), flipped(to), share));
 
+// Loops after the twelfth are as large as that: hundreds of them, each around the others, would cover the graph
+const LAST = 11;
+
 /**
  * How far the loops of a node reach from its middle, in its radii: the `index`th of them, around those before it. By the
  * drawing library's own measure a loop is hardly seen, and one with a wide line not at all: its arrow head has no room
  */
 export const reachOf = (size: number, width: number, index: number): number =>
-  2 + (10 * width + index * (10 + 2 * width)) / size;
+  2 + (10 * width + Math.min(index, LAST) * (10 + 2 * width)) / size;
 
 /** The tip of a loop, up and to the right of its node, from which it is so many pixels */
 export function tipOf({ x, y }: Place, reach: number): Place {

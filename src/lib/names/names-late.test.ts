@@ -1,7 +1,7 @@
 // Names beyond the first two hundred stand only where their layout has left room. Where that is taken they wait, and
 // far closer than the whole graph they take any other place.
 import { expect, test } from "vitest";
-import { name, placedIn, wall } from "../../../test/name-crowds.ts";
+import { name, placedIn, TEXT, wall } from "../../../test/name-crowds.ts";
 import type { Mark } from "./under.ts";
 
 const room = { side: "right", lines: 1, width: 100 } as const;
@@ -9,7 +9,7 @@ const room = { side: "right", lines: 1, width: 100 } as const;
 // Names with their room under a line, at these numbers, far from each other; all others are of nothing
 function waiting(
   numbers: readonly number[],
-  { isMarked = false, isPills = false, isHemmed = false } = {},
+  { isMarked = false, isPills = false, isHemmed = false, text = TEXT } = {},
 ) {
   const names = Array.from({ length: Math.max(...numbers) + 1 }, (_, i) =>
     name(numbers.includes(i) ? "Heart" : "", 0, 200 * i, {
@@ -25,10 +25,10 @@ function waiting(
         ...{ ox: 0, oy: 0, r: 2000, free: 0 },
       }))
     : [];
-  const at = placedIn({
-    ...{ names, ways, marks, isPills },
-    ...{ whole: 4, isGrown: true },
-  });
+  const at = placedIn(
+    { names, ways, marks, isPills, whole: 4, isGrown: true },
+    text,
+  );
   return (closer: number) => [...at(closer).keys()].sort((a, b) => a - b);
 }
 
@@ -43,10 +43,26 @@ test("a name whose room is taken waits for it, and takes another place once the 
   expect(at(12)).toEqual(NUMBERS);
 });
 
-test("over the heads of arrows it goes only closer still", () => {
-  const at = waiting([250], { isHemmed: true });
-  expect(at(6)).toEqual([]);
-  expect(at(12)).toEqual([250]);
+test.each([0, 250])(
+  "over the heads of arrows it goes only closer still, as the name with the number %i",
+  (number) => {
+    const at = waiting([number], { isHemmed: true });
+    expect(at(6)).toEqual([]);
+    expect(at(12)).toEqual([number]);
+  },
+);
+
+test("the places of a name that waits are made up once, not anew at every closer zoom", () => {
+  let measured = 0;
+  const width = (of: string) => ((measured += 1), TEXT.width(of));
+  const at = waiting([250], {
+    ...{ isPills: true, isHemmed: true, text: { ...TEXT, width } },
+  });
+  at(12);
+  const once = measured;
+  expect(once).toBeGreaterThan(0);
+  expect(at(100)).toEqual([]);
+  expect(measured).toBe(once);
 });
 
 test.each([
@@ -59,8 +75,8 @@ test.each([
 
 test("closer than whole a name whose room is taken waits for it, though another side has come free", () => {
   // Under every side at the whole view; the wall at the left is soon further out than the name reaches
-  // Three of each, more than a name may cover
-  const ways = [0, 1, 2].flatMap((i) =>
+  // Four of each, more than a name may cover
+  const ways = [0, 1, 2, 3].flatMap((i) =>
     [
       wall(0, i - 1, 300, i - 1),
       wall(-20 - i, -300, -20 - i, 300),
@@ -72,5 +88,21 @@ test("closer than whole a name whose room is taken waits for it, though another 
   const at = placedIn({ names, ways, whole: 1, isGrown: true });
   expect(at(1).size).toBe(0);
   expect(at(3.5).size).toBe(0);
-  expect(at(12).size).toBe(1);
+  // Soon after it is four times as close it takes that side
+  expect(at(5).size).toBe(1);
+});
+
+test("where the graph is whole, a name with one place only in its layout has it, and all four names show", () => {
+  // The first has its layout's room at its right and no other place; the last is to stand near it
+  const only = { side: "right", lines: 1, width: 65, only: true } as const;
+  const names = [
+    name("a with", 44, -58, { room: only, family: true }),
+    name("of", 125, -33),
+    name("kettle", 114, 60),
+    name("handle", 78, -30),
+  ];
+  const points = [names[0], names[2]].flatMap(({ x, y }) => [x, y]);
+  const ways = [{ points, from: 0, to: 2 }];
+  const at = placedIn({ names, ways, whole: 0.5, isPills: true });
+  expect([...at(1).keys()].sort()).toEqual([0, 1, 2, 3]);
 });

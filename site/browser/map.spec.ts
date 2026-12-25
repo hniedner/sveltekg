@@ -804,18 +804,26 @@ for (const [name, colorScheme, tokens] of [
     const colours = (locator: Locator) =>
       locator.evaluate((element) => {
         const { backgroundColor, borderTopColor } = getComputedStyle(element);
-        return { backgroundColor, borderTopColor };
+        const context = document.createElement("canvas").getContext("2d")!;
+        // As it is painted: a browser may write it as lab()
+        const painted = (colour: string) => {
+          context.fillStyle = colour;
+          context.fillRect(0, 0, 1, 1);
+          return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+        };
+        return {
+          backgroundColor: painted(backgroundColor) as unknown as Rgb,
+          borderTopColor: painted(borderTopColor) as unknown as Rgb,
+        };
       });
-    const rgb = (css: string) =>
-      css.match(/\d+/g)!.map(Number) as unknown as Rgb;
     const { backgroundColor } = await colours(drawing);
     const edge = await colours(map);
-    expect(edge.backgroundColor).toBe(backgroundColor);
+    expect(edge.backgroundColor).toEqual(backgroundColor);
     const frame = await colours(map.locator(".skg-minimap-frame"));
     for (const { borderTopColor } of [edge, frame])
-      expect(
-        contrast(rgb(borderTopColor), rgb(backgroundColor)),
-      ).toBeGreaterThanOrEqual(3);
+      expect(contrast(borderTopColor, backgroundColor)).toBeGreaterThanOrEqual(
+        3,
+      );
   });
 
 // Run in the page before it opens: counts what is drawn on canvases of two dimensions, call by call, and what changes in

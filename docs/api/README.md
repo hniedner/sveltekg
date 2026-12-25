@@ -105,7 +105,7 @@ Parallel edges are always curved apart
 
 > `readonly` **width**: `number`
 
-In pixels, where there is room, as the `size` of a node
+In pixels from 0.01 to 50 or 0, where there is room, as the `size` of a node
 
 ***
 
@@ -151,7 +151,7 @@ The application's own; the component does not read it
 
 > `readonly` `optional` **label?**: `string`
 
-Its text; the graph as text names the relation by it, or by `type` without one
+Its text; the graph as text names the relation by it, or without one by the words for its `type` in `typeLabels`
 
 ##### source
 
@@ -370,17 +370,9 @@ With it each entry is a button that shows and hides its type; it changes nothing
 
 ##### typeLabels?
 
-> `optional` **typeLabels?**: `object`
+> `optional` **typeLabels?**: [`GraphTypeLabels`](#graphtypelabels)
 
-The text of a type, which is the type itself where there is none
-
-###### edge?
-
-> `readonly` `optional` **edge?**: `Readonly`\<`Record`\<`string`, `string`\>\>
-
-###### node?
-
-> `readonly` `optional` **node?**: `Readonly`\<`Record`\<`string`, `string`\>\>
+The text of a type, which is the type itself where there is none. `GraphView` takes the same
 
 ***
 
@@ -479,7 +471,7 @@ Its text in the drawing, for its button and in the graph as text
 
 > `readonly` `optional` **type?**: `string`
 
-Selects its style and its legend entry
+Selects its style and its legend entry. The words for it are in `typeLabels`
 
 ***
 
@@ -567,7 +559,7 @@ Replaces the component's own words, each on its own
 
 > **nodes**: readonly `Node`[]
 
-What is searched: usually the array `GraphView` has
+What is searched: usually the array `GraphView` has, without the nodes that its `showNode` hides
 
 ##### onchoose
 
@@ -634,9 +626,30 @@ What a state changes, over every other style: muted, then hovered, then selected
 
 ***
 
+### GraphTypeLabels
+
+The words for the types of nodes and edges, by the types; their first 200 letters are used. One without any is called as it is
+
+#### Properties
+
+##### edge?
+
+> `readonly` `optional` **edge?**: `Readonly`\<`Record`\<`string`, `string`\>\>
+
+By the `type` of an edge
+
+##### node?
+
+> `readonly` `optional` **node?**: `Readonly`\<`Record`\<`string`, `string`\>\>
+
+By the `type` of a node
+
+***
+
 ### GraphViewMessages
 
-The component's own words. An application replaces any of them, for example to translate them.
+The component's own words. An application replaces any of them, for example to translate them. The English ones, and those
+of the other parts, are in `dist/messages.js` of the package
 
 #### Properties
 
@@ -732,7 +745,7 @@ The accessible name of the drawing; `label` is the graph's own
 
 > `readonly` **empty**: `string`
 
-In place of a graph without nodes. This and the next five are told by a screen reader when they come
+In place of a graph without nodes. This and the next six are told by a screen reader when they come
 
 ##### failed
 
@@ -756,7 +769,8 @@ Describes the keys that work on the drawing, for assistive technology
 
 > `readonly` **leaving**: (`relation`) => `string`
 
-In the text, before the nodes to which edges with this relation lead: their label or type, if they have one
+In the text, before the nodes to which edges with this relation lead: their label, or their type as `typeLabels` has
+it, if they have one
 
 ###### Parameters
 
@@ -784,7 +798,8 @@ Follows `keys` where the application listens to `onnodecontextmenu`
 
 > `readonly` **node**: (`label`, `type`) => `string`
 
-The name of the button over the current node. Never answer an empty text: a node's label may be empty
+The name of the button over the current node, and in the text that of a node with its type where not all have the same.
+`type` is given as `typeLabels` has it. Never answer an empty text: a node's label may be empty
 
 ###### Parameters
 
@@ -805,6 +820,12 @@ The name of the button over the current node. Never answer an empty text: a node
 > `readonly` **overview**: `string`
 
 The name of `GraphMinimap`
+
+##### refused
+
+> `readonly` **refused**: `string`
+
+In place of a graph of which `showNode` or `showEdge` does not say what is to be hidden
 
 ##### selected
 
@@ -828,6 +849,18 @@ In the text, the name of a node that is selected, where it is no button, which s
 
 Over the drawing in a browser that has WebGL2 only without a graphics card: no layout settles in view, and buttons,
 keys and methods move the view at once
+
+##### toEnd
+
+> `readonly` **toEnd**: `string`
+
+The button before a long text, which leads past all of its buttons
+
+##### toStart
+
+> `readonly` **toStart**: `string`
+
+The button after a long text, which leads back to its summary, where it can be closed
 
 ##### unsupported
 
@@ -1197,7 +1230,10 @@ Hides edges, as `showNode` does nodes
 > `optional` **showNode?**: (`node`) => `boolean`
 
 Hides the nodes it answers false for, with their edges, from the drawing, the text and the counts. A hidden node
-keeps its place, so hiding moves nothing.
+keeps its place, so hiding moves nothing. It answers `true` or `false` at once: `null` and nothing hide the node too. With
+any other answer, as a number, a text or a promise, or where it throws, nothing of the graph is shown, but a sentence that
+says so, and `ondataissue` hears of `failed-filter`. It is for what a user wants to see, and protects
+nothing: the page has all the data, and `GraphSearch` finds what is in its own `nodes`.
 
 ###### Parameters
 
@@ -1214,6 +1250,14 @@ keeps its place, so hiding moves nothing.
 > `optional` **spotlight?**: `string`
 
 The id of a node: all but it, its neighbours and the edges among them is muted
+
+##### typeLabels?
+
+> `optional` **typeLabels?**: [`GraphTypeLabels`](#graphtypelabels)
+
+The words for the types of nodes and edges, as `GraphLegend` takes them; a type without any is called as it is. The
+button over the current node says its node's, an edge without a `label` shows its own while it is hovered, and the
+graph as text says both: of a node where not all have the same type. Another object has all drawn again, so keep one
 
 ***
 
@@ -1235,8 +1279,9 @@ with the most edges.
 > `readonly` `optional` **direction?**: `"auto"` \| `"BT"` \| `"TB"` \| `"LR"` \| `"RL"`
 
 For `hierarchy`: where an edge leads, from its source to its target. With edges from child to parent `BT`, bottom to
-top, has the parents on top, and `RL` has them at the left. `auto`, the default, is the one of these two that
-shows more names, or of two alike in that the larger one. With edges from parent to child `TB` and `LR` draw the same pictures.
+top, has the parents on top, and `RL` has them at the left. `auto`, the default, goes by the shape of the view: it is
+the one of these two in which the whole graph with room for its names is seen larger there, and `RL` where they are
+alike. With edges from parent to child `TB` and `LR` draw the same pictures.
 
 ##### hierarchyTypes?
 
@@ -1293,7 +1338,7 @@ The colour of its border, seen where `borderWidth` is more than 0
 
 > `readonly` **borderWidth**: `number`
 
-In pixels, inside the shape; 0 is no border
+In pixels from 0.01 to 200, inside the shape; 0 is no border
 
 ##### color
 
@@ -1311,7 +1356,7 @@ Its outline
 
 > `readonly` **size**: `number`
 
-The radius in pixels, more than 0. Where neighbours usually stand closer than 2.5 times the graph's own node style is
+The radius in pixels, from 0.01 to 200. Where neighbours usually stand closer than 2.5 times the graph's own node style is
 wide, all nodes, borders and edges are drawn smaller by one factor, down to dots of 2.5 pixels; nodes that are selected,
 hovered or in the spotlight stay near their size
 
@@ -1345,7 +1390,7 @@ The whole graph, as `fit` would show it, instead of what is in view
 
 ### DataIssue
 
-> **DataIssue**\<`Node`, `Edge`\> = \{ `kind`: `"duplicate-node"`; `node`: `Node`; \} \| \{ `edge`: `Edge`; `kind`: `"dangling-edge"`; \} \| \{ `kind`: `"unplaced-node"`; `node`: `Node`; \} \| \{ `error`: `unknown`; `kind`: `"failed-layout"`; \} \| \{ `field`: `string`; `kind`: `"unusable-style"`; `of?`: `Node` \| `Edge`; `value`: `unknown`; \}
+> **DataIssue**\<`Node`, `Edge`\> = \{ `kind`: `"unusable-node"`; `node`: `unknown`; \} \| \{ `edge`: `unknown`; `kind`: `"unusable-edge"`; \} \| \{ `kind`: `"duplicate-node"`; `node`: `Node`; \} \| \{ `edge`: `Edge`; `kind`: `"dangling-edge"`; \} \| \{ `kind`: `"unplaced-node"`; `node`: `Node`; \} \| \{ `error`: `unknown`; `kind`: `"failed-layout"`; \} \| \{ `error`: `unknown`; `kind`: `"failed-filter"`; \} \| \{ `error`: `unknown`; `kind`: `"failed-style"`; `of`: `Node` \| `Edge`; \} \| \{ `field`: `string`; `kind`: `"unusable-style"`; `of?`: `Node` \| `Edge`; `value`: `unknown`; \}
 
 Something in the application's data or styles that is not drawn as given
 
@@ -1360,6 +1405,22 @@ Something in the application's data or styles that is not drawn as given
 `Edge` *extends* [`GraphEdge`](#graphedge) = [`GraphEdge`](#graphedge)
 
 #### Union Members
+
+##### Type Literal
+
+\{ `kind`: `"unusable-node"`; `node`: `unknown`; \}
+
+No object, without an id, or its id, label or type cannot be written as text: it is left out
+
+***
+
+##### Type Literal
+
+\{ `edge`: `unknown`; `kind`: `"unusable-edge"`; \}
+
+No object, or one of its fields cannot be written as text: it is left out
+
+***
 
 ##### Type Literal
 
@@ -1395,9 +1456,39 @@ The application's own layout threw, rejected or answered no Map: the graph is la
 
 ##### Type Literal
 
+\{ `error`: `unknown`; `kind`: `"failed-filter"`; \}
+
+`showNode` or `showEdge` threw, or answered neither true nor false: nothing of the graph is shown
+
+***
+
+##### Type Literal
+
+\{ `error`: `unknown`; `kind`: `"failed-style"`; `of`: `Node` \| `Edge`; \}
+
+`nodeStyle` or `edgeStyle` threw for this node or edge: it has the next lower style
+
+###### error
+
+> `readonly` **error**: `unknown`
+
+###### kind
+
+> `readonly` **kind**: `"failed-style"`
+
+###### of
+
+> `readonly` **of**: `Node` \| `Edge`
+
+The one that the function was asked for
+
+***
+
+##### Type Literal
+
 \{ `field`: `string`; `kind`: `"unusable-style"`; `of?`: `Node` \| `Edge`; `value`: `unknown`; \}
 
-A colour that cannot be read, a size of 0, an unknown shape: the next lower style's value is used
+A colour that cannot be read, a size of 0, under 0.01 or over 200, a width over 50, an unknown shape: the next lower style's value is used
 
 ###### field
 

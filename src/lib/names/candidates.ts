@@ -80,8 +80,11 @@ const FEW = 2;
 const SOME = 6;
 // A pill covers so many lines of others at most, at any zoom
 export const PILL = 8;
+// Of all lines, its node's own among them, a name cuts so many at most that would otherwise be left out
+const FEW_IN_ALL = 3;
 const ON_PILL: Look = { heads: true, beyond: 0, most: PILL, others: true };
 const OVER_LINES: Look = { heads: true, beyond: 0, most: FEW };
+const ON_GROUND: Look = { heads: true, beyond: 0, most: FEW_IN_ALL };
 const OVER_HEADS: Look = { heads: false, beyond: 0, most: Infinity };
 
 // Where lines run beside a node, a name over or under it may be free of them somewhat to a side
@@ -214,6 +217,19 @@ export function pillsOf(
     ...at(beyond(name, text), { ...ON_PILL, beyond: heads }),
   ];
 }
+
+/**
+ * Where a name that has found no free ground may stand over lines, also those of its own node, which are as many as it
+ * cuts. None where all names stand in one column: there it would be read as that of another row
+ */
+export const groundsOf = (
+  { label, room, size }: Named,
+  text: Text,
+): Candidate[] =>
+  room?.only ? [] : at(spotsOf(blocksOf(label, text), size, SIDES), ON_GROUND);
+
+/** Whether it is one of those */
+export const isOnGround = ({ look }: Candidate): boolean => look === ON_GROUND;
 
 /** Of a name that may cover any lines: on a pill it covers no arrow head and no more lines, if that can be */
 export function withPills(

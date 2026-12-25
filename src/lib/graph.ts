@@ -16,6 +16,7 @@ import type { Run, RunOf } from "./layout/drawn.ts";
 import type { Line } from "./layout/line.ts";
 import type { Place, Places } from "./layout/place.ts";
 import type { StateStyles, Styles } from "./style.ts";
+import { textOfType } from "./type-labels.js";
 import type { GraphEdge, GraphNode, NodeStyle } from "./types.ts";
 
 /** What the drawing reads from a node. `node` is the application's own object, handed back in events. */
@@ -45,9 +46,9 @@ export interface DrawnEdge {
   readonly full: number;
   readonly path: "line" | "curved" | "ranks" | "round";
   readonly curvature?: number | undefined;
-  /** Of an edge along the ranks of a layout (path-ranks.ts) */
+  /** Of an edge along the ranks of a layout (path-one.ts) */
   readonly ranks?: Ranks | undefined;
-  /** Of an edge that goes round others: how far to the left, in its heights (path-round.ts) */
+  /** Of an edge that goes round others: how far to the left, in its heights (path-one.ts) */
   readonly round?: number | undefined;
   /** What the layout says of it */
   readonly run: Run;
@@ -69,6 +70,9 @@ const nodeLook = (
   label: written(node.label),
   states: statesIn(styles, sight).node,
 });
+const labelOf = ({ label, type }: GraphEdge, { edgeLabels }: Styles) =>
+  written(label ?? textOfType(edgeLabels, type));
+
 /**
  * The keys of the drawn nodes: numbers, not ids. graphology and sigma look keys up in plain objects, where an id such
  * as "__proto__" would reach the built-in ones. A node keeps its key through changes of the data, by which sigma knows
@@ -131,7 +135,7 @@ function addEdges(
         keys.of(edge.target),
         {
           edge,
-          label: written(edge.label ?? edge.type),
+          label: labelOf(edge, styles),
           ...lookOf(index, run, styles, sight),
         },
       ),
@@ -208,8 +212,7 @@ export function restyle(
     const run = runOf(drawn.edge, drawn.run);
     const look = lookOf(Number(key), run, styles, sight);
     isOther ||= look.full !== drawn.full;
-    const label = written(drawn.edge.label ?? drawn.edge.type);
-    return { ...drawn, label, ...look };
+    return { ...drawn, label: labelOf(drawn.edge, styles), ...look };
   }, AGAIN);
   sizeLoops(graph);
   spreadEdges(graph);

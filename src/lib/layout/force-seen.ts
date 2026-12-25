@@ -20,6 +20,9 @@ import { RADIUS, UNSEEN, type Seen } from "./seen.js";
 // Nodes are tried in so many rounds, nearer in each. Those that stood already are in the last ones only
 const ROUNDS = 12;
 const NEAR = 8;
+// Each place that is tried for a node is held against all edges, once for each edge of the node: twice as many edges are
+// four times the work. With this many it takes about a second, and among more there is no room to be found for names
+const MOST_EDGES = 300;
 
 /** A graph that stood, with new nodes near their neighbours */
 export interface Stood {
@@ -36,6 +39,9 @@ interface Try {
 const mapped = (places: Places, to: (place: Place) => Place): Places =>
   new Map([...places].map(([id, place]) => [id, to(place)]));
 
+const isTried = (data: GraphData): boolean =>
+  isFew(data.nodes.length) && edgesOf(data).length <= MOST_EDGES;
+
 const runOf = (data: GraphData, stood: Stood | undefined): ForceRun =>
   new ForceRun(
     data,
@@ -43,7 +49,7 @@ const runOf = (data: GraphData, stood: Stood | undefined): ForceRun =>
   );
 
 /**
- * The forces, then in a small graph a node at a time to where names have room. A small graph that has grown needs no
+ * The forces, then in a small graph a node at a time to where names have room. Such a graph that has grown needs no
  * forces: its new nodes find their places among those that stand
  */
 export class SeenForce {
@@ -63,7 +69,7 @@ export class SeenForce {
     this.#stood = stood;
     this.#frame = stood?.frame ?? PLAIN;
     this.#run = runOf(data, stood);
-    if (stood && isFew(data.nodes.length)) this.#begin(stood.places);
+    if (stood && isTried(data)) this.#begin(stood.places);
   }
 
   get done(): boolean {
@@ -87,7 +93,7 @@ export class SeenForce {
     if (length < 2) return;
     if (!this.#stood && this.#held.size === 0)
       this.#frame = frameOf(this.#data, this.#run.places(), this.#seen);
-    if (isFew(length)) this.#begin(this.places());
+    if (isTried(this.#data)) this.#begin(this.places());
   }
 
   #wide(label: string): number {

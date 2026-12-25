@@ -45,6 +45,10 @@ export const NO_WISH: Omit<Wish, "still"> = {
   zoom: 0,
 };
 
+/** Whether it is one node and not some. In unchecked data an id may be a number */
+export const isOne = (to: Wish["to"]): to is string =>
+  to !== undefined && !Array.isArray(to);
+
 type Moves = Pick<Drawing, "fit" | "fitTo" | "jumpTo" | "glideTo" | "zoom">;
 
 function flyTo(
@@ -75,7 +79,7 @@ function fitTo(
 
 function move(drawing: Moves, view: View, places: Places, wish: Wish): void {
   const { to, still } = wish;
-  if (typeof to === "string") flyTo(drawing, view.visible, to, still);
+  if (isOne(to)) flyTo(drawing, view.visible, to, still);
   else if (to) fitTo(drawing, view, places, to, still);
   if (wish.zoom !== 0) drawing.zoom(wish.zoom, wish.still);
 }

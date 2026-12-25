@@ -82,6 +82,7 @@
     layout="grid"
     controls={false}
     {graphStyle}
+    {typeLabels}
     {showNode}
     {showEdge}
   />

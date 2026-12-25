@@ -13,6 +13,7 @@ import type {
   GraphNode,
   GraphSearchMessages,
   GraphStyle,
+  GraphTypeLabels,
   GraphViewMessages,
   LayoutFunction,
   LayoutOptions,
@@ -62,6 +63,12 @@ export interface GraphViewProps<
    */
   graphStyle?: GraphStyle | undefined;
   /**
+   * The words for the types of nodes and edges, as `GraphLegend` takes them; a type without any is called as it is. The
+   * button over the current node says its node's, an edge without a `label` shows its own while it is hovered, and the
+   * graph as text says both: of a node where not all have the same type. Another object has all drawn again, so keep one
+   */
+  typeLabels?: GraphTypeLabels | undefined;
+  /**
    * A node's own style, over the graph's. What it says must also be in the node's data as text: a style alone does
    * not reach the graph as text, nor a reader who cannot tell the colours apart.
    */
@@ -84,7 +91,10 @@ export interface GraphViewProps<
   pointedNode?: string | undefined;
   /**
    * Hides the nodes it answers false for, with their edges, from the drawing, the text and the counts. A hidden node
-   * keeps its place, so hiding moves nothing.
+   * keeps its place, so hiding moves nothing. It answers `true` or `false` at once: `null` and nothing hide the node too. With
+   * any other answer, as a number, a text or a promise, or where it throws, nothing of the graph is shown, but a sentence that
+   * says so, and `ondataissue` hears of `failed-filter`. It is for what a user wants to see, and protects
+   * nothing: the page has all the data, and `GraphSearch` finds what is in its own `nodes`.
    */
   showNode?: ((node: Node) => boolean) | undefined;
   /** Hides edges, as `showNode` does nodes */
@@ -147,13 +157,8 @@ export interface GraphLegendProps {
   nodeTypes?: readonly string[] | undefined;
   /** As `nodeTypes`, for edges */
   edgeTypes?: readonly string[] | undefined;
-  /** The text of a type, which is the type itself where there is none */
-  typeLabels?:
-    | {
-        readonly node?: Readonly<Record<string, string>> | undefined;
-        readonly edge?: Readonly<Record<string, string>> | undefined;
-      }
-    | undefined;
+  /** The text of a type, which is the type itself where there is none. `GraphView` takes the same */
+  typeLabels?: GraphTypeLabels | undefined;
   /** The types that are not shown. The application holds them, and hides them by `showNode` and `showEdge` */
   hidden?:
     | {
@@ -186,7 +191,7 @@ export interface GraphLayoutChooserProps {
 
 /** What `GraphSearch` takes */
 export interface GraphSearchProps<Node extends GraphNode = GraphNode> {
-  /** What is searched: usually the array `GraphView` has */
+  /** What is searched: usually the array `GraphView` has, without the nodes that its `showNode` hides */
   nodes: readonly Node[];
   /** Hears of the application's own node. What follows, as to select it and to fly to it, is the application's */
   onchoose: (node: Node) => void;

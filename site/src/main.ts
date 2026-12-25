@@ -1,7 +1,8 @@
-import { mount } from "svelte";
+import { hydrate, mount } from "svelte";
 import "@coding_doc/sveltekg/styles.css";
 import "./site.css";
 import App from "./App.svelte";
+import Changed from "./Changed.svelte";
 import Chooser from "./Chooser.svelte";
 import Controls from "./Controls.svelte";
 import Focus from "./Focus.svelte";
@@ -18,16 +19,21 @@ import Menu from "./Menu.svelte";
 import MenuAlone from "./MenuAlone.svelte";
 import OverviewMap from "./OverviewMap.svelte";
 import OwnLayout from "./OwnLayout.svelte";
+import Placed from "./Placed.svelte";
 import Pointing from "./Pointing.svelte";
+import Panes from "./Panes.svelte";
 import Png from "./Png.svelte";
 import Props from "./Props.svelte";
 import Legible from "./Legible.svelte";
 import Readme from "./Readme.svelte";
 import Restyle from "./Restyle.svelte";
+import Scheme from "./Scheme.svelte";
 import Search from "./Search.svelte";
+import Served from "./Served.svelte";
 import Settle from "./Settle.svelte";
 import Styles from "./Styles.svelte";
 import Text from "./Text.svelte";
+import Two from "./Two.svelte";
 import Whole from "./Whole.svelte";
 
 const page = new URLSearchParams(location.search).get("case") ?? "sample";
@@ -39,6 +45,12 @@ else if (page.startsWith("menu"))
   mount(Menu, { target: document.body, props: { page } });
 else if (page.startsWith("gestures-"))
   mount(Gestures, { target: document.body, props: { page } });
+else if (page.startsWith("scheme"))
+  mount(Scheme, { target: document.body, props: { page } });
+else if (page.startsWith("changed-"))
+  mount(Changed, { target: document.body, props: { page } });
+else if (page.startsWith("placed"))
+  mount(Placed, { target: document.body, props: { page } });
 else if (page === "chooser") mount(Chooser, { target: document.body });
 else if (page.startsWith("focus"))
   mount(Focus, { target: document.body, props: { page } });
@@ -68,9 +80,17 @@ else if (page.startsWith("map"))
   mount(OverviewMap, { target: document.body, props: { page } });
 else if (page === "props")
   mount(Props, { target: document.body, props: { page } });
+else if (page === "two") mount(Two, { target: document.body });
 else if (page === "readme") mount(Readme, { target: document.body });
+else if (page.startsWith("pane-"))
+  mount(Panes, { target: document.body, props: { page } });
 else if (page.startsWith("png-"))
   mount(Png, { target: document.body, props: { page } });
+else if (page.startsWith("served"))
+  hydrate(Served, {
+    target: document.querySelector("#served")!,
+    props: { page },
+  });
 else if (page.startsWith("settle-"))
   mount(Settle, { target: document.body, props: { page } });
 else if (page.startsWith("style-"))

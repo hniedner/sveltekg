@@ -1,5 +1,6 @@
 // What the search takes from the browser and what it leaves to it: keys, presses beside the options, scrolling.
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
+import { tick } from "svelte";
 import { afterEach, expect, test, vi } from "vitest";
 import { GraphSearch } from "./index.ts";
 
@@ -78,4 +79,22 @@ test("in a shadow root, whose elements the document does not find, the arrows go
   expect(failed).not.toHaveBeenCalled();
   window.removeEventListener("error", failed);
   host.remove();
+});
+
+test("a key that comes before the list is on the page, as from a script that types and presses at once, moves to the first option without an error", async () => {
+  const failed = vi.fn((event: Event) => event.preventDefault());
+  window.addEventListener("error", failed);
+  render(GraphSearch, { nodes, onchoose: vi.fn() });
+  const input = field();
+  input.focus();
+  input.value = "aor";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  input.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+  );
+  await tick();
+  const [first] = screen.getAllByRole("option");
+  expect(first.getAttribute("aria-selected")).toBe("true");
+  expect(failed).not.toHaveBeenCalled();
+  window.removeEventListener("error", failed);
 });

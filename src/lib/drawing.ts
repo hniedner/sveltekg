@@ -7,9 +7,6 @@ import {
   Program,
   extremityArrow,
   layerFill,
-  pathCurved,
-  pathLine,
-  pathLoop,
   sdfCircle,
   sdfDiamond,
   sdfRectangle,
@@ -19,6 +16,7 @@ import {
 import { Keys, nodeOf, putNode, type DrawnGraph } from "./graph.js";
 import { drawn, listen, listenToDrags } from "./drawing-events.js";
 import type { Drawing, DrawingEvents } from "./drawing-types.ts";
+import { noWiderThanDots } from "./arrow-head.js";
 import { labelsLater } from "./label-programs.js";
 import { labels } from "./labels.js";
 import { CLOSEST, FURTHEST, keepSingles } from "./legible.js";
@@ -34,13 +32,12 @@ import { marking } from "./marking.js";
 import { OCTAGON } from "./octagon.js";
 import { coversOf } from "./covers.js";
 import { dressed } from "./dress.js";
-import { pathRanks, RANKS } from "./path-ranks.js";
-import { pathRound, ROUND } from "./path-round.js";
+import { ONE, pathOne } from "./path-one.js";
 import { pictures } from "./picture.js";
 import { beginAll } from "./programs.js";
 import { mapped } from "./mapped.js";
 import { middleOf, PADDING } from "./room.js";
-import { hearSizes } from "./sizing.js";
+import { hearRatio, hearSizes } from "./sizing.js";
 import { view } from "./view.js";
 
 const PRIMITIVES = {
@@ -73,15 +70,8 @@ const PRIMITIVES = {
     ],
   },
   edges: {
-    // The size of a loop and the bend of a curve are attributes of the edge, also of one of several
-    paths: [
-      pathLine(),
-      { ...pathCurved(), spread: undefined },
-      pathRanks(),
-      pathRound(),
-      { ...pathLoop(), spread: undefined },
-    ],
-    extremities: [extremityArrow()],
+    paths: [pathOne()],
+    extremities: [noWiderThanDots(extremityArrow())],
   },
 } as const;
 
@@ -104,11 +94,8 @@ const stylesWith = (size: Singles["size"]) =>
       color: ofEdge("color"),
       size: doubled(ofEdge("width")),
       depth: edgeDepth,
-      path: { attribute: "path" },
-      curvature: { attribute: "curvature" },
-      ...RANKS,
-      ...ROUND,
-      selfLoopPath: "loop",
+      path: "one",
+      ...ONE,
       head: "arrow",
     },
   }) as const;
@@ -270,17 +257,25 @@ const picturing = (
   };
 };
 
-// Sigma itself follows only the window. The sample tells of another font, for which there is no event. Room for labels
-// takes longer than a frame in a large graph, and a window has another size in each
+// Sigma itself follows only the window. The sample tells of another font, for which there is no event. Another size empties
+// sigma's canvases and stretches the one of the labels, so all is drawn at once, before the browser shows that; first the
+// edges have the width for this size. Room for labels takes longer than a frame in a large graph, and a window has another
+// size in each
 const followSize = (
   sigma: Drawn,
   { resized }: Pick<ReturnType<typeof view>, "resized">,
-  ...elements: HTMLElement[]
-) =>
-  hearSizes(elements, {
-    each: () => void sigma.resize().scheduleRefresh(),
-    calm: resized,
-  });
+  { sight }: Pick<ReturnType<typeof dressed>, "sight">,
+  ...elements: Parameters<typeof hearSizes>[0]
+) => {
+  const each = () => {
+    // By itself it leaves the canvases as they are where only the pixels of the screen have changed (4.1.2)
+    sigma.resize(true);
+    sight();
+    sigma.refresh();
+  };
+  const ends = [hearSizes(elements, { each, calm: resized }), hearRatio(each)];
+  return () => ends.forEach((end) => end());
+};
 
 /** Draws into `container`, whose size it follows. */
 export function createDrawing(
@@ -301,7 +296,7 @@ export function createDrawing(
   const { marks, pointed } = marking(sigma, keys, nodeAt, singles, written);
   const pictured = picturing(sigma, seen, written);
   sigma.on("afterRender", dress.sight);
-  const leaveSize = followSize(sigma, seen, container, written.sample);
+  const leaveSize = followSize(sigma, seen, dress, container, written.sample);
   return {
     show(data, styles, places, movement, runOf) {
       const made = dress.make(data, styles, places, runOf);

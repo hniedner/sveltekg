@@ -6,7 +6,6 @@ import type { RunOf } from "./layout/drawn.ts";
 import type { Place, Places } from "./layout/place.ts";
 import type { Movement } from "./labels.ts";
 import type { Dot } from "./minimap.ts";
-import type { Target } from "./pointer.ts";
 import type { nodeStates } from "./states.ts";
 import type { Styles } from "./style.ts";
 import type { GraphEdge, GraphNode, PictureOptions } from "./types.ts";
@@ -97,36 +96,29 @@ export interface Drawing {
 export interface Under {
   readonly node?: GraphNode | undefined;
   readonly edge?: GraphEdge | undefined;
-  /** The node as it is later on, if it is still drawn */
-  readonly now?: () => GraphNode | undefined;
+  /** The same as it is later on, if it is still drawn */
+  readonly now?: () => Under | undefined;
 }
 
 export interface DrawingEvents {
   /** `waits`: it may yet be the page's */
-  onPress(
-    at: Place,
-    under: Under,
-    event: MouseEvent | TouchEvent,
-    waits: boolean,
-  ): void;
+  onPress(under: Under, event: MouseEvent | TouchEvent, waits: boolean): void;
   /** The press that was told last is told once more, by what else the browser sends of it */
   onAgain(): void;
   /** Fingers move. `keep` has them move nothing, and `stay` keeps the page from scrolling by them */
-  onFingers(at: readonly Place[], keep: () => void, stay: () => void): void;
+  onFingers(event: TouchEvent, keep: () => void, stay: () => void): void;
   /** As `onFingers`, of the mouse or a pen */
   onPointer(keep: () => void): void;
-  onLift(): void;
+  /** A finger is lifted. `keep` has it be no tap */
+  onLift(event: TouchEvent, keep: () => void): void;
   /** The browser has taken a finger for itself, as to scroll the page */
   onCancel(): void;
-  /** The browser is about to open its own menu there */
-  onMenu(under: Under, event: MouseEvent | TouchEvent): void;
-  onClick(target: Target, event: MouseEvent | TouchEvent): void;
+  /** The browser is about to open its own menu. `there` is what it is on by now */
+  onMenu(there: Under, event: MouseEvent | TouchEvent): void;
+  /** What was pressed last is let go */
+  onClick(event: MouseEvent | TouchEvent): void;
   /** `keep` stops the zoom that sigma does */
-  onDouble(
-    target: Target,
-    event: MouseEvent | TouchEvent,
-    keep: () => void,
-  ): void;
+  onDouble(event: MouseEvent | TouchEvent, keep: () => void): void;
   /**
    * A drag of a node, with the pointer among the places of the graph. Without a node it is gone from under the pointer, and `cancel` is to be
    * called: sigma would ask for it

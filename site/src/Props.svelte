@@ -12,7 +12,8 @@
 
   // The pages of the promises about layouts and names, made-up data. ?case=props has a shape of a size (`shape`, `size`)
   // or the edges that `edges` says (`a>b` apart by spaces), in a view of one of three sizes (`view`), in a `layout`. The
-  // nodes are pure blue and the edges pure red, by which the browser specs find them. `map` puts the overview map there.
+  // nodes are pure blue and the edges pure red, by which the browser specs find them. `map` puts the overview map there, and `width` is that of the
+  // edges.
   interface Props {
     page: string;
   }
@@ -23,6 +24,7 @@
   const layout = (asked.get("layout") ?? "auto") as GraphLayout;
   const edges = asked.get("edges");
   const size = Number(asked.get("size") ?? 7);
+  const width = Number(asked.get("width") ?? 2);
 
   // A word without `>` is a node of its own
   const fromWords = (words: string) => {
@@ -67,7 +69,7 @@
       {layout}
       graphStyle={{
         node: { color: "#0000ff" },
-        edge: { color: "#ff0000" },
+        edge: { color: "#ff0000", width },
       }}
     >
       {#if asked.has("map")}

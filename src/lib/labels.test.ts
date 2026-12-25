@@ -277,6 +277,26 @@ test("another font of the element is what is written with, and measured", () => 
   expect(text("Label b")!.font).toMatch(/44px.*Verdana/);
 });
 
+// A canvas in the page goes by both, though the font has the same name
+test.each<[string, (element: HTMLElement) => void]>([
+  ["language", (element) => element.setAttribute("lang", "ja")],
+  ["language of the whole page", () => (document.documentElement.lang = "ja")],
+  ["spacing", (element) => (element.style.letterSpacing = "1px")],
+])(
+  "with another %s the names are measured again, and only once",
+  (_, change) => {
+    const { element, look, measured } = stage();
+    look();
+    measured();
+    change(element);
+    look();
+    expect(measured()).toBeGreaterThan(0);
+    look();
+    expect(measured()).toBe(0);
+    document.documentElement.removeAttribute("lang");
+  },
+);
+
 test("a web font that has loaded has the labels measured and drawn again", () => {
   const nodes = ["a", "b"].map((id) => ({ id, label: `Label ${id}` }));
   // The label is 56 px wide at first, and 168 then. That of b would lie over a too
@@ -493,6 +513,13 @@ test("the label of a hovered loop is at its tip, beside the node", () => {
   const node = spot("a");
   expect(x + width / 2 - node.x).toBeCloseTo(node.y - y, 5);
   expect(node.y - y).toBeGreaterThan(2 * SIZE);
+});
+
+test("the graph is drawn again when the labels or their ground take another colour", () => {
+  const { it, redraw } = stage();
+  redraw.mockClear();
+  it.sample.dispatchEvent(new Event("transitionrun"));
+  expect(redraw).toHaveBeenCalledTimes(1);
 });
 
 test("the end takes away what tells of another font", () => {

@@ -8,9 +8,6 @@ export interface NodeClick {
   readonly additive: boolean;
 }
 
-/** What is under the pointer */
-export type Target = GraphNode | "edge" | "background";
-
 type Click = MouseEvent | TouchEvent;
 
 /** What the application hears */
@@ -46,16 +43,19 @@ export const isAdditive = ({ ctrlKey, metaKey, shiftKey }: Click) =>
   ctrlKey || metaKey || shiftKey;
 
 // No id is taken for an edge or the background
-const nameOf = (target: Target): string =>
-  typeof target === "string" ? target : `node ${target.id}`;
+function nameOf({ node, edge }: Under): string {
+  if (node) return `node ${node.id}`;
+  return edge ? "edge" : "background";
+}
 
 /**
  * Makes the application's clicks of what the drawing library tells. The library calls any second release within its
- * time a double click, also after a drag and on another node, and zooms. A drag of a few movements it calls a click.
+ * time a double click, also after a drag and on another node, and zooms. All goes by what was pressed, and by where that
+ * was in the window: what the application shows of it may have moved the drawing since
  */
 export class Pointer {
   readonly #handlers: Handlers;
-  #pressed: Place = { x: 0, y: 0 };
+  #at: Place = { x: 0, y: 0 };
   #under: Under = {};
   #isAgain = false;
   // What the last press has clicked, and the one before it: by id, for the data may change in between
@@ -66,19 +66,15 @@ export class Pointer {
     this.#handlers = handlers;
   }
 
-  /**
-   * `at` is in the window, here and below. What is pressed is answered. A click on a node is that one's, whatever is there
-   * when the pointer is let go: what the application shows of it may have moved the drawing
-   */
-  press(at: Place, under: Under = {}): Under {
-    this.#pressed = at;
+  /** `at` is in the window */
+  press(at: Place, under: Under): void {
+    this.#at = at;
     if (!this.#isAgain) {
       this.#under = under;
       this.#before = this.#clicked;
     }
     this.#isAgain = false;
     this.#clicked = undefined;
-    return this.#under;
   }
 
   /** The press that was told last is told once more: it is one */
@@ -86,36 +82,38 @@ export class Pointer {
     this.#isAgain = true;
   }
 
-  click(there: Target, at: Place, event: Click): void {
-    const target = this.#pressedOr(there);
-    if (!target || this.hasMoved(at)) return;
-    this.#clicked = nameOf(target);
-    if (target === "background") this.#handlers.background();
-    else if (target !== "edge")
-      this.#handlers.click(target, { additive: isAdditive(event) });
-  }
-
-  /** `keep` stops the zoom */
-  double(there: Target, at: Place, event: Click, keep: () => void): void {
-    this.click(there, at, event);
-    const again = this.#clicked !== undefined && this.#clicked === this.#before;
-    if (!again || this.#listens(this.#pressedOr(there), event)) keep();
+  /** What was pressed, as it is by now. Nothing, if it is a node or an edge that has gone since */
+  get pressed(): Under | undefined {
+    const { now } = this.#under;
+    return now ? now() : this.#under;
   }
 
   /** Since the press, by so much that it is no click */
   hasMoved({ x, y }: Place): boolean {
-    return Math.hypot(x - this.#pressed.x, y - this.#pressed.y) > STILL;
+    return Math.hypot(x - this.#at.x, y - this.#at.y) > STILL;
   }
 
-  // Nothing, if the node that was pressed is gone
-  #pressedOr(there: Target): Target | undefined {
-    return this.#under.now ? this.#under.now() : there;
+  /** The pointer was let go where it was pressed */
+  click(event: Click): void {
+    const on = this.pressed;
+    if (!on) return;
+    this.#clicked = nameOf(on);
+    if (on.node) this.#handlers.click(on.node, { additive: isAdditive(event) });
+    else if (!on.edge) this.#handlers.background();
   }
 
-  #listens(target: Target | undefined, event: Click): boolean {
+  /** The same for the second time. `keep` stops the zoom */
+  double(event: Click, keep: () => void): void {
+    this.click(event);
+    const again = this.#clicked !== undefined && this.#clicked === this.#before;
+    if (!again || this.#listens(event)) keep();
+  }
+
+  #listens(event: Click): boolean {
+    const node = this.pressed?.node;
     return (
-      typeof target === "object" &&
-      this.#handlers.dblclick(target, { additive: isAdditive(event) })
+      node !== undefined &&
+      this.#handlers.dblclick(node, { additive: isAdditive(event) })
     );
   }
 }

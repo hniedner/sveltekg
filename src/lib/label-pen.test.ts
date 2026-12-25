@@ -59,6 +59,24 @@ test("a name that is cut to the same width again is not measured again, until te
   expect(cut(80)).toEqual([first, times]);
 });
 
+test("what is measured of names for one graph is not kept for the next", () => {
+  const { it, measured } = pen();
+  it.cut("A name of many words", 80);
+  const times = measured();
+  it.next();
+  it.cut("A name of many words", 80);
+  expect(measured()).toBe(times);
+});
+
+test("another language is another font, whichever it was before", () => {
+  const { it, element } = pen();
+  element.setAttribute("lang", "ja");
+  expect(it.takeFont()).toBe(true);
+  expect(it.takeFont()).toBe(false);
+  element.setAttribute("lang", "ko");
+  expect(it.takeFont()).toBe(true);
+});
+
 test("a plate reaches beyond its text at both sides", () => {
   const { it, of } = pen();
   it.block(block(["one"]), AT, "plate");

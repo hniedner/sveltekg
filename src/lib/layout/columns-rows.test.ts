@@ -94,6 +94,15 @@ test("in a small graph a kind of families stands as far below the kind before it
   expect(steps(first)[2]).toBeCloseTo(steps(second)[2]);
 });
 
+test("in columns of twelve rows each family stands apart, where its parent's name has room", () => {
+  const both = columns(placesOf([...families("a", 4), ...families("b", 4)]));
+  for (const column of both) {
+    expect(column).toHaveLength(12);
+    // Before each family but the first
+    expect(steps(column).filter((step) => step > 1)).toHaveLength(3);
+  }
+});
+
 test("in a large graph families of one kind follow each other without a gap", () => {
   const both = columns(placesOf([...families("a", 10), ...families("b", 10)]));
   for (const column of both)

@@ -1,12 +1,19 @@
 // The packed package in an application of its own: rendered by the server, taken over in the browser, and drawn
 import { expect, test } from "@playwright/test";
 
-test("the server's page has the graph as text, and no style attribute", async ({
-  request,
-}) => {
-  const html = await (await request.get("/")).text();
-  expect(html).toContain("Graph as text: 3 nodes, 2 edges");
-  expect(html).not.toMatch(/\sstyle=/);
+test.describe("as the server sends it", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("the page has the graph as text, and no style attribute", async ({
+    page,
+  }) => {
+    const html = await (await page.goto("/"))!.text();
+    expect(html).not.toMatch(/\sstyle=/);
+    const text = page.locator("details");
+    await expect(text).toContainText("Graph as text: 3 nodes, 2 edges");
+    await expect(text).toContainText("Heart valve, part");
+    await expect(text).toContainText("part_of: Heart");
+  });
 });
 
 test("the application draws the graph, and its parts work together", async ({
