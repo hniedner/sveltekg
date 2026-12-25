@@ -6,26 +6,22 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import MenuHost from "../../test/MenuHost.svelte";
 import { GraphMenu, type GraphMenuItem, type GraphMenuProps } from "./index.ts";
 
-// jsdom lays nothing out. A letter is 10 pixels wide here and an item 20 high, and the page may be shown larger
-let scale = 1;
+// jsdom lays nothing out. A letter is 10 pixels wide here and an item 20 high
 beforeEach(() => {
-  scale = 1;
-  const size = (side: "clientWidth" | "clientHeight", by: number) =>
-    vi.spyOn(document.documentElement, side, "get").mockReturnValue(by);
-  size("clientWidth", 400);
-  size("clientHeight", 300);
-  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
-    function (this: HTMLElement) {
-      const all = [...this.children].map(
-        (one) => one.textContent.trim().length,
-      );
-      const [left, top] = [this.style.left, this.style.top].map(parseFloat);
-      const [wide, high] = [10 * Math.max(...all), 20 * this.children.length];
-      return new DOMRect(
-        ...([left, top, wide, high].map((own) => own * scale) as [number]),
-      );
-    },
-  );
+  const size = (
+    of: HTMLElement,
+    side: "clientWidth" | "clientHeight" | "offsetWidth" | "offsetHeight",
+    get: (this: HTMLElement) => number,
+  ) => vi.spyOn(of, side, "get").mockImplementation(get);
+  size(document.documentElement, "clientWidth", () => 400);
+  size(document.documentElement, "clientHeight", () => 300);
+  size(HTMLElement.prototype, "offsetWidth", function () {
+    const all = [...this.children].map((one) => one.textContent.trim().length);
+    return 10 * Math.max(...all);
+  });
+  size(HTMLElement.prototype, "offsetHeight", function () {
+    return 20 * this.children.length;
+  });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -70,15 +66,6 @@ test("it stands at its point, before it where there is no room after it, and goe
   expect(standing()).toEqual({ left: "10px", top: "20px" });
   await rerender({ at: { x: 390, y: 290 } });
   expect(standing()).toEqual({ left: "330px", top: "250px" });
-});
-
-test("where the page is shown at another scale it stands at its point in the window, and as large as it is there", async () => {
-  scale = 1.25;
-  // 60 pixels wide of its own and 75 of the window's, of which there are 400
-  const { rerender } = opened({ at: { x: 100, y: 50 } });
-  expect(standing()).toEqual({ left: "80px", top: "40px" });
-  await rerender({ at: { x: 330, y: 50 } });
-  expect(standing()).toEqual({ left: "204px", top: "40px" });
 });
 
 type Item = { -readonly [Part in keyof GraphMenuItem]: GraphMenuItem[Part] };

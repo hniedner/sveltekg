@@ -41,7 +41,10 @@
     onnodepoint: (node: GraphNode | undefined) => (pointed = node?.id ?? ""),
     onnodecontextmenu({ id }: GraphNode, point: MenuPoint) {
       asked = id;
-      if (page.endsWith("menu")) at = point;
+      if (!page.endsWith("menu")) return;
+      // As the notes say: a menu goes by the zoom of what it stands in
+      const zoom = place === "zoom" ? 1.4 : 1;
+      at = { x: point.x / zoom, y: point.y / zoom };
     },
   };
 

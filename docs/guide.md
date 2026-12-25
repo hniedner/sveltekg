@@ -670,7 +670,8 @@ pane's height:
   view that the user had, so do not call it for each step of a divider.
 
 **At another scale, and in a shadow root.** The page may be zoomed, moved to another screen, or show the graph larger or smaller by
-CSS `zoom` or `transform: scale()`; a rotated one is not reckoned with. In an open shadow root, import the stylesheet there;
+CSS `zoom` or `transform: scale()`; a rotated one is not reckoned with. Under `zoom` hand `GraphMenu` a
+point that is divided by it, as it stands at its point times the zoom of what it is in. In an open shadow root, import the stylesheet there;
 in a closed one clicks on the drawing do nothing.
 
 **A graph that is hidden, or gets another shape.** Hide it by CSS, as with `display: none`, and not by `{#if}`, which forgets where

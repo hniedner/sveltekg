@@ -158,7 +158,7 @@ Everything that behaves otherwise than in 0.1.0, for who changes nothing in the 
 - **How large a graph can be.** It is made for a few thousand nodes. `force` goes on settling for about 7.5 seconds at 5,000 nodes on a fast Mac. With 4,000 nodes and 79,000 edges the page stands still for about 4 seconds there, and for 16 without a graphics card. Limit what others can hand in.
 - **Hiding is no protection.** The page has all the data that you hand in, also what `showNode` hides.
 - **A graph that changes more often than about twice a second** in `force`, `hierarchy` or `radial` shows the names of new nodes once it rests, and may grow out of the view: call `fit()`.
-- **A page shown at another scale** by CSS `zoom` or a transform: in WebKit give the overview map its width and height in pixels, or it is misdrawn; Firefox applies `zoom` twice to the height of the drawing.
+- **Under CSS `zoom`**, not under a transform nor the browser's own zoom: `GraphMenu` opens at its point times the zoom, as in 0.1.0, so hand it a point that is divided by it, `at={{ x: x / 1.4, y: y / 1.4 }}` under `zoom: 1.4`, or place it outside what is zoomed. In WebKit give the overview map its width and height in pixels, or it is misdrawn. Firefox applies the zoom twice to the height of the drawing, which it did not in 0.1.0.
 - **In Safari's engine** a graph that stays on the page is stopped after some fifteen drawings beside it have come and gone: of a graph in a dialog that is opened and closed, or of one that has no nodes for a moment between two data sets. Its text stays; a `{#key}` around it makes it anew.
 - **In a closed shadow root** clicks on the drawing do nothing. Use an open one, `attachShadow({ mode: "open" })`: all works there.
 

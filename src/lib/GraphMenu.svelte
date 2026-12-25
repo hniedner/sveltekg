@@ -47,21 +47,13 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
     });
   }
 
-  const STEP = 1000;
   function place(element: HTMLElement, { x, y }: MenuPoint): void {
     const { style } = element;
-    const boxAt = (px: number) => {
-      style.left = style.top = `${px}px`;
-      return element.getBoundingClientRect();
-    };
     // Where it has room for its whole width
-    const { left, width, height } = boxAt(0);
-    // The window's pixels to one of its own, which are others where the page is shown at another scale: by a step so long
-    // that nothing is lost by rounding
-    const scale = (boxAt(STEP).left - left) / STEP || 1;
+    style.left = style.top = "0";
     const { clientWidth, clientHeight } = document.documentElement;
-    style.left = `${placeIn(x, width, clientWidth) / scale}px`;
-    style.top = `${placeIn(y, height, clientHeight) / scale}px`;
+    style.left = `${placeIn(x, element.offsetWidth, clientWidth)}px`;
+    style.top = `${placeIn(y, element.offsetHeight, clientHeight)}px`;
   }
 
   const STAY = { preventScroll: true };
