@@ -4,28 +4,139 @@
 
 ### What changes for you
 
-Everything that behaves otherwise than in 0.1.0, what is refused first. What is new and changes nothing by itself stands below.
+Everything that behaves otherwise than in 0.1.0. What is new and changes nothing by itself stands below.
 
-| | Before | Now | Who notices | What to do |
-| --- | --- | --- | --- | --- |
-| **`showNode`, `showEdge`** | Any answer that JavaScript takes for true showed the node: a promise, the text `"false"`, `-1` | Only `true` shows it. `false`, `null` and nothing hide it, and any other answer throws | Functions that answer with a number, a text or an object, or that are `async` | Answer `true` or `false` at once: `node.count > 0` in place of `node.count` |
-| **Sizes** | Any number over 0 | `size` and `borderWidth` from 0.01 to 200 pixels, `width` from 0.01 to 50, both widths also 0. Any other is not used, and told to `ondataissue` | Styles that are reckoned from data | Keep them in these bounds, as [the guide's `scale`](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#by-the-properties-of-nodes-and-edges) does |
-| **Odd records** | One that was `null`, or had a field of which no text can be made, could keep the graph from being drawn | It is left out and told: `unusable-node`, `unusable-edge`. An `id` is a text or a number | A `switch` over `kind` in `ondataissue` that names all kinds | Add these two, and `failed-style` |
-| **A style function that throws** | The graph was not drawn | That node or edge has the next lower style, and `failed-style` is told | Who relied on the error | Listen to `ondataissue` |
-| **Odd options** | An unknown `layout` or `direction` was an error; `null` as `layout` drew nothing, and as `draggable` or `controls` was off | An unknown one is `auto`, and `null` is the default | Settings that are read from an address or a store | Nothing; to turn one off write `false` |
-| **`nodeTypes`, `typeLabels`** | Any words of any length | Words are a text or a number, of which the first 200 letters are used | Very long words for types | Shorten them |
-| **An open menu whose items change** | The focus and a press stayed on the place in the list, so that another item than the one meant could run, as "Delete" for "Rename" | They stay on the item. Where that is gone the menu itself has the focus, and Enter runs nothing. The same holds for the matches of `GraphSearch`, the legend and the links in the text | Menus that show "Loading" first; tests that expect the first new item to have the focus | Nothing; the first arrow key goes to the first item |
-| **A focused node that goes** | The next key acted on the node beside it at once | Space, Enter and the menu's keys do nothing for half a second | Tests that press a key right after such a change | Press an arrow key first, or wait |
-| **A page rendered by a server** | It had the graph's summary only | It has the graph as text, up to 5,000 nodes and edges together and 500,000 letters, about 40 kB compressed with 2,000 nodes and 3,000 edges. Nothing that `showNode` hides is in it | Who thought that the data were not in the page's source, and search engines | Hand over on the server only what the visitor may read. To leave the text out, render `GraphView` in the browser only |
-| **A page with a dark `color-scheme`** | The drawing stayed white | It is dark, with its labels, the map, the samples of the legend and the PNG picture | Dark pages; colours that you chose for a white ground | `--skg-drawing: #ffffff` keeps it light |
-| **The graph as text** | A link was called by its relation and its node, and types were not said | A link is called by its node alone, in a group with the relation's name. Where nodes have several types each entry's button says its own: "Heart, organ" | Tests that find them by name; complete `messages` objects in TypeScript | Look for `Heart` within the group, and for `Heart, organ` as the entry; add `toEnd` and `toStart` |
-| **`radial`** with more than about 100 nodes | Branches of one width | Each branch by what hangs on it, on larger rings: fewer crossings, and smaller nodes where the graph is seen whole | Pictures that are compared | Take new ones |
-| **Layout functions** | They got the component's own arrays | They get copies | One that sorted them, which gave nodes each other's colours | Nothing |
-| **Several nodes with one `id`** | `GraphSearch` and `findNodes` found all of them | They find the first, which is the one that is drawn | Data with ids that repeat | Make them differ; `duplicate-node` tells of them |
-| **More than twelve loops at a node** | Each was larger than the one before | From the twelfth on they are of one size | Nodes with very many edges to themselves | Nothing |
-| **What `GraphSearch` says** | Beside the field | Under it, over the page, and nothing moves | Your own rules for `.skg-said` and `.skg-options` | Look at them again |
-| **The overview map** in a drawing under 534 pixels wide | 160 by 104 pixels | Three tenths of the width | A rule of yours for `.skg-minimap` that sets one side only | Set both |
-| **sigma** | `~4.1.2` | Exactly 4.1.2 | Applications that use sigma themselves | Take the same, or the page loads two |
+#### Refused, or done more carefully
+
+**`showNode`, `showEdge`**
+
+- Before: Any answer that JavaScript takes for true showed the node: a promise, the text `"false"`, `-1`.
+- Now: Only `true` shows it. `false`, `null` and nothing hide it, and any other answer throws.
+- Who notices: Functions that answer with a number, a text or an object, or that are `async`.
+- What to do: Answer `true` or `false` at once: `node.count > 0` in place of `node.count`.
+
+**Names and types of all nodes stand in the source of a page rendered by a server**
+
+- Before: The page had a summary only, with the numbers of nodes and edges.
+- Now: It has the whole graph as text: the name and type of each node and all edges by relation, up to 5,000 nodes and edges together and 500,000 letters. Who opens the page, or a search engine, can read them without a click and without a script. What `showNode` and `showEdge` hide is not in it, nor is `data`.
+- Who notices: Every application that renders on a server, as SvelteKit does by default. With 2,000 nodes and 3,000 edges the page is about 40 kB larger, compressed.
+- What to do: Hand over on the server only what the visitor may read; what a `load` function of SvelteKit answers is in the source in any case. To have it as before, render the graph in the browser only: in SvelteKit `import { browser } from "$app/environment"` and `{#if browser}<GraphView … />{/if}`.
+
+**Sizes**
+
+- Before: Any number over 0.
+- Now: `size` and `borderWidth` from 0.01 to 200 pixels, `width` from 0.01 to 50, both widths also 0. Any other is not used, and told to `ondataissue`.
+- Who notices: Styles that are reckoned from data.
+- What to do: Keep them in these bounds, as [the guide's `scale`](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#by-the-properties-of-nodes-and-edges) does.
+
+**Odd records**
+
+- Before: One that was `null`, or had a field of which no text can be made, could keep the graph from being drawn.
+- Now: It is left out and told: `unusable-node`, `unusable-edge`. An `id` is a text or a number.
+- Who notices: A `switch` over `kind` in `ondataissue` that names all kinds.
+- What to do: Add these two, and `failed-style`.
+
+**A style function that throws**
+
+- Before: The graph was not drawn.
+- Now: That node or edge has the next lower style, and `failed-style` is told.
+- Who notices: Who relied on the error.
+- What to do: Listen to `ondataissue`.
+
+**Odd options**
+
+- Before: An unknown `layout` or `direction` was an error; `null` as `layout` drew nothing, and as `draggable` or `controls` was off.
+- Now: An unknown one is `auto`, and `null` is the default.
+- Who notices: Settings that are read from an address or a store.
+- What to do: Nothing; to turn one off write `false`.
+
+**`nodeTypes`, `typeLabels`**
+
+- Before: Any words of any length.
+- Now: Words are a text or a number, of which the first 200 letters are used.
+- Who notices: Very long words for types.
+- What to do: Shorten them.
+
+**An open menu whose items change**
+
+- Before: The focus and a press stayed on the place in the list, so that another item than the one meant could run, as "Delete" for "Rename".
+- Now: They stay on the item. Where that is gone the menu itself has the focus, and Enter runs nothing. The same holds for the matches of `GraphSearch`, the legend and the links in the text.
+- Who notices: Menus that show "Loading" first; tests that expect the first new item to have the focus.
+- What to do: Nothing; the first arrow key goes to the first item.
+
+**A focused node that goes**
+
+- Before: The next key acted on the node beside it at once.
+- Now: Space, Enter and the menu's keys do nothing for half a second.
+- Who notices: Tests that press a key right after such a change.
+- What to do: Press an arrow key first, or wait.
+
+**Several nodes with one `id`**
+
+- Before: `GraphSearch` and `findNodes` found all of them.
+- Now: They find the first, which is the one that is drawn.
+- Who notices: Data with ids that repeat.
+- What to do: Make them differ; `duplicate-node` tells of them.
+
+**Layout functions**
+
+- Before: They got the component's own arrays.
+- Now: They get copies.
+- Who notices: One that sorted them, which gave nodes each other's colours.
+- What to do: Nothing.
+
+#### Looks different
+
+**A page with a dark `color-scheme`**
+
+- Before: The drawing stayed white.
+- Now: It is dark, with its labels, the map, the samples of the legend and the PNG picture.
+- Who notices: Dark pages; colours that you chose for a white ground.
+- What to do: `--skg-drawing: #ffffff` keeps it light.
+
+**`radial` with more than about 100 nodes**
+
+- Before: Branches of one width.
+- Now: Each branch by what hangs on it, on larger rings: fewer crossings, and smaller nodes where the graph is seen whole.
+- Who notices: Pictures that are compared.
+- What to do: Take new ones.
+
+**More than twelve loops at a node**
+
+- Before: Each was larger than the one before.
+- Now: From the twelfth on they are of one size.
+- Who notices: Nodes with very many edges to themselves.
+- What to do: Nothing.
+
+**What `GraphSearch` says**
+
+- Before: Beside the field.
+- Now: Under it, over the page, and nothing moves.
+- Who notices: Your own rules for `.skg-said` and `.skg-options`.
+- What to do: Look at them again.
+
+**The overview map in a drawing under 534 pixels wide**
+
+- Before: 160 by 104 pixels.
+- Now: Three tenths of the width.
+- Who notices: A rule of yours for `.skg-minimap` that sets one side only.
+- What to do: Set both.
+
+#### For those who write tests, CSS or types
+
+**The graph as text**
+
+- Before: A link was called by its relation and its node, and types were not said.
+- Now: A link is called by its node alone, in a group with the relation's name. Where nodes have several types each entry's button says its own: "Heart, organ".
+- Who notices: Tests that find them by name; complete `messages` objects in TypeScript.
+- What to do: Look for `Heart` within the group, and for `Heart, organ` as the entry; add `toEnd` and `toStart`.
+
+**sigma**
+
+- Before: `~4.1.2`.
+- Now: Exactly 4.1.2.
+- Who notices: Applications that use sigma themselves.
+- What to do: Take the same, or the page loads two.
 
 ### Known limits
 
@@ -33,7 +144,7 @@ Everything that behaves otherwise than in 0.1.0, what is refused first. What is 
 - **How large a graph can be.** It is made for a few thousand nodes. `force` goes on settling for about 7.5 seconds at 5,000 nodes on a fast Mac. With 4,000 nodes and 79,000 edges the page stands still for about 4 seconds there, and for 16 without a graphics card. Limit what others can hand in.
 - **Hiding is no protection.** The page has all the data that you hand in, also what `showNode` hides.
 - **A graph that changes more often than about twice a second** in `force`, `hierarchy` or `radial` shows the names of new nodes once it rests.
-- **In a closed shadow root** clicks on the drawing do nothing. An open one works.
+- **In a closed shadow root** clicks on the drawing do nothing. Use an open one, `attachShadow({ mode: "open" })`: all works there.
 
 ### Minor Changes
 

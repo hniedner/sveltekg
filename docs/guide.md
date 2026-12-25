@@ -741,7 +741,9 @@ Tried with SvelteKit 3.7 in Chromium, Firefox and WebKit. Where another version 
 names its hash. If you leave the style refused, there is a message in the console, and in Firefox the page's title stands in the
 page after a change of route.
 
-The drawing library is loaded in the browser only. A server's page has the graph as text, under its summary and in words alone,
+The drawing library is loaded in the browser only. **A server's page has the names and types of all nodes in its source**, so hand
+over there only what the visitor may read, or render the graph in the browser only: in SvelteKit within `{#if browser}`, with
+`browser` from `$app/environment`. It has the graph as text, under its summary and in words alone,
 up to 5,000 nodes and edges together and up to 500,000 letters, counted as they are written there: a long name or type stands
 at each of its nodes and edges, though a name at the other end of an edge, and the words of `typeLabels`, by the first 200 letters only. With 2,000 nodes and 3,000 edges that is about 40 kB, compressed. A larger graph has its
 summary there, so put what matters of it in a `<noscript>` of your own if it is to be read without a script. The buttons over the
