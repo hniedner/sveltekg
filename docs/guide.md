@@ -293,6 +293,9 @@ not move the view from it.
 
 ## Opening nodes and other data
 
+A graph that changes more often than about twice a second in `force`, `hierarchy` or `radial` shows the names of new nodes once it
+rests: gather what comes that fast.
+
 An explorer starts small and adds what the user asks for. Change the data and, in the same step, say what is to be in view:
 nothing has to be awaited. The methods act on the data as they are once your change is on the page, and wait for a drawing
 that is still loading.
@@ -395,6 +398,9 @@ passed over, and is marked again when it is back. Clear it yourself where a pane
     onclose={() => (at = undefined)}
   />
   ```
+
+  Its items may change while it is open. What is pressed or has the focus then stays what it was; where that item goes, the
+  menu itself has the focus, and Enter runs nothing. Items with one label cannot be told apart, so give each its own.
 
 - **What else you put between the tags** of `GraphView` lies over the drawing, positioned by your own rules.
 
@@ -557,7 +563,8 @@ selection (`additive`); a Mac may keep Space with Ctrl or Cmd for itself, so nam
 without the clicks that come before one of the mouse: where a click selects and a double click opens, let the double click
 select too. `+`, `-` and
 `0` zoom, and Shift with an arrow key moves the view. The focus is on a button over the current node, and `oncurrent` hears
-which that is.
+which that is. Where that node goes, the one nearest to it has the focus: Space, Enter and the keys for a menu then do nothing
+for half a second, as they may have been meant for the one that is gone.
 
 "Graph as text" under the drawing lists every node with its [type](#types-in-words) and the edges that leave it and those that arrive, by relation. The node at
 the other end is a button that goes to its entry. It is called by that node alone, in a group that is called by the relation. Each
@@ -660,6 +667,10 @@ pane's height:
 - When your application switches the arrangement, as from beside the table to above it, call `graph.relayout()` in the same
   step. The graph is then laid out for the new shape and shown whole. That gives up where nodes were dragged to and the
   view that the user had, so do not call it for each step of a divider.
+
+**At another scale, and in a shadow root.** The page may be zoomed, moved to another screen, or show the graph larger or smaller by
+CSS `zoom` or `transform: scale()`; a rotated one is not reckoned with. In an open shadow root, import the stylesheet there;
+in a closed one clicks on the drawing do nothing.
 
 **A graph that is hidden, or gets another shape.** Hide it by CSS, as with `display: none`, and not by `{#if}`, which forgets where
 nodes were dragged to, the view, the node the keyboard was on and whether the text is open. When the drawing gets another shape, a graph

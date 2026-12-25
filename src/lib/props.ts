@@ -91,7 +91,8 @@ export interface GraphViewProps<
   pointedNode?: string | undefined;
   /**
    * Hides the nodes it answers false for, with their edges, from the drawing, the text and the counts. A hidden node
-   * keeps its place, so hiding moves nothing. It answers at once. It is for what a user wants to see, and protects
+   * keeps its place, so hiding moves nothing. It answers `true` or `false` at once: `null` and nothing hide the node too, and
+   * any other answer, as a number, a text or a promise, is an error. It is for what a user wants to see, and protects
    * nothing: the page has all the data, and `GraphSearch` finds what is in its own `nodes`.
    */
   showNode?: ((node: Node) => boolean) | undefined;

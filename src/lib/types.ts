@@ -257,7 +257,7 @@ export interface GraphLayoutChooserMessages {
   readonly automatic: (name: string, auto: string) => string;
 }
 
-/** The words for the types of nodes and edges, by the types. One without any is called as it is */
+/** The words for the types of nodes and edges, by the types; their first 200 letters are used. One without any is called as it is */
 export interface GraphTypeLabels {
   /** By the `type` of a node */
   readonly node?: Readonly<Record<string, string>> | undefined;

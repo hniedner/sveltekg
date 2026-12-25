@@ -4,8 +4,9 @@
   import { GraphView, type GraphNode } from "@coding_doc/sveltekg";
 
   // A graph in places that change what a pixel is, or what a stylesheet says there. Synthetic data, three nodes.
-  // ?case=placed-column has a width of its own, -zoom and -scale show it at another scale, and -shadow stands in a shadow
-  // root whose stylesheet alone has the package's
+  // ?case=placed-column has a width of its own, -zoom and -scale show it at another scale, -scrolled lies far down in a
+  // container that scrolls and is moved and scaled itself, in a page that scrolls, and -shadow stands in a shadow root whose
+  // stylesheet alone has the package's
   const { page }: { page: string } = $props();
   const [, place, share = "300px"] = $derived(page.split("-"));
 

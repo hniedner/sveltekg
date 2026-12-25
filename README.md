@@ -6,7 +6,11 @@ knows no application concept; what a node or an edge means is the application's.
 ![SvelteKG on a page: a search field and a select for the layout, below them a tree of labelled nodes in several shapes and
 colours, joined by arrows, with buttons to zoom and an overview map over it, and a legend of the types](https://raw.githubusercontent.com/hniedner/sveltekg/main/docs/images/graph.png)
 
-**Status:** 0.1.0 is the first release. Before 1.0 a minor version may change the interface; the
+**Coming from 0.1.0?** Some things behave otherwise in 0.2.0, and some are refused:
+[What changes for you](https://github.com/hniedner/sveltekg/blob/main/CHANGELOG.md#what-changes-for-you), and the
+[known limits](https://github.com/hniedner/sveltekg/blob/main/CHANGELOG.md#known-limits).
+
+**Status:** before 1.0 a minor version may change the interface; the
 [changelog](https://github.com/hniedner/sveltekg/blob/main/CHANGELOG.md) says how. It was tried by hand with one screen reader, VoiceOver on a Mac, on a build of
 22 December 2026, and not with NVDA or JAWS.
 

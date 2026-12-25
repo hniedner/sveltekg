@@ -234,6 +234,19 @@ button:not([class]) {
   transform-origin: 0 0;
 }
 
+.placed-scrolled {
+  width: 500px;
+  height: 460px;
+  margin: 700px 0 400px 40px;
+  overflow: auto;
+  transform: translate(30px, 20px) scale(1.2);
+  transform-origin: 0 0;
+}
+
+.placed-scrolled .skg {
+  margin: 600px 0 300px 60px;
+}
+
 .placed-shadow .host {
   width: 600px;
   height: 500px;

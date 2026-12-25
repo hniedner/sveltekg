@@ -3,6 +3,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { decode, like, search, settle, type Rgb } from "./page.ts";
 
+test.use({ hasTouch: true });
+
 const COLOURS: Record<string, Rgb> = {
   red: [208, 0, 0],
   blue: [0, 0, 208],
@@ -33,15 +35,24 @@ async function pressEach(page: Page): Promise<void> {
     await page.mouse.click(x, y, { button: "right" });
     await expect(said).toContainText(`${id} ${id}`);
   }
+  for (const id of Object.keys(COLOURS).reverse()) {
+    const { x, y } = (await seen(page, id))!;
+    await page.touchscreen.tap(x, y);
+    await expect(said).toContainText(new RegExp(`^${id} `));
+  }
 }
 
-for (const place of ["column", "zoom", "scale", "shadow"])
-  test(`in a ${place} a press is on the node that is seen there`, async ({
+for (const place of ["column", "zoom", "scale", "scrolled", "shadow"])
+  test(`${place}: a press, a secondary one and a tap are on the node that is seen there`, async ({
     page,
   }) => {
     await page.goto(`/?case=placed-${place}`);
+    // In the middle of the window and of what scrolls it
+    await page
+      .getByRole("application")
+      .evaluate((element) => element.scrollIntoView({ block: "center" }));
     await pressEach(page);
-    await expect(page.locator("output")).toHaveText("green green");
+    await expect(page.locator("output")).toHaveText("red green");
   });
 
 test("a node goes with the pointer where the page shows the graph at another scale", async ({
@@ -75,21 +86,25 @@ async function setRatio(page: Page, isReal: boolean, ratio: number) {
   });
 }
 
-test("after a zoom of the page, or on another screen, a press is on the node that is seen", async ({
-  page,
-  browserName,
-}) => {
-  await page.goto("/?case=placed-column");
-  await expect.poll(() => seen(page, "red")).toBeDefined();
-  for (const ratio of [0.9, 2, 1.25, 1]) {
-    await setRatio(page, browserName === "chromium", ratio);
-    await expect
-      .poll(() => page.evaluate(() => window.devicePixelRatio))
-      .toBe(ratio);
-    await settle(page);
-    await pressEach(page);
-  }
-});
+for (const place of ["column", "zoom", "scrolled"])
+  test(`${place}: after a zoom of the page, or on another screen, a press is on the node that is seen`, async ({
+    page,
+    browserName,
+  }) => {
+    await page.goto(`/?case=placed-${place}`);
+    await page
+      .getByRole("application")
+      .evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await expect.poll(() => seen(page, "red")).toBeDefined();
+    for (const ratio of [0.9, 2, 1.25, 1]) {
+      await setRatio(page, browserName === "chromium", ratio);
+      await expect
+        .poll(() => page.evaluate(() => window.devicePixelRatio))
+        .toBe(ratio);
+      await settle(page);
+      await pressEach(page);
+    }
+  });
 
 test.describe("in a shadow root", () => {
   const heights = (page: Page) =>
