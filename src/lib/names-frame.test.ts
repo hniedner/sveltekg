@@ -1,5 +1,7 @@
 // What of a name is seen where the whole graph is in view: it stands clear of the view's edges and of what lies over it.
 import { expect, test } from "vitest";
+import { SHAPES, VIEWS } from "../../test/made-up.ts";
+import { wholeView } from "../../test/whole-view.ts";
 import { frameIn, frameOf, NOTHING, type Parts } from "./names/choice.ts";
 
 const SIDES = { width: 400, height: 300 };
@@ -96,3 +98,17 @@ test("a view whose middle is not known yet hides no name", () => {
 test("before any names are chosen no label has free ground anywhere", () => {
   expect(NOTHING.freeFor("a", "Name", 1, 1)).toEqual([]);
 });
+
+// Its units are pixels: at 1 the graph is as large as it was laid out
+test.each([
+  [150, true],
+  [151, false],
+])(
+  "a force layout of %i nodes is drawn smaller to make room for names at its edges: %s",
+  (size, isSmaller) => {
+    const view = { view: VIEWS.wide, layout: "force" } as const;
+    const { scale } = wholeView(SHAPES.dense(size), view);
+    if (isSmaller) expect(scale).toBeLessThan(0.99);
+    else expect(scale).toBeCloseTo(1, 10);
+  },
+);
