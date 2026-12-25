@@ -2,6 +2,8 @@
 
 ## 0.2.0
 
+**Update: this release repairs security faults of 0.1.0.** [The advisory](https://github.com/hniedner/sveltekg/security/advisories/GHSA-vx75-8x5x-gvg8) says who is affected and what helps until you can update.
+
 ### What changes for you
 
 Everything that behaves otherwise than in 0.1.0, for who changes nothing in the application. New features stand further down, with more on each of these.
