@@ -2,7 +2,8 @@
 import type { CameraState } from "sigma/types";
 import { unitOf } from "./fit-some.js";
 import { boxOf, type Place, type Places } from "./layout/place.js";
-import { middleOf, withSides, zoomOf, type End } from "./room.js";
+import { middleOf, PADDING, withSides, zoomOf, type End } from "./room.js";
+import { AT_ONCE } from "./names/chooser.js";
 import type { Scaled, Seen } from "./view.ts";
 
 // So much of the length that it would have the graph has at least: less is a quarter of the area
@@ -40,7 +41,10 @@ const isBeyond =
     );
   };
 
-/** Whether the graph is partly out of sight, with the names that have room where it is whole, or small by now */
+/**
+ * Whether the graph is partly out of sight, with the names that have room where it is whole, or small by now. Of a large
+ * one the nodes alone tell it: to choose all its names in one go would hold up the page
+ */
 export function isLost(
   sigma: Seen,
   measured: Scaled,
@@ -60,12 +64,27 @@ export function isLost(
       .filter(({ from }) => from <= at.zoom)
       .some(isBeyond(at, view));
   if (nodes.some(isBeyond(look, view))) return true;
-  const isOut = areNamesOut(look);
   const isSmall = (whole: number) => look.zoom < whole * LEAST;
   // The names only make it smaller
-  if (!isOut && !isSmall(zoomOf(withSides(boxOf(places)), view))) return false;
+  const isSmallAlone = isSmall(zoomOf(withSides(boxOf(places)), view));
+  if (nodes.length > AT_ONCE) return isSmallAlone;
+  const isOut = areNamesOut(look);
+  if (!isOut && !isSmallAlone) return false;
   return measured.asWhole(places, (box) => {
     const whole = { middle: middleOf(box)!, zoom: zoomOf(box, view) };
     return isSmall(whole.zoom) || (isOut && !areNamesOut(whole));
   });
 }
+
+// For more than what is left free around the graph
+const hasRoom = (sigma: Seen) => {
+  const { width, height } = sigma.getDimensions();
+  return Math.min(width, height) > 2 * PADDING;
+};
+
+/** Whether a view is to show the graph whole again, by where the camera is or goes to. `isMidway`: it is not there yet */
+export const keeper =
+  (sigma: Seen, measured: Scaled, state: () => CameraState) =>
+  (places: Places, isMidway: boolean): boolean =>
+    hasRoom(sigma) &&
+    (isMidway || isLost(sigma, measured, places, lookOf(sigma, state())));

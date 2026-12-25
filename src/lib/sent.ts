@@ -5,8 +5,8 @@ import type { Keys } from "./graph.ts";
 import type { Places } from "./layout/place.ts";
 import { WHOLE } from "./measure.js";
 import type { Mover } from "./mover.ts";
-import { isLost, lookOf, type Look } from "./keep.js";
-import { middleOf, PADDING, zoomOf } from "./room.js";
+import { keeper, lookOf, type Look } from "./keep.js";
+import { middleOf, zoomOf } from "./room.js";
 import type { Scaled, Seen } from "./view.ts";
 
 // In frames, a quarter of a second: nobody has yet looked at a picture that moved for less
@@ -36,11 +36,12 @@ function follower(sigma: Seen, { jump, glide }: Mover, measured: Scaled) {
   };
   return {
     whole,
-    /** Shows it whole again, from this look at it if there is one */
-    back(this: void, places: Places, look: Look | undefined) {
+    /** Shows it whole again, on a glide from what is seen of it now unless it is to be still */
+    back(this: void, places: Places, still?: boolean) {
+      const look = lookOf(sigma, sigma.getCamera().getState());
       whole(places);
-      if (look) glideFrom(look);
-      else measured.limit();
+      if (still) measured.limit();
+      else glideFrom(look);
     },
     first(places: Places) {
       frames = 0;
@@ -59,6 +60,8 @@ function follower(sigma: Seen, { jump, glide }: Mover, measured: Scaled) {
       glideFrom({ middle: middleOf(plain)!, zoom });
     },
     wholeAgain: () => whole(shown),
+    /** The places that it showed whole last */
+    shown: () => shown,
     /** `go` is called once the graph is drawn with the nodes at these places */
     with: (go: () => void) => (places: Places) => {
       draw(places, false);
@@ -133,53 +136,83 @@ function goals(sigma: Seen) {
   };
 }
 
-const isAll = ({ x, y, ratio }: CameraState) =>
-  x === WHOLE.x && y === WHOLE.y && ratio === WHOLE.ratio;
-
-// For more than what is left free around the graph
-const hasRoom = (sigma: Seen) => {
-  const { width, height } = sigma.getDimensions();
-  return Math.min(width, height) > 2 * PADDING;
-};
+// What waits while a button or a finger is on the drawing: it would take that away from under them
+function waiting() {
+  let isPressed = false;
+  let due: () => void = nowhere;
+  return {
+    press(this: void, next: () => void) {
+      isPressed = true;
+      due = next;
+    },
+    lift(this: void) {
+      const go = due;
+      isPressed = false;
+      due = nowhere;
+      go();
+    },
+    /** At once, or when it is let go, in place of what waits by now */
+    then(this: void, go: () => void) {
+      if (isPressed) due = go;
+      else go();
+    },
+    drop(this: void) {
+      due = nowhere;
+    },
+  };
+}
 
 // The whole graph in view, also after changes of it
 function wholes(
   sigma: Seen,
-  { state }: Mover,
+  { state, isGliding }: Mover,
   measured: Scaled,
   goes: ReturnType<typeof follower>,
   { now, set }: ReturnType<typeof goals>,
 ) {
+  const { press, lift, then, drop } = waiting();
+  const isDue = keeper(sigma, measured, state);
   const whole = { isWhole: true, follow: goes.whole, again: goes.wholeAgain };
   // The graph has been changed since it was shown whole: its box stays as it is, or all would move on the screen
   let held = false;
-  // To be called once the nodes have arrived: a view that nobody has moved shows the graph whole again, if it does not by now
-  const keep = (places: Places, still?: boolean) => {
-    if (!isAll(state())) return set({});
+  // A press has stopped it on its way there
+  let isMidway = false;
+  // A view that nobody has moved shows the graph whole again, if it does not by now
+  const look = (places: Places, still?: boolean) => {
+    if (!now().isWhole) return;
     // Without a size once it has one
-    if (!hasRoom(sigma))
-      return set({ ...kept, again: () => keep(places, true) });
-    set(kept);
-    if (!isLost(sigma, measured, places, lookOf(sigma, state()))) return;
-    held = false;
+    set({ ...kept, again: () => keep(places, true) });
+    if (!isDue(places, isMidway)) return;
+    held = isMidway = false;
     set(whole);
-    const from = lookOf(sigma, sigma.getCamera().getState());
-    goes.back(places, still ? undefined : from);
+    goes.back(places, still);
   };
+  // To be called once the nodes have arrived
+  const keep = (places: Places, still?: boolean) =>
+    then(() => look(places, still));
   const kept = { isWhole: true, arrive: keep };
-  /** It goes with nothing */
+  // It goes with nothing
   const hold = () => set(now().isWhole ? kept : {});
   return {
     isHeld: () => held,
-    hold,
+    /** The user takes hold of it, which is no move yet */
+    press(this: void) {
+      const { isWhole, again } = now();
+      isMidway ||= isWhole && isGliding();
+      set(isWhole ? { ...kept, again } : {});
+      press(isMidway ? () => look(goes.shown()) : nowhere);
+    },
     shown: {
+      lift,
       fit(this: void, places: Places) {
-        held = false;
+        held = isMidway = false;
+        drop();
         set(whole);
         goes.first(places);
         measured.limit();
       },
       stay(this: void, isEarly?: boolean) {
+        drop();
         hold();
         // The end that is told first is not that of the change
         if (isEarly && now().isWhole) set({ ...kept, arrive: hold });
@@ -202,7 +235,7 @@ export function sender(
   const { close, fitted } = aimer(sigma, keys, moves, measured, reach);
   const goal = goals(sigma);
   const { now, set, resized } = goal;
-  const { isHeld, hold, shown } = wholes(sigma, moves, measured, goes, goal);
+  const { isHeld, press, shown } = wholes(sigma, moves, measured, goes, goal);
   const send = (to: () => State, move: Mover["jump"], isKept: boolean) => {
     const go = (by: Mover["jump"]) => () => {
       const state = to();
@@ -217,7 +250,7 @@ export function sender(
   return {
     ...shown,
     stop: () => set({}),
-    hold,
+    press,
     jumpTo: (id: string) => send(() => close(id), jump, false),
     glideTo: (id: string) => send(() => close(id), glide, false),
     fitTo: (ids: readonly string[], still: boolean) =>

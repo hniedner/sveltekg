@@ -2,6 +2,7 @@
 // browsers.
 import { Held } from "./drag.js";
 import { Gestures } from "./gestures.js";
+import { Hand } from "./hand.js";
 import { PenTouches } from "./pen-touches.js";
 import { mendPlaces } from "./scaled.js";
 import type { SigmaEventPayload } from "sigma/types";
@@ -140,20 +141,35 @@ function shareGestures(
   return gestures;
 }
 
+// Answers with what is told of a press that is not the page's
+function listenToHand(
+  sigma: Drawn,
+  view: Pick<View, "leave" | "press" | "lift">,
+): Hand {
+  const hand = new Hand(view);
+  const [mouse, fingers] = [sigma.getMouseCaptor(), sigma.getTouchCaptor()];
+  mouse.on("mousemovebody", ({ original }) => hand.move(original));
+  mouse.on("mouseup", ({ original }) => hand.lift(original));
+  fingers.on("touchmove", ({ original }) => hand.move(original));
+  fingers.on("touchup", ({ original }) => hand.lift(original));
+  return hand;
+}
+
 /** Answers with what is told whose the gestures are */
 export function listen(
   sigma: Drawn,
   events: DrawingEvents,
   nodeAt: NodeAt,
-  view: Pick<View, "leave" | "release" | "pinch">,
+  view: Pick<View, "leave" | "press" | "lift" | "pinch">,
 ): Gestures {
   const gestures = shareGestures(sigma, view);
+  const hand = listenToHand(sigma, view);
   listenToPens(sigma, () => events.onAgain());
   keepFocus(sigma.getContainer());
   listenToPresses(sigma, nodeAt, {
     ...events,
     onPress(under, original) {
-      const waits = gestures.hold({ original }, view.release);
+      const waits = gestures.hold({ original }, () => hand.press(original));
       events.onPress(under, original, waits);
     },
   });
@@ -164,8 +180,6 @@ export function listen(
     events.onDouble(event.original, () => payload.preventSigmaDefault());
     gestures.double(event, view.leave);
   };
-  // Or the view might take away what the user has put there
-  sigma.on("nodeDrag", view.leave);
   // On whatever it is by now
   sigma.on("clickNode", click);
   sigma.on("clickEdge", click);

@@ -54,6 +54,8 @@ package/dist/gestures.d.ts
 package/dist/gestures.js
 package/dist/graph.d.ts
 package/dist/graph.js
+package/dist/hand.d.ts
+package/dist/hand.js
 package/dist/in-view.d.ts
 package/dist/in-view.js
 package/dist/index.d.ts

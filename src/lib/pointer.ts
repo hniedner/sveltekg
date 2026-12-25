@@ -37,7 +37,7 @@ export const handlersOf = (now: () => Listens): Handlers => ({
 });
 
 // In pixels, as far as the library lets a finger roll in a tap: a hand does not hold a pointer quite still
-const STILL = 10;
+export const STILL = 10;
 
 export const isAdditive = ({ ctrlKey, metaKey, shiftKey }: Click) =>
   ctrlKey || metaKey || shiftKey;

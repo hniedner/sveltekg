@@ -50,11 +50,13 @@ export interface View extends Pick<
   /** It has another size: the labels beside a graph that is shown whole need other room */
   readonly resized: (this: void) => void;
   /** The user moves it: it goes with nothing, until it is sent somewhere again */
-  readonly leave: () => void;
+  readonly leave: (this: void) => void;
   /** Two fingers move and zoom it, or one that is left alone */
   readonly pinch: (this: void, event: Touches) => void;
-  /** The user takes hold of it: it also stops */
-  readonly release: () => void;
+  /** The user takes hold of it: it stops, and is not theirs until they move it */
+  readonly press: (this: void) => void;
+  /** The user has let go of it: what they have not moved goes on */
+  readonly lift: (this: void) => void;
 }
 
 // Asks as if the camera were there
@@ -162,7 +164,7 @@ export function view(
   const measured = scaler(sigma, measurer(sigma), ends);
   const { measure, share, limit, closest } = measured;
   const moves = mover(camera, closest);
-  const { stop, hold, ...sent } = sender(sigma, keys, moves, measured, reach);
+  const { stop, press, ...sent } = sender(sigma, keys, moves, measured, reach);
   const leave = () => {
     moves.forget();
     stop();
@@ -182,8 +184,8 @@ export function view(
       moves.zoom(steps, still);
     },
     leave,
-    release: () => {
-      hold();
+    press() {
+      press();
       moves.forget();
       limit();
       // Sigma lets a view that still moves go on, against the pointer that now holds it

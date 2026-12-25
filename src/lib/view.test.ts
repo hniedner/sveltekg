@@ -80,7 +80,7 @@ test("released, it stops and goes with nothing until it is sent somewhere again"
   const { it, since } = viewed();
   it.fit(start);
   since();
-  it.release();
+  it.press();
   expect(since()).toEqual(["stop"]);
   it.follow(later);
   expect(since()).toEqual([]);
@@ -149,7 +149,7 @@ test("a still step during a glide ends the glide where both steps lead", () => {
 });
 
 test.each([
-  ["that was stopped", (it: ReturnType<typeof view>) => it.release()],
+  ["that was stopped", (it: ReturnType<typeof view>) => it.press()],
   [
     "that a still step ended",
     (it: ReturnType<typeof view>) => it.zoom(1, true),
