@@ -145,3 +145,40 @@ test.each([
     expect(missed).toEqual([]);
   },
 );
+
+test("the grid reaches as far as the furthest of its names does, to either side and up or down", () => {
+  const box = (x0: number, x1: number, y0: number, y1: number) => ({
+    ...{ x0, x1, y0, y1, w: 40, h: 16 },
+  });
+  const names = [box(90, 5, 0, 0), box(-30, -2, -60, -4), box(10, 0, 20, 1)];
+  // The far side of the first, which is half its width past its middle, and the underside of the second
+  expect(furthestOf(names)).toEqual({ x: 90 + 5 + 20, y: 60 + 4 + 8 });
+  expect(furthestOf(names, { x: 200, y: 10 })).toEqual({ x: 200, y: 72 });
+});
+
+// A crowd spread evenly, 30 by 30 names of 100 by 100 pixels, 50 pixels from each to the next: of all of them only those
+// around one can meet it, so only those are looked at, at any zoom, and the grid stays fast in a large graph
+test.each([0.25, 1, 4])(
+  "at a zoom of %f a name is held against those around it, not against the whole crowd",
+  (zoom) => {
+    const seen = new Set<number>();
+    const size = { x0: 0, y0: 0, x1: 0, y1: 0, w: 100, h: 100 };
+    const names = Array.from({ length: 900 }, (_, i) => {
+      const x = (50 * (i % 30)) / zoom;
+      return {
+        ...size,
+        y: (50 * Math.floor(i / 30)) / zoom,
+        get x() {
+          seen.add(i);
+          return x;
+        },
+      };
+    });
+    const crowd = new Crowd<Placed>(zoom, furthestOf(names), [FULL]);
+    names.forEach((name) => crowd.add(name));
+    seen.clear();
+    const middle = { ...size, x: 725 / zoom, y: 725 / zoom };
+    expect(crowd.meeting(middle).length).toBeGreaterThan(8);
+    expect(seen.size).toBeLessThan(90);
+  },
+);
