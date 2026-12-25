@@ -7,6 +7,7 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
   import { focusView, isFocusLost } from "./focus.js";
   import { placeIn } from "./menu-place.js";
   import type { GraphMenuProps } from "./props.ts";
+  import { keysOf } from "./type-labels.js";
   import type { GraphMenuItem, MenuPoint } from "./types.ts";
 
   const { at, items, label, onclose }: GraphMenuProps = $props();
@@ -54,7 +55,8 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
     style.top = `${placeIn(y, element.offsetHeight, clientHeight)}px`;
   }
 
-  const enter = () => (all()[0] ?? menu!).focus({ preventScroll: true });
+  const STAY = { preventScroll: true };
+  const enter = () => (all()[0] ?? menu!).focus(STAY);
 
   $effect(() => {
     if (!menu || !point) return;
@@ -87,12 +89,22 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
     };
   });
 
-  // The items may change while it is open, also in place, and the one that had the focus be gone
+  // By their labels, for the item that is pressed or has the focus is the one that is chosen, also where the items change
+  // meanwhile, in place too
+  const keys = $derived(keysOf(items.map((item) => item.label)));
+
+  // What had the focus before they changed: a browser takes it from an element that is moved
+  let held: Element | null = null;
+  $effect.pre(() => {
+    void keys;
+    held = focused();
+  });
   $effect(() => {
-    void items.map((item) => item.label);
+    void keys;
     if (!menu || !point) return;
     place(menu, point);
-    if (isFocusLost()) enter();
+    // Where its item is gone, no other gets it, which the next key might choose
+    if (isFocusLost()) (all().find((one) => one === held) ?? menu).focus(STAY);
   });
 
   function choose(item: GraphMenuItem): void {
@@ -172,7 +184,7 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
     {onkeydown}
     oncontextmenu={(event) => event.preventDefault()}
   >
-    {#each items as item, index (index)}
+    {#each items as item, index (keys[index])}
       <button
         type="button"
         class={["skg-menu-item", item.disabled && "skg-disabled"]}

@@ -87,13 +87,13 @@ test("an item that is renamed while it is open has the menu find its place anew"
   expect(standing().left).toBe("250px");
 });
 
-test("items that change leave the focus on the one that has it, and where that is gone the first one gets it", async () => {
+test("items that change leave the focus on the one that has it, and where that is gone the menu itself gets it", async () => {
   const change = changing("Expand", "Copy", "Cut");
   await fireEvent.keyDown(document.activeElement!, { key: "End" });
   change((items) => items.push(...itemsOf("Remove")));
   expect(focused()).toBe("Cut");
   change((items) => items.splice(1));
-  expect(focused()).toBe("Expand");
+  expect(document.activeElement).toBe(screen.getByRole("menu"));
 });
 
 test.each([

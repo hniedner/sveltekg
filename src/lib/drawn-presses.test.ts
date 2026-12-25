@@ -198,11 +198,26 @@ test("where the browser asks for its menu when the button is let go elsewhere, i
   ]);
 });
 
+test("a finger that rests on an edge that goes meanwhile asks for no menu", async () => {
+  const { on, press } = await pressed();
+  let now: Under | undefined = { edge: { ...edges[0] } };
+  const under = { edge: edges[0], now: () => now };
+  press(finger(), under);
+  vi.advanceTimersByTime(LONG);
+  expect(on.onedgecontextmenu.mock.calls.splice(0)).toEqual([
+    [now.edge, { x: 7, y: 8 }],
+  ]);
+  press(finger(), under);
+  now = undefined;
+  vi.advanceTimersByTime(LONG);
+  expect(on.onedgecontextmenu).not.toHaveBeenCalled();
+});
+
 test("a menu is for the node as it is by then, and for none that has gone since the press", async () => {
   const { on, press, events } = await pressed();
   const renamed = { ...heart, label: "The heart" };
   let now: GraphNode | undefined = renamed;
-  const under = { node: heart, now: () => now };
+  const under = { node: heart, now: () => now && { node: now } };
   press(finger(), under);
   vi.advanceTimersByTime(LONG);
   expect(on.onnodecontextmenu.mock.calls.splice(0)).toEqual([

@@ -266,6 +266,9 @@ The application owns the state and passes it in: `selected` (ids), `spotlight` (
 neighbours is muted), `pointedNode` (the id of a node that looks as if the pointer were over it), `showNode` and `showEdge` (what they hide keeps its place; they answer true or false at once, or the view ends in an error, and protect nothing, since the page has all the data). It hears of `onnodeclick`,
 `onnodedblclick` and `onbackgroundclick`. The second argument of a click on a node says whether it is `additive`, with Ctrl, Cmd or Shift: for a selection of several. On a Mac a click with Ctrl is the secondary one, which asks for a menu: there it is Cmd or Shift. A node can be dragged and stays there until the next layout, unless `draggable={false}`. `controls={false}` takes the buttons to zoom away.
 
+Where `showNode` or `showEdge` comes to fail for a graph that is on the page already, the picture stays as it was, with what was
+about to be hidden. A `<svelte:boundary>` around `GraphView`, with a `failed` part, takes the graph away then.
+
 Over the drawing the wheel zooms and one finger moves the view, and the page does not scroll. Where the view lies in a page
 that scrolls, above all on a phone, give it `gestures="shared"`, or a finger that comes down on the drawing never gets past
 it. The wheel, one finger and a pen then scroll the page; the wheel zooms with Ctrl or Cmd held, two fingers move and zoom the view,
@@ -346,7 +349,8 @@ To point the neighbours out and leave the rest there, `spotlight` is enough.
 **Another data set.** When two or more nodes are in both, as in another extract of the same terminology, the graph takes it for
 one that has grown or shrunk, and keeps its picture and the layout that `auto` has chosen. Call `relayout()` in the same step as
 you hand it in: it is then laid out as if it were the first. A `{#key}` around `GraphView` does so too, and makes everything
-anew: the drawing, the focus in it and whether the text is open.
+anew: the drawing, the focus in it and whether the text is open. An answer that is still on its way then, as in `open` above,
+belongs to the data before: leave it out.
 
 **What is hidden or gone** stays in what you hold. A node in `selected` or `spotlight` that is hidden or no longer there is
 passed over, and is marked again when it is back. Clear it yourself where a panel beside the graph would go on showing it.
@@ -595,6 +599,9 @@ For those who look after such machines, as virtual desktops often are:
   drawing back where Chrome gives none, as on Linux. Chrome calls it unsafe and is going to remove it, so weigh that first.
 - Products that show a remote desktop have settings of their own and were not tried. Where the graph is text, a sentence
   over it says so.
+
+A page can have 16 graphs drawn at once in Chromium and WebKit, and in Firefox at least 20, as tried in December 2026. With more
+of them the browser stops the drawing of the oldest. A sentence in its place says so, and its text can be read.
 
 A drawing that could not be loaded, as when the network failed for a moment, is not tried again by itself. It is when the
 component is mounted anew, by a `{#key}` around it for example.

@@ -54,6 +54,9 @@
   let button = $state<HTMLButtonElement>();
   // The node the button is over. Kept when it is gone, until the next one is known: the focus is on the button
   let current = $state.raw<GraphNode>();
+  // As it is by now. The button names none that is gone: where the browser has taken the drawing away the next one is not
+  // known for long
+  const named = $derived(current && byId.get(current.id));
   let spot: Place | undefined;
   // The focus has been there, or a press: else it is only where the focus would arrive by now
   let visited = false;
@@ -332,8 +335,10 @@
       <button
         type="button"
         class={["skg-current", ring && "skg-ring"]}
-        aria-label={words.node(String(current.label ?? ""), current.type)}
-        aria-pressed={selected?.includes(current.id)}
+        aria-label={named
+          ? words.node(String(named.label ?? ""), named.type)
+          : label}
+        aria-pressed={named && selected?.includes(named.id)}
         bind:this={button}
         {onfocus}
         {onblur}

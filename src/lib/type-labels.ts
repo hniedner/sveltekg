@@ -22,13 +22,13 @@ export function textOfType<Type extends string | undefined>(
 }
 
 /**
- * What tells the entries of a list of types apart: each its own through any order of the list, also when a type is listed
- * twice, or two read the same as 1 and "1"
+ * What tells the entries of a list apart, by its types, ids or labels: each its own through any order of the list, also
+ * when one is listed twice, or two read the same as 1 and "1"
  */
-export function keysOf(types: readonly string[]): string[] {
+export function keysOf(names: readonly string[]): string[] {
   const counts = new Map<string, number>();
-  return types.map((type) => {
-    const text = String(type);
+  return names.map((name) => {
+    const text = String(name);
     const count = counts.get(text) ?? 0;
     counts.set(text, count + 1);
     return `${count} ${text}`;

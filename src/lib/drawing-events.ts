@@ -7,6 +7,7 @@ import type { SigmaEventPayload } from "sigma/types";
 import type { Drawn } from "./drawing.ts";
 import type { Drawing, DrawingEvents, Under } from "./drawing-types.ts";
 import type { DrawnGraph } from "./graph.ts";
+import { edgeUnder, nodeUnder } from "./pressed.js";
 import type { GraphNode } from "./types.ts";
 import type { View } from "./view.ts";
 
@@ -92,11 +93,9 @@ function listenToPresses(
     events.onPress(under, event.original);
   const menu = ({ event }: SigmaEventPayload, there: Under) =>
     events.onMenu(there, event.original);
-  sigma.on("downNode", (on) => {
-    const now = () => nodeAt(on.node);
-    press(on, { node: now(), now });
-  });
-  sigma.on("downEdge", (on) => press(on, { edge: edgeOf(on.edge) }));
+  const graph = () => sigma.getGraph();
+  sigma.on("downNode", (on) => press(on, nodeUnder(graph, on.node)));
+  sigma.on("downEdge", (on) => press(on, edgeUnder(graph, on.edge)));
   sigma.on("downStage", (on) => press(on, {}));
   sigma.on("rightClickNode", (on) => menu(on, { node: nodeAt(on.node) }));
   sigma.on("rightClickEdge", (on) => menu(on, { edge: edgeOf(on.edge) }));

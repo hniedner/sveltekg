@@ -145,8 +145,8 @@ test.each<[Under, string]>([
 test("a click is that of the node as it is by then, and none where it has gone since the press", () => {
   const { heard, double } = pointer();
   const renamed = { ...heart, label: "The heart" };
-  double({ node: lung, now: () => renamed });
-  double({ node: lung, now: () => renamed });
+  double({ node: lung, now: () => ({ node: renamed }) });
+  double({ node: lung, now: () => ({ node: renamed }) });
   double({ node: heart, now: () => undefined });
   expect(heard).toEqual([
     "click heart",

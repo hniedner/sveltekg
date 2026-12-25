@@ -266,6 +266,8 @@ package/dist/pointing.d.ts
 package/dist/pointing.js
 package/dist/present.d.ts
 package/dist/present.js
+package/dist/pressed.d.ts
+package/dist/pressed.js
 package/dist/programs.d.ts
 package/dist/programs.js
 package/dist/props.d.ts

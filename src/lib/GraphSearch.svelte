@@ -8,6 +8,7 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
   import { seenIn } from "./label-text.js";
   import { DEFAULT_SEARCH_MESSAGES, mergeMessages } from "./messages.js";
   import type { GraphSearchProps } from "./props.ts";
+  import { keysOf } from "./type-labels.js";
   import type { GraphNode } from "./types.ts";
 
   const { nodes, onchoose, limit, messages }: GraphSearchProps<Node> = $props();
@@ -19,6 +20,8 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
   // The user is asking: not after a choice, Escape or when the focus has left
   let asking = $state(false);
   const found = $derived(findNodes(nodes, asking ? query : "", limit));
+  // By the node, for a match that is pressed is the one that is chosen, also where another comes before it meanwhile
+  const keys = $derived(keysOf(found.matches.map((node) => node.id)));
   const open = $derived(found.matches.length > 0);
   const said = $derived.by(() => {
     if (!asking || query.trim() === "") return "";
@@ -68,7 +71,7 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
     else query = "";
   }
 
-  const keys: Readonly<Record<string, () => void>> = {
+  const acts: Readonly<Record<string, () => void>> = {
     ArrowDown: () => move(1),
     ArrowUp: () => move(-1),
     Enter: () =>
@@ -92,11 +95,11 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
 
   function onkeydown(event: KeyboardEvent): void {
     if (isTheirs(event)) return;
-    if (!Object.hasOwn(keys, event.key)) return;
+    if (!Object.hasOwn(acts, event.key)) return;
     // An empty field leaves Escape to what the search stands in, as a dialog
     if (event.key === "Escape" && query === "") return;
     event.preventDefault();
-    keys[event.key]();
+    acts[event.key]();
   }
 </script>
 
@@ -136,7 +139,7 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
           aria-label={words.label}
           tabindex="-1"
         >
-          {#each found.matches as node, index (index)}
+          {#each found.matches as node, index (keys[index])}
             <li
               id={idOf(index)}
               class={["skg-option", index === at && "skg-active"]}

@@ -5,6 +5,7 @@
   import { seenIn, written } from "./label-text.js";
   import { isAdditive, type NodeClick } from "./pointer.js";
   import { graphAsText, writtenEntries, type TextEntry } from "./text.js";
+  import { keysOf } from "./type-labels.js";
   import type { GraphViewMessages, GraphNode, MenuPoint } from "./types.ts";
 
   interface Props {
@@ -150,11 +151,12 @@
 </script>
 
 {#snippet group(heading: string, nodes: readonly GraphNode[])}
+  {@const keys = keysOf(nodes.map(({ id }) => id))}
   <li>
     <bdi>{heading}</bdi>
     <!-- Said once, when the focus comes into it, and not with each name -->
     <span role="group" aria-label={heading}>
-      {#each nodes as node, index (index)}
+      {#each nodes as node, index (keys[index])}
         <button type="button" class="skg-link" onclick={() => goTo(node.id)}>
           {linkOf(node)}
         </button>
