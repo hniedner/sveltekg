@@ -58,12 +58,20 @@ const markupOf = async (props: Partial<GraphViewProps> = {}) => {
   const { GraphView } = await import("./index.ts");
   return render(GraphView, { props: { ...ANATOMY, ...props } }).body;
 };
-// What is there to read, element by element, but for those that only keep names apart
+// Comments of Svelte's own, and elements that only keep names apart: what is beside them reads on
+const WITHIN = ["!--", "bdi>", "/bdi>"];
+// What is there to read, element by element
 const read = (markup: string) =>
   markup
-    .replace(/<\/?bdi>|<!--.*?-->/g, "")
     .split("<")
-    .map((part) => part.slice(part.indexOf(">") + 1).trim())
+    .reduce<string[]>((texts, part) => {
+      const text = part.slice(part.indexOf(">") + 1);
+      const isWithin = WITHIN.some((start) => part.startsWith(start));
+      return isWithin
+        ? [...texts.slice(0, -1), `${texts.at(-1) ?? ""}${text}`]
+        : [...texts, text];
+    }, [])
+    .map((text) => text.trim())
     .filter(Boolean);
 
 test("a server's page has the whole graph as text, each node with its type and its edges, in a part that is closed", async () => {
