@@ -34,7 +34,7 @@ all nodes in its source: [what changes for you, and the known limits](https://gi
 - The drawing works by keyboard, and below it the whole graph is there as text, also where a browser cannot draw it.
 - It needs no exception in a content-security policy of `default-src 'self'; script-src 'self'; style-src 'self'`.
 - A server render works. Every word can be replaced through `messages`.
-- `GraphView` adds about 15 kB to a page (compressed, without Svelte). The drawing and the layouts, about 162 kB, are loaded
+- `GraphView` adds about 18 kB to a page (compressed, without Svelte). The drawing and the layouts, about 168 kB, are loaded
   when a graph is shown.
 
 It needs Svelte 5.59.2 or a later Svelte 5, and supports Chrome and Edge 114, Firefox 128 and Safari 17 or later. That

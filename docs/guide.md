@@ -266,8 +266,10 @@ The application owns the state and passes it in: `selected` (ids), `spotlight` (
 neighbours is muted), `pointedNode` (the id of a node that looks as if the pointer were over it), `showNode` and `showEdge` (what they hide keeps its place; they answer true or false at once, or the view ends in an error, and protect nothing, since the page has all the data). It hears of `onnodeclick`,
 `onnodedblclick` and `onbackgroundclick`. The second argument of a click on a node says whether it is `additive`, with Ctrl, Cmd or Shift: for a selection of several. On a Mac a click with Ctrl is the secondary one, which asks for a menu: there it is Cmd or Shift. A node can be dragged and stays there until the next layout, unless `draggable={false}`. `controls={false}` takes the buttons to zoom away.
 
-Where `showNode` or `showEdge` comes to fail for a graph that is on the page already, the picture stays as it was, with what was
-about to be hidden. A `<svelte:boundary>` around `GraphView`, with a `failed` part, takes the graph away then.
+An answer of `showNode` or `showEdge` that is neither, as the number of `node.count`, is an error: write `Boolean(node.count)`. Without
+a `<svelte:boundary>` SvelteKit shows its error page in place of the whole page, and answers 500 where it happens on the server;
+elsewhere a picture that is there already stays as it was, with what was about to be hidden. With a boundary around `GraphView`
+that has a `failed` part the graph alone goes, in the browser.
 
 Over the drawing the wheel zooms and one finger moves the view, and the page does not scroll. Where the view lies in a page
 that scrolls, above all on a phone, give it `gestures="shared"`, or a finger that comes down on the drawing never gets past
@@ -743,7 +745,7 @@ page after a change of route.
 
 The drawing library is loaded in the browser only. **A server's page has the names and types of all nodes in its source**, so hand
 over there only what the visitor may read, or render the graph in the browser only: in SvelteKit within `{#if browser}`, with
-`browser` from `$app/environment`. It has the graph as text, under its summary and in words alone,
+`browser` from `$app/env` (`$app/environment` in SvelteKit 2) and a height for the element around it, as the room for the drawing then comes with the script. It has the graph as text, under its summary and in words alone,
 up to 5,000 nodes and edges together and up to 500,000 letters, counted as they are written there: a long name or type stands
 at each of its nodes and edges, though a name at the other end of an edge, and the words of `typeLabels`, by the first 200 letters only. With 2,000 nodes and 3,000 edges that is about 40 kB, compressed. A larger graph has its
 summary there, so put what matters of it in a `<noscript>` of your own if it is to be read without a script. The buttons over the

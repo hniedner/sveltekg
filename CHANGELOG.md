@@ -4,23 +4,23 @@
 
 ### What changes for you
 
-Everything that behaves otherwise than in 0.1.0. What is new and changes nothing by itself stands below.
+Everything that behaves otherwise than in 0.1.0, for who changes nothing in the application. New features stand further down, with more on each of these.
 
 #### Refused, or done more carefully
 
 **`showNode`, `showEdge`**
 
 - Before: Any answer that JavaScript takes for true showed the node: a promise, the text `"false"`, `-1`.
-- Now: Only `true` shows it. `false`, `null` and nothing hide it, and any other answer throws.
+- Now: Only `true` shows it. `false`, `null` and nothing hide it. Any other answer, also a number, is an error, and an error while a page is drawn takes more than the graph away: SvelteKit shows its error page in place of the whole page, and answers 500 where it happens on the server.
 - Who notices: Functions that answer with a number, a text or an object, or that are `async`.
-- What to do: Answer `true` or `false` at once: `node.count > 0` in place of `node.count`.
+- What to do: Answer `true` or `false` at once: `Boolean(node.count)` in place of `node.count`. TypeScript finds such functions; in JavaScript look at each. A `<svelte:boundary>` around `GraphView` keeps the rest of the page in the browser.
 
 **Names and types of all nodes stand in the source of a page rendered by a server**
 
 - Before: The page had a summary only, with the numbers of nodes and edges.
 - Now: It has the whole graph as text: the name and type of each node and all edges by relation, up to 5,000 nodes and edges together and 500,000 letters. Who opens the page, or a search engine, can read them without a click and without a script. What `showNode` and `showEdge` hide is not in it, nor is `data`.
 - Who notices: Every application that renders on a server, as SvelteKit does by default. With 2,000 nodes and 3,000 edges the page is about 40 kB larger, compressed.
-- What to do: Hand over on the server only what the visitor may read; what a `load` function of SvelteKit answers is in the source in any case. To have it as before, render the graph in the browser only: in SvelteKit `import { browser } from "$app/environment"` and `{#if browser}<GraphView … />{/if}`.
+- What to do: Hand over on the server only what the visitor may read; what a `load` function of SvelteKit answers is in the source in any case. To keep the graph out of the source, render it in the browser only: `{#if browser}<GraphView … />{/if}`, in SvelteKit 3 with `import { browser } from "$app/env"`, in SvelteKit 2 from `"$app/environment"`. The summary and the room for the drawing then come with the script too, so give the element around it a height.
 
 **Sizes**
 
@@ -34,7 +34,7 @@ Everything that behaves otherwise than in 0.1.0. What is new and changes nothing
 - Before: One that was `null`, or had a field of which no text can be made, could keep the graph from being drawn.
 - Now: It is left out and told: `unusable-node`, `unusable-edge`. An `id` is a text or a number.
 - Who notices: A `switch` over `kind` in `ondataissue` that names all kinds.
-- What to do: Add these two, and `failed-style`.
+- What to do: Add these two, whose `node` and `edge` are `unknown`, and `failed-style`, which has the node or edge in `of` and the `error`.
 
 **A style function that throws**
 
@@ -91,8 +91,8 @@ Everything that behaves otherwise than in 0.1.0. What is new and changes nothing
 
 - Before: The drawing stayed white.
 - Now: It is dark, with its labels, the map, the samples of the legend and the PNG picture.
-- Who notices: Dark pages; colours that you chose for a white ground.
-- What to do: `--skg-drawing: #ffffff` keeps it light.
+- Who notices: Pages with `color-scheme: dark`, or `light dark` for a reader whose system is dark; colours that you chose for a white ground.
+- What to do: `--skg-drawing: #ffffff` keeps it light, with black labels.
 
 **`radial` with more than about 100 nodes**
 
@@ -108,12 +108,26 @@ Everything that behaves otherwise than in 0.1.0. What is new and changes nothing
 - Who notices: Nodes with very many edges to themselves.
 - What to do: Nothing.
 
-**What `GraphSearch` says**
+**The place of `GraphSearch`**
 
-- Before: Beside the field.
-- Now: Under it, over the page, and nothing moves.
-- Who notices: Your own rules for `.skg-said` and `.skg-options`.
-- What to do: Look at them again.
+- Before: A line for what it says, as "7 nodes found", was kept free beside or under the field.
+- Now: No line is kept free: the search takes up to 32 pixels less, and what comes after it stands higher. What it says lies over the page, under the field.
+- Who notices: Pages with a search, and pictures of them; your own rules for `.skg-said` and `.skg-options`.
+- What to do: Give it a margin if you want the room back.
+
+**More names, and smaller heads of arrows**
+
+- Before: In a graph that is seen whole a name without free ground was left out. The head of an arrow went by the width of its line.
+- Now: Up to a dozen such names stand over a few lines, on a ground of their own; `radial` names the heads of families so in graphs of any size. A head is no wider than the node it points at, less a little: smaller at dots, and under wide lines at nodes of any size.
+- Who notices: Pictures that are compared.
+- What to do: Take new ones.
+
+**Without scripts**
+
+- Before: The empty drawing, the search and the choice of layouts were there and did nothing.
+- Now: They are hidden, and the graph is there as text.
+- Who notices: Readers and tests without scripts.
+- What to do: Nothing.
 
 **The overview map in a drawing under 534 pixels wide**
 
@@ -127,16 +141,16 @@ Everything that behaves otherwise than in 0.1.0. What is new and changes nothing
 **The graph as text**
 
 - Before: A link was called by its relation and its node, and types were not said.
-- Now: A link is called by its node alone, in a group with the relation's name. Where nodes have several types each entry's button says its own: "Heart, organ".
+- Now: A link is called by its node alone, in a group that is called by the relation with its colon, as "part of:". Where nodes have several types each entry says its own: "Heart, organ", in the words of `messages.node`, which so far were for the drawing's button only. A text with more than 20 buttons has one more before it and one after it, by which the keyboard passes them.
 - Who notices: Tests that find them by name; complete `messages` objects in TypeScript.
-- What to do: Look for `Heart` within the group, and for `Heart, organ` as the entry; add `toEnd` and `toStart`.
+- What to do: Look for the button `Heart` within the group `part of:`, and for `Heart, organ` as the entry, which is a button with `onnodeclick` and plain text without. A test that looks for the button `Heart` alone now finds the link in another entry. Add the texts `toEnd` and `toStart`.
 
-**sigma**
+**sigma, and how much a page loads**
 
-- Before: `~4.1.2`.
-- Now: Exactly 4.1.2.
-- Who notices: Applications that use sigma themselves.
-- What to do: Take the same, or the page loads two.
+- Before: sigma `~4.1.2`. About 16 kB at once and 163 kB when a graph is shown, compressed.
+- Now: sigma at exactly 4.1.2. About 18 kB and 168 kB.
+- Who notices: Applications updated with npm, which may keep a newer sigma beside this one, 6 kB more; those that use sigma themselves; checks of a page's size.
+- What to do: Run `npm dedupe` after the update. Use the same version of sigma if you use it yourself.
 
 ### Known limits
 
@@ -155,7 +169,7 @@ Everything that behaves otherwise than in 0.1.0. What is new and changes nothing
 - 74aa758: `GraphView` tells which node the user points at, by the mouse, a pen or the keyboard's focus: `onnodepoint` hears of the node, and of `undefined` when there is none. `pointedNode` draws a node as if the pointer were over it, for one that is pointed at in another view, such as a table. Nodes that only pass under a mouse at rest, while the view or a layout moves, no longer look hovered.
 - b6885fa: The graph as text is quicker to get through: a link to another node is called by that node alone, in a group with the name of the relation, instead of repeating the relation each time, and a text with more than 20 buttons has one before it that leads past them and one after it that leads back. Their words are the new `messages` `toEnd` and `toStart`. Tests of yours that find such a link by a name with the relation in it need the name of the node, within the group.
 - 3663d9f: `radial` with more than about 100 nodes gives each branch its share of the circle by what hangs on it: in a tree no two lines cross any more, but for those of a very large family far from the middle. The rings are larger where that needs more room, so that such a graph seen whole has smaller nodes than before.
-- b0bda62: `showNode` and `showEdge` that answer with anything but `true`, `false` or nothing at all, as a promise, a text, a number or another object, end in an error; before, they showed what they may have been about to hide. Write `showNode={(node) => node.count > 0}`, not `node.count`. The guide says that `showNode` hides and does not protect, and that `GraphSearch` finds what is in the `nodes` it is given.
+- b0bda62: `showNode` and `showEdge` that answer with anything but `true`, `false` or nothing at all, as a promise, a text, a number or another object, end in an error; before, they showed what they may have been about to hide. Write `showNode={(node) => Boolean(node.count)}`, not `node.count`. The guide says that `showNode` hides and does not protect, and that `GraphSearch` finds what is in the `nodes` it is given.
 - `gestures="shared"` leaves a plain wheel and one finger to the page, so that a page around the drawing scrolls; the wheel zooms with Ctrl or Cmd held, and two fingers move and zoom the view.
 - 90c5df7: More names in small graphs, above all in `hierarchy`: where the whole graph is seen, up to a dozen names that find no free
   ground stand over a few lines. The head of an arrow is smaller where
@@ -178,7 +192,7 @@ Everything that behaves otherwise than in 0.1.0. What is new and changes nothing
 - cdf2be5: The first picture of a graph comes earlier. At 99 nodes in `hierarchy` it takes 125 ms instead of 170 in Chromium on an Apple M4 Max. The browser makes only those programs of the drawing that it needs, and makes them side by side where it can. The picture is the same. The package now takes sigma at exactly 4.1.2, on whose inner ways this rests.
 - 660a503: The guide says where to set the tokens so that the legend has them too, which lines of SvelteKit's configuration keep its own element for route changes working under a strict policy, and where all English words stand for a translation.
 - 030b040: A `force` layout waits while its graph is hidden, as by `display: none`, and goes on when it is shown. `toPng()` with `prefers-reduced-motion`, which waits for the end of such a layout, so waits until the graph is shown.
-- 56a255e: A page loads up to 1 kB less (compressed). In `GraphView` a `layout`, `draggable` or `controls` that is `null` now takes its default, as `undefined` does; before, `null` as the layout drew nothing, and the other two were off.
+- 56a255e: In `GraphView` a `layout`, `draggable` or `controls` that is `null` now takes its default, as `undefined` does; before, `null` as the layout drew nothing, and the other two were off.
 - 44fbe54: A node that is dragged out of the drawing and let go there no longer looks as if the pointer were still over it.
 - ce532f4: The README and the guide show how to link the graph with a table, such as SvelteDT.
 - 5884965: A graph that is flown to a node while its panel slides open, at the moment when the drawing is 60 pixels high, no longer stays empty for good. On a slow machine a graph in a panel that slides open is laid out for the size at which the panel stops, and no longer for one on its way.
