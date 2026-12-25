@@ -1,0 +1,454 @@
+// Every code block of README.md and docs/guide.md does what the text around it says. The text is the documents' own; the
+// drawing only notes what it is asked for, and the packages this one does not depend on are stand-ins
+// (test/doc-stand-ins). What a browser then shows is for site/browser/. The types: doc-types.test.ts
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/svelte";
+import { createHash } from "node:crypto";
+import { existsSync, rmSync } from "node:fs";
+import { flushSync, type Component } from "svelte";
+import { afterAll, afterEach, expect, test, vi } from "vitest";
+import {
+  BLOCKS,
+  codeOf,
+  folder,
+  ROOT,
+  textOf,
+  write,
+} from "../../test/doc-blocks.ts";
+import {
+  aroundExample,
+  KEYS,
+  paneExample,
+  pictureExample,
+  pointedTable,
+} from "../../test/doc-fragments.ts";
+import dagre from "../../test/doc-stand-ins/dagre.ts";
+import { ANNOUNCER_STYLE } from "../../test/doc-stand-ins/kit-vite.ts";
+import { drawings } from "../../test/drawn-graph.ts";
+import type { GraphEdge, GraphNode } from "./index.ts";
+
+const dir = folder("doc-examples");
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const NODES: GraphNode[] = [
+  { id: "heart", label: "Heart", type: "organ" },
+  { id: "chest", label: "Chest", type: "region" },
+];
+const EDGES: GraphEdge[] = [
+  { source: "heart", target: "chest", type: "part_of" },
+];
+
+let written = 0;
+async function load<Of>(code: string, kind = "svelte"): Promise<Of> {
+  const file = write(dir, `example-${(written += 1)}.${kind}`, code);
+  return ((await import(/* @vite-ignore */ file)) as { default: Of }).default;
+}
+
+/** Mounts an example and waits for its drawing */
+async function mounted(code: string, props: object = {}) {
+  const stage = await drawings();
+  const Example = await load<Component<Record<string, unknown>>>(code);
+  const view = render(Example, props as Record<string, unknown>);
+  await stage.loaded();
+  return { ...stage, container: view.container };
+}
+
+type Stage = Awaited<ReturnType<typeof mounted>>;
+
+/** A click of the mouse on a node of the drawing */
+function click(stage: Stage, node: GraphNode): void {
+  const event = new MouseEvent("mousedown");
+  stage.events().onPress({ node }, event, false);
+  stage.events().onClick(event);
+  flushSync();
+}
+
+function doubleClick(stage: Stage, node: GraphNode): void {
+  click(stage, node);
+  const event = new MouseEvent("mousedown");
+  stage.events().onPress({ node }, event, false);
+  stage.events().onDouble(event, () => undefined);
+}
+
+const entries = () =>
+  [...document.querySelectorAll("details > ul > li")] as HTMLElement[];
+
+/** The graph as text, opened: each entry's words, without its buttons' marks */
+async function asText(): Promise<string[]> {
+  await fireEvent.click(document.querySelector("summary")!);
+  await waitFor(() => expect(entries().length).toBeGreaterThan(0));
+  return entries().map((entry) => entry.textContent.replace(/\s+/g, " "));
+}
+
+const box = (name: string) =>
+  screen.getByRole<HTMLInputElement>("checkbox", { name });
+
+type Proof = (key: string) => void | Promise<void>;
+type Statement = [says: string, proof: Proof];
+
+const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
+  [KEYS.start]: [
+    "the three nodes and how they are related are drawn and can be read",
+    async (key) => {
+      const stage = await mounted(codeOf(key));
+      expect(stage.since()).toContain("show heart valve chest");
+      expect(screen.getByRole("group", { name: "Anatomy" })).toBeTruthy();
+      const [heart, valve, chest] = await asText();
+      expect(heart).toMatch(
+        /^ ?Heart.*located in.*Chest.*part of.*Heart valve/,
+      );
+      expect(valve).toMatch(/^ ?Heart valve.*part of.*Heart/);
+      expect(chest).toMatch(/^ ?Chest.*located in.*Heart/);
+    },
+  ],
+  [KEYS.parts]: [
+    "a node chosen in the search is selected and flown to, and a layout that is chosen lays the graph out anew",
+    async (key) => {
+      const nodes = NODES.map((node) => ({ ...node, code: node.id }));
+      const stage = await mounted(codeOf(key), { nodes, edges: EDGES });
+      const field = screen.getByRole("combobox", { name: "Find a node" });
+      field.focus();
+      await fireEvent.input(field, { target: { value: "che" } });
+      stage.since();
+      await fireEvent.click(screen.getByRole("option", { name: "Chest" }));
+      expect(stage.marked().selected).toEqual(["chest"]);
+      expect(stage.since()).toContain("glide to chest");
+      const before = { ...stage.spot("chest")! };
+      await fireEvent.change(screen.getByLabelText("Layout"), {
+        target: { value: "force" },
+      });
+      await waitFor(() => expect(stage.spot("chest")).not.toEqual(before));
+    },
+  ],
+  [KEYS.installSh]: [
+    "the package that is installed has this package's name",
+    (key) => {
+      const { name } = JSON.parse(textOf("package.json")) as { name: string };
+      expect(codeOf(key).trim()).toBe(`npm install ${name}`);
+    },
+  ],
+  [KEYS.stylesheet]: [
+    "the stylesheet that is imported is one the package exports, also as it is published",
+    async (key) => {
+      const [, name, part] = /import "(@[^/]+\/[^/]+)\/([^"]+)"/.exec(
+        codeOf(key),
+      )!;
+      const pack = JSON.parse(textOf("package.json")) as {
+        name: string;
+        exports: Record<string, string>;
+        publishConfig: { exports: Record<string, { default: string }> };
+      };
+      expect(name).toBe(pack.name);
+      expect(existsSync(`${ROOT}/${pack.exports[`./${part}`]}`)).toBe(true);
+      expect(pack.publishConfig.exports[`./${part}`].default).toContain(part);
+      await load(`${codeOf(key)}export default 0;\n`, "js");
+    },
+  ],
+  [KEYS.gate]: [
+    "`pnpm gate` runs what its comment says, in that order",
+    (key) => {
+      const code = codeOf(key);
+      expect(code).toMatch(/^pnpm install\npnpm gate /);
+      const { scripts } = JSON.parse(textOf("package.json")) as {
+        scripts: Record<string, string>;
+      };
+      const run = (name: string): string =>
+        scripts[name].replace(/pnpm (?:run )?([\w:]+)/g, (_, one: string) =>
+          run(one),
+        );
+      const does: Record<string, string> = {
+        format: "prettier",
+        lint: "eslint",
+        types: "svelte-check",
+        "the site's build": "vite build --config site",
+        "unit tests": "vitest run",
+        "the package check": "scripts/pack.sh",
+        "then the browser tests": "playwright test",
+      };
+      const said = /# (.*)/.exec(code)![1].split(", ");
+      const at = said.map((word) => run("gate").indexOf(does[word] ?? word));
+      expect(said).toEqual(Object.keys(does));
+      expect(at).toEqual([...at].sort((a, b) => a - b));
+      expect(at).not.toContain(-1);
+    },
+  ],
+  [KEYS.words]: [
+    "the words for the types stand in the legend and in the graph as text",
+    async (key) => {
+      await mounted(codeOf(key), { nodes: NODES, edges: EDGES });
+      const legend = within(screen.getByRole("group", { name: "Legend" }));
+      const listed = legend.getAllByRole("listitem");
+      expect(listed.map((item) => item.textContent.trim())).toEqual([
+        "Organ",
+        "Body region",
+        "part of",
+      ]);
+      const [heart, chest] = await asText();
+      expect(heart).toMatch(/Heart, Organ.*part of.*Chest/);
+      expect(chest).toMatch(/Chest, Body region.*part of.*Heart/);
+    },
+  ],
+  [KEYS.properties]: [
+    "category, number and weight of evidence give colour, shape, size and width, never beyond their ranges",
+    async (key) => {
+      const node = (id: string, status: string, uses: number) => ({
+        id,
+        label: id,
+        data: { status, uses },
+      });
+      const nodes = [
+        node("none", "approved", 0),
+        node("half", "draft", 250),
+        node("most", "approved", 9000),
+      ];
+      const edges = [1, 20, 90].map((sources) => ({
+        source: "none",
+        target: "half",
+        type: `${sources}`,
+        data: { sources },
+      }));
+      const stage = await mounted(codeOf(key), { nodes, edges });
+      const { nodes: looks, edges: lines } = stage.styled();
+      expect(looks.map((look) => [look.color, look.shape, look.size])).toEqual([
+        ["#15803d", "circle", 6],
+        ["#b45309", "diamond", 12],
+        ["#15803d", "circle", 18],
+      ]);
+      expect(lines.map((line) => line.width)).toEqual([1, 5, 5]);
+      const listed = [
+        ...stage.container.querySelectorAll("ul:not([class]) > li"),
+      ];
+      expect(listed.map((item) => item.textContent.trim())).toEqual([
+        "approved",
+        "draft",
+      ]);
+    },
+  ],
+  [KEYS.ownLayout]: [
+    "each node stands where the layout library (a stand-in for dagre) has it, its y turned: sources on top",
+    async (key) => {
+      const edges = [...EDGES, { ...EDGES[0], type: "another" }];
+      const laid = vi.spyOn(dagre, "layout");
+      const stage = await mounted(codeOf(key), { nodes: NODES, edges });
+      expect(stage.spot("heart")!.y).toBeGreaterThan(stage.spot("chest")!.y);
+      // Every edge is the library's to see, two between the same nodes too
+      expect(laid.mock.calls[0][0].edges.size).toBe(2);
+    },
+  ],
+  [KEYS.open]: [
+    "a double click adds the neighbours and has them fitted, and opening a node again adds nothing",
+    async (key) => {
+      const [heart, chest] = NODES;
+      const [lung, liver] = ["lung", "liver"].map((id) => ({ id, label: id }));
+      const inChest = { source: "lung", target: "chest", type: "part_of" };
+      const byLiver = { source: "liver", target: "heart", type: "part_of" };
+      const around: Record<string, object> = {
+        heart: { nodes: [chest, liver], edges: [...EDGES, byLiver] },
+        chest: { nodes: [heart, lung], edges: [...EDGES, inChest] },
+      };
+      const load = vi.fn((id: string) => Promise.resolve(around[id]));
+      // A node that is given twice is left out of the drawing, and warned of
+      const warned = vi.spyOn(console, "warn");
+      const stage = await mounted(codeOf(key), { load });
+      const summary = () =>
+        document.querySelector("summary")!.textContent.trim();
+      doubleClick(stage, heart);
+      await waitFor(() =>
+        expect(summary()).toBe("Graph as text: 3 nodes, 2 edges"),
+      );
+      for (const times of [1, 2]) {
+        stage.since();
+        doubleClick(stage, chest);
+        await waitFor(() => expect(load).toHaveBeenCalledTimes(1 + times));
+        // What is in view is the opened node with its neighbours, not the whole graph
+        const heard: string[] = [];
+        await waitFor(() => {
+          heard.push(...stage.since());
+          expect(heard.filter((one) => one.startsWith("fit ")).at(-1)).toMatch(
+            /^fit (?=.*chest)(?=.*heart)(?=.*lung)/,
+          );
+        });
+        expect(summary()).toBe("Graph as text: 4 nodes, 3 edges");
+        expect(warned).not.toHaveBeenCalled();
+      }
+    },
+  ],
+  [KEYS.menu]: [
+    "the menu's item acts on the very node the menu was opened for, and the menu closes",
+    async (key) => {
+      const expand = vi.fn();
+      await mounted(codeOf(key), { nodes: NODES, edges: EDGES, expand });
+      await asText();
+      for (const node of [NODES[1], NODES[0]]) {
+        await fireEvent.click(
+          screen.getByRole("button", {
+            name: `Actions for ${node.label}`,
+          }),
+        );
+        const menu = screen.getByRole("menu", { name: node.label });
+        await fireEvent.click(
+          within(menu).getByRole("menuitem", { name: "Expand" }),
+        );
+        expect(expand.mock.lastCall![0]).toBe(node);
+        expect(screen.queryByRole("menu")).toBeNull();
+      }
+    },
+  ],
+  [KEYS.table]: [
+    "with a stand-in for SvelteDT: selection and what is shown are one for the table and the graph",
+    async (key) => {
+      const stage = await mounted(codeOf(key));
+      await fireEvent.click(box("Heart"));
+      expect(stage.marked().selected).toEqual(["heart"]);
+      click(stage, { id: "chest", label: "Chest" });
+      expect(box("Chest").checked).toBe(true);
+      await fireEvent.click(box("All rows"));
+      expect(stage.marked().selected).toEqual(["heart", "valve", "chest"]);
+      await fireEvent.click(box("All rows"));
+      expect(stage.marked().selected).toEqual([]);
+      const before = { ...stage.spot("heart")! };
+      await fireEvent.click(box("Parts"));
+      expect(
+        screen.queryByRole("checkbox", { name: "Heart valve" }),
+      ).toBeNull();
+      expect(document.querySelector("summary")!.textContent.trim()).toBe(
+        "Graph as text: 2 nodes, 1 edge",
+      );
+      expect(stage.spot("heart")).toEqual(before);
+    },
+  ],
+  [KEYS.pointed]: [
+    "with a stand-in for SvelteDT: pointing on either side marks the other",
+    async () => {
+      const stage = await mounted(pointedTable());
+      const row = () => box("Chest").closest("tr")!;
+      await fireEvent.pointerEnter(row());
+      expect(stage.given()).toBe("chest");
+      await fireEvent.pointerLeave(row());
+      expect(stage.given()).toBeUndefined();
+      stage.point({ id: "chest", label: "Chest" });
+      flushSync();
+      expect(row().getAttribute("aria-current")).toBe("true");
+      stage.point();
+      flushSync();
+      expect(row().getAttribute("aria-current")).toBe("false");
+    },
+  ],
+  [KEYS.around]: [
+    "a node and its neighbours, either way, are what the view fits",
+    async () => {
+      const around = await load<(...of: unknown[]) => void>(
+        aroundExample(),
+        "ts",
+      );
+      const graph = { fitNodes: vi.fn<(ids: readonly string[]) => void>() };
+      const edges = [
+        { source: "a", target: "b" },
+        { source: "c", target: "a" },
+        { source: "c", target: "d" },
+      ];
+      around(graph, edges, "a");
+      expect(new Set(graph.fitNodes.mock.lastCall![0])).toEqual(
+        new Set(["a", "b", "c"]),
+      );
+    },
+  ],
+  [KEYS.picture]: [
+    "a PNG of the whole graph is downloaded as graph.png",
+    async () => {
+      const save = await load<(graph: unknown) => Promise<void>>(
+        pictureExample(),
+        "ts",
+      );
+      const toPng = vi.fn(() => Promise.resolve(new Blob(["png"])));
+      const blobs: unknown[] = [];
+      vi.spyOn(URL, "createObjectURL").mockImplementation((of) => {
+        blobs.push(of);
+        return "blob:picture";
+      });
+      const revoke = vi.spyOn(URL, "revokeObjectURL");
+      const saved: string[] = [];
+      vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(
+        function (this: HTMLAnchorElement) {
+          saved.push(`${this.download} ${this.href}`);
+        },
+      );
+      await save({ toPng });
+      expect(toPng.mock.calls).toEqual([[{ whole: true }]]);
+      expect(blobs).toEqual([await toPng.mock.results[0].value]);
+      expect(saved).toEqual(["graph.png blob:picture"]);
+      expect(revoke.mock.calls).toEqual([["blob:picture"]]);
+    },
+  ],
+  [KEYS.paneCss]: [
+    "the rule reaches the pane that holds the graph, gives it a height and tells the graph to take all of it",
+    async (key) => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(codeOf(key));
+      const [rule] = sheet.cssRules as unknown as CSSStyleRule[];
+      const stage = await mounted(paneExample(), {
+        nodes: NODES,
+        edges: EDGES,
+      });
+      // The share is one of the element around the graph
+      const around = stage.container.querySelector(".skg")!.parentElement!;
+      expect(around.matches(rule.selectorText)).toBe(true);
+      expect(rule.style.getPropertyValue("--skg-height")).toBe("100%");
+      expect(rule.style.height).not.toBe("");
+    },
+  ],
+  [KEYS.pane]: [
+    "the graph in a pane is a hierarchy, the ranks side by side or one over the other",
+    async () => {
+      const onlyRanks = { nodes: NODES, edges: EDGES };
+      const stage = await mounted(paneExample(), onlyRanks);
+      const [child, parent] = ["heart", "chest"].map((id) => stage.spot(id)!);
+      // From child to parent: the parent is on top or at the left, in line with its only child
+      expect(parent.y > child.y || parent.x < child.x).toBe(true);
+      expect(parent.y === child.y || parent.x === child.x).toBe(true);
+    },
+  ],
+  [KEYS.policy]: [
+    "with stand-ins for SvelteKit: the policy lets the style of its route announcer, and no other",
+    async (key) => {
+      const config = await load<{
+        plugins: {
+          config: { csp: { directives: Record<string, string[]> } };
+        }[];
+      }>(codeOf(key), "js");
+      const { directives } = config.plugins[0].config.csp;
+      const hash = createHash("sha256")
+        .update(ANNOUNCER_STYLE)
+        .digest("base64");
+      expect(directives["style-src-attr"]).toEqual([
+        "unsafe-hashes",
+        `sha256-${hash}`,
+      ]);
+      expect(directives["style-src"]).toEqual(["self"]);
+    },
+  ],
+};
+
+test("every code block of the documents has a statement, and every statement a block", () => {
+  expect(BLOCKS.map(({ key }) => key).sort()).toEqual(
+    Object.keys(STATEMENTS).sort(),
+  );
+});
+
+const EXAMPLES = Object.entries(STATEMENTS).map(
+  ([key, [says, proof]]) => [key, says, proof] as const,
+);
+
+test.each(EXAMPLES)("%s: %s", async (key, _, proof) => {
+  expect.hasAssertions();
+  await proof(key);
+});
