@@ -48,25 +48,6 @@ export function actOnce(list: HTMLElement): void {
   });
 }
 
-type Fence = readonly [WebGL2RenderingContext, WebGLSync | null];
-
-// What the drawings in here have yet to do: in software it may take seconds after the page has ordered it, and the page's
-// own picture waits for it
-const fencesIn = (view: Element): Fence[] =>
-  [...view.querySelectorAll("canvas")].flatMap((canvas) => {
-    const gl = canvas.getContext("webgl2");
-    if (!gl) return [];
-    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-    gl.flush();
-    return [[gl, fence] as const];
-  });
-
-// One that is lost has nothing more to do
-const isDone = ([gl, fence]: Fence): boolean =>
-  !fence ||
-  gl.isContextLost() ||
-  gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.SIGNALED;
-
 /** From when on what is seen is what there is, by the time of events */
 export class Seen {
   #since = -Infinity;
@@ -76,29 +57,67 @@ export class Seen {
     return this.#since;
   }
 
-  /**
-   * What had the focus in this element is another thing by now, which nobody sees before there is a picture of it: when the
-   * drawings have done what they had to by the next frame, and by the one after that, since the view may go to its place
-   */
-  changed(element: Element): void {
+  /** What had the focus is another thing by now, which nobody sees before the page has had a picture since */
+  changed(): void {
     this.#since = Infinity;
-    const view = element.closest(".skg") ?? element;
-    const wait = (times: number) =>
-      this.#next(() => {
-        const fences = fencesIn(view);
-        const look = () => {
-          if (!fences.every(isDone)) this.#next(look);
-          else if (times > 1) wait(times - 1);
-          else this.#since = performance.now();
-        };
-        this.#next(look);
+    cancelAnimationFrame(this.#frame);
+    this.#frame = requestAnimationFrame(() => {
+      this.#frame = requestAnimationFrame(() => {
+        this.#since = performance.now();
       });
-    wait(2);
+    });
+  }
+}
+
+// Sooner nobody answers to what they see or hear, in milliseconds
+const REACTION = 500;
+
+/**
+ * Whether a key is meant for the node that has the focus by now: not where the one before it has gone, before the user has
+ * seen that, or has gone on
+ */
+export class Meaning {
+  readonly #seen = new Seen();
+  #isFree = true;
+  #isMissed = false;
+  #pressed = 0;
+
+  /** What is handled now, which may have been pressed long ago on a busy page */
+  hear({ timeStamp }: Event): void {
+    this.#pressed = timeStamp;
   }
 
-  #next(then: () => void): void {
-    cancelAnimationFrame(this.#frame);
-    this.#frame = requestAnimationFrame(then);
+  get isMeant(): boolean {
+    return this.#isFree || this.#pressed >= this.#seen.since + REACTION;
+  }
+
+  /** The node has gone, from under the focus or while that was elsewhere, as in its menu or in a dialog */
+  gone(isHere: boolean): void {
+    this.#isMissed = !isHere;
+    if (!isHere) return;
+    this.#isFree = false;
+    this.#seen.changed();
+  }
+
+  /** The focus has come */
+  arrive(): void {
+    if (this.#isMissed) this.gone(true);
+  }
+
+  /** The graph has been out of sight until now */
+  back(): void {
+    if (!this.#isFree) this.#seen.changed();
+  }
+
+  /** An arrow key, if it was pressed since */
+  step(): void {
+    this.#isFree ||= this.#pressed >= this.#seen.since;
+  }
+
+  /** The pointer has chosen the node */
+  choose(): void {
+    this.#isFree = true;
+    this.#isMissed = false;
   }
 }
 

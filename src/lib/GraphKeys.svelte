@@ -6,7 +6,7 @@
   import type { Place } from "./layout/place.ts";
   import { knowHeights } from "./own-height.js";
   import type { Handlers } from "./pointer.ts";
-  import { Seen } from "./press-list.js";
+  import { Meaning } from "./press-list.js";
   import type { GraphViewMessages, GraphNode, MenuPoint } from "./types.ts";
 
   interface Props {
@@ -47,8 +47,6 @@
   // The least size of the button, and how far it reaches beyond its node, in pixels
   const LEAST = 24;
   const BEYOND = 5;
-  // Sooner nobody answers to what they see or hear, in milliseconds
-  const SOON = 500;
 
   const uid = $props.id();
   // Until the drawing is there no key does anything
@@ -75,17 +73,7 @@
   let left: string | undefined;
   // Until when the page scrolls to the button, in the time of `performance.now()`: a glide of the view takes 500 ms
   let until = 0;
-  // Since when the user sees what has the focus: a key before that, or right after, is not meant for this node
-  const seen = new Seen();
-  // The user has gone on since
-  let isFree = false;
-  function passBy(): void {
-    isFree = false;
-    seen.changed(box!);
-  }
-  // When what is handled now was pressed: the page may have been busy since
-  let pressed = 0;
-  const isMeant = () => isFree || pressed >= seen.since + SOON;
+  const meaning = new Meaning();
 
   const isFocused = () => button?.matches(":focus") ?? false;
 
@@ -154,12 +142,13 @@
   }
 
   // Without another node the button waits where it is
+  const heir = () => (spot ? nearestTo(spot) : arrival());
   function replace(): void {
-    const node = spot ? nearestTo(spot) : arrival();
-    if (node && isFocused()) {
-      passBy();
-      goTo(node);
-    } else current = node ?? current;
+    const node = heir();
+    const isHere = isFocused();
+    if (visited) meaning.gone(isHere);
+    if (node && isHere) goTo(node);
+    else current = node ?? current;
   }
 
   // Untracked: the drawing may be drawn within an effect
@@ -171,12 +160,17 @@
   $effect(() => {
     if (due && !arranging) untrack(arrive);
   });
+  // What went while the graph was out of sight is seen only now
+  $effect(() => {
+    if (!arranging) meaning.back();
+  });
 
   // Where the ring is, its node has its label
   $effect(() => drawing?.current(focused && ring ? current?.id : undefined));
 
   function onfocus({ relatedTarget }: FocusEvent): void {
     focused = true;
+    meaning.arrive();
     const before = left;
     left = undefined;
     if (before !== undefined && (!relatedTarget || isMenu(relatedTarget)))
@@ -188,11 +182,9 @@
     }
   }
 
-  // The node may have given way meanwhile, as one that goes while its menu is open
+  // The node may have given way meanwhile
   function back(before: string): void {
-    if (before === current?.id) return;
-    passBy();
-    arriveOrWait();
+    if (before !== current?.id) arriveOrWait();
   }
 
   function arriveOrWait(): void {
@@ -216,6 +208,7 @@
     const other = node.id !== current?.id;
     current = node;
     visited = true;
+    meaning.choose();
     put();
     return other ? node : undefined;
   }
@@ -242,14 +235,14 @@
     const spots = drawing!.spots();
     const there = nodeOf(nextNode(spots, node.id, ON_SCREEN[to]));
     if (!there) return;
-    isFree ||= pressed >= seen.since;
+    meaning.step();
     show(there);
   }
 
   // On the node as the application has it by now, and not on one that is gone, whose place the drawing still holds
   const click = ({ id }: GraphNode, additive = false) => {
     const node = byId.get(id);
-    if (node && isMeant()) clicks.click(node, { additive });
+    if (node && meaning.isMeant) clicks.click(node, { additive });
   };
 
   // A key has asked for the menu, for which many browsers send an event as well
@@ -259,12 +252,12 @@
   function menu({ id }: GraphNode): void {
     const { x, y, width, height } = button!.getBoundingClientRect();
     const node = byId.get(id);
-    if (node && isMeant())
+    if (node && meaning.isMeant)
       onmenu?.(node, { x: x + width / 2, y: y + height / 2 });
   }
 
   function oncontextmenu(event: MouseEvent): void {
-    pressed = event.timeStamp;
+    meaning.hear(event);
     if (!onmenu || !current) return;
     event.preventDefault();
     // Without a key it is assistive technology that asks
@@ -292,7 +285,7 @@
       if (!held) menu(node);
     },
     enter: ({ id }, _, held) => {
-      const node = held || !isMeant() ? undefined : byId.get(id);
+      const node = held || !meaning.isMeant ? undefined : byId.get(id);
       if (node && !clicks.dblclick(node, { additive: false })) click(node);
     },
   };
@@ -312,7 +305,7 @@
   }
 
   function onkeydown(event: KeyboardEvent): void {
-    pressed = event.timeStamp;
+    meaning.hear(event);
     keyed ||= event.key === "Enter" || event.key === " ";
     const what = wanted(event);
     told = false;
@@ -324,7 +317,7 @@
 
   // Of assistive technology: a key has done what it does
   function onclick(event: MouseEvent): void {
-    pressed = event.timeStamp;
+    meaning.hear(event);
     if (!keyed) click(current!);
   }
 

@@ -5,59 +5,37 @@ import { freshOnly, Seen } from "./press-list.ts";
 
 afterEach(() => vi.restoreAllMocks());
 
-/** A drawing whose browser is done with what it was ordered when it is told so */
-function drawing() {
-  const view = document.createElement("div");
-  view.className = "skg";
-  const inner = view.appendChild(document.createElement("div"));
-  const canvas = view.appendChild(document.createElement("canvas"));
-  view.append(document.createElement("canvas"));
-  const state = { isDone: false, isLost: false, fences: 0, flushed: 0 };
-  const gl = {
-    ...{ SYNC_GPU_COMMANDS_COMPLETE: 1, SYNC_STATUS: 2, SIGNALED: 3 },
-    fenceSync: () => ({ number: (state.fences += 1) }),
-    flush: () => (state.flushed += 1),
-    isContextLost: () => state.isLost,
-    getSyncParameter: () => (state.isDone ? 3 : 4),
-  };
-  canvas.getContext = ((kind: string) =>
-    kind === "webgl2" ? gl : null) as unknown as typeof canvas.getContext;
-  return { inner, state };
-}
 const frames = async (count: number) => {
   for (let i = 0; i < count; i += 1)
     await new Promise((done) => requestAnimationFrame(done));
 };
 
-test.each(["isDone", "isLost"] as const)(
-  "a change counts as seen only once the drawings beside it have caught up, twice, or are gone: %s",
-  async (how) => {
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
-    const { inner, state } = drawing();
-    const seen = new Seen();
-    expect(seen.since).toBe(-Infinity);
-    seen.changed(inner);
-    await frames(8);
-    // What is not sent off may never be done
-    expect([seen.since, state.fences, state.flushed]).toEqual([Infinity, 1, 1]);
-    const before = performance.now();
-    state[how] = true;
-    await frames(5);
-    expect(state.fences).toBe(2);
-    expect(seen.since).toBeGreaterThanOrEqual(before);
-    expect(seen.since).toBeLessThanOrEqual(performance.now());
-  },
-);
+test("a change counts as seen with the frame after next, and asks no canvas beside it for anything", async () => {
+  const asked = vi.spyOn(HTMLCanvasElement.prototype, "getContext");
+  const view = document.createElement("div");
+  view.className = "skg";
+  view.append(document.createElement("canvas"));
+  document.body.append(view);
+  const seen = new Seen();
+  expect(seen.since).toBe(-Infinity);
+  const before = performance.now();
+  seen.changed();
+  expect(seen.since).toBe(Infinity);
+  await frames(3);
+  expect(seen.since).toBeGreaterThanOrEqual(before);
+  expect(seen.since).toBeLessThanOrEqual(performance.now());
+  expect(asked).not.toHaveBeenCalled();
+  view.remove();
+});
 
 test("of two changes the later one counts", async () => {
   const seen = new Seen();
-  const element = document.createElement("div");
-  seen.changed(element);
-  await frames(3);
-  seen.changed(element);
-  await frames(2);
+  seen.changed();
+  await frames(1);
+  seen.changed();
+  await frames(1);
   expect(seen.since).toBe(Infinity);
-  await frames(4);
+  await frames(3);
   expect(seen.since).toBeLessThan(Infinity);
 });
 
@@ -71,7 +49,7 @@ test("Space that was pressed too soon does nothing either when it is let go late
     return list.dispatchEvent(event);
   };
   expect(goesOn("keyup")).toBe(true);
-  seen.changed(list);
+  seen.changed();
   expect(goesOn("keydown")).toBe(false);
   await frames(6);
   expect(goesOn("keyup")).toBe(false);

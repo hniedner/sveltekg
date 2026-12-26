@@ -23,7 +23,7 @@
 **The focus in the graph as text**
 
 - Before: When the entry that had the focus went, the name of the next one had it, and Enter or Space, which may have been on their way, clicked that node. When the edge of a focused link went, Enter closed the text.
-- Now: The focus goes to the entry itself, the one in that place or the one that the link was in, and Enter and Space run nothing. Where none of the entries is left the list has the focus, and where all nodes are hidden the view. The summary, on which Enter closes the text, no longer gets it by itself, neither when a button of a long text goes or the text closes for having grown too long, nor when the drawing fails, nor from a menu whose node has gone: the text or the view has it. In the drawing the half second in which no key acts on the neighbour of a node that has gone counts by when the key was pressed, also on a busy page, begins with the first picture without that node, and begins anew when the focus comes back from a menu whose node went meanwhile.
+- Now: The focus goes to the entry itself, the one in that place or the one that the link was in, and Enter and Space run nothing. Where none of the entries is left the list has the focus, and where all nodes are hidden the view. The summary, on which Enter closes the text, no longer gets it by itself, neither when a button of a long text goes or the text closes for having grown too long, nor when the drawing fails, nor from a menu whose node has gone: the text or the view has it. In the drawing the half second in which no key acts on the neighbour of a node that has gone counts by when the key was pressed, also on a busy page, begins when the page shows the graph without that node, and begins anew when the focus comes back, as from a menu or a dialog, to a node that has gone meanwhile.
 - Who notices: Who uses the keyboard: Tab goes on to the name in the entry. Tests that expect the focus on a button or on the summary.
 - What to do: Nothing.
 
@@ -50,6 +50,7 @@ Those of 0.2.0, further down, hold for this release too. Besides them:
 - **`force` where the browser draws in software and does not say so** moves slowly until it rests: about 50 seconds for 1,000 nodes with 2,000 edges on a slow machine. The page answers meanwhile.
 - **Thousands of long names of very many short words** still take their time in Firefox and Safari: 4,000 in Arabic about 10 seconds, once. Usual names take less than one.
 - **Thousands of nodes of one parent that are all selected at once** in `hierarchy` make the page stand still for about 5 seconds at 4,000.
+- **In a browser that draws in software** the picture of a thousand nodes or more can come later than that half second. Who presses Enter without a look at what has the focus by then may be at the neighbour.
 - **A type that is the number 0** is not said in the graph as text; the text `"0"` is.
 - **Several records that are no objects**, as `null` twice, are told to `ondataissue` as one.
 - **Hundreds of edges between the same two nodes** under `force` make a band that runs out of the view.

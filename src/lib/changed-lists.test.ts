@@ -406,6 +406,71 @@ test("keys that were pressed before anything was seen of the change act on no no
   now.mockRestore();
 });
 
+test("where the node goes while the focus is in a dialog of the application's, the first keys after that are not for its neighbour", async () => {
+  const { heard, doubled, button, show } = shown({ selected: ["b"] });
+  const own = button();
+  own.focus();
+  const outside = document.body.appendChild(document.createElement("button"));
+  outside.focus();
+  await show([
+    { id: "a", label: "a" },
+    { id: "c", label: "c" },
+  ]);
+  const now = vi.spyOn(performance, "now").mockReturnValue(20_000);
+  own.focus();
+  await pressAt("Enter", 20_010);
+  await pictured();
+  await pressAt("Enter", 20_400);
+  expect(doubled).toEqual([]);
+  await pressAt("Enter", 20_600);
+  expect(doubled).toHaveLength(1);
+  // Nothing has gone since
+  outside.focus();
+  now.mockReturnValue(30_000);
+  own.focus();
+  await pressAt("Enter", 30_010);
+  expect(doubled).toHaveLength(2);
+  expect(heard.at(-1)).toMatch(/^double [ac]$/);
+  now.mockRestore();
+  outside.remove();
+});
+
+test("where the graph was out of sight when the node went, the half second begins when it is back", async () => {
+  const { doubled, button, show, arrange, arranged } = shown({
+    selected: ["b"],
+  });
+  button().focus();
+  const now = vi.spyOn(performance, "now").mockReturnValue(10_000);
+  await arrange();
+  await show([
+    { id: "a", label: "a" },
+    { id: "c", label: "c" },
+  ]);
+  await pictured();
+  now.mockReturnValue(12_000);
+  await arranged({ a: { x: 0, y: 50 }, c: { x: 200, y: 50 } });
+  await pressAt("Enter", 12_010);
+  await pictured();
+  await pressAt("Enter", 12_400);
+  expect(doubled).toEqual([]);
+  await pressAt("Enter", 12_600);
+  expect(doubled).toHaveLength(1);
+  now.mockRestore();
+});
+
+test("a press on a node frees the keys for it at once", async () => {
+  const { doubled, button, show, press } = shown({ selected: ["b"] });
+  button().focus();
+  const now = vi.spyOn(performance, "now").mockReturnValue(10_000);
+  const [a, c] = ["a", "c"].map((id) => ({ id, label: id }));
+  await show([a, c]);
+  await pictured();
+  press(a);
+  await pressAt("Enter", 10_100);
+  expect(doubled).toHaveLength(1);
+  now.mockRestore();
+});
+
 test("where the entry of the legend that has the focus goes, the legend has it", async () => {
   const props = { nodeTypes: ["a", "b"], ontoggle: () => undefined };
   const { rerender } = render(GraphLegend, props);
