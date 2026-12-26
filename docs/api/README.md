@@ -1410,7 +1410,7 @@ Something in the application's data or styles that is not drawn as given
 
 \{ `kind`: `"unusable-node"`; `node`: `unknown`; \}
 
-No object, without an id, or its id, label or type cannot be read or written as text: it is left out. `nodes` itself where it is no list
+No object, without an id, or its id, label or type cannot be read or written as text, or its id or type has 16,384 letters or more: it is left out. `nodes` itself where it is no list
 
 ***
 
@@ -1418,7 +1418,7 @@ No object, without an id, or its id, label or type cannot be read or written as 
 
 \{ `edge`: `unknown`; `kind`: `"unusable-edge"`; \}
 
-No object, or one of its fields cannot be read or written as text: it is left out. `edges` itself where it is no list
+No object, or one of its fields cannot be read or written as text, or its type or label has 16,384 letters or more: it is left out. `edges` itself where it is no list
 
 ***
 

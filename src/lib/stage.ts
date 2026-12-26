@@ -210,7 +210,7 @@ export function optionsOf(
   given: LayoutOptions | null | undefined,
 ): LayoutOptions {
   if (!given) return {};
-  const keys = quiet(() => Object.keys(given)) ?? [];
+  const keys = new Set(quiet(() => Object.keys(given)));
   // Those that the layouts read by name: in a class they are accessors, which are no keys of its object
   const known = OPTIONS.filter((name) => quiet(() => name in given));
   // One that cannot be read is not given
@@ -223,6 +223,6 @@ export function optionsOf(
   );
   const options: LayoutOptions = Object.fromEntries(all.filter(isGiven));
   // What a class holds besides is in its object alone
-  const isChanged = all.some((one) => keys.includes(one[0]) && !isGiven(one));
+  const isChanged = all.some((one) => keys.has(one[0]) && !isGiven(one));
   return isChanged ? options : ownedBy(options, given);
 }

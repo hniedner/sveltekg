@@ -1,4 +1,4 @@
-import { quiet, type GraphData } from "./data.js";
+import { isShort, quiet, type GraphData } from "./data.js";
 import { written } from "./label-text.js";
 import { typeLabelsOf } from "./type-labels.js";
 import type {
@@ -68,7 +68,7 @@ const isUpTo = (most: number) => (value: unknown) =>
   (typeof value === "number" && value >= THINNEST && value <= most);
 const isSize = isUpTo(LARGEST);
 const USABLE: Readonly<Record<string, (value: unknown) => boolean>> = {
-  shape: (value) => SHAPES.has(value),
+  shape: (value) => isShort(value) && SHAPES.has(value),
   color: isColor,
   size: (value) => isSize(value) && value !== 0,
   borderColor: isColor,

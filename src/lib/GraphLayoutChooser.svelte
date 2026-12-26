@@ -4,7 +4,7 @@ Chooses the layout. Its props are {@link GraphLayoutChooserProps}.
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { listOf, quiet } from "./data.js";
+  import { isShort, listOf, quiet } from "./data.js";
   import { DEFAULT_LAYOUT_MESSAGES, mergeMessages } from "./messages.js";
   import type { GraphLayoutChooserProps } from "./props.ts";
   import type { GraphLayout } from "./types.ts";
@@ -16,7 +16,7 @@ Chooses the layout. Its props are {@link GraphLayoutChooserProps}.
     onchoose,
     messages,
   }: GraphLayoutChooserProps = $props();
-  const isName = (one: unknown) => typeof one === "string";
+  const isName = (one: unknown) => typeof one === "string" && isShort(one);
   const layouts = $derived((listOf(given) ?? []).filter(isName));
   const layout = $derived(isName(current) ? current : undefined);
   const resolved = $derived(isName(active) ? active : undefined);

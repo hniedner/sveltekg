@@ -4,7 +4,7 @@
   generics="Node extends GraphNode = GraphNode, Edge extends GraphEdge = GraphEdge"
 >
   import { untrack } from "svelte";
-  import { listOf, textIn, usableData } from "./data.js";
+  import { namesOf, textIn, usableData } from "./data.js";
   import { passFocusOn } from "./focus.js";
   import GraphControls from "./GraphControls.svelte";
   import GraphKeys from "./GraphKeys.svelte";
@@ -89,7 +89,7 @@
       edgeStyle: forOwn(sameEdgeStyle),
     }),
   );
-  const chosen = $derived(listOf(selected));
+  const chosen = $derived(namesOf(selected));
   const sameOptions = $derived(layoutOptions);
   const options = $derived(optionsOf(sameOptions));
   const givenLayout = $derived(layout ?? "auto");
@@ -168,7 +168,7 @@
    * passed over; without any other it moves nothing, nor where there is no drawing. All nodes are the whole graph
    */
   export function fitNodes(ids: readonly string[]): void {
-    ask({ to: listOf(ids) ?? [], zoom: 0 });
+    ask({ to: namesOf(ids) ?? [], zoom: 0 });
   }
 
   /**

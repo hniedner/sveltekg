@@ -175,9 +175,9 @@ export type DataIssue<
   Node extends GraphNode = GraphNode,
   Edge extends GraphEdge = GraphEdge,
 > =
-  /** No object, without an id, or its id, label or type cannot be read or written as text: it is left out. `nodes` itself where it is no list */
+  /** No object, without an id, or its id, label or type cannot be read or written as text, or its id or type has 16,384 letters or more: it is left out. `nodes` itself where it is no list */
   | { readonly kind: "unusable-node"; readonly node: unknown }
-  /** No object, or one of its fields cannot be read or written as text: it is left out. `edges` itself where it is no list */
+  /** No object, or one of its fields cannot be read or written as text, or its type or label has 16,384 letters or more: it is left out. `edges` itself where it is no list */
   | { readonly kind: "unusable-edge"; readonly edge: unknown }
   /** Its id is taken: the first node with an id is drawn */
   | { readonly kind: "duplicate-node"; readonly node: Node }

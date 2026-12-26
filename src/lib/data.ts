@@ -27,6 +27,18 @@ export const listOf = <Item>(
 ): Item[] | undefined =>
   typeof given === "string" || !given ? undefined : quiet(() => [...given]);
 
+// From so many letters on Node knows a text by its length alone until it has compared it whole. Thousands of them that begin
+// alike hold a server up for many seconds, also where they are only looked up, in a Map, a Set or an object
+const TOO_LONG = 16_384;
+/** Not so for what is no text: a type may be a number */
+export const isShort = (one: unknown): boolean =>
+  typeof one !== "string" || one.length < TOO_LONG;
+
+/** A list of the application's as `listOf`, of ids or types: no node or edge has one that is too long */
+export const namesOf = (
+  given: Iterable<string> | null | undefined,
+): string[] | undefined => listOf(given)?.filter(isShort);
+
 // A list in a list may be so deep that making a text of it fails, or fails only where it is asked for from further down
 const isNested = (value: unknown): boolean =>
   Array.isArray(value) && value.some(Array.isArray);
@@ -64,7 +76,7 @@ export function edgeKeys(): (
 }
 
 export const isId = (id: unknown): id is string =>
-  typeof id === "string" || typeof id === "number";
+  (typeof id === "string" && isShort(id)) || typeof id === "number";
 
 type Fields = Readonly<Record<string, unknown>>;
 const isObject = (value: unknown): value is Fields =>
@@ -83,14 +95,19 @@ export function textsOnce(): TextOf {
   };
 }
 
-// Whole: it tells an edge from others
 const labelOf = (label: unknown, textOf: TextOf) =>
   isNothing(label) ? undefined : textOf(label);
+
+/** The text itself. One that is too long is refused and not cut: two that differ further on would be one */
+export function short(text: string): string {
+  if (!isShort(text)) throw new TypeError("The text is too long.");
+  return text;
+}
 
 // Whole, for it is looked up. A number stays one, as in the options that name types, and `false` is none
 function typeOf(type: unknown, textOf: TextOf): string | undefined {
   if (isNothing(type)) return undefined;
-  const text = textOf(type);
+  const text = short(textOf(type));
   return isObject(type) ? text : (type as string);
 }
 
@@ -113,10 +130,12 @@ function edgeOf(
 ): GraphEdge {
   textOf(source);
   textOf(target);
+  const text = labelOf(label, textOf);
   return {
     source: source as string,
     target: target as string,
-    label: labelOf(label, textOf),
+    // Whole: it tells an edge from others
+    label: text && short(text),
     type: typeOf(type, textOf),
   };
 }
@@ -161,8 +180,9 @@ export function usableData(
   const all = recordsOf(edges, edgeOf, (one) =>
     issues.push({ kind: "unusable-edge", edge: one }),
   );
+  const isThere = (id: string) => isShort(id) && byId.has(id);
   const usable = all.filter((edge) => {
-    if (byId.has(edge.source) && byId.has(edge.target)) return true;
+    if (isThere(edge.source) && isThere(edge.target)) return true;
     issues.push({ kind: "dangling-edge", edge });
     return false;
   });

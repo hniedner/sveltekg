@@ -23,7 +23,7 @@ own types: `GraphView<Concept, Relation>` hands them back as they are.
 Another array is other data. Keep one array while the data stays: an inline `[]` is another on every update. The same holds
 for `graphStyle` and the functions that answer for a node or an edge.
 
-`ondataissue` hears of what is not drawn as given: a record without an id that is a text or a number, or with a field of which no text can be made, a
+`ondataissue` hears of what is not drawn as given: a record without an id that is a text or a number, or with a field of which no text can be made, one whose `id`, `type` or, of an edge, `label` has 16,384 letters or more, a
 repeated id, an edge without both its nodes, a style value that cannot be used, a style function or a layout that failed. Without it a development build warns in the console.
 
 Where others decide how much data there is, limit the nodes and edges before you hand them over. The package draws all it is

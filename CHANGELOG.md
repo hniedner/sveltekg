@@ -9,9 +9,16 @@
 **Long types and labels**
 
 - Before: In the graph as text the type of a node or an edge, the label of an edge and a node's name in its own entry stood in full, at each node and edge that had them. One type of a million letters at a thousand edges stopped the page when the text was opened. `GraphLegend` wrote a type without words in full.
-- Now: A type and the label of an edge are written with their first 200 letters, as names at the other end of an edge were already. Of a node's label the first 1,000 letters are read: so much stands in its own entry and in `GraphSearch`. Two types that differ only further on are still two, each with its own style and words, and `ontoggle` hears of the whole type.
+- Now: A type and the label of an edge are written with their first 200 letters, as names at the other end of an edge were already. Of a node's label the first 1,000 letters are read: so much stands in its own entry and in `GraphSearch`. Two types that differ only further on are still two, each with its own style and words, and `ontoggle` hears of the whole type; from 16,384 letters on see the next change.
 - Who notices: Types and labels that are whole texts; functions in `messages` that are handed a relation, a name or a type, which get as much of it as is written.
 - What to do: Nothing.
+
+**Ids, types and labels of edges of 16,384 letters and more**
+
+- Before: Thousands of them, all different, of one length and with the same beginning, held a server up that makes the page: 3,000 of 17,000 letters each for about 10 seconds at every request. Node tells texts that long apart by their length alone before it compares them. A browser was hardly slower for them.
+- Now: A node whose `id` or `type`, and an edge whose `type` or `label`, has 16,384 letters or more is left out and told as `unusable-node` or `unusable-edge`. Nothing is cut in silence, for two that differ further on would become one. `GraphLegend` has no entry for such a type, and `selected`, `hidden` and `fitNodes` pass over such ids and types. The label of a node may have any length.
+- Who notices: Whoever has whole texts as ids, types or labels of edges.
+- What to do: Give such records a short id or type of their own, and keep the text in `data`.
 
 **Names of very many short words**
 
@@ -37,7 +44,7 @@
 **Data that cannot be read**
 
 - Before: A field that throws when it is read, as a getter of a class or a proxy may, and a `nodes` or `edges` that is no list, as the answer `{ error: "…" }` of a service, took the graph away, and on a server the whole page.
-- Now: Each field of a node or edge is read once. A record with one that throws is left out and told, as `unusable-node` or `unusable-edge`; what is no list counts as none and is told the same way, once. A field that throws in what `nodeStyle` or `edgeStyle` answers is told as `failed-style`, one in `graphStyle` as `unusable-style` with the error as its `value`; in `typeLabels`, `messages` and `layoutOptions` it counts as missing. `selected`, the lists of `GraphLegend`, `GraphMenu`, `GraphLayoutChooser` and `GraphSearch`, and the ids of `fitNodes` count as not given where they are no list. A `label` of which no text can be made is empty, and of the lists in `layoutOptions` only texts and numbers are read. The warning for an edge whose end is no id says so, and no longer makes a text of it.
+- Now: Each field of a node or edge is read once. A record with one that throws is left out and told, as `unusable-node` or `unusable-edge`; what is no list counts as none and is told the same way, once. A field that throws in what `nodeStyle` or `edgeStyle` answers is told as `failed-style`, one in `graphStyle` as `unusable-style` with the error as its `value`; in `typeLabels`, `messages` and `layoutOptions` it counts as missing. `selected`, the lists of `GraphLegend`, `GraphMenu`, `GraphLayoutChooser` and `GraphSearch`, and the ids of `fitNodes` count as not given where they are no list. A `label` of `GraphView` or `GraphMenu` of which no text can be made is empty, and of the lists in `layoutOptions` only texts and numbers are read. A `direction` that is no text counts as not given, also for a layout function of your own. The warning for an edge whose end is no id says so, and no longer makes a text of it.
 - Who notices: Who changes the label or type of a node or edge in place, without `$state` and without a new array: it is read again with the next `nodes` or `edges`, and no longer with the next style.
 - What to do: Hand in a new array when the data are others, as before.
 
@@ -50,7 +57,7 @@ Those of 0.2.0, further down, hold for this release too. Besides them:
 - **`force` where the browser draws in software and does not say so** moves slowly until it rests: about 50 seconds for 1,000 nodes with 2,000 edges on a slow machine. The page answers meanwhile.
 - **Thousands of long names of very many short words** still take their time in Firefox and Safari: 4,000 in Arabic about 10 seconds, once. Usual names take less than one.
 - **Thousands of nodes of one parent that are all selected at once** in `hierarchy` make the page stand still for about 5 seconds at 4,000.
-- **The half second after a focused node has gone** counts from the change, not from when it is seen: where the page is busy, a graph of a thousand nodes is drawn in software, or the graph is hidden while its layout is worked out, the picture can come later, and Enter or Space may then act on the neighbour. Where the item of a menu opens a dialog, and the node of that menu went while the menu was open, it runs out behind the dialog, as in 0.2.0. The same as on a busy page holds for keys that were pressed one after the other before the change, as Tab and Enter in the graph as text.
+- **The half second after a focused node has gone** counts from the change, not from when it is seen: where the page is busy, a graph of a thousand nodes is drawn in software, or the graph is hidden while its layout is worked out, the picture can come later, and Enter or Space may then act on the neighbour. Where the item of a menu opens a dialog, and the node of that menu went while the menu was open, it runs out behind the dialog, as in 0.2.0. The same as on a busy page holds for keys that were pressed one after the other before the change, as Tab and Enter in the graph as text. In a graph that was emptied and filled again Enter and Space may do nothing for half a second, where a node that had once had the focus went before.
 - **A type that is the number 0** is not said in the graph as text; the text `"0"` is.
 - **Several records that are no objects**, as `null` twice, are told to `ondataissue` as one.
 - **Hundreds of edges between the same two nodes** under `force` make a band that runs out of the view.

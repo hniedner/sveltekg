@@ -1,6 +1,5 @@
 import { DEV } from "esm-env";
 import { untrack } from "svelte";
-import { isId } from "./data.js";
 import { written } from "./label-text.js";
 import { own } from "./own.js";
 import type { DataIssue } from "./types.ts";
@@ -10,15 +9,17 @@ import type { DataIssue } from "./types.ts";
 const GRAPH = {};
 const FAILURE = {};
 
+const isWord = (value: unknown) =>
+  typeof value === "string" || typeof value === "number";
 // An object from unchecked data may have no text form
 const inWords = (value: unknown) =>
-  typeof value === "string" || typeof value === "number"
+  isWord(value)
     ? `"${written(value as string)}"`
     : `of the type ${typeof value}`;
 
 // It is whole in the issue. An end of an edge may be a long list that thousands of edges have: no text is made of that
 const idOf = (id: unknown) =>
-  isId(id) ? inWords(id) : `something ${inWords(id)}`;
+  isWord(id) ? inWords(id) : `something ${inWords(id)}`;
 
 const reasonOf = (error: unknown) =>
   error instanceof Error ? error.message : "it threw no error";
@@ -32,11 +33,11 @@ const PARTS: {
 } = {
   "unusable-node": ({ node }) => [
     Object(node) === node ? (node as object) : GRAPH,
-    "a node has no id that is a text or a number, or a field of which no text can be made",
+    "a node has no id that is a text or a number, a field of which no text can be made, or an id or type of 16,384 letters or more",
   ],
   "unusable-edge": ({ edge }) => [
     Object(edge) === edge ? (edge as object) : GRAPH,
-    "an edge is no object, or has a field of which no text can be made",
+    "an edge is no object, or has a field of which no text can be made, or a type or label of 16,384 letters or more",
   ],
   "duplicate-node": ({ node }) => [
     node,
