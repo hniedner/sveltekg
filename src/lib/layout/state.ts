@@ -1,6 +1,7 @@
 // What `Positions` keeps from one change of the data to the next.
-import { keyOfEdge, type GraphData } from "../data.js";
-import type { GraphEdge, GraphNode, LayoutOptions } from "../types.ts";
+import { edgeKeys, type GraphData } from "../data.js";
+import { listKeys } from "../type-labels.js";
+import type { GraphNode, LayoutOptions } from "../types.ts";
 import { bent } from "./bends.js";
 import { runsOf, type RunOf } from "./drawn.js";
 import { SeenForce } from "./force-seen.js";
@@ -77,26 +78,18 @@ export const beforeOf = (
   sizes: drawn?.sizes,
 });
 
-// An edge may be there several times
-function numbered(keys: readonly string[]): string[] {
-  const counts = new Map<string, number>();
-  return keys.map((key) => {
-    const count = counts.get(key) ?? 0;
-    counts.set(key, count + 1);
-    return `${count} ${key}`;
-  });
-}
-
 // Those that were there before in the order they had then, each of the others in the place it has now
 function inOrderOf<Of>(
   before: readonly Of[],
   now: readonly Of[],
   keyOf: (one: Of) => string,
 ): readonly Of[] {
+  // An edge may be there several times
+  const keysOf = listKeys();
   const last = new Map(
-    numbered(before.map(keyOf)).map((key, index) => [key, index]),
+    keysOf(before.map(keyOf)).map((key, index) => [key, index]),
   );
-  const at = numbered(now.map(keyOf)).map((key) => last.get(key));
+  const at = keysOf(now.map(keyOf)).map((key) => last.get(key));
   const stood = [...now.keys()].filter((index) => at[index] !== undefined);
   const sorted = [...stood].sort((a, b) => at[a]! - at[b]!);
   if (sorted.every((index, i) => index === stood[i])) return now;
@@ -106,11 +99,13 @@ function inOrderOf<Of>(
 }
 
 const nodeKey = ({ id }: GraphNode) => id;
-const edgeKey = (edge: GraphEdge) => keyOfEdge(edge, edge.type);
 
 function inOrder(before: GraphData, now: GraphData): GraphData {
   const nodes = inOrderOf(before.nodes, now.nodes, nodeKey);
-  const edges = inOrderOf(before.edges, now.edges, edgeKey);
+  const keyOf = edgeKeys();
+  const edges = inOrderOf(before.edges, now.edges, (edge) =>
+    keyOf(edge, edge.type),
+  );
   // The same object is known at once for the same graph
   return nodes === now.nodes && edges === now.edges ? now : { nodes, edges };
 }

@@ -3,13 +3,21 @@
 What the types of nodes and edges look like. Its props are {@link GraphLegendProps}.
 -->
 <script lang="ts">
-  import { lend, passFocusOn } from "./focus.js";
+  import { passFocusOn } from "./focus.js";
   import { pressedOnly } from "./press-list.js";
   import GraphSample from "./GraphSample.svelte";
   import { DEFAULT_LEGEND_MESSAGES, mergeMessages } from "./messages.js";
-  import { isTextual } from "./data.js";
+  import {
+    givenOf,
+    keyOf,
+    keysIn,
+    knownAs,
+    listOf,
+    quiet,
+    textsOnce,
+  } from "./data.js";
   import { resolveStyles } from "./style.js";
-  import { keysOf, textOfType } from "./type-labels.js";
+  import { listKeys, textOfType, typeLabelsOf } from "./type-labels.js";
   import type { GraphLegendProps } from "./props.ts";
 
   const {
@@ -26,12 +34,22 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
   const id = $props.id();
 
   // A type's own style is the one a node or edge of it has that says nothing itself
-  const nodes = $derived(
-    (nodeTypes ?? Object.keys(graphStyle?.nodeTypes ?? {})).filter(isTextual),
-  );
-  const edges = $derived(
-    (edgeTypes ?? Object.keys(graphStyle?.edgeTypes ?? {})).filter(isTextual),
-  );
+  const typesOf = (
+    given: readonly string[] | undefined,
+    of: "nodeTypes" | "edgeTypes",
+  ) => {
+    const textOf = textsOnce();
+    return (
+      listOf(given) ??
+      quiet(() => Object.keys(graphStyle?.[of] ?? {})) ??
+      []
+    )
+      .filter((type) => quiet(() => keyOf(textOf(type))) !== undefined)
+      .map(knownAs);
+  };
+  const nodes = $derived(typesOf(nodeTypes, "nodeTypes"));
+  const edges = $derived(typesOf(edgeTypes, "edgeTypes"));
+  const labels = $derived(typeLabelsOf(typeLabels));
   const styles = $derived(
     resolveStyles(
       {
@@ -42,10 +60,11 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
     ),
   );
 
+  const keysOf = listKeys();
   const nodeKeys = $derived(keysOf(nodes));
   const edgeKeys = $derived(keysOf(edges));
-  const hiddenNodes = $derived(new Set(hidden?.node));
-  const hiddenEdges = $derived(new Set(hidden?.edge));
+  const hiddenNodes = $derived(new Set(keysIn(quiet(() => hidden?.node))));
+  const hiddenEdges = $derived(new Set(keysIn(quiet(() => hidden?.edge))));
 
   const lists = $derived(
     [
@@ -55,7 +74,7 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
         entries: nodes.map((type, index) => ({
           key: nodeKeys[index],
           type,
-          text: textOfType(typeLabels?.node, type),
+          text: textOfType(labels.node, type),
           off: hiddenNodes.has(type),
           sample: { node: styles.nodes[index] },
         })),
@@ -66,7 +85,7 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
         entries: edges.map((type, index) => ({
           key: edgeKeys[index],
           type,
-          text: textOfType(typeLabels?.edge, type),
+          text: textOfType(labels.edge, type),
           off: hiddenEdges.has(type),
           sample: { edge: styles.edges[index] },
         })),
@@ -78,7 +97,7 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
   let legend = $state<HTMLElement>();
   $effect.pre(() => {
     void lists;
-    if (legend) passFocusOn(legend, () => lend(legend!));
+    if (legend) passFocusOn(legend);
   });
 </script>
 
@@ -101,7 +120,7 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
                 type="button"
                 class={["skg-entry", "skg-toggle", off && "skg-off"]}
                 aria-pressed={!off}
-                onclick={() => ontoggle({ kind, type })}
+                onclick={() => ontoggle({ kind, type: givenOf(type) })}
               >
                 <GraphSample {sample} />{text}
               </button>

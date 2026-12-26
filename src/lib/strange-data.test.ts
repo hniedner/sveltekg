@@ -16,7 +16,7 @@ import { toGraph } from "./graph.ts";
 import { written } from "./label-text.ts";
 import { Positions } from "./layout/positions.ts";
 import { resolveStyles } from "./style.ts";
-import { keysOf, textOfType } from "./type-labels.ts";
+import { listKeys, textOfType } from "./type-labels.ts";
 
 const TEXTLESS = JSON.parse('{"toString":1,"valueOf":1}') as string;
 const textsOf = (selector: string) =>
@@ -37,6 +37,7 @@ test.each<[string, unknown[]]>([
 });
 
 test("what is a number and the same as a text keep their keys when the other comes before", () => {
+  const keysOf = listKeys();
   const [only] = keysOf(["1"]);
   expect(keysOf([1 as never, "1"])[1]).toBe(only);
   expect(keysOf(["1", 1 as never])[0]).toBe(only);
@@ -218,17 +219,36 @@ test("where there is no drawing flyTo goes to the entry of a node whose id is a 
   );
 });
 
-test("an edge whose label is empty is not the one that has none: the drawing shows its type there", () => {
+test("an edge whose label is empty is another than the one that has none, and shows its type too", () => {
   const nodes = ["a", "b"].map((id) => ({ id, label: id }));
   const edge = { source: "a", target: "b", type: "part_of" };
   const data = { nodes, edges: [edge, { ...edge, label: "" }, { ...edge }] };
   const places = new Map(nodes.map(({ id }, i) => [id, { x: i, y: 0 }]));
   const drawn = toGraph(data, resolveStyles(data, {}), places);
-  expect(drawn.mapEdges((_, { label }) => label).sort()).toEqual([
-    "",
+  expect(drawn.mapEdges((_, { label }) => label)).toEqual([
+    "part_of",
     "part_of",
   ]);
 });
+
+// As one database has a number where another has its text
+test.each<[string, object, object]>([
+  ["type is 10 and", { type: 10 }, { type: "10" }],
+  ["label is 10 and", { label: 10 }, { label: "10" }],
+])(
+  "an edge whose %s one between the same nodes where it is the text are drawn as one line",
+  (_, one, other) => {
+    const nodes = ["a", "b"].map((id) => ({ id, label: id }));
+    const ends = { source: "a", target: "b" };
+    const data = usableData(nodes, [
+      { ...ends, ...one },
+      { ...ends, ...other },
+    ] as GraphEdge[]);
+    const places = new Map(data.nodes.map(({ id }, i) => [id, { x: i, y: 0 }]));
+    expect(data.edges).toHaveLength(2);
+    expect(toGraph(data, resolveStyles(data, {}), places).size).toBe(1);
+  },
+);
 
 test.each([null, undefined])(
   "nodes and edges that are %s, as before they are loaded, are none",

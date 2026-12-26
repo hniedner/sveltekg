@@ -1,5 +1,99 @@
 # @coding_doc/sveltekg
 
+## 0.2.1
+
+**Update: this release repairs faults of 0.2.0 by which data that other people write can stop the page that shows them, and by which a key can act on another node than the one that was meant.** It brings no new feature.
+
+### What changes for you
+
+**Long types and labels**
+
+- Before: In the graph as text the type of a node or an edge, the label of an edge and a node's name in its own entry stood in full, at each node and edge that had them. One type of a million letters at a thousand edges stopped the page when the text was opened. `GraphLegend` wrote a type without words in full.
+- Now: A type and the label of an edge are written with at most 200 letters, as names at the other end of an edge were already. Of a node's label the first 1,000 letters are read: so much stands in its own entry and in `GraphSearch`. Two types that differ only further on are still two, each with its own style and words, and `ontoggle` hears of the whole type; from 16,384 letters on see the next change.
+- Who notices: Types and labels that are whole texts; functions in `messages` that are handed a relation, a name or a type, which get as much of it as is written. One that throws still takes the page away: it is your own code.
+- What to do: Nothing.
+
+**Ids, types and labels of edges of 16,384 letters and more**
+
+- Before: Thousands of them, all different, of one length and with the same beginning, held a server up that makes the page: 3,000 of 17,000 letters each for about 10 seconds at every request. Node tells texts that long apart by their length alone before it compares them. A browser was hardly slower for them.
+- Now: A node whose `id` or `type`, and an edge whose `type` or `label`, has 16,384 letters or more is left out and told as `unusable-node` or `unusable-edge`. Nothing is cut in silence, for two that differ further on would become one. `GraphLegend` has no entry for such a type, and `selected`, `hidden` and `fitNodes` pass over such ids and types. The label of a node may have any length. The time that your framework takes to write such data into the page is not the package's.
+- Who notices: Whoever has whole texts as ids, types or labels of edges.
+- What to do: Give such records a short id or type of their own, and keep the text in `data`.
+
+**Ids and types that are numbers**
+
+- Before: Node finds a number among others by a rule that anybody can reckon with, and Chrome also a text that is a whole number, as `"131072"`. Tens of thousands that were chosen for it, as ids of nodes, in `selected`, in `hidden` or in a search, held a server or a tab up: 30,000 numbers, less than one megabyte, a server for 3 seconds, and 60,000 for 11; 30,000 such texts Chrome for about 10.
+- Now: Ids, types and labels are looked up by a text that is never a number. Those that we know of then take no longer than others: the numbers on a server with Node 26, and the texts, 30,000 of them, in Chromium, Firefox and WebKit. What you hand over and get back stays as it was: 1 is another id than `"1"`, `ontoggle` hears of the number, and the `Map` of a layout of your own has your ids.
+- Who notices: Nobody with usual types. A function or a symbol as a `type` makes the record unusable.
+- What to do: Nothing. Keep Node up to date: before its security releases of March 2026 it had the same fault for texts that are whole numbers ([CVE-2026-21717](https://nodejs.org/en/blog/vulnerability/march-2026-security-releases)).
+
+**Types and labels that are no texts**
+
+- Before: The functions in `messages` got a type or the label of an edge as it was given: a number, a list, a date. The label 0 of an edge was not said in the graph as text. A text in place of the list in `hierarchyTypes` or `center` was read by its letters or its parts.
+- Now: They get a text: `"5"` for 5; only `null` and what JavaScript takes for false, as 0, come to `messages.node` as they are. The label 0 is said, and -0 counts as 0. A type or label that is a list, an object or a date counts as its text, so that edges with `["part of"]` and with `"part of"` stand in one group. A text in place of the list means the one type or id that it is, and an empty one counts as not given, also for a layout function of your own.
+- Who notices: JavaScript, or TypeScript with a cast, for the types ask for texts; functions in `messages` that compare with a number.
+- What to do: Compare with the text.
+
+**A picture asked for by a graph that goes**
+
+- Before: `toPng()` never answered where the application took the graph off the page in the same step, as with a button that saves and closes: neither a picture nor an error.
+- Now: The promise is rejected with the error that the graph is no longer on the page. A picture or a move of the view that is asked for from the cleanup of an effect, after another in the same step, is no longer passed over. To have the picture, await it before you take the graph away.
+- Who notices: Applications that ask and close at once, or that ask from the cleanup of an effect.
+- What to do: `await graph.toPng()` first, then close.
+
+**Names of very many short words**
+
+- Before: A thousand names that begin alike and differ at their end, each of some 95 words of one or two letters, held up the page for 4 seconds on a fast Mac while places for them were looked for, and 4,000 of them for 16.
+- Now: Where each name is broken into lines is looked for once: in Chrome a thousand of them take about half a second, in Firefox and Safari one to three, most in scripts whose letters join, as Arabic. The picture is the same.
+- Who notices: Nobody with usual names.
+- What to do: Nothing.
+
+**The focus in the graph as text**
+
+- Before: When the entry that had the focus went, the name of the next one had it, and Enter or Space, which may have been on their way, clicked that node. When the edge of a focused link went, Enter closed the text.
+- Now: The focus goes to the entry itself, the one in that place or the one that the link was in, and Enter and Space run nothing. Where none of the entries is left the list has the focus, and where all nodes are hidden the view. The summary, on which Enter closes the text, no longer gets it by itself, neither when a button of a long text goes or the text closes for having grown too long, nor when the drawing fails, nor from a menu whose node has gone: the text or the view has it. In the drawing the half second in which no key acts on the neighbour of a node that has gone begins anew when the focus comes back, as from a menu or a dialog, to a node that has gone meanwhile.
+- Who notices: Who uses the keyboard: Tab goes on to the name in the entry. Tests that expect the focus on a button or on the summary.
+- What to do: Nothing.
+
+**The only match of `GraphSearch`**
+
+- Before: Enter chose whatever was the only match by then, also one that had just come in the place of another.
+- Now: It chooses the only match that was there first since the user typed. Where that has gone Enter chooses nothing until the user types again or marks a match with an arrow key.
+- Who notices: Searches whose `nodes` change while somebody types.
+- What to do: Nothing.
+
+**Data that cannot be read**
+
+- Before: A field that throws when it is read, as a getter of a class or a proxy may, and a `nodes` or `edges` that is no list, as the answer `{ error: "…" }` of a service, took the graph away, and on a server the whole page.
+- Now: Each field of a node or edge is read once. A record with one that throws is left out and told, as `unusable-node` or `unusable-edge`; what is no list counts as none and is told the same way, once. A field that throws in what `nodeStyle` or `edgeStyle` answers is told as `failed-style`, one in `graphStyle` as `unusable-style` with the error as its `value`; in `typeLabels`, `messages` and `layoutOptions` it counts as missing. `selected`, the lists of `GraphLegend`, `GraphMenu`, `GraphLayoutChooser` and `GraphSearch`, and the ids of `fitNodes` count as not given where they are no list. A `label` of `GraphView` or `GraphMenu` of which no text can be made is empty, and of the lists in `layoutOptions` only what may be an id or a type is read. An edge whose `label` is empty shows its type while it is hovered, as the graph as text has said all along. An edge's `label` that is `false` is none. A `direction` that is no text counts as not given, also for a layout function of your own. The warning for an edge whose end is no id says so, and no longer makes a text of it.
+- Who notices: Who changes the label or type of a node or edge in place, without `$state` and without a new array: it is read again with the next `nodes` or `edges`, and no longer with the next style.
+- What to do: Hand in a new array when the data are others, as before.
+
+### Known limits
+
+Those of 0.2.0, further down, hold for this release too. Besides them:
+
+- **Not searched from outside:** nobody outside the project has yet looked for further data that are made to hold this version up. What we know of is repaired and tested by ourselves. So limit how much you hand over of what other people write, and on a server above all.
+- **Very many nodes and edges** still make the page stand still, once, when they are laid out and drawn: 4,000 nodes with 79,000 edges for one to two seconds on a fast Mac that has nothing else to do, in `hierarchy` up to 6, and up to 14 where it was busy; up to 16 without a graphics card, and longer on a slow machine. Limit how many you hand over of what other people write.
+- **`hierarchy` with pills, the largest nodes and the widest lines** takes longer than in proportion where thousands of nodes have one parent: 1 second at 1,000, 8 at 4,000 on a slow machine.
+- **`force` where the browser draws in software and does not say so** moves slowly until it rests: about 50 seconds for 1,000 nodes with 2,000 edges on a slow machine. The page answers meanwhile.
+- **Thousands of long names of very many short words** still take their time in Firefox and Safari: 4,000 in Arabic about 10 seconds, once. Usual names take less than one.
+- **Thousands of nodes of one parent that are all selected at once** in `hierarchy` make the page stand still for about 5 seconds at 4,000.
+- **The half second after a focused node has gone** counts from the change, not from when it is seen: where the page is busy, a graph of a thousand nodes is drawn in software, or the graph is hidden while its layout is worked out, the picture can come later, and Enter or Space may then act on the neighbour. Where the item of a menu opens a dialog, and the node of that menu went while the menu was open, it runs out behind the dialog, as in 0.2.0. The same as on a busy page holds for keys that were pressed one after the other before the change, as Tab and Enter in the graph as text. In a graph that was emptied and filled again Enter and Space may do nothing for half a second, where a node that had once had the focus went before.
+- **Tens of thousands of ids in `center` that no node has** hold up `radial`: 30,000 of them at 10,000 nodes about 0.7 seconds, as in 0.2.0.
+- **A type that is the number 0** is not said in the graph as text; the text `"0"` is.
+- **On paper a drawing that is wider than the sheet** is cut off at the right. The open text is whole there, but in a pane that the graph fills, and `toPng({ whole: true })` gives a picture of the whole graph to print.
+- **A dragged node** stays behind the pointer by the length of the first movement that the browser tells of: a pixel or so, and more after a quick flick on a busy page.
+- **Several records that are no objects**, as `null` twice, are told to `ondataissue` as one.
+- **Hundreds of edges between the same two nodes** under `force` make a band that runs out of the view.
+- **Hundreds of accents on one letter** are drawn over what is above and below the name.
+
+### Corrections of the notes on 0.2.0
+
+- The head of an arrow is no wider than the node it points at only as long as that leaves it two and a half times as wide as its line. Under wider lines it has that width, or nobody could tell it from the line, and can be wider than a small node. The notes said that it is never wider.
+- An unknown `direction` was no error in 0.1.0: the graph was drawn as with `BT`. In 0.2.0 it is `auto`, so such a graph may look otherwise.
+- That of the types in `nodeTypes` the first 200 letters are used holds since 0.2.1.
+
 ## 0.2.0
 
 **Update: this release repairs security faults of 0.1.0.** [The advisory](https://github.com/hniedner/sveltekg/security/advisories/GHSA-vx75-8x5x-gvg8) says who is affected and what helps until you can update.
@@ -47,7 +141,7 @@ Everything that behaves otherwise than in 0.1.0, for who changes nothing in the 
 
 **Odd options**
 
-- Before: An unknown `layout` or `direction` was an error; `null` as `layout` drew nothing, and as `draggable` or `controls` was off.
+- Before: An unknown `layout` was an error, and with an unknown `direction` the graph was drawn as with `BT`; `null` as `layout` drew nothing, and as `draggable` or `controls` was off.
 - Now: An unknown one is `auto`, and `null` is the default.
 - Who notices: Settings that are read from an address or a store.
 - What to do: Nothing; to turn one off write `false`.
@@ -120,7 +214,7 @@ Everything that behaves otherwise than in 0.1.0, for who changes nothing in the 
 **More names, and smaller heads of arrows**
 
 - Before: In a graph that is seen whole a name without free ground was left out. The head of an arrow went by the width of its line.
-- Now: Up to a dozen such names stand over a few lines, on a ground of their own; `radial` names the heads of families so in graphs of any size. Another name may give way for them or stand elsewhere. A head is no wider than the node it points at, less a little: smaller at dots, and under wide lines at nodes of any size.
+- Now: Up to a dozen such names stand over a few lines, on a ground of their own; `radial` names the heads of families so in graphs of any size. Another name may give way for them or stand elsewhere. A head is no wider than the node it points at, less a little, but at least two and a half times as wide as its line: smaller at dots, and under wide lines at nodes of any size.
 - Who notices: Pictures that are compared.
 - What to do: Take new ones.
 

@@ -120,6 +120,7 @@ const how = (still: boolean) => (still ? " at once" : "");
 
 function noting(heard: string[]) {
   let ids: string[] = [];
+  let last: Parameters<Drawing["show"]> | undefined;
   // Its own, as a drawing has: the layout moves the places it has given
   let places = new Map<string, Place>();
   let marks: Parameters<Drawing["mark"]> | undefined;
@@ -141,7 +142,8 @@ function noting(heard: string[]) {
   const drawing: Drawing = {
     // Spread, so that the fake does not depend on the drawing's type having it
     ...{ setLabels: (now: unknown) => void (way = now) },
-    show(data, styles, at) {
+    show(...all) {
+      const [data, styles, at] = (last = all);
       styled = styles;
       ids = data.nodes.map(({ id }) => id);
       places = new Map(at);
@@ -206,6 +208,10 @@ function noting(heard: string[]) {
   return {
     drawing,
     spot: spotOf,
+    /** The ids of the nodes of the data that the drawing was given last, in their order, whatever it knows them by */
+    shown: () => ids,
+    /** All that the drawing was told with the data last */
+    showing: () => last!,
     /** The style of each node and edge that the drawing was given last, in the order of the data */
     styled: () => styled!,
     gestures: () => gestures,
@@ -266,6 +272,8 @@ export async function drawings(on?: Browser) {
     },
     events: () => now().events,
     spot: (id: string) => now().spot(id),
+    shown: () => now().shown(),
+    showing: () => now().showing(),
     styled: () => now().styled(),
     gestures: () => now().gestures(),
     /** How often the styles of what is drawn were gone through again */

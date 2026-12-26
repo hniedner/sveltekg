@@ -1,12 +1,12 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import type { GraphData } from "./data.ts";
+  import { givenOf, knownAs, type GraphData } from "./data.js";
   import { actOnce, pressedOnly } from "./press-list.js";
-  import { passFocusOn } from "./focus.js";
+  import { lend, passFocusOn } from "./focus.js";
   import { seenIn, written } from "./label-text.js";
   import { isAdditive, type NodeClick } from "./pointer.js";
   import { graphAsText, writtenEntries, type TextEntry } from "./text.js";
-  import { keysOf } from "./type-labels.js";
+  import { listKeys } from "./type-labels.js";
   import type { GraphViewMessages, GraphNode, MenuPoint } from "./types.ts";
 
   interface Props {
@@ -84,7 +84,9 @@
 
   // In its own entry
   const titleOf = (node: GraphNode) =>
-    typed && node.type ? words.node(labelOf(node), node.type) : nameOf(node);
+    typed && givenOf(node.type)
+      ? words.node(labelOf(node), node.type)
+      : nameOf(node);
 
   const sayOf = (node: GraphNode) =>
     chosen.has(node.id) ? words.selected(titleOf(node)) : titleOf(node);
@@ -127,8 +129,11 @@
     if (entry) focus(entry);
   }
 
+  const keysOf = listKeys();
+
   // Of the entries there were, from this one on: the first that is still there, or else the last before it
   function heir(before: readonly string[], at: number) {
+    if (at < 0) return undefined;
     // Read once: outside of what follows it, each time asks of all the nodes whether they have changed
     const now = places;
     const isThere = (id: string) => now.has(id);
@@ -137,19 +142,28 @@
     return id === undefined ? undefined : entryOf(id);
   }
 
-  // Before the entries change, with which the one that holds the focus may go
+  // To no button, nor the summary, which closes the text: the next key may be on its way, and was for what is gone
+  function giveOn(before: readonly string[], at: number): void {
+    const entry = heir(before, at);
+    // Where the text has closed by itself the list is gone too
+    const left = list ?? box;
+    if (entry) lend(entry);
+    else if (left) lend(left);
+  }
+
+  // Before the entries change, or have a button less, with which the one that holds the focus may go
   let ids: readonly string[] = [];
   $effect.pre(() => {
+    void [onclick, onmenu];
     const before = ids;
     ids = entries.map(({ node }) => node.id);
     if (!list || !box) return;
-    const all = [...list.children];
-    passFocusOn(box, (from) => {
-      const at = all.findIndex((one) => one.contains(from));
-      const entry = at < 0 ? undefined : heir(before, at);
-      if (entry) focus(entry);
-      else summary?.focus();
-    });
+    const { activeElement } = box.getRootNode() as Document | ShadowRoot;
+    // While it is in its entry, which may stay without it
+    const at = [...list.children].findIndex((one) =>
+      one.contains(activeElement),
+    );
+    passFocusOn(box, () => giveOn(before, at));
   });
 </script>
 
@@ -173,6 +187,7 @@
   id={uid}
   class={["skg-text", alone && "skg-alone"]}
   {open}
+  {@attach actOnce}
   ontoggle={({ currentTarget: { open: now } }) => {
     // Told too when it opens or closes by itself
     if (now !== open) onask(now);
@@ -187,13 +202,7 @@
         {words.toEnd}
       </button>
     {/if}
-    <!-- A key that is held acts once: the next entry may have come to the place of the one that it has taken away -->
-    <ul
-      class="skg-list"
-      bind:this={list}
-      {@attach pressedOnly}
-      {@attach actOnce}
-    >
+    <ul class="skg-list" bind:this={list} {@attach pressedOnly}>
       {#each entries as { node, leaving, arriving } (node.id)}
         <li class="skg-item" tabindex="-1">
           {#if onclick}
@@ -225,10 +234,10 @@
           {/if}
           {#if leaving.length + arriving.length > 0}
             <ul>
-              {#each leaving as { relation, nodes } (relation)}
+              {#each leaving as { relation, nodes } (knownAs(relation))}
                 {@render group(words.leaving(relation), nodes)}
               {/each}
-              {#each arriving as { relation, nodes } (relation)}
+              {#each arriving as { relation, nodes } (knownAs(relation))}
                 {@render group(words.arriving(relation), nodes)}
               {/each}
             </ul>

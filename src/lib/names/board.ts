@@ -14,7 +14,7 @@ import { firstOf, isThere, NEARLY, shortBefore } from "./named.js";
 import type { Work } from "./parts.ts";
 import type { Graph, Name, Standing, Zooms } from "./named.ts";
 import { Said } from "./said.js";
-import { isCut, offOf, type Spot, type Text } from "./spots.js";
+import { foldsOf, isCut, offOf, type Spot, type Text } from "./spots.js";
 import { shareIn } from "./swell.js";
 import type { Placed } from "./through.ts";
 import { Under } from "./under.js";
@@ -186,7 +186,7 @@ export class Board {
     const whole = wholesOf(
       it.name,
       candidate,
-      this.#text,
+      foldsOf(it.name.label, this.#text),
       LATE * this.#zooms.whole,
     );
     this.widen(whole);

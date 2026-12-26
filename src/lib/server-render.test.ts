@@ -190,7 +190,7 @@ test.each([
 test("the words for a node are asked for a few times, however many edges it has, and with no more of a long type than is read", async () => {
   const node = vi.fn(DEFAULT_MESSAGES.node);
   const nodes = [
-    { id: "a", label: "", type: "x".repeat(50_000) },
+    { id: "a", label: "", type: "x".repeat(16_383) },
     { id: "b", label: "Heart" },
   ];
   const edges = Array.from({ length: 4_000 }, () => ({
@@ -202,7 +202,7 @@ test("the words for a node are asked for a few times, however many edges it has,
   expect(markup.length).toBeLessThan(1_500_000);
 });
 
-test("long relations and types count for how large a server's page is", async () => {
+test("of relations and types no more stands in a server's page than of names, however long they are", async () => {
   const relations = async (letters: number) =>
     read(
       await markupOf({
@@ -210,9 +210,9 @@ test("long relations and types count for how large a server's page is", async ()
       }),
     ).length;
   expect(await relations(100)).toBeGreaterThan(1);
-  expect(await relations(600_000)).toBe(1);
-  const typed = { nodes: [{ id: "a", label: "", type: "x".repeat(600_000) }] };
-  expect(read(await markupOf({ ...typed, edges: [] }))).toHaveLength(1);
+  expect(await relations(16_383)).toBe(await relations(100));
+  const typed = { nodes: [{ id: "a", label: "", type: "x".repeat(16_383) }] };
+  expect((await markupOf({ ...typed, edges: [] })).length).toBeLessThan(5_000);
 });
 
 test.each(unusable(DEFAULT_MESSAGES))(

@@ -46,8 +46,6 @@
   // The least size of the button, and how far it reaches beyond its node, in pixels
   const LEAST = 24;
   const BEYOND = 5;
-  // Sooner nobody answers to what they see or hear, in milliseconds
-  const SOON = 500;
 
   const uid = $props.id();
   // Until the drawing is there no key does anything
@@ -74,9 +72,18 @@
   let left: string | undefined;
   // Until when the page scrolls to the button, in the time of `performance.now()`: a glide of the view takes 500 ms
   let until = 0;
+  // Sooner nobody answers to what they see or hear, in milliseconds
+  const SOON = 500;
   // Until when a key is not meant for this node: the one that had the focus has just gone
   let taken = 0;
   const isMeant = () => performance.now() >= taken;
+  const hold = () => (taken = performance.now() + SOON);
+  // It has gone while the focus was elsewhere, as in its menu or in a dialog
+  let isMissed = false;
+  function holdMissed(): void {
+    if (isMissed) hold();
+    isMissed = false;
+  }
 
   const isFocused = () => button?.matches(":focus") ?? false;
 
@@ -148,9 +155,12 @@
   function replace(): void {
     const node = spot ? nearestTo(spot) : arrival();
     if (node && isFocused()) {
-      taken = performance.now() + SOON;
+      hold();
       goTo(node);
-    } else current = node ?? current;
+    } else {
+      isMissed = visited;
+      current = node ?? current;
+    }
   }
 
   // Untracked: the drawing may be drawn within an effect
@@ -168,6 +178,7 @@
 
   function onfocus({ relatedTarget }: FocusEvent): void {
     focused = true;
+    holdMissed();
     const before = left;
     left = undefined;
     if (before !== undefined && (!relatedTarget || isMenu(relatedTarget)))
@@ -205,6 +216,8 @@
     const other = node.id !== current?.id;
     current = node;
     visited = true;
+    isMissed = false;
+    taken = 0;
     put();
     return other ? node : undefined;
   }

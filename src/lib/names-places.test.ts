@@ -14,7 +14,7 @@ import {
   type Candidate,
   type Named,
 } from "./names/candidates.ts";
-import { spotAt, blockOf, type Side } from "./names/spots.ts";
+import { spotAt, blockOf, foldsOf, type Side } from "./names/spots.ts";
 import { Under, type Way } from "./names/under.ts";
 
 const width = (of: string) => 6 * of.length;
@@ -140,7 +140,7 @@ test("all of a name that is cut may stand on more than three lines where it has 
   const all = wholesOf(
     { ...NODE, label: LABEL },
     { ...one(true, 0), spot: cutSpot },
-    narrow,
+    foldsOf(LABEL, narrow),
     7,
   );
   const lines = all.map((it) => [it.spot.lines.length, it.taken]);

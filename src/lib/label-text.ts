@@ -11,6 +11,10 @@ const READ = 1000;
 // Not half of a character of two code units
 const HALF = /[\uD800-\uDBFF]$/;
 
+/** As much of a label as is read at all: it stands at each of the records that have it */
+export const kept = (label: string): string =>
+  label.length > READ ? `${label.slice(0, READ).replace(HALF, "")}…` : label;
+
 // What a font shows nothing of, whatever it stands between
 const UNSEEN = /[\p{Default_Ignorable_Code_Point}\uFFF9-\uFFFB]/gu;
 const SPACES = /[\p{Z}\p{Cc}\u2800]+/gu;

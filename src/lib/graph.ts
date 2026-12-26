@@ -11,7 +11,7 @@ import {
   statesIn,
   type Sight,
 } from "./edge-look.js";
-import { written } from "./label-text.js";
+import { seenIn, written } from "./label-text.js";
 import type { Run, RunOf } from "./layout/drawn.ts";
 import type { Line } from "./layout/line.ts";
 import type { Place, Places } from "./layout/place.ts";
@@ -59,7 +59,7 @@ export interface DrawnEdge {
 
 export type DrawnGraph = MultiDirectedGraph<DrawnNode, DrawnEdge>;
 
-// What the styles may change of a node and of an edge, and an application that changes a label in place
+// What the styles may change of a node and of an edge, and the words for the types
 const nodeLook = (
   node: GraphNode,
   index: number,
@@ -71,7 +71,7 @@ const nodeLook = (
   states: statesIn(styles, sight).node,
 });
 const labelOf = ({ label, type }: GraphEdge, { edgeLabels }: Styles) =>
-  written(label ?? textOfType(edgeLabels, type));
+  written(seenIn(label) ? label : textOfType(edgeLabels, type));
 
 /**
  * The keys of the drawn nodes: numbers, not ids. graphology and sigma look keys up in plain objects, where an id such

@@ -4,7 +4,7 @@
   generics="Node extends GraphNode = GraphNode, Edge extends GraphEdge = GraphEdge"
 >
   import { untrack } from "svelte";
-  import { usableData } from "./data.js";
+  import { keysIn, knownAs, textIn, usableData } from "./data.js";
   import { passFocusOn } from "./focus.js";
   import GraphControls from "./GraphControls.svelte";
   import GraphKeys from "./GraphKeys.svelte";
@@ -17,21 +17,16 @@
   import { menuOf, type Menus } from "./menu-press.js";
   import { prefersStill } from "./motion.js";
   import { setOver } from "./over.js";
-  import { own } from "./own.js";
+  import { forOwn, own } from "./own.js";
   import { PicturesAsked } from "./pictures-asked.svelte.js";
   import { handlersOf, Pointer } from "./pointer.js";
-  import { isOne, present, type Shown, type Wish } from "./present.js";
+  import { isOne, laidBy, present, type Shown, type Wish } from "./present.js";
   import { optionsOf, start, untracked, type Stage } from "./stage.js";
   import { marksOf } from "./states.js";
   import { resolveStyles } from "./style.js";
-  import { areTyped, viewWords } from "./type-labels.js";
+  import { areTyped, typeLabelsOf, viewWords } from "./type-labels.js";
   import type { GraphViewProps } from "./props.ts";
-  import type {
-    GraphEdge,
-    GraphNode,
-    PictureOptions,
-    ResolvedLayout,
-  } from "./types.ts";
+  import type { GraphEdge, GraphNode, PictureOptions } from "./types.ts";
   import { issuesOf, noneOf, visibleData } from "./visible.js";
   import { webGL2 } from "./webgl.js";
   import { Wishes } from "./wishes.js";
@@ -40,7 +35,7 @@
   const {
     nodes,
     edges,
-    label,
+    label: name,
     layout,
     labels,
     layoutOptions,
@@ -72,13 +67,14 @@
 
   // Each on its own first: props that are spread all count as changed when one of them is, and only a derived value
   // that stays the same stops there
+  const label = $derived(textIn(name) ?? "");
   const sameNodes = $derived(nodes);
   const sameEdges = $derived(edges);
   const data = $derived(usableData(sameNodes, sameEdges));
   const sameShowNode = $derived(showNode);
   const sameShowEdge = $derived(showEdge);
   const visible = $derived(
-    visibleData(data, own(sameShowNode), own(sameShowEdge)),
+    visibleData(data, forOwn(sameShowNode), forOwn(sameShowEdge)),
   );
   const sameGraphStyle = $derived(graphStyle);
   const sameTypeLabels = $derived(typeLabels);
@@ -89,11 +85,13 @@
     resolveStyles(visible, {
       graphStyle: sameGraphStyle,
       typeLabels: sameTypeLabels,
-      nodeStyle: own(sameNodeStyle),
-      edgeStyle: own(sameEdgeStyle),
+      nodeStyle: forOwn(sameNodeStyle),
+      edgeStyle: forOwn(sameEdgeStyle),
     }),
   );
-  const options = $derived(optionsOf(layoutOptions));
+  const chosen = $derived(keysIn(selected));
+  const sameOptions = $derived(layoutOptions);
+  const options = $derived(optionsOf(sameOptions));
   const givenLayout = $derived(layout ?? "auto");
   const sameLayout = $derived(untracked(own(givenLayout)));
   // Known once the script is there: what is offered before, as from a server, nobody would hear
@@ -102,7 +100,9 @@
   // The drawing and where its nodes stand, once the library is loaded
   let stage = $state.raw<Stage>();
   // What the methods below ask for; the effect that draws does it, with the data and options as they are by then
-  let asked = $state(0);
+  // Another object each time and no count: at the end of an effect that would be read as it was before the step
+  let asked = $state.raw({});
+  const wake = () => untrack(() => (asked = {}));
   const wishes = new Wishes();
   // No drawing at all, or one the browser has taken away for now
   let without = $state<"unsupported" | "failed">();
@@ -126,12 +126,12 @@
   const arranging = $derived(
     settling && (awaited ? awaited === "anew" : still),
   );
-  let resolved = $state<ResolvedLayout | "own">();
+  let resolved = $state<ReturnType<typeof laidBy>>();
 
   // Untracked: an application may call the methods from an effect of its own
   function ask(more: Partial<Wish>): void {
     wishes.ask(more);
-    untrack(() => (asked += 1));
+    wake();
   }
 
   /** Lays the graph out anew and shows it whole */
@@ -161,7 +161,7 @@
    * hidden moves nothing
    */
   export function flyTo(id: string): void {
-    ask({ to: id });
+    ask({ to: knownAs(id) });
   }
 
   /**
@@ -170,7 +170,7 @@
    * passed over; without any other it moves nothing, nor where there is no drawing. All nodes are the whole graph
    */
   export function fitNodes(ids: readonly string[]): void {
-    ask({ to: ids, zoom: 0 });
+    ask({ to: keysIn(ids) ?? [], zoom: 0 });
   }
 
   /**
@@ -183,15 +183,15 @@
   }
 
   const clicks = handlersOf(() => ({
-    onnodeclick: own(onnodeclick),
-    onnodedblclick: own(onnodedblclick),
+    onnodeclick: forOwn(onnodeclick),
+    onnodedblclick: forOwn(onnodedblclick),
     onbackgroundclick,
   }));
   const pointer = new Pointer(clicks);
 
   const menus = $derived<Menus>({
-    node: own(onnodecontextmenu),
-    edge: own(onedgecontextmenu),
+    node: forOwn(onnodecontextmenu),
+    edge: forOwn(onedgecontextmenu),
     background: onbackgroundcontextmenu,
   });
 
@@ -202,9 +202,9 @@
       press: (node) => keys?.press(node),
       menu: (under) => menuOf(under, menus),
       lost: (now) => (lost = now),
-      answered: () => (asked += 1),
+      answered: wake,
       seen(isOther) {
-        if (wishes.seen(isOther)) asked += 1;
+        if (wishes.seen(isOther)) wake();
       },
       ready: (now) => (stage = now),
       failed: () => (without = "failed"),
@@ -226,11 +226,6 @@
 
   const tell = teller(() => own(ondataissue));
 
-  function report({ active, issues }: Positions): void {
-    resolved = active ?? "own";
-    tell(data, issues);
-  }
-
   // Before the effect below: the first picture has them that way
   $effect(() => stage?.drawing.setLabels(labelWayOf(labels)));
 
@@ -251,8 +246,10 @@
     const now = { ...wishes.take(), still: untrack(() => still) };
     shown = present(drawing, positions, shown, view, { ...now, zoom: 0 });
     ({ moving, awaited } = positions);
-    if (wishes.did(stage, now)) untrack(() => (asked += 1));
-    if (!awaited) report(positions);
+    if (wishes.did(stage, now)) wake();
+    if (awaited) return;
+    resolved = laidBy(positions);
+    tell(data, positions.issues);
   });
 
   // Where there is no drawing the text takes what is asked for, as soon as it is there
@@ -272,16 +269,16 @@
       if (done || !still) drawing.place(places, done, still, runOf);
       if (!done) return;
       moving = undefined;
-      if (wishes.zoom !== 0) asked += 1;
+      if (wishes.zoom !== 0) wake();
     });
   });
 
   // After the effect above: it marks what that has drawn
   $effect(() => {
     if (stage && !lost)
-      stage.drawing.mark(...marksOf(visible, { selected, spotlight }));
+      stage.drawing.mark(...marksOf(visible, { selected: chosen, spotlight }));
   });
-  $effect(() => stage?.drawing.point(pointedNode));
+  $effect(() => stage?.drawing.point(knownAs(pointedNode)));
   $effect(() =>
     stage?.drawing.setGestures(gestures ?? "drawing", draggable ?? true),
   );
@@ -307,11 +304,10 @@
 
   $effect(() => tell(data, issuesOf(visible, data, styles)));
 
-  // With the last node that is shown, or with the drawing, goes what may hold the focus. It hears of both at any time, but
-  // not of other data, for which the text itself passes it on
-  const isBare = $derived(visible.nodes.length === 0);
+  // With the last node, or with the drawing, goes what may hold the focus: of other data the text itself passes it on
+  const isBare = $derived(none || visible.nodes.length === 0);
   $effect.pre(() => {
-    if (view && (none || isBare || without)) passFocusOn(view);
+    if (view && (isBare || without)) passFocusOn(view);
   });
 </script>
 
@@ -326,7 +322,7 @@
           {words}
           drawing={stage?.drawing}
           nodes={visible.nodes}
-          {selected}
+          selected={chosen}
           {arranging}
           {isStill}
           {clicks}
@@ -357,9 +353,9 @@
       bind:this={text}
       data={visible}
       {words}
-      edgeLabels={sameTypeLabels?.edge}
+      edgeLabels={typeLabelsOf(sameTypeLabels).edge}
       typed={areTyped(data)}
-      {selected}
+      selected={chosen}
       onclick={onnodeclick && clicks.click}
       onmenu={menus.node}
       asked={textAsked}

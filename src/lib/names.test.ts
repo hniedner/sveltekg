@@ -329,6 +329,39 @@ test("the lines of a name are as even as any way to break it makes them", () => 
   }
 });
 
+test("the ends of up to six lines are those that trying each gives, of several as good the shortest first line", () => {
+  const widest = (sums: number[], from: number, at: number[]) =>
+    Math.max(...at.map((to, i) => sums[to] - sums[at[i - 1] ?? from]));
+  const tried = (sums: number[], from: number, count: number): number[] => {
+    if (count === 1) return [sums.length - 1];
+    let best: number[] = [];
+    for (let to = from + 1; to <= sums.length - count; to += 1) {
+      const at = [to, ...tried(sums, to, count - 1)];
+      if (
+        best.length === 0 ||
+        widest(sums, from, at) < widest(sums, from, best)
+      )
+        best = at;
+    }
+    return best;
+  };
+  // Some begin with many small words, some end so
+  for (let seed = 1; seed <= 12; seed += 1) {
+    const sums = [0];
+    for (let i = 0; i < 16; i += 1)
+      sums.push(
+        sums[i] +
+          1 +
+          ((seed * (i + 3) * 7) % 11) * ((seed % 2 === 0) === i < 9 ? 1 : 9),
+      );
+    for (const count of [2, 3, 4, 5, 6]) {
+      const { at, wide } = endsOf(sums, 0, count);
+      expect(at).toEqual(tried(sums, 0, count));
+      expect(wide).toBe(widest(sums, 0, [...at]));
+    }
+  }
+});
+
 test("two hundred letters in very short words are broken into six lines, and each end of a line is looked for only once", () => {
   const sums = [0];
   for (let i = 0; i < 100; i += 1) sums.push(sums[i] + 6 * (2 + (i % 2)));
@@ -346,3 +379,26 @@ test("two hundred letters in very short words are broken into six lines, and eac
   // Not each way, nor each end of a line for each end of the one before
   expect(read).toBeLessThan(10_000);
 });
+
+// As much of the long name as is written where it is cut: one word, too wide for any line
+const START = "abcdefghijklmnopqrstuvwxyzABCDEF";
+// So many lines at both sides of the long name that there is room for it cut, and none for all of it
+const BETWEEN = [-1, 1].flatMap((side) =>
+  Array.from({ length: 9 }, (_, i) =>
+    line(side * (106 + 2 * i), 800, side * (106 + 2 * i), 1200),
+  ),
+);
+
+test.each([
+  ["two letters", "yz", false],
+  ["three letters", "xyz", true],
+])(
+  "a name is not cut to what another name says with up to two letters less: %s",
+  (_, more, isCutSo) => {
+    const long = `${START}0123456789`;
+    const other = `${START.slice(0, 16)} ${START.slice(16)}${more}`;
+    const names = [name(other, 0, 0), name(long, 0, 1000)];
+    const shown = saidIn(named(names, BETWEEN)(1));
+    expect(shown.includes(`${START}…`)).toBe(isCutSo);
+  },
+);

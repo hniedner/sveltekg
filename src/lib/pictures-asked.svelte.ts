@@ -31,12 +31,17 @@ interface Asked {
 
 /** The pictures that wait until there is a drawing to take them of */
 export class PicturesAsked {
-  #waiting = $state.raw<readonly Asked[]>([]);
+  // No state: where the graph goes in the step in which one is asked for, the end of its effects would read those from
+  // before that step, and the new one would never be answered
+  #waiting: readonly Asked[] = [];
+  // Another object for each request, written and never read here: a count would be read as it was then, too
+  #asked = $state.raw({});
   #isGone = false;
 
   /** To be made in a component after the effects that draw: a picture is of what they have drawn */
   constructor(now: () => Now) {
     $effect(() => {
+      void this.#asked;
       if (this.#waiting.length > 0) this.#answer(now());
     });
     // Unlike $effect it has begun at once, so that it also ends a graph that is gone before that has
@@ -49,9 +54,8 @@ export class PicturesAsked {
   // Untracked: an application may ask from an effect of its own
   ask(options: PictureOptions = {}): Promise<Blob> {
     return new Promise((done, fail) => {
-      untrack(() => {
-        this.#waiting = [...this.#waiting, { options, done, fail }];
-      });
+      this.#waiting = [...this.#waiting, { options, done, fail }];
+      untrack(() => (this.#asked = {}));
       if (this.#isGone) this.#refuse("gone");
     });
   }

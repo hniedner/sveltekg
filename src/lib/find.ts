@@ -1,5 +1,6 @@
-import { usableData } from "./data.js";
+import { givenOf, usableData } from "./data.js";
 import { fewMarks } from "./label-text.js";
+import { own } from "./own.js";
 import type { GraphNode } from "./types.ts";
 
 const READ = 1000;
@@ -40,7 +41,7 @@ function rankOf({ label, id }: GraphNode, query: string): number | undefined {
   if (text.startsWith(query)) return 0;
   if (startsWord(text, query)) return 1;
   if (text.includes(query)) return 2;
-  return fold(id).includes(query) ? 3 : undefined;
+  return fold(givenOf(id)).includes(query) ? 3 : undefined;
 }
 
 /** What a search has found */
@@ -49,6 +50,24 @@ export interface FoundNodes<Node extends GraphNode = GraphNode> {
   readonly matches: readonly Node[];
   /** How many there are, also beyond the limit */
   readonly total: number;
+}
+
+/** The same, as the records that a graph has of the nodes */
+export function recordsFound(
+  given: readonly GraphNode[],
+  query: string,
+  limit = 10,
+): FoundNodes {
+  const wanted = fold(query);
+  if (wanted === "") return { matches: [], total: 0 };
+  const ranks: GraphNode[][] = [[], [], [], []];
+  // Those that a graph of them draws
+  for (const node of usableData(given, []).nodes) {
+    const rank = rankOf(node, wanted);
+    if (rank !== undefined) ranks[rank].push(node);
+  }
+  const all = ranks.flat();
+  return { matches: all.slice(0, Math.max(0, limit)), total: all.length };
 }
 
 /**
@@ -60,14 +79,6 @@ export function findNodes<Node extends GraphNode>(
   query: string,
   limit = 10,
 ): FoundNodes<Node> {
-  const wanted = fold(query);
-  if (wanted === "") return { matches: [], total: 0 };
-  const ranks: Node[][] = [[], [], [], []];
-  // Those that a graph of them draws
-  for (const node of usableData(nodes, []).nodes as readonly Node[]) {
-    const rank = rankOf(node, wanted);
-    if (rank !== undefined) ranks[rank].push(node);
-  }
-  const all = ranks.flat();
-  return { matches: all.slice(0, Math.max(0, limit)), total: all.length };
+  const { matches, total } = recordsFound(nodes, query, limit);
+  return { matches: matches.map((node) => own<Node>(node)), total };
 }

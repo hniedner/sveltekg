@@ -1,3 +1,4 @@
+import { knownAs } from "./data.js";
 import type { Place } from "./layout/place.ts";
 import { BEYOND, shorten } from "./label-text.js";
 import type { Spot } from "./names/spots.ts";
@@ -48,10 +49,11 @@ const remembered = <Answer>(ask: (text: string) => Answer) => {
   let before = known;
   return {
     of(this: void, text: string): Answer {
-      const there = known.get(text) ?? before.get(text);
+      const key = knownAs(text);
+      const there = known.get(key) ?? before.get(key);
       if (there !== undefined) return there;
       const answer = ask(text);
-      known.set(text, answer);
+      known.set(key, answer);
       return answer;
     },
     /** What is known now stays until the next time */

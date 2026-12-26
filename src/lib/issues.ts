@@ -1,5 +1,8 @@
 import { DEV } from "esm-env";
 import { untrack } from "svelte";
+import { givenOf } from "./data.js";
+import { written } from "./label-text.js";
+import { own } from "./own.js";
 import type { DataIssue } from "./types.ts";
 
 // What an issue without a node or edge is about. The graph's style is no such object: an application may build it anew
@@ -7,11 +10,19 @@ import type { DataIssue } from "./types.ts";
 const GRAPH = {};
 const FAILURE = {};
 
+const isWord = (value: unknown) =>
+  typeof value === "string" || typeof value === "number";
 // An object from unchecked data may have no text form
 const inWords = (value: unknown) =>
-  typeof value === "string" || typeof value === "number"
-    ? `"${value}"`
+  isWord(value)
+    ? `"${written(value as string)}"`
     : `of the type ${typeof value}`;
+
+// It is whole in the issue. An end of an edge may be a long list that thousands of edges have: no text is made of that
+const idOf = (id: unknown) => {
+  const given = givenOf(id);
+  return isWord(given) ? inWords(given) : `something ${inWords(given)}`;
+};
 
 const reasonOf = (error: unknown) =>
   error instanceof Error ? error.message : "it threw no error";
@@ -25,20 +36,23 @@ const PARTS: {
 } = {
   "unusable-node": ({ node }) => [
     Object(node) === node ? (node as object) : GRAPH,
-    "a node has no id that is a text or a number, or a field of which no text can be made",
+    "a node has no id that is a text or a number, a field of which no text can be made, or an id or type of 16,384 letters or more, or `nodes` is no list",
   ],
   "unusable-edge": ({ edge }) => [
     Object(edge) === edge ? (edge as object) : GRAPH,
-    "an edge is no object, or has a field of which no text can be made",
+    "an edge is no object, or has a field of which no text can be made, or a type or label of 16,384 letters or more, or `edges` is no list",
   ],
-  "duplicate-node": ({ node }) => [node, `the node id "${node.id}" is taken`],
+  "duplicate-node": ({ node }) => [
+    node,
+    `the node id ${idOf(node.id)} is taken`,
+  ],
   "dangling-edge": ({ edge }) => [
     edge,
-    `the edge from "${edge.source}" to "${edge.target}" lacks a node`,
+    `the edge from ${idOf(edge.source)} to ${idOf(edge.target)} lacks a node`,
   ],
   "unplaced-node": ({ node }) => [
     node,
-    `the layout gave the node "${node.id}" no usable place`,
+    `the layout gave the node ${idOf(node.id)} no usable place`,
   ],
   "failed-layout": ({ error }) => [
     // A function may throw anything
@@ -55,7 +69,9 @@ const PARTS: {
   ],
   "unusable-style": ({ of, field, value }) => [
     of ?? GRAPH,
-    `the style's ${field} cannot be ${inWords(value)}`,
+    value instanceof Error
+      ? `the style's ${field} cannot be read: ${written(value.message)}`
+      : `the style's ${field} cannot be ${inWords(value)}`,
   ],
 };
 
@@ -70,17 +86,25 @@ export function unheard(
   const heard = new Map<object, Set<string>>();
   const isNew = (issue: DataIssue) => {
     const [about, fault] = parts(issue);
-    const faults = heard.get(about) ?? new Set();
-    heard.set(about, faults);
+    // An object may be listed several times
+    const of = own<object>(about);
+    const faults = heard.get(of) ?? new Set();
+    heard.set(of, faults);
     return faults.size < faults.add(fault).size;
   };
   before.forEach(isNew);
   return now.filter(isNew);
 }
 
+// With the application's own node or edge
+const forApplication = (issue: DataIssue): DataIssue =>
+  Object.fromEntries(
+    Object.entries(issue).map(([field, value]) => [field, own(value)]),
+  ) as unknown as DataIssue;
+
 /** What happens to an issue when the application does not listen */
 export function warn(issue: DataIssue): void {
-  if (DEV) console.warn(`SvelteKG: ${parts(issue)[1]}.`, issue);
+  if (DEV) console.warn(`SvelteKG: ${parts(issue)[1]}.`, forApplication(issue));
 }
 
 /** Answers with the issues it has not been told of yet for the same data */
@@ -108,6 +132,10 @@ export function teller(
   const fresh = listener();
   return (data, now) =>
     untrack(() => {
-      for (const issue of fresh(data, now)) (to() ?? warn)(issue);
+      for (const issue of fresh(data, now)) {
+        const hear = to();
+        if (hear) hear(forApplication(issue));
+        else warn(issue);
+      }
     });
 }
