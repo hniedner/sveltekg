@@ -147,9 +147,10 @@
     else if (list) lend(list);
   }
 
-  // Before the entries change, with which the one that holds the focus may go
+  // Before the entries change, or have a button less, with which the one that holds the focus may go
   let ids: readonly string[] = [];
   $effect.pre(() => {
+    void [onclick, onmenu];
     const before = ids;
     ids = entries.map(({ node }) => node.id);
     if (!list || !box) return;
