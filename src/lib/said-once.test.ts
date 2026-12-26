@@ -353,5 +353,5 @@ test("options whose names cannot be read are none", () => {
       },
     },
   );
-  expect(optionsOf(given)).toEqual({});
+  expect(optionsOf(given)).toStrictEqual({});
 });
