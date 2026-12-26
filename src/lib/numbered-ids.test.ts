@@ -5,12 +5,12 @@ import { flushSync } from "svelte";
 import { afterEach, expect, test, vi } from "vitest";
 import { drawnGraph } from "../../test/drawn-graph.ts";
 import { ownButton } from "../../test/text-buttons.ts";
+import { written } from "../../test/written.ts";
 import {
   findNodes,
   GraphLegend,
   GraphSearch,
   GraphView,
-  type DataIssue,
   type GraphEdge,
   type GraphNode,
   type GraphViewProps,
@@ -30,29 +30,6 @@ const node = (id: Id, label = "", type?: Id) =>
 const edge = (source: Id, target: Id, type?: Id) =>
   ({ source, target, type }) as unknown as GraphEdge;
 const ids = (...all: Id[]) => all as string[];
-
-/** The graph where nothing draws it: its text is open */
-async function written(
-  nodes: GraphNode[],
-  edges: GraphEdge[] = [],
-  more: Partial<GraphViewProps> = {},
-) {
-  const ondataissue = vi.fn<(issue: DataIssue) => void>();
-  render(GraphView, {
-    ...{ nodes, edges, label: "Anatomy", ondataissue },
-    ...more,
-  });
-  const summary = (await screen.findByText(/^Graph as text: /)).textContent;
-  const all = (css: string) =>
-    [...document.querySelectorAll(css)].map((one) => one.textContent.trim());
-  return {
-    summary: summary.trim(),
-    titles: () => all(".skg-item > :is(bdi, .skg-name)"),
-    headings: () => all(".skg-item li > bdi"),
-    links: () => all(".skg-item .skg-link"),
-    told: () => ondataissue.mock.calls.map(([issue]) => issue),
-  };
-}
 
 test('1 and "1" are two nodes, with their own edges', async () => {
   const text = await written(
