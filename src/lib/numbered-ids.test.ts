@@ -345,6 +345,31 @@ test("words and styles under the key 1, -1 or 1.5 hold for the type that is that
   for (const color of colors) expect(legend.textContent).toContain(color);
 });
 
+// As some databases' drivers give a type
+test("a BigInt for a type has its words and styles, is written as its digits, and a legend hands it back", async () => {
+  const type = 5n as unknown as string;
+  const props = {
+    typeLabels: { node: { "5": "Organ" }, edge: { "5": "is part of" } },
+    graphStyle: {
+      nodeTypes: { "5": { color: "#111111" } },
+      edgeTypes: { "5": { color: "#222222" } },
+    },
+  };
+  const nodes = [node("a", "Heart", type), node("b", "Aorta")];
+  const edges = [edge("a", "b", type)];
+  const text = await written(nodes, edges, props);
+  expect(text.titles()).toEqual(["Heart, Organ", "Aorta"]);
+  expect(text.headings()).toEqual(["is part of:", "is part of, from:"]);
+  const it = await drawnGraph({ nodes, edges, ...props });
+  const styles = it.styled();
+  expect(styles.nodes[0].color).toBe("#111111");
+  expect(styles.edges[0].color).toBe("#222222");
+  const ontoggle = vi.fn<(entry: { type: unknown }) => void>();
+  render(GraphLegend, { nodeTypes: [type], ontoggle });
+  await fireEvent.click(screen.getByRole("button", { name: "5" }));
+  expect(ontoggle.mock.lastCall![0]).toEqual({ kind: "node", type: 5n });
+});
+
 test.each(["node", "edge"] as const)(
   'in a legend 1 and "1" are two types of %ss, each hidden and toggled by itself',
   async (kind) => {

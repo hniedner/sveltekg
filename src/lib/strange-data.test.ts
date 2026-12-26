@@ -231,6 +231,25 @@ test("an edge whose label is empty is another than the one that has none, and sh
   ]);
 });
 
+// As one database has a number where another has its text
+test.each<[string, object, object]>([
+  ["type is 10 and", { type: 10 }, { type: "10" }],
+  ["label is 10 and", { label: 10 }, { label: "10" }],
+])(
+  "an edge whose %s one between the same nodes where it is the text are drawn as one line",
+  (_, one, other) => {
+    const nodes = ["a", "b"].map((id) => ({ id, label: id }));
+    const ends = { source: "a", target: "b" };
+    const data = usableData(nodes, [
+      { ...ends, ...one },
+      { ...ends, ...other },
+    ] as GraphEdge[]);
+    const places = new Map(data.nodes.map(({ id }, i) => [id, { x: i, y: 0 }]));
+    expect(data.edges).toHaveLength(2);
+    expect(toGraph(data, resolveStyles(data, {}), places).size).toBe(1);
+  },
+);
+
 test.each([null, undefined])(
   "nodes and edges that are %s, as before they are loaded, are none",
   (none) => {

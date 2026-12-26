@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { givenOf, type GraphData } from "./data.js";
+  import { givenOf, knownAs, type GraphData } from "./data.js";
   import { actOnce, pressedOnly } from "./press-list.js";
   import { lend, passFocusOn } from "./focus.js";
   import { seenIn, written } from "./label-text.js";
@@ -234,10 +234,10 @@
           {/if}
           {#if leaving.length + arriving.length > 0}
             <ul>
-              {#each leaving as { relation, nodes } (relation)}
+              {#each leaving as { relation, nodes } (knownAs(relation))}
                 {@render group(words.leaving(relation), nodes)}
               {/each}
-              {#each arriving as { relation, nodes } (relation)}
+              {#each arriving as { relation, nodes } (knownAs(relation))}
                 {@render group(words.arriving(relation), nodes)}
               {/each}
             </ul>
