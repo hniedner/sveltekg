@@ -41,6 +41,18 @@
 - Who notices: Who changes the label or type of a node or edge in place, without `$state` and without a new array: it is read again with the next `nodes` or `edges`, and no longer with the next style.
 - What to do: Hand in a new array when the data are others, as before.
 
+### Known limits
+
+Those of 0.2.0, further down, hold for this release too. Besides them:
+
+- **Very many nodes and edges** still make the page stand still, once, when they are laid out and drawn: 4,000 nodes with 79,000 edges for about 4 seconds on a fast Mac, up to 16 without a graphics card, and longer on a slow machine. Limit how many you hand over of what other people write.
+- **`hierarchy` with pills, the largest nodes and the widest lines** takes longer than in proportion where thousands of nodes have one parent: 1 second at 1,000, 8 at 4,000 on a slow machine.
+- **`force` where the browser draws in software and does not say so** moves slowly until it rests: about 50 seconds for 1,000 nodes with 2,000 edges on a slow machine. The page answers meanwhile.
+- **A type that is the number 0** is not said in the graph as text; the text `"0"` is.
+- **Several records that are no objects**, as `null` twice, are told to `ondataissue` as one.
+- **Hundreds of edges between the same two nodes** under `force` make a band that runs out of the view.
+- **Hundreds of accents on one letter** are drawn over what is above and below the name.
+
 ### Corrections of the notes on 0.2.0
 
 - The head of an arrow is no wider than the node it points at only as long as that leaves it two and a half times as wide as its line. Under wider lines it has that width, or nobody could tell it from the line, and can be wider than a small node. The notes said that it is never wider.
