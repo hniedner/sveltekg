@@ -25,7 +25,7 @@ function pressAt(key: string, when: number) {
 
 /** The page has shown a picture since */
 const pictured = async () => {
-  for (let i = 0; i < 3; i += 1)
+  for (let i = 0; i < 5; i += 1)
     await new Promise((done) => requestAnimationFrame(done));
 };
 

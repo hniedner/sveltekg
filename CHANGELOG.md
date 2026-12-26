@@ -16,7 +16,7 @@
 **Names of very many short words**
 
 - Before: A thousand names that begin alike and differ at their end, each of some 95 words of one or two letters, held up the page for 4 seconds on a fast Mac while places for them were looked for, and 4,000 of them for 16.
-- Now: Where each name is broken into lines is looked for once: a thousand of them take about half a second. The picture is the same.
+- Now: Where each name is broken into lines is looked for once: in Chrome a thousand of them take about half a second, in Firefox and Safari one to three, most in scripts whose letters join, as Arabic. The picture is the same.
 - Who notices: Nobody with usual names.
 - What to do: Nothing.
 
@@ -48,6 +48,8 @@ Those of 0.2.0, further down, hold for this release too. Besides them:
 - **Very many nodes and edges** still make the page stand still, once, when they are laid out and drawn: 4,000 nodes with 79,000 edges for about 4 seconds on a fast Mac, up to 16 without a graphics card, and longer on a slow machine. Limit how many you hand over of what other people write.
 - **`hierarchy` with pills, the largest nodes and the widest lines** takes longer than in proportion where thousands of nodes have one parent: 1 second at 1,000, 8 at 4,000 on a slow machine.
 - **`force` where the browser draws in software and does not say so** moves slowly until it rests: about 50 seconds for 1,000 nodes with 2,000 edges on a slow machine. The page answers meanwhile.
+- **Thousands of long names of very many short words** still take their time in Firefox and Safari: 4,000 in Arabic about 10 seconds, once. Usual names take less than one.
+- **Thousands of nodes of one parent that are all selected at once** in `hierarchy` make the page stand still for about 5 seconds at 4,000.
 - **A type that is the number 0** is not said in the graph as text; the text `"0"` is.
 - **Several records that are no objects**, as `null` twice, are told to `ondataissue` as one.
 - **Hundreds of edges between the same two nodes** under `force` make a band that runs out of the view.

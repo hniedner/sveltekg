@@ -81,7 +81,7 @@
   let isFree = false;
   function passBy(): void {
     isFree = false;
-    seen.changed();
+    seen.changed(box!);
   }
   // When what is handled now was pressed: the page may have been busy since
   let pressed = 0;

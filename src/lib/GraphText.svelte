@@ -147,7 +147,7 @@
     const entry = heir(before, at);
     // Where the text has closed by itself the list is gone too
     const left = list ?? box;
-    seen.changed();
+    if (box) seen.changed(box);
     if (entry) lend(entry);
     else if (left) lend(left);
   }

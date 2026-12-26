@@ -48,6 +48,25 @@ export function actOnce(list: HTMLElement): void {
   });
 }
 
+type Fence = readonly [WebGL2RenderingContext, WebGLSync | null];
+
+// What the drawings in here have yet to do: in software it may take seconds after the page has ordered it, and the page's
+// own picture waits for it
+const fencesIn = (view: Element): Fence[] =>
+  [...view.querySelectorAll("canvas")].flatMap((canvas) => {
+    const gl = canvas.getContext("webgl2");
+    if (!gl) return [];
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    return [[gl, fence] as const];
+  });
+
+// One that is lost has nothing more to do
+const isDone = ([gl, fence]: Fence): boolean =>
+  !fence ||
+  gl.isContextLost() ||
+  gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.SIGNALED;
+
 /** From when on what is seen is what there is, by the time of events */
 export class Seen {
   #since = -Infinity;
@@ -57,15 +76,29 @@ export class Seen {
     return this.#since;
   }
 
-  /** What had the focus is another thing by now, which nobody sees before the page has a picture of it */
-  changed(): void {
+  /**
+   * What had the focus in this element is another thing by now, which nobody sees before there is a picture of it: when the
+   * drawings have done what they had to by the next frame, and by the one after that, since the view may go to its place
+   */
+  changed(element: Element): void {
     this.#since = Infinity;
-    cancelAnimationFrame(this.#frame);
-    this.#frame = requestAnimationFrame(() => {
-      this.#frame = requestAnimationFrame(() => {
-        this.#since = performance.now();
+    const view = element.closest(".skg") ?? element;
+    const wait = (times: number) =>
+      this.#next(() => {
+        const fences = fencesIn(view);
+        const look = () => {
+          if (!fences.every(isDone)) this.#next(look);
+          else if (times > 1) wait(times - 1);
+          else this.#since = performance.now();
+        };
+        this.#next(look);
       });
-    });
+    wait(2);
+  }
+
+  #next(then: () => void): void {
+    cancelAnimationFrame(this.#frame);
+    this.#frame = requestAnimationFrame(then);
   }
 }
 

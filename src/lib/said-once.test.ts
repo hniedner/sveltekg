@@ -20,7 +20,7 @@ import { spotAt } from "./names/spots.ts";
 import { layOut } from "./layout/layout.ts";
 import { apart } from "./layout/ranks/seats.ts";
 import { own } from "./own.ts";
-import { optionsOf } from "./stage.ts";
+import { optionsOf, untracked } from "./stage.ts";
 import { graphAsText } from "./text.ts";
 import { textOfType, viewWords } from "./type-labels.ts";
 
@@ -334,4 +334,24 @@ test("options that a class holds in accessors, as its reactive fields are, are r
   const options = optionsOf(given);
   expect(options).toEqual({ direction: "TB", center: ["a"] });
   expect(own(options)).toBe(given);
+});
+
+test.each([
+  ["an object of which no text can be made", TEXTLESS],
+  ["a number of a database", 1n],
+])("a layout that is %s is auto, as any that is no name", (_, layout) => {
+  expect(untracked(layout as "auto")).toBe("auto");
+  expect(untracked("grid")).toBe("grid");
+});
+
+test("options whose names cannot be read are none", () => {
+  const given = new Proxy(
+    {},
+    {
+      ownKeys() {
+        throw new Error("not to be read");
+      },
+    },
+  );
+  expect(optionsOf(given)).toEqual({});
 });

@@ -184,7 +184,9 @@ export function start(
 export const untracked = (layout: GraphLayout | LayoutFunction) =>
   typeof layout === "function"
     ? (...asks: Parameters<LayoutFunction>) => untrack(() => layout(...asks))
-    : layout;
+    : typeof layout === "string"
+      ? layout
+      : "auto";
 
 const LISTS = ["hierarchyTypes", "center"];
 const OPTIONS = [...LISTS, "direction"];
@@ -208,7 +210,9 @@ export function optionsOf(
   if (!given) return {};
   // Those that the layouts read by name: in a class they are accessors, which are no keys of its object
   const known = OPTIONS.filter((name) => quiet(() => name in given));
-  const names = [...new Set([...known, ...Object.keys(given)])];
+  const names = [
+    ...new Set([...known, ...(quiet(() => Object.keys(given)) ?? [])]),
+  ];
   // One that cannot be read is not given
   const all = names.map(
     (name): readonly [string, unknown] =>

@@ -258,7 +258,7 @@ test("in the text Enter and Space that were pressed before the entry went do not
   expect(keyAt("keydown", "Enter", before)).toBe(false);
   expect(keyAt("keydown", " ", before)).toBe(false);
   expect(keyAt("keyup", " ", before)).toBe(false);
-  for (let i = 0; i < 3; i += 1)
+  for (let i = 0; i < 5; i += 1)
     await new Promise((done) => requestAnimationFrame(done));
   expect(keyAt("keydown", "Enter", performance.now())).toBe(true);
   expect(keyAt("keydown", " ", performance.now())).toBe(true);
