@@ -4,7 +4,7 @@ import { tick } from "svelte";
 import { afterEach, expect, test, vi } from "vitest";
 import { drawnGraph } from "../../test/drawn-graph.ts";
 import { long, ring } from "../../test/long-texts.ts";
-import { usableData } from "./data.ts";
+import { edgeKeys, usableData } from "./data.ts";
 import {
   GraphLayoutChooser,
   GraphLegend,
@@ -14,6 +14,7 @@ import {
   type DataIssue,
   type GraphNode,
 } from "./index.ts";
+import { layOut } from "./layout/layout.ts";
 import { apart } from "./layout/ranks/seats.ts";
 import { own } from "./own.ts";
 import { optionsOf } from "./stage.ts";
@@ -202,4 +203,39 @@ test("leaves under the first and the second node are no group with one under the
     [13, 14, 1, 2, 12],
   );
   expect(seats.map(({ nodes }) => nodes)).toEqual([[13], [14], [1], [2], [12]]);
+});
+
+test("edges between the first and the eleventh node have a key for each way", () => {
+  const keyOf = edgeKeys();
+  const edge = (source: string, target: string) => ({ source, target });
+  for (let i = 0; i < 12; i += 2) keyOf(edge(`n${i}`, `n${i + 1}`));
+  const keys = [edge("n1", "n11"), edge("n11", "n1")].map((one) => keyOf(one));
+  expect(new Set(keys).size).toBe(2);
+});
+
+test("a long label is not cut within a character", () => {
+  const label = `${long("n", 999)}\u{1f9e0}${long("n", 9)}`;
+  const [node] = usableData([{ id: "a", label }], []).nodes;
+  expect(node.label).toBe(`${long("n", 999)}…`);
+});
+
+test("no words stand for no type, also where a type is called undefined", () => {
+  expect(textOfType({ undefined: "Unknown" }, undefined)).toBeUndefined();
+});
+
+test("neighbours by an empty type and by none stand together", () => {
+  const star = (types: readonly (string | undefined)[]) =>
+    layOut(
+      {
+        nodes: ["m", ..."abcdef"].map((id) => ({ id, label: id })),
+        edges: [..."abcdef"].map((source, i) => ({
+          ...{ source, target: "m" },
+          type: types[i % types.length],
+        })),
+      },
+      "radial",
+      {},
+    );
+  expect(star(["", undefined])).toEqual(star([undefined]));
+  expect(star(["is_a", undefined])).not.toEqual(star([undefined]));
 });
