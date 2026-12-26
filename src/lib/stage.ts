@@ -1,6 +1,6 @@
 import { DEV } from "esm-env";
 import { untrack } from "svelte";
-import { keyOf, quiet, type GraphData } from "./data.js";
+import { quiet, textsOnce, typeKeyOf, type GraphData } from "./data.js";
 import { dragging } from "./drag.js";
 import type { Drawing, DrawingEvents, Under } from "./drawing-types.ts";
 import type { Positions } from "./layout/positions.ts";
@@ -194,8 +194,8 @@ const OPTIONS = [...LISTS, "direction"];
 const isList = (value: unknown) =>
   Array.isArray(value) || typeof value === "string";
 // Of a list only what may be an id or a type
-const hasKey = (one: unknown) =>
-  typeof one !== "object" && keyOf(one) !== undefined;
+const keyIn = (one: unknown) => quiet(() => typeKeyOf(one, textsOnce()));
+const hasKey = (one: unknown) => keyIn(one) !== undefined;
 const valueOf = (name: string, value: unknown) =>
   LISTS.includes(name) && isList(value) ? [value].flat().filter(hasKey) : value;
 const isGiven = ([name, value]: readonly [string, unknown]) => {
@@ -206,7 +206,7 @@ const isGiven = ([name, value]: readonly [string, unknown]) => {
 
 // The ids and types in it as the layouts know them
 const withKeys = ([name, value]: readonly [string, unknown]) =>
-  [name, Array.isArray(value) ? value.map(keyOf) : value] as const;
+  [name, Array.isArray(value) ? value.map(keyIn) : value] as const;
 
 /**
  * The options but for what is null, or no list where there is to be one, as from a stored setting. A layout of the

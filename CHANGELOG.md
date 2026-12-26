@@ -9,8 +9,8 @@
 **Long types and labels**
 
 - Before: In the graph as text the type of a node or an edge, the label of an edge and a node's name in its own entry stood in full, at each node and edge that had them. One type of a million letters at a thousand edges stopped the page when the text was opened. `GraphLegend` wrote a type without words in full.
-- Now: A type and the label of an edge are written with their first 200 letters, as names at the other end of an edge were already. Of a node's label the first 1,000 letters are read: so much stands in its own entry and in `GraphSearch`. Two types that differ only further on are still two, each with its own style and words, and `ontoggle` hears of the whole type; from 16,384 letters on see the next change.
-- Who notices: Types and labels that are whole texts; functions in `messages` that are handed a relation, a name or a type, which get as much of it as is written.
+- Now: A type and the label of an edge are written with at most 200 letters, as names at the other end of an edge were already. Of a node's label the first 1,000 letters are read: so much stands in its own entry and in `GraphSearch`. Two types that differ only further on are still two, each with its own style and words, and `ontoggle` hears of the whole type; from 16,384 letters on see the next change.
+- Who notices: Types and labels that are whole texts; functions in `messages` that are handed a relation, a name or a type, which get as much of it as is written. One that throws still takes the page away: it is your own code.
 - What to do: Nothing.
 
 **Ids, types and labels of edges of 16,384 letters and more**
@@ -26,6 +26,13 @@
 - Now: Ids, types and labels are looked up by a text that is never a number. On a server with Node 26, where we measured it, those numbers then take no longer than others; in a browser we have not measured this version with them. What you hand over and get back stays as it was: 1 is another id than `"1"`, `ontoggle` hears of the number, and the `Map` of a layout of your own has your ids.
 - Who notices: Nobody with usual types. A function or a symbol as a `type` makes the record unusable.
 - What to do: Nothing. Keep Node up to date: before its security releases of March 2026 it had the same fault for texts that are whole numbers ([CVE-2026-21717](https://nodejs.org/en/blog/vulnerability/march-2026-security-releases)).
+
+**Types and labels that are no texts**
+
+- Before: The functions in `messages` got a type or the label of an edge as it was given: a number, a list, a date. The label 0 of an edge was not said in the graph as text. A text in place of the list in `hierarchyTypes` or `center` meant every type or id that is a part of it.
+- Now: They get a text: `"5"` for 5. The label 0 is said, and -0 counts as 0. A type or label that is a list, an object or a date counts as its text, so that edges with `["part of"]` and with `"part of"` stand in one group. A text in place of the list means the one type or id that it is.
+- Who notices: JavaScript, or TypeScript with a cast, for the types ask for texts; functions in `messages` that compare with a number.
+- What to do: Compare with the text.
 
 **Names of very many short words**
 
@@ -51,7 +58,7 @@
 **Data that cannot be read**
 
 - Before: A field that throws when it is read, as a getter of a class or a proxy may, and a `nodes` or `edges` that is no list, as the answer `{ error: "…" }` of a service, took the graph away, and on a server the whole page.
-- Now: Each field of a node or edge is read once. A record with one that throws is left out and told, as `unusable-node` or `unusable-edge`; what is no list counts as none and is told the same way, once. A field that throws in what `nodeStyle` or `edgeStyle` answers is told as `failed-style`, one in `graphStyle` as `unusable-style` with the error as its `value`; in `typeLabels`, `messages` and `layoutOptions` it counts as missing. `selected`, the lists of `GraphLegend`, `GraphMenu`, `GraphLayoutChooser` and `GraphSearch`, and the ids of `fitNodes` count as not given where they are no list. A `label` of `GraphView` or `GraphMenu` of which no text can be made is empty, and of the lists in `layoutOptions` only what may be an id or a type is read. An edge whose `label` is empty shows its type while it is hovered, as the graph as text has said all along. An edge's `label` that is `false` is none, and one that is the number 0 is said in the graph as text too. A `direction` that is no text counts as not given, also for a layout function of your own. The warning for an edge whose end is no id says so, and no longer makes a text of it.
+- Now: Each field of a node or edge is read once. A record with one that throws is left out and told, as `unusable-node` or `unusable-edge`; what is no list counts as none and is told the same way, once. A field that throws in what `nodeStyle` or `edgeStyle` answers is told as `failed-style`, one in `graphStyle` as `unusable-style` with the error as its `value`; in `typeLabels`, `messages` and `layoutOptions` it counts as missing. `selected`, the lists of `GraphLegend`, `GraphMenu`, `GraphLayoutChooser` and `GraphSearch`, and the ids of `fitNodes` count as not given where they are no list. A `label` of `GraphView` or `GraphMenu` of which no text can be made is empty, and of the lists in `layoutOptions` only what may be an id or a type is read. An edge whose `label` is empty shows its type while it is hovered, as the graph as text has said all along. An edge's `label` that is `false` is none. A `direction` that is no text counts as not given, also for a layout function of your own. The warning for an edge whose end is no id says so, and no longer makes a text of it.
 - Who notices: Who changes the label or type of a node or edge in place, without `$state` and without a new array: it is read again with the next `nodes` or `edges`, and no longer with the next style.
 - What to do: Hand in a new array when the data are others, as before.
 

@@ -31,7 +31,7 @@ Where others decide how much data there is, limit the nodes and edges before you
 given, and the page stands still while it does: with 4,000 nodes and 79,000 edges one to two seconds on a fast Mac, in
 `hierarchy` up to 6, more than twice that where the Mac is busy, and 16 where there is no graphics card.
 
-Two edges with the same ends, `type` and `label` are drawn as one line, in the style of the first; the text and the counts
+Two edges with the same ends, `type` and `label` are drawn as one line, in the style of the first, also where the one type is 1 and the other `"1"`; the text and the counts
 have both.
 
 ## Styles

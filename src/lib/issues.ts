@@ -36,11 +36,11 @@ const PARTS: {
 } = {
   "unusable-node": ({ node }) => [
     Object(node) === node ? (node as object) : GRAPH,
-    "a node has no id that is a text or a number, a field of which no text can be made, or an id or type of 16,384 letters or more",
+    "a node has no id that is a text or a number, a field of which no text can be made, or an id or type of 16,384 letters or more, or `nodes` is no list",
   ],
   "unusable-edge": ({ edge }) => [
     Object(edge) === edge ? (edge as object) : GRAPH,
-    "an edge is no object, or has a field of which no text can be made, or a type or label of 16,384 letters or more",
+    "an edge is no object, or has a field of which no text can be made, or a type or label of 16,384 letters or more, or `edges` is no list",
   ],
   "duplicate-node": ({ node }) => [
     node,

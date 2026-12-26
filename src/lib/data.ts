@@ -81,10 +81,13 @@ export function givenOf<Key>(key: Key): Key {
 /** The same for what cannot be refused: itself where there is no key for it */
 export const knownAs = <One>(one: One): One => keyOf(one) ?? one;
 
-/** A list of the application's as `listOf`, of ids or types, by their keys: no node or edge has one without */
+/** A list of the application's as `listOf`, of ids or types, by their keys: what is too long for one is left out */
 export const keysIn = (
   given: Iterable<string> | null | undefined,
-): string[] | undefined => listOf(given)?.flatMap((one) => keyOf(one) ?? []);
+): string[] | undefined =>
+  listOf(given)
+    ?.filter((one) => one === undefined || keyOf(one) !== undefined)
+    .map(knownAs);
 
 // A list in a list may be so deep that making a text of it fails, or fails only where it is asked for from further down
 const isNested = (value: unknown): boolean =>
@@ -121,14 +124,14 @@ export function edgeKeys(): (
 ) => string {
   const numbers = new Numbers();
   return ({ source, target }, type, label) =>
-    // Of the types 1 and "1" the words are the same, and so is the line
-    [source, target, type && String(givenOf(type)), label]
+    // Of the types 1 and "1" the words are the same, and so is the line; null is no type
+    [source, target, isNothing(type) ? undefined : `${givenOf(type)}`, label]
       .map((text) => numbers.of(text))
       .join(" ");
 }
 
-export const isId = (id: unknown): id is string =>
-  (typeof id === "string" || typeof id === "number") && keyOf(id) !== undefined;
+const isId = (id: unknown): id is string =>
+  typeof id === "string" || typeof id === "number";
 
 type Fields = Readonly<Record<string, unknown>>;
 const isObject = (value: unknown): value is Fields =>
@@ -155,11 +158,17 @@ export function textsOnce(): TextOf {
 const labelOf = (label: unknown, textOf: TextOf) =>
   isNothing(label) ? undefined : textOf(label);
 
-// Whole, for it is looked up. `false` is none
-function typeOf(type: unknown, textOf: TextOf): string | undefined {
-  if (isNothing(type)) return undefined;
-  return there(keyOf(isObject(type) ? textOf(type) : (type as string)));
+/**
+ * What a type is known by, whole: an object by its text. Null stays null, for an application may have a style and words for
+ * it. Undefined for what can be none
+ */
+export function typeKeyOf(type: unknown, textOf: TextOf): string | undefined {
+  if (type === null) return type as unknown as string;
+  return keyOf(isObject(type) ? textOf(type) : (type as string));
 }
+
+const typeOf = (type: unknown, textOf: TextOf): string | undefined =>
+  type === undefined ? undefined : there(typeKeyOf(type, textOf));
 
 const nodeOf = (
   { id, label, type }: Fields,
