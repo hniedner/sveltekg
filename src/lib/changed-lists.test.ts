@@ -420,6 +420,17 @@ test("a press on a node frees the keys for it at once", async () => {
   now.mockRestore();
 });
 
+test("a press on a node that brings the focus back frees the keys too, though another node has gone meanwhile", async () => {
+  const { doubled, button, show, press: point } = shown({ selected: ["b"] });
+  button().focus();
+  button().blur();
+  const [a, c] = ["a", "c"].map((id) => ({ id, label: id }));
+  await show([a, c]);
+  point(a);
+  await press("Enter");
+  expect(doubled).toHaveLength(1);
+});
+
 test("where the entry of the legend that has the focus goes, the legend has it", async () => {
   const props = { nodeTypes: ["a", "b"], ontoggle: () => undefined };
   const { rerender } = render(GraphLegend, props);
