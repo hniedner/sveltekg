@@ -4,7 +4,7 @@
   generics="Node extends GraphNode = GraphNode, Edge extends GraphEdge = GraphEdge"
 >
   import { untrack } from "svelte";
-  import { listOf, usableData } from "./data.js";
+  import { listOf, textIn, usableData } from "./data.js";
   import { lend, passFocusOn } from "./focus.js";
   import GraphControls from "./GraphControls.svelte";
   import GraphKeys from "./GraphKeys.svelte";
@@ -35,7 +35,7 @@
   const {
     nodes,
     edges,
-    label,
+    label: name,
     layout,
     labels,
     layoutOptions,
@@ -67,6 +67,7 @@
 
   // Each on its own first: props that are spread all count as changed when one of them is, and only a derived value
   // that stays the same stops there
+  const label = $derived(textIn(name) ?? "");
   const sameNodes = $derived(nodes);
   const sameEdges = $derived(edges);
   const data = $derived(usableData(sameNodes, sameEdges));

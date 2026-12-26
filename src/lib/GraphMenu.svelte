@@ -4,7 +4,7 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
 -->
 <script lang="ts">
   import { flushSync } from "svelte";
-  import { listOf } from "./data.js";
+  import { listOf, textIn } from "./data.js";
   import { focusView, isFocusLost } from "./focus.js";
   import { placeIn } from "./menu-place.js";
   import type { GraphMenuProps } from "./props.ts";
@@ -191,7 +191,7 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
     class="skg-menu"
     role="menu"
     tabindex="-1"
-    aria-label={label}
+    aria-label={textIn(label)}
     {onkeydown}
     oncontextmenu={(event) => event.preventDefault()}
   >

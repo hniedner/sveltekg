@@ -1,6 +1,6 @@
 // What the names say that are cut: no other says the same, in full or cut as well, or it would be read as that.
 import { wholesOf, type Candidate, type Named } from "./candidates.js";
-import { isCut, saidBy, type Text } from "./spots.js";
+import { foldsOf, isCut, saidBy, type Text } from "./spots.js";
 
 interface Waiting {
   readonly name: Named;
@@ -64,8 +64,9 @@ export class Said {
   toldApart<One extends Waiting>(it: One): One {
     const { name, candidates } = it;
     if (!candidates.some((one) => this.has(name, one))) return it;
+    const folded = foldsOf(name.label, this.#text);
     const inFull = (one: Candidate) =>
-      this.has(name, one) ? wholesOf(name, one, this.#text) : [one];
+      this.has(name, one) ? wholesOf(name, one, folded) : [one];
     return { ...it, candidates: candidates.flatMap(inFull) };
   }
 }

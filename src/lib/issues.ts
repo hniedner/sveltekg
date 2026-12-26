@@ -1,6 +1,6 @@
 import { DEV } from "esm-env";
 import { untrack } from "svelte";
-import { quiet } from "./data.js";
+import { isId } from "./data.js";
 import { written } from "./label-text.js";
 import { own } from "./own.js";
 import type { DataIssue } from "./types.ts";
@@ -16,8 +16,9 @@ const inWords = (value: unknown) =>
     ? `"${written(value as string)}"`
     : `of the type ${typeof value}`;
 
-// An id is whole in the issue. An end of an edge may be anything
-const idOf = (id: unknown) => `"${quiet(() => written(id as string)) ?? ""}"`;
+// It is whole in the issue. An end of an edge may be a long list that thousands of edges have: no text is made of that
+const idOf = (id: unknown) =>
+  isId(id) ? inWords(id) : `something ${inWords(id)}`;
 
 const reasonOf = (error: unknown) =>
   error instanceof Error ? error.message : "it threw no error";

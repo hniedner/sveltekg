@@ -7,7 +7,7 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
   import { pressedOnly } from "./press-list.js";
   import GraphSample from "./GraphSample.svelte";
   import { DEFAULT_LEGEND_MESSAGES, mergeMessages } from "./messages.js";
-  import { isTextual, listOf, quiet } from "./data.js";
+  import { listOf, quiet, textsOnce } from "./data.js";
   import { resolveStyles } from "./style.js";
   import { listKeys, textOfType, typeLabelsOf } from "./type-labels.js";
   import type { GraphLegendProps } from "./props.ts";
@@ -29,12 +29,14 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
   const typesOf = (
     given: readonly string[] | undefined,
     of: "nodeTypes" | "edgeTypes",
-  ) =>
-    (
+  ) => {
+    const textOf = textsOnce();
+    return (
       listOf(given) ??
       quiet(() => Object.keys(graphStyle?.[of] ?? {})) ??
       []
-    ).filter(isTextual);
+    ).filter((type) => quiet(() => textOf(type)) !== undefined);
+  };
   const nodes = $derived(typesOf(nodeTypes, "nodeTypes"));
   const edges = $derived(typesOf(edgeTypes, "edgeTypes"));
   const labels = $derived(typeLabelsOf(typeLabels));

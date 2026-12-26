@@ -1,6 +1,6 @@
 import { DEV } from "esm-env";
 import { untrack } from "svelte";
-import { quiet, type GraphData } from "./data.js";
+import { isId, quiet, type GraphData } from "./data.js";
 import { dragging } from "./drag.js";
 import type { Drawing, DrawingEvents, Under } from "./drawing-types.ts";
 import type { Positions } from "./layout/positions.ts";
@@ -190,6 +190,9 @@ const LISTS = ["hierarchyTypes", "center"];
 // A text is read as the one that is in it
 const isList = (value: unknown) =>
   Array.isArray(value) || typeof value === "string";
+// Of a list only what may be an id or a type: a database may hand over numbers of its own kind
+const valueOf = (name: string, value: unknown) =>
+  LISTS.includes(name) && isList(value) ? [value].flat().filter(isId) : value;
 const isGiven = ([name, value]: readonly [string, unknown]) =>
   value !== null &&
   (value === undefined || !LISTS.includes(name) || isList(value));
@@ -206,7 +209,7 @@ export function optionsOf(
   // One that cannot be read is not given
   const all = names.map(
     (name): readonly [string, unknown] =>
-      quiet(() => [name, given[name]] as const) ?? [name, null],
+      quiet(() => [name, valueOf(name, given[name])] as const) ?? [name, null],
   );
   const options: LayoutOptions = Object.fromEntries(all.filter(isGiven));
   return all.every(isGiven) ? ownedBy(options, given) : options;

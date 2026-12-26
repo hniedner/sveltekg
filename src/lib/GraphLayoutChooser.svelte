@@ -11,12 +11,15 @@ Chooses the layout. Its props are {@link GraphLayoutChooserProps}.
 
   const {
     layouts: given,
-    layout,
-    resolved,
+    layout: current,
+    resolved: active,
     onchoose,
     messages,
   }: GraphLayoutChooserProps = $props();
-  const layouts = $derived(listOf(given) ?? []);
+  const isName = (one: unknown) => typeof one === "string";
+  const layouts = $derived((listOf(given) ?? []).filter(isName));
+  const layout = $derived(isName(current) ? current : undefined);
+  const resolved = $derived(isName(active) ? active : undefined);
 
   const words = $derived(mergeMessages(DEFAULT_LAYOUT_MESSAGES, messages));
   const names = $derived(

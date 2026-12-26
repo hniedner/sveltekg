@@ -38,8 +38,9 @@ function textOf(value: unknown): string {
   return [value].join();
 }
 
-export const isTextual = (value: unknown): boolean =>
-  quiet(() => textOf(value)) !== undefined;
+/** A word of the application's as a text; undefined for nothing, and where none can be made of it */
+export const textIn = (value: unknown): string | undefined =>
+  isNothing(value) ? undefined : quiet(() => textOf(value));
 
 /** Numbers for texts, the same for the same one: a key made of a long text would be as long again at each of its records */
 export class Numbers {
@@ -62,7 +63,7 @@ export function edgeKeys(): (
     [source, target, ...texts].map((text) => numbers.of(text)).join(" ");
 }
 
-const isId = (id: unknown): id is string =>
+export const isId = (id: unknown): id is string =>
   typeof id === "string" || typeof id === "number";
 
 type Fields = Readonly<Record<string, unknown>>;
@@ -72,7 +73,7 @@ const isObject = (value: unknown): value is Fields =>
 type TextOf = typeof textOf;
 
 // Each object is made a text of once: a long list may be what thousands of records have, and a text of it their own
-function textsOnce(): TextOf {
+export function textsOnce(): TextOf {
   const made = new Map<unknown, string>();
   return (value) => {
     if (typeof value === "string") return value;

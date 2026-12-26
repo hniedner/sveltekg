@@ -14,6 +14,9 @@ import {
   type DataIssue,
   type GraphNode,
 } from "./index.ts";
+import { Said } from "./names/said.ts";
+import type { Candidate } from "./names/candidates.ts";
+import { spotAt } from "./names/spots.ts";
 import { layOut } from "./layout/layout.ts";
 import { apart } from "./layout/ranks/seats.ts";
 import { own } from "./own.ts";
@@ -174,7 +177,7 @@ test("an edge whose end can be written once only is told all the same, also wher
   const edges = [{ source: "a", target: end as never }];
   render(GraphView, { nodes: [HEART], edges, label: "Anatomy" });
   expect(warned.mock.calls.map(([text]) => text as string)).toEqual([
-    'SvelteKG: the edge from "a" to "" lacks a node.',
+    'SvelteKG: the edge from "a" to something of the type object lacks a node.',
   ]);
 });
 
@@ -238,4 +241,82 @@ test("neighbours by an empty type and by none stand together", () => {
     );
   expect(star(["", undefined])).toEqual(star([undefined]));
   expect(star(["is_a", undefined])).not.toEqual(star([undefined]));
+});
+
+test("a list that many edges share as an end that no node has is made into a text once, also for the warnings", () => {
+  const warned = vi.spyOn(console, "warn").mockReturnValue();
+  const shared = ["no", "where"];
+  const text = vi.spyOn(shared, "toString");
+  render(GraphView, {
+    ...{ nodes: [HEART], label: "Anatomy" },
+    edges: Array.from({ length: 50 }, () => ({
+      source: shared as never,
+      target: "a",
+    })),
+  });
+  expect(warned).toHaveBeenCalledTimes(50);
+  expect(text.mock.calls.length).toBeLessThanOrEqual(2);
+});
+
+test("a name that would be cut to what another says is broken into lines once, however many places it may take", () => {
+  const width = vi.fn((of: string) => 6 * of.length);
+  const cut = (of: string, most: number) => `${of.slice(0, most / 6 - 1)}…`;
+  const text = { width, height: 16, cut, most: 60 };
+  const node = { size: 10, heads: 0, marked: false, leads: false };
+  const [name, other] = ["7", "8"].map((end) => ({
+    ...{ ...node, label: "a ".repeat(40) + end },
+  }));
+  const block = { lines: ["a a a a…"], w: 60, h: 16 };
+  const candidates = Array.from({ length: 40 }, (): Candidate => ({
+    ...{
+      spot: spotAt("right", block, 10),
+      taken: 0,
+      cut: 1,
+      free: 0,
+      promised: false,
+    },
+    look: { heads: true, beyond: 0, most: 0 },
+  }));
+  const asked = (count: number) => {
+    const said = new Said([name, other], text);
+    said.say(other, candidates[0]);
+    width.mockClear();
+    const waiting = { name, candidates: candidates.slice(0, count) };
+    expect(said.toldApart(waiting).candidates).toHaveLength(6 * count);
+    return width.mock.calls.length;
+  };
+  expect(asked(40)).toBe(asked(1));
+});
+
+// What JSON can say and no text can be made of
+const TEXTLESS = JSON.parse('{"toString":1,"valueOf":1}') as string;
+
+test("a name of a part of which no text can be made leaves the part there", () => {
+  const { container } = render(GraphView, {
+    ...{ nodes: [HEART], edges: [], label: TEXTLESS },
+  });
+  expect(container.textContent).toContain("1 node");
+  const closed = { at: { x: 0, y: 0 }, onclose: () => undefined };
+  render(GraphMenu, {
+    ...{ ...closed, label: TEXTLESS },
+    items: [{ label: "Open", onselect: () => undefined }],
+  });
+  expect(screen.getByRole("menuitem", { name: "Open" })).toBeTruthy();
+});
+
+test("a choice of layouts passes over what is no name of one, and says none for a layout that is no name", () => {
+  render(GraphLayoutChooser, {
+    ...{ layouts: [TEXTLESS as "grid", "grid"], onchoose: () => undefined },
+    layout: TEXTLESS as "grid",
+    resolved: TEXTLESS as "grid",
+  });
+  expect(screen.getByRole("option", { name: "Grid" })).toBeTruthy();
+});
+
+test("of the options that are lists only ids and types are read", () => {
+  const given = { center: [1n, "a", null], hierarchyTypes: "is_a" };
+  expect(optionsOf(given as never)).toEqual({
+    center: ["a"],
+    hierarchyTypes: ["is_a"],
+  });
 });
