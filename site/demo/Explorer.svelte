@@ -16,9 +16,14 @@
   import "@coding_doc/sveltekg/styles.css";
   import { graphStyle } from "./look.ts";
 
-  const { nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] } = $props();
+  interface Props {
+    label: string;
+    nodes: GraphNode[];
+    edges: GraphEdge[];
+  }
+  const { label, nodes, edges }: Props = $props();
 
-  let graph = $state<{ fitNodes(ids: string[]): void; fit(): void }>();
+  let graph = $state<GraphView<GraphNode, GraphEdge>>();
   let layout = $state<GraphLayout>("radial");
   let resolved = $state<ResolvedLayout>();
   let labels = $state<"plain" | "pills">("plain");
@@ -46,9 +51,10 @@
     spotlight = id;
     graph?.fitNodes([
       id,
-      ...edges.flatMap(({ source, target }) =>
-        source === id ? [target] : target === id ? [source] : [],
-      ),
+      ...edges
+        .filter(isEdgeShown)
+        .filter(({ source, target }) => source === id || target === id)
+        .flatMap(({ source, target }) => [source, target]),
     ]);
   }
 
@@ -58,6 +64,7 @@
   }
 
   function showAll(): void {
+    if (!spotlight) return;
     spotlight = undefined;
     graph?.fit();
   }
@@ -86,14 +93,14 @@
     />
     Names on pills
   </label>
-  <button type="button" disabled={!spotlight} onclick={showAll}>
+  <button type="button" aria-disabled={!spotlight} onclick={showAll}>
     Show all again
   </button>
 </div>
 
 <GraphView
   bind:this={graph}
-  label="The human body"
+  {label}
   {nodes}
   {edges}
   {graphStyle}

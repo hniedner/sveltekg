@@ -7,7 +7,6 @@
   import lookCode from "./look.ts?highlight";
   import { applyScheme, storedScheme, type Scheme } from "./scheme.ts";
   import Tabs from "./Tabs.svelte";
-  import { repository as REPOSITORY } from "./address.ts";
 
   const LARGE = 2000;
   let isLarge = $state(false);
@@ -33,20 +32,24 @@
           applyScheme(scheme);
         }}
       >
-        <option value="system">As the system</option>
+        <option value="system">System</option>
         <option value="light">Light</option>
         <option value="dark">Dark</option>
       </select>
     </label>
   </header>
   <p class="lead">
-    A graph view for Svelte 5: {data.nodes.length} nodes, {data.edges.length} edges.
-    Click a node to select it, double-click or search for one to see what it is joined
-    to, and open its menu with a secondary click or a long press. With the keyboard,
-    go into the drawing with Tab and from node to node with the arrow keys.
+    A graph view for Svelte 5, here with {data.nodes.length.toLocaleString(
+      "en",
+    )}
+    nodes. Double-click one, or search for it, to see what it is joined to.
   </p>
   {#key isLarge}
-    <Explorer nodes={data.nodes} edges={data.edges} />
+    <Explorer
+      label={isLarge ? "Made-up graph" : "The human body"}
+      nodes={data.nodes}
+      edges={data.edges}
+    />
   {/key}
   <p>
     <button type="button" onclick={() => (isLarge = !isLarge)}>
@@ -55,10 +58,27 @@
         : `Try ${LARGE.toLocaleString("en")} made-up nodes`}
     </button>
   </p>
+  <h2>What to try</h2>
+  <ul>
+    <li>
+      A click or a tap selects a node, and a double one shows what it is joined
+      to. A secondary click or a long press opens its menu.
+    </li>
+    <li>
+      Drag a node, or the background. The wheel zooms with Ctrl or Cmd held, and
+      two fingers do on a phone, so that the page still scrolls.
+    </li>
+    <li>
+      With the keyboard go into the drawing with Tab, and from node to node with
+      the arrow keys. Open “Graph as text” below it to read all of it.
+    </li>
+    <li>Press a type below the drawing to hide it.</li>
+  </ul>
+  <h2>Install</h2>
+  <pre class="install"><code>npm install {PACKAGE}</code></pre>
   <p>
-    The wheel zooms with Ctrl or Cmd held, so that the page still scrolls. The
-    page runs under <code>default-src 'self'</code> without an exception. The words
-    of the human body were written by hand for this page and are no medical reference.
+    This page runs under <code>default-src 'self'</code> without an exception. The
+    words of the human body were written by hand for it and are no medical reference.
   </p>
   <h2 id="source">The code of this example</h2>
   <Tabs labelledby="source" {tabs} />

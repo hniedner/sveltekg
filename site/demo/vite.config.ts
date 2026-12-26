@@ -17,11 +17,20 @@ const listener: Plugin = {
   },
 };
 
+// What the page says of the package is read from its manifest: the one place for the repository's address
+const { name, version, repository } = JSON.parse(
+  readFileSync(join(import.meta.dirname, "..", "..", "package.json"), "utf8"),
+) as { name: string; version: string; repository: { url: string } };
+
 // The demo page, the only folder that goes to GitHub Pages. Its addresses are relative: Pages has it under /sveltekg/
 export default defineConfig({
   root: import.meta.dirname,
   base: "./",
   publicDir: false,
+  define: {
+    PACKAGE: JSON.stringify(`${name}@${version}`),
+    REPOSITORY: JSON.stringify(repository.url.replace(/^git\+|\.git$/g, "")),
+  },
   plugins: [
     highlight(),
     svelte({ configFile: "../../svelte.config.js" }),
