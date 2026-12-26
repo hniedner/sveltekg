@@ -13,6 +13,13 @@
 - Who notices: Types and labels that are whole texts; functions in `messages` that are handed a relation, a name or a type, which get as much of it as is written.
 - What to do: Nothing.
 
+**Names of very many short words**
+
+- Before: A thousand names that differ, each of some 95 words of one or two letters, held up the page for 4 seconds on a fast Mac while places for them were looked for, and 4,000 of them for 16.
+- Now: Where each name is broken into lines is looked for once: a thousand of them take about half a second. The picture is the same.
+- Who notices: Nobody with usual names.
+- What to do: Nothing.
+
 **The focus in the graph as text**
 
 - Before: When the entry that had the focus went, the name of the next one had it, and Enter or Space, which may have been on their way, clicked that node. When the edge of a focused link went, Enter closed the text.
@@ -30,7 +37,7 @@
 **Data that cannot be read**
 
 - Before: A field that throws when it is read, as a getter of a class or a proxy may, and a `nodes` or `edges` that is no list, as the answer `{ error: "…" }` of a service, took the graph away, and on a server the whole page.
-- Now: Each field of a node or edge is read once. A record with one that throws is left out and told, as `unusable-node` or `unusable-edge`; what is no list counts as none and is told the same way, once. A field that throws in what `nodeStyle` or `edgeStyle` answers is told as `failed-style`, one in `graphStyle` as `unusable-style` with the error as its `value`; in `typeLabels`, `messages` and `layoutOptions` it counts as missing. `selected`, the lists of `GraphLegend`, `GraphMenu`, `GraphLayoutChooser` and `GraphSearch`, and the ids of `fitNodes` count as not given where they are no list.
+- Now: Each field of a node or edge is read once. A record with one that throws is left out and told, as `unusable-node` or `unusable-edge`; what is no list counts as none and is told the same way, once. A field that throws in what `nodeStyle` or `edgeStyle` answers is told as `failed-style`, one in `graphStyle` as `unusable-style` with the error as its `value`; in `typeLabels`, `messages` and `layoutOptions` it counts as missing. `selected`, the lists of `GraphLegend`, `GraphMenu`, `GraphLayoutChooser` and `GraphSearch`, and the ids of `fitNodes` count as not given where they are no list. A `label` of which no text can be made is empty, and of the lists in `layoutOptions` only texts and numbers are read. The warning for an edge whose end is no id says so, and no longer makes a text of it.
 - Who notices: Who changes the label of a node in place, without `$state` and without a new array: it is read again with the next `nodes` or `edges`, and no longer with the next style.
 - What to do: Hand in a new array when the data are others, as before.
 
