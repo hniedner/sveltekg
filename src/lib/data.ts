@@ -159,16 +159,14 @@ const labelOf = (label: unknown, textOf: TextOf) =>
   isNothing(label) ? undefined : textOf(label);
 
 /**
- * What a type is known by, whole: an object by its text. Null stays null, for an application may have a style and words for
+ * What a type is known by, whole: an object by its text, and null as null, for an application may have a style and words for
  * it. Undefined for what can be none
  */
-export function typeKeyOf(
+export const typeKeyOf = (
   type: unknown,
   textOf: typeof textIn,
-): string | undefined {
-  if (type === null) return type as unknown as string;
-  return keyOf(isObject(type) ? textOf(type) : (type as string));
-}
+): string | undefined =>
+  keyOf(isObject(type) ? textOf(type) : (type as string));
 
 const typeOf = (type: unknown, textOf: TextOf): string | undefined =>
   type === undefined ? undefined : there(typeKeyOf(type, textOf));
