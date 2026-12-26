@@ -379,3 +379,26 @@ test("two hundred letters in very short words are broken into six lines, and eac
   // Not each way, nor each end of a line for each end of the one before
   expect(read).toBeLessThan(10_000);
 });
+
+// As much of the long name as is written where it is cut: one word, too wide for any line
+const START = "abcdefghijklmnopqrstuvwxyzABCDEF";
+// So many lines at both sides of the long name that there is room for it cut, and none for all of it
+const BETWEEN = [-1, 1].flatMap((side) =>
+  Array.from({ length: 9 }, (_, i) =>
+    line(side * (106 + 2 * i), 800, side * (106 + 2 * i), 1200),
+  ),
+);
+
+test.each([
+  ["two letters", "yz", false],
+  ["three letters", "xyz", true],
+])(
+  "a name is not cut to what another name says with up to two letters less: %s",
+  (_, more, isCutSo) => {
+    const long = `${START}0123456789`;
+    const other = `${START.slice(0, 16)} ${START.slice(16)}${more}`;
+    const names = [name(other, 0, 0), name(long, 0, 1000)];
+    const shown = saidIn(named(names, BETWEEN)(1));
+    expect(shown.includes(`${START}…`)).toBe(isCutSo);
+  },
+);
