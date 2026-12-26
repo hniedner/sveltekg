@@ -135,7 +135,9 @@ test("under a wide line the head is two and a half times as wide as that, also w
       ).filter(({ r, g, b }) => r > 200 && g < 80 && b < 80);
       return reds.length;
     });
-    const most = Math.max(...wide);
+    // Desktop Safari has two of the screen's pixels to one of the page
+    const most =
+      Math.max(...wide) / (await page.evaluate(() => devicePixelRatio));
     expect(most).toBeGreaterThan(2.2 * 14);
     expect(most).toBeLessThanOrEqual(2.5 * 14 + 1);
   }).toPass({ timeout: 10_000 });
