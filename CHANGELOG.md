@@ -15,7 +15,7 @@
 
 **Names of very many short words**
 
-- Before: A thousand names that differ, each of some 95 words of one or two letters, held up the page for 4 seconds on a fast Mac while places for them were looked for, and 4,000 of them for 16.
+- Before: A thousand names that begin alike and differ at their end, each of some 95 words of one or two letters, held up the page for 4 seconds on a fast Mac while places for them were looked for, and 4,000 of them for 16.
 - Now: Where each name is broken into lines is looked for once: a thousand of them take about half a second. The picture is the same.
 - Who notices: Nobody with usual names.
 - What to do: Nothing.
