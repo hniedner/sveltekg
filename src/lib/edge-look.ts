@@ -1,5 +1,5 @@
 // How the edges of the drawn graph look: their colour and width, and the way their lines run.
-import { keyOfEdge } from "./data.js";
+import { edgeKeys } from "./data.js";
 import type { DrawnEdge, DrawnGraph, Ranks } from "./graph.ts";
 import type { Run } from "./layout/drawn.ts";
 import type { Line } from "./layout/line.ts";
@@ -170,8 +170,9 @@ export function lookOf(
 /** Tells for each edge in turn whether the same one has come before: real data often have an edge several times */
 export function repeats(): (edge: GraphEdge) => boolean {
   const seen = new Set<string>();
+  const keyOf = edgeKeys();
   return (edge) => {
-    const key = keyOfEdge(edge, edge.type, edge.label);
+    const key = keyOf(edge, edge.type, edge.label);
     const isSeen = seen.has(key);
     seen.add(key);
     return isSeen;

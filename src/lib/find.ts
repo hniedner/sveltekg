@@ -1,5 +1,6 @@
 import { usableData } from "./data.js";
 import { fewMarks } from "./label-text.js";
+import { own } from "./own.js";
 import type { GraphNode } from "./types.ts";
 
 const READ = 1000;
@@ -51,6 +52,23 @@ export interface FoundNodes<Node extends GraphNode = GraphNode> {
   readonly total: number;
 }
 
+/** The same in `nodes` that a graph draws, as its records of them */
+export function matchesIn(
+  nodes: readonly GraphNode[],
+  query: string,
+  limit = 10,
+): FoundNodes {
+  const wanted = fold(query);
+  if (wanted === "") return { matches: [], total: 0 };
+  const ranks: GraphNode[][] = [[], [], [], []];
+  for (const node of nodes) {
+    const rank = rankOf(node, wanted);
+    if (rank !== undefined) ranks[rank].push(node);
+  }
+  const all = ranks.flat();
+  return { matches: all.slice(0, Math.max(0, limit)), total: all.length };
+}
+
 /**
  * The nodes whose label or id contains the query in its first 1,000 characters, whatever the case and accents. A label that starts with it comes
  * first, then one with a word that does, then one that contains it, then the ids; else they keep the data's order.
@@ -60,14 +78,7 @@ export function findNodes<Node extends GraphNode>(
   query: string,
   limit = 10,
 ): FoundNodes<Node> {
-  const wanted = fold(query);
-  if (wanted === "") return { matches: [], total: 0 };
-  const ranks: Node[][] = [[], [], [], []];
-  // Those that a graph of them draws
-  for (const node of usableData(nodes, []).nodes as readonly Node[]) {
-    const rank = rankOf(node, wanted);
-    if (rank !== undefined) ranks[rank].push(node);
-  }
-  const all = ranks.flat();
-  return { matches: all.slice(0, Math.max(0, limit)), total: all.length };
+  const known = usableData(nodes, []).nodes;
+  const { matches, total } = matchesIn(known, query, limit);
+  return { matches: matches.map((node) => own<Node>(node)), total };
 }

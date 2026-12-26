@@ -1,5 +1,5 @@
 // Who belongs where around the middle of the radial layout.
-import type { GraphData } from "../data.ts";
+import { Numbers, type GraphData } from "../data.js";
 import type { GraphEdge, LayoutOptions } from "../types.ts";
 
 /** A node in the tree that the layout draws: every node but those in the middle under one other */
@@ -81,13 +81,11 @@ function isCrowded(
   return all.size - beside.size > 2 * above.size;
 }
 
-const relationOf = ({ edge, isAlong }: Way): string =>
-  `${isAlong ? ">" : "<"} ${edge.type ?? ""}`;
-
 // The tree, from the middle outwards
 class Tree {
   readonly #kin = new Map<string, Kin>();
   readonly #ways: ReadonlyMap<string, readonly Way[]>;
+  readonly #types = new Numbers();
 
   constructor(ways: ReadonlyMap<string, readonly Way[]>) {
     this.#ways = ways;
@@ -110,12 +108,12 @@ class Tree {
   }
 
   #add(parent: Kin, way: Way, isRank: boolean): Kin {
-    const { to: id, isAlong } = way;
+    const { to: id, edge, isAlong } = way;
     const own = {
       id,
       parent,
       children: [],
-      relation: relationOf(way),
+      relation: `${isAlong ? ">" : "<"} ${this.#types.of(edge.type ?? "")}`,
       isBelow: isRank && !isAlong,
     };
     this.#kin.set(id, own);

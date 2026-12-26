@@ -4,8 +4,8 @@
   generics="Node extends GraphNode = GraphNode, Edge extends GraphEdge = GraphEdge"
 >
   import { untrack } from "svelte";
-  import { usableData } from "./data.js";
-  import { passFocusOn } from "./focus.js";
+  import { listOf, usableData } from "./data.js";
+  import { lend, passFocusOn } from "./focus.js";
   import GraphControls from "./GraphControls.svelte";
   import GraphKeys from "./GraphKeys.svelte";
   import GraphNotices from "./GraphNotices.svelte";
@@ -17,14 +17,14 @@
   import { menuOf, type Menus } from "./menu-press.js";
   import { prefersStill } from "./motion.js";
   import { setOver } from "./over.js";
-  import { own } from "./own.js";
+  import { forOwn, own } from "./own.js";
   import { PicturesAsked } from "./pictures-asked.svelte.js";
   import { handlersOf, Pointer } from "./pointer.js";
   import { isOne, present, type Shown, type Wish } from "./present.js";
   import { optionsOf, start, untracked, type Stage } from "./stage.js";
   import { marksOf } from "./states.js";
   import { resolveStyles } from "./style.js";
-  import { areTyped, viewWords } from "./type-labels.js";
+  import { areTyped, typeLabelsOf, viewWords } from "./type-labels.js";
   import type { GraphViewProps } from "./props.ts";
   import type {
     GraphEdge,
@@ -78,7 +78,7 @@
   const sameShowNode = $derived(showNode);
   const sameShowEdge = $derived(showEdge);
   const visible = $derived(
-    visibleData(data, own(sameShowNode), own(sameShowEdge)),
+    visibleData(data, forOwn(sameShowNode), forOwn(sameShowEdge)),
   );
   const sameGraphStyle = $derived(graphStyle);
   const sameTypeLabels = $derived(typeLabels);
@@ -89,10 +89,11 @@
     resolveStyles(visible, {
       graphStyle: sameGraphStyle,
       typeLabels: sameTypeLabels,
-      nodeStyle: own(sameNodeStyle),
-      edgeStyle: own(sameEdgeStyle),
+      nodeStyle: forOwn(sameNodeStyle),
+      edgeStyle: forOwn(sameEdgeStyle),
     }),
   );
+  const chosen = $derived(listOf(selected));
   const options = $derived(optionsOf(layoutOptions));
   const givenLayout = $derived(layout ?? "auto");
   const sameLayout = $derived(untracked(own(givenLayout)));
@@ -170,7 +171,7 @@
    * passed over; without any other it moves nothing, nor where there is no drawing. All nodes are the whole graph
    */
   export function fitNodes(ids: readonly string[]): void {
-    ask({ to: ids, zoom: 0 });
+    ask({ to: listOf(ids) ?? [], zoom: 0 });
   }
 
   /**
@@ -183,15 +184,15 @@
   }
 
   const clicks = handlersOf(() => ({
-    onnodeclick: own(onnodeclick),
-    onnodedblclick: own(onnodedblclick),
+    onnodeclick: forOwn(onnodeclick),
+    onnodedblclick: forOwn(onnodedblclick),
     onbackgroundclick,
   }));
   const pointer = new Pointer(clicks);
 
   const menus = $derived<Menus>({
-    node: own(onnodecontextmenu),
-    edge: own(onedgecontextmenu),
+    node: forOwn(onnodecontextmenu),
+    edge: forOwn(onedgecontextmenu),
     background: onbackgroundcontextmenu,
   });
 
@@ -279,7 +280,7 @@
   // After the effect above: it marks what that has drawn
   $effect(() => {
     if (stage && !lost)
-      stage.drawing.mark(...marksOf(visible, { selected, spotlight }));
+      stage.drawing.mark(...marksOf(visible, { selected: chosen, spotlight }));
   });
   $effect(() => stage?.drawing.point(pointedNode));
   $effect(() =>
@@ -307,11 +308,12 @@
 
   $effect(() => tell(data, issuesOf(visible, data, styles)));
 
-  // With the last node that is shown, or with the drawing, goes what may hold the focus. It hears of both at any time, but
-  // not of other data, for which the text itself passes it on
-  const isBare = $derived(visible.nodes.length === 0);
+  // With the last node, or with the drawing, goes what may hold the focus: of other data the text itself passes it on. A key
+  // that was for a node is not to close the text
+  const isBare = $derived(none || visible.nodes.length === 0);
   $effect.pre(() => {
-    if (view && (none || isBare || without)) passFocusOn(view);
+    if (view && (isBare || without))
+      passFocusOn(view, isBare ? lend : undefined);
   });
 </script>
 
@@ -326,7 +328,7 @@
           {words}
           drawing={stage?.drawing}
           nodes={visible.nodes}
-          {selected}
+          selected={chosen}
           {arranging}
           {isStill}
           {clicks}
@@ -357,9 +359,9 @@
       bind:this={text}
       data={visible}
       {words}
-      edgeLabels={sameTypeLabels?.edge}
+      edgeLabels={typeLabelsOf(sameTypeLabels).edge}
       typed={areTyped(data)}
-      {selected}
+      selected={chosen}
       onclick={onnodeclick && clicks.click}
       onmenu={menus.node}
       asked={textAsked}

@@ -16,7 +16,7 @@ import { toGraph } from "./graph.ts";
 import { written } from "./label-text.ts";
 import { Positions } from "./layout/positions.ts";
 import { resolveStyles } from "./style.ts";
-import { keysOf, textOfType } from "./type-labels.ts";
+import { listKeys, textOfType } from "./type-labels.ts";
 
 const TEXTLESS = JSON.parse('{"toString":1,"valueOf":1}') as string;
 const textsOf = (selector: string) =>
@@ -37,6 +37,7 @@ test.each<[string, unknown[]]>([
 });
 
 test("what is a number and the same as a text keep their keys when the other comes before", () => {
+  const keysOf = listKeys();
   const [only] = keysOf(["1"]);
   expect(keysOf([1 as never, "1"])[1]).toBe(only);
   expect(keysOf(["1", 1 as never])[0]).toBe(only);

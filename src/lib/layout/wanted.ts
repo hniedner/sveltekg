@@ -1,5 +1,5 @@
 // By what a layout is told from another, and data from the same graph in new objects.
-import { keyOfEdge, type GraphData } from "../data.js";
+import { edgeKeys, type GraphData } from "../data.js";
 import type { GraphLayout, LayoutOptions } from "../types.ts";
 import type { LayoutName } from "./layout.ts";
 import { centre } from "./rings.js";
@@ -26,12 +26,11 @@ export const RANKED = new Set<LayoutName>(["hierarchy", "radial"]);
 /** Whether both have the same nodes and edges, in whatever order they came. The types count where a layout reads them */
 export function sameShape(a: GraphData, b: GraphData, typed: boolean): boolean {
   if (a === b) return true;
+  const keyOf = edgeKeys();
   const shape = ({ nodes, edges }: GraphData) =>
     JSON.stringify([
       nodes.map(({ id }) => id).sort(),
-      edges
-        .map((edge) => keyOfEdge(edge, typed ? edge.type : undefined))
-        .sort(),
+      edges.map((edge) => keyOf(edge, typed ? edge.type : undefined)).sort(),
     ]);
   return shape(a) === shape(b);
 }

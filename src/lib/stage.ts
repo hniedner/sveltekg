@@ -1,6 +1,6 @@
 import { DEV } from "esm-env";
 import { untrack } from "svelte";
-import type { GraphData } from "./data.ts";
+import { quiet, type GraphData } from "./data.js";
 import { dragging } from "./drag.js";
 import type { Drawing, DrawingEvents, Under } from "./drawing-types.ts";
 import type { Positions } from "./layout/positions.ts";
@@ -9,9 +9,11 @@ import type { Seen } from "./layout/seen.ts";
 import type { Clock } from "./layout/settle.ts";
 import { lettersOf } from "./legible.js";
 import { MenuPress, pointOf, type Tell } from "./menu-press.js";
+import { own } from "./own.js";
 import type { Pointer } from "./pointer.ts";
 import { framesOf, sizing } from "./sizing.js";
 import type {
+  GraphEdge,
   GraphLayout,
   GraphNode,
   LayoutFunction,
@@ -180,16 +182,27 @@ export function start(
 }
 
 /** What a layout of the application's own reads of its state does not have the graph laid out again */
-export const untracked = (layout: GraphLayout | LayoutFunction) =>
+export const untracked = (
+  layout: GraphLayout | LayoutFunction,
+): GraphLayout | LayoutFunction =>
   typeof layout === "function"
-    ? (...asks: Parameters<LayoutFunction>) => untrack(() => layout(...asks))
+    ? ({ nodes, edges }, options) =>
+        untrack(() =>
+          layout(
+            {
+              nodes: nodes.map((node) => own<GraphNode>(node)),
+              edges: edges.map((edge) => own<GraphEdge>(edge)),
+            },
+            options,
+          ),
+        )
     : layout;
 
 const LISTS = ["hierarchyTypes", "center"];
 // A text is read as the one that is in it
 const isList = (value: unknown) =>
   Array.isArray(value) || typeof value === "string";
-const isGiven = ([name, value]: [string, unknown]) =>
+const isGiven = ([name, value]: readonly [string, unknown]) =>
   value !== null &&
   (value === undefined || !LISTS.includes(name) || isList(value));
 
@@ -201,6 +214,11 @@ export function optionsOf(
   given: LayoutOptions | null | undefined,
 ): LayoutOptions {
   if (!given) return {};
-  const all = Object.entries(given);
+  const names = Object.keys(given) as (keyof LayoutOptions)[];
+  // One that cannot be read is not given
+  const all = names.map(
+    (name): readonly [string, unknown] =>
+      quiet(() => [name, given[name]] as const) ?? [name, null],
+  );
   return all.every(isGiven) ? given : Object.fromEntries(all.filter(isGiven));
 }

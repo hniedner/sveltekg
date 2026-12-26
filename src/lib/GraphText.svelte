@@ -2,11 +2,11 @@
   import { tick } from "svelte";
   import type { GraphData } from "./data.ts";
   import { actOnce, pressedOnly } from "./press-list.js";
-  import { passFocusOn } from "./focus.js";
+  import { lend, passFocusOn } from "./focus.js";
   import { seenIn, written } from "./label-text.js";
   import { isAdditive, type NodeClick } from "./pointer.js";
   import { graphAsText, writtenEntries, type TextEntry } from "./text.js";
-  import { keysOf } from "./type-labels.js";
+  import { listKeys } from "./type-labels.js";
   import type { GraphViewMessages, GraphNode, MenuPoint } from "./types.ts";
 
   interface Props {
@@ -127,6 +127,8 @@
     if (entry) focus(entry);
   }
 
+  const keysOf = listKeys();
+
   // Of the entries there were, from this one on: the first that is still there, or else the last before it
   function heir(before: readonly string[], at: number) {
     // Read once: outside of what follows it, each time asks of all the nodes whether they have changed
@@ -143,12 +145,17 @@
     const before = ids;
     ids = entries.map(({ node }) => node.id);
     if (!list || !box) return;
-    const all = [...list.children];
-    passFocusOn(box, (from) => {
-      const at = all.findIndex((one) => one.contains(from));
-      const entry = at < 0 ? undefined : heir(before, at);
-      if (entry) focus(entry);
-      else summary?.focus();
+    const { activeElement } = box.getRootNode() as Document | ShadowRoot;
+    // While it is in its entry, which may stay without it
+    const at = [...list.children].findIndex((one) =>
+      one.contains(activeElement),
+    );
+    passFocusOn(box, () => {
+      if (at < 0) return summary?.focus();
+      const entry = heir(before, at);
+      // To no button: the next key may be on its way, and was for what is gone
+      if (entry) entry.focus();
+      else lend(list ?? box!);
     });
   });
 </script>
@@ -225,10 +232,10 @@
           {/if}
           {#if leaving.length + arriving.length > 0}
             <ul>
-              {#each leaving as { relation, nodes } (relation)}
+              {#each leaving as { key, relation, nodes } (key)}
                 {@render group(words.leaving(relation), nodes)}
               {/each}
-              {#each arriving as { relation, nodes } (relation)}
+              {#each arriving as { key, relation, nodes } (key)}
                 {@render group(words.arriving(relation), nodes)}
               {/each}
             </ul>

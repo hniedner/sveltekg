@@ -7,9 +7,9 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
   import { pressedOnly } from "./press-list.js";
   import GraphSample from "./GraphSample.svelte";
   import { DEFAULT_LEGEND_MESSAGES, mergeMessages } from "./messages.js";
-  import { isTextual } from "./data.js";
+  import { isTextual, listOf, quiet } from "./data.js";
   import { resolveStyles } from "./style.js";
-  import { keysOf, textOfType } from "./type-labels.js";
+  import { listKeys, textOfType, typeLabelsOf } from "./type-labels.js";
   import type { GraphLegendProps } from "./props.ts";
 
   const {
@@ -26,12 +26,18 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
   const id = $props.id();
 
   // A type's own style is the one a node or edge of it has that says nothing itself
-  const nodes = $derived(
-    (nodeTypes ?? Object.keys(graphStyle?.nodeTypes ?? {})).filter(isTextual),
-  );
-  const edges = $derived(
-    (edgeTypes ?? Object.keys(graphStyle?.edgeTypes ?? {})).filter(isTextual),
-  );
+  const typesOf = (
+    given: readonly string[] | undefined,
+    of: "nodeTypes" | "edgeTypes",
+  ) =>
+    (
+      listOf(given) ??
+      quiet(() => Object.keys(graphStyle?.[of] ?? {})) ??
+      []
+    ).filter(isTextual);
+  const nodes = $derived(typesOf(nodeTypes, "nodeTypes"));
+  const edges = $derived(typesOf(edgeTypes, "edgeTypes"));
+  const labels = $derived(typeLabelsOf(typeLabels));
   const styles = $derived(
     resolveStyles(
       {
@@ -42,10 +48,11 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
     ),
   );
 
+  const keysOf = listKeys();
   const nodeKeys = $derived(keysOf(nodes));
   const edgeKeys = $derived(keysOf(edges));
-  const hiddenNodes = $derived(new Set(hidden?.node));
-  const hiddenEdges = $derived(new Set(hidden?.edge));
+  const hiddenNodes = $derived(new Set(listOf(hidden?.node)));
+  const hiddenEdges = $derived(new Set(listOf(hidden?.edge)));
 
   const lists = $derived(
     [
@@ -55,7 +62,7 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
         entries: nodes.map((type, index) => ({
           key: nodeKeys[index],
           type,
-          text: textOfType(typeLabels?.node, type),
+          text: textOfType(labels.node, type),
           off: hiddenNodes.has(type),
           sample: { node: styles.nodes[index] },
         })),
@@ -66,7 +73,7 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
         entries: edges.map((type, index) => ({
           key: edgeKeys[index],
           type,
-          text: textOfType(typeLabels?.edge, type),
+          text: textOfType(labels.edge, type),
           off: hiddenEdges.has(type),
           sample: { edge: styles.edges[index] },
         })),
@@ -78,7 +85,7 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
   let legend = $state<HTMLElement>();
   $effect.pre(() => {
     void lists;
-    if (legend) passFocusOn(legend, () => lend(legend!));
+    if (legend) passFocusOn(legend, lend);
   });
 </script>
 

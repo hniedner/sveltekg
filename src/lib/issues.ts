@@ -1,5 +1,8 @@
 import { DEV } from "esm-env";
 import { untrack } from "svelte";
+import { quiet } from "./data.js";
+import { written } from "./label-text.js";
+import { own } from "./own.js";
 import type { DataIssue } from "./types.ts";
 
 // What an issue without a node or edge is about. The graph's style is no such object: an application may build it anew
@@ -12,6 +15,9 @@ const inWords = (value: unknown) =>
   typeof value === "string" || typeof value === "number"
     ? `"${value}"`
     : `of the type ${typeof value}`;
+
+// An id is whole in the issue. An end of an edge may be anything
+const idOf = (id: unknown) => `"${quiet(() => written(id as string)) ?? ""}"`;
 
 const reasonOf = (error: unknown) =>
   error instanceof Error ? error.message : "it threw no error";
@@ -31,14 +37,17 @@ const PARTS: {
     Object(edge) === edge ? (edge as object) : GRAPH,
     "an edge is no object, or has a field of which no text can be made",
   ],
-  "duplicate-node": ({ node }) => [node, `the node id "${node.id}" is taken`],
+  "duplicate-node": ({ node }) => [
+    node,
+    `the node id ${idOf(node.id)} is taken`,
+  ],
   "dangling-edge": ({ edge }) => [
     edge,
-    `the edge from "${edge.source}" to "${edge.target}" lacks a node`,
+    `the edge from ${idOf(edge.source)} to ${idOf(edge.target)} lacks a node`,
   ],
   "unplaced-node": ({ node }) => [
     node,
-    `the layout gave the node "${node.id}" no usable place`,
+    `the layout gave the node ${idOf(node.id)} no usable place`,
   ],
   "failed-layout": ({ error }) => [
     // A function may throw anything
@@ -98,6 +107,12 @@ export function listener(): (
   };
 }
 
+// With the application's own node or edge
+const forApplication = (issue: DataIssue): DataIssue =>
+  Object.fromEntries(
+    Object.entries(issue).map(([field, value]) => [field, own(value)]),
+  ) as unknown as DataIssue;
+
 /**
  * Tells `to`, whoever that is by then, of each issue once for the same data, and warns where nobody listens. Untracked: a
  * handler may read and change the application's state
@@ -108,6 +123,7 @@ export function teller(
   const fresh = listener();
   return (data, now) =>
     untrack(() => {
-      for (const issue of fresh(data, now)) (to() ?? warn)(issue);
+      for (const issue of fresh(data, now))
+        (to() ?? warn)(forApplication(issue));
     });
 }

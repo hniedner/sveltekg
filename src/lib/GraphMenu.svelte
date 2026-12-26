@@ -4,14 +4,16 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
 -->
 <script lang="ts">
   import { flushSync } from "svelte";
+  import { listOf } from "./data.js";
   import { focusView, isFocusLost } from "./focus.js";
   import { placeIn } from "./menu-place.js";
   import type { GraphMenuProps } from "./props.ts";
   import { pressedOnly } from "./press-list.js";
-  import { keysOf } from "./type-labels.js";
+  import { listKeys } from "./type-labels.js";
   import type { GraphMenuItem, MenuPoint } from "./types.ts";
 
-  const { at, items, label, onclose }: GraphMenuProps = $props();
+  const { at, items: given, label, onclose }: GraphMenuProps = $props();
+  const items = $derived(listOf(given) ?? []);
 
   // Props that are spread all count as changed when one does: only another point opens it anew
   const point = $derived(at);
@@ -93,6 +95,7 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
   // By their labels, for the item that is pressed or has the focus is the one that is chosen, also where the items change
   // meanwhile, in place too
   const labels = $derived(items.map((item) => item.label));
+  const keysOf = listKeys();
   // Of several with one label none can be told from the others: they are others when there are more or fewer of them
   const keys = $derived(
     keysOf(labels).map(

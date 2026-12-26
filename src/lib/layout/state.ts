@@ -1,6 +1,6 @@
 // What `Positions` keeps from one change of the data to the next.
-import { keyOfEdge, type GraphData } from "../data.js";
-import type { GraphEdge, GraphNode, LayoutOptions } from "../types.ts";
+import { edgeKeys, type GraphData } from "../data.js";
+import type { GraphNode, LayoutOptions } from "../types.ts";
 import { bent } from "./bends.js";
 import { runsOf, type RunOf } from "./drawn.js";
 import { SeenForce } from "./force-seen.js";
@@ -106,11 +106,13 @@ function inOrderOf<Of>(
 }
 
 const nodeKey = ({ id }: GraphNode) => id;
-const edgeKey = (edge: GraphEdge) => keyOfEdge(edge, edge.type);
 
 function inOrder(before: GraphData, now: GraphData): GraphData {
   const nodes = inOrderOf(before.nodes, now.nodes, nodeKey);
-  const edges = inOrderOf(before.edges, now.edges, edgeKey);
+  const keyOf = edgeKeys();
+  const edges = inOrderOf(before.edges, now.edges, (edge) =>
+    keyOf(edge, edge.type),
+  );
   // The same object is known at once for the same graph
   return nodes === now.nodes && edges === now.edges ? now : { nodes, edges };
 }

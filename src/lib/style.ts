@@ -1,4 +1,6 @@
 import type { GraphData } from "./data.ts";
+import { written } from "./label-text.js";
+import { typeLabelsOf } from "./type-labels.js";
 import type {
   DataIssue,
   EdgeStyle,
@@ -81,11 +83,20 @@ type Layers<Style> = readonly (readonly [
   (GraphNode | GraphEdge)?,
 ])[];
 
-// By name, not from a copy: the reactive fields of a class are accessors, which a spread leaves out
-const read = <Style, Field extends keyof Style>(
-  layer: SomeOf<Style> | null | undefined,
+// By name, not from a copy: the reactive fields of a class are accessors, which a spread leaves out. One that throws gives
+// nothing, and is told with its error in place of a value
+function read<Of extends object, Field extends keyof Of & string>(
+  of: Of | null | undefined,
   field: Field,
-) => layer?.[field];
+  report: Report,
+): Of[Field] | undefined {
+  try {
+    return of?.[field];
+  } catch (error) {
+    report(written(field), error, undefined);
+    return undefined;
+  }
+}
 
 // The fields of a layer that can be used; the others are reported
 function usable<Style extends object>(
@@ -95,9 +106,9 @@ function usable<Style extends object>(
 ): Partial<Style> {
   const found: Partial<Style> = {};
   for (const field of fields) {
-    const value = read(layer, field);
+    const value: unknown = read(layer, field, report);
     if (value === undefined) continue;
-    if (USABLE[field](value)) found[field] = value;
+    if (USABLE[field](value)) found[field] = value as Style[typeof field];
     else report(field, value, of);
   }
   return found;
@@ -127,8 +138,11 @@ const merge = <Style extends object>(
 const ofType = <Style>(
   styles: Readonly<Record<string, Style>> | null | undefined,
   type = "",
+  report: Report,
 ): Style | undefined =>
-  styles && Object.hasOwn(styles, type) ? styles[type] : undefined;
+  styles && Object.hasOwn(styles, type)
+    ? read(styles, type, report)
+    : undefined;
 
 // The function threw for this node or edge
 type Failed = (of: GraphNode | GraphEdge, error: unknown) => void;
@@ -136,13 +150,19 @@ const rethrow: Failed = (_, error) => {
   throw error;
 };
 
-function answerOf<Of extends GraphNode | GraphEdge, Style>(
-  callback: ((of: Of) => Style | undefined) | undefined,
+// Its fields are read here too, for one that throws fails as the function does
+function answerOf<Of extends GraphNode | GraphEdge, Style extends object>(
+  callback: ((of: Of) => SomeOf<Style> | undefined) | undefined,
   of: Of,
+  fields: readonly (keyof Style & string)[],
   failed: Failed,
-): Style | undefined {
+): SomeOf<Style> | undefined {
   try {
-    return callback?.(of);
+    const answer = callback?.(of);
+    if (!answer) return undefined;
+    return Object.fromEntries(
+      fields.map((field) => [field, answer[field]]),
+    ) as SomeOf<Style>;
   } catch (error) {
     failed(of, error);
     return undefined;
@@ -158,9 +178,9 @@ export function resolveNodeStyle(
   return merge(
     NODE,
     [
-      [graphStyle?.node],
-      [ofType(graphStyle?.nodeTypes, node.type)],
-      [answerOf(nodeStyle, node, failed), node],
+      [read(graphStyle, "node", report)],
+      [ofType(read(graphStyle, "nodeTypes", report), node.type, report)],
+      [answerOf(nodeStyle, node, fieldsOf(NODE), failed), node],
     ],
     report,
   );
@@ -176,9 +196,9 @@ export const givenEdgeStyle = (
   given<EdgeStyle>(
     fieldsOf(EDGE),
     [
-      [graphStyle?.edge],
-      [ofType(graphStyle?.edgeTypes, edge.type)],
-      [answerOf(edgeStyle, edge, failed), edge],
+      [read(graphStyle, "edge", report)],
+      [ofType(read(graphStyle, "edgeTypes", report), edge.type, report)],
+      [answerOf(edgeStyle, edge, fieldsOf(EDGE), failed), edge],
     ],
     report,
   );
@@ -215,19 +235,21 @@ const STATES: Record<Ground, StateStyles> = {
 
 // Each state's fields over its default ones
 function resolveStates(
-  { node, edge }: NonNullable<GraphStyle["states"]>,
+  states: GraphStyle["states"],
   report: Report,
   own: StateStyles,
 ): StateStyles {
+  const node = read(states, "node", report);
+  const edge = read(states, "edge", report);
   const ofNode = (state: keyof StateStyles["node"]) => ({
     ...own.node[state],
-    ...usable(fieldsOf(NODE), [node?.[state]], report),
+    ...usable(fieldsOf(NODE), [read(node, state, report)], report),
   });
   const ofEdge = (state: keyof StateStyles["edge"]) => ({
     ...own.edge[state],
     ...usable<Pick<EdgeStyle, "color" | "width">>(
       ["color", "width"],
-      [edge?.[state]],
+      [read(edge, state, report)],
       report,
     ),
   });
@@ -257,6 +279,8 @@ export interface Styles {
   readonly issues: readonly DataIssue[];
 }
 
+const unheard: Report = () => undefined;
+
 export function resolveStyles(
   { nodes, edges }: GraphData,
   rules: StyleRules,
@@ -266,7 +290,7 @@ export function resolveStyles(
     issues.push({ kind: "unusable-style", field, value, of });
   const failed: Failed = (of, error) =>
     issues.push({ kind: "failed-style", of, error });
-  const states = rules.graphStyle?.states ?? {};
+  const states = read(rules.graphStyle, "states", report);
   const given = edges.map((edge) =>
     givenEdgeStyle(edge, rules, report, failed),
   );
@@ -275,10 +299,11 @@ export function resolveStyles(
     edges: given.map((own) => ({ ...EDGE, ...own })),
     given,
     // What cannot be used in it is told for each node already
-    size: merge(NODE, [[rules.graphStyle?.node]], () => undefined).size,
+    size: merge(NODE, [[read(rules.graphStyle, "node", unheard)]], unheard)
+      .size,
     states: resolveStates(states, report, STATES.light),
-    onDark: resolveStates(states, () => undefined, STATES.dark),
-    edgeLabels: rules.typeLabels?.edge,
+    onDark: resolveStates(states, unheard, STATES.dark),
+    edgeLabels: typeLabelsOf(rules.typeLabels).edge,
     issues,
   };
 }

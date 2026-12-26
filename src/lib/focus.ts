@@ -27,11 +27,11 @@ export function focusView(view: HTMLElement): void {
 
 /**
  * To be called before the page changes. If the focus is in this element, in a shadow root too, and is lost with the
- * change, what had it gets it back; where that is gone `to` is called with it, to give it to something else: in a view to what is left of that
+ * change, what had it gets it back; where that is gone `to` gives it to something else: in a view to what is left of that
  */
 export function passFocusOn(
   element: HTMLElement,
-  to: (from: Element) => void = () => focusView(element),
+  to: (element: HTMLElement) => void = focusView,
 ): void {
   const { activeElement } = element.getRootNode() as Document | ShadowRoot;
   if (!activeElement || !element.contains(activeElement)) return;
@@ -39,6 +39,6 @@ export function passFocusOn(
     if (!isFocusLost()) return;
     // It may only have been moved
     (activeElement as HTMLElement).focus({ preventScroll: true });
-    if (isFocusLost()) to(activeElement);
+    if (isFocusLost()) to(element);
   });
 }

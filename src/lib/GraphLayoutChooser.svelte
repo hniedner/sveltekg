@@ -4,17 +4,19 @@ Chooses the layout. Its props are {@link GraphLayoutChooserProps}.
 -->
 <script lang="ts">
   import { untrack } from "svelte";
+  import { listOf } from "./data.js";
   import { DEFAULT_LAYOUT_MESSAGES, mergeMessages } from "./messages.js";
   import type { GraphLayoutChooserProps } from "./props.ts";
   import type { GraphLayout } from "./types.ts";
 
   const {
-    layouts,
+    layouts: given,
     layout,
     resolved,
     onchoose,
     messages,
   }: GraphLayoutChooserProps = $props();
+  const layouts = $derived(listOf(given) ?? []);
 
   const words = $derived(mergeMessages(DEFAULT_LAYOUT_MESSAGES, messages));
   const names = $derived(
