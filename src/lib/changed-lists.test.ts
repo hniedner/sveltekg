@@ -16,18 +16,11 @@ const focused = () => document.activeElement?.textContent.trim();
 const press = (key: string) =>
   fireEvent.keyDown(document.activeElement!, { key });
 
-/** A key that was pressed at that time, whenever the page comes to it */
+/** At that time, by the clock that a test has taken over */
 function pressAt(key: string, when: number) {
-  const event = new KeyboardEvent("keydown", { key, bubbles: true });
-  Object.defineProperty(event, "timeStamp", { value: when });
-  return fireEvent(document.activeElement!, event);
+  vi.spyOn(performance, "now").mockReturnValue(when);
+  return press(key);
 }
-
-/** The page has shown a picture since */
-const pictured = async () => {
-  for (let i = 0; i < 5; i += 1)
-    await new Promise((done) => requestAnimationFrame(done));
-};
 
 function menu(...labels: string[]) {
   const chosen: string[] = [];
@@ -328,17 +321,13 @@ test("a key that was on its way when the node with the focus went is not for the
   ]);
   const [last] = heard.splice(0).slice(-1);
   expect(["current a", "current c"]).toContain(last);
-  // The page may have been busy since: it is the press that counts
-  now.mockReturnValue(10_700);
-  await pressAt(" ", 10_100);
-  await pressAt("Enter", 10_200);
-  await pressAt("ContextMenu", 10_300);
+  now.mockReturnValue(10_100);
+  await press(" ");
+  await press("Enter");
+  await press("ContextMenu");
   expect([heard, doubled]).toEqual([[], []]);
-  now.mockReturnValue(10_000);
-  await pictured();
-  await pressAt(" ", 10_400);
-  expect(heard).toEqual([]);
-  await pressAt(" ", 10_600);
+  now.mockReturnValue(10_600);
+  await press(" ");
   expect(heard).toEqual([last.replace("current", "click")]);
   now.mockRestore();
 });
@@ -360,7 +349,6 @@ test("where the node goes while the focus is in its menu, the first keys after t
   await pressAt(" ", 20_005);
   await pressAt("Enter", 20_010);
   expect([heard, doubled]).toEqual([[], []]);
-  await pictured();
   await pressAt(" ", 20_600);
   expect(heard).toHaveLength(1);
   expect(heard[0]).toMatch(/^click [ac]$/);
@@ -376,33 +364,9 @@ test("a key counts at once for the node that the user has gone to since", async 
     { id: "b", label: "b" },
     { id: "c", label: "c" },
   ]);
-  await pictured();
-  await pressAt("ArrowRight", 10_050);
-  await pressAt(" ", 10_060);
+  await press("ArrowRight");
+  await press(" ");
   expect(heard.slice(-2)).toEqual(["current c", "click c"]);
-  now.mockRestore();
-});
-
-test("keys that were pressed before anything was seen of the change act on no node, also after an arrow key", async () => {
-  const { heard, doubled, button, show } = shown({ selected: ["a"] });
-  button().focus();
-  const now = vi.spyOn(performance, "now").mockReturnValue(10_000);
-  await show([
-    { id: "b", label: "b" },
-    { id: "c", label: "c" },
-  ]);
-  // A picture may take a slow machine longer than half a second
-  now.mockReturnValue(10_900);
-  await pressAt("ArrowRight", 9_900);
-  await pressAt("Enter", 9_950);
-  await pressAt(" ", 10_800);
-  expect(doubled).toEqual([]);
-  expect(heard.filter((one) => one.startsWith("click"))).toEqual([]);
-  await pictured();
-  await pressAt("Enter", 11_300);
-  expect(doubled).toEqual([]);
-  await pressAt("Enter", 11_500);
-  expect(doubled).toHaveLength(1);
   now.mockRestore();
 });
 
@@ -419,7 +383,6 @@ test("where the node goes while the focus is in a dialog of the application's, t
   const now = vi.spyOn(performance, "now").mockReturnValue(20_000);
   own.focus();
   await pressAt("Enter", 20_010);
-  await pictured();
   await pressAt("Enter", 20_400);
   expect(doubled).toEqual([]);
   await pressAt("Enter", 20_600);
@@ -433,52 +396,6 @@ test("where the node goes while the focus is in a dialog of the application's, t
   expect(heard.at(-1)).toMatch(/^double [ac]$/);
   now.mockRestore();
   outside.remove();
-});
-
-test("where the graph was out of sight when the node went, the half second begins when it is back", async () => {
-  const { doubled, button, show, arrange, arranged } = shown({
-    selected: ["b"],
-  });
-  button().focus();
-  const now = vi.spyOn(performance, "now").mockReturnValue(10_000);
-  await arrange();
-  await show([
-    { id: "a", label: "a" },
-    { id: "c", label: "c" },
-  ]);
-  await pictured();
-  now.mockReturnValue(12_000);
-  await arranged({ a: { x: 0, y: 50 }, c: { x: 200, y: 50 } });
-  await pressAt("Enter", 12_010);
-  await pictured();
-  await pressAt("Enter", 12_400);
-  expect(doubled).toEqual([]);
-  await pressAt("Enter", 12_600);
-  expect(doubled).toHaveLength(1);
-  now.mockRestore();
-});
-
-test("a click of assistive technology and the browser's own word for a menu count by their time as a key does", async () => {
-  const { heard, button, show } = shown({ selected: ["b"] });
-  button().focus();
-  const now = vi.spyOn(performance, "now").mockReturnValue(10_000);
-  await show([{ id: "a", label: "a" }]);
-  await pictured();
-  heard.splice(0);
-  const sent = (type: string, when: number) => {
-    const event = new MouseEvent(type, { bubbles: true, cancelable: true });
-    Object.defineProperty(event, "timeStamp", { value: when });
-    return fireEvent(button(), event);
-  };
-  await sent("click", 10_400);
-  await sent("contextmenu", 10_400);
-  expect(heard).toEqual([]);
-  await sent("click", 10_600);
-  expect(heard).toEqual(["click a"]);
-  await pressAt("a", 10_100);
-  await sent("contextmenu", 10_700);
-  expect(heard.at(-1)).toMatch(/^menu a /);
-  now.mockRestore();
 });
 
 test("where nodes have gone before the focus was ever there, the first key counts at once", async () => {
@@ -497,7 +414,6 @@ test("a press on a node frees the keys for it at once", async () => {
   const now = vi.spyOn(performance, "now").mockReturnValue(10_000);
   const [a, c] = ["a", "c"].map((id) => ({ id, label: id }));
   await show([a, c]);
-  await pictured();
   press(a);
   await pressAt("Enter", 10_100);
   expect(doubled).toHaveLength(1);

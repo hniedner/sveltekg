@@ -6,8 +6,8 @@ export const isFocusLost = (): boolean =>
   document.activeElement === document.body;
 
 const ACTS: ReadonlySet<string> = new Set(["Enter", " "]);
-/** Whether a button takes this key for a click */
-export const isAct = ({ key }: KeyboardEvent): boolean => ACTS.has(key);
+// Whether a button takes this key for a click
+const isAct = ({ key }: KeyboardEvent): boolean => ACTS.has(key);
 
 /**
  * To an element that is no button, and that a press does not give it to. It keeps it while the window has none. Enter and

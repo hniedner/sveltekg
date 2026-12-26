@@ -249,22 +249,6 @@ test("Space on an entry, or on the view, that has got the focus does not scroll 
   expect(keyAt("keydown", " ", performance.now())).toBe(false);
 });
 
-test("in the text Enter and Space that were pressed before the entry went do nothing on the button that Tab came to since", async () => {
-  const change = await text(listening());
-  ownButton("Organ")!.focus();
-  const before = performance.now();
-  await change({ nodes: [heart, chest], edges: [] });
-  ownButton("Chest")!.focus();
-  expect(keyAt("keydown", "Enter", before)).toBe(false);
-  expect(keyAt("keydown", " ", before)).toBe(false);
-  expect(keyAt("keyup", " ", before)).toBe(false);
-  for (let i = 0; i < 5; i += 1)
-    await new Promise((done) => requestAnimationFrame(done));
-  expect(keyAt("keydown", "Enter", performance.now())).toBe(true);
-  expect(keyAt("keydown", " ", performance.now())).toBe(true);
-  expect(keyAt("keyup", " ", performance.now())).toBe(true);
-});
-
 test("a held Enter counts once on the buttons that lead past a long text and on its summary", async () => {
   await text(listening());
   const buttons = [...document.querySelectorAll<HTMLElement>("details > *")]

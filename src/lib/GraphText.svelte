@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import type { GraphData } from "./data.ts";
-  import { actOnce, freshOnly, pressedOnly, Seen } from "./press-list.js";
+  import { actOnce, pressedOnly } from "./press-list.js";
   import { lend, passFocusOn } from "./focus.js";
   import { seenIn, written } from "./label-text.js";
   import { isAdditive, type NodeClick } from "./pointer.js";
@@ -140,14 +140,11 @@
     return id === undefined ? undefined : entryOf(id);
   }
 
-  const seen = new Seen();
-
   // To no button, nor the summary, which closes the text: the next key may be on its way, and was for what is gone
   function giveOn(before: readonly string[], at: number): void {
     const entry = heir(before, at);
     // Where the text has closed by itself the list is gone too
     const left = list ?? box;
-    seen.changed();
     if (entry) lend(entry);
     else if (left) lend(left);
   }
@@ -203,12 +200,7 @@
         {words.toEnd}
       </button>
     {/if}
-    <ul
-      class="skg-list"
-      bind:this={list}
-      {@attach pressedOnly}
-      {@attach freshOnly(seen)}
-    >
+    <ul class="skg-list" bind:this={list} {@attach pressedOnly}>
       {#each entries as { node, leaving, arriving } (node.id)}
         <li class="skg-item" tabindex="-1">
           {#if onclick}
