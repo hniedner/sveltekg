@@ -22,9 +22,9 @@
 
 **Ids and types that are numbers**
 
-- Before: Node finds a number in a list of ids by a rule that anybody can reckon with. Tens of thousands of numbers that were chosen for it, as ids of nodes, in `selected`, in `hidden` or in a search, held a server up: 30,000 of them, less than one megabyte, for 3 seconds, and 60,000 for 11.
-- Now: Ids and types are looked up as texts, which Node finds by a secret rule. What you hand over and get back stays as it was: 1 is another id than `"1"`, `ontoggle` hears of the number, and the `Map` of a layout of your own has your ids.
-- Who notices: Nobody.
+- Before: Node finds a number among others by a rule that anybody can reckon with, and Chrome also a text that is a whole number, as `"131072"`. Tens of thousands that were chosen for it, as ids of nodes, in `selected`, in `hidden` or in a search, held a server or a tab up: 30,000 numbers, less than one megabyte, a server for 3 seconds, and 60,000 for 11; 30,000 such texts Chrome for about 10.
+- Now: Ids, types and labels are looked up by a text that is never a number, which engines find by a secret rule. What you hand over and get back stays as it was: 1 is another id than `"1"`, `ontoggle` hears of the number, and the `Map` of a layout of your own has your ids.
+- Who notices: Nobody with usual types. A function or a symbol as a `type` makes the record unusable.
 - What to do: Nothing. Keep Node up to date: before its security releases of March 2026 it had the same fault for texts that are whole numbers ([CVE-2026-21717](https://nodejs.org/en/blog/vulnerability/march-2026-security-releases)).
 
 **Names of very many short words**
