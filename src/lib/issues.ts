@@ -87,9 +87,15 @@ export function unheard(
   return now.filter(isNew);
 }
 
+// With the application's own node or edge
+const forApplication = (issue: DataIssue): DataIssue =>
+  Object.fromEntries(
+    Object.entries(issue).map(([field, value]) => [field, own(value)]),
+  ) as unknown as DataIssue;
+
 /** What happens to an issue when the application does not listen */
 export function warn(issue: DataIssue): void {
-  if (DEV) console.warn(`SvelteKG: ${parts(issue)[1]}.`, issue);
+  if (DEV) console.warn(`SvelteKG: ${parts(issue)[1]}.`, forApplication(issue));
 }
 
 /** Answers with the issues it has not been told of yet for the same data */
@@ -107,12 +113,6 @@ export function listener(): (
   };
 }
 
-// With the application's own node or edge
-const forApplication = (issue: DataIssue): DataIssue =>
-  Object.fromEntries(
-    Object.entries(issue).map(([field, value]) => [field, own(value)]),
-  ) as unknown as DataIssue;
-
 /**
  * Tells `to`, whoever that is by then, of each issue once for the same data, and warns where nobody listens. Untracked: a
  * handler may read and change the application's state
@@ -123,7 +123,10 @@ export function teller(
   const fresh = listener();
   return (data, now) =>
     untrack(() => {
-      for (const issue of fresh(data, now))
-        (to() ?? warn)(forApplication(issue));
+      for (const issue of fresh(data, now)) {
+        const hear = to();
+        if (hear) hear(forApplication(issue));
+        else warn(issue);
+      }
     });
 }
