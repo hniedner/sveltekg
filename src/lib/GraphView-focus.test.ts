@@ -209,7 +209,7 @@ test.each([
   ["in its place there is another entry", without(organ)],
   ["all nodes are hidden", { showNode: () => false }],
 ])(
-  "when a node goes while its menu is open, and %s, the focus is in the text once the menu closes",
+  "when a node goes while its menu is open, and %s, the focus is on the view once the menu closes, and Enter does not close the text",
   async (_, next) => {
     const view = render(RemoveHost, { clicks: true });
     await waitFor(() => expect(entries()).toHaveLength(3));
@@ -220,7 +220,7 @@ test.each([
     await settled();
     await fireEvent.keyDown(focused(), { key: "Escape" });
     await settled();
-    expect(on()).toBe("summary");
+    expect(on()).toBe("view");
   },
 );
 
@@ -238,7 +238,7 @@ test("the view that has the focus since its graph was emptied keeps it while the
   outside.remove();
 });
 
-test("when the drawing fails with the focus on its buttons, the focus goes to the summary of the text", async () => {
+test("when the drawing fails with the focus on its buttons, the focus goes to the view, and Enter does not close the text", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   const { create } = await loadingGraph();
   create.mockImplementation(() => {
@@ -247,7 +247,7 @@ test("when the drawing fails with the focus on its buttons, the focus goes to th
   button("Zoom in").focus();
   await screen.findByText("The graph could not be drawn.");
   await settled();
-  expect(on()).toBe("summary");
+  expect(on()).toBe("view");
 });
 
 test.each([
@@ -278,3 +278,28 @@ test("the same with the focus in the drawing first", async () => {
   await change({ nodes: [], edges: [] });
   expect(focused()).toBe(screen.getByRole("group", { name: "Anatomy" }));
 });
+
+test.each([
+  [
+    "the graph is emptied, the focus is on the view",
+    { nodes: [], edges: [] },
+    "view",
+  ],
+  [
+    "all nodes are hidden, it is on the list",
+    { showNode: () => false },
+    "list",
+  ],
+])(
+  "when a link with the focus goes, and right after that %s",
+  async (_, next, to) => {
+    const view = render(GraphView, { ...graph, ...clicks });
+    await waitFor(() => expect(entries()).toHaveLength(3));
+    entries()[0].querySelector<HTMLElement>(".skg-link")!.focus();
+    void view.rerender({ edges: [] });
+    await Promise.resolve();
+    void view.rerender(next);
+    await settled();
+    expect(on()).toBe(to);
+  },
+);

@@ -187,6 +187,7 @@ export const untracked = (layout: GraphLayout | LayoutFunction) =>
     : layout;
 
 const LISTS = ["hierarchyTypes", "center"];
+const OPTIONS = [...LISTS, "direction"];
 // A text is read as the one that is in it
 const isList = (value: unknown) =>
   Array.isArray(value) || typeof value === "string";
@@ -205,11 +206,16 @@ export function optionsOf(
   given: LayoutOptions | null | undefined,
 ): LayoutOptions {
   if (!given) return {};
-  const names = Object.keys(given) as (keyof LayoutOptions)[];
+  // Those that the layouts read by name: in a class they are accessors, which are no keys of its object
+  const known = OPTIONS.filter((name) => quiet(() => name in given));
+  const names = [...new Set([...known, ...Object.keys(given)])];
   // One that cannot be read is not given
   const all = names.map(
     (name): readonly [string, unknown] =>
-      quiet(() => [name, valueOf(name, given[name])] as const) ?? [name, null],
+      quiet(
+        () =>
+          [name, valueOf(name, given[name as keyof LayoutOptions])] as const,
+      ) ?? [name, null],
   );
   const options: LayoutOptions = Object.fromEntries(all.filter(isGiven));
   return all.every(isGiven) ? ownedBy(options, given) : options;

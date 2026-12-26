@@ -5,7 +5,7 @@
 >
   import { untrack } from "svelte";
   import { listOf, textIn, usableData } from "./data.js";
-  import { lend, passFocusOn } from "./focus.js";
+  import { passFocusOn } from "./focus.js";
   import GraphControls from "./GraphControls.svelte";
   import GraphKeys from "./GraphKeys.svelte";
   import GraphNotices from "./GraphNotices.svelte";
@@ -302,12 +302,10 @@
 
   $effect(() => tell(data, issuesOf(visible, data, styles)));
 
-  // With the last node, or with the drawing, goes what may hold the focus: of other data the text itself passes it on. A key
-  // that was for a node is not to close the text
+  // With the last node, or with the drawing, goes what may hold the focus: of other data the text itself passes it on
   const isBare = $derived(none || visible.nodes.length === 0);
   $effect.pre(() => {
-    if (view && isBare) passFocusOn(view, lend);
-    else if (view && without) passFocusOn(view);
+    if (view && (isBare || without)) passFocusOn(view);
   });
 </script>
 

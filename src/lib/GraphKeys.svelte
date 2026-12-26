@@ -76,7 +76,10 @@
   let until = 0;
   // Until when a key is not meant for this node: the one that had the focus has just gone
   let taken = 0;
-  const isMeant = () => performance.now() >= taken;
+  const passBy = () => (taken = performance.now() + SOON);
+  // When what is handled now was pressed: the page may have been busy since
+  let pressed = 0;
+  const isMeant = () => pressed >= taken;
 
   const isFocused = () => button?.matches(":focus") ?? false;
 
@@ -148,7 +151,7 @@
   function replace(): void {
     const node = spot ? nearestTo(spot) : arrival();
     if (node && isFocused()) {
-      taken = performance.now() + SOON;
+      passBy();
       goTo(node);
     } else current = node ?? current;
   }
@@ -179,9 +182,11 @@
     }
   }
 
-  // The node may have given way meanwhile
+  // The node may have given way meanwhile, as one that goes while its menu is open
   function back(before: string): void {
-    if (before !== current?.id) arriveOrWait();
+    if (before === current?.id) return;
+    passBy();
+    arriveOrWait();
   }
 
   function arriveOrWait(): void {
@@ -253,6 +258,7 @@
   }
 
   function oncontextmenu(event: MouseEvent): void {
+    pressed = event.timeStamp;
     if (!onmenu || !current) return;
     event.preventDefault();
     // Without a key it is assistive technology that asks
@@ -300,6 +306,7 @@
   }
 
   function onkeydown(event: KeyboardEvent): void {
+    pressed = event.timeStamp;
     keyed ||= event.key === "Enter" || event.key === " ";
     const what = wanted(event);
     told = false;
@@ -307,6 +314,12 @@
     event.preventDefault();
     ring = true;
     act(current, what, event.repeat);
+  }
+
+  // Of assistive technology: a key has done what it does
+  function onclick(event: MouseEvent): void {
+    pressed = event.timeStamp;
+    if (!keyed) click(current!);
   }
 
   function onkeyup(event: KeyboardEvent): void {
@@ -358,7 +371,7 @@
         {onkeydown}
         {onkeyup}
         {oncontextmenu}
-        onclick={() => keyed || click(current!)}
+        {onclick}
       ></button>
     {/if}
   {/if}

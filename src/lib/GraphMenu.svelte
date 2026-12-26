@@ -5,7 +5,7 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
 <script lang="ts">
   import { flushSync } from "svelte";
   import { listOf, textIn } from "./data.js";
-  import { focusView, isFocusLost } from "./focus.js";
+  import { isFocusLost, lend } from "./focus.js";
   import { placeIn } from "./menu-place.js";
   import type { GraphMenuProps } from "./props.ts";
   import { pressedOnly } from "./press-list.js";
@@ -41,7 +41,7 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
     const focus = () => {
       if (opener?.isConnected !== false)
         (opener as HTMLElement | null)?.focus({ preventScroll: true });
-      else if (view) focusView(view);
+      else if (view) lend(view);
     };
     focus();
     setTimeout(() => {

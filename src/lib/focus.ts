@@ -18,27 +18,24 @@ export function lend(element: HTMLElement): void {
   element.focus();
 }
 
-/** Gives it to what is left of a view: to the summary of its text, or where there is no text to the view, which says why */
-export function focusView(view: HTMLElement): void {
-  const summary = view.querySelector<HTMLElement>(".skg-text > summary");
-  if (summary) summary.focus();
-  else lend(view);
-}
-
 /**
  * To be called before the page changes. If the focus is in this element, in a shadow root too, and is lost with the
- * change, what had it gets it back; where that is gone `to` gives it to something else: in a view to what is left of that
+ * change, what had it gets it back; where that is gone `to` gives it to something else. Where that goes at once as well, as
+ * with another change right after this one, the view has it. Never the summary of the text: the next key, which may be on
+ * its way, would close it
  */
 export function passFocusOn(
   element: HTMLElement,
-  to: (element: HTMLElement) => void = focusView,
+  to: (element: HTMLElement) => void = lend,
 ): void {
   const { activeElement } = element.getRootNode() as Document | ShadowRoot;
   if (!activeElement || !element.contains(activeElement)) return;
+  const view = element.closest<HTMLElement>(".skg");
   void tick().then(() => {
     if (!isFocusLost()) return;
     // It may only have been moved
     (activeElement as HTMLElement).focus({ preventScroll: true });
     if (isFocusLost()) to(element);
+    if (view && isFocusLost()) lend(view);
   });
 }

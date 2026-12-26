@@ -23,7 +23,7 @@
 **The focus in the graph as text**
 
 - Before: When the entry that had the focus went, the name of the next one had it, and Enter or Space, which may have been on their way, clicked that node. When the edge of a focused link went, Enter closed the text.
-- Now: The focus goes to the entry itself, the one in that place or the one that the link was in, and Enter and Space run nothing. Where none of the entries is left the list has the focus, and where all nodes are hidden the view. The summary, on which Enter closes the text, no longer gets it when a button of a long text goes or the text closes for having grown too long.
+- Now: The focus goes to the entry itself, the one in that place or the one that the link was in, and Enter and Space run nothing. Where none of the entries is left the list has the focus, and where all nodes are hidden the view. The summary, on which Enter closes the text, no longer gets it by itself, neither when a button of a long text goes or the text closes for having grown too long, nor when the drawing fails, nor from a menu whose node has gone: the text or the view has it. In the drawing the half second in which no key acts on the neighbour of a node that has gone counts by when the key was pressed, also on a busy page, and begins anew when the focus comes back from a menu whose node went meanwhile.
 - Who notices: Who uses the keyboard: Tab goes on to the name in the entry. Tests that expect the focus on a button or on the summary.
 - What to do: Nothing.
 
@@ -38,7 +38,7 @@
 
 - Before: A field that throws when it is read, as a getter of a class or a proxy may, and a `nodes` or `edges` that is no list, as the answer `{ error: "…" }` of a service, took the graph away, and on a server the whole page.
 - Now: Each field of a node or edge is read once. A record with one that throws is left out and told, as `unusable-node` or `unusable-edge`; what is no list counts as none and is told the same way, once. A field that throws in what `nodeStyle` or `edgeStyle` answers is told as `failed-style`, one in `graphStyle` as `unusable-style` with the error as its `value`; in `typeLabels`, `messages` and `layoutOptions` it counts as missing. `selected`, the lists of `GraphLegend`, `GraphMenu`, `GraphLayoutChooser` and `GraphSearch`, and the ids of `fitNodes` count as not given where they are no list. A `label` of which no text can be made is empty, and of the lists in `layoutOptions` only texts and numbers are read. The warning for an edge whose end is no id says so, and no longer makes a text of it.
-- Who notices: Who changes the label of a node in place, without `$state` and without a new array: it is read again with the next `nodes` or `edges`, and no longer with the next style.
+- Who notices: Who changes the label or type of a node or edge in place, without `$state` and without a new array: it is read again with the next `nodes` or `edges`, and no longer with the next style.
 - What to do: Hand in a new array when the data are others, as before.
 
 ### Corrections of the notes on 0.2.0

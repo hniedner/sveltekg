@@ -320,3 +320,18 @@ test("of the options that are lists only ids and types are read", () => {
     hierarchyTypes: ["is_a"],
   });
 });
+
+test("options that a class holds in accessors, as its reactive fields are, are read as those of a plain object", () => {
+  class Options {
+    get direction() {
+      return "TB" as const;
+    }
+    get center() {
+      return ["a"];
+    }
+  }
+  const given = new Options();
+  const options = optionsOf(given);
+  expect(options).toEqual({ direction: "TB", center: ["a"] });
+  expect(own(options)).toBe(given);
+});

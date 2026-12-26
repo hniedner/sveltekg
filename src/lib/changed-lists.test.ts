@@ -16,6 +16,13 @@ const focused = () => document.activeElement?.textContent.trim();
 const press = (key: string) =>
   fireEvent.keyDown(document.activeElement!, { key });
 
+/** A key that was pressed at that time, whenever the page comes to it */
+function pressAt(key: string, when: number) {
+  const event = new KeyboardEvent("keydown", { key, bubbles: true });
+  Object.defineProperty(event, "timeStamp", { value: when });
+  return fireEvent(document.activeElement!, event);
+}
+
 function menu(...labels: string[]) {
   const chosen: string[] = [];
   const items = (of: string[]) =>
@@ -315,15 +322,39 @@ test("a key that was on its way when the node with the focus went is not for the
   ]);
   const [last] = heard.splice(0).slice(-1);
   expect(["current a", "current c"]).toContain(last);
-  now.mockReturnValue(10_100);
-  await press(" ");
-  await press("Enter");
-  await press("ContextMenu");
+  // The page may have been busy since: it is the press that counts
+  now.mockReturnValue(10_700);
+  await pressAt(" ", 10_100);
+  await pressAt("Enter", 10_200);
+  await pressAt("ContextMenu", 10_300);
   expect([heard, doubled]).toEqual([[], []]);
-  now.mockReturnValue(10_600);
-  await press(" ");
+  await pressAt(" ", 10_600);
   expect(heard).toEqual([last.replace("current", "click")]);
   now.mockRestore();
+});
+
+test("where the node goes while the focus is in its menu, the first keys after that are not for its neighbour", async () => {
+  const { heard, doubled, button, show } = shown({ selected: ["b"] });
+  button().focus();
+  const list = document.body.appendChild(document.createElement("div"));
+  list.setAttribute("role", "menu");
+  list.tabIndex = -1;
+  list.focus();
+  await show([
+    { id: "a", label: "a" },
+    { id: "c", label: "c" },
+  ]);
+  const now = vi.spyOn(performance, "now").mockReturnValue(20_000);
+  button().focus();
+  heard.splice(0);
+  await pressAt(" ", 20_005);
+  await pressAt("Enter", 20_010);
+  expect([heard, doubled]).toEqual([[], []]);
+  await pressAt(" ", 20_600);
+  expect(heard).toHaveLength(1);
+  expect(heard[0]).toMatch(/^click [ac]$/);
+  now.mockRestore();
+  list.remove();
 });
 
 test("a key counts at once for the node that the user has gone to since", async () => {
