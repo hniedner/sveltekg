@@ -4,14 +4,17 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
 -->
 <script lang="ts">
   import { flushSync } from "svelte";
-  import { focusView, isFocusLost } from "./focus.js";
+  import { isShort, listOf, textIn } from "./data.js";
+  import { isFocusLost, lend } from "./focus.js";
+  import { kept } from "./label-text.js";
   import { placeIn } from "./menu-place.js";
   import type { GraphMenuProps } from "./props.ts";
   import { pressedOnly } from "./press-list.js";
-  import { keysOf } from "./type-labels.js";
+  import { listKeys, timesIn } from "./type-labels.js";
   import type { GraphMenuItem, MenuPoint } from "./types.ts";
 
-  const { at, items, label, onclose }: GraphMenuProps = $props();
+  const { at, items: given, label, onclose }: GraphMenuProps = $props();
+  const items = $derived((listOf(given) ?? []).filter(Boolean));
 
   // Props that are spread all count as changed when one does: only another point opens it anew
   const point = $derived(at);
@@ -39,7 +42,7 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
     const focus = () => {
       if (opener?.isConnected !== false)
         (opener as HTMLElement | null)?.focus({ preventScroll: true });
-      else if (view) focusView(view);
+      else if (view) lend(view);
     };
     focus();
     setTimeout(() => {
@@ -92,13 +95,16 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
 
   // By their labels, for the item that is pressed or has the focus is the one that is chosen, also where the items change
   // meanwhile, in place too
-  const labels = $derived(items.map((item) => item.label));
-  // Of several with one label none can be told from the others: they are others when there are more or fewer of them
-  const keys = $derived(
-    keysOf(labels).map(
-      (key, i) => `${labels.filter((one) => one === labels[i]).length} ${key}`,
-    ),
+  // Two that are too long to be told apart count as one label
+  const labels = $derived(
+    items.map(({ label }) => (isShort(label) ? label : kept(label))),
   );
+  const keysOf = listKeys();
+  // Of several with one label none can be told from the others: they are others when there are more or fewer of them
+  const keys = $derived.by(() => {
+    const times = timesIn(labels);
+    return keysOf(labels).map((key, i) => `${times[i]} ${key}`);
+  });
 
   // What had the focus before they changed: a browser takes it from an element that is moved
   let held: Element | null = null;
@@ -188,7 +194,7 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
     class="skg-menu"
     role="menu"
     tabindex="-1"
-    aria-label={label}
+    aria-label={textIn(label)}
     {onkeydown}
     oncontextmenu={(event) => event.preventDefault()}
   >

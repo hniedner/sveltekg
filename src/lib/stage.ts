@@ -1,6 +1,6 @@
 import { DEV } from "esm-env";
 import { untrack } from "svelte";
-import type { GraphData } from "./data.ts";
+import { quiet, textIn, typeKeyOf, type GraphData } from "./data.js";
 import { dragging } from "./drag.js";
 import type { Drawing, DrawingEvents, Under } from "./drawing-types.ts";
 import type { Positions } from "./layout/positions.ts";
@@ -9,6 +9,7 @@ import type { Seen } from "./layout/seen.ts";
 import type { Clock } from "./layout/settle.ts";
 import { lettersOf } from "./legible.js";
 import { MenuPress, pointOf, type Tell } from "./menu-press.js";
+import { ownedBy } from "./own.js";
 import type { Pointer } from "./pointer.ts";
 import { framesOf, sizing } from "./sizing.js";
 import type {
@@ -183,15 +184,36 @@ export function start(
 export const untracked = (layout: GraphLayout | LayoutFunction) =>
   typeof layout === "function"
     ? (...asks: Parameters<LayoutFunction>) => untrack(() => layout(...asks))
-    : layout;
+    : typeof layout === "string"
+      ? layout
+      : "auto";
 
 const LISTS = ["hierarchyTypes", "center"];
-// A text is read as the one that is in it
+const OPTIONS = [...LISTS, "direction"];
+// A text is read as the one that is in it, and an empty one as nothing chosen
 const isList = (value: unknown) =>
-  Array.isArray(value) || typeof value === "string";
-const isGiven = ([name, value]: [string, unknown]) =>
-  value !== null &&
-  (value === undefined || !LISTS.includes(name) || isList(value));
+  Array.isArray(value) || (typeof value === "string" && value !== "");
+// What one of a list is known by. A type may be an object, which counts by its text, or null; an id is neither
+const keyIn = (name: string, one: unknown) =>
+  name === "center" && typeof one === "object"
+    ? undefined
+    : typeKeyOf(one, textIn);
+const valueOf = (name: string, value: unknown) =>
+  LISTS.includes(name) && isList(value)
+    ? [value].flat().filter((one) => keyIn(name, one) !== undefined)
+    : value;
+const isGiven = ([name, value]: readonly [string, unknown]) => {
+  if (value === undefined) return true;
+  if (name === "direction") return typeof value === "string";
+  return value !== null && (!LISTS.includes(name) || isList(value));
+};
+
+// The ids and types in it as the layouts know them
+const withKeys = ([name, value]: readonly [string, unknown]) =>
+  [
+    name,
+    Array.isArray(value) ? value.map((one) => keyIn(name, one)) : value,
+  ] as const;
 
 /**
  * The options but for what is null, or no list where there is to be one, as from a stored setting. A layout of the
@@ -201,6 +223,20 @@ export function optionsOf(
   given: LayoutOptions | null | undefined,
 ): LayoutOptions {
   if (!given) return {};
-  const all = Object.entries(given);
-  return all.every(isGiven) ? given : Object.fromEntries(all.filter(isGiven));
+  const keys = new Set(quiet(() => Object.keys(given)));
+  // Those that the layouts read by name: in a class they are accessors, which are no keys of its object
+  const known = OPTIONS.filter((name) => quiet(() => name in given));
+  // One that cannot be read is not given
+  const all = [...new Set([...known, ...keys])].map(
+    (name): readonly [string, unknown] =>
+      quiet(
+        () =>
+          [name, valueOf(name, given[name as keyof LayoutOptions])] as const,
+      ) ?? [name, null],
+  );
+  const usable = all.filter(isGiven);
+  const options: LayoutOptions = Object.fromEntries(usable.map(withKeys));
+  // What a class holds besides is in its object alone
+  const isChanged = all.some((one) => keys.has(one[0]) && !isGiven(one));
+  return ownedBy(options, isChanged ? Object.fromEntries(usable) : given);
 }

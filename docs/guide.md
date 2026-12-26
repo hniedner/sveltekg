@@ -18,19 +18,20 @@ How to use the parts of `@coding_doc/sveltekg`. The [README](../README.md) has t
 ## Data
 
 Nodes need `id` and `label`, edges `source` and `target`; both may have a `type`, and an edge a `label`. Pass objects of your
-own types: `GraphView<Concept, Relation>` hands them back as they are.
+own types: `GraphView<Concept, Relation>` hands them back as they are. An `id` or a `type` that is a number, as from a database, is taken
+too, and stays another than the same as a text: 1 is not `"1"`, neither in an edge's `source` nor in `selected` or `hidden`. 0 and -0 are one. The types ask for texts, so in TypeScript it needs a cast.
 
 Another array is other data. Keep one array while the data stays: an inline `[]` is another on every update. The same holds
 for `graphStyle` and the functions that answer for a node or an edge.
 
-`ondataissue` hears of what is not drawn as given: a record without an id that is a text or a number, or with a field of which no text can be made, a
+`ondataissue` hears of what is not drawn as given: a record without an id that is a text or a number, or with a field of which no text can be made, one whose `id`, `type` or, of an edge, `label` has 16,384 letters or more, a
 repeated id, an edge without both its nodes, a style value that cannot be used, a style function or a layout that failed. Without it a development build warns in the console.
 
 Where others decide how much data there is, limit the nodes and edges before you hand them over. The package draws all it is
-given, and the page stands still while it does: with 4,000 nodes and 79,000 edges about 4 seconds on a fast Mac, 16 where
-there is no graphics card.
+given, and the page stands still while it does: with 4,000 nodes and 79,000 edges one to two seconds on a fast Mac, in
+`hierarchy` up to 6, more than twice that where the Mac is busy, and 16 where there is no graphics card.
 
-Two edges with the same ends, `type` and `label` are drawn as one line, in the style of the first; the text and the counts
+Two edges with the same ends, `type` and `label` are drawn as one line, in the style of the first, also where the one type is 1 and the other `"1"`; the text and the counts
 have both.
 
 ## Styles
@@ -362,9 +363,10 @@ passed over, and is marked again when it is back. Clear it yourself where a pane
 
 ## Parts
 
-- **`GraphSearch`** finds nodes by label or id as the user types and hands the chosen one to `onchoose`.
+- **`GraphSearch`** finds nodes by label or id as the user types and hands the chosen one to `onchoose`. Enter takes the only
+  match without an arrow key, but none that has come to its place since.
   `findNodes(nodes, query, limit)` is the search alone. Both find what is in the `nodes` they are given: where `showNode` hides
-  some in the graph, pass them `nodes.filter(isShown)`.
+  some in the graph, pass them `nodes.filter(isShown)`. A type that is no text is read as one, so in data that nobody has checked compare `String(node.type)`.
 - **`GraphLegend`** lists the types with samples from the same `graphStyle`. With `ontoggle` its entries are buttons; you hold
   what is hidden, pass it to `hidden` and leave it out by `showNode` and `showEdge`. `typeLabels` gives the types [other words](#types-in-words), and `nodeTypes` and `edgeTypes` say which are listed.
 - **`GraphLayoutChooser`** is a select of the `layouts` you offer. Pass what `onlayout` reports as `resolved`, and it names the layout that `auto` stands for.
@@ -542,8 +544,9 @@ They are reached through `bind:this`, in TypeScript with `let graph = $state<Gra
 
 - `toPng({ whole, scale, surface })` promises a `Blob`, a PNG picture of what is in view with its labels, or with `whole: true`
   of the whole graph. `scale` is its pixels to one of the page, 2 if it is not given, and `surface: false` leaves the
-  background out. It is rejected with an `Error` that says why where there can be none: without WebGL2, without nodes, while the
-  browser has taken the drawing away, or in a size that the browser cannot make. While the notice stands that the
+  background out. It is rejected with an `Error` that says why where there can be none: without WebGL2, without nodes, where the
+  drawing could not be loaded or a filter failed, while the browser has taken the drawing away, once the graph has left the page, or in a size
+  that the browser cannot make. So await it before you take the graph away. While the notice stands that the
   graph is being arranged it waits for the end of that, which for a graph that is hidden comes only once it is shown.
 
 ```js
@@ -568,12 +571,14 @@ without the clicks that come before one of the mouse: where a click selects and 
 select too. `+`, `-` and
 `0` zoom, and Shift with an arrow key moves the view. The focus is on a button over the current node, and `oncurrent` hears
 which that is. Where that node goes, the one nearest to it has the focus: Space, Enter and the keys for a menu then do nothing
-for half a second, as they may have been meant for the one that is gone.
+for half a second, as they may have been meant for the one that is gone, or until the next arrow key or a press on a node.
 
 "Graph as text" under the drawing lists every node with its [type](#types-in-words) and the edges that leave it and those that arrive, by relation. The node at
 the other end is a button that goes to its entry. It is called by that node alone, in a group that is called by the relation. Each
 of these buttons is a Tab stop, so a text with more than 20 has one before it that leads past them all, and one after it that
-leads back to the summary, which opens and closes the text. With `onnodeclick` a node's name is a button too; without it the entry of a
+leads back to the summary, which opens and closes the text. Where the entry that has the focus goes, the entry in its place
+has it, and no button there: Enter and Space do nothing until the user goes on with Tab. A type, the label of an edge and a name at the other end of one are
+written with their first 200 letters, a name in its own entry with its first 1,000. With `onnodeclick` a node's name is a button too; without it the entry of a
 node that is `selected` says so in words. A double click has no
 counterpart there, so offer what it does in another way as well, as in the menu.
 
@@ -749,8 +754,8 @@ page after a change of route.
 The drawing library is loaded in the browser only. **A server's page has the names and types of all nodes in its source**, so hand
 over there only what the visitor may read, or render the graph in the browser only: in SvelteKit within `{#if browser}`, with
 `browser` from `$app/env` (`$app/environment` in SvelteKit 2) and a height for the element around it, as the room for the drawing then comes with the script. It has the graph as text, under its summary and in words alone,
-up to 5,000 nodes and edges together and up to 500,000 letters, counted as they are written there: a long name or type stands
-at each of its nodes and edges, though a name at the other end of an edge, and the words of `typeLabels`, by the first 200 letters only. With 2,000 nodes and 3,000 edges that is about 40 kB, compressed. A larger graph has its
+up to 5,000 nodes and edges together and up to 500,000 letters, counted as they are written there: a name in its own entry with its first
+1,000 letters, and a type, the label of an edge and a name at the other end of one with their first 200. With 2,000 nodes and 3,000 edges that is about 40 kB, compressed. A larger graph has its
 summary there, so put what matters of it in a `<noscript>` of your own if it is to be read without a script. The buttons over the
 drawing come with the script, the room for it is kept from the start, and the drawing is `aria-busy` until it is there. Where
 scripts are off the drawing, the search and the choice of layouts are hidden, and the text can be opened.

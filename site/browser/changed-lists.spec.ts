@@ -87,3 +87,66 @@ test("menu: Enter chooses the item that has the focus, also when others have com
   await page.keyboard.press("Enter");
   await expect(page.locator("output")).toHaveText("changed: Rename");
 });
+
+// The text of a graph whose entries go by themselves
+async function goneText(page: Page) {
+  await page.goto("/?case=gone");
+  const graph = page.getByRole("group", { name: "Gone", exact: true });
+  await graph.getByText(/^Graph as text/).click();
+  return graph;
+}
+
+async function pressBoth(page: Page) {
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Space");
+}
+
+test("text: Enter and Space run nothing after the node whose button had the focus has gone", async ({
+  page,
+}) => {
+  const graph = await goneText(page);
+  const entries = graph.locator(".skg-item");
+  await graph
+    .getByRole("button", { name: "Lung", exact: true })
+    .first()
+    .focus();
+  await page.keyboard.press("F2");
+  await expect(entries).toHaveCount(2);
+  // The entry that has taken its place, not a button in it
+  await expect(entries.nth(1)).toBeFocused();
+  await pressBoth(page);
+  await expect(page.locator("output")).toHaveText("heard:");
+  await expect(entries).toHaveCount(2);
+});
+
+test("text: Enter and Space run nothing after the edge of the focused link has gone", async ({
+  page,
+}) => {
+  const graph = await goneText(page);
+  const entry = graph.locator(".skg-item").first();
+  await entry.getByRole("button", { name: "Chest", exact: true }).focus();
+  await page.keyboard.press("F4");
+  await expect(
+    graph.getByText("Graph as text: 3 nodes, 0 edges"),
+  ).toBeVisible();
+  await expect(entry).toBeFocused();
+  await pressBoth(page);
+  await expect(page.locator("output")).toHaveText("heard:");
+  await expect(entry).toBeVisible();
+});
+
+test("search: Enter chooses nothing after the only match has been replaced", async ({
+  page,
+}) => {
+  await page.goto("/?case=gone");
+  const field = page.getByRole("combobox");
+  await field.fill("hea");
+  await expect(page.getByRole("option")).toHaveText("Heart valve");
+  await page.keyboard.press("F2");
+  await expect(page.getByRole("option")).toHaveText("Heart sound");
+  await page.keyboard.press("Enter");
+  // The next input is asked anew, and its only match is chosen: nothing came between
+  await field.fill("heart s");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("output")).toHaveText("heard: Heart sound");
+});

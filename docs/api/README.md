@@ -1410,7 +1410,7 @@ Something in the application's data or styles that is not drawn as given
 
 \{ `kind`: `"unusable-node"`; `node`: `unknown`; \}
 
-No object, without an id, or its id, label or type cannot be written as text: it is left out
+No object, without an id, or its id, label or type cannot be read or written as text, or its id or type has 16,384 letters or more: it is left out. `nodes` itself where it is no list
 
 ***
 
@@ -1418,7 +1418,7 @@ No object, without an id, or its id, label or type cannot be written as text: it
 
 \{ `edge`: `unknown`; `kind`: `"unusable-edge"`; \}
 
-No object, or one of its fields cannot be written as text: it is left out
+No object, or one of its fields cannot be read or written as text, or its type or label has 16,384 letters or more: it is left out. `edges` itself where it is no list
 
 ***
 
@@ -1466,7 +1466,7 @@ The application's own layout threw, rejected or answered no Map: the graph is la
 
 \{ `error`: `unknown`; `kind`: `"failed-style"`; `of`: `Node` \| `Edge`; \}
 
-`nodeStyle` or `edgeStyle` threw for this node or edge: it has the next lower style
+`nodeStyle` or `edgeStyle` threw for this node or edge, or a field of its answer did: it has the next lower style
 
 ###### error
 
@@ -1488,7 +1488,7 @@ The one that the function was asked for
 
 \{ `field`: `string`; `kind`: `"unusable-style"`; `of?`: `Node` \| `Edge`; `value`: `unknown`; \}
 
-A colour that cannot be read, a size of 0, under 0.01 or over 200, a width over 50, an unknown shape: the next lower style's value is used
+A colour that cannot be read, a size of 0, under 0.01 or over 200, a width over 50, an unknown shape, or a field that threw, with its error as the value: the next lower style's value is used
 
 ###### field
 

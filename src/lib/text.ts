@@ -1,6 +1,6 @@
-import type { GraphData } from "./data.ts";
+import { knownAs, type GraphData } from "./data.js";
 import { seenIn } from "./label-text.js";
-import { textOfType } from "./type-labels.js";
+import { nameOfType } from "./type-labels.js";
 import type { GraphNode } from "./types.ts";
 
 /** The nodes at the other ends of the edges with one relation; parallel edges count each time */
@@ -15,20 +15,21 @@ export interface TextEntry {
   readonly arriving: readonly TextGroup[];
 }
 
-type Groups = Map<string | undefined, GraphNode[]>;
+type Group = { relation: string | undefined; nodes: GraphNode[] };
+type Groups = Map<string | undefined, Group>;
 
 function put(
   groups: Groups,
   relation: string | undefined,
   node: GraphNode,
 ): void {
-  const nodes = groups.get(relation) ?? [];
-  groups.set(relation, nodes);
-  nodes.push(node);
+  const key = knownAs(relation);
+  const group = groups.get(key) ?? { relation, nodes: [] };
+  groups.set(key, group);
+  group.nodes.push(node);
 }
 
-const listed = (groups: Groups): TextGroup[] =>
-  [...groups].map(([relation, nodes]) => ({ relation, nodes }));
+const listed = (groups: Groups): TextGroup[] => [...groups.values()];
 
 /**
  * The graph as text: each node with its edges, grouped by relation, all in the order of the data. `edgeLabels` are the
@@ -49,7 +50,7 @@ export function graphAsText(
     const to = items.get(edge.target)!;
     const relation =
       (seenIn(edge.label) && edge.label) ||
-      textOfType(edgeLabels, edge.type) ||
+      nameOfType(edgeLabels, edge.type) ||
       undefined;
     put(from.leaving, relation, to.node);
     put(to.arriving, relation, from.node);

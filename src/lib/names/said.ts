@@ -1,6 +1,7 @@
 // What the names say that are cut: no other says the same, in full or cut as well, or it would be read as that.
+import { knownAs } from "../data.js";
 import { wholesOf, type Candidate, type Named } from "./candidates.js";
-import { isCut, saidBy, type Text } from "./spots.js";
+import { foldsOf, isCut, saidBy, type Text } from "./spots.js";
 
 interface Waiting {
   readonly name: Named;
@@ -14,7 +15,7 @@ const LETTERS = 2;
 type Stood = Pick<Candidate, "spot" | "cutTo">;
 function cutTextOf(label: string, { spot, cutTo }: Stood) {
   const lines = cutTo ?? spot.lines;
-  return isCut(label, lines) ? saidBy(lines) : undefined;
+  return isCut(label, lines) ? knownAs(saidBy(lines)) : undefined;
 }
 
 export class Said {
@@ -27,7 +28,7 @@ export class Said {
     for (const { label } of names) {
       const said = saidBy([label]);
       for (let less = 0; less <= LETTERS; less += 1)
-        this.#add(said.slice(0, said.length - less), label);
+        this.#add(knownAs(said.slice(0, said.length - less)), label);
     }
   }
 
@@ -39,7 +40,7 @@ export class Said {
   /** Whether a name that is cut there would say what another one does */
   has({ label }: Named, { spot }: Candidate): boolean {
     if (!isCut(label, spot.lines)) return false;
-    const said = saidBy(spot.lines);
+    const said = knownAs(saidBy(spot.lines));
     return this.#texts.has(said) && this.#texts.get(said) !== label;
   }
 
@@ -64,8 +65,9 @@ export class Said {
   toldApart<One extends Waiting>(it: One): One {
     const { name, candidates } = it;
     if (!candidates.some((one) => this.has(name, one))) return it;
+    const folded = foldsOf(name.label, this.#text);
     const inFull = (one: Candidate) =>
-      this.has(name, one) ? wholesOf(name, one, this.#text) : [one];
+      this.has(name, one) ? wholesOf(name, one, folded) : [one];
     return { ...it, candidates: candidates.flatMap(inFull) };
   }
 }

@@ -1,6 +1,9 @@
 // Where the label of the hovered edge stands: at the writer, on a canvas that records (test/label-stage.ts).
 import { expect, test } from "vitest";
 import { NEAR, stage, withFonts } from "../../test/label-stage.ts";
+import { usableData } from "./data.ts";
+import { graphAsText } from "./text.ts";
+import type { GraphEdge } from "./types.ts";
 
 withFonts();
 
@@ -56,4 +59,37 @@ test("a dot near the edge that the label does not cover leaves it at the middle"
 test("the joiners at the end of a long word are not put on a line of their own", () => {
   const label = `${"a".repeat(30)}__`;
   expect(edgeOf(label, { a: [0, 0], b: [600, 0] }).lines).toEqual([label]);
+});
+
+/** Of the one edge from a to b, as unchecked data has it: what the drawing and the graph as text call it */
+function calledOf(given: object) {
+  const nodes = ["a", "b"].map((id) => ({ id, label: "" }));
+  const edge = { source: "a", target: "b", ...given } as GraphEdge;
+  const data = usableData(nodes, [edge]);
+  const places = new Map(
+    data.nodes.map(({ id }, i) => [id, { x: 600 * i, y: 0 }]),
+  );
+  const it = stage(data, places);
+  it.hoverEdge(0);
+  const [{ leaving }] = graphAsText(data);
+  return { drawn: it.texts(), written: leaving.map((one) => one.relation) };
+}
+
+test.each<[string, unknown]>([
+  ["is empty", ""],
+  ["is a blank", " "],
+  ["is a zero-width space", "\u200B"],
+  ["is `false`", false],
+])("an edge whose label %s is called by its type", (_, label) => {
+  expect(calledOf({ type: "part_of", label })).toEqual({
+    drawn: ["part_of"],
+    written: ["part_of"],
+  });
+});
+
+test("an edge whose label is the number 0 is called 0", () => {
+  expect(calledOf({ type: "part_of", label: 0 })).toEqual({
+    drawn: ["0"],
+    written: ["0"],
+  });
 });

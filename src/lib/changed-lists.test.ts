@@ -16,6 +16,12 @@ const focused = () => document.activeElement?.textContent.trim();
 const press = (key: string) =>
   fireEvent.keyDown(document.activeElement!, { key });
 
+/** At that time, by the clock that a test has taken over */
+function pressAt(key: string, when: number) {
+  vi.spyOn(performance, "now").mockReturnValue(when);
+  return press(key);
+}
+
 function menu(...labels: string[]) {
   const chosen: string[] = [];
   const items = (of: string[]) =>
@@ -232,7 +238,7 @@ test("the focus in the open text does not hold up other data of thousands of nod
     flushSync();
     await tick();
     const taken = performance.now() - from;
-    if (isFocused) expect(document.activeElement?.localName).toBe("summary");
+    if (isFocused) expect(document.activeElement?.className).toBe("skg-list");
     unmount();
     return taken;
   };
@@ -326,6 +332,30 @@ test("a key that was on its way when the node with the focus went is not for the
   now.mockRestore();
 });
 
+test("where the node goes while the focus is in its menu, the first keys after that are not for its neighbour", async () => {
+  const { heard, doubled, button, show } = shown({ selected: ["b"] });
+  button().focus();
+  const list = document.body.appendChild(document.createElement("div"));
+  list.setAttribute("role", "menu");
+  list.tabIndex = -1;
+  list.focus();
+  await show([
+    { id: "a", label: "a" },
+    { id: "c", label: "c" },
+  ]);
+  const now = vi.spyOn(performance, "now").mockReturnValue(20_000);
+  button().focus();
+  heard.splice(0);
+  await pressAt(" ", 20_005);
+  await pressAt("Enter", 20_010);
+  expect([heard, doubled]).toEqual([[], []]);
+  await pressAt(" ", 20_600);
+  expect(heard).toHaveLength(1);
+  expect(heard[0]).toMatch(/^click [ac]$/);
+  now.mockRestore();
+  list.remove();
+});
+
 test("a key counts at once for the node that the user has gone to since", async () => {
   const { heard, button, show } = shown({ selected: ["a"] });
   button().focus();
@@ -338,6 +368,67 @@ test("a key counts at once for the node that the user has gone to since", async 
   await press(" ");
   expect(heard.slice(-2)).toEqual(["current c", "click c"]);
   now.mockRestore();
+});
+
+test("where the node goes while the focus is in a dialog of the application's, the first keys after that are not for its neighbour", async () => {
+  const { heard, doubled, button, show } = shown({ selected: ["b"] });
+  const own = button();
+  own.focus();
+  const outside = document.body.appendChild(document.createElement("button"));
+  outside.focus();
+  await show([
+    { id: "a", label: "a" },
+    { id: "c", label: "c" },
+  ]);
+  const now = vi.spyOn(performance, "now").mockReturnValue(20_000);
+  own.focus();
+  await pressAt("Enter", 20_010);
+  await pressAt("Enter", 20_400);
+  expect(doubled).toEqual([]);
+  await pressAt("Enter", 20_600);
+  expect(doubled).toHaveLength(1);
+  // Nothing has gone since
+  outside.focus();
+  now.mockReturnValue(30_000);
+  own.focus();
+  await pressAt("Enter", 30_010);
+  expect(doubled).toHaveLength(2);
+  expect(heard.at(-1)).toMatch(/^double [ac]$/);
+  now.mockRestore();
+  outside.remove();
+});
+
+test("where nodes have gone before the focus was ever there, the first key counts at once", async () => {
+  const { doubled, button, show } = shown({ selected: ["b"] });
+  await show([{ id: "a", label: "a" }]);
+  const now = vi.spyOn(performance, "now").mockReturnValue(10_000);
+  button().focus();
+  await pressAt("Enter", 10_010);
+  expect(doubled).toHaveLength(1);
+  now.mockRestore();
+});
+
+test("a press on a node frees the keys for it at once", async () => {
+  const { doubled, button, show, press } = shown({ selected: ["b"] });
+  button().focus();
+  const now = vi.spyOn(performance, "now").mockReturnValue(10_000);
+  const [a, c] = ["a", "c"].map((id) => ({ id, label: id }));
+  await show([a, c]);
+  press(a);
+  await pressAt("Enter", 10_100);
+  expect(doubled).toHaveLength(1);
+  now.mockRestore();
+});
+
+test("a press on a node that brings the focus back frees the keys too, though another node has gone meanwhile", async () => {
+  const { doubled, button, show, press: point } = shown({ selected: ["b"] });
+  button().focus();
+  button().blur();
+  const [a, c] = ["a", "c"].map((id) => ({ id, label: id }));
+  await show([a, c]);
+  point(a);
+  await press("Enter");
+  expect(doubled).toHaveLength(1);
 });
 
 test("where the entry of the legend that has the focus goes, the legend has it", async () => {

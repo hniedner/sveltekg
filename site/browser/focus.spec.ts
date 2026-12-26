@@ -11,7 +11,7 @@ async function opened(page: Page, query: string) {
   return { ...seen, graph, summary: graph.getByText(/^Graph as text/) };
 }
 
-test("in the text, when the node whose name has the focus is removed, the focus goes to the next entry's name", async ({
+test("in the text, when the node whose name has the focus is removed, the focus goes to the next entry", async ({
   page,
 }) => {
   const { graph, summary, errors } = await opened(page, "focus");
@@ -20,7 +20,10 @@ test("in the text, when the node whose name has the focus is removed, the focus 
     graph.getByRole("listitem").getByRole("button", { name: of, exact: true });
   await name("Lung").press("Enter");
   await expect(name("Lung")).toHaveCount(0);
-  await expect(name("Chest")).toBeFocused();
+  // The entry itself, not its button, which the next Enter would press
+  await expect(
+    graph.getByRole("listitem").filter({ hasText: "Chest" }),
+  ).toBeFocused();
   expect(errors).toEqual([]);
 });
 
@@ -46,11 +49,11 @@ test("when the graph is emptied under the focus in the drawing, the focus goes t
   expect(errors).toEqual([]);
 });
 
-test("when all nodes are hidden under the focus in the drawing, the focus goes to the summary of the text", async ({
+test("when all nodes are hidden under the focus in the drawing, the focus goes to the view", async ({
   page,
 }) => {
-  const { summary, errors } = await opened(page, "focus-hide");
+  const { graph, errors } = await opened(page, "focus-hide");
   await pressCurrent(page);
-  await expect(summary).toBeFocused();
+  await expect(graph).toBeFocused();
   expect(errors).toEqual([]);
 });

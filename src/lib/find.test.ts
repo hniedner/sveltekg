@@ -137,9 +137,13 @@ test("a node without a label, as unchecked data may have, is found by its id and
 test("a label or id of thousands of accents, as hostile data may have, is searched at once", () => {
   // Sorting them takes the square of their number: these took over three seconds
   const marks = `a${"\u0301\u0316".repeat(50_000)}`;
-  const nodes = [node(marks, marks), node("Heart")];
+  // An id can be no longer than 16,383 characters, so forty of them: each its own by its last letter
+  const hostile = Array.from({ length: 40 }, (_, i) =>
+    node(marks, `${marks.slice(0, 16_382)}${String.fromCharCode(65 + i)}`),
+  );
+  const nodes = [...hostile, node("Heart")];
   const start = performance.now();
-  expect(findNodes(nodes, "heart").matches).toEqual([nodes[1]]);
+  expect(findNodes(nodes, "heart").matches).toEqual([nodes[40]]);
   expect(performance.now() - start).toBeLessThan(500);
 });
 

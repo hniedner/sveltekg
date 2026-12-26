@@ -1,5 +1,5 @@
 // What a layout says of a graph besides where its nodes stand.
-import type { GraphData } from "../data.ts";
+import { edgeKeys, type GraphData } from "../data.js";
 import type { GraphEdge } from "../types.ts";
 import type { Line } from "./line.ts";
 import type { Places } from "./place.ts";
@@ -39,9 +39,6 @@ export interface Run {
 }
 export type RunOf = (edge: GraphEdge) => Run;
 
-const keyOf = ({ source, target }: GraphEdge) =>
-  JSON.stringify([source, target]);
-
 /**
  * By the ends of an edge, from the data that were laid out: later ones may have it as another object, elsewhere and
  * more often. Of several between the same ends the first has the line that a layout means for them
@@ -50,6 +47,7 @@ export function runsOf(
   { edges }: GraphData,
   { lines = [], parents }: Partial<Drawn>,
 ): RunOf {
+  const keyOf = edgeKeys();
   const byEnds = new Map<string, Line>();
   lines.forEach((line, i) => {
     const key = keyOf(edges[i]);

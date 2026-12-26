@@ -1,5 +1,6 @@
 // What takes room in the ranks: a node, or a group of leaves that hang under the same nodes. A node that hangs under one
 // several ranks up keeps its own line free from there on, so that the edge to it runs over nothing.
+import { Numbers } from "../../data.js";
 import type { Net } from "./net.ts";
 import { sumOf } from "./form.js";
 import { groupsOf } from "./parts.js";
@@ -29,8 +30,9 @@ const alike = (
   const leaves = nodes.filter(
     (at) => down[at].length === 0 && up[at].length > 0,
   );
+  const types = new Numbers();
   const keyOf = (at: number) =>
-    JSON.stringify([held[at], ...[...up[at]].sort((a, b) => a - b)]);
+    [types.of(held[at]), ...[...up[at]].sort((a, b) => a - b)].join(" ");
   return [...groupsOf(leaves, keyOf).values()];
 };
 

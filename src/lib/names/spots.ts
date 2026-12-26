@@ -84,9 +84,10 @@ export function endsOf(
   sums: readonly number[],
   from: number,
   count: number,
-  known = new Map<string, Ends>(),
+  known = new Map<number, Ends>(),
 ): Ends {
-  const key = `${count} ${from}`;
+  // There are fewer lines than ten
+  const key = 10 * from + count;
   const found = known.get(key) ?? findEnds(sums, from, count, known);
   known.set(key, found);
   return found;
@@ -96,7 +97,7 @@ function findEnds(
   sums: readonly number[],
   from: number,
   count: number,
-  known: Map<string, Ends>,
+  known: Map<number, Ends>,
 ): Ends {
   const wideTo = (to: number) => sums[to] - sums[from];
   const end = sums.length - 1;
@@ -183,6 +184,21 @@ export const foldOf = (
   { width }: Pick<Text, "width">,
   count: number,
 ) => brokenAt(WORDS, label, count, width);
+
+/** The same of one name at many places: the lines of each count are looked for once */
+export function foldsOf(
+  label: string,
+  text: Text,
+): (count: number) => Block | undefined {
+  const known = new Map<number, Block | undefined>();
+  return (count) => {
+    if (known.has(count)) return known.get(count);
+    const lines = foldOf(label, text, count);
+    const block = lines && blockOf(lines, text);
+    known.set(count, block);
+    return block;
+  };
+}
 
 /** The one way to write a name where a layout has left room for it: cut only where that is too narrow */
 export function blockIn(

@@ -3,8 +3,7 @@ import type { NameRoom } from "../layout/drawn.ts";
 import type { Place } from "../layout/place.ts";
 import {
   blockIn,
-  blockOf,
-  foldOf,
+  foldsOf,
   blocksOf,
   isCut,
   spotAt,
@@ -252,18 +251,21 @@ export const isLike = ({ spot }: Candidate, before: Spot): boolean =>
   spot.y1 === before.y1 &&
   spot.lines.join("\n") === before.lines.join("\n");
 
-/** All of a name that is cut, at the same side: on up to three lines, and from the zoom `late` on also on more */
+/**
+ * All of a name that is cut, at the same side: on up to three lines, and from the zoom `late` on also on more. `folded`:
+ * the name on so many lines
+ */
 export function wholesOf(
-  { label, size }: Named,
+  { size }: Named,
   { spot, look }: Candidate,
-  text: Text,
+  folded: ReturnType<typeof foldsOf>,
   late = Infinity,
   counts: readonly number[] = [...LINES, ...MORE_LINES],
 ): Candidate[] {
   const all = counts.flatMap((count) => {
-    const lines = foldOf(label, text, count);
-    if (!lines) return [];
-    const one = spotAt(spot.side, blockOf(lines, text), size, look.beyond);
+    const block = folded(count);
+    if (!block) return [];
+    const one = spotAt(spot.side, block, size, look.beyond);
     return at([one], look);
   });
   return all.map((one) => ({
@@ -282,12 +284,13 @@ export function placeBefore(
   const isBefore = (one: Candidate) => isLike(one, before);
   const same = candidates.filter(isBefore);
   if (same.length > 0 || isCut(name.label, before.lines)) return same;
+  const folded = foldsOf(name.label, text);
   return candidates
     .filter(
       ({ spot }) => spot.side === before.side && isCut(name.label, spot.lines),
     )
     .flatMap((one) =>
-      wholesOf(name, one, text, Infinity, [before.lines.length]),
+      wholesOf(name, one, folded, Infinity, [before.lines.length]),
     )
     .filter(isBefore);
 }

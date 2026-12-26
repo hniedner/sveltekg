@@ -1,3 +1,4 @@
+import { quiet } from "./data.js";
 import { seenIn } from "./label-text.js";
 import type {
   GraphViewMessages,
@@ -99,6 +100,10 @@ export const mergeMessages = <Words extends object>(
   Object.fromEntries(
     Object.entries(own).map(([key, word]) => [
       key,
-      wordOf(word, given?.[key as keyof Words], given),
+      wordOf(
+        word,
+        quiet(() => given?.[key as keyof Words]),
+        given,
+      ),
     ]),
   ) as Words;

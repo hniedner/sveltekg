@@ -1,4 +1,4 @@
-import type { GraphData } from "../data.ts";
+import { edgeKeys, type GraphData } from "../data.js";
 import { written } from "../label-text.js";
 import type { LayoutOptions } from "../types.ts";
 import { columnsOf, type Columns, type Slot } from "./columns.js";
@@ -69,12 +69,12 @@ function widthsOf({ data: { nodes }, seen }: Scene) {
 
 // The edges that rank, one of several that are the same
 function leadsOf({ data, options }: Scene): Lead[] {
-  const ranking = data.edges
-    .filter(ranksBy(options))
-    .map(({ source, target }): Lead => [source, target]);
-  return [
-    ...new Map(ranking.map((lead) => [JSON.stringify(lead), lead])).values(),
-  ];
+  const keyOf = edgeKeys();
+  const ranking = data.edges.filter(ranksBy(options));
+  const leads = new Map(
+    ranking.map((edge) => [keyOf(edge), [edge.source, edge.target] as Lead]),
+  );
+  return [...leads.values()];
 }
 
 // What nothing leads to, in rows below all others

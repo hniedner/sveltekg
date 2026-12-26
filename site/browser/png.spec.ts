@@ -784,6 +784,19 @@ test("a graph that is taken off the page refuses the pictures that wait for its 
   go("continue");
 });
 
+test("a picture asked for in the step in which a drawn graph is taken away is refused, with the reason", async ({
+  page,
+}) => {
+  const { drawing, shows } = await open(page, "look", LOOK);
+  await shows();
+  await atRest(page, () => inView(drawing, LOOK));
+  await press(page, "Save and close");
+  await expect(drawing).toHaveCount(0);
+  await expect(page.getByLabel("Saved")).toHaveText(
+    "The graph is no longer on the page, so there is no picture of it.",
+  );
+});
+
 test("while the browser has taken the drawing away a picture is refused, and is there again with the drawing", async ({
   page,
 }) => {
