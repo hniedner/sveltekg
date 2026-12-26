@@ -3,7 +3,7 @@
 import { render } from "@testing-library/svelte";
 import { flushSync, tick } from "svelte";
 import { afterEach, expect, test, vi } from "vitest";
-import { drawings, nodes } from "../../test/drawn-graph.ts";
+import { drawings, nodes, type Methods } from "../../test/drawn-graph.ts";
 import LeavingHost from "../../test/LeavingHost.svelte";
 
 afterEach(() => {
@@ -15,9 +15,10 @@ const GONE =
   "The graph is no longer on the page, so there is no picture of it.";
 
 interface Host {
-  graph(): { toPng(): Promise<Blob> };
-  other(): { toPng(): Promise<Blob> };
+  graph(): Methods;
+  other(): Methods;
   leave(): void;
+  change(): void;
   asked(): Promise<Blob>[];
 }
 
@@ -42,6 +43,7 @@ interface Props {
   way?: "if" | "each" | "key" | "page";
   from?: "effect.pre" | "effect" | "cleanup";
   hidden?: boolean;
+  asks?: (view: Methods) => void;
 }
 
 // Its drawing still on the way
@@ -137,6 +139,30 @@ test("a request that waits and one from the cleanup of an effect, in the step in
   await tick();
   expect(host.asked()).toHaveLength(1);
   expect(await answers(picture, ...host.asked())).toEqual([GONE, GONE]);
+});
+
+test("of a graph that stays, a request and one from the cleanup of an effect in the same step both get their picture", async () => {
+  const { host } = await drawn({ from: "cleanup" });
+  const picture = host.graph().toPng();
+  host.change();
+  await tick();
+  expect(host.asked()).toHaveLength(1);
+  expect(await answers(picture, ...host.asked())).toEqual([
+    "a picture",
+    "a picture",
+  ]);
+});
+
+test("of a graph that stays, a move of the view and one from the cleanup of an effect in the same step are both made", async () => {
+  const { host, since } = await drawn({
+    from: "cleanup",
+    asks: (view) => view.zoomIn(),
+  });
+  since();
+  host.graph().flyTo("a");
+  host.change();
+  await tick();
+  expect(since()).toEqual(["glide to a", "zoom 1"]);
 });
 
 test("a graph that has gone refuses a picture that is asked for later", async () => {

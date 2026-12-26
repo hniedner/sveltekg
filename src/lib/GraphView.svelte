@@ -100,7 +100,9 @@
   // The drawing and where its nodes stand, once the library is loaded
   let stage = $state.raw<Stage>();
   // What the methods below ask for; the effect that draws does it, with the data and options as they are by then
-  let asked = $state(0);
+  // Another object each time and no count: at the end of an effect that would be read as it was before the step
+  let asked = $state.raw({});
+  const wake = () => untrack(() => (asked = {}));
   const wishes = new Wishes();
   // No drawing at all, or one the browser has taken away for now
   let without = $state<"unsupported" | "failed">();
@@ -129,7 +131,7 @@
   // Untracked: an application may call the methods from an effect of its own
   function ask(more: Partial<Wish>): void {
     wishes.ask(more);
-    untrack(() => (asked += 1));
+    wake();
   }
 
   /** Lays the graph out anew and shows it whole */
@@ -200,9 +202,9 @@
       press: (node) => keys?.press(node),
       menu: (under) => menuOf(under, menus),
       lost: (now) => (lost = now),
-      answered: () => (asked += 1),
+      answered: wake,
       seen(isOther) {
-        if (wishes.seen(isOther)) asked += 1;
+        if (wishes.seen(isOther)) wake();
       },
       ready: (now) => (stage = now),
       failed: () => (without = "failed"),
@@ -244,7 +246,7 @@
     const now = { ...wishes.take(), still: untrack(() => still) };
     shown = present(drawing, positions, shown, view, { ...now, zoom: 0 });
     ({ moving, awaited } = positions);
-    if (wishes.did(stage, now)) untrack(() => (asked += 1));
+    if (wishes.did(stage, now)) wake();
     if (awaited) return;
     resolved = laidBy(positions);
     tell(data, positions.issues);
@@ -267,7 +269,7 @@
       if (done || !still) drawing.place(places, done, still, runOf);
       if (!done) return;
       moving = undefined;
-      if (wishes.zoom !== 0) asked += 1;
+      if (wishes.zoom !== 0) wake();
     });
   });
 

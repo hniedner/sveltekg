@@ -543,8 +543,9 @@ They are reached through `bind:this`, in TypeScript with `let graph = $state<Gra
 
 - `toPng({ whole, scale, surface })` promises a `Blob`, a PNG picture of what is in view with its labels, or with `whole: true`
   of the whole graph. `scale` is its pixels to one of the page, 2 if it is not given, and `surface: false` leaves the
-  background out. It is rejected with an `Error` that says why where there can be none: without WebGL2, without nodes, while the
-  browser has taken the drawing away, or in a size that the browser cannot make. While the notice stands that the
+  background out. It is rejected with an `Error` that says why where there can be none: without WebGL2, without nodes, where the
+  drawing could not be loaded or a filter failed, while the browser has taken the drawing away, once the graph has left the page, or in a size
+  that the browser cannot make. So await it before you take the graph away. While the notice stands that the
   graph is being arranged it waits for the end of that, which for a graph that is hidden comes only once it is shown.
 
 ```js

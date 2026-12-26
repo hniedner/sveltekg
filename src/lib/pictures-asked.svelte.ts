@@ -34,7 +34,8 @@ export class PicturesAsked {
   // No state: where the graph goes in the step in which one is asked for, the end of its effects would read those from
   // before that step, and the new one would never be answered
   #waiting: readonly Asked[] = [];
-  #asked = $state(0);
+  // Another object for each request, written and never read here: a count would be read as it was then, too
+  #asked = $state.raw({});
   #isGone = false;
 
   /** To be made in a component after the effects that draw: a picture is of what they have drawn */
@@ -54,7 +55,7 @@ export class PicturesAsked {
   ask(options: PictureOptions = {}): Promise<Blob> {
     return new Promise((done, fail) => {
       this.#waiting = [...this.#waiting, { options, done, fail }];
-      untrack(() => (this.#asked += 1));
+      untrack(() => (this.#asked = {}));
       if (this.#isGone) this.#refuse("gone");
     });
   }
