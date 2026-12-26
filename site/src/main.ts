@@ -7,6 +7,7 @@ import Chooser from "./Chooser.svelte";
 import Controls from "./Controls.svelte";
 import Focus from "./Focus.svelte";
 import Gestures from "./Gestures.svelte";
+import Gone from "./Gone.svelte";
 import Interaction from "./Interaction.svelte";
 import Keyboard from "./Keyboard.svelte";
 import Labels from "./Labels.svelte";
@@ -46,6 +47,7 @@ else if (page.startsWith("gestures-"))
   mount(Gestures, { target: document.body, props: { page } });
 else if (page.startsWith("scheme"))
   mount(Scheme, { target: document.body, props: { page } });
+else if (page === "gone") mount(Gone, { target: document.body });
 else if (page.startsWith("changed-"))
   mount(Changed, { target: document.body, props: { page } });
 else if (page.startsWith("placed"))
