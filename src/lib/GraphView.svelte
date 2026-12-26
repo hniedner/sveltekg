@@ -20,13 +20,7 @@
   import { forOwn, own } from "./own.js";
   import { PicturesAsked } from "./pictures-asked.svelte.js";
   import { handlersOf, Pointer } from "./pointer.js";
-  import {
-    isOne,
-    layoutOf,
-    present,
-    type Shown,
-    type Wish,
-  } from "./present.js";
+  import { isOne, laidBy, present, type Shown, type Wish } from "./present.js";
   import { optionsOf, start, untracked, type Stage } from "./stage.js";
   import { marksOf } from "./states.js";
   import { resolveStyles } from "./style.js";
@@ -255,7 +249,7 @@
     ({ moving, awaited } = positions);
     if (wishes.did(stage, now)) untrack(() => (asked += 1));
     if (awaited) return;
-    resolved = layoutOf(positions);
+    resolved = laidBy(positions);
     tell(data, positions.issues);
   });
 

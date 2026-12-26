@@ -59,7 +59,7 @@ export interface DrawnEdge {
 
 export type DrawnGraph = MultiDirectedGraph<DrawnNode, DrawnEdge>;
 
-// What the styles may change of a node and of an edge, and an application that changes a label in place
+// What the styles may change of a node and of an edge, and the words for the types
 const nodeLook = (
   node: GraphNode,
   index: number,
