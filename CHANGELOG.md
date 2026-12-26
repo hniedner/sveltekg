@@ -23,7 +23,7 @@
 **Ids and types that are numbers**
 
 - Before: Node finds a number among others by a rule that anybody can reckon with, and Chrome also a text that is a whole number, as `"131072"`. Tens of thousands that were chosen for it, as ids of nodes, in `selected`, in `hidden` or in a search, held a server or a tab up: 30,000 numbers, less than one megabyte, a server for 3 seconds, and 60,000 for 11; 30,000 such texts Chrome for about 10.
-- Now: Ids, types and labels are looked up by a text that is never a number. On a server with Node 26, where we measured it, those numbers then take no longer than others; in a browser we have not measured this version with them. What you hand over and get back stays as it was: 1 is another id than `"1"`, `ontoggle` hears of the number, and the `Map` of a layout of your own has your ids.
+- Now: Ids, types and labels are looked up by a text that is never a number. Those that we know of then take no longer than others: the numbers on a server with Node 26, and the texts, 30,000 of them, in Chromium, Firefox and WebKit. What you hand over and get back stays as it was: 1 is another id than `"1"`, `ontoggle` hears of the number, and the `Map` of a layout of your own has your ids.
 - Who notices: Nobody with usual types. A function or a symbol as a `type` makes the record unusable.
 - What to do: Nothing. Keep Node up to date: before its security releases of March 2026 it had the same fault for texts that are whole numbers ([CVE-2026-21717](https://nodejs.org/en/blog/vulnerability/march-2026-security-releases)).
 
@@ -66,6 +66,7 @@
 
 Those of 0.2.0, further down, hold for this release too. Besides them:
 
+- **Not searched from outside:** nobody outside the project has yet looked for further data that are made to hold this version up. What we know of is repaired and tested by ourselves. So limit how much you hand over of what other people write, and on a server above all.
 - **Very many nodes and edges** still make the page stand still, once, when they are laid out and drawn: 4,000 nodes with 79,000 edges for one to two seconds on a fast Mac that has nothing else to do, in `hierarchy` up to 6, and up to 14 where it was busy; up to 16 without a graphics card, and longer on a slow machine. Limit how many you hand over of what other people write.
 - **`hierarchy` with pills, the largest nodes and the widest lines** takes longer than in proportion where thousands of nodes have one parent: 1 second at 1,000, 8 at 4,000 on a slow machine.
 - **`force` where the browser draws in software and does not say so** moves slowly until it rests: about 50 seconds for 1,000 nodes with 2,000 edges on a slow machine. The page answers meanwhile.

@@ -15,6 +15,7 @@ import Layouts from "./Layouts.svelte";
 import Legend from "./Legend.svelte";
 import LegendPale from "./LegendPale.svelte";
 import Lines from "./Lines.svelte";
+import ManyIds from "./ManyIds.svelte";
 import Menu from "./Menu.svelte";
 import MenuAlone from "./MenuAlone.svelte";
 import OverviewMap from "./OverviewMap.svelte";
@@ -40,6 +41,7 @@ const page = new URLSearchParams(location.search).get("case") ?? "sample";
 if (page === "restyle") mount(Restyle, { target: document.body });
 else if (page === "legend") mount(Legend, { target: document.body });
 else if (page === "legend-pale") mount(LegendPale, { target: document.body });
+else if (page === "many-ids") mount(ManyIds, { target: document.body });
 else if (page === "menu-alone") mount(MenuAlone, { target: document.body });
 else if (page.startsWith("menu"))
   mount(Menu, { target: document.body, props: { page } });
