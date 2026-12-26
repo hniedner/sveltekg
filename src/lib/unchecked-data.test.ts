@@ -4,7 +4,9 @@ import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { afterEach, expect, test, vi } from "vitest";
 import { drawnGraph } from "../../test/drawn-graph.ts";
 import { graph } from "../../test/graphs.ts";
+import { LONGEST } from "../../test/long-texts.ts";
 import { findNodes } from "./find.ts";
+import GraphLegend from "./GraphLegend.svelte";
 import GraphSearch from "./GraphSearch.svelte";
 import GraphView from "./GraphView.svelte";
 import { Requests } from "./layout/request.ts";
@@ -29,6 +31,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
+
+// One letter longer than an id or a type, or a type or label of an edge, can be
+const TOO_LONG = "x".repeat(LONGEST + 1);
+// Texts are made of these that are just as long
+const AS_LIST = [TOO_LONG.slice(0, 8_000), TOO_LONG.slice(0, 8_383)];
+const AS_OBJECT = { toString: () => TOO_LONG };
 
 // What JSON can say and no text can be made of
 const TEXTLESS = JSON.parse('{"toString":1,"valueOf":1}') as string;
@@ -61,6 +69,10 @@ test.each<[string, unknown]>([
   ["one whose id has no text", { id: TEXTLESS, label: "Valve" }],
   ["one whose label has no text", { id: "c", label: TEXTLESS }],
   ["one whose type has no text", { id: "c", label: "Valve", type: TEXTLESS }],
+  ["one whose id has 16,384 characters", { id: TOO_LONG, label: "Valve" }],
+  ["one whose type has 16,384 characters", { id: "c", type: TOO_LONG }],
+  ["one whose type is a list of such a text", { id: "c", type: AS_LIST }],
+  ["one whose type is an object of such a text", { id: "c", type: AS_OBJECT }],
 ])("of the nodes %s is left out and told", async (_, node) => {
   const { summary, told } = await shown([node, ...GOOD.nodes], GOOD.edges);
   expect(summary).toBe("Graph as text: 2 nodes, 1 edge");
@@ -73,11 +85,129 @@ test.each<[string, unknown]>([
   ["one whose target has no text", { source: "a", target: TEXTLESS }],
   ["one whose label has no text", { ...GOOD.edges[0], label: TEXTLESS }],
   ["one whose type has no text", { ...GOOD.edges[0], type: TEXTLESS }],
+  [
+    "one whose label has 16,384 characters",
+    { ...GOOD.edges[0], label: TOO_LONG },
+  ],
+  [
+    "one whose type has 16,384 characters",
+    { ...GOOD.edges[0], type: TOO_LONG },
+  ],
+  [
+    "one whose label is a list of such a text",
+    { ...GOOD.edges[0], label: AS_LIST },
+  ],
+  [
+    "one whose type is an object of such a text",
+    { ...GOOD.edges[0], type: AS_OBJECT },
+  ],
 ])("of the edges %s is left out and told", async (_, edge) => {
   const { summary, told } = await shown(GOOD.nodes, [edge, ...GOOD.edges]);
   expect(summary).toBe("Graph as text: 2 nodes, 1 edge");
   expect(told).toEqual([{ kind: "unusable-edge", edge }]);
 });
+
+test.each(["source", "target"])(
+  "an edge whose %s has 16,384 characters is told as dangling",
+  async (end) => {
+    const edge = { ...GOOD.edges[0], [end]: TOO_LONG };
+    const { summary, told } = await shown(GOOD.nodes, [edge, ...GOOD.edges]);
+    expect(summary).toBe("Graph as text: 2 nodes, 1 edge");
+    expect(told).toEqual([{ kind: "dangling-edge", edge }]);
+  },
+);
+
+test("an id, a type and an edge's type and label of 16,383 characters are used", async () => {
+  const longest = TOO_LONG.slice(1);
+  const nodes = [{ id: longest, label: "Valve", type: longest }, ...GOOD.nodes];
+  const edges = [{ source: longest, target: "a", type: longest }];
+  const { summary, told } = await shown(nodes, [
+    ...edges,
+    { source: "a", target: "b", label: longest },
+  ]);
+  expect(summary).toBe("Graph as text: 3 nodes, 2 edges");
+  expect(told).toEqual([]);
+});
+
+test.each(["type", "label"])(
+  "two edges whose %ss of 16,383 characters differ at the last one stand as two relations",
+  async (field) => {
+    const to = (target: string, last: string) => ({
+      ...{ source: "a", target },
+      [field]: `${TOO_LONG.slice(2)}${last}`,
+    });
+    await shown(
+      [...GOOD.nodes, { id: "c", label: "Lung" }],
+      [to("b", "1"), to("c", "2")],
+    );
+    await fireEvent.click(screen.getByText(/^Graph as text/));
+    expect(document.querySelectorAll(".skg-item:first-child li")).toHaveLength(
+      2,
+    );
+  },
+);
+
+test("two types of nodes of 16,383 characters that differ at the last one are two", async () => {
+  const [one, other] = ["1", "2"].map((last) => TOO_LONG.slice(2) + last);
+  await shown(
+    [
+      { id: "a", label: "Heart", type: one },
+      { id: "b", label: "Aorta", type: other },
+    ],
+    [],
+    { typeLabels: { node: { [one]: "Organ", [other]: "Vessel" } } },
+  );
+  await fireEvent.click(screen.getByText(/^Graph as text/));
+  const titles = [...document.querySelectorAll(".skg-item > bdi")];
+  expect(titles.map((title) => title.textContent.trim())).toEqual([
+    "Heart, Organ",
+    "Aorta, Vessel",
+  ]);
+});
+
+test("a node's label of a million letters does not leave it out", async () => {
+  const label = "x".repeat(1_000_000);
+  const { summary, told } = await shown(
+    [{ id: "c", label }, ...GOOD.nodes],
+    GOOD.edges,
+  );
+  expect(summary).toBe("Graph as text: 3 nodes, 1 edge");
+  expect(told).toEqual([]);
+});
+
+test.each(["id", "type"])(
+  "the search does not find a node whose %s has 16,384 characters",
+  async (field) => {
+    const nodes = [
+      { id: "c", label: "Heart valve", [field]: TOO_LONG },
+      { id: "a", label: "Heart" },
+    ] as GraphNode[];
+    render(GraphSearch, { nodes, onchoose: () => undefined });
+    await fireEvent.input(screen.getByRole("combobox"), {
+      target: { value: "heart" },
+    });
+    expect(
+      screen.getAllByRole("option").map((one) => one.textContent.trim()),
+    ).toEqual(["Heart"]);
+  },
+);
+
+test.each(["nodeTypes", "edgeTypes"] as const)(
+  "the legend has no entry for one of its %s of 16,384 characters, and one of 16,383",
+  (list) => {
+    render(GraphLegend, { [list]: [TOO_LONG, "organ", TOO_LONG.slice(1)] });
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  },
+);
+
+test.each(["nodeTypes", "edgeTypes"] as const)(
+  "the legend has no entry for a style of its %s named with 16,384 characters",
+  (list) => {
+    const styles = { [TOO_LONG]: {}, organ: {} };
+    render(GraphLegend, { graphStyle: { [list]: styles } });
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  },
+);
 
 test("edges without ends are not drawn between nodes without ids", async () => {
   const { summary, told } = await shown(

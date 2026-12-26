@@ -250,11 +250,22 @@ test("Space on an entry, or on the view, that has got the focus does not scroll 
 });
 
 test("a held Enter counts once on the buttons that lead past a long text and on its summary", async () => {
-  await text(listening());
+  // Nine edges, each a link at both its ends, and two buttons of each node: more than 20 stops
+  const rings = ["is_a", "part_of", "next_to"].flatMap((type) =>
+    RING.map((edge) => ({ ...edge, type })),
+  );
+  render(GraphView, {
+    ...{ nodes: NODES, edges: rings, label: "Anatomy", ...listening() },
+  });
+  await waitFor(() => expect(entries()).toHaveLength(3));
   const buttons = [...document.querySelectorAll<HTMLElement>("details > *")]
     .filter(({ localName }) => localName !== "ul")
     .filter(({ tabIndex }) => tabIndex >= 0);
-  expect(buttons.length).toBeGreaterThan(0);
+  expect(buttons.map(({ localName }) => localName)).toEqual([
+    "summary",
+    "button",
+    "button",
+  ]);
   for (const button of buttons) {
     button.focus();
     expect(keyAt("keydown", "Enter", performance.now())).toBe(true);

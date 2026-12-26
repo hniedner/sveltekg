@@ -3,7 +3,7 @@
 import { fireEvent, render, waitFor } from "@testing-library/svelte";
 import { afterEach, expect, test, vi } from "vitest";
 import { drawnGraph } from "../../test/drawn-graph.ts";
-import { long, ring } from "../../test/long-texts.ts";
+import { long, LONGEST, ring } from "../../test/long-texts.ts";
 import type { GraphData } from "./data.ts";
 import {
   GraphLegend,
@@ -18,9 +18,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-
-// Where each record has a copy of its own made of it, a million letters are more than a test's memory holds
-const COPIED = 200_000;
 
 /** The letters of the page: of its texts and of what its attributes say */
 function letters(root: Node): number {
@@ -42,16 +39,19 @@ const shown = (data: GraphData, more: Partial<GraphViewProps> = {}) =>
   render(GraphView, { ...data, label: "Anatomy", ...listening, ...more });
 
 test.each<[string, () => GraphData, Partial<GraphViewProps>?]>([
-  ["the type of all edges", () => ring(1000, {}, { type: long("t") })],
+  ["the type of all edges", () => ring(1000, {}, { type: long("t", LONGEST) })],
   [
     "the type of all nodes but one",
     () => {
-      const data = ring(1000, { type: long("t", COPIED) });
+      const data = ring(1000, { type: long("t", LONGEST) });
       const [first, ...rest] = data.nodes;
       return { ...data, nodes: [{ ...first, type: "organ" }, ...rest] };
     },
   ],
-  ["the label of all edges", () => ring(1000, {}, { label: long("r") })],
+  [
+    "the label of all edges",
+    () => ring(1000, {}, { label: long("r", LONGEST) }),
+  ],
   ["the label of all nodes", () => ring(1000, { label: long("n") })],
   [
     "the words for a type of all edges",
@@ -100,8 +100,8 @@ function said(
 }
 
 test.each<[string, Partial<GraphEdge>]>([
-  ["type", { type: long("t") }],
-  ["label", { label: long("t") }],
+  ["type", { type: long("t", LONGEST) }],
+  ["label", { label: long("t", LONGEST) }],
 ])(
   "an edge's long %s stands as a relation and as a group's name with 200 letters, the last an ellipsis",
   (_, edge) => {
@@ -126,7 +126,7 @@ test("a node's long name stands with its first 1,000 letters in its entry, and w
 
 test("a node's long type stands with 200 letters in its entry, at an edge and at its button", () => {
   const { titles, links, actions } = said(
-    { label: "", type: long("t") },
+    { label: "", type: long("t", LONGEST) },
     { label: "to" },
   );
   expect(titles[0]).toMatch(/^Node without a label, t{1,199}…$/);
@@ -155,8 +155,8 @@ test("a name of 1,000 letters in its entry and a relation of 200 are written who
 
 test("the legend writes a long type without words with 200 letters", () => {
   const { container } = render(GraphLegend, {
-    nodeTypes: [long("t")],
-    edgeTypes: [long("e")],
+    nodeTypes: [long("t", LONGEST)],
+    edgeTypes: [long("e", LONGEST)],
   });
   const written = [...container.querySelectorAll(".skg-entry")].map((entry) =>
     entry.textContent.trim(),
@@ -169,7 +169,7 @@ test("the legend writes a long type without words with 200 letters", () => {
 
 test.each<[string, GraphNode, string, string]>([
   ["label", { id: "a", label: long("n") }, "nn", NAME],
-  ["id, without a label,", { id: long("n"), label: "" }, "nn", NAME],
+  ["id, without a label,", { id: long("n", LONGEST), label: "" }, "nn", NAME],
   [
     "label of 1,000 letters",
     { id: "a", label: long("n", 1000) },

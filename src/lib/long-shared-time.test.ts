@@ -2,7 +2,7 @@
 // short texts, and in what is warned. What is written of it is in long-shared.test.ts.
 import { render, waitFor } from "@testing-library/svelte";
 import { afterEach, expect, test, vi } from "vitest";
-import { long, ring } from "../../test/long-texts.ts";
+import { long, LONGEST, ring } from "../../test/long-texts.ts";
 import type { GraphData } from "./data.ts";
 import { toGraph } from "./graph.ts";
 import { GraphView, type GraphLayout, type GraphViewProps } from "./index.ts";
@@ -12,15 +12,17 @@ import { resolveStyles } from "./style.ts";
 afterEach(() => vi.restoreAllMocks());
 
 // So many records make a text of their own each, where it is done, in a time far over the margin, and fit in memory
-const RECORDS = 200;
+const RECORDS = 4_000;
+// As many are enough where letters are counted and not time
+const FEW = 200;
 type Texts = Record<"hub" | "type" | "label", string>;
 const SHORT: Texts = { hub: "hub", type: "is_a", label: "part" };
 
 // Fresh strings for each graph, so that none is known from the last
 const LONG: Record<keyof Texts, () => Texts> = {
-  hub: () => ({ ...SHORT, hub: long("ī") }),
-  type: () => ({ ...SHORT, type: long("ţ") }),
-  label: () => ({ ...SHORT, label: long("ř") }),
+  hub: () => ({ ...SHORT, hub: long("ī", LONGEST) }),
+  type: () => ({ ...SHORT, type: long("ţ", LONGEST) }),
+  label: () => ({ ...SHORT, label: long("ř", LONGEST) }),
 };
 
 /** A tree of two ranks under one node, to which all edges of the first lead, with these texts */
@@ -125,7 +127,7 @@ test.each(each<GraphLayout>(["force", "hierarchy"]))(
   60_000,
 );
 
-const MANY = Array.from({ length: RECORDS }, (_, i) => i);
+const MANY = Array.from({ length: FEW }, (_, i) => i);
 
 // Of each, so many issues whose words would hold the long text
 const ISSUES: [string, () => Partial<GraphViewProps> & GraphData][] = [
@@ -142,7 +144,7 @@ const ISSUES: [string, () => Partial<GraphViewProps> & GraphData][] = [
   [
     "nodes with one id",
     () => {
-      const id = long("i");
+      const id = long("i", LONGEST);
       return { nodes: MANY.map(() => ({ id, label: "Heart" })), edges: [] };
     },
   ],
@@ -150,7 +152,7 @@ const ISSUES: [string, () => Partial<GraphViewProps> & GraphData][] = [
     "styles that answer one text for a colour",
     () => {
       const color = long("c");
-      return { ...ring(RECORDS), nodeStyle: () => ({ color }) };
+      return { ...ring(FEW), nodeStyle: () => ({ color }) };
     },
   ],
 ];

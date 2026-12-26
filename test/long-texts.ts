@@ -3,6 +3,8 @@ import type { GraphData } from "../src/lib/data.ts";
 import type { GraphEdge, GraphNode } from "../src/lib/index.ts";
 
 export const MILLION = 1_000_000;
+// The longest text that can be an id or a type of a node, or a type or label of an edge
+export const LONGEST = 16_383;
 export const long = (letter: string, length = MILLION): string =>
   letter.repeat(length);
 
