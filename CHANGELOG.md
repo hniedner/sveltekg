@@ -2,7 +2,7 @@
 
 ## 0.2.1
 
-**Update: this release repairs faults of 0.2.0 by which data that other people write can stop the page that shows them, and by which a key can act on another node than the one that was meant.** It brings no new feature.
+**Update: this release repairs faults of 0.2.0 by which data that other people write can stop the page that shows them, and by which a key can act on another node than the one that was meant.** [The advisory](https://github.com/hniedner/sveltekg/security/advisories/GHSA-vhw2-59gv-mpfj) says who is affected and what helps until you can update. It brings no new feature.
 
 ### What changes for you
 
