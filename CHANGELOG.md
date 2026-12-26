@@ -34,6 +34,13 @@
 - Who notices: JavaScript, or TypeScript with a cast, for the types ask for texts; functions in `messages` that compare with a number.
 - What to do: Compare with the text.
 
+**A picture asked for by a graph that goes**
+
+- Before: `toPng()` never answered where the application took the graph off the page in the same step, as with a button that saves and closes: neither a picture nor an error.
+- Now: The promise is rejected with the error that the graph is no longer on the page. To have the picture, await it before you take the graph away.
+- Who notices: Applications that ask and close at once.
+- What to do: `await graph.toPng()` first, then close.
+
 **Names of very many short words**
 
 - Before: A thousand names that begin alike and differ at their end, each of some 95 words of one or two letters, held up the page for 4 seconds on a fast Mac while places for them were looked for, and 4,000 of them for 16.
@@ -75,6 +82,8 @@ Those of 0.2.0, further down, hold for this release too. Besides them:
 - **The half second after a focused node has gone** counts from the change, not from when it is seen: where the page is busy, a graph of a thousand nodes is drawn in software, or the graph is hidden while its layout is worked out, the picture can come later, and Enter or Space may then act on the neighbour. Where the item of a menu opens a dialog, and the node of that menu went while the menu was open, it runs out behind the dialog, as in 0.2.0. The same as on a busy page holds for keys that were pressed one after the other before the change, as Tab and Enter in the graph as text. In a graph that was emptied and filled again Enter and Space may do nothing for half a second, where a node that had once had the focus went before.
 - **Tens of thousands of ids in `center` that no node has** hold up `radial`: 30,000 of them at 10,000 nodes about 0.7 seconds, as in 0.2.0.
 - **A type that is the number 0** is not said in the graph as text; the text `"0"` is.
+- **On paper a drawing that is wider than the sheet** is cut off at the right. The text is whole there, and `toPng({ whole: true })` gives a picture of any width.
+- **A dragged node** stays behind the pointer by the length of the first movement that the browser tells of: a pixel or so, and more after a quick flick on a busy page.
 - **Several records that are no objects**, as `null` twice, are told to `ondataissue` as one.
 - **Hundreds of edges between the same two nodes** under `force` make a band that runs out of the view.
 - **Hundreds of accents on one letter** are drawn over what is above and below the name.
