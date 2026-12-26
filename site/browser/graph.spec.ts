@@ -119,6 +119,15 @@ test("the drawing follows its element's size, also when the window keeps its own
   await page.getByRole("button", { name: "Narrow the graph" }).click();
   await expect(drawing).toHaveCSS("width", "298px");
   await expect.poll(() => look(drawing)).toMatchObject({ middle: true });
+  // Once the size has been the same for a moment the node makes room for its name beside it: a click sooner is on its way
+  // to where the node was
+  await expect
+    .poll(async () => {
+      const { width, find } = await picture(drawing);
+      const node = find(like(NODE));
+      return node.left + node.width / 2 - width / 2;
+    })
+    .toBeLessThan(-5);
   await clickNode(drawing);
   await expect(clicks(page)).toHaveText(["Heart: the application's object"]);
 });
