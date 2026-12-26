@@ -24,11 +24,14 @@
   let labels = $state<"plain" | "pills">("plain");
   let selected = $state<string[]>([]);
   let spotlight = $state<string>();
-  let hidden = $state<{ node: string[]; edge: string[] }>({
+  const hidden = $state<{ node: string[]; edge: string[] }>({
     node: [],
     edge: [],
   });
-  let menu = $state.raw<{ node: GraphNode; at: MenuPoint }>();
+  let at = $state.raw<MenuPoint>();
+
+  // Kept while the menu closes, for what was chosen in it
+  let about = $state.raw<GraphNode>();
 
   const isShown = ({ type = "" }: GraphNode) => !hidden.node.includes(type);
   const isEdgeShown = ({ type = "" }: GraphEdge) => !hidden.edge.includes(type);
@@ -47,6 +50,11 @@
         source === id ? [target] : target === id ? [source] : [],
       ),
     ]);
+  }
+
+  function openMenu(node: GraphNode, point: MenuPoint): void {
+    about = node;
+    at = point;
   }
 
   function showAll(): void {
@@ -68,7 +76,7 @@
     layouts={["auto", "radial", "hierarchy", "force", "concentric", "grid"]}
     {layout}
     {resolved}
-    onchoose={(chosen) => (layout = chosen)}
+    onchoose={(chosen: GraphLayout) => (layout = chosen)}
   />
   <label>
     <input
@@ -97,10 +105,10 @@
   showNode={isShown}
   showEdge={isEdgeShown}
   gestures="shared"
-  onlayout={(now) => (resolved = now)}
+  onlayout={(now: ResolvedLayout | undefined) => (resolved = now)}
   onnodeclick={select}
   onnodedblclick={show}
-  onnodecontextmenu={(node, at) => (menu = { node, at })}
+  onnodecontextmenu={openMenu}
 >
   <GraphMinimap />
 </GraphView>
@@ -108,11 +116,14 @@
 <GraphLegend {graphStyle} {hidden} ontoggle={toggle} />
 
 <GraphMenu
-  at={menu?.at}
-  label={menu?.node.label ?? ""}
+  {at}
+  label={about?.label ?? ""}
   items={[
-    { label: "Show what it is joined to", onselect: () => show(menu!.node) },
+    {
+      label: "Show what it is joined to",
+      onselect: () => about && show(about),
+    },
     { label: "Show all again", onselect: showAll, disabled: !spotlight },
   ]}
-  onclose={() => (menu = menu && { ...menu, at: undefined! })}
+  onclose={() => (at = undefined)}
 />
