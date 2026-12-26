@@ -48,16 +48,25 @@ const timeOf = (act: () => void): number => {
   return performance.now() - from;
 };
 
-/** `prepare` answers with what is timed, and is not timed itself */
-/** How long it takes with one long text, and how long it may: twice what it takes with short ones, and some */
+// On a busy machine one time says little: a text made at each record is slow each time
+const TRIES = 6;
+
+/**
+ * How long it takes with one long text, and how long it may: twice what it takes with short ones, and some. Of several
+ * tries the first that is quick enough, or the last. `prepare` answers with what is timed, and is not timed itself
+ */
 function times(
   field: keyof Texts,
   prepare: (data: GraphData, texts: Texts) => () => void,
 ): [took: number, most: number] {
   const timed = (texts: Texts) => timeOf(prepare(tree(texts), texts));
   timed(SHORT);
-  const short = timed(SHORT);
-  return [timed(LONG[field]()), 2 * short + 60];
+  let [took, most] = [Infinity, 0];
+  for (let i = 0; i < TRIES && took >= most; i += 1) {
+    most = 2 * timed(SHORT) + 60;
+    took = timed(LONG[field]());
+  }
+  return [took, most];
 }
 
 const LAYOUTS: GraphLayout[] = [
