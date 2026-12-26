@@ -1,7 +1,9 @@
 // What the application's own layout function is asked, and what it answers.
 import type { GraphData } from "../data.ts";
+import { own } from "../own.js";
 import type {
   DataIssue,
+  GraphEdge,
   GraphNode,
   LayoutFunction,
   LayoutOptions,
@@ -50,9 +52,12 @@ function ask(
   later: (answer: Answer) => void,
 ): Answer | undefined {
   try {
-    // Of its own: an application may sort them, and the styles go by the order
-    const own = { nodes: [...nodes], edges: [...edges] };
-    const answer: unknown = layout(own, options);
+    // Arrays of its own, with its own objects: an application may sort them, and the styles go by the order
+    const theirs = {
+      nodes: nodes.map((node) => own<GraphNode>(node)),
+      edges: edges.map((edge) => own<GraphEdge>(edge)),
+    };
+    const answer: unknown = layout(theirs, options);
     if (!isPromise(answer)) return checked(answer, nodes);
     void Promise.resolve(answer)
       .then((places) => checked(places, nodes))

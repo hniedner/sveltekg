@@ -1,13 +1,10 @@
 import type { GraphData } from "./data.ts";
-import { seenIn, written } from "./label-text.js";
+import { seenIn } from "./label-text.js";
 import { nameOfType } from "./type-labels.js";
 import type { GraphNode } from "./types.ts";
 
 /** The nodes at the other ends of the edges with one relation; parallel edges count each time */
 export interface TextGroup {
-  /** What tells it from the others of its node */
-  readonly key: string | undefined;
-  /** As it is written, at both ends of each edge */
   readonly relation: string | undefined;
   readonly nodes: readonly GraphNode[];
 }
@@ -30,13 +27,8 @@ function put(
   nodes.push(node);
 }
 
-// By the whole relation, of which no more is written than of a name at the other end
 const listed = (groups: Groups): TextGroup[] =>
-  [...groups].map(([key, nodes]) => ({
-    key,
-    relation: key && written(key),
-    nodes,
-  }));
+  [...groups].map(([relation, nodes]) => ({ relation, nodes }));
 
 /**
  * The graph as text: each node with its edges, grouped by relation, all in the order of the data. `edgeLabels` are the

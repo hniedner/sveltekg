@@ -20,7 +20,13 @@
   import { forOwn, own } from "./own.js";
   import { PicturesAsked } from "./pictures-asked.svelte.js";
   import { handlersOf, Pointer } from "./pointer.js";
-  import { isOne, present, type Shown, type Wish } from "./present.js";
+  import {
+    isOne,
+    layoutOf,
+    present,
+    type Shown,
+    type Wish,
+  } from "./present.js";
   import { optionsOf, start, untracked, type Stage } from "./stage.js";
   import { marksOf } from "./states.js";
   import { resolveStyles } from "./style.js";
@@ -227,11 +233,6 @@
 
   const tell = teller(() => own(ondataissue));
 
-  function report({ active, issues }: Positions): void {
-    resolved = active ?? "own";
-    tell(data, issues);
-  }
-
   // Before the effect below: the first picture has them that way
   $effect(() => stage?.drawing.setLabels(labelWayOf(labels)));
 
@@ -253,7 +254,9 @@
     shown = present(drawing, positions, shown, view, { ...now, zoom: 0 });
     ({ moving, awaited } = positions);
     if (wishes.did(stage, now)) untrack(() => (asked += 1));
-    if (!awaited) report(positions);
+    if (awaited) return;
+    resolved = layoutOf(positions);
+    tell(data, positions.issues);
   });
 
   // Where there is no drawing the text takes what is asked for, as soon as it is there
@@ -312,8 +315,8 @@
   // that was for a node is not to close the text
   const isBare = $derived(none || visible.nodes.length === 0);
   $effect.pre(() => {
-    if (view && (isBare || without))
-      passFocusOn(view, isBare ? lend : undefined);
+    if (view && isBare) passFocusOn(view, lend);
+    else if (view && without) passFocusOn(view);
   });
 </script>
 

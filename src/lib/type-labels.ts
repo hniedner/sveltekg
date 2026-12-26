@@ -56,7 +56,10 @@ export function listKeys(): (names: readonly string[]) => string[] {
   };
 }
 
-/** The words of `GraphView`: the application's over its own, and a node's name with the words for its type */
+/**
+ * The words of `GraphView`: the application's over its own, and a node's name with the words for its type. A relation stands
+ * at both ends of each of its edges, so no more of it than of a name there
+ */
 export function viewWords(
   given: SomeOf<GraphViewMessages> | undefined,
   labels: GraphTypeLabels | undefined,
@@ -65,6 +68,8 @@ export function viewWords(
   const { node: types } = typeLabelsOf(labels);
   return {
     ...words,
+    leaving: (relation) => words.leaving(relation && written(relation)),
+    arriving: (relation) => words.arriving(relation && written(relation)),
     node: (label, type) => words.node(label, textOfType(types, type)),
   };
 }

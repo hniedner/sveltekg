@@ -139,6 +139,14 @@
     return id === undefined ? undefined : entryOf(id);
   }
 
+  // To no button: the next key may be on its way, and was for what is gone
+  function giveOn(before: readonly string[], at: number): void {
+    if (at < 0) return summary?.focus();
+    const entry = heir(before, at);
+    if (entry) entry.focus();
+    else if (list) lend(list);
+  }
+
   // Before the entries change, with which the one that holds the focus may go
   let ids: readonly string[] = [];
   $effect.pre(() => {
@@ -150,13 +158,7 @@
     const at = [...list.children].findIndex((one) =>
       one.contains(activeElement),
     );
-    passFocusOn(box, () => {
-      if (at < 0) return summary?.focus();
-      const entry = heir(before, at);
-      // To no button: the next key may be on its way, and was for what is gone
-      if (entry) entry.focus();
-      else lend(list ?? box!);
-    });
+    passFocusOn(box, () => giveOn(before, at));
   });
 </script>
 
@@ -232,10 +234,10 @@
           {/if}
           {#if leaving.length + arriving.length > 0}
             <ul>
-              {#each leaving as { key, relation, nodes } (key)}
+              {#each leaving as { relation, nodes } (relation)}
                 {@render group(words.leaving(relation), nodes)}
               {/each}
-              {#each arriving as { key, relation, nodes } (key)}
+              {#each arriving as { relation, nodes } (relation)}
                 {@render group(words.arriving(relation), nodes)}
               {/each}
             </ul>

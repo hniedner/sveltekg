@@ -9,11 +9,9 @@ import type { Seen } from "./layout/seen.ts";
 import type { Clock } from "./layout/settle.ts";
 import { lettersOf } from "./legible.js";
 import { MenuPress, pointOf, type Tell } from "./menu-press.js";
-import { own } from "./own.js";
 import type { Pointer } from "./pointer.ts";
 import { framesOf, sizing } from "./sizing.js";
 import type {
-  GraphEdge,
   GraphLayout,
   GraphNode,
   LayoutFunction,
@@ -182,20 +180,9 @@ export function start(
 }
 
 /** What a layout of the application's own reads of its state does not have the graph laid out again */
-export const untracked = (
-  layout: GraphLayout | LayoutFunction,
-): GraphLayout | LayoutFunction =>
+export const untracked = (layout: GraphLayout | LayoutFunction) =>
   typeof layout === "function"
-    ? ({ nodes, edges }, options) =>
-        untrack(() =>
-          layout(
-            {
-              nodes: nodes.map((node) => own<GraphNode>(node)),
-              edges: edges.map((edge) => own<GraphEdge>(edge)),
-            },
-            options,
-          ),
-        )
+    ? (...asks: Parameters<LayoutFunction>) => untrack(() => layout(...asks))
     : layout;
 
 const LISTS = ["hierarchyTypes", "center"];

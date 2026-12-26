@@ -49,6 +49,10 @@ export const NO_WISH: Omit<Wish, "still"> = {
 export const isOne = (to: Wish["to"]): to is string =>
   to !== undefined && !Array.isArray(to);
 
+/** Which layout the nodes stand in, or that it is one of the application's own */
+export const layoutOf = ({ active }: Pick<Positions, "active">) =>
+  active ?? "own";
+
 type Moves = Pick<Drawing, "fit" | "fitTo" | "jumpTo" | "glideTo" | "zoom">;
 
 function flyTo(

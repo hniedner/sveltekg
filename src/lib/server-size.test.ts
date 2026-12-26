@@ -63,7 +63,12 @@ test.each<[string, Partial<GraphViewProps>]>([
 
 test("what the page writes counts to the letter: 500,000 of them are there, and one more leaves the list out", () => {
   const listed = (letters: number) =>
-    bodyOf({ nodes: [{ id: "a", label: "x".repeat(letters) }] }).includes("xx");
+    bodyOf({
+      nodes: many(Math.ceil(letters / 1_000), (i) => ({
+        id: `${i}`,
+        label: "x".repeat(Math.min(1_000, letters - 1_000 * i)),
+      })),
+    }).includes("xx");
   expect(listed(500_000)).toBe(true);
   expect(listed(500_001)).toBe(false);
 });
