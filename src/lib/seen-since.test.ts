@@ -1,7 +1,7 @@
 // From when on a key counts for what has got the focus. With real drawings nobody can tell in jsdom.
 import { afterEach, expect, test, vi } from "vitest";
 import { lend } from "./focus.ts";
-import { freshOnly, Seen } from "./press-list.ts";
+import { freshOnly, Meaning, Seen } from "./press-list.ts";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -72,3 +72,26 @@ test.each([
     element.remove();
   },
 );
+
+const at = (when: number) => {
+  const event = new Event("keydown");
+  Object.defineProperty(event, "timeStamp", { value: when });
+  return event;
+};
+
+test("where the node goes while the focus is elsewhere, keys count until the focus is back, and at once for one that was pressed on", async () => {
+  const meaning = new Meaning();
+  meaning.gone(false);
+  meaning.hear(at(performance.now()));
+  expect(meaning.isMeant).toBe(true);
+  meaning.arrive();
+  expect(meaning.isMeant).toBe(false);
+  await frames(3);
+  meaning.hear(at(performance.now() + 600));
+  expect(meaning.isMeant).toBe(true);
+  meaning.gone(false);
+  meaning.choose();
+  meaning.arrive();
+  meaning.hear(at(performance.now()));
+  expect(meaning.isMeant).toBe(true);
+});

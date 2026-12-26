@@ -458,6 +458,39 @@ test("where the graph was out of sight when the node went, the half second begin
   now.mockRestore();
 });
 
+test("a click of assistive technology and the browser's own word for a menu count by their time as a key does", async () => {
+  const { heard, button, show } = shown({ selected: ["b"] });
+  button().focus();
+  const now = vi.spyOn(performance, "now").mockReturnValue(10_000);
+  await show([{ id: "a", label: "a" }]);
+  await pictured();
+  heard.splice(0);
+  const sent = (type: string, when: number) => {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "timeStamp", { value: when });
+    return fireEvent(button(), event);
+  };
+  await sent("click", 10_400);
+  await sent("contextmenu", 10_400);
+  expect(heard).toEqual([]);
+  await sent("click", 10_600);
+  expect(heard).toEqual(["click a"]);
+  await pressAt("a", 10_100);
+  await sent("contextmenu", 10_700);
+  expect(heard.at(-1)).toMatch(/^menu a /);
+  now.mockRestore();
+});
+
+test("where nodes have gone before the focus was ever there, the first key counts at once", async () => {
+  const { doubled, button, show } = shown({ selected: ["b"] });
+  await show([{ id: "a", label: "a" }]);
+  const now = vi.spyOn(performance, "now").mockReturnValue(10_000);
+  button().focus();
+  await pressAt("Enter", 10_010);
+  expect(doubled).toHaveLength(1);
+  now.mockRestore();
+});
+
 test("a press on a node frees the keys for it at once", async () => {
   const { doubled, button, show, press } = shown({ selected: ["b"] });
   button().focus();

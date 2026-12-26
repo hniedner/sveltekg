@@ -376,6 +376,7 @@ test("a layout function gets options that a class holds as they are, also where 
 });
 
 test("a direction that is no text is none, whatever it is", () => {
+  expect(optionsOf({ rankSep: null } as never)).toStrictEqual({});
   for (const direction of [10n, 0, { toJSON: 1 }])
     expect(optionsOf({ direction } as never)).toStrictEqual({});
 });
