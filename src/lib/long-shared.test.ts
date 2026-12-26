@@ -3,29 +3,24 @@
 import { fireEvent, render, waitFor } from "@testing-library/svelte";
 import { afterEach, expect, test, vi } from "vitest";
 import { drawnGraph } from "../../test/drawn-graph.ts";
+import { long, ring } from "../../test/long-texts.ts";
 import type { GraphData } from "./data.ts";
-import { toGraph } from "./graph.ts";
 import {
   GraphLegend,
   GraphSearch,
   GraphView,
   type GraphEdge,
-  type GraphLayout,
   type GraphNode,
   type GraphViewProps,
 } from "./index.ts";
-import { Positions } from "./layout/positions.ts";
-import { resolveStyles } from "./style.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
-const MILLION = 1_000_000;
 // Where each record has a copy of its own made of it, a million letters are more than a test's memory holds
 const COPIED = 200_000;
-const long = (letter: string, length = MILLION) => letter.repeat(length);
 
 /** The letters of the page: of its texts and of what its attributes say */
 function letters(root: Node): number {
@@ -38,22 +33,6 @@ function letters(root: Node): number {
   }
   return sum;
 }
-
-/** `count` nodes in a ring */
-const ring = (
-  count: number,
-  node: Partial<GraphNode> = {},
-  edge: Partial<GraphEdge> = {},
-): GraphData => ({
-  nodes: Array.from({ length: count }, (_, i) => ({
-    ...{ id: `n${i}`, label: `Node ${i}` },
-    ...node,
-  })),
-  edges: Array.from({ length: count }, (_, i) => ({
-    ...{ source: `n${i}`, target: `n${(i + 1) % count}` },
-    ...edge,
-  })),
-});
 
 const listening = {
   onnodeclick: () => undefined,
@@ -283,154 +262,3 @@ test("types that differ only after letter 200 have each its own legend entry, an
     { kind: "edge", type: OTHER },
   ]);
 });
-
-// So many records make a text of their own each, where it is done, in a time far over the margin, and fit in memory
-const RECORDS = 200;
-type Texts = Record<"hub" | "type" | "label", string>;
-const SHORT: Texts = { hub: "hub", type: "is_a", label: "part" };
-
-// Fresh strings for each graph, so that none is known from the last
-const LONG: Record<keyof Texts, () => Texts> = {
-  hub: () => ({ ...SHORT, hub: long("ī") }),
-  type: () => ({ ...SHORT, type: long("ţ") }),
-  label: () => ({ ...SHORT, label: long("ř") }),
-};
-
-/** A tree of two ranks under one node, to which all edges of the first lead, with these texts */
-function tree({ hub, type, label }: Texts): GraphData {
-  const half = RECORDS / 2;
-  const leaf = (i: number) => `n${i}`;
-  return {
-    nodes: [
-      { id: hub, label: "Hub" },
-      ...Array.from({ length: RECORDS }, (_, i) => ({
-        ...{ id: leaf(i), label: `Node ${i}`, type },
-      })),
-    ],
-    edges: Array.from({ length: RECORDS }, (_, i) => ({
-      source: leaf(i),
-      target: i < half ? hub : leaf(i - half),
-      ...{ type, label },
-    })),
-  };
-}
-
-const timeOf = (act: () => void): number => {
-  const from = performance.now();
-  act();
-  return performance.now() - from;
-};
-
-/** `prepare` answers with what is timed, and is not timed itself */
-/** How long it takes with one long text, and how long it may: twice what it takes with short ones, and some */
-function times(
-  field: keyof Texts,
-  prepare: (data: GraphData, texts: Texts) => () => void,
-): [took: number, most: number] {
-  const timed = (texts: Texts) => timeOf(prepare(tree(texts), texts));
-  timed(SHORT);
-  const short = timed(SHORT);
-  return [timed(LONG[field]()), 2 * short + 60];
-}
-
-const LAYOUTS: GraphLayout[] = [
-  "force",
-  "hierarchy",
-  "radial",
-  "concentric",
-  "grid",
-];
-const options = ({ type }: Texts) => ({ hierarchyTypes: [type] });
-const FIELDS = ["hub", "type", "label"] as const;
-const each = <Of>(all: readonly Of[]) =>
-  all.flatMap((of) => FIELDS.map((field) => [of, field] as const));
-
-test.each(each(LAYOUTS))(
-  "the layout %s takes no longer where the %s is one long text",
-  (layout, field) => {
-    const [took, most] = times(field, (data, texts) => () => {
-      new Positions().update(data, layout, options(texts));
-    });
-    expect(took).toBeLessThan(most);
-  },
-  60_000,
-);
-
-test.each(FIELDS)(
-  "what is drawn is made no slower where the %s is one long text",
-  (field) => {
-    const [took, most] = times(field, (data) => {
-      const places = new Map(
-        data.nodes.map(({ id }, i) => [id, { x: i, y: i }]),
-      );
-      return () => void toGraph(data, resolveStyles(data, {}), places);
-    });
-    expect(took).toBeLessThan(most);
-  },
-  60_000,
-);
-
-const anew = ({ nodes, edges }: GraphData): GraphData => ({
-  nodes: nodes.map((node) => ({ ...node })).reverse(),
-  edges: edges.map((edge) => ({ ...edge })).reverse(),
-});
-
-test.each(each<GraphLayout>(["force", "hierarchy"]))(
-  "the same data in new objects are taken up no slower in %s where the %s is one long text",
-  (layout, field) => {
-    const [took, most] = times(field, (data, texts) => {
-      const positions = new Positions();
-      positions.update(data, layout, options(texts));
-      const again = anew(data);
-      return () => void positions.update(again, layout, options(texts));
-    });
-    expect(took).toBeLessThan(most);
-  },
-  60_000,
-);
-
-const MANY = Array.from({ length: RECORDS }, (_, i) => i);
-
-// Of each, so many issues whose words would hold the long text
-const ISSUES: [string, () => Partial<GraphViewProps> & GraphData][] = [
-  [
-    "edges to a node that is not there",
-    () => {
-      const source = long("i");
-      return {
-        nodes: [{ id: "a", label: "Heart" }],
-        edges: MANY.map(() => ({ source, target: "a" })),
-      };
-    },
-  ],
-  [
-    "nodes with one id",
-    () => {
-      const id = long("i");
-      return { nodes: MANY.map(() => ({ id, label: "Heart" })), edges: [] };
-    },
-  ],
-  [
-    "styles that answer one text for a colour",
-    () => {
-      const color = long("c");
-      return { ...ring(RECORDS), nodeStyle: () => ({ color }) };
-    },
-  ],
-];
-
-test.each(ISSUES)(
-  "what is warned of %s, where nobody listens, is small",
-  async (_, props) => {
-    let written = 0;
-    const warn = vi
-      .spyOn(console, "warn")
-      .mockImplementation((words: string) => void (written += words.length));
-    render(GraphView, { ...props(), label: "Anatomy" });
-    await waitFor(() =>
-      expect(warn.mock.calls.length).toBeGreaterThanOrEqual(1),
-    );
-    expect(written).toBeLessThan(100_000);
-  },
-  60_000,
-);
