@@ -14,6 +14,7 @@ import {
   type DataIssue,
   type GraphNode,
 } from "./index.ts";
+import { apart } from "./layout/ranks/seats.ts";
 import { own } from "./own.ts";
 import { optionsOf } from "./stage.ts";
 import { graphAsText } from "./text.ts";
@@ -153,4 +154,52 @@ test("a menu passes over an item that is none, and a legend and a choice of layo
     messages: unreadable("names"),
   });
   expect(screen.getByRole("combobox").textContent.trim()).toBe("Grid");
+});
+
+test("a legend whose graphStyle has types that cannot be read lists none of them", () => {
+  render(GraphLegend, { graphStyle: unreadable("nodeTypes") });
+  expect(screen.getByRole("group").textContent.trim()).toBe("");
+});
+
+test("an edge whose end can be written once only is told all the same, also where nobody listens", () => {
+  const warned = vi.spyOn(console, "warn").mockReturnValue();
+  let times = 0;
+  const end = {
+    toString() {
+      if ((times += 1) > 1) throw new Error("once");
+      return "nowhere";
+    },
+  };
+  const edges = [{ source: "a", target: end as never }];
+  render(GraphView, { nodes: [HEART], edges, label: "Anatomy" });
+  expect(warned.mock.calls.map(([text]) => text as string)).toEqual([
+    'SvelteKG: the edge from "a" to "" lacks a node.',
+  ]);
+});
+
+test("a search that shows no matches at all counts the only one, and Enter chooses nothing", async () => {
+  const onchoose = vi.fn();
+  render(GraphSearch, { nodes: [HEART], limit: 0, onchoose });
+  const field = screen.getByRole("combobox");
+  await fireEvent.input(field, { target: { value: "h" } });
+  expect(screen.getByRole("status").textContent).toContain("0 of 1");
+  await fireEvent.keyDown(field, { key: "Enter" });
+  expect(onchoose).not.toHaveBeenCalled();
+});
+
+test("leaves under the first and the second node are no group with one under the twelfth", () => {
+  const lists = (of: Record<number, number[]>) =>
+    Array.from({ length: 15 }, (_, at) => of[at] ?? []);
+  const up = lists({ 13: [1, 2], 14: [12] });
+  const down = lists({ 1: [13], 2: [13], 12: [14] });
+  const seats = apart(
+    {
+      ...{ up, down, beside: lists({}) },
+      rank: up.map(({ length }) => Number(length > 0)),
+      ranked: up.map(({ length }) => length),
+      held: up.map(() => undefined),
+    },
+    [13, 14, 1, 2, 12],
+  );
+  expect(seats.map(({ nodes }) => nodes)).toEqual([[13], [14], [1], [2], [12]]);
 });

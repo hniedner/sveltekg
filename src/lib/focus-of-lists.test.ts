@@ -200,6 +200,7 @@ test.each<[string, string, string[], string]>([
   ],
   ["another takes the place of one that came only later", "l", ["h", "v"], ""],
   ["another has come twice in its place", "h", ["v", "e"], ""],
+  ["the second of two is the only one that is left", "hv", ["v"], "v"],
   ["the same comes in a new object", "h", ["h"], "h"],
   ["the same comes back", "h", ["v", "h"], "h"],
   ["the same comes back after none", "h", ["l", "h"], "h"],
