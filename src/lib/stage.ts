@@ -194,7 +194,8 @@ const OPTIONS = [...LISTS, "direction"];
 const isList = (value: unknown) =>
   Array.isArray(value) || typeof value === "string";
 // Of a list only what may be an id or a type
-const hasKey = (one: unknown) => keyOf(one) !== undefined;
+const hasKey = (one: unknown) =>
+  typeof one !== "object" && keyOf(one) !== undefined;
 const valueOf = (name: string, value: unknown) =>
   LISTS.includes(name) && isList(value) ? [value].flat().filter(hasKey) : value;
 const isGiven = ([name, value]: readonly [string, unknown]) => {

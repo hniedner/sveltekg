@@ -314,7 +314,10 @@ test("a choice of layouts passes over what is no name of one, and says none for 
 });
 
 test("of the options that are lists only ids and types are read", () => {
-  const given = { center: [1n, "a", null], hierarchyTypes: "is_a" };
+  const given = {
+    center: [Symbol("a"), "a", null, {}],
+    hierarchyTypes: "is_a",
+  };
   expect(optionsOf(given as never)).toEqual({
     center: ["a"],
     hierarchyTypes: ["is_a"],
