@@ -1,4 +1,5 @@
 // Lists whose entries act, and may change while one of them is pressed.
+import { isAct } from "./focus.js";
 const ENTRY = "button, [role=option]";
 // A browser sends the click of a finger that is lifted within this time, in milliseconds
 const SOON = 500;
@@ -46,3 +47,39 @@ export function actOnce(list: HTMLElement): void {
     if (event.repeat && event.key === "Enter") event.preventDefault();
   });
 }
+
+/** From when on what is seen is what there is, by the time of events */
+export class Seen {
+  #since = -Infinity;
+  #frame = 0;
+
+  get since(): number {
+    return this.#since;
+  }
+
+  /** What had the focus is another thing by now, which nobody sees before the page has a picture of it */
+  changed(): void {
+    this.#since = Infinity;
+    cancelAnimationFrame(this.#frame);
+    this.#frame = requestAnimationFrame(() => {
+      this.#frame = requestAnimationFrame(() => {
+        this.#since = performance.now();
+      });
+    });
+  }
+}
+
+/** Has Enter and Space do nothing in the list where they were pressed before what is there was seen */
+export const freshOnly =
+  (seen: Seen) =>
+  (list: HTMLElement): void => {
+    let isStale = false;
+    const hear = (event: KeyboardEvent) => {
+      if (!isAct(event)) return;
+      if (event.type === "keydown") isStale = event.timeStamp < seen.since;
+      // A browser clicks with Space when it is let go
+      if (isStale) event.preventDefault();
+    };
+    list.addEventListener("keydown", hear);
+    list.addEventListener("keyup", hear);
+  };

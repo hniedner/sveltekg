@@ -6,6 +6,7 @@
   import type { Place } from "./layout/place.ts";
   import { knowHeights } from "./own-height.js";
   import type { Handlers } from "./pointer.ts";
+  import { Seen } from "./press-list.js";
   import type { GraphViewMessages, GraphNode, MenuPoint } from "./types.ts";
 
   interface Props {
@@ -74,12 +75,17 @@
   let left: string | undefined;
   // Until when the page scrolls to the button, in the time of `performance.now()`: a glide of the view takes 500 ms
   let until = 0;
-  // Until when a key is not meant for this node: the one that had the focus has just gone
-  let taken = 0;
-  const passBy = () => (taken = performance.now() + SOON);
+  // Since when the user sees what has the focus: a key before that, or right after, is not meant for this node
+  const seen = new Seen();
+  // The user has gone on since
+  let isFree = false;
+  function passBy(): void {
+    isFree = false;
+    seen.changed();
+  }
   // When what is handled now was pressed: the page may have been busy since
   let pressed = 0;
-  const isMeant = () => pressed >= taken;
+  const isMeant = () => isFree || pressed >= seen.since + SOON;
 
   const isFocused = () => button?.matches(":focus") ?? false;
 
@@ -236,7 +242,7 @@
     const spots = drawing!.spots();
     const there = nodeOf(nextNode(spots, node.id, ON_SCREEN[to]));
     if (!there) return;
-    taken = 0;
+    isFree ||= pressed >= seen.since;
     show(there);
   }
 

@@ -227,3 +227,53 @@ test("a match that is marked with an arrow key is chosen, also in the place of a
   await search.press("ArrowDown");
   await expect(search.chosen()).resolves.toBe("v");
 });
+
+const keyAt = (name: string, key: string, when: number, repeat = false) => {
+  const event = new KeyboardEvent(name, {
+    ...{ key, repeat },
+    ...{ bubbles: true, cancelable: true },
+  });
+  Object.defineProperty(event, "timeStamp", { value: when });
+  return document.activeElement!.dispatchEvent(event);
+};
+
+test("Space on an entry, or on the view, that has got the focus does not scroll the page", async () => {
+  const change = await text(listening());
+  ownButton("Organ")!.focus();
+  await change({ nodes: [heart, chest], edges: [] });
+  expect(on()).toBe("entry Chest");
+  expect(keyAt("keydown", " ", performance.now())).toBe(false);
+  expect(keyAt("keydown", "Tab", performance.now())).toBe(true);
+  await change({ showNode: () => false });
+  expect(on()).toBe("the view");
+  expect(keyAt("keydown", " ", performance.now())).toBe(false);
+});
+
+test("in the text Enter and Space that were pressed before the entry went do nothing on the button that Tab came to since", async () => {
+  const change = await text(listening());
+  ownButton("Organ")!.focus();
+  const before = performance.now();
+  await change({ nodes: [heart, chest], edges: [] });
+  ownButton("Chest")!.focus();
+  expect(keyAt("keydown", "Enter", before)).toBe(false);
+  expect(keyAt("keydown", " ", before)).toBe(false);
+  expect(keyAt("keyup", " ", before)).toBe(false);
+  for (let i = 0; i < 3; i += 1)
+    await new Promise((done) => requestAnimationFrame(done));
+  expect(keyAt("keydown", "Enter", performance.now())).toBe(true);
+  expect(keyAt("keydown", " ", performance.now())).toBe(true);
+  expect(keyAt("keyup", " ", performance.now())).toBe(true);
+});
+
+test("a held Enter counts once on the buttons that lead past a long text and on its summary", async () => {
+  await text(listening());
+  const buttons = [...document.querySelectorAll<HTMLElement>("details > *")]
+    .filter(({ localName }) => localName !== "ul")
+    .filter(({ tabIndex }) => tabIndex >= 0);
+  expect(buttons.length).toBeGreaterThan(0);
+  for (const button of buttons) {
+    button.focus();
+    expect(keyAt("keydown", "Enter", performance.now())).toBe(true);
+    expect(keyAt("keydown", "Enter", performance.now(), true)).toBe(false);
+  }
+});

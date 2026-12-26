@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import type { GraphData } from "./data.ts";
-  import { actOnce, pressedOnly } from "./press-list.js";
+  import { actOnce, freshOnly, pressedOnly, Seen } from "./press-list.js";
   import { lend, passFocusOn } from "./focus.js";
   import { seenIn, written } from "./label-text.js";
   import { isAdditive, type NodeClick } from "./pointer.js";
@@ -140,12 +140,15 @@
     return id === undefined ? undefined : entryOf(id);
   }
 
+  const seen = new Seen();
+
   // To no button, nor the summary, which closes the text: the next key may be on its way, and was for what is gone
   function giveOn(before: readonly string[], at: number): void {
     const entry = heir(before, at);
     // Where the text has closed by itself the list is gone too
     const left = list ?? box;
-    if (entry) entry.focus();
+    seen.changed();
+    if (entry) lend(entry);
     else if (left) lend(left);
   }
 
@@ -185,6 +188,7 @@
   id={uid}
   class={["skg-text", alone && "skg-alone"]}
   {open}
+  {@attach actOnce}
   ontoggle={({ currentTarget: { open: now } }) => {
     // Told too when it opens or closes by itself
     if (now !== open) onask(now);
@@ -199,12 +203,11 @@
         {words.toEnd}
       </button>
     {/if}
-    <!-- A key that is held acts once: the next entry may have come to the place of the one that it has taken away -->
     <ul
       class="skg-list"
       bind:this={list}
       {@attach pressedOnly}
-      {@attach actOnce}
+      {@attach freshOnly(seen)}
     >
       {#each entries as { node, leaving, arriving } (node.id)}
         <li class="skg-item" tabindex="-1">

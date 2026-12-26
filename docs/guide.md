@@ -566,7 +566,7 @@ without the clicks that come before one of the mouse: where a click selects and 
 select too. `+`, `-` and
 `0` zoom, and Shift with an arrow key moves the view. The focus is on a button over the current node, and `oncurrent` hears
 which that is. Where that node goes, the one nearest to it has the focus: Space, Enter and the keys for a menu then do nothing
-for half a second, as they may have been meant for the one that is gone.
+until half a second after that is seen, as they may have been meant for the one that is gone, or until the next arrow key.
 
 "Graph as text" under the drawing lists every node with its [type](#types-in-words) and the edges that leave it and those that arrive, by relation. The node at
 the other end is a button that goes to its entry. It is called by that node alone, in a group that is called by the relation. Each

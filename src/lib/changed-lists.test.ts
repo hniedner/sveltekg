@@ -23,6 +23,12 @@ function pressAt(key: string, when: number) {
   return fireEvent(document.activeElement!, event);
 }
 
+/** The page has shown a picture since */
+const pictured = async () => {
+  for (let i = 0; i < 3; i += 1)
+    await new Promise((done) => requestAnimationFrame(done));
+};
+
 function menu(...labels: string[]) {
   const chosen: string[] = [];
   const items = (of: string[]) =>
@@ -328,6 +334,10 @@ test("a key that was on its way when the node with the focus went is not for the
   await pressAt("Enter", 10_200);
   await pressAt("ContextMenu", 10_300);
   expect([heard, doubled]).toEqual([[], []]);
+  now.mockReturnValue(10_000);
+  await pictured();
+  await pressAt(" ", 10_400);
+  expect(heard).toEqual([]);
   await pressAt(" ", 10_600);
   expect(heard).toEqual([last.replace("current", "click")]);
   now.mockRestore();
@@ -350,6 +360,7 @@ test("where the node goes while the focus is in its menu, the first keys after t
   await pressAt(" ", 20_005);
   await pressAt("Enter", 20_010);
   expect([heard, doubled]).toEqual([[], []]);
+  await pictured();
   await pressAt(" ", 20_600);
   expect(heard).toHaveLength(1);
   expect(heard[0]).toMatch(/^click [ac]$/);
@@ -365,9 +376,33 @@ test("a key counts at once for the node that the user has gone to since", async 
     { id: "b", label: "b" },
     { id: "c", label: "c" },
   ]);
-  await press("ArrowRight");
-  await press(" ");
+  await pictured();
+  await pressAt("ArrowRight", 10_050);
+  await pressAt(" ", 10_060);
   expect(heard.slice(-2)).toEqual(["current c", "click c"]);
+  now.mockRestore();
+});
+
+test("keys that were pressed before anything was seen of the change act on no node, also after an arrow key", async () => {
+  const { heard, doubled, button, show } = shown({ selected: ["a"] });
+  button().focus();
+  const now = vi.spyOn(performance, "now").mockReturnValue(10_000);
+  await show([
+    { id: "b", label: "b" },
+    { id: "c", label: "c" },
+  ]);
+  // A picture may take a slow machine longer than half a second
+  now.mockReturnValue(10_900);
+  await pressAt("ArrowRight", 9_900);
+  await pressAt("Enter", 9_950);
+  await pressAt(" ", 10_800);
+  expect(doubled).toEqual([]);
+  expect(heard.filter((one) => one.startsWith("click"))).toEqual([]);
+  await pictured();
+  await pressAt("Enter", 11_300);
+  expect(doubled).toEqual([]);
+  await pressAt("Enter", 11_500);
+  expect(doubled).toHaveLength(1);
   now.mockRestore();
 });
 
