@@ -122,6 +122,25 @@ test("with room for them the heads of edges are four times as wide as their line
   }).toPass({ timeout: 20_000 });
 });
 
+test("under a wide line the head is two and a half times as wide as that, also where its node is less wide", async ({
+  page,
+}) => {
+  await openProps(page, "layout=hierarchy&edges=b>a&view=wide&width=14");
+  await expect(async () => {
+    const shown = await pixels(drawingOf(page), "device");
+    // In the direction of the line, which lies: how much of each column is red
+    const wide = Array.from({ length: shown.width }, (_, x) => {
+      const reds = Array.from({ length: shown.height }, (_, y) =>
+        pixelIs(shown, x, y),
+      ).filter(({ r, g, b }) => r > 200 && g < 80 && b < 80);
+      return reds.length;
+    });
+    const most = Math.max(...wide);
+    expect(most).toBeGreaterThan(2.2 * 14);
+    expect(most).toBeLessThanOrEqual(2.5 * 14 + 1);
+  }).toPass({ timeout: 10_000 });
+});
+
 // The middle of each dot
 function dots(shown: Pixels) {
   return blobs(solid(shown, 3, "blue")).map((blob) => ({
