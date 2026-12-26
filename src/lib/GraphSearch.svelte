@@ -4,13 +4,14 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
 -->
 <script lang="ts" generics="Node extends GraphNode = GraphNode">
   import { on } from "svelte/events";
+  import { givenOf } from "./data.js";
   import { recordsFound } from "./find.js";
   import { pressedOnly } from "./press-list.js";
   import { kept, looksOf, seenIn } from "./label-text.js";
   import { DEFAULT_SEARCH_MESSAGES, mergeMessages } from "./messages.js";
   import { own } from "./own.js";
   import type { GraphSearchProps } from "./props.ts";
-  import { listKeys } from "./type-labels.js";
+  import { listKeys, timesIn } from "./type-labels.js";
   import type { GraphNode } from "./types.ts";
 
   const { nodes, onchoose, limit, messages }: GraphSearchProps<Node> = $props();
@@ -42,14 +43,14 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
     if (found.total === 1) only ??= found.matches[0]?.id;
   });
   const at = $derived(found.matches.findIndex(({ id }) => id === active?.id));
-  const textOfId = (node: GraphNode) => kept(String(node.id));
+  const textOfId = (node: GraphNode) => kept(String(givenOf(node.id)));
   const idOf = (index: number) => `${id}-${index}`;
 
   // Those that look like another one have their ids beside them
-  const looks = $derived(found.matches.map(({ label }) => looksOf(label)));
-  const isAmbiguous = (index: number) =>
-    looks.indexOf(looks[index]) !== index ||
-    looks.includes(looks[index], index + 1);
+  const alike = $derived(
+    timesIn(found.matches.map(({ label }) => looksOf(label))),
+  );
+  const isAmbiguous = (index: number) => alike[index] > 1;
 
   let list = $state<HTMLElement>();
 

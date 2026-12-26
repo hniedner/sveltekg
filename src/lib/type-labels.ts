@@ -1,5 +1,5 @@
 // The words for the types of nodes and edges.
-import { Numbers, quiet, type GraphData } from "./data.js";
+import { givenOf, Numbers, quiet, type GraphData } from "./data.js";
 import { written } from "./label-text.js";
 import { DEFAULT_MESSAGES, mergeMessages } from "./messages.js";
 import type { GraphTypeLabels, GraphViewMessages, SomeOf } from "./types.ts";
@@ -31,7 +31,9 @@ export const nameOfType = <Type extends string | undefined>(
   of: Words,
   type: Type,
 ): string | Type =>
-  type === undefined ? type : wordsOf(of ?? NONE, type) || type;
+  type === undefined
+    ? type
+    : wordsOf(of ?? NONE, givenOf(type)) || givenOf(type);
 
 /** The same as it is written, at each node or edge of the type: no more of it than of a name at the other end of an edge */
 export const textOfType = <Type extends string | undefined>(
@@ -57,6 +59,15 @@ export function listKeys(): (names: readonly string[]) => string[] {
       return `${count} ${number}`;
     });
   };
+}
+
+/** How many times each of these is in the list */
+export function timesIn(names: readonly string[]): number[] {
+  const numbers = new Numbers();
+  const each = names.map((name) => numbers.of(name));
+  const times: number[] = [];
+  for (const number of each) times[number] = (times[number] ?? 0) + 1;
+  return each.map((number) => times[number]);
 }
 
 /**

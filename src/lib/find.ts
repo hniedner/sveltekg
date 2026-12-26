@@ -1,4 +1,4 @@
-import { usableData } from "./data.js";
+import { givenOf, usableData } from "./data.js";
 import { fewMarks } from "./label-text.js";
 import { own } from "./own.js";
 import type { GraphNode } from "./types.ts";
@@ -41,7 +41,7 @@ function rankOf({ label, id }: GraphNode, query: string): number | undefined {
   if (text.startsWith(query)) return 0;
   if (startsWord(text, query)) return 1;
   if (text.includes(query)) return 2;
-  return fold(id).includes(query) ? 3 : undefined;
+  return fold(givenOf(id)).includes(query) ? 3 : undefined;
 }
 
 /** What a search has found */

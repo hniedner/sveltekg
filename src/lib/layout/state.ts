@@ -1,5 +1,6 @@
 // What `Positions` keeps from one change of the data to the next.
 import { edgeKeys, type GraphData } from "../data.js";
+import { listKeys } from "../type-labels.js";
 import type { GraphNode, LayoutOptions } from "../types.ts";
 import { bent } from "./bends.js";
 import { runsOf, type RunOf } from "./drawn.js";
@@ -77,26 +78,18 @@ export const beforeOf = (
   sizes: drawn?.sizes,
 });
 
-// An edge may be there several times
-function numbered(keys: readonly string[]): string[] {
-  const counts = new Map<string, number>();
-  return keys.map((key) => {
-    const count = counts.get(key) ?? 0;
-    counts.set(key, count + 1);
-    return `${count} ${key}`;
-  });
-}
-
 // Those that were there before in the order they had then, each of the others in the place it has now
 function inOrderOf<Of>(
   before: readonly Of[],
   now: readonly Of[],
   keyOf: (one: Of) => string,
 ): readonly Of[] {
+  // An edge may be there several times
+  const keysOf = listKeys();
   const last = new Map(
-    numbered(before.map(keyOf)).map((key, index) => [key, index]),
+    keysOf(before.map(keyOf)).map((key, index) => [key, index]),
   );
-  const at = numbered(now.map(keyOf)).map((key) => last.get(key));
+  const at = keysOf(now.map(keyOf)).map((key) => last.get(key));
   const stood = [...now.keys()].filter((index) => at[index] !== undefined);
   const sorted = [...stood].sort((a, b) => at[a]! - at[b]!);
   if (sorted.every((index, i) => index === stood[i])) return now;

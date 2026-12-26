@@ -4,7 +4,7 @@
   generics="Node extends GraphNode = GraphNode, Edge extends GraphEdge = GraphEdge"
 >
   import { untrack } from "svelte";
-  import { namesOf, textIn, usableData } from "./data.js";
+  import { keysIn, knownAs, textIn, usableData } from "./data.js";
   import { passFocusOn } from "./focus.js";
   import GraphControls from "./GraphControls.svelte";
   import GraphKeys from "./GraphKeys.svelte";
@@ -89,7 +89,7 @@
       edgeStyle: forOwn(sameEdgeStyle),
     }),
   );
-  const chosen = $derived(namesOf(selected));
+  const chosen = $derived(keysIn(selected));
   const sameOptions = $derived(layoutOptions);
   const options = $derived(optionsOf(sameOptions));
   const givenLayout = $derived(layout ?? "auto");
@@ -159,7 +159,7 @@
    * hidden moves nothing
    */
   export function flyTo(id: string): void {
-    ask({ to: id });
+    ask({ to: knownAs(id) });
   }
 
   /**
@@ -168,7 +168,7 @@
    * passed over; without any other it moves nothing, nor where there is no drawing. All nodes are the whole graph
    */
   export function fitNodes(ids: readonly string[]): void {
-    ask({ to: namesOf(ids) ?? [], zoom: 0 });
+    ask({ to: keysIn(ids) ?? [], zoom: 0 });
   }
 
   /**
@@ -276,7 +276,7 @@
     if (stage && !lost)
       stage.drawing.mark(...marksOf(visible, { selected: chosen, spotlight }));
   });
-  $effect(() => stage?.drawing.point(pointedNode));
+  $effect(() => stage?.drawing.point(knownAs(pointedNode)));
   $effect(() =>
     stage?.drawing.setGestures(gestures ?? "drawing", draggable ?? true),
   );

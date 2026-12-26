@@ -1,4 +1,4 @@
-import type { GraphData } from "./data.ts";
+import { knownAs, type GraphData } from "./data.js";
 import { neighbours } from "./layout/place.js";
 import type { GraphEdge } from "./types.ts";
 
@@ -47,8 +47,16 @@ export function edgeMuted(data: GraphData, spotlight?: string): boolean[] {
 }
 
 /** Both, as the drawing is told them */
-export const marksOf = (data: GraphData, marks: Marks) =>
-  [nodeStates(data, marks), edgeMuted(data, marks.spotlight)] as const;
+export function marksOf(
+  data: GraphData,
+  { selected, spotlight: given }: Marks,
+) {
+  const spotlight = knownAs(given);
+  return [
+    nodeStates(data, { selected, spotlight }),
+    edgeMuted(data, spotlight),
+  ] as const;
+}
 
 /** The ids of the nodes that are to be told from a crowd */
 export const singlesOf = (states: ReturnType<typeof nodeStates>): string[] =>

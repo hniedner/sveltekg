@@ -219,14 +219,14 @@ test("where there is no drawing flyTo goes to the entry of a node whose id is a 
   );
 });
 
-test("an edge whose label is empty is not the one that has none: the drawing shows its type there", () => {
+test("an edge whose label is empty is another than the one that has none, and shows its type too", () => {
   const nodes = ["a", "b"].map((id) => ({ id, label: id }));
   const edge = { source: "a", target: "b", type: "part_of" };
   const data = { nodes, edges: [edge, { ...edge, label: "" }, { ...edge }] };
   const places = new Map(nodes.map(({ id }, i) => [id, { x: i, y: 0 }]));
   const drawn = toGraph(data, resolveStyles(data, {}), places);
-  expect(drawn.mapEdges((_, { label }) => label).sort()).toEqual([
-    "",
+  expect(drawn.mapEdges((_, { label }) => label)).toEqual([
+    "part_of",
     "part_of",
   ]);
 });

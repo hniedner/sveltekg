@@ -7,7 +7,15 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
   import { pressedOnly } from "./press-list.js";
   import GraphSample from "./GraphSample.svelte";
   import { DEFAULT_LEGEND_MESSAGES, mergeMessages } from "./messages.js";
-  import { listOf, namesOf, quiet, short, textsOnce } from "./data.js";
+  import {
+    givenOf,
+    keyOf,
+    keysIn,
+    knownAs,
+    listOf,
+    quiet,
+    textsOnce,
+  } from "./data.js";
   import { resolveStyles } from "./style.js";
   import { listKeys, textOfType, typeLabelsOf } from "./type-labels.js";
   import type { GraphLegendProps } from "./props.ts";
@@ -35,7 +43,9 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
       listOf(given) ??
       quiet(() => Object.keys(graphStyle?.[of] ?? {})) ??
       []
-    ).filter((type) => quiet(() => short(textOf(type))) !== undefined);
+    )
+      .filter((type) => quiet(() => keyOf(textOf(type))) !== undefined)
+      .map(knownAs);
   };
   const nodes = $derived(typesOf(nodeTypes, "nodeTypes"));
   const edges = $derived(typesOf(edgeTypes, "edgeTypes"));
@@ -53,8 +63,8 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
   const keysOf = listKeys();
   const nodeKeys = $derived(keysOf(nodes));
   const edgeKeys = $derived(keysOf(edges));
-  const hiddenNodes = $derived(new Set(namesOf(quiet(() => hidden?.node))));
-  const hiddenEdges = $derived(new Set(namesOf(quiet(() => hidden?.edge))));
+  const hiddenNodes = $derived(new Set(keysIn(quiet(() => hidden?.node))));
+  const hiddenEdges = $derived(new Set(keysIn(quiet(() => hidden?.edge))));
 
   const lists = $derived(
     [
@@ -110,7 +120,7 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
                 type="button"
                 class={["skg-entry", "skg-toggle", off && "skg-off"]}
                 aria-pressed={!off}
-                onclick={() => ontoggle({ kind, type })}
+                onclick={() => ontoggle({ kind, type: givenOf(type) })}
               >
                 <GraphSample {sample} />{text}
               </button>

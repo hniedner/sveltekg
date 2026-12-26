@@ -1,6 +1,6 @@
 // The ranks of a hierarchy: every edge that ranks leads one or more ranks up.
 import type { GraphData } from "../../data.ts";
-import type { GraphEdge } from "../../types.ts";
+import { ranksBy } from "../kin.js";
 import { endsOf } from "./form.js";
 import { listsFor, parts, sorted, walk } from "./parts.js";
 
@@ -28,8 +28,7 @@ function pairsOf(
   types: readonly string[] | undefined,
 ): { ranking: Pair[]; others: Pair[] } {
   const numbers = new Map(nodes.map(({ id }, index) => [id, index]));
-  const ranks = ({ type = "" }: GraphEdge) =>
-    types === undefined || types.includes(type);
+  const ranks = ranksBy({ hierarchyTypes: types });
   const ranking: Pair[] = [];
   const others: Pair[] = [];
   for (const edge of edges)

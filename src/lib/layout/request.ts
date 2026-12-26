@@ -1,5 +1,5 @@
 // What the application's own layout function is asked, and what it answers.
-import type { GraphData } from "../data.ts";
+import { givenOf, type GraphData } from "../data.js";
 import { own } from "../own.js";
 import type {
   DataIssue,
@@ -37,7 +37,7 @@ function checked(answer: unknown, nodes: readonly GraphNode[]): Answer {
     return { error: new TypeError("The layout did not answer with a Map.") };
   const places = new Map<string, Place>();
   for (const { id } of nodes) {
-    const place = placeOf((answer as Map<string, unknown>).get(id));
+    const place = placeOf((answer as Map<string, unknown>).get(givenOf(id)));
     if (place) places.set(id, place);
   }
   return { places };

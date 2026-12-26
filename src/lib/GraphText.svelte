@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import type { GraphData } from "./data.ts";
+  import { givenOf, type GraphData } from "./data.js";
   import { actOnce, pressedOnly } from "./press-list.js";
   import { lend, passFocusOn } from "./focus.js";
   import { seenIn, written } from "./label-text.js";
@@ -84,7 +84,9 @@
 
   // In its own entry
   const titleOf = (node: GraphNode) =>
-    typed && node.type ? words.node(labelOf(node), node.type) : nameOf(node);
+    typed && givenOf(node.type)
+      ? words.node(labelOf(node), node.type)
+      : nameOf(node);
 
   const sayOf = (node: GraphNode) =>
     chosen.has(node.id) ? words.selected(titleOf(node)) : titleOf(node);

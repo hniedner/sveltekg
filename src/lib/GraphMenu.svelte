@@ -10,7 +10,7 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
   import { placeIn } from "./menu-place.js";
   import type { GraphMenuProps } from "./props.ts";
   import { pressedOnly } from "./press-list.js";
-  import { listKeys } from "./type-labels.js";
+  import { listKeys, timesIn } from "./type-labels.js";
   import type { GraphMenuItem, MenuPoint } from "./types.ts";
 
   const { at, items: given, label, onclose }: GraphMenuProps = $props();
@@ -101,11 +101,10 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
   );
   const keysOf = listKeys();
   // Of several with one label none can be told from the others: they are others when there are more or fewer of them
-  const keys = $derived(
-    keysOf(labels).map(
-      (key, i) => `${labels.filter((one) => one === labels[i]).length} ${key}`,
-    ),
-  );
+  const keys = $derived.by(() => {
+    const times = timesIn(labels);
+    return keysOf(labels).map((key, i) => `${times[i]} ${key}`);
+  });
 
   // What had the focus before they changed: a browser takes it from an element that is moved
   let held: Element | null = null;

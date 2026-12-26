@@ -30,14 +30,57 @@ export const listOf = <Item>(
 // From so many letters on Node knows a text by its length alone until it has compared it whole. Thousands of them that begin
 // alike hold a server up for many seconds, also where they are only looked up, in a Map, a Set or an object
 const TOO_LONG = 16_384;
-/** Not so for what is no text: a type may be a number */
+/** Not so for what is no text */
 export const isShort = (one: unknown): boolean =>
   typeof one !== "string" || one.length < TOO_LONG;
 
-/** A list of the application's as `listOf`, of ids or types: no node or edge has one that is too long */
-export const namesOf = (
+// Before the letter of a kind, which stands before what is no text
+const MARK = "\u0000";
+type Kind = readonly [letter: string, back: (text: string) => unknown];
+const TEXT: Kind = ["t", (text) => text];
+const KINDS: Readonly<Record<string, Kind>> = {
+  number: ["n", Number],
+  bigint: ["b", BigInt],
+  boolean: ["o", (text) => text === "true"],
+};
+const BACK = new Map(
+  [TEXT, ...Object.values(KINDS)].map(([letter, back]) => [letter, back]),
+);
+// A text of digits is a number to an engine too. None is as long as this
+const LIKE_A_NUMBER = /^\d{1,20}$/;
+
+const kindOf = (one: unknown): Kind | undefined =>
+  typeof one === "string" ? TEXT : KINDS[typeof one];
+const isPlain = (one: unknown): boolean =>
+  typeof one === "string" && one[0] !== MARK && !LIKE_A_NUMBER.test(one);
+
+/**
+ * What an id, a type or another name from outside is known by in the package: all that is looked up in a Map or a Set, or
+ * put into one, comes from here. An engine finds a number by a rule that anybody can reckon with, and thousands that are
+ * chosen for it hold a page or a server up for seconds; a text it finds by a secret one. So each kind there is becomes a
+ * text, and stays another than the same as a text: 1 is not "1". An object is known as itself. Undefined for what is too
+ * long, and for any other kind
+ */
+export function keyOf<One>(one: One): One | undefined {
+  const kind = kindOf(one);
+  if (!kind) return typeof one === "object" ? one : undefined;
+  const key = isPlain(one) ? one : `${MARK}${kind[0]}${String(one)}`;
+  return isShort(key) ? (key as One) : undefined;
+}
+
+/** What the application has given for it: to be shown, handed out, or looked up in what is the application's */
+export function givenOf<Key>(key: Key): Key {
+  if (typeof key !== "string" || key[0] !== MARK) return key;
+  return BACK.get(key[1])!(key.slice(2)) as Key;
+}
+
+/** The same for what cannot be refused: itself where there is no key for it */
+export const knownAs = <One>(one: One): One => keyOf(one) ?? one;
+
+/** A list of the application's as `listOf`, of ids or types, by their keys: no node or edge has one without */
+export const keysIn = (
   given: Iterable<string> | null | undefined,
-): string[] | undefined => listOf(given)?.filter(isShort);
+): string[] | undefined => listOf(given)?.flatMap((one) => keyOf(one) ?? []);
 
 // A list in a list may be so deep that making a text of it fails, or fails only where it is asked for from further down
 const isNested = (value: unknown): boolean =>
@@ -59,8 +102,9 @@ export class Numbers {
   readonly #all = new Map<unknown, number>();
 
   of(text: unknown): number {
-    const number = this.#all.get(text) ?? this.#all.size;
-    this.#all.set(text, number);
+    const key = knownAs(text);
+    const number = this.#all.get(key) ?? this.#all.size;
+    this.#all.set(key, number);
     return number;
   }
 }
@@ -71,12 +115,16 @@ export function edgeKeys(): (
   ...texts: readonly (string | undefined)[]
 ) => string {
   const numbers = new Numbers();
+  // Of the types 1 and "1" the words are the same, and so is the line
+  const textOf = (one: string | undefined) => one && String(givenOf(one));
   return ({ source, target }, ...texts) =>
-    [source, target, ...texts].map((text) => numbers.of(text)).join(" ");
+    [source, target, ...texts.map(textOf)]
+      .map((text) => numbers.of(text))
+      .join(" ");
 }
 
 export const isId = (id: unknown): id is string =>
-  (typeof id === "string" && isShort(id)) || typeof id === "number";
+  (typeof id === "string" || typeof id === "number") && keyOf(id) !== undefined;
 
 type Fields = Readonly<Record<string, unknown>>;
 const isObject = (value: unknown): value is Fields =>
@@ -84,31 +132,29 @@ const isObject = (value: unknown): value is Fields =>
 
 type TextOf = typeof textOf;
 
-// Each object is made a text of once: a long list may be what thousands of records have, and a text of it their own
+/** The text or key itself. Without one the record is refused, and not cut: two that differ further on would be one */
+export function there(text: string | undefined): string {
+  if (text === undefined) throw new TypeError("It has no text or key.");
+  return text;
+}
+
+// Each object is made a text of once, or found to have none: a long list may be what thousands of records have, and a text of it their own
 export function textsOnce(): TextOf {
-  const made = new Map<unknown, string>();
+  const made = new Map<unknown, string | undefined>();
   return (value) => {
-    if (typeof value === "string") return value;
-    const text = made.get(value) ?? textOf(value);
-    made.set(value, text);
-    return text;
+    if (!isObject(value)) return textOf(value);
+    if (!made.has(value)) made.set(value, textIn(value));
+    return there(made.get(value));
   };
 }
 
 const labelOf = (label: unknown, textOf: TextOf) =>
   isNothing(label) ? undefined : textOf(label);
 
-/** The text itself. One that is too long is refused and not cut: two that differ further on would be one */
-export function short(text: string): string {
-  if (!isShort(text)) throw new TypeError("The text is too long.");
-  return text;
-}
-
-// Whole, for it is looked up. A number stays one, as in the options that name types, and `false` is none
+// Whole, for it is looked up. `false` is none
 function typeOf(type: unknown, textOf: TextOf): string | undefined {
   if (isNothing(type)) return undefined;
-  const text = short(textOf(type));
-  return isObject(type) ? text : (type as string);
+  return there(keyOf(isObject(type) ? textOf(type) : (type as string)));
 }
 
 const nodeOf = (
@@ -117,7 +163,7 @@ const nodeOf = (
 ): GraphNode | undefined =>
   isId(id)
     ? {
-        id,
+        id: there(keyOf(id)),
         label: kept(labelOf(label, textOf) ?? ""),
         type: typeOf(type, textOf),
       }
@@ -130,12 +176,13 @@ function edgeOf(
 ): GraphEdge {
   textOf(source);
   textOf(target);
-  const text = labelOf(label, textOf);
+  // `false` is none, as of its type
+  const text = labelOf(label === false ? undefined : label, textOf);
   return {
-    source: source as string,
-    target: target as string,
+    source: knownAs(source as string),
+    target: knownAs(target as string),
     // Whole: it tells an edge from others
-    label: text && short(text),
+    label: isShort(text) ? text : there(undefined),
     type: typeOf(type, textOf),
   };
 }

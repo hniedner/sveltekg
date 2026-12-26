@@ -16,9 +16,16 @@
 **Ids, types and labels of edges of 16,384 letters and more**
 
 - Before: Thousands of them, all different, of one length and with the same beginning, held a server up that makes the page: 3,000 of 17,000 letters each for about 10 seconds at every request. Node tells texts that long apart by their length alone before it compares them. A browser was hardly slower for them.
-- Now: A node whose `id` or `type`, and an edge whose `type` or `label`, has 16,384 letters or more is left out and told as `unusable-node` or `unusable-edge`. Nothing is cut in silence, for two that differ further on would become one. `GraphLegend` has no entry for such a type, and `selected`, `hidden` and `fitNodes` pass over such ids and types. The label of a node may have any length.
+- Now: A node whose `id` or `type`, and an edge whose `type` or `label`, has 16,384 letters or more is left out and told as `unusable-node` or `unusable-edge`. Nothing is cut in silence, for two that differ further on would become one. `GraphLegend` has no entry for such a type, and `selected`, `hidden` and `fitNodes` pass over such ids and types. The label of a node may have any length. The time that your framework takes to write such data into the page is not the package's.
 - Who notices: Whoever has whole texts as ids, types or labels of edges.
 - What to do: Give such records a short id or type of their own, and keep the text in `data`.
+
+**Ids and types that are numbers**
+
+- Before: Node finds a number in a list of ids by a rule that anybody can reckon with. Tens of thousands of numbers that were chosen for it, as ids of nodes, in `selected`, in `hidden` or in a search, held a server up: 30,000 of them, less than one megabyte, for 3 seconds, and 60,000 for 11.
+- Now: Ids and types are looked up as texts, which Node finds by a secret rule. What you hand over and get back stays as it was: 1 is another id than `"1"`, `ontoggle` hears of the number, and the `Map` of a layout of your own has your ids.
+- Who notices: Nobody.
+- What to do: Nothing. Keep Node up to date: before its security releases of March 2026 it had the same fault for texts that are whole numbers ([CVE-2026-21717](https://nodejs.org/en/blog/vulnerability/march-2026-security-releases)).
 
 **Names of very many short words**
 
@@ -44,7 +51,7 @@
 **Data that cannot be read**
 
 - Before: A field that throws when it is read, as a getter of a class or a proxy may, and a `nodes` or `edges` that is no list, as the answer `{ error: "…" }` of a service, took the graph away, and on a server the whole page.
-- Now: Each field of a node or edge is read once. A record with one that throws is left out and told, as `unusable-node` or `unusable-edge`; what is no list counts as none and is told the same way, once. A field that throws in what `nodeStyle` or `edgeStyle` answers is told as `failed-style`, one in `graphStyle` as `unusable-style` with the error as its `value`; in `typeLabels`, `messages` and `layoutOptions` it counts as missing. `selected`, the lists of `GraphLegend`, `GraphMenu`, `GraphLayoutChooser` and `GraphSearch`, and the ids of `fitNodes` count as not given where they are no list. A `label` of `GraphView` or `GraphMenu` of which no text can be made is empty, and of the lists in `layoutOptions` only texts and numbers are read. A `direction` that is no text counts as not given, also for a layout function of your own. The warning for an edge whose end is no id says so, and no longer makes a text of it.
+- Now: Each field of a node or edge is read once. A record with one that throws is left out and told, as `unusable-node` or `unusable-edge`; what is no list counts as none and is told the same way, once. A field that throws in what `nodeStyle` or `edgeStyle` answers is told as `failed-style`, one in `graphStyle` as `unusable-style` with the error as its `value`; in `typeLabels`, `messages` and `layoutOptions` it counts as missing. `selected`, the lists of `GraphLegend`, `GraphMenu`, `GraphLayoutChooser` and `GraphSearch`, and the ids of `fitNodes` count as not given where they are no list. A `label` of `GraphView` or `GraphMenu` of which no text can be made is empty, and of the lists in `layoutOptions` only texts and numbers are read. An edge whose `label` is empty shows its type while it is hovered, as the graph as text has said all along. An edge's `label` that is `false` is none, and one that is the number 0 is said in the graph as text too. A `direction` that is no text counts as not given, also for a layout function of your own. The warning for an edge whose end is no id says so, and no longer makes a text of it.
 - Who notices: Who changes the label or type of a node or edge in place, without `$state` and without a new array: it is read again with the next `nodes` or `edges`, and no longer with the next style.
 - What to do: Hand in a new array when the data are others, as before.
 

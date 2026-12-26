@@ -1,4 +1,4 @@
-import type { GraphData } from "./data.ts";
+import { knownAs, type GraphData } from "./data.js";
 import { seenIn } from "./label-text.js";
 import { nameOfType } from "./type-labels.js";
 import type { GraphNode } from "./types.ts";
@@ -15,20 +15,21 @@ export interface TextEntry {
   readonly arriving: readonly TextGroup[];
 }
 
-type Groups = Map<string | undefined, GraphNode[]>;
+type Group = { relation: string | undefined; nodes: GraphNode[] };
+type Groups = Map<string | undefined, Group>;
 
 function put(
   groups: Groups,
   relation: string | undefined,
   node: GraphNode,
 ): void {
-  const nodes = groups.get(relation) ?? [];
-  groups.set(relation, nodes);
-  nodes.push(node);
+  const key = knownAs(relation);
+  const group = groups.get(key) ?? { relation, nodes: [] };
+  groups.set(key, group);
+  group.nodes.push(node);
 }
 
-const listed = (groups: Groups): TextGroup[] =>
-  [...groups].map(([relation, nodes]) => ({ relation, nodes }));
+const listed = (groups: Groups): TextGroup[] => [...groups.values()];
 
 /**
  * The graph as text: each node with its edges, grouped by relation, all in the order of the data. `edgeLabels` are the

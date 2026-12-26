@@ -18,7 +18,8 @@ How to use the parts of `@coding_doc/sveltekg`. The [README](../README.md) has t
 ## Data
 
 Nodes need `id` and `label`, edges `source` and `target`; both may have a `type`, and an edge a `label`. Pass objects of your
-own types: `GraphView<Concept, Relation>` hands them back as they are.
+own types: `GraphView<Concept, Relation>` hands them back as they are. An `id` or a `type` that is a number, as from a database, is taken
+too, and stays another than the same as a text: 1 is not `"1"`, neither in an edge's `source` nor in `selected` or `hidden`.
 
 Another array is other data. Keep one array while the data stays: an inline `[]` is another on every update. The same holds
 for `graphStyle` and the functions that answer for a node or an edge.

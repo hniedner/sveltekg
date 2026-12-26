@@ -1,4 +1,4 @@
-import { isShort, quiet, type GraphData } from "./data.js";
+import { givenOf, isShort, quiet, type GraphData } from "./data.js";
 import { written } from "./label-text.js";
 import { typeLabelsOf } from "./type-labels.js";
 import type {
@@ -139,10 +139,12 @@ const ofType = <Style>(
   styles: Readonly<Record<string, Style>> | null | undefined,
   type = "",
   report: Report,
-): Style | undefined =>
-  styles && quiet(() => Object.hasOwn(styles, type))
-    ? read(styles, type, report)
+): Style | undefined => {
+  const name = givenOf(type);
+  return styles && quiet(() => Object.hasOwn(styles, name))
+    ? read(styles, name, report)
     : undefined;
+};
 
 // The function threw for this node or edge
 type Failed = (of: GraphNode | GraphEdge, error: unknown) => void;

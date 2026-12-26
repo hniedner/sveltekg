@@ -1,6 +1,6 @@
 import { DEV } from "esm-env";
 import { untrack } from "svelte";
-import { isId, quiet, type GraphData } from "./data.js";
+import { keyOf, quiet, type GraphData } from "./data.js";
 import { dragging } from "./drag.js";
 import type { Drawing, DrawingEvents, Under } from "./drawing-types.ts";
 import type { Positions } from "./layout/positions.ts";
@@ -193,14 +193,19 @@ const OPTIONS = [...LISTS, "direction"];
 // A text is read as the one that is in it
 const isList = (value: unknown) =>
   Array.isArray(value) || typeof value === "string";
-// Of a list only what may be an id or a type: a database may hand over numbers of its own kind
+// Of a list only what may be an id or a type
+const hasKey = (one: unknown) => keyOf(one) !== undefined;
 const valueOf = (name: string, value: unknown) =>
-  LISTS.includes(name) && isList(value) ? [value].flat().filter(isId) : value;
+  LISTS.includes(name) && isList(value) ? [value].flat().filter(hasKey) : value;
 const isGiven = ([name, value]: readonly [string, unknown]) => {
   if (value === undefined) return true;
   if (name === "direction") return typeof value === "string";
   return value !== null && (!LISTS.includes(name) || isList(value));
 };
+
+// The ids and types in it as the layouts know them
+const withKeys = ([name, value]: readonly [string, unknown]) =>
+  [name, Array.isArray(value) ? value.map(keyOf) : value] as const;
 
 /**
  * The options but for what is null, or no list where there is to be one, as from a stored setting. A layout of the
@@ -221,8 +226,9 @@ export function optionsOf(
           [name, valueOf(name, given[name as keyof LayoutOptions])] as const,
       ) ?? [name, null],
   );
-  const options: LayoutOptions = Object.fromEntries(all.filter(isGiven));
+  const usable = all.filter(isGiven);
+  const options: LayoutOptions = Object.fromEntries(usable.map(withKeys));
   // What a class holds besides is in its object alone
   const isChanged = all.some((one) => keys.has(one[0]) && !isGiven(one));
-  return isChanged ? options : ownedBy(options, given);
+  return ownedBy(options, isChanged ? Object.fromEntries(usable) : given);
 }
