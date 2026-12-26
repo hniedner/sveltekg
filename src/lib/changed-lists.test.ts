@@ -232,7 +232,7 @@ test("the focus in the open text does not hold up other data of thousands of nod
     flushSync();
     await tick();
     const taken = performance.now() - from;
-    if (isFocused) expect(document.activeElement?.localName).toBe("summary");
+    if (isFocused) expect(document.activeElement?.className).toBe("skg-list");
     unmount();
     return taken;
   };
