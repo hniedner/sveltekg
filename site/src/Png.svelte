@@ -123,6 +123,17 @@
 
   onMount(() => void Object.assign(window, { graph }));
 
+  // As a "save and close" button does: it asks for the picture and takes the graph away in one step
+  let saved = $state("not asked");
+  function saveAndClose() {
+    saved = "no answer";
+    void graph?.toPng?.().then(
+      () => (saved = "a picture"),
+      (error: Error) => (saved = error.message),
+    );
+    there = false;
+  }
+
   let asked = $state(0);
   $effect(() => {
     if (page !== "early" || !graph) return;
@@ -161,5 +172,7 @@
   <button type="button" onclick={() => (there = false)}>
     Take it off the page
   </button>
+  <button type="button" onclick={saveAndClose}>Save and close</button>
+  <p>Saved: <output aria-label="Saved">{saved}</output></p>
   <p>Asked: <output aria-label="Asked">{asked}</output></p>
 </main>
