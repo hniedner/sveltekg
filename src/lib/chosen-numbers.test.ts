@@ -1,6 +1,6 @@
 // @vitest-environment node
 // Node's hash of a number has no seed, so that whoever sends the data can choose numbers that it all puts in one place of a
-// Map or a Set. Thousands of them hold a server up no longer than as many others do.
+// Map or a Set, and of a BigInt it takes the low 64 bits alone. Thousands of them hold a server up no longer than as many others do.
 import { render } from "svelte/server";
 import { expect, test } from "vitest";
 import { collidingNumbers } from "../../test/long-texts.ts";
@@ -41,7 +41,8 @@ const ring = (ids: readonly string[]): GraphEdge[] =>
 /** What is timed, made of these numbers; it answers with what is to be seen of them */
 type Scene = (values: string[]) => () => string;
 
-test.each<[string, number, Scene, RegExp]>([
+type Row = [string, number, Scene, RegExp];
+const ROWS: Row[] = [
   [
     "ids of nodes with edges between them",
     MANY,
@@ -171,22 +172,71 @@ test.each<[string, number, Scene, RegExp]>([
     },
     /found 0/,
   ],
-])(
+];
+
+/** How long the scene takes with the hostile values and with the others, and what it answers then */
+function compared(
+  scene: Scene,
+  hostile: () => string[],
+  others: () => string[],
+) {
+  const timed = (values: string[]) => {
+    const act = scene(values);
+    const from = performance.now();
+    const body = act();
+    return { body, took: performance.now() - from };
+  };
+  timed(others());
+  const plain = timed(others()).took;
+  return { ...timed(hostile()), plain };
+}
+
+test.each(ROWS)(
   "chosen numbers as %s hold a server up no longer than others",
   (_, count, scene, seen) => {
-    const timed = (numbers: number[]) => {
-      const act = scene(flat(numbers));
-      const from = performance.now();
-      const body = act();
-      return { body, took: performance.now() - from };
-    };
     const others = () => Array.from({ length: count }, (_, i) => i + 1);
-    timed(others());
-    const plain = timed(others()).took;
-    const { body, took } = timed(collidingNumbers(count));
+    const { body, took, plain } = compared(
+      scene,
+      () => flat(collidingNumbers(count)),
+      () => flat(others()),
+    );
     // By the fault it was seconds; a busy machine makes both slower
     expect(took).toBeLessThan(3 * plain + 500);
     expect(body).toMatch(seen);
+  },
+  60_000,
+);
+
+// An id is no BigInt, so these are what one can be. The hash of a BigInt is that of its low 64 bits
+const AS_BIGINT = [
+  "types of nodes",
+  "labels of nodes",
+  "types of edges",
+  "labels of edges",
+  "sources that are no node's",
+  "targets that are no node's",
+  "ids in `selected`",
+  "types of nodes in a legend",
+  "types of edges in a legend",
+  "hidden types of nodes",
+  "hidden types of edges",
+];
+
+test.each(ROWS.filter(([as]) => AS_BIGINT.includes(as)))(
+  "BigInts equal in their low 64 bits as %s hold a server up no longer than small ones",
+  (_, __, scene, seen) => {
+    const bigints = (of: (i: bigint) => bigint) => () =>
+      Array.from({ length: MANY }, (_, i) =>
+        of(BigInt(i + 1)),
+      ) as unknown as string[];
+    const { body, took, plain } = compared(
+      scene,
+      bigints((i) => (i << 64n) + 1n),
+      bigints((i) => i),
+    );
+    expect(took).toBeLessThan(3 * plain + 500);
+    // As many of them as there are is what each scene was made for
+    expect(body).toMatch(new RegExp(seen.source.replace("60000", "30000")));
   },
   60_000,
 );
