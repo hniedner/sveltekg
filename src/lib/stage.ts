@@ -193,11 +193,15 @@ const OPTIONS = [...LISTS, "direction"];
 // A text is read as the one that is in it
 const isList = (value: unknown) =>
   Array.isArray(value) || typeof value === "string";
-// Of a list only what may be an id or a type
-const keyIn = (one: unknown) => quiet(() => typeKeyOf(one, textsOnce()));
-const hasKey = (one: unknown) => keyIn(one) !== undefined;
+// What one of a list is known by. A type may be an object, which counts by its text, or null; an id is neither
+const keyIn = (name: string, one: unknown) =>
+  name === "center" && typeof one === "object"
+    ? undefined
+    : quiet(() => typeKeyOf(one, textsOnce()));
 const valueOf = (name: string, value: unknown) =>
-  LISTS.includes(name) && isList(value) ? [value].flat().filter(hasKey) : value;
+  LISTS.includes(name) && isList(value)
+    ? [value].flat().filter((one) => keyIn(name, one) !== undefined)
+    : value;
 const isGiven = ([name, value]: readonly [string, unknown]) => {
   if (value === undefined) return true;
   if (name === "direction") return typeof value === "string";
@@ -206,7 +210,10 @@ const isGiven = ([name, value]: readonly [string, unknown]) => {
 
 // The ids and types in it as the layouts know them
 const withKeys = ([name, value]: readonly [string, unknown]) =>
-  [name, Array.isArray(value) ? value.map(keyIn) : value] as const;
+  [
+    name,
+    Array.isArray(value) ? value.map((one) => keyIn(name, one)) : value,
+  ] as const;
 
 /**
  * The options but for what is null, or no list where there is to be one, as from a stored setting. A layout of the
