@@ -12,6 +12,7 @@ import {
   type GraphNode,
   type GraphViewProps,
 } from "./index.ts";
+import { Positions } from "./layout/positions.ts";
 
 const MANY = 3_000;
 const many = <Item>(length: number, item: (index: number) => Item) =>
@@ -184,6 +185,35 @@ test.each<[string, Scene, RegExp]>([
     expect(took).toBeLessThan(3 * short + 1_000);
     expect(body).toMatch(usable);
     expect(body.length).toBeLessThan(2_000_000);
+  },
+  60_000,
+);
+
+// What is that long is used, and no key may be made of it that is longer
+test.each(["hierarchy", "radial"] as const)(
+  "3,000 ids of 16,383 characters that come again in another order are taken up in %s about as soon as short ones",
+  (layout) => {
+    const again = (length: number) => {
+      const ids = texts(length);
+      const nodes = ids.map((id) => ({ id, label: "" }));
+      const edges = ids
+        .slice(1)
+        .map((target, i) => ({ source: ids[i >> 1], target, type: "is_a" }));
+      const positions = new Positions();
+      positions.update({ nodes, edges }, layout, {});
+      const turned = {
+        nodes: nodes.map((node) => ({ ...node })).reverse(),
+        edges: edges.map((edge) => ({ ...edge })).reverse(),
+      };
+      const from = performance.now();
+      const { positions: places } = positions.update(turned, layout, {});
+      return { places, took: performance.now() - from };
+    };
+    again(10);
+    const short = again(10).took;
+    const { places, took } = again(16_383);
+    expect(took).toBeLessThan(3 * short + 1_000);
+    expect(places.size).toBe(MANY);
   },
   60_000,
 );

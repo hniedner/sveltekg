@@ -204,6 +204,8 @@ function noting(heard: string[]) {
   return {
     drawing,
     spot: spotOf,
+    /** The ids of the nodes of the data that the drawing was given last, in their order, whatever it knows them by */
+    shown: () => ids,
     /** The style of each node and edge that the drawing was given last, in the order of the data */
     styled: () => styled!,
     gestures: () => gestures,
@@ -264,6 +266,7 @@ export async function drawings(on?: Browser) {
     },
     events: () => now().events,
     spot: (id: string) => now().spot(id),
+    shown: () => now().shown(),
     styled: () => now().styled(),
     gestures: () => now().gestures(),
     /** How often the styles of what is drawn were gone through again */
