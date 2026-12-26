@@ -7,7 +7,7 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
   import { usableData } from "./data.js";
   import { matchesIn } from "./find.js";
   import { pressedOnly } from "./press-list.js";
-  import { looksOf, seenIn } from "./label-text.js";
+  import { kept, looksOf, seenIn } from "./label-text.js";
   import { DEFAULT_SEARCH_MESSAGES, mergeMessages } from "./messages.js";
   import { own } from "./own.js";
   import type { GraphSearchProps } from "./props.ts";
@@ -45,6 +45,7 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
     if (found.total === 1) only ??= found.matches[0]?.id;
   });
   const at = $derived(found.matches.findIndex(({ id }) => id === active?.id));
+  const textOfId = (node: GraphNode) => kept(String(node.id));
   const idOf = (index: number) => `${id}-${index}`;
 
   // Those that look like another one have their ids beside them
@@ -70,7 +71,7 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
 
   function choose(node: GraphNode | undefined): void {
     if (!node) return;
-    query = String(seenIn(node.label) ? node.label : node.id);
+    query = seenIn(node.label) ? node.label : textOfId(node);
     asking = false;
     onchoose(own<Node>(node));
   }
@@ -170,10 +171,10 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
               {#if seenIn(node.label)}
                 <bdi>{node.label}</bdi>
                 {#if isAmbiguous(index)}<small>
-                    (<bdi>{node.id}</bdi>)
+                    (<bdi>{textOfId(node)}</bdi>)
                   </small>{/if}
               {:else}
-                <bdi>{node.id}</bdi>
+                <bdi>{textOfId(node)}</bdi>
               {/if}
             </li>
           {/each}

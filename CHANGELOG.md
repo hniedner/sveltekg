@@ -37,7 +37,7 @@
 ### Corrections of the notes on 0.2.0
 
 - The head of an arrow is no wider than the node it points at only as long as that leaves it two and a half times as wide as its line. Under wider lines it has that width, or nobody could tell it from the line, and can be wider than a small node. The notes said that it is never wider.
-- An unknown `direction` was no error in 0.1.0: the graph was drawn, in a direction that the setting did not tell. In 0.2.0 it is `auto`, so such a graph may look otherwise.
+- An unknown `direction` was no error in 0.1.0: the graph was drawn as with `BT`. In 0.2.0 it is `auto`, so such a graph may look otherwise.
 - That of the types in `nodeTypes` the first 200 letters are used holds since 0.2.1.
 
 ## 0.2.0
@@ -85,7 +85,7 @@ Everything that behaves otherwise than in 0.1.0, for who changes nothing in the 
 
 **Odd options**
 
-- Before: An unknown `layout` was an error, and with an unknown `direction` the graph was drawn in some direction; `null` as `layout` drew nothing, and as `draggable` or `controls` was off.
+- Before: An unknown `layout` was an error, and with an unknown `direction` the graph was drawn as with `BT`; `null` as `layout` drew nothing, and as `draggable` or `controls` was off.
 - Now: An unknown one is `auto`, and `null` is the default.
 - Who notices: Settings that are read from an address or a store.
 - What to do: Nothing; to turn one off write `false`.

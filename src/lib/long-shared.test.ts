@@ -141,7 +141,7 @@ test("where a name is no button, a selected node's long name stands with its fir
     {},
     { onnodeclick: undefined, selected: ["a"] },
   );
-  expect(entries[0]).toBe(`${NAME}, vessel, selected`);
+  expect(entries[0]).toBe(`${NAME}, selected`);
 });
 
 test("a name of 1,000 letters in its entry and a relation of 200 are written whole", () => {

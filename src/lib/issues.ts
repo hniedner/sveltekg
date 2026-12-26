@@ -13,7 +13,7 @@ const FAILURE = {};
 // An object from unchecked data may have no text form
 const inWords = (value: unknown) =>
   typeof value === "string" || typeof value === "number"
-    ? `"${value}"`
+    ? `"${written(value as string)}"`
     : `of the type ${typeof value}`;
 
 // An id is whole in the issue. An end of an edge may be anything
