@@ -364,7 +364,7 @@ passed over, and is marked again when it is back. Clear it yourself where a pane
 - **`GraphSearch`** finds nodes by label or id as the user types and hands the chosen one to `onchoose`. Enter takes the only
   match without an arrow key, but none that has come to its place since.
   `findNodes(nodes, query, limit)` is the search alone. Both find what is in the `nodes` they are given: where `showNode` hides
-  some in the graph, pass them `nodes.filter(isShown)`.
+  some in the graph, pass them `nodes.filter(isShown)`. A type that is no text is read as one, so in data that nobody has checked compare `String(node.type)`.
 - **`GraphLegend`** lists the types with samples from the same `graphStyle`. With `ontoggle` its entries are buttons; you hold
   what is hidden, pass it to `hidden` and leave it out by `showNode` and `showEdge`. `typeLabels` gives the types [other words](#types-in-words), and `nodeTypes` and `edgeTypes` say which are listed.
 - **`GraphLayoutChooser`** is a select of the `layouts` you offer. Pass what `onlayout` reports as `resolved`, and it names the layout that `auto` stands for.

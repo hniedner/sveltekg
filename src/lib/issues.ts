@@ -64,7 +64,9 @@ const PARTS: {
   ],
   "unusable-style": ({ of, field, value }) => [
     of ?? GRAPH,
-    `the style's ${field} cannot be ${inWords(value)}`,
+    value instanceof Error
+      ? `the style's ${field} cannot be read: ${written(value.message)}`
+      : `the style's ${field} cannot be ${inWords(value)}`,
   ],
 };
 
@@ -79,8 +81,10 @@ export function unheard(
   const heard = new Map<object, Set<string>>();
   const isNew = (issue: DataIssue) => {
     const [about, fault] = parts(issue);
-    const faults = heard.get(about) ?? new Set();
-    heard.set(about, faults);
+    // An object may be listed several times
+    const of = own<object>(about);
+    const faults = heard.get(of) ?? new Set();
+    heard.set(of, faults);
     return faults.size < faults.add(fault).size;
   };
   before.forEach(isNew);

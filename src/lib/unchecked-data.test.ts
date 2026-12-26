@@ -14,6 +14,7 @@ import { toGraph } from "./graph.ts";
 import { readGraph } from "./names/graph.ts";
 import { Placing } from "./names/place.ts";
 import { phasesOf } from "./names/swell.ts";
+import { own } from "./own.ts";
 import { optionsOf } from "./stage.ts";
 import { DEFAULT_MESSAGES } from "./messages.ts";
 import { resolveStyles } from "./style.ts";
@@ -206,19 +207,19 @@ test("a layout function that sorts and empties what it is given changes nothing 
 
 test("options that hold no null reach an own layout as the application's own object", () => {
   const given = { direction: "LR", rankSep: 40 } as const;
-  expect(optionsOf(given)).toBe(given);
+  expect(own(optionsOf(given))).toBe(given);
   expect(optionsOf({ ...given, center: null } as never)).toStrictEqual(given);
   expect(optionsOf(undefined)).toEqual({});
   expect(optionsOf({ ...given, direction: null } as never)).toStrictEqual({
     rankSep: 40,
   });
   const nothing = { ...given, center: undefined };
-  expect(optionsOf(nothing)).toBe(nothing);
+  expect(own(optionsOf(nothing))).toBe(nothing);
   const odd = { hierarchyTypes: 5, center: {}, direction: "LR", rankSep: 40 };
   expect(optionsOf(odd as never)).toStrictEqual(given);
   // One type by itself is read as a list of it is
   const one = { hierarchyTypes: "is_a" } as never;
-  expect(optionsOf(one)).toBe(one);
+  expect(own(optionsOf(one))).toBe(one);
 });
 
 test.each(["", 0, NaN, "sideways", "toString"])(

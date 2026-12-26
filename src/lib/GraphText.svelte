@@ -131,6 +131,7 @@
 
   // Of the entries there were, from this one on: the first that is still there, or else the last before it
   function heir(before: readonly string[], at: number) {
+    if (at < 0) return undefined;
     // Read once: outside of what follows it, each time asks of all the nodes whether they have changed
     const now = places;
     const isThere = (id: string) => now.has(id);
@@ -139,12 +140,13 @@
     return id === undefined ? undefined : entryOf(id);
   }
 
-  // To no button: the next key may be on its way, and was for what is gone
+  // To no button, nor the summary, which closes the text: the next key may be on its way, and was for what is gone
   function giveOn(before: readonly string[], at: number): void {
-    if (at < 0) return summary?.focus();
     const entry = heir(before, at);
+    // Where the text has closed by itself the list is gone too
+    const left = list ?? box;
     if (entry) entry.focus();
-    else if (list) lend(list);
+    else if (left) lend(left);
   }
 
   // Before the entries change, or have a button less, with which the one that holds the focus may go

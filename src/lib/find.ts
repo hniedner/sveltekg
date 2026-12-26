@@ -52,16 +52,17 @@ export interface FoundNodes<Node extends GraphNode = GraphNode> {
   readonly total: number;
 }
 
-/** The same in `nodes` that a graph draws, as its records of them */
-export function matchesIn(
-  nodes: readonly GraphNode[],
+/** The same, as the records that a graph has of the nodes */
+export function recordsFound(
+  given: readonly GraphNode[],
   query: string,
   limit = 10,
 ): FoundNodes {
   const wanted = fold(query);
   if (wanted === "") return { matches: [], total: 0 };
   const ranks: GraphNode[][] = [[], [], [], []];
-  for (const node of nodes) {
+  // Those that a graph of them draws
+  for (const node of usableData(given, []).nodes) {
     const rank = rankOf(node, wanted);
     if (rank !== undefined) ranks[rank].push(node);
   }
@@ -78,7 +79,6 @@ export function findNodes<Node extends GraphNode>(
   query: string,
   limit = 10,
 ): FoundNodes<Node> {
-  const known = usableData(nodes, []).nodes;
-  const { matches, total } = matchesIn(known, query, limit);
+  const { matches, total } = recordsFound(nodes, query, limit);
   return { matches: matches.map((node) => own<Node>(node)), total };
 }

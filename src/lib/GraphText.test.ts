@@ -85,11 +85,13 @@ test("a short text has no buttons to jump, which would only be more to pass", ()
   expect(jump(/start of the text/)).toBeNull();
 });
 
-test("a button to jump that goes under the focus, as the text is short by now, gives it to the summary", async () => {
+test("a button to jump that goes under the focus, as the text is short by now, gives it to the list, and no key closes the text", async () => {
   const { rerender } = alone(star(20));
   jump(/end of the text/)!.focus();
   await rerender({ data: star(5) });
-  await vi.waitFor(() => expect(document.activeElement).toBe(stops()[0]));
+  await vi.waitFor(() =>
+    expect(document.activeElement).toBe(document.querySelector(".skg-list")),
+  );
 });
 
 test("the buttons of the nodes make a text long too", () => {

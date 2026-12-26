@@ -10,13 +10,13 @@
 
 - Before: In the graph as text the type of a node or an edge, the label of an edge and a node's name in its own entry stood in full, at each node and edge that had them. One type of a million letters at a thousand edges stopped the page when the text was opened. `GraphLegend` wrote a type without words in full.
 - Now: A type and the label of an edge are written with their first 200 letters, as names at the other end of an edge were already. Of a node's label the first 1,000 letters are read: so much stands in its own entry and in `GraphSearch`. Two types that differ only further on are still two, each with its own style and words, and `ontoggle` hears of the whole type.
-- Who notices: Types and labels that are whole texts; functions in `messages` that are handed a relation, which get it cut.
+- Who notices: Types and labels that are whole texts; functions in `messages` that are handed a relation, a name or a type, which get as much of it as is written.
 - What to do: Nothing.
 
 **The focus in the graph as text**
 
 - Before: When the entry that had the focus went, the name of the next one had it, and Enter or Space, which may have been on their way, clicked that node. When the edge of a focused link went, Enter closed the text.
-- Now: The focus goes to the entry itself, the one in that place or the one that the link was in, and Enter and Space run nothing. Where none of the entries is left the list has the focus, and where all nodes are hidden the view.
+- Now: The focus goes to the entry itself, the one in that place or the one that the link was in, and Enter and Space run nothing. Where none of the entries is left the list has the focus, and where all nodes are hidden the view. The summary, on which Enter closes the text, no longer gets it when a button of a long text goes or the text closes for having grown too long.
 - Who notices: Who uses the keyboard: Tab goes on to the name in the entry. Tests that expect the focus on a button or on the summary.
 - What to do: Nothing.
 

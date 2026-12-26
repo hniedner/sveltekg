@@ -51,8 +51,8 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
   const keysOf = listKeys();
   const nodeKeys = $derived(keysOf(nodes));
   const edgeKeys = $derived(keysOf(edges));
-  const hiddenNodes = $derived(new Set(listOf(hidden?.node)));
-  const hiddenEdges = $derived(new Set(listOf(hidden?.edge)));
+  const hiddenNodes = $derived(new Set(listOf(quiet(() => hidden?.node))));
+  const hiddenEdges = $derived(new Set(listOf(quiet(() => hidden?.edge))));
 
   const lists = $derived(
     [

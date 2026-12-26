@@ -9,6 +9,7 @@ import type { Seen } from "./layout/seen.ts";
 import type { Clock } from "./layout/settle.ts";
 import { lettersOf } from "./legible.js";
 import { MenuPress, pointOf, type Tell } from "./menu-press.js";
+import { ownedBy } from "./own.js";
 import type { Pointer } from "./pointer.ts";
 import { framesOf, sizing } from "./sizing.js";
 import type {
@@ -207,5 +208,6 @@ export function optionsOf(
     (name): readonly [string, unknown] =>
       quiet(() => [name, given[name]] as const) ?? [name, null],
   );
-  return all.every(isGiven) ? given : Object.fromEntries(all.filter(isGiven));
+  const options: LayoutOptions = Object.fromEntries(all.filter(isGiven));
+  return all.every(isGiven) ? ownedBy(options, given) : options;
 }

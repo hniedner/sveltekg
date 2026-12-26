@@ -4,8 +4,7 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
 -->
 <script lang="ts" generics="Node extends GraphNode = GraphNode">
   import { on } from "svelte/events";
-  import { usableData } from "./data.js";
-  import { matchesIn } from "./find.js";
+  import { recordsFound } from "./find.js";
   import { pressedOnly } from "./press-list.js";
   import { kept, looksOf, seenIn } from "./label-text.js";
   import { DEFAULT_SEARCH_MESSAGES, mergeMessages } from "./messages.js";
@@ -22,9 +21,7 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
   let query = $state("");
   // The user is asking: not after a choice, Escape or when the focus has left
   let asking = $state(false);
-  // Those that a graph of them draws
-  const known = $derived(usableData(nodes, []).nodes);
-  const found = $derived(matchesIn(known, asking ? query : "", limit));
+  const found = $derived(recordsFound(nodes, asking ? query : "", limit));
   // By the node, for a match that is pressed is the one that is chosen, also where another comes before it meanwhile
   const keysOf = listKeys();
   const keys = $derived(keysOf(found.matches.map((node) => node.id)));

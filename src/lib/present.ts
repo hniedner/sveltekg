@@ -6,7 +6,12 @@ import { usualDistance } from "./layout/place-new.js";
 import type { Places } from "./layout/place.ts";
 import type { Positions } from "./layout/positions.ts";
 import type { Styles } from "./style.ts";
-import type { GraphLayout, LayoutFunction, LayoutOptions } from "./types.ts";
+import type {
+  GraphLayout,
+  LayoutFunction,
+  LayoutOptions,
+  ResolvedLayout,
+} from "./types.ts";
 
 /** What a drawing shows */
 export interface Shown {
@@ -50,8 +55,9 @@ export const isOne = (to: Wish["to"]): to is string =>
   to !== undefined && !Array.isArray(to);
 
 /** Which layout the nodes stand in, or that it is one of the application's own */
-export const laidBy = ({ active }: Pick<Positions, "active">) =>
-  active ?? "own";
+export const laidBy = ({
+  active,
+}: Pick<Positions, "active">): ResolvedLayout | "own" => active ?? "own";
 
 type Moves = Pick<Drawing, "fit" | "fitTo" | "jumpTo" | "glideTo" | "zoom">;
 

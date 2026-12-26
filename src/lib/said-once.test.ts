@@ -1,0 +1,156 @@
+// What a record, an option or a list says is told once, and what differs stays two however long it is alike.
+import { fireEvent, render, screen } from "@testing-library/svelte";
+import { tick } from "svelte";
+import { afterEach, expect, test, vi } from "vitest";
+import { drawnGraph } from "../../test/drawn-graph.ts";
+import { long, ring } from "../../test/long-texts.ts";
+import { usableData } from "./data.ts";
+import {
+  GraphLayoutChooser,
+  GraphLegend,
+  GraphMenu,
+  GraphSearch,
+  GraphView,
+  type DataIssue,
+  type GraphNode,
+} from "./index.ts";
+import { own } from "./own.ts";
+import { optionsOf } from "./stage.ts";
+import { graphAsText } from "./text.ts";
+import { textOfType, viewWords } from "./type-labels.ts";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const HEART = { id: "a", label: "Heart" };
+const AORTA = { id: "b", label: "Aorta" };
+
+test("two edges whose labels differ only after letter 1,000 are two in the text and in the drawing", async () => {
+  const edges = ["1", "2"].map((end) => ({
+    ...{ source: "a", target: "b" },
+    label: long("r", 1200) + end,
+  }));
+  const data = usableData([HEART, AORTA], edges);
+  expect(graphAsText(data)[0].leaving).toHaveLength(2);
+  const drawn = await drawnGraph({ nodes: [HEART, AORTA], edges });
+  expect(drawn.styled().edges).toHaveLength(2);
+});
+
+test("an object that is listed several times is told once", () => {
+  const ondataissue = vi.fn<(issue: DataIssue) => void>();
+  const stray = { source: "a", target: "nowhere" };
+  render(GraphView, {
+    nodes: [HEART, HEART, HEART],
+    edges: [stray, stray, stray],
+    ...{ label: "Anatomy", ondataissue },
+  });
+  expect(ondataissue.mock.calls).toEqual([
+    [{ kind: "duplicate-node", node: HEART }],
+    [{ kind: "dangling-edge", edge: stray }],
+  ]);
+});
+
+test("a type that is false is none, as an empty one", () => {
+  const [node] = usableData([{ ...HEART, type: false } as never], []).nodes;
+  const words = viewWords(undefined, undefined);
+  expect(words.node(node.label, node.type)).toBe("Heart");
+  expect(textOfType(undefined, "")).toBe("");
+});
+
+test("an option is read once, and a layout of the application's own gets the application's object", () => {
+  const read = vi.fn(() => "LR" as const);
+  const given = {
+    get direction() {
+      return read();
+    },
+  };
+  const options = optionsOf(given);
+  expect([options.direction, options.direction]).toEqual(["LR", "LR"]);
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(own(options)).toBe(given);
+});
+
+test("two fields of one name that cannot be read are told each with its own error", () => {
+  const failing = (error: Error) =>
+    Object.defineProperty({}, "color", {
+      enumerable: true,
+      get() {
+        throw error;
+      },
+    });
+  const [one, other] = [new Error("one"), new Error("other")];
+  const ondataissue = vi.fn<(issue: DataIssue) => void>();
+  render(GraphView, {
+    ...{ nodes: [HEART, AORTA], label: "Anatomy", ondataissue },
+    edges: [{ source: "a", target: "b" }],
+    graphStyle: { node: failing(one), edge: failing(other) },
+  });
+  const told = ondataissue.mock.calls.map(
+    ([issue]) => (issue as { value?: unknown }).value,
+  );
+  expect(new Set(told)).toEqual(new Set([one, other]));
+  expect(told).toHaveLength(2);
+});
+
+test("the search finds a node that has come into the same list by the next letter", async () => {
+  const nodes: GraphNode[] = [HEART];
+  render(GraphSearch, { nodes, onchoose: () => undefined });
+  const field = screen.getByRole("combobox");
+  await fireEvent.input(field, { target: { value: "h" } });
+  nodes.push({ id: "c", label: "Hepatic vein" });
+  await fireEvent.input(field, { target: { value: "he" } });
+  expect(screen.getAllByRole("option")).toHaveLength(2);
+});
+
+test("where the text closes by itself for being too long, Enter opens nothing: the focus is on it, and not on its summary", async () => {
+  const { rerender } = render(GraphView, {
+    ...{ nodes: [HEART, AORTA], edges: [], label: "Anatomy" },
+    onnodeclick: () => undefined,
+  });
+  const name = await screen.findByRole("button", { name: "Heart" });
+  name.focus();
+  await rerender({
+    edges: ring(10_001).edges.map(() => ({ source: "a", target: "b" })),
+  });
+  await tick();
+  expect(document.querySelector("details")!.open).toBe(false);
+  expect(document.activeElement).toBe(document.querySelector("details"));
+});
+
+test.each(["label", "type"])(
+  "a list that many records share as their %s is made into one text, once",
+  (field) => {
+    const shared = ["part", "of"];
+    const text = vi.spyOn(shared, "toString");
+    const { nodes, edges } = ring(50, { [field]: shared }, { [field]: shared });
+    const data = usableData(nodes, edges);
+    expect(text.mock.calls.length).toBeLessThanOrEqual(2);
+    for (const one of [...data.nodes, ...data.edges])
+      expect(one[field as "label"]).toBe("part,of");
+  },
+);
+
+const unreadable = (field: string) =>
+  Object.defineProperty({}, field, {
+    enumerable: true,
+    get() {
+      throw new Error("not to be read");
+    },
+  });
+
+test("a menu passes over an item that is none, and a legend and a choice of layouts over what cannot be read", () => {
+  render(GraphMenu, {
+    ...{ at: { x: 0, y: 0 }, label: "Heart", onclose: () => undefined },
+    items: [null as never, { label: "Open", onselect: () => undefined }],
+  });
+  expect(screen.getAllByRole("menuitem")).toHaveLength(1);
+  render(GraphLegend, { nodeTypes: ["organ"], hidden: unreadable("node") });
+  expect(screen.getByText("organ")).toBeTruthy();
+  render(GraphLayoutChooser, {
+    ...{ layouts: ["grid"], layout: "grid", onchoose: () => undefined },
+    messages: unreadable("names"),
+  });
+  expect(screen.getByRole("combobox").textContent.trim()).toBe("Grid");
+});

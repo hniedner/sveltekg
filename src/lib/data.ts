@@ -69,27 +69,54 @@ type Fields = Readonly<Record<string, unknown>>;
 const isObject = (value: unknown): value is Fields =>
   typeof value === "object" && value !== null;
 
-// As much of it as is ever read. None for nothing
-const labelOf = (label: unknown) =>
-  isNothing(label) ? undefined : kept(textOf(label));
+type TextOf = typeof textOf;
 
-// Whole, for it is looked up. A number stays one, as in the options that name types
-const typeOf = (type: unknown) =>
-  isNothing(type) ? undefined : isId(type) ? type : textOf(type);
+// Each object is made a text of once: a long list may be what thousands of records have, and a text of it their own
+function textsOnce(): TextOf {
+  const made = new Map<unknown, string>();
+  return (value) => {
+    if (typeof value === "string") return value;
+    const text = made.get(value) ?? textOf(value);
+    made.set(value, text);
+    return text;
+  };
+}
 
-const nodeOf = ({ id, label, type }: Fields): GraphNode | undefined =>
+// Whole: it tells an edge from others
+const labelOf = (label: unknown, textOf: TextOf) =>
+  isNothing(label) ? undefined : textOf(label);
+
+// Whole, for it is looked up. A number stays one, as in the options that name types, and `false` is none
+function typeOf(type: unknown, textOf: TextOf): string | undefined {
+  if (isNothing(type)) return undefined;
+  const text = textOf(type);
+  return isObject(type) ? text : (type as string);
+}
+
+const nodeOf = (
+  { id, label, type }: Fields,
+  textOf: TextOf,
+): GraphNode | undefined =>
   isId(id)
-    ? { id, label: labelOf(label) ?? "", type: typeOf(type) }
+    ? {
+        id,
+        label: kept(labelOf(label, textOf) ?? ""),
+        type: typeOf(type, textOf),
+      }
     : undefined;
 
 // What is no id is that of no node
-function edgeOf({ source, target, label, type }: Fields): GraphEdge {
-  [source, target].forEach(textOf);
+function edgeOf(
+  { source, target, label, type }: Fields,
+  textOf: TextOf,
+): GraphEdge {
+  textOf(source);
+  textOf(target);
   return {
     source: source as string,
     target: target as string,
-    label: labelOf(label),
-    type: typeOf(type),
+    label: labelOf(label, textOf),
+    type: typeOf(type, textOf),
   };
 }
 
@@ -99,11 +126,12 @@ function edgeOf({ source, target, label, type }: Fields): GraphEdge {
  */
 function recordsOf<Made extends object>(
   given: Iterable<unknown> | null | undefined,
-  read: (fields: Fields) => Made | undefined,
+  read: (fields: Fields, textOf: TextOf) => Made | undefined,
   unusable: (one: unknown) => void,
 ): Made[] {
+  const texts = textsOnce();
   const recordOf = (one: unknown): Made | [] => {
-    const made = isObject(one) ? quiet(() => read(one)) : undefined;
+    const made = isObject(one) ? quiet(() => read(one, texts)) : undefined;
     if (made) return ownedBy(made, one as object);
     unusable(one);
     return [];

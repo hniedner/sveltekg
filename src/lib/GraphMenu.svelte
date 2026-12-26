@@ -13,7 +13,7 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
   import type { GraphMenuItem, MenuPoint } from "./types.ts";
 
   const { at, items: given, label, onclose }: GraphMenuProps = $props();
-  const items = $derived(listOf(given) ?? []);
+  const items = $derived((listOf(given) ?? []).filter(Boolean));
 
   // Props that are spread all count as changed when one does: only another point opens it anew
   const point = $derived(at);

@@ -1,4 +1,4 @@
-import type { GraphData } from "./data.ts";
+import { quiet, type GraphData } from "./data.js";
 import { written } from "./label-text.js";
 import { typeLabelsOf } from "./type-labels.js";
 import type {
@@ -140,7 +140,7 @@ const ofType = <Style>(
   type = "",
   report: Report,
 ): Style | undefined =>
-  styles && Object.hasOwn(styles, type)
+  styles && quiet(() => Object.hasOwn(styles, type))
     ? read(styles, type, report)
     : undefined;
 

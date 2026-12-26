@@ -57,7 +57,7 @@ function ask(
       nodes: nodes.map((node) => own<GraphNode>(node)),
       edges: edges.map((edge) => own<GraphEdge>(edge)),
     };
-    const answer: unknown = layout(theirs, options);
+    const answer: unknown = layout(theirs, own<LayoutOptions>(options));
     if (!isPromise(answer)) return checked(answer, nodes);
     void Promise.resolve(answer)
       .then((places) => checked(places, nodes))

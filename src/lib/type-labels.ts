@@ -37,7 +37,10 @@ export const nameOfType = <Type extends string | undefined>(
 export const textOfType = <Type extends string | undefined>(
   of: Words,
   type: Type,
-): string | Type => (type === undefined ? type : written(nameOfType(of, type)));
+): string | Type => {
+  const name = nameOfType(of, type);
+  return name ? written(name) : name;
+};
 
 /**
  * What tells the entries of a list apart, by its types, ids or labels: each its own through any order of the list, also

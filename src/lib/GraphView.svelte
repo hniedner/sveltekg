@@ -26,12 +26,7 @@
   import { resolveStyles } from "./style.js";
   import { areTyped, typeLabelsOf, viewWords } from "./type-labels.js";
   import type { GraphViewProps } from "./props.ts";
-  import type {
-    GraphEdge,
-    GraphNode,
-    PictureOptions,
-    ResolvedLayout,
-  } from "./types.ts";
+  import type { GraphEdge, GraphNode, PictureOptions } from "./types.ts";
   import { issuesOf, noneOf, visibleData } from "./visible.js";
   import { webGL2 } from "./webgl.js";
   import { Wishes } from "./wishes.js";
@@ -94,7 +89,8 @@
     }),
   );
   const chosen = $derived(listOf(selected));
-  const options = $derived(optionsOf(layoutOptions));
+  const sameOptions = $derived(layoutOptions);
+  const options = $derived(optionsOf(sameOptions));
   const givenLayout = $derived(layout ?? "auto");
   const sameLayout = $derived(untracked(own(givenLayout)));
   // Known once the script is there: what is offered before, as from a server, nobody would hear
@@ -127,7 +123,7 @@
   const arranging = $derived(
     settling && (awaited ? awaited === "anew" : still),
   );
-  let resolved = $state<ResolvedLayout | "own">();
+  let resolved = $state<ReturnType<typeof laidBy>>();
 
   // Untracked: an application may call the methods from an effect of its own
   function ask(more: Partial<Wish>): void {
