@@ -1,20 +1,31 @@
-// A watch on every `Map` and `Set`, and a graph of values that nothing else uses, to tell the application's ids and types
-// apart from all other keys.
+// A watch on every `Map` and `Set`, and values that nothing else uses (test/primitives.ts), to tell the application's
+// ids, types and labels apart from all other keys: the package's own counters and keys of drawn nodes are small numbers
+// and their texts, up to some thousands. Booleans, null and undefined are too few to be chosen, a symbol and a function
+// are no id, type or label, and an object is known as itself.
+import { isForeignBigint, KINDS } from "./primitives.ts";
 
-/** Numbers from here on are no index of an array, and no count, time or size that anything makes of its own */
+/** Numbers and texts of digits from here on are no index, count, time or size that anything makes of its own */
 const FIRST = 7_000_000_000;
 const RANGE = 1_000_000_000;
 const TOO_LONG = 16_384;
 
-export const number = (i: number) => (FIRST + i) as unknown as string;
-/** A text of exactly the longest that an id or a type can be, told apart by its end */
-export const text = (i: number) => `${i}`.padStart(TOO_LONG - 1, "f");
+// The types of the package say texts; unchecked data says otherwise
+export const number = (i: number) => KINDS.number(i) as unknown as string;
+export const bigint = (i: number) => KINDS.bigint(i) as unknown as string;
+export const digits = KINDS.digits;
+export const text = KINDS.text;
+
+const isForeign = (value: number) => value >= FIRST && value < FIRST + RANGE;
+const DIGITS = /^\d{1,20}$/;
 
 function fault(key: unknown): string | undefined {
-  if (typeof key === "number" && key >= FIRST && key < FIRST + RANGE)
-    return `the number ${key}`;
-  if (typeof key === "string" && key.length >= TOO_LONG)
-    return `a text of ${key.length} letters`;
+  if (typeof key === "number" && isForeign(key)) return `the number ${key}`;
+  if (typeof key === "bigint" && isForeignBigint(key))
+    return `the BigInt ${key}`;
+  if (typeof key !== "string") return undefined;
+  if (DIGITS.test(key) && isForeign(Number(key)))
+    return `the text of digits "${key}"`;
+  if (key.length >= TOO_LONG) return `a text of ${key.length} letters`;
   return undefined;
 }
 
@@ -38,7 +49,7 @@ function place(stack: string): string | undefined {
   return `${file.replace(/^.*?\/(src|node_modules)\//, "$1/")}:${line}`;
 }
 
-/** Puts a watch on until `end`. `found` names each place of ours that used a foreign key, with what it used there */
+/** Puts a watch on until `end`. `found` names each place of ours that used a foreign key, with one of each kind */
 export function watchKeys() {
   // No `Map`, which would watch itself
   const found: Record<string, string> = {};
@@ -54,7 +65,8 @@ export function watchKeys() {
     const what = fault(key);
     if (what === undefined || own.has(of)) return;
     const at = place(new Error().stack ?? "");
-    if (at) found[at] ??= what;
+    // Each kind at each place
+    if (at) found[`${at} has ${what.slice(0, 10)}`] ??= `${at} has ${what}`;
   };
   const watch = (prototype: object, method: string) => {
     const methods = prototype as Record<string, (...all: unknown[]) => unknown>;
@@ -75,10 +87,7 @@ export function watchKeys() {
     exempt: <Of extends object>(map: Of): Of => (own.add(map), map),
     /** How often any `Map` or `Set` was asked, to see that the watch is on */
     seen: () => seen,
-    found: () =>
-      Object.keys(found)
-        .sort()
-        .map((at) => `${at} has ${found[at]}`),
+    found: () => Object.values(found).sort(),
     end: () => ends.splice(0).forEach((end) => end()),
   };
 }

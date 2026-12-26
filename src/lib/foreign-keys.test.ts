@@ -3,8 +3,9 @@
 // cannot see: keys of plain objects, what is compared without a `Map` or `Set`, and drawing.ts and what it alone calls.
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { flushSync, tick } from "svelte";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { drawnGraph } from "../../test/drawn-graph.ts";
+import { stage, withFonts } from "../../test/label-stage.ts";
 import {
   doubled,
   edges,
@@ -15,8 +16,10 @@ import {
   props,
   turned,
   TYPES,
+  WORDS,
 } from "../../test/foreign-graph.ts";
-import { number, text, watchKeys } from "../../test/foreign-keys.ts";
+import { digits, watchKeys } from "../../test/foreign-keys.ts";
+import { usableData } from "./data.ts";
 import { toGraph } from "./graph.ts";
 import {
   findNodes,
@@ -62,7 +65,7 @@ test("a graph that is drawn, changed and moved about has no key that is an appli
   try {
     const it = await drawnGraph({
       ...props,
-      layoutOptions: { center: [id(1), id(2)], hierarchyTypes: [TYPES[0]] },
+      layoutOptions: { center: [id(1), id(2), id(3)], hierarchyTypes: TYPES },
       onnodeclick: () => undefined,
       onnodecontextmenu: () => undefined,
     });
@@ -136,7 +139,7 @@ test("the parts beside a graph, used, have no key that is an application's numbe
       await settled();
     }
     view.unmount();
-    const hidden = { node: [TYPES[0], GONE[0]], edge: [TYPES[1], GONE[1]] };
+    const hidden = { node: [...TYPES, ...GONE], edge: [...TYPES, ...GONE] };
     for (const types of [
       { nodeTypes: TYPES, edgeTypes: TYPES },
       { graphStyle: props.graphStyle },
@@ -157,15 +160,19 @@ test("the parts beside a graph, used, have no key that is an application's numbe
     await search.rerender({ nodes: grown.nodes });
     await settled();
     await press(field, "Enter");
+    for (const typed of [digits(5), "7000"]) {
+      await fireEvent.input(field(), { target: { value: typed } });
+      await settled();
+    }
     search.unmount();
     findNodes(doubled, "node");
-    const layouts = ["auto", number(70), text(71)] as GraphLayout[];
+    const layouts = ["auto", ...WORDS] as GraphLayout[];
     const chooser = render(GraphLayoutChooser, {
       ...{ layouts, layout: "auto", onchoose: () => undefined },
     });
     await chooser.rerender({ layout: layouts[2] });
     chooser.unmount();
-    const items = [number(80), text(81), "Open"].map((label) => ({
+    const items = [...WORDS, "Open"].map((label) => ({
       ...{ label, onselect: () => undefined },
     }));
     const menu = render(GraphMenu, {
@@ -183,4 +190,31 @@ test("the parts beside a graph, used, have no key that is an application's numbe
   } finally {
     watch.end();
   }
+});
+
+describe("what is written on the drawing", () => {
+  withFonts();
+
+  test("the names of the nodes and the label of an edge have no key that is an application's", () => {
+    const watch = watchKeys();
+    try {
+      const data = usableData(nodes, edges);
+      // In one column, with room for each name
+      const places = new Map(
+        data.nodes.map(({ id }, i) => [id, { x: 0, y: -60 * i }]),
+      );
+      const it = stage(data, places);
+      const written = data.edges.map((_, index) => {
+        it.hoverEdge(index);
+        return it.texts();
+      });
+      it.show(data);
+      it.look();
+      expect(written.flat()).toContain(digits(200 + 4));
+      expect(watch.seen()).toBeGreaterThan(100);
+      expect(watch.found()).toEqual([]);
+    } finally {
+      watch.end();
+    }
+  });
 });
