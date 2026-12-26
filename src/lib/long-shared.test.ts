@@ -322,14 +322,15 @@ const timeOf = (act: () => void): number => {
 };
 
 /** `prepare` answers with what is timed, and is not timed itself */
-function expectNoSlower(
+/** How long it takes with one long text, and how long it may: twice what it takes with short ones, and some */
+function times(
   field: keyof Texts,
   prepare: (data: GraphData, texts: Texts) => () => void,
-): void {
+): [took: number, most: number] {
   const timed = (texts: Texts) => timeOf(prepare(tree(texts), texts));
   timed(SHORT);
   const short = timed(SHORT);
-  expect(timed(LONG[field]())).toBeLessThan(2 * short + 60);
+  return [timed(LONG[field]()), 2 * short + 60];
 }
 
 const LAYOUTS: GraphLayout[] = [
@@ -347,9 +348,10 @@ const each = <Of>(all: readonly Of[]) =>
 test.each(each(LAYOUTS))(
   "the layout %s takes no longer where the %s is one long text",
   (layout, field) => {
-    expectNoSlower(field, (data, texts) => () => {
+    const [took, most] = times(field, (data, texts) => () => {
       new Positions().update(data, layout, options(texts));
     });
+    expect(took).toBeLessThan(most);
   },
   60_000,
 );
@@ -357,12 +359,13 @@ test.each(each(LAYOUTS))(
 test.each(FIELDS)(
   "what is drawn is made no slower where the %s is one long text",
   (field) => {
-    expectNoSlower(field, (data) => {
+    const [took, most] = times(field, (data) => {
       const places = new Map(
         data.nodes.map(({ id }, i) => [id, { x: i, y: i }]),
       );
       return () => void toGraph(data, resolveStyles(data, {}), places);
     });
+    expect(took).toBeLessThan(most);
   },
   60_000,
 );
@@ -375,12 +378,13 @@ const anew = ({ nodes, edges }: GraphData): GraphData => ({
 test.each(each<GraphLayout>(["force", "hierarchy"]))(
   "the same data in new objects are taken up no slower in %s where the %s is one long text",
   (layout, field) => {
-    expectNoSlower(field, (data, texts) => {
+    const [took, most] = times(field, (data, texts) => {
       const positions = new Positions();
       positions.update(data, layout, options(texts));
       const again = anew(data);
       return () => void positions.update(again, layout, options(texts));
     });
+    expect(took).toBeLessThan(most);
   },
   60_000,
 );
