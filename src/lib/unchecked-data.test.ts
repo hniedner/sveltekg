@@ -70,6 +70,7 @@ test.each<[string, unknown]>([
 test.each<[string, unknown]>([
   ["null", null],
   ["one whose source has no text", { source: TEXTLESS, target: "a" }],
+  ["one whose target has no text", { source: "a", target: TEXTLESS }],
   ["one whose label has no text", { ...GOOD.edges[0], label: TEXTLESS }],
   ["one whose type has no text", { ...GOOD.edges[0], type: TEXTLESS }],
 ])("of the edges %s is left out and told", async (_, edge) => {
