@@ -29,13 +29,16 @@ const entries = () => [
 ];
 const button = (name: string) => ownButton(name)!;
 const focused = () => document.activeElement as HTMLElement;
-// What the focus is on: an entry is told by its node, a button by its name, the summary by its tag
+// What the focus is on: an entry is told by its node, a button by its name, the summary by its tag, the list and the view
 function on(): string {
   const element = focused();
   if (element === document.body) return "nothing: the focus is lost";
   const { tagName } = element;
-  if (tagName === "LI") return `entry ${element.firstChild!.textContent}`;
+  if (tagName === "LI")
+    return `entry ${element.querySelector("bdi")!.textContent.trim()}`;
   if (tagName === "SUMMARY") return "summary";
+  if (element.classList.contains("skg-list")) return "list";
+  if (element.classList.contains("skg")) return "view";
   return element.getAttribute("aria-label") ?? element.textContent.trim();
 }
 // What the application or the view does after an update, in a later task too
@@ -59,15 +62,15 @@ const without = (...gone: GraphNode[]) => ({
 });
 
 test.each([
-  ["name", clicks, () => button("Organ"), organ, "Chest"],
-  ["name, the first,", clicks, () => button("Heart"), heart, "Organ"],
-  ["name, the last,", clicks, () => button("Chest"), chest, "Organ"],
+  ["name", clicks, () => button("Organ"), organ, "entry Chest"],
+  ["name, the first,", clicks, () => button("Heart"), heart, "entry Organ"],
+  ["name, the last,", clicks, () => button("Chest"), chest, "entry Organ"],
   [
     "actions button",
     { ...clicks, ...menus },
     () => button("Actions for Organ"),
     organ,
-    "Chest",
+    "entry Chest",
   ],
   [
     "actions button, without a name button,",
@@ -81,7 +84,7 @@ test.each([
     clicks,
     () => entries()[1].querySelector<HTMLElement>(".skg-link")!,
     organ,
-    "Chest",
+    "entry Chest",
   ],
   ["entry itself, the last,", {}, () => entries()[2], chest, "entry Organ"],
 ])(
@@ -99,29 +102,29 @@ test("when the entry that has the focus is removed with all after it, the focus 
   const change = await text(clicks);
   button("Chest").focus();
   await change({ ...without(organ, chest), edges: [] });
-  expect(on()).toBe("Heart");
+  expect(on().trim()).toBe("entry Heart");
 });
 
-test("when other nodes take the place of all there were, the focus goes to the summary", async () => {
+test("when other nodes take the place of all there were, the focus goes to the list", async () => {
   const change = await text(clicks);
   button("Organ").focus();
   await change({ nodes: [{ id: "d", label: "Lung" }], edges: [] });
-  expect(on()).toBe("summary");
+  expect(on()).toBe("list");
 });
 
-test("when the entry that has the focus is hidden with all others, the focus goes to the summary", async () => {
+test("when the entry that has the focus is hidden with all others, the focus goes to the view", async () => {
   const change = await text(clicks);
   button("Organ").focus();
   await change({ showNode: () => false });
-  expect(on()).toBe("summary");
+  expect(on()).toBe("view");
 });
 
 test.each([
-  ["a name button", true, "Chest"],
-  ["no name button", false, "entry Chest"],
+  ["a name button", true],
+  ["no name button", false],
 ])(
   "when a menu item opened from an entry with %s removes its node, the focus goes to the next entry",
-  async (_, withClicks, to) => {
+  async (_, withClicks) => {
     render(RemoveHost, { clicks: withClicks });
     await waitFor(() => expect(entries()).toHaveLength(3));
     const actions = button("Actions for Organ");
@@ -130,7 +133,7 @@ test.each([
     await fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
     await settled();
     expect(entries()).toHaveLength(2);
-    expect(on().trim()).toBe(to);
+    expect(on().trim()).toBe("entry Chest");
   },
 );
 
@@ -195,10 +198,10 @@ test("when the graph is emptied under the focus in the drawing, the focus goes t
   expect(focused().textContent).toContain("No graph to show");
 });
 
-test("when all nodes are hidden under the focus in the drawing, the focus goes to the summary of the text", async () => {
+test("when all nodes are hidden under the focus in the drawing, the focus goes to the view", async () => {
   const change = await inDrawing();
   await change({ showNode: () => false });
-  expect(on()).toBe("summary");
+  expect(on()).toBe("view");
 });
 
 // Data that come by themselves, as from a server that is asked again and again
@@ -264,7 +267,7 @@ test("when all nodes are hidden under the focus, and then the graph is emptied, 
   const change = await text(clicks);
   button("Organ").focus();
   await change({ showNode: () => false });
-  expect(on()).toBe("summary");
+  expect(on()).toBe("view");
   await change({ nodes: [], edges: [] });
   expect(focused()).toBe(screen.getByRole("group", { name: "Anatomy" }));
 });
