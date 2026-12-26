@@ -69,8 +69,8 @@ export function keyOf<One>(one: One): One | undefined {
 }
 
 /**
- * What the application has given for it: to be shown, handed out, or looked up in what is the application's. Only for what
- * `keyOf` has made: a text from outside may look like a key. One that no value has for its key is given back as it is
+ * What the application has given for it: to be shown, handed out, or looked up in what is the application's. For what
+ * `keyOf` has made: a text from outside may look like a key. What can be none, as a text too long for one, is given back
  */
 export function givenOf<Key>(key: Key): Key {
   if (typeof key !== "string" || key[0] !== MARK) return key;
@@ -162,7 +162,10 @@ const labelOf = (label: unknown, textOf: TextOf) =>
  * What a type is known by, whole: an object by its text. Null stays null, for an application may have a style and words for
  * it. Undefined for what can be none
  */
-export function typeKeyOf(type: unknown, textOf: TextOf): string | undefined {
+export function typeKeyOf(
+  type: unknown,
+  textOf: typeof textIn,
+): string | undefined {
   if (type === null) return type as unknown as string;
   return keyOf(isObject(type) ? textOf(type) : (type as string));
 }

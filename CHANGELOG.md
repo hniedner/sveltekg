@@ -29,8 +29,8 @@
 
 **Types and labels that are no texts**
 
-- Before: The functions in `messages` got a type or the label of an edge as it was given: a number, a list, a date. The label 0 of an edge was not said in the graph as text. A text in place of the list in `hierarchyTypes` or `center` meant every type or id that is a part of it.
-- Now: They get a text: `"5"` for 5. The label 0 is said, and -0 counts as 0. A type or label that is a list, an object or a date counts as its text, so that edges with `["part of"]` and with `"part of"` stand in one group. A text in place of the list means the one type or id that it is.
+- Before: The functions in `messages` got a type or the label of an edge as it was given: a number, a list, a date. The label 0 of an edge was not said in the graph as text. A text in place of the list in `hierarchyTypes` or `center` was read by its letters or its parts.
+- Now: They get a text: `"5"` for 5; only the types 0, NaN, `false` and `null` come to `messages.node` as they are. The label 0 is said, and -0 counts as 0. A type or label that is a list, an object or a date counts as its text, so that edges with `["part of"]` and with `"part of"` stand in one group. A text in place of the list means the one type or id that it is, and an empty one counts as not given.
 - Who notices: JavaScript, or TypeScript with a cast, for the types ask for texts; functions in `messages` that compare with a number.
 - What to do: Compare with the text.
 

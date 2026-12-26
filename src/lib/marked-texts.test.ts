@@ -61,13 +61,16 @@ test.each<[string, string, string]>([
   },
 );
 
-test('edges with the same ends and the labels U+0000 n1 and "1" are both drawn', async () => {
-  const it = await drawn([
-    edge("a", "b", { label: "\u0000n1" }),
-    edge("a", "b", { label: "1" }),
-  ]);
-  expect(it.labels).toEqual(["\u0000n1", "1"]);
-});
+test.each(["\u0000n1", "\u0000t1"])(
+  'edges with the same ends and the labels %j and "1" are both drawn',
+  async (label) => {
+    const it = await drawn([
+      edge("a", "b", { label }),
+      edge("a", "b", { label: "1" }),
+    ]);
+    expect(it.labels).toEqual([label, "1"]);
+  },
+);
 
 /** The graph as text, with a good edge and one that lacks a node */
 async function shown(

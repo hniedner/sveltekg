@@ -1,6 +1,6 @@
 import { DEV } from "esm-env";
 import { untrack } from "svelte";
-import { quiet, textsOnce, typeKeyOf, type GraphData } from "./data.js";
+import { quiet, textIn, typeKeyOf, type GraphData } from "./data.js";
 import { dragging } from "./drag.js";
 import type { Drawing, DrawingEvents, Under } from "./drawing-types.ts";
 import type { Positions } from "./layout/positions.ts";
@@ -190,14 +190,14 @@ export const untracked = (layout: GraphLayout | LayoutFunction) =>
 
 const LISTS = ["hierarchyTypes", "center"];
 const OPTIONS = [...LISTS, "direction"];
-// A text is read as the one that is in it
+// A text is read as the one that is in it, and an empty one as nothing chosen
 const isList = (value: unknown) =>
-  Array.isArray(value) || typeof value === "string";
+  Array.isArray(value) || (typeof value === "string" && value !== "");
 // What one of a list is known by. A type may be an object, which counts by its text, or null; an id is neither
 const keyIn = (name: string, one: unknown) =>
   name === "center" && typeof one === "object"
     ? undefined
-    : quiet(() => typeKeyOf(one, textsOnce()));
+    : typeKeyOf(one, textIn);
 const valueOf = (name: string, value: unknown) =>
   LISTS.includes(name) && isList(value)
     ? [value].flat().filter((one) => keyIn(name, one) !== undefined)

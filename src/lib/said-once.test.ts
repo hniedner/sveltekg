@@ -324,6 +324,11 @@ test("of the options that are lists only ids and types are read", () => {
   });
 });
 
+test("an empty text in place of a list, as from a select with nothing chosen, is no option", () => {
+  const given = { center: "", hierarchyTypes: "", direction: "TB" };
+  expect(optionsOf(given as never)).toEqual({ direction: "TB" });
+});
+
 test("options that a class holds in accessors, as its reactive fields are, are read as those of a plain object", () => {
   class Options {
     get direction() {
