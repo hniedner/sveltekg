@@ -19,8 +19,10 @@ const inWords = (value: unknown) =>
     : `of the type ${typeof value}`;
 
 // It is whole in the issue. An end of an edge may be a long list that thousands of edges have: no text is made of that
-const idOf = (id: unknown) =>
-  isWord(id) ? inWords(givenOf(id)) : `something ${inWords(id)}`;
+const idOf = (id: unknown) => {
+  const given = givenOf(id);
+  return isWord(given) ? inWords(given) : `something ${inWords(given)}`;
+};
 
 const reasonOf = (error: unknown) =>
   error instanceof Error ? error.message : "it threw no error";

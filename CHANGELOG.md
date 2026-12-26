@@ -23,7 +23,7 @@
 **Ids and types that are numbers**
 
 - Before: Node finds a number among others by a rule that anybody can reckon with, and Chrome also a text that is a whole number, as `"131072"`. Tens of thousands that were chosen for it, as ids of nodes, in `selected`, in `hidden` or in a search, held a server or a tab up: 30,000 numbers, less than one megabyte, a server for 3 seconds, and 60,000 for 11; 30,000 such texts Chrome for about 10.
-- Now: Ids, types and labels are looked up by a text that is never a number, which engines find by a secret rule. What you hand over and get back stays as it was: 1 is another id than `"1"`, `ontoggle` hears of the number, and the `Map` of a layout of your own has your ids.
+- Now: Ids, types and labels are looked up by a text that is never a number. On a server with Node 26, where we measured it, those numbers then take no longer than others; in a browser we have not measured this version with them. What you hand over and get back stays as it was: 1 is another id than `"1"`, `ontoggle` hears of the number, and the `Map` of a layout of your own has your ids.
 - Who notices: Nobody with usual types. A function or a symbol as a `type` makes the record unusable.
 - What to do: Nothing. Keep Node up to date: before its security releases of March 2026 it had the same fault for texts that are whole numbers ([CVE-2026-21717](https://nodejs.org/en/blog/vulnerability/march-2026-security-releases)).
 
@@ -65,6 +65,7 @@ Those of 0.2.0, further down, hold for this release too. Besides them:
 - **Thousands of long names of very many short words** still take their time in Firefox and Safari: 4,000 in Arabic about 10 seconds, once. Usual names take less than one.
 - **Thousands of nodes of one parent that are all selected at once** in `hierarchy` make the page stand still for about 5 seconds at 4,000.
 - **The half second after a focused node has gone** counts from the change, not from when it is seen: where the page is busy, a graph of a thousand nodes is drawn in software, or the graph is hidden while its layout is worked out, the picture can come later, and Enter or Space may then act on the neighbour. Where the item of a menu opens a dialog, and the node of that menu went while the menu was open, it runs out behind the dialog, as in 0.2.0. The same as on a busy page holds for keys that were pressed one after the other before the change, as Tab and Enter in the graph as text. In a graph that was emptied and filled again Enter and Space may do nothing for half a second, where a node that had once had the focus went before.
+- **Tens of thousands of ids in `center` that no node has** hold up `radial`: 30,000 of them at 10,000 nodes about 0.7 seconds, as in 0.2.0.
 - **A type that is the number 0** is not said in the graph as text; the text `"0"` is.
 - **Several records that are no objects**, as `null` twice, are told to `ondataissue` as one.
 - **Hundreds of edges between the same two nodes** under `force` make a band that runs out of the view.

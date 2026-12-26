@@ -57,7 +57,7 @@ const isPlain = (one: unknown): boolean =>
 /**
  * What an id, a type or another name from outside is known by in the package: all that is looked up in a Map or a Set, or
  * put into one, comes from here. An engine finds a number by a rule that anybody can reckon with, and thousands that are
- * chosen for it hold a page or a server up for seconds; a text it finds by a secret one. So each kind there is becomes a
+ * chosen for it hold a page or a server up for seconds, but not as such texts (measured in Node 26). So each kind there is becomes a
  * text, and stays another than the same as a text: 1 is not "1". An object is known as itself. Undefined for what is too
  * long, and for any other kind
  */
@@ -68,10 +68,14 @@ export function keyOf<One>(one: One): One | undefined {
   return isShort(key) ? (key as One) : undefined;
 }
 
-/** What the application has given for it: to be shown, handed out, or looked up in what is the application's */
+/**
+ * What the application has given for it: to be shown, handed out, or looked up in what is the application's. Only for what
+ * `keyOf` has made: a text from outside may look like a key. One that no value has for its key is given back as it is
+ */
 export function givenOf<Key>(key: Key): Key {
   if (typeof key !== "string" || key[0] !== MARK) return key;
-  return BACK.get(key[1])!(key.slice(2)) as Key;
+  const given = quiet(() => BACK.get(key[1])?.(key.slice(2)));
+  return keyOf(given) === key ? (given as Key) : key;
 }
 
 /** The same for what cannot be refused: itself where there is no key for it */
@@ -109,16 +113,16 @@ export class Numbers {
   }
 }
 
-/** Tells edges from others: by their ends with a label or types */
+/** Tells edges from others: by their ends with a type, which is a key, and a label, which is the text itself */
 export function edgeKeys(): (
   edge: GraphEdge,
-  ...texts: readonly (string | undefined)[]
+  type?: string,
+  label?: string,
 ) => string {
   const numbers = new Numbers();
-  // Of the types 1 and "1" the words are the same, and so is the line
-  const textOf = (one: string | undefined) => one && String(givenOf(one));
-  return ({ source, target }, ...texts) =>
-    [source, target, ...texts.map(textOf)]
+  return ({ source, target }, type, label) =>
+    // Of the types 1 and "1" the words are the same, and so is the line
+    [source, target, type && String(givenOf(type)), label]
       .map((text) => numbers.of(text))
       .join(" ");
 }
