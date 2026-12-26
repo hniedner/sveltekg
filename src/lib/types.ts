@@ -175,9 +175,9 @@ export type DataIssue<
   Node extends GraphNode = GraphNode,
   Edge extends GraphEdge = GraphEdge,
 > =
-  /** No object, without an id, or its id, label or type cannot be written as text: it is left out */
+  /** No object, without an id, or its id, label or type cannot be read or written as text: it is left out. `nodes` itself where it is no list */
   | { readonly kind: "unusable-node"; readonly node: unknown }
-  /** No object, or one of its fields cannot be written as text: it is left out */
+  /** No object, or one of its fields cannot be read or written as text: it is left out. `edges` itself where it is no list */
   | { readonly kind: "unusable-edge"; readonly edge: unknown }
   /** Its id is taken: the first node with an id is drawn */
   | { readonly kind: "duplicate-node"; readonly node: Node }
@@ -189,14 +189,14 @@ export type DataIssue<
   | { readonly kind: "failed-layout"; readonly error: unknown }
   /** `showNode` or `showEdge` threw, or answered neither true nor false: nothing of the graph is shown */
   | { readonly kind: "failed-filter"; readonly error: unknown }
-  /** `nodeStyle` or `edgeStyle` threw for this node or edge: it has the next lower style */
+  /** `nodeStyle` or `edgeStyle` threw for this node or edge, or a field of its answer did: it has the next lower style */
   | {
       readonly kind: "failed-style";
       /** The one that the function was asked for */
       readonly of: Node | Edge;
       readonly error: unknown;
     }
-  /** A colour that cannot be read, a size of 0, under 0.01 or over 200, a width over 50, an unknown shape: the next lower style's value is used */
+  /** A colour that cannot be read, a size of 0, under 0.01 or over 200, a width over 50, an unknown shape, or a field that threw, with its error as the value: the next lower style's value is used */
   | {
       readonly kind: "unusable-style";
       readonly field: string;

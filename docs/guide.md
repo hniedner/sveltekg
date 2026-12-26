@@ -361,7 +361,8 @@ passed over, and is marked again when it is back. Clear it yourself where a pane
 
 ## Parts
 
-- **`GraphSearch`** finds nodes by label or id as the user types and hands the chosen one to `onchoose`.
+- **`GraphSearch`** finds nodes by label or id as the user types and hands the chosen one to `onchoose`. Enter takes the only
+  match without an arrow key, but none that has come to its place since.
   `findNodes(nodes, query, limit)` is the search alone. Both find what is in the `nodes` they are given: where `showNode` hides
   some in the graph, pass them `nodes.filter(isShown)`.
 - **`GraphLegend`** lists the types with samples from the same `graphStyle`. With `ontoggle` its entries are buttons; you hold
@@ -570,7 +571,9 @@ for half a second, as they may have been meant for the one that is gone.
 "Graph as text" under the drawing lists every node with its [type](#types-in-words) and the edges that leave it and those that arrive, by relation. The node at
 the other end is a button that goes to its entry. It is called by that node alone, in a group that is called by the relation. Each
 of these buttons is a Tab stop, so a text with more than 20 has one before it that leads past them all, and one after it that
-leads back to the summary, which opens and closes the text. With `onnodeclick` a node's name is a button too; without it the entry of a
+leads back to the summary, which opens and closes the text. Where the entry that has the focus goes, the entry in its place
+has it, and no button there: Enter and Space do nothing until the user goes on with Tab. A type, the label of an edge and a name at the other end of one are
+written with their first 200 letters, a name in its own entry with its first 1,000. With `onnodeclick` a node's name is a button too; without it the entry of a
 node that is `selected` says so in words. A double click has no
 counterpart there, so offer what it does in another way as well, as in the menu.
 
@@ -746,8 +749,8 @@ page after a change of route.
 The drawing library is loaded in the browser only. **A server's page has the names and types of all nodes in its source**, so hand
 over there only what the visitor may read, or render the graph in the browser only: in SvelteKit within `{#if browser}`, with
 `browser` from `$app/env` (`$app/environment` in SvelteKit 2) and a height for the element around it, as the room for the drawing then comes with the script. It has the graph as text, under its summary and in words alone,
-up to 5,000 nodes and edges together and up to 500,000 letters, counted as they are written there: a long name or type stands
-at each of its nodes and edges, though a name at the other end of an edge, and the words of `typeLabels`, by the first 200 letters only. With 2,000 nodes and 3,000 edges that is about 40 kB, compressed. A larger graph has its
+up to 5,000 nodes and edges together and up to 500,000 letters, counted as they are written there: a name in its own entry with its first
+1,000 letters, and a type, the label of an edge and a name at the other end of one with their first 200. With 2,000 nodes and 3,000 edges that is about 40 kB, compressed. A larger graph has its
 summary there, so put what matters of it in a `<noscript>` of your own if it is to be read without a script. The buttons over the
 drawing come with the script, the room for it is kept from the start, and the drawing is `aria-busy` until it is there. Where
 scripts are off the drawing, the search and the choice of layouts are hidden, and the text can be opened.

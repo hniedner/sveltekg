@@ -1,5 +1,45 @@
 # @coding_doc/sveltekg
 
+## 0.2.1
+
+**Update: this release repairs faults of 0.2.0 by which data that other people write can stop the page that shows them, and by which a key can act on another node than the one that was meant.** It brings no new feature.
+
+### What changes for you
+
+**Long types and labels**
+
+- Before: In the graph as text the type of a node or an edge, the label of an edge and a node's name in its own entry stood in full, at each node and edge that had them. One type of a million letters at a thousand edges stopped the page when the text was opened. `GraphLegend` wrote a type without words in full.
+- Now: A type and the label of an edge are written with their first 200 letters, as names at the other end of an edge were already. Of a node's label the first 1,000 letters are read: so much stands in its own entry and in `GraphSearch`. Two types that differ only further on are still two, each with its own style and words, and `ontoggle` hears of the whole type.
+- Who notices: Types and labels that are whole texts; functions in `messages` that are handed a relation, which get it cut.
+- What to do: Nothing.
+
+**The focus in the graph as text**
+
+- Before: When the entry that had the focus went, the name of the next one had it, and Enter or Space, which may have been on their way, clicked that node. When the edge of a focused link went, Enter closed the text.
+- Now: The focus goes to the entry itself, the one in that place or the one that the link was in, and Enter and Space run nothing. Where none of the entries is left the list has the focus, and where all nodes are hidden the view.
+- Who notices: Who uses the keyboard: Tab goes on to the name in the entry. Tests that expect the focus on a button or on the summary.
+- What to do: Nothing.
+
+**The only match of `GraphSearch`**
+
+- Before: Enter chose whatever was the only match by then, also one that had just come in the place of another.
+- Now: It chooses the only match that was there first since the user typed. Where that has gone Enter chooses nothing until the user types again or marks a match with an arrow key.
+- Who notices: Searches whose `nodes` change while somebody types.
+- What to do: Nothing.
+
+**Data that cannot be read**
+
+- Before: A field that throws when it is read, as a getter of a class or a proxy may, and a `nodes` or `edges` that is no list, as the answer `{ error: "…" }` of a service, took the graph away, and on a server the whole page.
+- Now: Each field of a node or edge is read once. A record with one that throws is left out and told, as `unusable-node` or `unusable-edge`; what is no list counts as none and is told the same way, once. A field that throws in what `nodeStyle` or `edgeStyle` answers is told as `failed-style`, one in `graphStyle` as `unusable-style` with the error as its `value`; in `typeLabels`, `messages` and `layoutOptions` it counts as missing. `selected`, the lists of `GraphLegend`, `GraphMenu`, `GraphLayoutChooser` and `GraphSearch`, and the ids of `fitNodes` count as not given where they are no list.
+- Who notices: Who changes the label of a node in place, without `$state` and without a new array: it is read again with the next `nodes` or `edges`, and no longer with the next style.
+- What to do: Hand in a new array when the data are others, as before.
+
+### Corrections of the notes on 0.2.0
+
+- The head of an arrow is no wider than the node it points at only as long as that leaves it two and a half times as wide as its line. Under wider lines it has that width, or nobody could tell it from the line, and can be wider than a small node. The notes said that it is never wider.
+- An unknown `direction` was no error in 0.1.0: the graph was drawn, in a direction that the setting did not tell. In 0.2.0 it is `auto`, so such a graph may look otherwise.
+- That of the types in `nodeTypes` the first 200 letters are used holds since 0.2.1.
+
 ## 0.2.0
 
 ### What changes for you
@@ -45,7 +85,7 @@ Everything that behaves otherwise than in 0.1.0, for who changes nothing in the 
 
 **Odd options**
 
-- Before: An unknown `layout` or `direction` was an error; `null` as `layout` drew nothing, and as `draggable` or `controls` was off.
+- Before: An unknown `layout` was an error, and with an unknown `direction` the graph was drawn in some direction; `null` as `layout` drew nothing, and as `draggable` or `controls` was off.
 - Now: An unknown one is `auto`, and `null` is the default.
 - Who notices: Settings that are read from an address or a store.
 - What to do: Nothing; to turn one off write `false`.
@@ -118,7 +158,7 @@ Everything that behaves otherwise than in 0.1.0, for who changes nothing in the 
 **More names, and smaller heads of arrows**
 
 - Before: In a graph that is seen whole a name without free ground was left out. The head of an arrow went by the width of its line.
-- Now: Up to a dozen such names stand over a few lines, on a ground of their own; `radial` names the heads of families so in graphs of any size. Another name may give way for them or stand elsewhere. A head is no wider than the node it points at, less a little: smaller at dots, and under wide lines at nodes of any size.
+- Now: Up to a dozen such names stand over a few lines, on a ground of their own; `radial` names the heads of families so in graphs of any size. Another name may give way for them or stand elsewhere. A head is no wider than the node it points at, less a little, but at least two and a half times as wide as its line: smaller at dots, and under wide lines at nodes of any size.
 - Who notices: Pictures that are compared.
 - What to do: Take new ones.
 
