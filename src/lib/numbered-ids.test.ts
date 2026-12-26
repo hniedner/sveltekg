@@ -96,7 +96,17 @@ test("the first of two nodes with one number as id stays, and the other is told"
   expect(issue.node.id).toBe(7);
 });
 
-// What the page writes of a number. A type 0 is left out of the text of a node, as before
+// Unlike other numbers, a type 0 is left out of a node's entry, and names no relation
+test("a type 0 stands in the text as no type does", async () => {
+  const text = await written(
+    [node("a", "Heart", 0), node("b", "Aorta", 1)],
+    [edge("a", "b", 0)],
+  );
+  expect(text.titles()).toEqual(["Heart", "Aorta, 1"]);
+  expect(text.headings()).toEqual(["to:", "from:"]);
+});
+
+// What the page writes of a number
 const NUMBERS: [number, string][] = [
   [1, "1"],
   [-1, "-1"],
