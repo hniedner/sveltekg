@@ -45,7 +45,7 @@
 
 Those of 0.2.0, further down, hold for this release too. Besides them:
 
-- **Very many nodes and edges** still make the page stand still, once, when they are laid out and drawn: 4,000 nodes with 79,000 edges for about 4 seconds on a fast Mac, up to 16 without a graphics card, and longer on a slow machine. Limit how many you hand over of what other people write.
+- **Very many nodes and edges** still make the page stand still, once, when they are laid out and drawn: 4,000 nodes with 79,000 edges for about 4 seconds on a fast Mac, in `hierarchy` up to 14 where hardly two edges join the same nodes, up to 16 without a graphics card, and longer on a slow machine. Limit how many you hand over of what other people write.
 - **`hierarchy` with pills, the largest nodes and the widest lines** takes longer than in proportion where thousands of nodes have one parent: 1 second at 1,000, 8 at 4,000 on a slow machine.
 - **`force` where the browser draws in software and does not say so** moves slowly until it rests: about 50 seconds for 1,000 nodes with 2,000 edges on a slow machine. The page answers meanwhile.
 - **Thousands of long names of very many short words** still take their time in Firefox and Safari: 4,000 in Arabic about 10 seconds, once. Usual names take less than one.

@@ -196,9 +196,11 @@ const isList = (value: unknown) =>
 // Of a list only what may be an id or a type: a database may hand over numbers of its own kind
 const valueOf = (name: string, value: unknown) =>
   LISTS.includes(name) && isList(value) ? [value].flat().filter(isId) : value;
-const isGiven = ([name, value]: readonly [string, unknown]) =>
-  value !== null &&
-  (value === undefined || !LISTS.includes(name) || isList(value));
+const isGiven = ([name, value]: readonly [string, unknown]) => {
+  if (value === undefined) return true;
+  if (name === "direction") return typeof value === "string";
+  return value !== null && (!LISTS.includes(name) || isList(value));
+};
 
 /**
  * The options but for what is null, or no list where there is to be one, as from a stored setting. A layout of the
@@ -208,13 +210,11 @@ export function optionsOf(
   given: LayoutOptions | null | undefined,
 ): LayoutOptions {
   if (!given) return {};
+  const keys = quiet(() => Object.keys(given)) ?? [];
   // Those that the layouts read by name: in a class they are accessors, which are no keys of its object
   const known = OPTIONS.filter((name) => quiet(() => name in given));
-  const names = [
-    ...new Set([...known, ...(quiet(() => Object.keys(given)) ?? [])]),
-  ];
   // One that cannot be read is not given
-  const all = names.map(
+  const all = [...new Set([...known, ...keys])].map(
     (name): readonly [string, unknown] =>
       quiet(
         () =>
@@ -222,5 +222,7 @@ export function optionsOf(
       ) ?? [name, null],
   );
   const options: LayoutOptions = Object.fromEntries(all.filter(isGiven));
-  return all.every(isGiven) ? ownedBy(options, given) : options;
+  // What a class holds besides is in its object alone
+  const isChanged = all.some((one) => keys.includes(one[0]) && !isGiven(one));
+  return isChanged ? options : ownedBy(options, given);
 }

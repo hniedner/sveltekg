@@ -355,3 +355,27 @@ test("options whose names cannot be read are none", () => {
   );
   expect(optionsOf(given)).toStrictEqual({});
 });
+
+test("a layout function gets options that a class holds as they are, also where one that the package knows cannot be used", () => {
+  class Options {
+    readonly #gap = 60;
+    get gap() {
+      return this.#gap;
+    }
+    get center() {
+      return null;
+    }
+    get direction() {
+      return "TB";
+    }
+  }
+  const given = new Options();
+  const options = optionsOf(given as never);
+  expect(options).toStrictEqual({ direction: "TB" });
+  expect(own(options)).toBe(given);
+});
+
+test("a direction that is no text is none, whatever it is", () => {
+  for (const direction of [10n, 0, { toJSON: 1 }])
+    expect(optionsOf({ direction } as never)).toStrictEqual({});
+});
