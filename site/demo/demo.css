@@ -1,0 +1,106 @@
+@import "./code-colours.css";
+:root {
+  color-scheme: light dark;
+  --skg-height: min(38rem, 75vh);
+}
+:root[data-scheme="light"] {
+  color-scheme: light;
+}
+:root[data-scheme="dark"] {
+  color-scheme: dark;
+}
+body {
+  margin: 0;
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+  color: CanvasText;
+  background: Canvas;
+}
+main {
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: 1rem clamp(0.75rem, 3vw, 2rem) 3rem;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  align-items: center;
+  justify-content: space-between;
+}
+h1 {
+  margin: 0;
+  font-size: 2rem;
+}
+.lead {
+  max-width: 60rem;
+}
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  align-items: end;
+  margin-block: 1rem;
+}
+.skg-legend {
+  margin-block: 0.75rem;
+}
+button:not([class], [role]),
+select:not([class]) {
+  padding: 0.35rem 0.75rem;
+  border: 1px solid GrayText;
+  border-radius: 0.375rem;
+  color: ButtonText;
+  background: ButtonFace;
+  font: inherit;
+}
+button:focus-visible,
+select:focus-visible,
+.tabpanel:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.tablist {
+  display: flex;
+  gap: 0.25rem;
+  border-block-end: 1px solid GrayText;
+}
+[role="tab"] {
+  padding: 0.5rem 1rem;
+  border: 1px solid transparent;
+  border-block-end: none;
+  border-radius: 0.375rem 0.375rem 0 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+[role="tab"][aria-selected="true"] {
+  border-color: GrayText;
+  font-weight: 600;
+}
+.tabpanel {
+  max-height: 32rem;
+  overflow: auto;
+}
+.tabpanel pre {
+  margin: 0;
+  padding: 1rem;
+  font-size: 0.875rem;
+}
+.copy {
+  position: sticky;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  padding: 0.5rem 1rem;
+}
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  margin-block-start: 2rem;
+}
+a {
+  color: LinkText;
+}

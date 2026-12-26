@@ -1,0 +1,33 @@
+/* The highlighted source (highlight.ts): the themes' colours, which the build sets as custom properties. The surface is
+   the themes', so the contrast does not depend on the page */
+.code {
+  background: var(--shiki-light-bg);
+}
+
+:is(.code, .code span) {
+  color: var(--shiki-light);
+  font-style: var(--shiki-light-font-style, normal);
+  font-weight: var(--shiki-light-font-weight, normal);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-scheme="light"]) .code {
+    background: var(--shiki-dark-bg);
+  }
+
+  :root:not([data-scheme="light"]) :is(.code, .code span) {
+    color: var(--shiki-dark);
+    font-style: var(--shiki-dark-font-style, normal);
+    font-weight: var(--shiki-dark-font-weight, normal);
+  }
+}
+
+:root[data-scheme="dark"] .code {
+  background: var(--shiki-dark-bg);
+}
+
+:root[data-scheme="dark"] :is(.code, .code span) {
+  color: var(--shiki-dark);
+  font-style: var(--shiki-dark-font-style, normal);
+  font-weight: var(--shiki-dark-font-weight, normal);
+}
