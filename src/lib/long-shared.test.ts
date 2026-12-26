@@ -4,7 +4,7 @@ import { fireEvent, render, waitFor } from "@testing-library/svelte";
 import { afterEach, expect, test, vi } from "vitest";
 import { drawnGraph } from "../../test/drawn-graph.ts";
 import { long, LONGEST, ring } from "../../test/long-texts.ts";
-import type { GraphData } from "./data.ts";
+import { usableData, type GraphData } from "./data.ts";
 import {
   GraphLegend,
   GraphSearch,
@@ -262,3 +262,57 @@ test("types that differ only after letter 200 have each its own legend entry, an
     { kind: "edge", type: OTHER },
   ]);
 });
+
+/** A list of 100,000 ones and, at its end, what has no text made of it; `walks` is how often it was gone through */
+function textless(last: unknown) {
+  const list = new Array<unknown>(100_000).fill(1);
+  list.push(last);
+  let walks = 0;
+  // Whoever walks through the list reads its first; after some the getter throws, so that the test need not wait
+  Object.defineProperty(list, 0, {
+    enumerable: true,
+    get: () => {
+      walks += 1;
+      if (walks > 20) throw new Error("walked through again");
+      return 1;
+    },
+  });
+  return { list: list as unknown as string, walks: () => walks };
+}
+
+type Shared = (list: string) => [GraphNode[], GraphEdge[]];
+const RECORDS = Array.from({ length: 20_000 }, (_, i) => i);
+const HEART = { id: "a", label: "Heart" };
+
+test.each<[string, Shared]>([
+  [
+    "the label of 20,000 nodes",
+    (label) => [RECORDS.map((i) => ({ id: `n${i}`, label })), []],
+  ],
+  [
+    "the type of 20,000 nodes",
+    (type) => [RECORDS.map((i) => ({ id: `n${i}`, label: "", type })), []],
+  ],
+  [
+    "the label of 20,000 edges",
+    (label) => [
+      [HEART],
+      RECORDS.map(() => ({ source: "a", target: "a", label })),
+    ],
+  ],
+  [
+    "the source of 20,000 edges",
+    (source) => [[HEART], RECORDS.map(() => ({ source, target: "a" }))],
+  ],
+])(
+  "one list of which no text can be made, as %s, is gone through a few times, and each record is told",
+  (_, records) => {
+    for (const last of [[], JSON.parse('{"toString":1,"valueOf":1}')]) {
+      const { list, walks } = textless(last);
+      const { issues } = usableData(...records(list));
+      expect(issues).toHaveLength(RECORDS.length);
+      // Once to see what it holds, and once to make a text of it
+      expect(walks()).toBeLessThanOrEqual(4);
+    }
+  },
+);
