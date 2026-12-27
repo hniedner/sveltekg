@@ -146,7 +146,7 @@ for (const [gestures, what, moves] of [
       await finger(drawing, "move", [by(stays, 0, far)]);
     const moved = await atRest(page, () => spots(drawing));
     await finger(drawing, "end", [], by(stays, 0, 40));
-    // As far as the finger, and each node in view alike
+    // As far as the finger
     expect(Math.round((moved.c!.y - before.c!.y) / 10)).toBe(moves ? 4 : 0);
     expect(Math.round((moved.c!.x - before.c!.x) / 10)).toBe(0);
     await expect.poll(() => atRest(page, () => spots(drawing))).toEqual(moved);
