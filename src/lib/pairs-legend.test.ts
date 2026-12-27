@@ -57,3 +57,49 @@ test("the samples change with the ground, there and back", async () => {
     expect(samples()).toEqual(colors);
   }
 });
+
+test("a legend that comes into sight on another ground, of which it has heard nothing, has the colours of that one", async () => {
+  let appear = () => {};
+  const watched = new Set<Element>();
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(told: () => void) {
+        appear = told;
+      }
+      observe = (element: Element) => watched.add(element);
+      disconnect = () => watched.clear();
+    },
+  );
+  const answer = vi.spyOn(window, "getComputedStyle");
+  answer.mockReturnValue({
+    color: LIGHT.names,
+    backgroundColor: LIGHT.drawing,
+  } as CSSStyleDeclaration);
+  const { unmount } = render(GraphLegend, { graphStyle });
+  await tick();
+  expect(samples()).toEqual(ON_LIGHT);
+  const [style] = answer.mock.results.map(({ value }) => value as object);
+  Object.assign(style, { color: DARK.names, backgroundColor: DARK.drawing });
+  appear();
+  flushSync();
+  expect(samples()).toEqual(ON_DARK);
+  expect(watched.size).toBe(1);
+  unmount();
+  expect(watched.size).toBe(0);
+  vi.unstubAllGlobals();
+});
+
+test("pairs that come later have the side of the ground, and one that is gone is followed no more", async () => {
+  grounded(DARK);
+  const { rerender } = render(GraphLegend, {
+    graphStyle: styleWith({ nodeTypes: { organ: { color: "#123456" } } }),
+  });
+  const probes = () => document.querySelectorAll(".skg-ground").length;
+  expect(probes()).toBe(0);
+  await rerender({ graphStyle });
+  expect(samples()).toEqual(ON_DARK);
+  expect(probes()).toBe(1);
+  await rerender({ graphStyle: styleWith({ nodeTypes: { organ: {} } }) });
+  expect(probes()).toBe(0);
+});

@@ -159,32 +159,41 @@ const STATES: Record<Ground, StateStyles> = {
   dark: statesOn("#f9fafb", "#374151"),
 };
 
-// Each state's fields over its default ones, as they are on this ground
-function resolveStates(
-  states: GraphStyle["states"],
-  report: Report,
+// What the application says of the states, read once for both grounds
+function givenStates(states: GraphStyle["states"], report: Report) {
+  const node = read(states, "node", report);
+  const edge = read(states, "edge", report);
+  const ofNode = (state: keyof StateStyles["node"]) =>
+    usable<NodeStyle>(fieldsOf(NODE), [read(node, state, report)], report);
+  const ofEdge = (state: keyof StateStyles["edge"]) =>
+    usable<Pick<EdgeStyle, "color" | "width">>(
+      ["color", "width"],
+      [read(edge, state, report)],
+      report,
+    );
+  return {
+    node: {
+      hovered: ofNode("hovered"),
+      selected: ofNode("selected"),
+      muted: ofNode("muted"),
+    },
+    edge: { hovered: ofEdge("hovered"), muted: ofEdge("muted") },
+  };
+}
+
+// Over the default ones of a ground, with its side of each pair
+function statesFor(
+  { node, edge }: ReturnType<typeof givenStates>,
   ground: Ground,
 ): StateStyles {
   const own = STATES[ground];
-  const node = read(states, "node", report);
-  const edge = read(states, "edge", report);
   const ofNode = (state: keyof StateStyles["node"]) => ({
     ...own.node[state],
-    ...sideOf(
-      usable<NodeStyle>(fieldsOf(NODE), [read(node, state, report)], report),
-      ground,
-    ),
+    ...sideOf(node[state], ground),
   });
   const ofEdge = (state: keyof StateStyles["edge"]) => ({
     ...own.edge[state],
-    ...sideOf(
-      usable<Pick<EdgeStyle, "color" | "width">>(
-        ["color", "width"],
-        [read(edge, state, report)],
-        report,
-      ),
-      ground,
-    ),
+    ...sideOf(edge[state], ground),
   });
   return {
     node: {
@@ -241,7 +250,7 @@ export function resolveStyles(
     issues.push({ kind: "unusable-style", field, value, of });
   const failed: Failed = (of, error) =>
     issues.push({ kind: "failed-style", of, error });
-  const states = read(rules.graphStyle, "states", report);
+  const states = givenStates(read(rules.graphStyle, "states", report), report);
   const ruled = ruledBy(rules, rules.all ?? { nodes, edges }, report);
   const given = edges.map((edge) =>
     givenEdgeStyle(edge, rules, report, failed, ruled.edge),
@@ -255,8 +264,8 @@ export function resolveStyles(
     // What cannot be used in it is told for each node already
     size: merge(NODE, [[read(rules.graphStyle, "node", unheard)]], unheard)
       .size,
-    states: resolveStates(states, report, "light"),
-    onDark: resolveStates(states, unheard, "dark"),
+    states: statesFor(states, "light"),
+    onDark: statesFor(states, "dark"),
     edgeLabels: typeLabelsOf(rules.typeLabels).edge,
     issues,
   };

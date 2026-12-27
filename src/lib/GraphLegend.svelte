@@ -144,6 +144,8 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
       class="skg-sample skg-ground"
       aria-hidden="true"
       {@attach followGround((now) => (ground = now))}
-    ></span>
+    >
+      <span></span>
+    </span>
   {/if}
 </div>

@@ -165,3 +165,35 @@ test("a half pair that a callback answers is told with its node", async () => {
   expect(issues()).toStrictEqual([issue("color", HALF, NODES[0])]);
   expect(graph.nodes("color").a).toBe(UNDER);
 });
+
+test("each of several pairs that cannot be used is told, and a developer reads what stands in them", async () => {
+  const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  const [one, other] = [{ light: "#111111" }, { light: "red", dark: "red" }];
+  const graphStyle = {
+    nodeTypes: { organ: { color: one } },
+    edge: { color: other },
+  };
+  const { issues } = await told(graphStyle);
+  expect(issues()).toHaveLength(2);
+  expect(issues()).toEqual(
+    expect.arrayContaining([issue("color", one), issue("color", other)]),
+  );
+  await told(graphStyle, { ondataissue: undefined });
+  expect(warned.mock.calls.map(([text]) => text as string).sort()).toEqual([
+    'SvelteKG: the style\'s color cannot be the pair of light "#111111" and dark nothing.',
+    'SvelteKG: the style\'s color cannot be the pair of light "red" and dark "red".',
+  ]);
+});
+
+test("a state's pair is read once, for both grounds", async () => {
+  let reads = 0;
+  const color = {
+    dark: PAIR.dark,
+    get light() {
+      reads += 1;
+      return PAIR.light;
+    },
+  };
+  await told({ states: { node: { selected: { color } } } });
+  expect(reads).toBe(1);
+});

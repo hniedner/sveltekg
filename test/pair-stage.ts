@@ -28,11 +28,17 @@ const computed = window.getComputedStyle.bind(window);
 
 /** Gives every element these colours. What it returns gives them others, of which the elements hear */
 export function grounded(start: Ground): (next: Ground) => void {
-  let now = start;
-  const given: Record<string, () => string> = {
-    color: () => now.names,
-    backgroundColor: () => now.drawing,
-    "background-color": () => now.drawing,
+  let [before, now] = [start, start];
+  let isRunning = false;
+  // As a browser computes it: while a transition runs, what has one is still as it was
+  const seenBy = (element: Element) =>
+    isRunning && /\dms/.test((element as HTMLElement).style.transition)
+      ? before
+      : now;
+  const given: Record<string, (element: Element) => string> = {
+    color: (element) => seenBy(element).names,
+    backgroundColor: (element) => seenBy(element).drawing,
+    "background-color": (element) => seenBy(element).drawing,
     fontSize: () => "16px",
     fontFamily: () => "serif",
   };
@@ -41,10 +47,10 @@ export function grounded(start: Ground): (next: Ground) => void {
       new Proxy(computed(element, pseudo), {
         get(own, name) {
           if (typeof name === "string" && Object.hasOwn(given, name))
-            return given[name]();
+            return given[name](element);
           if (name === "getPropertyValue")
             return (property: string) =>
-              given[property]?.() ?? own.getPropertyValue(property);
+              given[property]?.(element) ?? own.getPropertyValue(property);
           const value: unknown = Reflect.get(own, name);
           return typeof value === "function"
             ? (value.bind(own) as unknown)
@@ -53,9 +59,11 @@ export function grounded(start: Ground): (next: Ground) => void {
       }),
   );
   return (next) => {
-    now = next;
+    [before, now] = [now, next];
+    isRunning = true;
     for (const element of document.querySelectorAll("*"))
       element.dispatchEvent(new Event("transitionrun"));
+    isRunning = false;
   };
 }
 

@@ -354,6 +354,11 @@
   pointer-events: none;
 }
 
+/* Has the colours of the one around it, and transitions, by which it tells of others */
+.skg-ground-heard {
+  background-color: inherit;
+}
+
 .skg-search {
   display: flex;
   flex-wrap: wrap;

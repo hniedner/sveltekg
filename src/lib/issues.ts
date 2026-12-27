@@ -1,6 +1,6 @@
 import { DEV } from "esm-env";
 import { untrack } from "svelte";
-import { givenOf } from "./data.js";
+import { givenOf, quiet } from "./data.js";
 import { written } from "./label-text.js";
 import { own } from "./own.js";
 import type { DataIssue } from "./types.ts";
@@ -17,6 +17,17 @@ const inWords = (value: unknown) =>
   isWord(value)
     ? `"${written(value as string)}"`
     : `of the type ${typeof value}`;
+
+// Its sides tell one pair of colours from another
+const sideIn = (side: unknown) =>
+  side === undefined ? "nothing" : inWords(side);
+const inPair = (value: unknown) =>
+  quiet(() => {
+    const { light, dark } = value as Record<string, unknown>;
+    return light === undefined && dark === undefined
+      ? undefined
+      : `the pair of light ${sideIn(light)} and dark ${sideIn(dark)}`;
+  });
 
 // It is whole in the issue. An end of an edge may be a long list that thousands of edges have: no text is made of that
 const idOf = (id: unknown) => {
@@ -71,7 +82,7 @@ const PARTS: {
     of ?? GRAPH,
     value instanceof Error
       ? `the style's ${field} cannot be read: ${written(value.message)}`
-      : `the style's ${field} cannot be ${inWords(value)}`,
+      : `the style's ${field} cannot be ${inPair(value) ?? inWords(value)}`,
   ],
 };
 
