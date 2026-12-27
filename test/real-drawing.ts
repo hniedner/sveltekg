@@ -149,6 +149,8 @@ export async function realGraph(at: At, props: Props = {}, on: Browser = {}) {
     show: (showNode: (node: GraphNode) => boolean) =>
       view.rerender({ showNode } as never).then(settle),
     hold,
+    /** The application takes the graph off the page */
+    leave: () => view.unmount(),
     // The pointer, as the library tells of it
     drag(dx: number, dy: number): void {
       const held = hold();

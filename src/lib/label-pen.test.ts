@@ -154,3 +154,19 @@ test("after the label of an edge a name is written where it belongs, upright", (
   expect(name.y).toBe(AT.y);
   expect(name.font).not.toContain("italic");
 });
+
+// The stylesheet hands each token on to a property by which the browser computes it (src/lib/styles.css)
+test.each([
+  ["--skg-pill", "outlineColor", "plate"],
+  ["--skg-pill-text", "textDecorationColor", "fill"],
+] as const)(
+  "a colour of the application's in %s is painted on the pills",
+  (token, computed, does) => {
+    const { it, element, of } = pen();
+    element.style.setProperty(token, "rgb(0, 64, 128)");
+    element.style[computed] = "rgb(0, 64, 128)";
+    it.begin(SIDES);
+    it.block(block(["one"]), AT, "pill", { color: "#ff0000" });
+    expect(of(does)[0].colour).toBe("rgb(0, 64, 128)");
+  },
+);
