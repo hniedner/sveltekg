@@ -1,5 +1,5 @@
 // The edges as a search finds and writes them.
-import { edgeKeys, givenOf, knownAs, type GraphData } from "./data.js";
+import { givenOf, knownAs, repeats, type GraphData } from "./data.js";
 import { fold, ranked, rankIn } from "./find.js";
 import { kept, seenIn, written } from "./label-text.js";
 import { textOfType } from "./type-labels.js";
@@ -12,8 +12,6 @@ export const idTextOf = (id: string): string => kept(String(givenOf(id)));
 
 /** An edge as it reads in a list */
 export interface EdgeLine {
-  /** The same for the same edge, also in other data */
-  readonly key: string;
   readonly edge: GraphEdge;
   readonly from: string;
   readonly relation: string;
@@ -46,26 +44,18 @@ function once<Made>(make: (text: string) => Made): (text: string) => Made {
   };
 }
 
-/** What tells the edges apart, for as long as a search is on the page */
-export type EdgeKeys = ReturnType<typeof edgeKeys>;
-
 /** Each edge once, as it is drawn: real data often have one several times */
-export function foldEdges(
-  { nodes, edges }: GraphData,
-  words: Words,
-  keyOf: EdgeKeys,
-): Folded[] {
+export function foldEdges({ nodes, edges }: GraphData, words: Words): Folded[] {
   const names = new Map(nodes.map((node) => [node.id, written(titleOf(node))]));
   const folded = once(fold);
-  const seen = new Set<string>();
-  const lineOf = (edge: GraphEdge, key: string): Folded => {
+  const isRepeated = repeats();
+  const lineOf = (edge: GraphEdge): Folded => {
     const own = seenIn(edge.label) ? kept(edge.label!) : "";
     const type = textOfType(words, edge.type) ?? "";
     const [from, to] = [names.get(edge.source)!, names.get(edge.target)!];
     const relation = own || type;
     return {
       line: {
-        key,
         edge,
         from,
         relation,
@@ -80,12 +70,7 @@ export function foldEdges(
       whole: [from, relation, to].map(folded).filter(Boolean).join(" "),
     };
   };
-  return edges.flatMap((edge) => {
-    const key = keyOf(edge, edge.type, edge.label);
-    if (seen.has(key)) return [];
-    seen.add(key);
-    return [lineOf(edge, key)];
-  });
+  return edges.flatMap((edge) => (isRepeated(edge) ? [] : [lineOf(edge)]));
 }
 
 // Across the whole line, but not in the name of a node alone, which would bring all its edges

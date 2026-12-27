@@ -130,6 +130,18 @@ export function edgeKeys(): (
       .join(" ");
 }
 
+/** Tells for each edge in turn whether the same one has come before: real data often have an edge several times */
+export function repeats(): (edge: GraphEdge) => boolean {
+  const seen = new Set<string>();
+  const keyOf = edgeKeys();
+  return (edge) => {
+    const key = keyOf(edge, edge.type, edge.label);
+    const isSeen = seen.has(key);
+    seen.add(key);
+    return isSeen;
+  };
+}
+
 const isId = (id: unknown): id is string =>
   typeof id === "string" || typeof id === "number";
 

@@ -431,15 +431,6 @@
   font-weight: 600;
 }
 
-/* From the source to the target where one reads from right to left too: a browser does not turn an arrow by itself */
-.skg-to {
-  display: inline-block;
-}
-
-[dir="rtl"] .skg-to {
-  transform: scaleX(-1);
-}
-
 .skg-option {
   padding: 0.375rem 0.5rem;
   line-height: 1.25rem;

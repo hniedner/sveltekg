@@ -235,7 +235,10 @@ test.each([
   [1, 1],
   [2.5, 2],
   [null, 10],
-  [Number.NaN, 10],
+  [undefined, 10],
+  ["5", 5],
+  [-1, 0],
+  [Number.NaN, 0],
 ])("with a limit of %s there are %i matches at first", async (limit, count) => {
   open({ nodes: cells(12), limit });
   await type("cell");
@@ -248,4 +251,18 @@ test("a limit of 1 still shows one of each kind", async () => {
   open({ nodes: cells(3), edges: links(3), limit: 1 });
   await type("cell");
   expect(texts()).toHaveLength(4);
+});
+
+test("the active match stays when the edges come while the list is open, and the nodes that are there stay too", async () => {
+  const { rerender } = open({ nodes: cells(20), edges: [] });
+  await type("cell");
+  for (let i = 0; i < 8; i += 1) await press("ArrowDown");
+  expect(active()).toBe("Cell 7");
+  await rerender({ edges: links(20) });
+  expect(active()).toBe("Cell 7");
+  const [ofNodes, ofEdges] = ["Nodes", "Edges"].map((name) =>
+    all(screen.getByRole("group", { name })),
+  );
+  expect(ofNodes).toHaveLength(11);
+  expect(ofEdges.length).toBeGreaterThan(1);
 });

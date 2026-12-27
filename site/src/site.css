@@ -251,3 +251,7 @@ button:not([class]) {
   width: 600px;
   height: 500px;
 }
+
+.left-to-right {
+  direction: ltr;
+}

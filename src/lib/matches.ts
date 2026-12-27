@@ -51,7 +51,7 @@ export interface Group {
   readonly from: number;
 }
 
-/** How many of each are to be shown, once the user has asked for more */
+/** How many of each are to be shown at least, once the user has asked for more or gone into the list */
 export type Shown = Readonly<Partial<Record<Of, number>>>;
 
 const DEFAULT = 10;
@@ -64,8 +64,8 @@ export const nextOf = (shown: number, total: number): number =>
 
 // Of ten, five of each kind, and what one does not need is the other's. Each that has a match shows one
 function firstOf(limit: unknown, nodes: number, edges: number) {
-  const most =
-    typeof limit === "number" && limit >= 0 ? Math.floor(limit) : DEFAULT;
+  // Nothing given is ten, and what is no number none
+  const most = Math.max(0, Math.floor(Number(limit ?? DEFAULT) || 0));
   if (most === 0) return { nodes: 0, edges: 0 };
   const forNodes = Math.max(Math.ceil(most / 2), most - edges);
   const first = Math.min(nodes, forNodes);
@@ -94,13 +94,17 @@ function nodeEntries(nodes: readonly GraphNode[], ids: Numbers): Entry[] {
 }
 
 // The type where it is why the edge is found, or tells it from one that looks the same, and the ids where that does not
-function edgeEntries(lines: readonly EdgeLine[]): Entry[] {
+function edgeEntries(
+  lines: readonly EdgeLine[],
+  keyOf: ReturnType<typeof edgeKeys>,
+): Entry[] {
   const looks = lines.map(({ from, relation, to }) =>
     [from, relation, to].map(looksOf).join(APART),
   );
   const isAlike = areAlike(looks);
   const isTwin = areAlike(looks.map((look, i) => look + APART + lines[i].type));
-  return lines.map(({ edge, key, from, relation, to, type, isByType }, i) => {
+  return lines.map(({ edge, from, relation, to, type, isByType }, i) => {
+    const key = `edge ${keyOf(edge, edge.type, edge.label)}`;
     const ids = isTwin(i) ? [edge.source, edge.target].map(idTextOf) : [];
     const own = isAlike(i) || isByType ? [type].filter(Boolean) : [];
     const parts = [from, relation, to].filter(Boolean);
@@ -128,6 +132,7 @@ interface Asked {
 
 /** Finds what matches. What it knows entries by stays the same when the data are others */
 export class Matches {
+  // Of what has been in the list, and not of all that is searched
   readonly #ids = new Numbers();
   readonly #keyOf = edgeKeys();
 
@@ -143,21 +148,25 @@ export class Matches {
     const words = typeLabelsOf(typeLabels).edge;
     return {
       nodes: nodesFor(data.nodes, wanted),
-      edges: edgesFor(foldEdges(data, words, this.#keyOf), wanted),
+      edges: edgesFor(foldEdges(data, words), wanted),
     };
   }
 
   /** What of them the list shows */
   groups({ nodes, edges }: Found, limit: unknown, shown: Shown): Group[] {
     const first = firstOf(limit, nodes.length, edges.length);
-    const some = nodes.slice(0, shown.nodes ?? first.nodes);
-    const lines = edges.slice(0, shown.edges ?? first.edges);
+    const some = nodes.slice(0, Math.max(first.nodes, shown.nodes ?? 0));
+    const lines = edges.slice(0, Math.max(first.edges, shown.edges ?? 0));
     const ofNodes = groupOf(
       "nodes",
       nodeEntries(some, this.#ids),
       nodes.length,
     );
-    const ofEdges = groupOf("edges", edgeEntries(lines), edges.length);
+    const ofEdges = groupOf(
+      "edges",
+      edgeEntries(lines, this.#keyOf),
+      edges.length,
+    );
     return [
       { ...ofNodes, from: 0 },
       { ...ofEdges, from: ofNodes.entries.length },

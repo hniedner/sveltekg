@@ -43,13 +43,17 @@
 
 <main dir={page === "search-edges-rtl" ? "rtl" : "ltr"}>
   <h1>SvelteKG test site: search for edges</h1>
-  <GraphSearch
-    {nodes}
-    {edges}
-    onchoose={({ id }: GraphNode) => events.push(`chose ${id}`)}
-    onchooseedge={({ source, target }: GraphEdge) =>
-      events.push(`chose edge ${source} ${target}`)}
-  />
+  <div dir={page === "search-edges-within" ? "rtl" : undefined}>
+    <div class={page === "search-edges-within" ? "left-to-right" : undefined}>
+      <GraphSearch
+        {nodes}
+        {edges}
+        onchoose={({ id }: GraphNode) => events.push(`chose ${id}`)}
+        onchooseedge={({ source, target }: GraphEdge) =>
+          events.push(`chose edge ${source} ${target}`)}
+      />
+    </div>
+  </div>
   <ul aria-label="Events">
     {#each events as event, index (index)}
       <li>{event}</li>

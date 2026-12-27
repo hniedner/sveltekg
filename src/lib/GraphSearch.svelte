@@ -75,9 +75,13 @@ A field that finds nodes by their label or id, and edges by their label or type.
   const idOf = (index: number) => `${id}-${index}`;
 
   let list = $state<HTMLElement>();
+  let input = $state<HTMLElement>();
+  // A browser does not turn an arrow by itself where one reads from right to left
+  let arrow = $state("→");
 
   function ask(): void {
     asking = true;
+    arrow = getComputedStyle(input!).direction === "rtl" ? "←" : "→";
     // The best matches are at the top
     if (list) list.scrollTop = 0;
     shown = {};
@@ -95,6 +99,8 @@ A field that finds nodes by their label or id, and edges by their label or type.
 
   function mark(index: number): void {
     active = entries[index].key;
+    // What is there stays, also when the other kind comes with data that are on their way
+    shown = Object.fromEntries(groups.map((group) => [group.of, group.shown]));
     optionAt(index)?.scrollIntoView({ block: "nearest" });
   }
 
@@ -188,7 +194,7 @@ A field that finds nodes by their label or id, and edges by their label or type.
       {words.more(entry.count)}
     {:else}
       {#each entry.parts as part, place (place)}
-        {#if place > 0}<span class="skg-to" aria-hidden="true">→</span>{/if}
+        {#if place > 0}<span aria-hidden="true">{arrow}</span>{/if}
         <bdi>{part}</bdi>
       {/each}
       {#each entry.beside as text, place (place)}
@@ -202,6 +208,7 @@ A field that finds nodes by their label or id, and edges by their label or type.
   <label for={id}>{label}</label>
   <div class="skg-search-field">
     <input
+      bind:this={input}
       {id}
       class="skg-input"
       type="text"

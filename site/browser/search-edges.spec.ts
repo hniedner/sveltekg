@@ -141,6 +141,11 @@ async function headBetween(option: Locator, one: Locator, other: Locator) {
 for (const [query, direction, towards] of [
   ["search-edges", "left to right", "right"],
   ["search-edges-rtl", "right to left", "left"],
+  [
+    "search-edges-within",
+    "left to right by CSS, in a page that is read from right to left",
+    "right",
+  ],
 ] as const) {
   test(`read from ${direction}, both arrows of an edge point from its source to its target`, async ({
     page,
