@@ -364,6 +364,19 @@ test("on a dark page a light surface token alone, or a dark name token alone, gi
   await expect.poll(() => readable(page)).toBeGreaterThan(INK);
 });
 
+test("a surface token that a script changes alone is followed at once, by the outline of the names too", async ({
+  page,
+}) => {
+  await open(page, "scheme&label=%23767676&drawing=%23181818");
+  const wanted = await full(page);
+  await open(page, "scheme&label=%23767676");
+  await expect.poll(() => differs(page, wanted)).toBeGreaterThan(0.1);
+  await page.evaluate(() =>
+    document.documentElement.style.setProperty("--skg-drawing", "#181818"),
+  );
+  await expect.poll(() => differs(page, wanted)).toBeLessThan(0.001);
+});
+
 // The share of the pixels that something is drawn on in one of the two only, whatever its colour
 function elsewhere(one: Picture, other: Picture) {
   const isDrawn = (shown: Picture, x: number, y: number) =>
