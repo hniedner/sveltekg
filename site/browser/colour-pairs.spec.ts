@@ -15,10 +15,11 @@ import {
 import { SWITCHES } from "./schemes.ts";
 
 // By the page's order of types: of the nodes, then of the first type of edges, whose head has the line's colour
-const LIGHT = ["#1d4ed8", "#9a3412", "#166534", "#7e22ce", "#9d174d"];
+const LIGHT = ["#0f766e", "#9a3412", "#166534", "#7e22ce", "#9d174d"];
 const DARK = ["#93c5fd", "#fdba74", "#86efac", "#d8b4fe", "#f9a8d4"];
+// Each far from the colour that a node has without a style
 const ORGANS: Record<"light" | "dark", Rgb> = {
-  light: [29, 78, 216],
+  light: [15, 118, 110],
   dark: [147, 197, 253],
 };
 
@@ -145,20 +146,24 @@ for (const [name, property, away] of [
     await expect.poll(() => samples(page)).toEqual(DARK);
   });
 
-test("what the legend knows the ground by takes no room and brings no scroll bar", async ({
+// The pane has no position of its own, so that what is positioned in it is not cut off by it
+test("what the legend knows the ground by lengthens no page, far down in a pane that scrolls", async ({
   page,
 }) => {
   await open(page);
-  const over = await legendOf(page).evaluate((legend) => {
+  const [withIt, without] = await legendOf(page).evaluate((legend) => {
     const pane = legend.parentElement!;
+    pane.style.setProperty("position", "static");
     pane.style.setProperty("overflow", "auto");
-    pane.style.setProperty("height", "fit-content");
-    return [
-      pane.scrollHeight - pane.clientHeight,
-      pane.scrollWidth - pane.clientWidth,
-    ];
+    pane.style.setProperty("height", "200px");
+    legend.style.setProperty("margin", "5000px 0 0 5000px");
+    const root = document.documentElement;
+    const size = () => [root.scrollWidth, root.scrollHeight];
+    const before = size();
+    legend.querySelector<SVGElement | HTMLElement>(".skg-ground")!.remove();
+    return [before, size()];
   });
-  expect(over).toEqual([0, 0]);
+  expect(withIt).toEqual(without);
 });
 
 test("a picture that is asked for in the same step as the change has the colours of the new ground", async ({

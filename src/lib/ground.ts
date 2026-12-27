@@ -42,8 +42,8 @@ export function pageOf({
   return { drawing: ground, label: over(label, ground) };
 }
 
-// From so much brightness on, of 255, by the usual weights of the channels. On a strong colour or a middle grey light lines
-// are seen better than dark ones, though black is read better there than white
+// Light is what is brighter than the middle grey, of 255, by the usual weights of the channels. On a strong colour or a
+// middle grey light lines are seen better than dark ones, though black is read better there than white
 const BRIGHT = 128;
 
 export function groundOf({ drawing: [red, green, blue] }: Page): Ground {

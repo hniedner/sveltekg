@@ -65,7 +65,7 @@
   const STYLES: Record<string, GraphStyle> = {
     "scheme-pairs": {
       nodeTypes: {
-        concept: pair("#1d4ed8", "#93c5fd"),
+        concept: pair("#0f766e", "#93c5fd"),
         process: pair("#9a3412", "#fdba74"),
         agent: pair("#166534", "#86efac"),
         place: pair("#7e22ce", "#d8b4fe"),
