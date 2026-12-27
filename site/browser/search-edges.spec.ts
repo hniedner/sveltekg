@@ -49,6 +49,30 @@ test("a double click on Show more shows more and chooses nothing", async ({
   expect(errors).toEqual([]);
 });
 
+test("a marked match that the data put elsewhere in the list is in sight there, and the page stays where it is", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 300 });
+  const { field, group, more, events } = await open(page);
+  await field.fill("vessel");
+  await more("Nodes").click();
+  const nodes = group("Nodes").getByRole("option");
+  await expect(nodes).toHaveCount(12);
+  for (let i = 0; i < 6; i++) await field.press("ArrowDown");
+  const marked = page.getByRole("option", { selected: true });
+  await expect(marked).toHaveText("Vessel 12");
+  const top = await page.evaluate(() => window.scrollY);
+  for (const place of [0, 11]) {
+    await field.press("F2");
+    await expect(nodes.nth(place)).toHaveText("Vessel 12");
+    await expect(marked).toHaveText("Vessel 12");
+    await expect(marked).toBeInViewport({ ratio: 0.9 });
+  }
+  expect(await page.evaluate(() => window.scrollY)).toBe(top);
+  await field.press("Enter");
+  await expect(events).toHaveText(["chose v12"]);
+});
+
 test("a finger's tap on Show more shows more, and the first new match is active and in sight", async ({
   page,
 }) => {

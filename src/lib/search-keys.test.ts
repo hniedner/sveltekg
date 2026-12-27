@@ -69,6 +69,47 @@ test("an option that becomes active is brought into view, by no more than that t
   expect(scrolled.mock.calls).toEqual([[{ block: "nearest" }]]);
 });
 
+// jsdom has no layout: a list of 100 px, at 50, whose options of 40 px stand in their order
+test.each([
+  ["above what is seen", 200, 0, 0],
+  ["below it", 0, 5, 140],
+  ["partly in it", 0, 2, 20],
+  ["in it", 0, 1, 0],
+])(
+  "a marked match that the data put %s is brought there by the list alone",
+  async (_, from, place, to) => {
+    const many = Array.from({ length: 6 }, (_, i) => ({
+      id: `${i}`,
+      label: `Aorta ${i}`,
+    }));
+    const { rerender } = render(GraphSearch, {
+      nodes: many,
+      onchoose: vi.fn(),
+    });
+    await type("aor");
+    const list = screen.getByRole("listbox");
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        if (this === list) return new DOMRect(0, 50, 100, 100);
+        const index = screen
+          .getAllByRole("option")
+          .indexOf(this as HTMLElement);
+        return new DOMRect(0, 50 + index * 40 - list.scrollTop, 100, 40);
+      },
+    );
+    for (let i = 0; i < 4; i++)
+      await fireEvent.keyDown(field(), { key: "ArrowDown" });
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    list.scrollTop = from;
+    const others = many.filter((node) => node !== many[3]);
+    await rerender({ nodes: others.toSpliced(place, 0, many[3]) });
+    const marked = screen.getByRole("option", { selected: true });
+    expect(screen.getAllByRole("option").indexOf(marked)).toBe(place);
+    expect(list.scrollTop).toBe(to);
+    expect(scrolled).not.toHaveBeenCalled();
+  },
+);
+
 test("in a shadow root, whose elements the document does not find, the arrows go through the options too", async () => {
   const failed = vi.fn((event: Event) => event.preventDefault());
   window.addEventListener("error", failed);

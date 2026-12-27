@@ -146,6 +146,16 @@ A field that finds nodes by their label or id, and edges by their label or type.
     optionAt(index)?.scrollIntoView({ block: "nearest" });
   }
 
+  // Data that come may put the marked one elsewhere, and Enter would choose what nobody sees. The list alone is scrolled:
+  // the user has not asked for anything, and may have moved the page
+  $effect(() => {
+    const option = optionAt(at);
+    if (!list || !option) return;
+    const [seen, its] = [list, option].map((it) => it.getBoundingClientRect());
+    list.scrollTop +=
+      Math.min(0, its.top - seen.top) + Math.max(0, its.bottom - seen.bottom);
+  });
+
   // The first that comes stands where the entry was, and is active
   function showMore(entry: Entry & { kind: "more" }): void {
     const { of, count } = entry;
