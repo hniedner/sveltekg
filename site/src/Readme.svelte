@@ -11,7 +11,7 @@
     type GraphStyle,
   } from "@coding_doc/sveltekg";
 
-  // ?case=readme is the page in the README's picture (docs/images/graph.png): the parts together, on a small terminology
+  // ?case=readme is the page in the picture docs/images/graph.png, which the README had up to 0.2.1 and npm still shows: the parts together, on a small terminology
   const terms: [string, string, string?][] = [
     ["Organ system", "system"],
     ["Circulatory system", "system", "Organ system"],

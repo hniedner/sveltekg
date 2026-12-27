@@ -27,6 +27,7 @@
     "type": "git",
     "url": "git+https://github.com/hniedner/sveltekg.git"
   },
+  "homepage": "https://hniedner.github.io/sveltekg/",
   "bugs": "https://github.com/hniedner/sveltekg/issues",
   "type": "module",
   "exports": {
@@ -65,7 +66,7 @@
     "suppressions": "sh scripts/suppressions.sh",
     "test": "vitest run --coverage",
     "test:browser": "playwright test",
-    "site:build": "vite build --config site/vite.config.ts",
+    "site:build": "vite build --config site/vite.config.ts && vite build --config site/demo/vite.config.ts",
     "site:serve": "node site/server.ts",
     "consumer": "pnpm run package && sh scripts/consumer.sh reports/pack/*.tgz",
     "mutation": "stryker run",

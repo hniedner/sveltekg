@@ -7,9 +7,10 @@ How to use the parts of `@coding_doc/sveltekg`. The [README](../README.md) has t
 - [Layouts](#layouts) and [a layout of your own](#a-layout-of-your-own)
 - [State and events](#state-and-events)
 - [Opening nodes and other data](#opening-nodes-and-other-data)
-- [Parts](#parts)
+- [Parts](#parts) and [all of them together](#all-parts-together)
 - [Methods](#methods)
 - [Keyboard and text](#keyboard-and-text)
+- [What it costs](#what-it-costs) and [where it was tried](#where-it-was-tried)
 - [Where a browser draws slowly or not at all](#where-a-browser-draws-slowly-or-not-at-all)
 - [Size, tokens and classes](#size-tokens-and-classes)
 - [Words](#words)
@@ -417,6 +418,67 @@ passed over, and is marked again when it is back. Clear it yourself where a pane
 
 - **What else you put between the tags** of `GraphView` lies over the drawing, positioned by your own rules.
 
+### All parts together
+
+The application holds the state and passes it in: a click selects nothing by itself.
+
+```svelte
+<script lang="ts">
+  import {
+    GraphLayoutChooser,
+    GraphLegend,
+    GraphMinimap,
+    GraphSearch,
+    GraphView,
+    type GraphEdge,
+    type GraphLayout,
+    type GraphNode,
+  } from "@coding_doc/sveltekg";
+
+  interface Concept extends GraphNode {
+    code: string;
+  }
+  const { nodes, edges }: { nodes: Concept[]; edges: GraphEdge[] } = $props();
+
+  const graphStyle = {
+    nodeTypes: {
+      organ: { color: "#b91c1c" },
+      region: { color: "#1d4ed8", shape: "square" },
+    },
+    edgeTypes: { "part of": { color: "#15803d" } },
+  } as const;
+
+  let graph = $state<GraphView<Concept, GraphEdge>>();
+  let layout = $state<GraphLayout>("hierarchy");
+  let selected = $state<string[]>([]);
+
+  function choose({ id }: Concept) {
+    selected = [id];
+    graph?.flyTo(id);
+  }
+</script>
+
+<GraphSearch {nodes} onchoose={choose} />
+<GraphLayoutChooser
+  layouts={["hierarchy", "radial", "force"]}
+  {layout}
+  onchoose={(chosen) => (layout = chosen)}
+/>
+<GraphView
+  bind:this={graph}
+  {nodes}
+  {edges}
+  {graphStyle}
+  {layout}
+  {selected}
+  label="Anatomy"
+  onnodeclick={choose}
+>
+  <GraphMinimap />
+</GraphView>
+<GraphLegend {graphStyle} />
+```
+
 ### A search for edges
 
 Give `GraphSearch` the `edges` and `onchooseedge` too, and it finds both. An edge is found by its `label` and by its `type`, in
@@ -654,6 +716,22 @@ which then scrolls in itself. On paper it is whole, but in a pane that the graph
 
 With `prefers-reduced-motion` nothing glides, and a notice stands until a `force` layout is at its end.
 
+## What it costs
+
+`GraphView` adds about 18 kB to a page (compressed, without Svelte). The drawing and the layouts, about 168 kB, are loaded when a
+graph is shown.
+
+It is drawn with WebGL2 by [sigma](https://www.sigmajs.org/), for graphs of a few thousand nodes. On a fast Mac 2,000 are on the screen
+with their labels in less than half a second, 5,000 in less than one. On Windows the first graph that a browser shows takes longer,
+about 1.4 seconds without a graphics card, since the drawing's programs are made for it first. `force` then goes on settling, for
+about 3 seconds at 2,000 and 7.5 at 5,000. The view moves smoothly at both; while it zooms, up to a third of the frames come late.
+
+## Where it was tried
+
+It supports Chrome and Edge 114, Firefox 128 and Safari 17 or later. That floor is held by a lint rule and the type check's library
+level only; the tests run the current Chromium, Firefox and WebKit. By hand it was tried with one screen reader, VoiceOver on a Mac, on
+a build of 22 December 2026, and not with NVDA or JAWS; and in Safari on a Mac and on an iPhone on 26 December 2026.
+
 ## Where a browser draws slowly or not at all
 
 Without a graphics card some browsers draw WebGL2 in software. Where they tell of it, as Chrome and Edge do and Firefox does not,
@@ -689,6 +767,12 @@ A drawing that could not be loaded, as when the network failed for a moment, is 
 component is mounted anew, by a `{#key}` around it for example.
 
 ## Size, tokens and classes
+
+Import the stylesheet once, in the layout of your application for example:
+
+```js
+import "@coding_doc/sveltekg/styles.css";
+```
 
 `--skg-height` is the height of the drawing; it is as wide as the element around it. As a percentage it is the height of the
 graph with the line of its text, as a share of the element around it.
@@ -819,7 +903,7 @@ Tried with SvelteKit 3.7 in Chromium, Firefox and WebKit. Where another version 
 names its hash. If you leave the style refused, there is a message in the console, and in Firefox the page's title stands in the
 page after a change of route.
 
-The drawing library is loaded in the browser only. **A server's page has the names and types of all nodes in its source**, so hand
+The drawing library is loaded in the browser only. **A server's page has the names and types of all nodes in its source**, but for those that `showNode` hides, and what SvelteKit's `load` answers stands there whole, the hidden ones too. So hand
 over there only what the visitor may read, or render the graph in the browser only: in SvelteKit within `{#if browser}`, with
 `browser` from `$app/env` (`$app/environment` in SvelteKit 2) and a height for the element around it, as the room for the drawing then comes with the script. It has the graph as text, under its summary and in words alone,
 up to 5,000 nodes and edges together and up to 500,000 letters, counted as they are written there: a name in its own entry with its first
