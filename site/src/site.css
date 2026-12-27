@@ -252,6 +252,43 @@ button:not([class]) {
   height: 500px;
 }
 
+/* Pills.svelte: what an application may set around its graph, and on it */
+.pills-around {
+  --skg-height: 440px;
+}
+.pills-orange-label {
+  --skg-label: #a04000;
+}
+.pills-peach-label {
+  --skg-label: #ffc080;
+}
+.pills-ink-label {
+  --skg-label: #1f2937;
+}
+.pills-grey-label {
+  --skg-label: #757575;
+}
+.pills-pale-label {
+  --skg-label: #999999;
+}
+.pills-night {
+  --skg-drawing: #203040;
+  --skg-label: #ffffff;
+}
+.pills-clear {
+  --skg-drawing: transparent;
+}
+.pills-on-graph .skg,
+.pills-navy {
+  --skg-pill: #004080;
+}
+.pills-sun {
+  --skg-pill: #ffe000;
+}
+.pills-lime {
+  --skg-pill-text: #00ff00;
+}
+
 .left-to-right {
   direction: ltr;
 }

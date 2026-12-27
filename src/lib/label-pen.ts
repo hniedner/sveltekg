@@ -2,25 +2,31 @@ import { knownAs } from "./data.js";
 import type { Place } from "./layout/place.ts";
 import { BEYOND, shorten } from "./label-text.js";
 import type { Spot } from "./names/spots.ts";
+import { pillLooks, type PillLook } from "./pill-look.js";
 
 // Of a line of text, in heights of its font
 const LINE = 1.2;
 // Of the outline, half of which lies outside of the letters, in pixels
 const OUTLINE = 3;
 
-/** What a text stands on: nothing, a plate that covers what is under it, or a pill, whose border may be strong */
+/** What a text stands on: nothing, a plate that covers what is under it, or a pill, which may be turned round */
 export type Under = "nothing" | "plate" | "pill" | "strong pill";
 
 // The corners of a pill, in pixels, and how much less high it is than its lines, which leave more free than letters need
-const ROUND = 4;
+const ROUND = 5;
 const LESS = 0.14;
 // Over or under its node it stands at that end of its lines which is nearer to the node, y downwards
 const NEARER: Record<string, number> = { above: LESS / 2, below: -LESS / 2 };
-// Its border, in the colour of the label: how wide, and how much of that shows
-const BORDERS = {
-  pill: { width: 1, alpha: 0.3 },
-  "strong pill": { width: 1.75, alpha: 1 },
-};
+// Of its border and that of an edge's label, in pixels
+const BORDER = 1;
+/** The properties by which the element has the ground of pills and their letters: it uses them for nothing else */
+export const TOKENS = {
+  "--skg-pill": "outline-color",
+  "--skg-pill-text": "text-decoration-color",
+} as const;
+// As the browser computes the colour, and nothing where the token is not set
+const tokenIn = (style: CSSStyleDeclaration, token: keyof typeof TOKENS) =>
+  style.getPropertyValue(token).trim() && style.getPropertyValue(TOKENS[token]);
 // Beside the label of an edge
 const BESIDE = 5;
 
@@ -85,6 +91,10 @@ export class Pen {
   readonly #context: CanvasRenderingContext2D;
   /** It follows the element */
   readonly #style: CSSStyleDeclaration;
+  readonly #looks = pillLooks();
+  // The colours of the letters and of what is under them, read once for each picture
+  #letters = "";
+  #ground = "";
   readonly #measure = (text: string) =>
     this.#context.measureText(apart(text)).width;
   readonly #widths = remembered(this.#measure);
@@ -159,8 +169,19 @@ export class Pen {
     context.textBaseline = "middle";
     context.lineJoin = "round";
     context.lineWidth = OUTLINE;
-    context.strokeStyle = this.#style.backgroundColor;
+    this.#takeColors();
     return this.takeFont();
+  }
+
+  #takeColors(): void {
+    this.#letters = this.#style.color;
+    this.#ground = this.#style.backgroundColor;
+    this.#looks.take({
+      label: this.#letters,
+      drawing: this.#ground,
+      pill: tokenIn(this.#style, "--skg-pill"),
+      text: tokenIn(this.#style, "--skg-pill-text"),
+    });
   }
 
   /** Of the element, as it is by now, in its language and spacing. Answers whether it is another one than before */
@@ -184,23 +205,21 @@ export class Pen {
     return this.#height / LINE;
   }
 
-  /** A name of one or more lines, with its middle at a place. Beside its node the lines begin or end at the node */
+  /**
+   * A name of one or more lines, with its middle at a place. Beside its node the lines begin or end at the node, whose
+   * colour a pill has
+   */
   block(
     { lines, side, w, h }: Written,
     at: Place,
     under: Under,
-    /** Of the size of its letters */
-    share = 1,
+    { share = 1, color = "" }: { share?: number; color?: string } = {},
   ): void {
     this.#context.save();
     this.#context.translate(at.x, at.y);
     this.#context.scale(share, share);
     const [aside] = side.split(" ");
-    if (under === "plate") this.#plate(w + 2 * BEYOND, h);
-    else if (under !== "nothing") {
-      this.#context.translate(0, (NEARER[aside] ?? 0) * this.#height);
-      this.#pill(w, h, BORDERS[under]);
-    }
+    this.#under({ w, h }, under, aside, color);
     lines.forEach((line, index) => {
       const free = w - this.width(line);
       const from = -w / 2 + free * SHARE[aside];
@@ -210,30 +229,51 @@ export class Pen {
     this.#context.restore();
   }
 
+  // What a name stands on, and the colours of the letters that come there
+  #under(
+    { w, h }: Pick<Written, "w" | "h">,
+    under: Under,
+    aside: string,
+    color: string,
+  ): void {
+    if (under === "plate") this.#plate(w + 2 * BEYOND, h);
+    this.#inkAsUsual();
+    if (!under.endsWith("pill")) return;
+    this.#context.translate(0, (NEARER[aside] ?? 0) * this.#height);
+    const looks = this.#looks;
+    this.#pill(w, h, under === "pill" ? looks.rest(color) : looks.strong());
+  }
+
+  // The outline has the colour of what is under the letters
+  #inkAsUsual(): void {
+    this.#context.strokeStyle = this.#ground;
+    this.#context.fillStyle = this.#letters;
+  }
+
   // Its middle where the canvas begins
   #plate(width: number, height: number): void {
-    this.#context.fillStyle = this.#style.backgroundColor;
+    this.#context.fillStyle = this.#ground;
     this.#context.fillRect(-width / 2, -height / 2, width, height);
   }
 
-  #pill(w: number, h: number, border: typeof BORDERS.pill): void {
+  // The letters after it are in its colours, until the context is restored
+  #pill(w: number, h: number, look: PillLook): void {
     const context = this.#context;
     const [width, height] = [w + 2 * BEYOND, h - LESS * this.#height];
-    context.save();
     context.beginPath();
     context.roundRect(-width / 2, -height / 2, width, height, ROUND);
-    context.fillStyle = this.#style.backgroundColor;
+    context.fillStyle = look.ground;
     context.fill();
-    context.globalAlpha = border.alpha;
-    context.lineWidth = border.width;
-    context.strokeStyle = this.#style.color;
+    context.lineWidth = BORDER;
+    context.strokeStyle = look.border;
     context.stroke();
-    context.restore();
+    context.lineWidth = OUTLINE;
+    context.strokeStyle = look.ground;
+    context.fillStyle = look.letters;
   }
 
   #ink(text: string, x: number, y: number): void {
     const context = this.#context;
-    context.fillStyle = this.#style.color;
     context.strokeText(apart(text), x, y);
     context.fillText(apart(text), x, y);
   }
@@ -255,13 +295,14 @@ export class Pen {
     context.save();
     context.translate(x, y);
     this.#plate(width, height);
+    this.#inkAsUsual();
     context.font = this.#slantedFont;
     lines.forEach((line, index) => {
       const down = (index - (lines.length - 1) / 2) * this.#height;
       this.#ink(line, -this.slantedWidth(line) / 2, down);
     });
-    context.lineWidth = BORDERS.pill.width;
-    context.strokeStyle = this.#style.color;
+    context.lineWidth = BORDER;
+    context.strokeStyle = this.#letters;
     // The letters' outline has round corners, this border has none
     context.lineJoin = "miter";
     context.strokeRect(-width / 2, -height / 2, width, height);

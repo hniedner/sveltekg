@@ -1,6 +1,12 @@
 // Where the name of a node that is singled out is written, and which names give way to it.
 import { expect, test } from "vitest";
-import { SIZE, stage, withFonts, type Ink } from "../../test/label-stage.ts";
+import {
+  INK,
+  SIZE,
+  stage,
+  withFonts,
+  type Ink,
+} from "../../test/label-stage.ts";
 import type { Place } from "./layout/place.ts";
 
 withFonts();
@@ -97,20 +103,12 @@ test("a selected name makes way for a node that has come to stand beside its own
   expect(isOnDot(own, spot("b"))).toBe(false);
 });
 
-test.each([
-  ["selected", 1],
-  ["spotlit", 0.3],
-] as const)(
-  "with pills, a %s name has a pill whose border shows so much",
-  (state, alpha) => {
-    const { way, mark, look } = written([["a", 100, 0]]);
-    way("pills");
-    mark("a", state);
-    const [border] = look().filter(({ does }) => does === "border");
-    if (alpha === 1) expect(border.alpha).toBe(1);
-    else expect(border.alpha).toBeLessThan(0.5);
-  },
-);
+test("with pills, a spotlit name is not turned round as a selected one is", () => {
+  const { way, mark, look } = written([["a", 100, 0]]);
+  way("pills");
+  mark("a", "spotlit");
+  expect(fills(look()).map(({ colour }) => colour)).toEqual([INK]);
+});
 
 // Beside, over and under the selected one, from on it to well clear of it
 const AROUND = [

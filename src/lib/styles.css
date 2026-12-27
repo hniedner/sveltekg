@@ -111,6 +111,13 @@
   pointer-events: none;
 }
 
+/* Neither is seen. The drawing reads here what the application says of pills, and hears of another one by the sample */
+.skg-drawing,
+.skg-font {
+  outline-color: var(--skg-pill, transparent);
+  text-decoration-color: var(--skg-pill-text, transparent);
+}
+
 /* Not seen: its size tells of another font, and its transitions of other colours, for which there is no event */
 .skg-font {
   position: absolute;
