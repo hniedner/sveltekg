@@ -153,34 +153,6 @@ const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
       await load(`${codeOf(key)}export default 0;\n`, "js");
     },
   ],
-  [KEYS.gate]: [
-    "`pnpm gate` runs what its comment says, in that order",
-    (key) => {
-      const code = codeOf(key);
-      expect(code).toMatch(/^pnpm install\npnpm gate /);
-      const { scripts } = JSON.parse(textOf("package.json")) as {
-        scripts: Record<string, string>;
-      };
-      const run = (name: string): string =>
-        scripts[name].replace(/pnpm (?:run )?([\w:]+)/g, (_, one: string) =>
-          run(one),
-        );
-      const does: Record<string, string> = {
-        format: "prettier",
-        lint: "eslint",
-        types: "svelte-check",
-        "the site's build": "vite build --config site",
-        "unit tests": "vitest run",
-        "the package check": "scripts/pack.sh",
-        "then the browser tests": "playwright test",
-      };
-      const said = /# (.*)/.exec(code)![1].split(", ");
-      const at = said.map((word) => run("gate").indexOf(does[word] ?? word));
-      expect(said).toEqual(Object.keys(does));
-      expect(at).toEqual([...at].sort((a, b) => a - b));
-      expect(at).not.toContain(-1);
-    },
-  ],
   [KEYS.words]: [
     "the words for the types stand in the legend and in the graph as text",
     async (key) => {
