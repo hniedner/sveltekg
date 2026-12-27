@@ -197,6 +197,18 @@ const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
       expect(chest).toMatch(/Chest, Body region.*part of.*Heart/);
     },
   ],
+  [KEYS.rules]: [
+    "the type gives the shape, the status the colour, the uses the size, and the sources a line's width",
+    async (key) => {
+      const stage = await mounted(codeOf(key));
+      const { nodes, edges } = stage.styled();
+      expect(nodes).toMatchObject([
+        { shape: "square", color: "#15803d", size: 16.08 },
+        { shape: "diamond", color: "#b45309", size: 6.84 },
+      ]);
+      expect(edges[0].width).toBeCloseTo(1 + (4 * 6) / 19, 6);
+    },
+  ],
   [KEYS.properties]: [
     "category, number and weight of evidence give colour, shape, size and width, never beyond their ranges",
     async (key) => {

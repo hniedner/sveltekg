@@ -87,6 +87,7 @@
       typeLabels: sameTypeLabels,
       nodeStyle: forOwn(sameNodeStyle),
       edgeStyle: forOwn(sameEdgeStyle),
+      all: data,
     }),
   );
   const chosen = $derived(keysIn(selected));

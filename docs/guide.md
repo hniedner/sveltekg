@@ -38,7 +38,7 @@ have both.
 
 `graphStyle` sets the look of nodes (`shape`, `color`, `size`, `borderColor`, `borderWidth`) and edges (`color`, `width`,
 `curved`) for all (`node`, `edge`) and by type (`nodeTypes`, `edgeTypes`). `nodeStyle` and `edgeStyle` are functions that
-answer for a single one, and `graphStyle.states` sets how muted, hovered and selected ones look. Field by field the later of these wins: for all, by type, the function's answer, then muted, hovered and selected.
+answer for a single one, [rules](#by-the-columns-of-your-data) make a look of a column of your data, and `graphStyle.states` sets how muted, hovered and selected ones look. Field by field the later of these wins: for all, by type, the rules from first to last, the function's answer, then muted, hovered and selected.
 
 - Shapes are `circle`, `square`, `diamond`, `triangle`, `octagon` and `rectangle`.
 - `size` is a node's radius. It and `borderWidth` are used from 0.01 to 200 pixels, the `width` of an edge to 50, and both widths also as 0.
@@ -78,9 +78,66 @@ answer for a single one, and `graphStyle.states` sets how muted, hovered and sel
 - An edge with a `label` of its own keeps that.
 - `messages.node`, `messages.leaving` and `messages.arriving` are given these words, not the type itself.
 
+### By the columns of your data
+
+A rule makes a look of a column, without a function. `nodeRules` and `edgeRules` in `graphStyle` are lists of rules: `by` names the
+column, and then either `values` has a style for each value, or `domain` and `range` are a scale from numbers to `size`, `width` or `color`:
+
+```svelte
+<script lang="ts">
+  import { GraphView, type GraphStyle } from "@coding_doc/sveltekg";
+
+  const nodes = [
+    {
+      id: "heart",
+      label: "Heart (approved)",
+      type: "organ",
+      data: { status: "approved", uses: 420 },
+    },
+    {
+      id: "valve",
+      label: "Heart valve (draft)",
+      type: "part",
+      data: { status: "draft", uses: 35 },
+    },
+  ];
+  const edges = [
+    { source: "valve", target: "heart", type: "part of", data: { sources: 7 } },
+  ];
+
+  const graphStyle: GraphStyle = {
+    nodeTypes: { organ: { shape: "square" }, part: { shape: "diamond" } },
+    nodeRules: [
+      {
+        by: "status",
+        values: {
+          approved: { color: "#15803d" },
+          draft: { color: "#b45309" },
+        },
+      },
+      { by: "uses", domain: [0, 500], range: { size: [6, 18] } },
+    ],
+    edgeRules: [{ by: "sources", domain: [1, 20], range: { width: [1, 5] } }],
+  };
+</script>
+
+<GraphView {nodes} {edges} label="Anatomy" {graphStyle} />
+```
+
+Here the type gives the shape, the status the colour and the uses the size. Give each field to one of them: two rules for one field hide each other, for the later one wins.
+
+- **A column** is a field of your node or edge if that is a text, a number, a boolean or a BigInt, else the field of that name in its `data`. So an `id`, `label` or `type`
+  in `data` is not reached where the node has its own. A field that is there with `null` counts as missing, and `data` is asked. The component reads the columns that a rule names, and no other.
+- **Values** are compared as text: 1 and `"1"` are one, and `true` is `"true"`. A value without a style, a missing one, a date, an object or a list leaves the style that is there. For a node with
+  several values make a column of your own, say `several`.
+- **A scale** takes numbers and texts such as `"12"`, `"-0.5"` or `"1e5"`. Beyond its ends it holds the end. Colours are mixed in between.
+- A rule that cannot be used, or one for a column that no node or edge has, is told to `ondataissue` as `unusable-style` with its place, as `nodeRules 2: domain`. A value that fits nothing is not told.
+- For thousands of nodes with many rules hold the data in `$state.raw`: in a deep `$state` Svelte watches each column of each node on its own, and styling takes many times as long.
+- `GraphLegend` explains the types, not the rules. Say what a rule shows as text too, as the labels do here: a style reaches neither the graph as text nor a reader who cannot tell the colours apart.
+
 ### By the properties of nodes and edges
 
-`nodeStyle` and `edgeStyle` read whatever your nodes and edges carry. Here a category becomes a colour and a shape, a number
+What no rule says, as a shape that follows a condition or two columns at once, `nodeStyle` and `edgeStyle` do: functions that read whatever your nodes and edges carry. Here a category becomes a colour and a shape, a number
 a size, and an edge is the wider the more it rests on:
 
 ```svelte

@@ -56,7 +56,7 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
         nodes: nodes.map((type) => ({ id: type, label: "", type })),
         edges: edges.map((type) => ({ source: "", target: "", type })),
       },
-      { graphStyle },
+      { graphStyle, typesOnly: true },
     ),
   );
 
