@@ -124,13 +124,13 @@ The application holds the state and passes it in: a click selects nothing by its
   shows takes longer, about 1.4 seconds without a graphics card, since the drawing's programs are made for it first. `force` then goes on settling, for
   about 3 seconds at 2,000 and 7.5 at 5,000. The view moves smoothly at both; while it zooms, up to a third of the frames
   come late.
-- Labels in every script, written by the browser: [plain, on a ground of their own, or none](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#labels). Those of
+- Labels in every script, written by the browser: [plain, on pills tinted in the colour of their node, or none](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#labels). Those of
   nodes at rest do not lie over each other, and more appear as the view comes closer.
 - Five layouts, `force`, `hierarchy`, `radial`, `concentric` and `grid`, a default, `auto`, that chooses among the first
   three by the data, or [one of your own](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#a-layout-of-your-own). A graph that grows keeps its picture.
 - Selection, a spotlight on a node and its neighbours, hidden types, dragged nodes, menus by secondary click, long press
   and keyboard, and a PNG picture of the graph.
-- Parts to place where you like: a search, a legend, a choice of layouts and a menu; and an overview map over the drawing.
+- Parts to place where you like: a search for nodes and edges, a legend, a choice of layouts and a menu; and an overview map over the drawing.
 - [Linked with a table](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#beside-a-table) of the same records: the two share what is selected and what is
   shown, and the application holds it. For the table there is [SvelteDT](https://github.com/hniedner/sveltedt), a data
   table for Svelte 5 by the same author.
