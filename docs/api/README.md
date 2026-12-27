@@ -966,7 +966,7 @@ The accessible name of the graph
 > `optional` **labels?**: `"off"` \| `"plain"` \| `"pills"`
 
 How the names of the nodes are written over the drawing, `plain` by default. `off`: only those of the hovered node,
-the one the keyboard is on, the selected ones and the spotlit one. `pills`: each on a rounded ground with a border,
+the one the keyboard is on, the selected ones and the spotlit one. `pills`: each on a rounded ground in a tint of its node's colour,
 which may cover lines where there is no free ground
 
 ##### layout?
