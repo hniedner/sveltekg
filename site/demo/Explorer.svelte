@@ -38,6 +38,10 @@
   // Kept while the menu closes, for what was chosen in it
   let about = $state.raw<GraphNode>();
 
+  // Those of the styled types that these data have
+  const typesIn = (all: { type?: string }[], styled = {}) =>
+    Object.keys(styled).filter((type) => all.some((one) => one.type === type));
+
   const isShown = ({ type = "" }: GraphNode) => !hidden.node.includes(type);
   const isEdgeShown = ({ type = "" }: GraphEdge) => !hidden.edge.includes(type);
 
@@ -131,7 +135,13 @@
   <GraphMinimap />
 </GraphView>
 
-<GraphLegend {graphStyle} {hidden} ontoggle={toggle} />
+<GraphLegend
+  {graphStyle}
+  nodeTypes={typesIn(nodes, graphStyle.nodeTypes)}
+  edgeTypes={typesIn(edges, graphStyle.edgeTypes)}
+  {hidden}
+  ontoggle={toggle}
+/>
 
 <GraphMenu
   {at}

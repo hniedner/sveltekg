@@ -123,8 +123,9 @@
         joined to. A secondary click or a long press opens its menu.
       </li>
       <li>
-        Drag a node, or the background. The wheel zooms with Ctrl or Cmd held,
-        and two fingers do on a phone, so that the page still scrolls.
+        With the mouse drag a node, or the background. The wheel zooms with Ctrl
+        or Cmd held, and two fingers do on a phone, so that the page still
+        scrolls.
       </li>
       <li>
         With the keyboard go into the drawing with Tab, and from node to node
@@ -207,9 +208,9 @@
         tests run the current Chromium, Firefox and WebKit.
       </li>
       <li>
-        A page rendered by a server has the names of all nodes in its source,
-        but for those that you hide. Hiding is no protection all the same: the
-        browser gets all the data you hand in.
+        Hiding is no protection. The browser gets all the data you hand in, and
+        what your framework sends along, as SvelteKit does with what a load
+        function answers, stands whole in the page's source.
       </li>
       <li>
         Before 1.0 a minor version may change the interface. Of screen readers

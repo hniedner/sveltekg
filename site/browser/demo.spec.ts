@@ -133,6 +133,13 @@ test("'Get started' leads to the install line and to the README's shortest examp
     .toBe(codeOf("README.md / Start / svelte 1"));
 });
 
+// What is selected in the big graph, by its text, which is there once it is open
+async function selectedIn(page: Page) {
+  const demo = page.getByRole("region", { name: "Live demo" });
+  await demo.getByText(/^Graph as text: /).press("Enter");
+  return demo.locator(".skg-text [aria-pressed=true]");
+}
+
 test("the small graph and the table beside it share what is selected", async ({
   page,
 }) => {
@@ -161,15 +168,33 @@ test("every link, button and field is reached by Tab, and shows where the focus 
   // Safari's engine goes to links with Alt held, as Safari does unless it is set otherwise
   const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
   await open(page);
+  // All that a press can be for, but the tabs that the arrow keys go to; the drawing's own are the package's
+  const names = await page.evaluate(() => {
+    const all = [
+      ...document.querySelectorAll<HTMLElement>(
+        "a[href], button, input, select, summary",
+      ),
+    ].filter(
+      (one) =>
+        !one.closest(".skg") &&
+        !one.matches("[role=tab][aria-selected=false]") &&
+        one.checkVisibility(),
+    );
+    Object.assign(window, { all });
+    return all.map((one) => one.textContent.trim() || one.outerHTML);
+  });
+  expect(names.length).toBeGreaterThan(30);
   const unseen: string[] = [];
-  const reached = new Set<string>();
-  for (let press = 0; press < 80; press += 1) {
+  const reached = new Set<number>();
+  for (let press = 0; press < 120; press += 1) {
     await page.keyboard.press(tab);
     const at = await page.evaluate(() => {
       const element = document.activeElement!;
       const { outlineStyle, outlineWidth, boxShadow } =
         getComputedStyle(element);
+      const { all } = window as unknown as { all: Element[] };
       return {
+        index: all.indexOf(element),
         said:
           element.getAttribute("aria-label") ??
           element.textContent?.trim().slice(0, 40) ??
@@ -181,14 +206,12 @@ test("every link, button and field is reached by Tab, and shows where the focus 
           boxShadow !== "none",
       };
     });
-    reached.add(at.said);
+    reached.add(at.index);
     if (at.own && !at.seen) unseen.push(at.said);
     if (at.said === "Licence") break;
   }
   expect(unseen).toEqual([]);
-  expect([...reached]).toEqual(
-    expect.arrayContaining(["Get started", "GitHub", "Changelog", "Licence"]),
-  );
+  expect(names.filter((_, index) => !reached.has(index))).toEqual([]);
 });
 
 test("on a phone the drawing begins in the upper half of the screen", async ({
@@ -199,7 +222,7 @@ test("on a phone the drawing begins in the upper half of the screen", async ({
   expect((await drawing.boundingBox())!.y).toBeLessThan(PHONE.height / 2);
 });
 
-test("by keyboard alone: a search leads to a node and what it is joined to, and back to all, the focus staying where it is", async ({
+test("by keyboard alone: a search selects a node and sets back what it is not joined to, and a button ends that, the focus staying where it is", async ({
   page,
 }) => {
   const { field, again } = await open(page);
@@ -209,6 +232,7 @@ test("by keyboard alone: a search leads to a node and what it is joined to, and 
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(field).toHaveValue("Spinal cord");
+  await expect(await selectedIn(page)).toHaveText([/^Spinal cord/]);
   await expect(again).toHaveAttribute("aria-disabled", "false");
   await again.focus();
   await page.keyboard.press("Enter");
@@ -229,6 +253,24 @@ test("a search finds a line too, and leads to its two ends", async ({
   await line.click();
   expect(said).toMatch(/part of\W+Brain$/);
   await expect(again).toHaveAttribute("aria-disabled", "false");
+  const from = said.replace(/\W+part of\W+Brain$/, "");
+  const marked = await selectedIn(page);
+  await expect(marked).toHaveCount(2);
+  await expect(marked.filter({ hasText: from })).not.toHaveCount(0);
+  await expect(marked.filter({ hasText: /^Brain/ })).not.toHaveCount(0);
+});
+
+test("the legend lists the types that the graph has, and no other", async ({
+  page,
+}) => {
+  await open(page);
+  const entry = (name: string) => page.getByRole("button", { name });
+  await expect(entry("muscle")).toBeVisible();
+  await page.getByRole("button", { name: "Try 2,000 made-up nodes" }).click();
+  await expect(entry("nerve")).toBeVisible();
+  await expect(entry("part of")).toBeVisible();
+  await expect(entry("muscle")).toHaveCount(0);
+  await expect(entry("supplies")).toHaveCount(0);
 });
 
 test("'Show all' looks otherwise while there is nothing to go back from", async ({
