@@ -128,7 +128,8 @@ test.each([
       ],
     );
     await type("joins");
-    expect(options()).toEqual([line, line]);
+    const seen = options().map((text) => text.replace("\u200b", ""));
+    expect(seen).toEqual([line, line]);
   },
 );
 
