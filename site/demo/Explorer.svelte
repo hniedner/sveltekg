@@ -94,7 +94,7 @@
     Names on pills
   </label>
   <button type="button" aria-disabled={!spotlight} onclick={showAll}>
-    Show all again
+    Show all
   </button>
 </div>
 
@@ -130,7 +130,7 @@
       label: "Show what it is joined to",
       onselect: () => about && show(about),
     },
-    { label: "Show all again", onselect: showAll, disabled: !spotlight },
+    { label: "Show all", onselect: showAll, disabled: !spotlight },
   ]}
   onclose={() => (at = undefined)}
 />

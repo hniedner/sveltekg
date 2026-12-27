@@ -46,8 +46,8 @@ h1 {
 .bar {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem 1.5rem;
-  align-items: end;
+  gap: 0.75rem;
+  align-items: center;
   margin-block: 1rem;
 }
 .skg-legend {
@@ -55,7 +55,9 @@ h1 {
 }
 button:not([class], [role]),
 select:not([class]) {
-  padding: 0.35rem 0.75rem;
+  box-sizing: border-box;
+  min-height: 2rem;
+  padding: 0 0.75rem;
   border: 1px solid GrayText;
   border-radius: 0.375rem;
   color: ButtonText;

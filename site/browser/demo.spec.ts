@@ -24,7 +24,7 @@ async function open(page: Page) {
     ...watched,
     drawing,
     field: page.getByRole("combobox", { name: "Find a node" }),
-    again: page.getByRole("button", { name: "Show all again" }),
+    again: page.getByRole("button", { name: "Show all", exact: true }),
   };
 }
 
@@ -75,7 +75,7 @@ test("by keyboard alone: a search leads to a node and what it is joined to, and 
   await expect(again).toBeFocused();
 });
 
-test("'Show all again' looks otherwise while there is nothing to go back from", async ({
+test("'Show all' looks otherwise while there is nothing to go back from", async ({
   page,
 }) => {
   const { field, again } = await open(page);
