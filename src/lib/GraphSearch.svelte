@@ -82,9 +82,9 @@ A field that finds nodes by their label or id, and edges by their label or type.
   let input = $state<HTMLInputElement>();
   let list = $state<HTMLElement>();
   let place = $state<HTMLElement>();
-  // A browser does not turn an arrow by itself where one reads from right to left
   // Svelte takes away one that is written at the edge of a block
   const SPACE = " ";
+  // A browser does not turn an arrow by itself where one reads from right to left
   let arrow = $state("→");
 
   function ask(): void {
