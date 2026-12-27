@@ -102,7 +102,10 @@ test("the code is the page's own, in tabs that go by the arrow keys, each with i
     await expect(tab(name)).toHaveAttribute("aria-selected", "true");
     const code = page.getByRole("tabpanel").locator("pre");
     await expect(code).toHaveCount(1);
-    expect(await code.textContent()).toBe(sourceOf(file));
+    // As it is, with its line breaks, which `toHaveText` would pass over
+    await expect
+      .poll(() => code.evaluate((element) => element.textContent))
+      .toBe(sourceOf(file));
     const colours = await code
       .locator("span")
       .evaluateAll(
@@ -149,7 +152,7 @@ test("its links and its install line are those of the package's manifest", async
   await open(page);
   const { name, version, repository } = JSON.parse(
     readFileSync(join(import.meta.dirname, "..", "..", "package.json"), "utf8"),
-  );
+  ) as { name: string; version: string; repository: { url: string } };
   const address = repository.url.replace(/^git\+|\.git$/g, "");
   await expect(
     page.getByRole("link", { name: "SvelteKG on GitHub" }),

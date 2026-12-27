@@ -23,7 +23,7 @@
   }
   const { label, nodes, edges }: Props = $props();
 
-  let graph = $state<GraphView<GraphNode, GraphEdge>>();
+  let graph = $state<{ fitNodes(ids: string[]): void; fit(): void }>();
   let layout = $state<GraphLayout>("radial");
   let resolved = $state<ResolvedLayout>();
   let labels = $state<"plain" | "pills">("plain");
