@@ -13,6 +13,7 @@ export const KEYS = {
   ownLayout: "docs/guide.md / A layout of your own / svelte 1",
   open: "docs/guide.md / Opening nodes and other data / svelte 1",
   menu: "docs/guide.md / Parts / svelte 1",
+  edges: "docs/guide.md / A search for edges / svelte 1",
   table: "docs/guide.md / Beside a table / svelte 1",
   pointed: "docs/guide.md / Beside a table / svelte 2",
   around: "docs/guide.md / Methods / js 1",

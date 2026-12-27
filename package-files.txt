@@ -44,6 +44,8 @@ package/dist/edge-line.d.ts
 package/dist/edge-line.js
 package/dist/edge-look.d.ts
 package/dist/edge-look.js
+package/dist/find-edges.d.ts
+package/dist/find-edges.js
 package/dist/find.d.ts
 package/dist/find.js
 package/dist/fit-some.d.ts
@@ -190,6 +192,8 @@ package/dist/mapped.d.ts
 package/dist/mapped.js
 package/dist/marking.d.ts
 package/dist/marking.js
+package/dist/matches.d.ts
+package/dist/matches.js
 package/dist/measure.d.ts
 package/dist/measure.js
 package/dist/menu-place.d.ts

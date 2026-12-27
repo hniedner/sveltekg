@@ -364,8 +364,9 @@ passed over, and is marked again when it is back. Clear it yourself where a pane
 ## Parts
 
 - **`GraphSearch`** finds nodes by label or id as the user types and hands the chosen one to `onchoose`. Enter takes the only
-  match without an arrow key, but none that has come to its place since.
-  `findNodes(nodes, query, limit)` is the search alone. Both find what is in the `nodes` they are given: where `showNode` hides
+  match without an arrow key, but none that has come to its place since. It shows `limit` matches at first, ten by default, and
+  its last entry shows more, up to all of them. It can [find edges too](#a-search-for-edges).
+  `findNodes(nodes, query, limit)` is the search for nodes alone. Both find what is in the `nodes` they are given: where `showNode` hides
   some in the graph, pass them `nodes.filter(isShown)`. A type that is no text is read as one, so in data that nobody has checked compare `String(node.type)`.
 - **`GraphLegend`** lists the types with samples from the same `graphStyle`. With `ontoggle` its entries are buttons; you hold
   what is hidden, pass it to `hidden` and leave it out by `showNode` and `showEdge`. `typeLabels` gives the types [other words](#types-in-words), and `nodeTypes` and `edgeTypes` say which are listed.
@@ -407,6 +408,48 @@ passed over, and is marked again when it is back. Clear it yourself where a pane
   menu itself has the focus, and Enter runs nothing. Items with one label cannot be told apart, so give each its own.
 
 - **What else you put between the tags** of `GraphView` lies over the drawing, positioned by your own rules.
+
+### A search for edges
+
+Give `GraphSearch` the `edges` and `onchooseedge` too, and it finds both. An edge is found by its `label` and by its `type`, in
+the words of `typeLabels` where there are some, and by a query that runs on from one part of its line to the next: "part of
+hea" finds "Heart valve → part of → Heart". A node's name alone does not bring the node's edges. An edge has no id: you get
+your own object.
+
+```svelte
+<script lang="ts">
+  import {
+    GraphSearch,
+    GraphView,
+    type GraphEdge,
+    type GraphNode,
+  } from "@coding_doc/sveltekg";
+
+  let { nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] } = $props();
+
+  let graph = $state<GraphView>();
+  let selected = $state<string[]>([]);
+
+  function show(...ids: string[]) {
+    selected = ids;
+    graph?.fitNodes(ids);
+  }
+</script>
+
+<GraphSearch
+  {nodes}
+  {edges}
+  onchoose={({ id }) => show(id)}
+  onchooseedge={({ source, target }) => show(source, target)}
+/>
+<GraphView bind:this={graph} {nodes} {edges} {selected} label="Anatomy" />
+```
+
+Both nodes are then marked and in view. Nothing marks the line itself. Where there is no drawing `fitNodes` does nothing: the
+two are marked in the text, and the focus stays in the field. Where `showEdge` hides some edges, pass
+`edges.filter(isEdgeShown)`; those of a node that is not in `nodes` are left out by themselves.
+
+A list with nodes and edges shows five of each at first, and more of one where there are less of the other.
 
 ## Beside a table
 
