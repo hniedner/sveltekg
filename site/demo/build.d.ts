@@ -8,3 +8,4 @@ declare module "*?highlight" {
 // Set by vite.config.ts from the package's manifest
 declare const PACKAGE: string;
 declare const REPOSITORY: string;
+declare const SENTENCE: string;

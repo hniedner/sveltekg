@@ -12,6 +12,7 @@ import typescript from "shiki/langs/typescript.mjs";
 import dark from "shiki/themes/github-dark-default.mjs";
 import light from "shiki/themes/github-light-default.mjs";
 import type { Plugin } from "vite";
+import { codeOf } from "../../test/doc-blocks.ts";
 
 const QUERY = "?highlight";
 // A `\0` id ending in .js, which Vite's CSS plugin and the Svelte plugin leave alone; the stylesheet's ends in .css
@@ -54,7 +55,11 @@ async function tokensOf(text: string, lang: string) {
   return { tokens, css: [surface, ...rules.values()].join("\n") };
 }
 
+// Of README.md the page shows one block, the shortest example, as the document has it now
+const EXAMPLE = "README.md / Start / svelte 1";
+
 async function highlighted(file: string) {
+  if (file.endsWith("/README.md")) return tokensOf(codeOf(EXAMPLE), "svelte");
   const lang = LANGS[extname(file)];
   if (lang === undefined) throw new Error(`${file}: no grammar for ${QUERY}`);
   return tokensOf(readFileSync(file, "utf8"), lang);

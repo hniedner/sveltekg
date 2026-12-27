@@ -27,6 +27,7 @@
     "type": "git",
     "url": "git+https://github.com/hniedner/sveltekg.git"
   },
+  "homepage": "https://hniedner.github.io/sveltekg/",
   "bugs": "https://github.com/hniedner/sveltekg/issues",
   "type": "module",
   "exports": {

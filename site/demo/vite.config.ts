@@ -17,10 +17,44 @@ const listener: Plugin = {
   },
 };
 
-// What the page says of the package is read from its manifest: the one place for the repository's address
-const { name, version, repository } = JSON.parse(
+// What the page says of the package is read from its manifest: the one place for the repository's and the homepage's
+// address
+const { name, version, repository, homepage } = JSON.parse(
   readFileSync(join(import.meta.dirname, "..", "..", "package.json"), "utf8"),
-) as { name: string; version: string; repository: { url: string } };
+) as {
+  name: string;
+  version: string;
+  repository: { url: string };
+  homepage: string;
+};
+
+// The page's one sentence, which a shared link shows too
+const SENTENCE =
+  "A graph view for Svelte 5 applications that show knowledge graphs, ontologies and terminologies: people search them, walk through them and read them as text.";
+
+// For search engines and shared links, which read no script
+const described: Plugin = {
+  name: "demo-described",
+  transformIndexHtml() {
+    const meta = (attrs: Record<string, string>) => ({
+      tag: "meta",
+      attrs,
+      injectTo: "head" as const,
+    });
+    return [
+      {
+        tag: "link",
+        attrs: { rel: "canonical", href: homepage },
+        injectTo: "head",
+      },
+      meta({ name: "description", content: SENTENCE }),
+      meta({ property: "og:type", content: "website" }),
+      meta({ property: "og:title", content: "SvelteKG" }),
+      meta({ property: "og:description", content: SENTENCE }),
+      meta({ property: "og:url", content: homepage }),
+    ];
+  },
+};
 
 // The demo page, the only folder that goes to GitHub Pages. Its addresses are relative: Pages has it under /sveltekg/
 export default defineConfig({
@@ -30,11 +64,13 @@ export default defineConfig({
   define: {
     PACKAGE: JSON.stringify(`${name}@${version}`),
     REPOSITORY: JSON.stringify(repository.url.replace(/^git\+|\.git$/g, "")),
+    SENTENCE: JSON.stringify(SENTENCE),
   },
   plugins: [
     highlight(),
     svelte({ configFile: "../../svelte.config.js" }),
     listener,
+    described,
   ],
   build: {
     // The strict policy refuses a data: address, which Vite writes for a small file by default
