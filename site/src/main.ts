@@ -22,6 +22,7 @@ import MenuAlone from "./MenuAlone.svelte";
 import OverviewMap from "./OverviewMap.svelte";
 import OwnLayout from "./OwnLayout.svelte";
 import Placed from "./Placed.svelte";
+import Pills from "./Pills.svelte";
 import Pointing from "./Pointing.svelte";
 import Panes from "./Panes.svelte";
 import Png from "./Png.svelte";
@@ -68,6 +69,8 @@ else if (page.startsWith("keys"))
   mount(Keyboard, { target: document.body, props: { page } });
 else if (page.startsWith("act-"))
   mount(Interaction, { target: document.body, props: { page } });
+else if (page.startsWith("pills"))
+  mount(Pills, { target: document.body, props: { page } });
 else if (page.startsWith("point"))
   mount(Pointing, { target: document.body, props: { page } });
 else if (page.startsWith("legible-"))

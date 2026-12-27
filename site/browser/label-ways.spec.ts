@@ -1,5 +1,5 @@
-// The three ways of labels where only real drawing proves them: the ground's corners, the slant of the edge's label, the
-// border of a pill, the hovered edge over the other lines, the graph's own pixels and the PNG. What is written where is
+// The three ways of labels where only real drawing proves them: the ground's corners, the slant of the edge's label,
+// the hovered edge over the other lines, the graph's own pixels and the PNG. What is written where is
 // for the unit tests (src/lib/labels-ways.test.ts, src/lib/names-pills.test.ts).
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
@@ -96,25 +96,6 @@ test.describe("on a screen with four pixels to one", () => {
   }) => {
     const { canvas, errors } = await open(page, "one", "pills");
     await expect.poll(() => isRound(canvas)).toBe(true);
-    expect(errors).toEqual([]);
-  });
-
-  test("the pill of the selected node has a stronger border", async ({
-    page,
-  }) => {
-    const { canvas, errors } = await open(page, "one", "pills");
-    // How much of the label's orange is in the left edge, at the middle of its height
-    const edge = async () => {
-      const ink = await inkOf(canvas);
-      if (!ink) return 0;
-      const row = ink.rows[Math.floor(ink.rows.length / 2)];
-      return row.slice(0, 8).reduce((sum, { b }) => sum + 255 - b, 0);
-    };
-    await expect.poll(() => isRound(canvas)).toBe(true);
-    const before = await edge();
-    expect(before).toBeGreaterThan(0);
-    await press(page, "Select the first");
-    await expect.poll(edge).toBeGreaterThan(1.2 * before);
     expect(errors).toEqual([]);
   });
 

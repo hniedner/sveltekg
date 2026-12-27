@@ -3,6 +3,7 @@
 // graphs is in names-pills.test.ts, the pixels in site/browser/label-ways.spec.ts.
 import { expect, test } from "vitest";
 import {
+  INK,
   NEAR,
   SIZE,
   stage,
@@ -105,7 +106,7 @@ test("with labels off the name of the hovered node takes free ground, not that o
   expect(isOn(name, it.spot("beside"))).toBe(false);
 });
 
-test("with pills each name stands on a rounded ground in the surface's colour with a thin border", () => {
+test("with pills each name stands on a rounded ground with a thin border", () => {
   const it = stage();
   it.zoomTo(NEAR);
   it.way("pills");
@@ -113,37 +114,34 @@ test("with pills each name stands on a rounded ground in the surface's colour wi
   const names = drawn.filter(({ does }) => does === "fill");
   expect(names).toHaveLength(4);
   for (const { text } of names) {
-    expect(around(drawn, "plate", text)).toMatchObject([
-      { colour: SURFACE, isRounded: true },
-    ]);
+    const grounds = around(drawn, "plate", text);
+    expect(grounds).not.toHaveLength(0);
+    expect(grounds.filter(({ isRounded }) => !isRounded)).toEqual([]);
     const borders = around(drawn, "border", text);
     expect(borders).toMatchObject([{ isRounded: true }]);
     expect(borders[0].line).toBeLessThan(2);
   }
 });
 
-// How much a border stands out: how wide it is and how much of its colour shows
-const strength = ({ line, alpha, colour }: Ink) =>
-  line * alpha * Number(/rgba\([^)]*,\s*([\d.]+)\)/.exec(colour)?.[1] ?? 1);
-
 test.each([
   ["hovered", (it: Staged) => it.mark("a", "pointed")],
   ["selected", (it: Staged) => it.mark("a", "selected")],
   ["the keyboard is on", (it: Staged) => it.current("a")],
 ])(
-  "with pills the pill of the node that is %s has a stronger border than the others",
+  "with pills the pill of the node that is %s is turned round: its ground in the labels' colour, its letters in the drawing's",
   (_, single) => {
     const it = stage();
     it.zoomTo(NEAR);
     it.way("pills");
     single(it);
     const drawn = it.look();
-    const [own, other] = ["Label a", "Label c"].map((text) => {
-      const [border] = around(drawn, "border", text);
-      return border ? strength(border) : 0;
-    });
-    expect(other).toBeGreaterThan(0);
-    expect(own).toBeGreaterThan(other);
+    const [own, other] = ["Label a", "Label c"].map((text) => ({
+      letters: written(drawn, text).colour,
+      ground: around(drawn, "plate", text).at(-1)!.colour,
+    }));
+    expect(own).toEqual({ ground: INK, letters: SURFACE });
+    expect(other.letters).toBe(INK);
+    expect(other.ground).not.toBe(INK);
   },
 );
 

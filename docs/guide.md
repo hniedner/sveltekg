@@ -136,7 +136,7 @@ are written:
 | `labels` | What is written                                                                                                        |
 | -------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `plain`  | the default: a name stands where nothing else is, beside, over or under its node, or else on a ground over a few lines |
-| `pills`  | each name on a ground of its own, which may cover up to eight lines of other nodes where nothing free is left          |
+| `pills`  | each name on a tint of its node's colour, which may cover up to eight lines of other nodes where nothing free is left  |
 | `off`    | the shape of the graph alone; only nodes that are hovered, selected, spotlit or current have their name                |
 
 - In `radial`, a node with three or more under it is read by all that hangs on it. Where nothing else is free its name covers
@@ -148,6 +148,11 @@ are written:
 - `pills` name more nodes where lines are in the way, in a small graph as in a large one, and most in `hierarchy`. Where
   every name finds free ground they bring nothing, and under `force` little, since there nodes are in the way, which no name
   covers.
+- A pill has a soft tint of its node's own colour and a fine border, on a light and on a dark page: a name is seen over dense
+  lines, and to which node it belongs, as in the legend. The tint gives way to the letters, which keep a contrast of 4.5 to 1
+  wherever the labels have it on the drawing. Where a tint would not be seen, as at a white node on white, it is a quiet grey.
+  The name of a node that is hovered, selected or current is turned round: dark on a light page, light on a dark one.
+  `--skg-pill` gives all pills one ground of your own, and `--skg-pill-text` their letters.
 - A change of `labels` moves nothing in the drawing, and leaves the graph as text and the names for assistive technology as
   they are. A PNG shows what the drawing shows.
 - A name is on up to three lines. The nodes that matter most in the layout have theirs first, and more appear as the view
@@ -630,17 +635,19 @@ Set the tokens on `:root` for all graphs, or
 on an element that holds the other parts of the graph too: the samples of `GraphLegend` stand on `--skg-drawing`, and on another
 surface than the drawing's they may not be seen.
 
-| Token                              | What it colours                                | Default                         |
-| ---------------------------------- | ---------------------------------------------- | ------------------------------- |
-| `--skg-height`                     | nothing: the height of the drawing, or a share | `24rem`                         |
-| `--skg-drawing`                    | the drawing's surface                          | `#ffffff`, dark on a dark page  |
-| `--skg-label`                      | the labels, and the frame of the overview map  | `#1f2937`, white on a dark page |
-| `--skg-surface`                    | the surface of buttons, fields and menus       | the page's (`Canvas`)           |
-| `--skg-text`                       | their text                                     | the page's (`CanvasText`)       |
-| `--skg-border`                     | their borders                                  | from the text and the surface   |
-| `--skg-hover`                      | a button or an item under the pointer          | from the text and the surface   |
-| `--skg-link`                       | the buttons in the text                        | the page's (`LinkText`)         |
-| `--skg-focus`, `--skg-focus-inner` | the two lines of the focus ring in the drawing | `#000000`, `#ffffff`            |
+| Token                              | What it colours                                | Default                           |
+| ---------------------------------- | ---------------------------------------------- | --------------------------------- |
+| `--skg-height`                     | nothing: the height of the drawing, or a share | `24rem`                           |
+| `--skg-drawing`                    | the drawing's surface                          | `#ffffff`, dark on a dark page    |
+| `--skg-label`                      | the labels, and the frame of the overview map  | `#1f2937`, white on a dark page   |
+| `--skg-pill`                       | the ground of all names with `labels="pills"`  | a tint of each node's colour      |
+| `--skg-pill-text`                  | their letters                                  | from `--skg-pill`, or the labels' |
+| `--skg-surface`                    | the surface of buttons, fields and menus       | the page's (`Canvas`)             |
+| `--skg-text`                       | their text                                     | the page's (`CanvasText`)         |
+| `--skg-border`                     | their borders                                  | from the text and the surface     |
+| `--skg-hover`                      | a button or an item under the pointer          | from the text and the surface     |
+| `--skg-link`                       | the buttons in the text                        | the page's (`LinkText`)           |
+| `--skg-focus`, `--skg-focus-inner` | the two lines of the focus ring in the drawing | `#000000`, `#ffffff`              |
 
 **In a pane whose size the user sets**, as beside or above a table with a divider between them, give the graph all of the
 pane's height:

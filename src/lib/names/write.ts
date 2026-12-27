@@ -34,6 +34,8 @@ interface Written extends Place {
   /** Of the size of its letters */
   readonly letters: number;
   readonly under: Under;
+  /** Of its node at rest */
+  readonly color: string;
 }
 
 const size = ofNode("size");
@@ -138,9 +140,9 @@ export class Writer {
   }
 
   #put(it: Written): void {
-    const { spot, under, letters } = it;
+    const { spot, under, letters: share, color } = it;
     if (isIn(it, this.#sigma.getDimensions(), spot.w, spot.h))
-      this.#pen.block(spot, it, under, letters);
+      this.#pen.block(spot, it, under, { share, color });
   }
 
   // The place of its name: a node may be hidden since the names were chosen, or be called otherwise
@@ -163,7 +165,8 @@ export class Writer {
     const node = graph.getNodeAttributes(key);
     const at = placeOf(this.#sigma, node, spot, share(), letters);
     const plain = spot.ground ? "plate" : "nothing";
-    return { ...at, spot, letters, under: way() === "pills" ? "pill" : plain };
+    const under = way() === "pills" ? "pill" : plain;
+    return { ...at, spot, letters, under, color: node.color };
   }
 
   #singled(shows: Shows, current?: string): Map<string, Written> {
@@ -198,7 +201,7 @@ export class Writer {
     const strong = isWhole ? "strong pill" : "pill";
     return {
       ...(isSeen ? inside(at, view, now.w, now.h) : at),
-      ...{ spot: now, letters: 1 },
+      ...{ spot: now, letters: 1, color: node.color },
       under: this.#now.way() === "pills" ? strong : "plate",
     };
   }
