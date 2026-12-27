@@ -414,7 +414,7 @@ test.each([null, undefined])(
 );
 
 // U+202E has all after it read from right to left
-const TURNED = "ab\u202Edef";
+const TURNED = "ab\u202Edef\u202C";
 
 test("in the search a name that turns the direction of reading leaves the id beside it as it is", async () => {
   const { container } = render(GraphSearch, {

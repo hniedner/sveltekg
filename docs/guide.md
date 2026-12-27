@@ -153,6 +153,8 @@ are written:
   wherever the labels have it on the drawing. Where a tint would not be seen, as at a white node on white, it is a quiet grey.
   The name of a node that is hovered, selected or current is turned round: dark on a light page, light on a dark one.
   `--skg-pill` gives all pills one ground of your own, and `--skg-pill-text` their letters.
+- `--skg-pill-text` is your own colour on light and on dark pages: give it one for each, as `light-dark(#1f2937, #ffffff)`, or the
+  letters are hard to read on one of them.
 - A change of `labels` moves nothing in the drawing, and leaves the graph as text and the names for assistive technology as
   they are. A PNG shows what the drawing shows.
 - A name is on up to three lines. The nodes that matter most in the layout have theirs first, and more appear as the view
@@ -456,6 +458,9 @@ two are marked in the text, and the focus stays in the field. Where `showEdge` h
 `edges.filter(isEdgeShown)`; those of a node that is not in `nodes` are left out by themselves.
 
 A list with nodes and edges shows five of each at first, and more of one where there are less of the other.
+
+The field keeps the name that was chosen last. Where other data take the place of these, as those of another user, put a `{#key}`
+around the search too.
 
 ### Exact and case sensitive
 

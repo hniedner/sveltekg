@@ -1,4 +1,5 @@
 // How much of a label is written.
+import { inOrder } from "./text-order.js";
 
 /** The largest width of a label, in pixels */
 export const WIDEST = 200;
@@ -13,7 +14,9 @@ const HALF = /[\uD800-\uDBFF]$/;
 
 /** As much of a label as is read at all: it stands at each of the records that have it */
 export const kept = (label: string): string =>
-  label.length > READ ? `${label.slice(0, READ).replace(HALF, "")}…` : label;
+  inOrder(
+    label.length > READ ? `${label.slice(0, READ).replace(HALF, "")}…` : label,
+  );
 
 // What a font shows nothing of, whatever it stands between
 const UNSEEN = /[\p{Default_Ignorable_Code_Point}\uFFF9-\uFFFB]/gu;
@@ -27,12 +30,14 @@ const BEFORE =
  */
 export function written(label: string | null | undefined): string {
   const whole = String(label ?? "");
-  if (whole.length <= LONGEST) return whole;
+  if (whole.length <= LONGEST) return inOrder(whole);
   // A reader sees none of what may stand before it
   const text = whole.slice(0, READ).replace(BEFORE, "");
-  return text.length > LONGEST
-    ? `${text.slice(0, LONGEST - 1).replace(HALF, "")}…`
-    : text;
+  return inOrder(
+    text.length > LONGEST
+      ? `${text.slice(0, LONGEST - 1).replace(HALF, "")}…`
+      : text,
+  );
 }
 
 /** What a reader sees of the beginning of a label: empty where that is nothing, and the same for labels that look the same */
