@@ -8,8 +8,8 @@ A graph view for Svelte 5: it draws knowledge graphs, ontologies and terminologi
 them and read them as text.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hniedner/sveltekg/main/docs/images/page-dark.png">
-  <img alt="A page with SvelteKG: a search and a choice of layouts, below them the human body as a graph of labelled nodes in rings, joined by arrows, with an overview map, and a legend of the types" src="https://raw.githubusercontent.com/hniedner/sveltekg/main/docs/images/page-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hniedner/sveltekg/main/docs/images/page-dark.webp">
+  <img alt="A page with SvelteKG: a search and a choice of layouts, below them the human body as a graph of labelled nodes in rings, joined by arrows, with an overview map, and a legend of the types" src="https://raw.githubusercontent.com/hniedner/sveltekg/main/docs/images/page-light.webp">
 </picture>
 
 ## Why
