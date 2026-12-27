@@ -77,8 +77,8 @@ Neither needs the other: [your application makes the link](https://github.com/hn
 - It needs Svelte 5.59.2 or a later Svelte 5, and Chrome or Edge 114, Firefox 128 or Safari 17. Without WebGL2 the graph is text.
 - In a page that scrolls, above all on a phone, give it `gestures="shared"`, or the page
   [does not scroll](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#state-and-events) while a finger or the wheel is over the drawing.
-- Hiding is no protection: the page has all the data you hand in, and a page rendered by a server has the names of all nodes in its
-  source, the hidden ones too.
+- A page rendered by a server has the names of all nodes in its source, but for those that you hide. Hiding is no protection all
+  the same: the browser gets all the data you hand in. [Hand over only what the visitor may read](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#content-security-policy-and-server-render).
 - Before 1.0 a minor version may change the interface. The [changelog](https://github.com/hniedner/sveltekg/blob/main/CHANGELOG.md) says what changes for you, and the known
   limits. The only screen reader it was tried with is VoiceOver on a Mac, on a build of 22 December 2026.
 
