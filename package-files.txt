@@ -290,6 +290,10 @@ package/dist/props.d.ts
 package/dist/props.js
 package/dist/room.d.ts
 package/dist/room.js
+package/dist/rule-scales.d.ts
+package/dist/rule-scales.js
+package/dist/rules.d.ts
+package/dist/rules.js
 package/dist/scaled.d.ts
 package/dist/scaled.js
 package/dist/sent.d.ts
@@ -302,6 +306,8 @@ package/dist/state-fields.d.ts
 package/dist/state-fields.js
 package/dist/states.d.ts
 package/dist/states.js
+package/dist/style-fields.d.ts
+package/dist/style-fields.js
 package/dist/style.d.ts
 package/dist/style.js
 package/dist/styles.css

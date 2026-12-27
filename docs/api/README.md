@@ -146,7 +146,7 @@ A directed edge between two nodes, named by their ids. `type` selects its style.
 
 > `readonly` `optional` **data?**: `unknown`
 
-The application's own; the component does not read it
+The application's own; the component reads the columns that a rule of `graphStyle` names, and no other
 
 ##### label?
 
@@ -454,7 +454,7 @@ pass nodes of a type of its own that has these fields: every callback hands them
 
 > `readonly` `optional` **data?**: `unknown`
 
-The application's own; the component does not read it
+The application's own; the component reads the columns that a rule of `graphStyle` names, and no other
 
 ##### id
 
@@ -694,7 +694,7 @@ The words for the types of the edges, as `GraphView` takes them
 
 ### GraphStyle
 
-The look of a graph. A type's style goes over the one for all, field by field. Another look, for a dark page say, is
+The look of a graph. A type's style goes over the one for all, field by field, and the rules over both, a later one over an earlier. Another look, for a dark page say, is
 another object.
 
 #### Properties
@@ -704,6 +704,12 @@ another object.
 > `readonly` `optional` **edge?**: [`SomeOf`](#someof)\<[`EdgeStyle`](#edgestyle)\>
 
 For all edges
+
+##### edgeRules?
+
+> `readonly` `optional` **edgeRules?**: readonly [`EdgeRule`](#edgerule)[]
+
+By the columns of the edges
 
 ##### edgeTypes?
 
@@ -716,6 +722,12 @@ By the `type` of an edge
 > `readonly` `optional` **node?**: [`SomeOf`](#someof)\<[`NodeStyle`](#nodestyle-1)\>
 
 For all nodes
+
+##### nodeRules?
+
+> `readonly` `optional` **nodeRules?**: readonly [`NodeRule`](#noderule)[]
+
+By the columns of the nodes
 
 ##### nodeTypes?
 
@@ -1499,6 +1511,98 @@ On the drawing's surface, or with `false` on nothing
 
 The whole graph, as `fit` would show it, instead of what is in view
 
+***
+
+### ScaleRule
+
+From the numbers of a column, or texts such as `"12"`, `"-0.5"` and `"1e5"`, to a size, a width or a colour
+
+#### Extends
+
+- `RuleBy`
+
+#### Type Parameters
+
+##### Style
+
+`Style`
+
+#### Properties
+
+##### by
+
+> `readonly` **by**: `string`
+
+The column. A text, a number, a boolean or a BigInt in it counts; anything else leaves the lower style
+
+###### Inherited from
+
+`RuleBy.by`
+
+##### domain
+
+> `readonly` **domain**: readonly \[`number`, `number`\]
+
+The two numbers between which the scale runs. A value beyond them has the look of the nearer one
+
+##### range
+
+> `readonly` **range**: \{ readonly \[Field in string \| number \| symbol\]?: readonly \[Style\[Field\], Style\[Field\]\] \}
+
+What a field is at the one and at the other. Colours are mixed in between
+
+##### values?
+
+> `readonly` `optional` **values?**: `undefined`
+
+Not beside `domain`
+
+***
+
+### ValueRule
+
+A style for each value of a column
+
+#### Extends
+
+- `RuleBy`
+
+#### Type Parameters
+
+##### Style
+
+`Style`
+
+#### Properties
+
+##### by
+
+> `readonly` **by**: `string`
+
+The column. A text, a number, a boolean or a BigInt in it counts; anything else leaves the lower style
+
+###### Inherited from
+
+`RuleBy.by`
+
+##### domain?
+
+> `readonly` `optional` **domain?**: `undefined`
+
+Not beside `values`
+
+##### range?
+
+> `readonly` `optional` **range?**: `undefined`
+
+Not beside `values`
+
+##### values
+
+> `readonly` **values**: `Readonly`\<`Record`\<`string`, [`SomeOf`](#someof)\<`Style`\>\>\>
+
+By the value as text: 1 and `"1"` are one, and `true` is `"true"`. A value that is not here leaves the lower style
+
 ## Type Aliases
 
 ### DataIssue
@@ -1607,6 +1711,8 @@ A colour that cannot be read, a size of 0, under 0.01 or over 200, a width over 
 
 > `readonly` **field**: `string`
 
+Of a rule its place in the list, from 1 on, and the part of it: `nodeRules 2: domain`. `by` is a column that no node or edge has
+
 ###### kind
 
 > `readonly` **kind**: `"unusable-style"`
@@ -1620,6 +1726,14 @@ The node or edge whose callback answered it; without one it is the graph's style
 ###### value
 
 > `readonly` **value**: `unknown`
+
+***
+
+### EdgeRule
+
+> **EdgeRule** = [`ValueRule`](#valuerule)\<[`EdgeStyle`](#edgestyle)\> \| [`ScaleRule`](#scalerule)\<`Pick`\<[`EdgeStyle`](#edgestyle), `"width"` \| `"color"`\>\>
+
+The same for edges
 
 ***
 
@@ -1736,6 +1850,14 @@ readonly `Node`[]
 #### Returns
 
 `ReadonlyMap`\<`string`, [`GraphPlace`](#graphplace)\> \| `PromiseLike`\<`ReadonlyMap`\<`string`, [`GraphPlace`](#graphplace)\>\>
+
+***
+
+### NodeRule
+
+> **NodeRule** = [`ValueRule`](#valuerule)\<[`NodeStyle`](#nodestyle-1)\> \| [`ScaleRule`](#scalerule)\<`Pick`\<[`NodeStyle`](#nodestyle-1), `"size"` \| `"color"`\>\>
+
+How the nodes look by a column of the data: by its values, or on a scale
 
 ***
 

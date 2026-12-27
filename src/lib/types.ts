@@ -9,7 +9,7 @@ export interface GraphNode {
   readonly label: string;
   /** Selects its style and its legend entry. The words for it are in `typeLabels` */
   readonly type?: string | undefined;
-  /** The application's own; the component does not read it */
+  /** The application's own; the component reads the columns that a rule of `graphStyle` names, and no other */
   readonly data?: unknown;
 }
 
@@ -23,7 +23,7 @@ export interface GraphEdge {
   readonly label?: string | undefined;
   /** Selects its style and its legend entry, and what `hierarchy` ranks along */
   readonly type?: string | undefined;
-  /** The application's own; the component does not read it */
+  /** The application's own; the component reads the columns that a rule of `graphStyle` names, and no other */
   readonly data?: unknown;
 }
 
@@ -139,8 +139,45 @@ export type SomeOf<Style> = {
   readonly [Field in keyof Style]?: Style[Field] | undefined;
 };
 
+/** What a rule goes by: the name of a column, which is a field of the application's object, or else of its `data` */
+interface RuleBy {
+  /** The column. A text, a number, a boolean or a BigInt in it counts; anything else leaves the lower style */
+  readonly by: string;
+}
+
+/** A style for each value of a column */
+export interface ValueRule<Style> extends RuleBy {
+  /** By the value as text: 1 and `"1"` are one, and `true` is `"true"`. A value that is not here leaves the lower style */
+  readonly values: Readonly<Record<string, SomeOf<Style>>>;
+  /** Not beside `values` */
+  readonly domain?: undefined;
+  /** Not beside `values` */
+  readonly range?: undefined;
+}
+
+/** From the numbers of a column, or texts such as `"12"`, `"-0.5"` and `"1e5"`, to a size, a width or a colour */
+export interface ScaleRule<Style> extends RuleBy {
+  /** The two numbers between which the scale runs. A value beyond them has the look of the nearer one */
+  readonly domain: readonly [number, number];
+  /** What a field is at the one and at the other. Colours are mixed in between */
+  readonly range: {
+    readonly [Field in keyof Style]?:
+      readonly [Style[Field], Style[Field]] | undefined;
+  };
+  /** Not beside `domain` */
+  readonly values?: undefined;
+}
+
+/** How the nodes look by a column of the data: by its values, or on a scale */
+export type NodeRule =
+  ValueRule<NodeStyle> | ScaleRule<Pick<NodeStyle, "size" | "color">>;
+
+/** The same for edges */
+export type EdgeRule =
+  ValueRule<EdgeStyle> | ScaleRule<Pick<EdgeStyle, "width" | "color">>;
+
 /**
- * The look of a graph. A type's style goes over the one for all, field by field. Another look, for a dark page say, is
+ * The look of a graph. A type's style goes over the one for all, field by field, and the rules over both, a later one over an earlier. Another look, for a dark page say, is
  * another object.
  */
 export interface GraphStyle {
@@ -148,10 +185,14 @@ export interface GraphStyle {
   readonly node?: SomeOf<NodeStyle> | undefined;
   /** By the `type` of a node */
   readonly nodeTypes?: Readonly<Record<string, SomeOf<NodeStyle>>> | undefined;
+  /** By the columns of the nodes */
+  readonly nodeRules?: readonly NodeRule[] | undefined;
   /** For all edges */
   readonly edge?: SomeOf<EdgeStyle> | undefined;
   /** By the `type` of an edge */
   readonly edgeTypes?: Readonly<Record<string, SomeOf<EdgeStyle>>> | undefined;
+  /** By the columns of the edges */
+  readonly edgeRules?: readonly EdgeRule[] | undefined;
   /** What a state changes, over every other style: muted, then hovered, then selected */
   readonly states?:
     | {
@@ -199,6 +240,7 @@ export type DataIssue<
   /** A colour that cannot be read, a size of 0, under 0.01 or over 200, a width over 50, an unknown shape, or a field that threw, with its error as the value: the next lower style's value is used */
   | {
       readonly kind: "unusable-style";
+      /** Of a rule its place in the list, from 1 on, and the part of it: `nodeRules 2: domain`. `by` is a column that no node or edge has */
       readonly field: string;
       readonly value: unknown;
       /** The node or edge whose callback answered it; without one it is the graph's style */

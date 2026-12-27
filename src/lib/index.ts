@@ -15,6 +15,7 @@ export type {
 } from "./props.ts";
 export type {
   DataIssue,
+  EdgeRule,
   EdgeStyle,
   GraphEdge,
   GraphLayout,
@@ -30,10 +31,13 @@ export type {
   GraphMenuItem,
   MenuPoint,
   PictureOptions,
+  NodeRule,
   NodeShape,
   NodeStyle,
   ResolvedLayout,
   GraphSearchMessages,
+  ScaleRule,
   SomeOf,
+  ValueRule,
   Place as GraphPlace,
 } from "./types.ts";

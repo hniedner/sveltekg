@@ -9,6 +9,7 @@ export const KEYS = {
   stylesheet: "README.md / Install / js 1",
   gate: "README.md / Development / sh 1",
   words: "docs/guide.md / Types in words / svelte 1",
+  rules: "docs/guide.md / By the columns of your data / svelte 1",
   properties: "docs/guide.md / By the properties of nodes and edges / svelte 1",
   ownLayout: "docs/guide.md / A layout of your own / svelte 1",
   open: "docs/guide.md / Opening nodes and other data / svelte 1",
