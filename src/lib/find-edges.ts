@@ -1,6 +1,6 @@
 // The edges as a search finds and writes them.
 import { givenOf, knownAs, repeats, type GraphData } from "./data.js";
-import { fold, ranked, rankIn } from "./find.js";
+import { isIn, ranked, type Way } from "./find.js";
 import { kept, seenIn, written } from "./label-text.js";
 import { textOfType } from "./type-labels.js";
 import type { GraphEdge, GraphNode } from "./types.ts";
@@ -45,9 +45,13 @@ function once<Made>(make: (text: string) => Made): (text: string) => Made {
 }
 
 /** Each edge once, as it is drawn: real data often have one several times */
-export function foldEdges({ nodes, edges }: GraphData, words: Words): Folded[] {
+export function foldEdges(
+  { nodes, edges }: GraphData,
+  words: Words,
+  { read }: Way,
+): Folded[] {
   const names = new Map(nodes.map((node) => [node.id, written(titleOf(node))]));
-  const folded = once(fold);
+  const folded = once(read);
   const isRepeated = repeats();
   const lineOf = (edge: GraphEdge): Folded => {
     const own = seenIn(edge.label) ? kept(edge.label!) : "";
@@ -75,21 +79,24 @@ export function foldEdges({ nodes, edges }: GraphData, words: Words): Folded[] {
 
 // Across the whole line, but not in the name of a node alone, which would bring all its edges
 const runsAcross = ({ whole, from, to }: Folded, wanted: string) =>
-  whole.includes(wanted) && !from.includes(wanted) && !to.includes(wanted);
+  isIn(whole, wanted) && !isIn(from, wanted) && !isIn(to, wanted);
 
-function rankOf(it: Folded, wanted: string): number | undefined {
-  const rank = rankIn(it.label, wanted);
-  if (rank !== undefined) return rank;
-  if (it.type.includes(wanted)) return 3;
-  return runsAcross(it, wanted) ? 4 : undefined;
-}
+const rankIn =
+  (wanted: string, { isExact, rank, fits }: Way) =>
+  (it: Folded): number | undefined => {
+    const byLabel = rank(it.label, wanted);
+    if (byLabel !== undefined) return byLabel;
+    if (fits(it.type, wanted)) return 3;
+    return !isExact && runsAcross(it, wanted) ? 4 : undefined;
+  };
 
 /** All edges that match, the best first */
 export const edgesFor = (
   edges: readonly Folded[],
   wanted: string,
+  way: Way,
 ): EdgeLine[] =>
-  ranked(edges, (it) => rankOf(it, wanted)).map(({ line, label, type }) => ({
+  ranked(edges, rankIn(wanted, way)).map(({ line, label, type }) => ({
     ...line,
-    isByType: type.includes(wanted) && !label.includes(wanted),
+    isByType: way.fits(type, wanted) && !way.fits(label, wanted),
   }));

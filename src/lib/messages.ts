@@ -80,6 +80,8 @@ export const DEFAULT_SEARCH_MESSAGES: GraphSearchMessages = {
   more: (count) => `Show ${count} more`,
   none: "No node found",
   noneWithEdges: "Nothing found",
+  exact: "Exact",
+  caseSensitive: "Case sensitive",
 };
 
 type Call = (...args: unknown[]) => unknown;

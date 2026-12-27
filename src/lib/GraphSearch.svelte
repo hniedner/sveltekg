@@ -22,6 +22,7 @@ A field that finds nodes by their label or id, and edges by their label or type.
     onchoose,
     onchooseedge,
     limit,
+    switches,
     messages,
   }: GraphSearchProps<Node, Edge> = $props();
 
@@ -32,6 +33,8 @@ A field that finds nodes by their label or id, and edges by their label or type.
   const id = $props.id();
 
   let query = $state("");
+  let isExact = $state(false);
+  let isCased = $state(false);
   // The user is asking: not after a choice, Escape or when the focus has left
   let asking = $state(false);
   // Edges nobody hears of are not searched
@@ -42,6 +45,8 @@ A field that finds nodes by their label or id, and edges by their label or type.
     matches.of(nodes, withEdges ? edges : undefined, {
       typeLabels,
       query: asking ? query : "",
+      isExact: !!switches && isExact,
+      isCased: !!switches && isCased,
     }),
   );
   let shown = $state.raw<Shown>({});
@@ -74,6 +79,7 @@ A field that finds nodes by their label or id, and edges by their label or type.
   const at = $derived(entries.findIndex(({ key }) => key === active));
   const idOf = (index: number) => `${id}-${index}`;
 
+  let input = $state<HTMLInputElement>();
   let list = $state<HTMLElement>();
   let place = $state<HTMLElement>();
   // A browser does not turn an arrow by itself where one reads from right to left
@@ -86,6 +92,36 @@ A field that finds nodes by their label or id, and edges by their label or type.
     if (list) list.scrollTop = 0;
     shown = {};
     active = only = undefined;
+  }
+
+  // A list that is closed stays closed
+  function turnExact(to: boolean): void {
+    isExact = to;
+    if (asking) ask();
+  }
+  function turnCased(to: boolean): void {
+    isCased = to;
+    if (asking) ask();
+  }
+
+  // A press beside the field, as on its list, leaves the focus in it where it is there
+  const isInField = () => !!input?.matches(":focus");
+  function leaveFocus(event: MouseEvent): void {
+    if (isInField()) event.preventDefault();
+  }
+
+  // After a press on its word the browser would give the box the focus
+  const turnedByWord = (element: Element) =>
+    on(element as HTMLLabelElement, "click", (event) => {
+      const box = (element as HTMLLabelElement).control;
+      if (event.target === box || !isInField()) return;
+      event.preventDefault();
+      box?.click();
+    });
+
+  // Enter in the search sends no form, on a switch either
+  function sendNone(event: KeyboardEvent): void {
+    if (event.key === "Enter") event.preventDefault();
   }
 
   // What Enter takes where none is marked
@@ -208,16 +244,29 @@ A field that finds nodes by their label or id, and edges by their label or type.
   </li>
 {/snippet}
 
+{#snippet turning(
+  word: string,
+  isOn: () => boolean,
+  turn: (to: boolean) => void,
+)}
+  <label {@attach turnedByWord} class="skg-switch">
+    <input type="checkbox" bind:checked={isOn, turn} onkeydown={sendNone} />
+    {word}
+  </label>
+{/snippet}
+
 <div class="skg-search">
   <label for={id}>{label}</label>
   <div bind:this={place} class="skg-search-field">
     <input
+      bind:this={input}
       {id}
       class="skg-input"
       type="text"
       role="combobox"
       autocomplete="off"
       spellcheck="false"
+      autocapitalize={switches ? "none" : undefined}
       aria-autocomplete="list"
       aria-expanded={open}
       aria-controls={open ? `${id}-list` : undefined}
@@ -227,6 +276,13 @@ A field that finds nodes by their label or id, and edges by their label or type.
       onblur={() => (asking = false)}
       {onkeydown}
     />
+    {#if switches}
+      <!-- As in the list below, a press leaves the focus in the field -->
+      <div class="skg-switches" role="presentation" onmousedown={leaveFocus}>
+        {@render turning(words.exact, () => isExact, turnExact)}
+        {@render turning(words.caseSensitive, () => isCased, turnCased)}
+      </div>
+    {/if}
     <!-- A press on it leaves the focus in the field, and so the list open -->
     <div
       class="skg-found"

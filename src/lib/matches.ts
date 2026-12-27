@@ -1,6 +1,6 @@
 // What the list of a search shows: the nodes and the edges that match, and an entry that leads to more of them.
 import { edgeKeys, Numbers, usableData } from "./data.js";
-import { fold, nodesFor } from "./find.js";
+import { nodesFor, wayOf, type Switches } from "./find.js";
 import {
   edgesFor,
   foldEdges,
@@ -125,7 +125,7 @@ function groupOf(of: Of, entries: Entry[], total: number) {
   };
 }
 
-interface Asked {
+interface Asked extends Switches {
   readonly typeLabels: GraphTypeLabels | undefined;
   readonly query: string;
 }
@@ -140,15 +140,16 @@ export class Matches {
   of(
     nodes: readonly GraphNode[],
     edges: readonly GraphEdge[] | undefined,
-    { typeLabels, query }: Asked,
+    { typeLabels, query, ...switches }: Asked,
   ): Found {
-    const wanted = fold(query);
+    const way = wayOf(switches);
+    const wanted = way.read(query);
     if (wanted === "") return { nodes: [], edges: [] };
     const data = usableData(nodes, edges ?? []);
     const words = typeLabelsOf(typeLabels).edge;
     return {
-      nodes: nodesFor(data.nodes, wanted),
-      edges: edgesFor(foldEdges(data, words), wanted),
+      nodes: nodesFor(data.nodes, wanted, way),
+      edges: edgesFor(foldEdges(data, words, way), wanted, way),
     };
   }
 

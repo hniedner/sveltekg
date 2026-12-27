@@ -497,6 +497,12 @@ The words of the search
 
 #### Properties
 
+##### caseSensitive
+
+> `readonly` **caseSensitive**: `string`
+
+The switch by which capital and small letters, and accents, have to be as typed
+
 ##### count
 
 > `readonly` **count**: (`shown`, `total`) => `string`
@@ -542,6 +548,12 @@ The same of the edges, said after it
 > `readonly` **edges**: `string`
 
 The heading of the edges
+
+##### exact
+
+> `readonly` **exact**: `string`
+
+The switch by which the whole text has to be the query
 
 ##### label
 
@@ -663,6 +675,13 @@ Hears of the application's own edge. What follows, as to bring its nodes into vi
 ###### Returns
 
 `void`
+
+##### switches?
+
+> `optional` **switches?**: `boolean`
+
+Offers the user two switches, off at first: only what is the query as a whole, and only what has its capital and small
+letters and accents
 
 ##### typeLabels?
 

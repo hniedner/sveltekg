@@ -307,6 +307,10 @@ export interface GraphSearchMessages {
   readonly none: string;
   /** The same where edges are searched too, and none of both matches */
   readonly noneWithEdges: string;
+  /** The switch by which the whole text has to be the query */
+  readonly exact: string;
+  /** The switch by which capital and small letters, and accents, have to be as typed */
+  readonly caseSensitive: string;
 }
 
 /** What `toPng` is asked for */
