@@ -2,7 +2,7 @@
 // is wrong in many scripts, and lets labels lie over each other.
 import { writeEdge } from "./edge-label.js";
 import type { DrawnGraph } from "./graph.ts";
-import { Pen, type Ruler } from "./label-pen.js";
+import { Pen, TOKENS, type Ruler } from "./label-pen.js";
 import { WIDEST } from "./label-text.js";
 import type { LabelWay } from "./label-way.ts";
 import type { Place } from "./layout/place.ts";
@@ -55,7 +55,9 @@ function zoomOf(sigma: Seen): number {
 }
 
 // Of a sample, whose colours are the element's: for another one there is no event
-const TOLD = "color 1ms, background-color 1ms";
+const TOLD = ["color", "background-color", ...Object.values(TOKENS)]
+  .map((name) => `${name} 1ms`)
+  .join(", ");
 
 // Is as large as a text in the element's font
 function sampleIn(element: HTMLElement): HTMLElement {
@@ -154,10 +156,10 @@ const changesOf = (choice: Chooser, pen: Pen) => ({
 export function labels(canvas: HTMLCanvasElement, parts: Parts) {
   const { element, sigma, share, redraw } = parts;
   hide(canvas);
+  const sample = sampleIn(element);
   const pen = new Pen(canvas, element);
   let way: LabelWay = "plain";
   const { choice, names } = namesIn(parts, pen, () => way);
-  const sample = sampleIn(element);
   let current: string | undefined;
   const loaded = () => {
     pen.forget();

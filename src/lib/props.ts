@@ -52,7 +52,7 @@ export interface GraphViewProps<
   onlayout?: ((resolved: ResolvedLayout | undefined) => void) | undefined;
   /**
    * How the names of the nodes are written over the drawing, `plain` by default. `off`: only those of the hovered node,
-   * the one the keyboard is on, the selected ones and the spotlit one. `pills`: each on a rounded ground with a border,
+   * the one the keyboard is on, the selected ones and the spotlit one. `pills`: each on a rounded ground in a tint of its node's colour,
    * which may cover lines where there is no free ground
    */
   labels?: "off" | "plain" | "pills" | undefined;
@@ -190,13 +190,30 @@ export interface GraphLayoutChooserProps {
 }
 
 /** What `GraphSearch` takes */
-export interface GraphSearchProps<Node extends GraphNode = GraphNode> {
+export interface GraphSearchProps<
+  Node extends GraphNode = GraphNode,
+  Edge extends GraphEdge = GraphEdge,
+> {
   /** What is searched: usually the array `GraphView` has, without the nodes that its `showNode` hides */
   nodes: readonly Node[];
   /** Hears of the application's own node. What follows, as to select it and to fly to it, is the application's */
   onchoose: (node: Node) => void;
-  /** How many matches are shown at most, 10 by default */
+  /**
+   * Searched too where `onchooseedge` is given, by their label and by their type in the words of `typeLabels`: usually the
+   * array `GraphView` has, without the edges that its `showEdge` hides. An edge is found if both its nodes are in `nodes`
+   */
+  edges?: readonly Edge[] | undefined;
+  /** Hears of the application's own edge. What follows, as to bring its nodes into view, is the application's */
+  onchooseedge?: ((edge: Edge) => void) | undefined;
+  /** The words for the types of the edges, as `GraphView` takes them */
+  typeLabels?: GraphTypeLabels | undefined;
+  /** How many matches are shown at first, 10 by default: of nodes and edges together. An entry at the end shows more */
   limit?: number | undefined;
+  /**
+   * Offers the user two switches, off at first: only what is the query as a whole, and only what has its capital and small
+   * letters and accents
+   */
+  switches?: boolean | undefined;
   /** Replaces the component's own words, each on its own */
   messages?: SomeOf<GraphSearchMessages> | undefined;
 }

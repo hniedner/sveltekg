@@ -1,7 +1,9 @@
 // The view that has some of the nodes in it. The library is a fake that scales and limits as it does; what is seen then is
 // for the browser specs.
 import { expect, test } from "vitest";
-import { boxOf, type Places } from "./layout/place.ts";
+import { fitter } from "./fit-some.ts";
+import { boxOf, type Place, type Places } from "./layout/place.ts";
+import { WHOLE } from "./measure.ts";
 import {
   endAt,
   inLine,
@@ -98,7 +100,8 @@ test.each([
   (_, to) => {
     const { places, seen } = twenty();
     const far = new Map(places).set("n2", to);
-    seen.it.stay();
+    // The drag is the user's move: the view does not go to the whole graph anew, which would have the node in it
+    seen.it.leave();
     seen.arrive(far, true);
     seen.it.fitTo(SOME, true);
     expect(margin(seen, SOME)).toBeGreaterThan(0);
@@ -255,5 +258,41 @@ test.each([
     const { x, y, ratio } = seen.now();
     expect([x, y, ratio].every(Number.isFinite)).toBe(true);
     expect(ratio).toBeGreaterThan(0);
+  },
+);
+
+// The camera for two nodes, in a view of 1000 by 600 where the whole graph has one pixel to a unit, about the middle
+function cameraFor(...nodes: [Place, Place]) {
+  const sigma = {
+    getDimensions: () => SCREEN,
+    getGraph: () => ({
+      getNodeAttributes: (key: string) => nodes[Number(key)],
+    }),
+    graphToFramedGraph: (place: Place) => place,
+    framedGraphToViewport: ({ x, y }: Place) => ({ x: 500 + x, y: 300 - y }),
+  };
+  return fitter(sigma as never, { near: () => 0.5 }, () => [])(["0", "1"]);
+}
+
+// Both of each pair need more room with the space that is left free around them than the whole graph takes
+test.each([
+  ["left and right", { x: -500, y: 0 }, { x: 500, y: 0 }],
+  ["lower and upper", { x: 0, y: -300 }, { x: 0, y: 300 }],
+])(
+  "nodes on the %s edges of the whole picture are seen in it",
+  (_, one, other) => {
+    expect(cameraFor(one, other)).toEqual(WHOLE);
+  },
+);
+
+test.each([
+  ["left", { x: -501, y: 0 }, { x: 500, y: 0 }],
+  ["right", { x: -500, y: 0 }, { x: 501, y: 0 }],
+  ["lower", { x: 0, y: -301 }, { x: 0, y: 300 }],
+  ["upper", { x: 0, y: -300 }, { x: 0, y: 301 }],
+])(
+  "with a node beyond the %s edge of the whole picture the view goes further than that",
+  (_, one, other) => {
+    expect(cameraFor(one, other).ratio).toBeGreaterThan(1);
   },
 );

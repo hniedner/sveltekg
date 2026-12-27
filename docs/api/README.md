@@ -38,7 +38,7 @@ The overview map: the whole graph and the part in view. A child of [GraphView](#
 
 > `const` **GraphSearch**: `$$IsomorphicComponent`
 
-A field that finds nodes by their label or id. Its props are [GraphSearchProps](#graphsearchprops).
+A field that finds nodes by their label or id, and edges by their label or type. Its props are [GraphSearchProps](#graphsearchprops).
 
 ***
 
@@ -54,8 +54,9 @@ The graph, drawn and as text. Its props are [GraphViewProps](#graphviewprops); [
 
 > **findNodes**\<`Node`\>(`nodes`, `query`, `limit?`): [`FoundNodes`](#foundnodes)\<`Node`\>
 
-The nodes whose label or id contains the query in its first 1,000 characters, whatever the case and accents. A label that starts with it comes
-first, then one with a word that does, then one that contains it, then the ids; else they keep the data's order.
+The nodes whose label or id contains the query in its first 1,000 characters, whatever the case, the accents and the
+characters that show nothing, as a soft hyphen. A label that starts with it comes first, then one with a word that
+does, then one that contains it, then the ids; else they keep the data's order.
 
 #### Type Parameters
 
@@ -497,11 +498,17 @@ The words of the search
 
 #### Properties
 
+##### caseSensitive
+
+> `readonly` **caseSensitive**: `string`
+
+The switch by which capital and small letters, and accents, have to be as typed
+
 ##### count
 
 > `readonly` **count**: (`shown`, `total`) => `string`
 
-Announced: how many matches are shown, of how many
+Announced: how many of the nodes that match are shown, of how many
 
 ###### Parameters
 
@@ -517,17 +524,83 @@ Announced: how many matches are shown, of how many
 
 `string`
 
+##### countEdges
+
+> `readonly` **countEdges**: (`shown`, `total`) => `string`
+
+The same of the edges, said after it
+
+###### Parameters
+
+###### shown
+
+`number`
+
+###### total
+
+`number`
+
+###### Returns
+
+`string`
+
+##### edges
+
+> `readonly` **edges**: `string`
+
+The heading of the edges
+
+##### exact
+
+> `readonly` **exact**: `string`
+
+The switch by which the whole text has to be the query
+
 ##### label
 
 > `readonly` **label**: `string`
 
-The label of the field
+The label of the field where nodes alone are searched
+
+##### labelWithEdges
+
+> `readonly` **labelWithEdges**: `string`
+
+The same where edges are searched too
+
+##### more
+
+> `readonly` **more**: (`count`) => `string`
+
+The last entry of a list that is not complete: how many come with it
+
+###### Parameters
+
+###### count
+
+`number`
+
+###### Returns
+
+`string`
+
+##### nodes
+
+> `readonly` **nodes**: `string`
+
+The heading of the nodes, where edges are searched too
 
 ##### none
 
 > `readonly` **none**: `string`
 
-Announced and shown where nothing matches
+Announced and shown where no node matches
+
+##### noneWithEdges
+
+> `readonly` **noneWithEdges**: `string`
+
+The same where edges are searched too, and none of both matches
 
 ***
 
@@ -541,13 +614,24 @@ What `GraphSearch` takes
 
 `Node` *extends* [`GraphNode`](#graphnode) = [`GraphNode`](#graphnode)
 
+##### Edge
+
+`Edge` *extends* [`GraphEdge`](#graphedge) = [`GraphEdge`](#graphedge)
+
 #### Properties
+
+##### edges?
+
+> `optional` **edges?**: readonly `Edge`[]
+
+Searched too where `onchooseedge` is given, by their label and by their type in the words of `typeLabels`: usually the
+array `GraphView` has, without the edges that its `showEdge` hides. An edge is found if both its nodes are in `nodes`
 
 ##### limit?
 
 > `optional` **limit?**: `number`
 
-How many matches are shown at most, 10 by default
+How many matches are shown at first, 10 by default: of nodes and edges together. An entry at the end shows more
 
 ##### messages?
 
@@ -576,6 +660,35 @@ Hears of the application's own node. What follows, as to select it and to fly to
 ###### Returns
 
 `void`
+
+##### onchooseedge?
+
+> `optional` **onchooseedge?**: (`edge`) => `void`
+
+Hears of the application's own edge. What follows, as to bring its nodes into view, is the application's
+
+###### Parameters
+
+###### edge
+
+`Edge`
+
+###### Returns
+
+`void`
+
+##### switches?
+
+> `optional` **switches?**: `boolean`
+
+Offers the user two switches, off at first: only what is the query as a whole, and only what has its capital and small
+letters and accents
+
+##### typeLabels?
+
+> `optional` **typeLabels?**: [`GraphTypeLabels`](#graphtypelabels)
+
+The words for the types of the edges, as `GraphView` takes them
 
 ***
 
@@ -966,7 +1079,7 @@ The accessible name of the graph
 > `optional` **labels?**: `"off"` \| `"plain"` \| `"pills"`
 
 How the names of the nodes are written over the drawing, `plain` by default. `off`: only those of the hovered node,
-the one the keyboard is on, the selected ones and the spotlit one. `pills`: each on a rounded ground with a border,
+the one the keyboard is on, the selected ones and the spotlit one. `pills`: each on a rounded ground in a tint of its node's colour,
 which may cover lines where there is no free ground
 
 ##### layout?
@@ -1553,15 +1666,19 @@ The overview map: the whole graph and the part in view. A child of [GraphView](#
 
 ### GraphSearch
 
-> **GraphSearch**\<`Node`\> = `InstanceType`\<*typeof* [`GraphSearch`](#graphsearch-1)\>
+> **GraphSearch**\<`Node`, `Edge`\> = `InstanceType`\<*typeof* [`GraphSearch`](#graphsearch-1)\>
 
-A field that finds nodes by their label or id. Its props are [GraphSearchProps](#graphsearchprops).
+A field that finds nodes by their label or id, and edges by their label or type. Its props are [GraphSearchProps](#graphsearchprops).
 
 #### Type Parameters
 
 ##### Node
 
 `Node` *extends* [`GraphNode`](#graphnode) = [`GraphNode`](#graphnode)
+
+##### Edge
+
+`Edge` *extends* [`GraphEdge`](#graphedge) = [`GraphEdge`](#graphedge)
 
 ***
 

@@ -1,11 +1,11 @@
 // How the edges of the drawn graph look: their colour and width, and the way their lines run.
-import { edgeKeys } from "./data.js";
+import { channelsOf } from "./colours.js";
 import type { DrawnEdge, DrawnGraph, Ranks } from "./graph.ts";
 import type { Run } from "./layout/drawn.ts";
 import type { Line } from "./layout/line.ts";
 import type { Place } from "./layout/place.ts";
 import type { Ground, StateStyles, Styles } from "./style.ts";
-import type { EdgeStyle, GraphEdge } from "./types.ts";
+import type { EdgeStyle } from "./types.ts";
 
 type Look = Pick<EdgeStyle, "color" | "width">;
 
@@ -41,25 +41,6 @@ const stepOf = (share: number) =>
 
 // Lightness from which dark lines are seen better than light ones, by the usual weights of the channels
 const LIGHT = 128;
-
-// As a browser paints it: a colour in a wider notation, as oklch(), is computed to the same text
-function painted(color: string): number[] {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 1;
-  const context = canvas.getContext("2d");
-  // Outside the page an element has no colour, for which the canvas would stay black
-  if (!context || color === "") return [];
-  context.fillStyle = color;
-  context.fillRect(0, 0, 1, 1);
-  const [red, green, blue, alpha] = context.getImageData(0, 0, 1, 1).data;
-  return [red, green, blue, alpha / 255];
-}
-
-const RGB = /^rgba?\((.*)\)$/;
-const channelsOf = (color: string): number[] =>
-  RGB.exec(color)?.[1]
-    .match(/[\d.]+/g)
-    ?.map(Number) ?? painted(color);
 
 // `color` as a browser computes it. Without a colour, or one that lets the page through, it is light
 function groundOf(color: string): Ground {
@@ -164,18 +145,6 @@ export function lookOf(
     round: undefined,
     ...way,
     states: statesIn(styles, sight).edge,
-  };
-}
-
-/** Tells for each edge in turn whether the same one has come before: real data often have an edge several times */
-export function repeats(): (edge: GraphEdge) => boolean {
-  const seen = new Set<string>();
-  const keyOf = edgeKeys();
-  return (edge) => {
-    const key = keyOf(edge, edge.type, edge.label);
-    const isSeen = seen.has(key);
-    seen.add(key);
-    return isSeen;
   };
 }
 

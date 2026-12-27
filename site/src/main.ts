@@ -22,6 +22,7 @@ import MenuAlone from "./MenuAlone.svelte";
 import OverviewMap from "./OverviewMap.svelte";
 import OwnLayout from "./OwnLayout.svelte";
 import Placed from "./Placed.svelte";
+import Pills from "./Pills.svelte";
 import Pointing from "./Pointing.svelte";
 import Panes from "./Panes.svelte";
 import Png from "./Png.svelte";
@@ -31,6 +32,7 @@ import Readme from "./Readme.svelte";
 import Restyle from "./Restyle.svelte";
 import Scheme from "./Scheme.svelte";
 import Search from "./Search.svelte";
+import SearchEdges from "./SearchEdges.svelte";
 import Served from "./Served.svelte";
 import Settle from "./Settle.svelte";
 import Styles from "./Styles.svelte";
@@ -58,6 +60,8 @@ else if (page.startsWith("placed"))
 else if (page === "chooser") mount(Chooser, { target: document.body });
 else if (page.startsWith("focus"))
   mount(Focus, { target: document.body, props: { page } });
+else if (page.startsWith("search-edges"))
+  mount(SearchEdges, { target: document.body, props: { page } });
 else if (page.startsWith("search"))
   mount(Search, { target: document.body, props: { page } });
 else if (page.startsWith("controls"))
@@ -68,6 +72,8 @@ else if (page.startsWith("keys"))
   mount(Keyboard, { target: document.body, props: { page } });
 else if (page.startsWith("act-"))
   mount(Interaction, { target: document.body, props: { page } });
+else if (page.startsWith("pills"))
+  mount(Pills, { target: document.body, props: { page } });
 else if (page.startsWith("point"))
   mount(Pointing, { target: document.body, props: { page } });
 else if (page.startsWith("legible-"))

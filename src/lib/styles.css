@@ -111,6 +111,13 @@
   pointer-events: none;
 }
 
+/* Neither is seen. The drawing reads here what the application says of pills, and hears of another one by the sample */
+.skg-drawing,
+.skg-font {
+  outline-color: var(--skg-pill, transparent);
+  text-decoration-color: var(--skg-pill-text, transparent);
+}
+
 /* Not seen: its size tells of another font, and its transitions of other colours, for which there is no event */
 .skg-font {
   position: absolute;
@@ -343,7 +350,8 @@
   flex-wrap: wrap;
   /* In a row that is narrow the field gives way */
   min-width: 0;
-  align-items: center;
+  /* The label beside the field, also where the switches are under it */
+  align-items: baseline;
   gap: 0.5rem;
 }
 
@@ -371,6 +379,23 @@
       )
     );
   border-radius: 0.25rem;
+}
+
+/* Under the field, no wider than it: long words go on another line */
+.skg-switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  width: 0;
+  min-width: 100%;
+}
+
+/* Large enough to be hit by a finger */
+.skg-switch {
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
+  min-height: 1.5rem;
 }
 
 /* Under the field and over what comes after it, a drawing too: what one types moves nothing on the page */
@@ -417,6 +442,18 @@
   margin: -1px 0 0;
   padding: 0;
   list-style: none;
+}
+
+.skg-matches {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.skg-kind {
+  padding: 0.375rem 0.5rem 0.125rem;
+  font-size: 0.875em;
+  font-weight: 600;
 }
 
 .skg-option {

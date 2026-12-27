@@ -5,13 +5,14 @@
   // The page with a search and the graph it is for, synthetic data. Three nodes have colours of their own, by which the
   // browser specs find them. The application selects the chosen node and flies to it. The search stands in a form, and
   // the page lists what was chosen and what was sent. ?case=search-many has 5,000 nodes and no graph, and in search-bar
-  // the form is a row, as a toolbar is.
+  // the form is a row, as a toolbar is. The search-switches cases are the same with the switches, -many and -bar too.
   interface Props {
     page: string;
   }
   const props: Props = $props();
   const page = untrack(() => props.page);
-  const many = page === "search-many";
+  const many = page.endsWith("-many");
+  const switches = page.startsWith("search-switches");
 
   const COLOURS: Record<string, string> = {
     aorta: "#d00000",
@@ -53,8 +54,8 @@
 
 <main>
   <h1>SvelteKG test site: search</h1>
-  <form class={{ bar: page === "search-bar" }} {onsubmit}>
-    <GraphSearch {nodes} {onchoose} />
+  <form class={{ bar: page.endsWith("-bar") }} {onsubmit}>
+    <GraphSearch {nodes} {onchoose} {switches} />
     <button>Send</button>
   </form>
   {#if !many}

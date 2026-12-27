@@ -136,7 +136,7 @@ are written:
 | `labels` | What is written                                                                                                        |
 | -------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `plain`  | the default: a name stands where nothing else is, beside, over or under its node, or else on a ground over a few lines |
-| `pills`  | each name on a ground of its own, which may cover up to eight lines of other nodes where nothing free is left          |
+| `pills`  | each name on a tint of its node's colour, which may cover up to eight lines of other nodes where nothing free is left  |
 | `off`    | the shape of the graph alone; only nodes that are hovered, selected, spotlit or current have their name                |
 
 - In `radial`, a node with three or more under it is read by all that hangs on it. Where nothing else is free its name covers
@@ -148,6 +148,11 @@ are written:
 - `pills` name more nodes where lines are in the way, in a small graph as in a large one, and most in `hierarchy`. Where
   every name finds free ground they bring nothing, and under `force` little, since there nodes are in the way, which no name
   covers.
+- A pill has a soft tint of its node's own colour and a fine border, on a light and on a dark page: a name is seen over dense
+  lines, and to which node it belongs, as in the legend. The tint gives way to the letters, which keep a contrast of 4.5 to 1
+  wherever the labels have it on the drawing. Where a tint would not be seen, as at a white node on white, it is a quiet grey.
+  The name of a node that is hovered, selected or current is turned round: dark on a light page, light on a dark one.
+  `--skg-pill` gives all pills one ground of your own, and `--skg-pill-text` their letters.
 - A change of `labels` moves nothing in the drawing, and leaves the graph as text and the names for assistive technology as
   they are. A PNG shows what the drawing shows.
 - A name is on up to three lines. The nodes that matter most in the layout have theirs first, and more appear as the view
@@ -364,8 +369,10 @@ passed over, and is marked again when it is back. Clear it yourself where a pane
 ## Parts
 
 - **`GraphSearch`** finds nodes by label or id as the user types and hands the chosen one to `onchoose`. Enter takes the only
-  match without an arrow key, but none that has come to its place since.
-  `findNodes(nodes, query, limit)` is the search alone. Both find what is in the `nodes` they are given: where `showNode` hides
+  match without an arrow key, but none that has come to its place since. It shows `limit` matches at first, ten by default, and
+  its last entry shows more, up to all of them. It can [find edges too](#a-search-for-edges), and
+  offer [two switches](#exact-and-case-sensitive) to find less.
+  `findNodes(nodes, query, limit)` is the search for nodes alone. Both find what is in the `nodes` they are given: where `showNode` hides
   some in the graph, pass them `nodes.filter(isShown)`. A type that is no text is read as one, so in data that nobody has checked compare `String(node.type)`.
 - **`GraphLegend`** lists the types with samples from the same `graphStyle`. With `ontoggle` its entries are buttons; you hold
   what is hidden, pass it to `hidden` and leave it out by `showNode` and `showEdge`. `typeLabels` gives the types [other words](#types-in-words), and `nodeTypes` and `edgeTypes` say which are listed.
@@ -407,6 +414,60 @@ passed over, and is marked again when it is back. Clear it yourself where a pane
   menu itself has the focus, and Enter runs nothing. Items with one label cannot be told apart, so give each its own.
 
 - **What else you put between the tags** of `GraphView` lies over the drawing, positioned by your own rules.
+
+### A search for edges
+
+Give `GraphSearch` the `edges` and `onchooseedge` too, and it finds both. An edge is found by its `label` and by its `type`, in
+the words of `typeLabels` where there are some, and by a query that runs on from one part of its line to the next: "part of
+hea" finds "Heart valve → part of → Heart". A node's name alone does not bring the node's edges. An edge has no id: you get
+your own object.
+
+```svelte
+<script lang="ts">
+  import {
+    GraphSearch,
+    GraphView,
+    type GraphEdge,
+    type GraphNode,
+  } from "@coding_doc/sveltekg";
+
+  let { nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] } = $props();
+
+  let graph = $state<GraphView>();
+  let selected = $state<string[]>([]);
+
+  function show(...ids: string[]) {
+    selected = ids;
+    graph?.fitNodes(ids);
+  }
+</script>
+
+<GraphSearch
+  {nodes}
+  {edges}
+  onchoose={({ id }) => show(id)}
+  onchooseedge={({ source, target }) => show(source, target)}
+/>
+<GraphView bind:this={graph} {nodes} {edges} {selected} label="Anatomy" />
+```
+
+Both nodes are then marked and in view. Nothing marks the line itself. Where there is no drawing `fitNodes` does nothing: the
+two are marked in the text, and the focus stays in the field. Where `showEdge` hides some edges, pass
+`edges.filter(isEdgeShown)`; those of a node that is not in `nodes` are left out by themselves.
+
+A list with nodes and edges shows five of each at first, and more of one where there are less of the other.
+
+### Exact and case sensitive
+
+With `switches` the user has two checkboxes under the field, both off at first:
+
+- **Exact** finds only what is the query as a whole: a node by its label or its id, an edge by its label or its type. A part of
+  them, or a piece of an edge's line, finds nothing then, and so does an edge without a label and a type.
+- **Case sensitive** finds only what has the capital and small letters, and the accents, of the query.
+
+Spaces around the query never count, and several in a row are as one. Of each text the first 1,000 characters are compared, and
+200 of an edge's type: two longer labels that begin alike are the same to Exact, and a longer type is not found by it.
+`findNodes` has no switches.
 
 ## Beside a table
 
@@ -630,17 +691,19 @@ Set the tokens on `:root` for all graphs, or
 on an element that holds the other parts of the graph too: the samples of `GraphLegend` stand on `--skg-drawing`, and on another
 surface than the drawing's they may not be seen.
 
-| Token                              | What it colours                                | Default                         |
-| ---------------------------------- | ---------------------------------------------- | ------------------------------- |
-| `--skg-height`                     | nothing: the height of the drawing, or a share | `24rem`                         |
-| `--skg-drawing`                    | the drawing's surface                          | `#ffffff`, dark on a dark page  |
-| `--skg-label`                      | the labels, and the frame of the overview map  | `#1f2937`, white on a dark page |
-| `--skg-surface`                    | the surface of buttons, fields and menus       | the page's (`Canvas`)           |
-| `--skg-text`                       | their text                                     | the page's (`CanvasText`)       |
-| `--skg-border`                     | their borders                                  | from the text and the surface   |
-| `--skg-hover`                      | a button or an item under the pointer          | from the text and the surface   |
-| `--skg-link`                       | the buttons in the text                        | the page's (`LinkText`)         |
-| `--skg-focus`, `--skg-focus-inner` | the two lines of the focus ring in the drawing | `#000000`, `#ffffff`            |
+| Token                              | What it colours                                | Default                           |
+| ---------------------------------- | ---------------------------------------------- | --------------------------------- |
+| `--skg-height`                     | nothing: the height of the drawing, or a share | `24rem`                           |
+| `--skg-drawing`                    | the drawing's surface                          | `#ffffff`, dark on a dark page    |
+| `--skg-label`                      | the labels, and the frame of the overview map  | `#1f2937`, white on a dark page   |
+| `--skg-pill`                       | the ground of all names with `labels="pills"`  | a tint of each node's colour      |
+| `--skg-pill-text`                  | their letters                                  | from `--skg-pill`, or the labels' |
+| `--skg-surface`                    | the surface of buttons, fields and menus       | the page's (`Canvas`)             |
+| `--skg-text`                       | their text                                     | the page's (`CanvasText`)         |
+| `--skg-border`                     | their borders                                  | from the text and the surface     |
+| `--skg-hover`                      | a button or an item under the pointer          | from the text and the surface     |
+| `--skg-link`                       | the buttons in the text                        | the page's (`LinkText`)           |
+| `--skg-focus`, `--skg-focus-inner` | the two lines of the focus ring in the drawing | `#000000`, `#ffffff`              |
 
 **In a pane whose size the user sets**, as beside or above a table with a divider between them, give the graph all of the
 pane's height:

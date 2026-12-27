@@ -1,87 +1,180 @@
 <!--
 @component
-A field that finds nodes by their label or id. Its props are {@link GraphSearchProps}.
+A field that finds nodes by their label or id, and edges by their label or type. Its props are {@link GraphSearchProps}.
 -->
-<script lang="ts" generics="Node extends GraphNode = GraphNode">
+<script
+  lang="ts"
+  generics="Node extends GraphNode = GraphNode, Edge extends GraphEdge = GraphEdge"
+>
+  import { flushSync } from "svelte";
   import { on } from "svelte/events";
-  import { givenOf } from "./data.js";
-  import { recordsFound } from "./find.js";
   import { pressedOnly } from "./press-list.js";
-  import { kept, looksOf, seenIn } from "./label-text.js";
+  import { Matches, type Entry, type Shown } from "./matches.js";
   import { DEFAULT_SEARCH_MESSAGES, mergeMessages } from "./messages.js";
   import { own } from "./own.js";
   import type { GraphSearchProps } from "./props.ts";
-  import { listKeys, timesIn } from "./type-labels.js";
-  import type { GraphNode } from "./types.ts";
+  import type { GraphEdge, GraphNode } from "./types.ts";
 
-  const { nodes, onchoose, limit, messages }: GraphSearchProps<Node> = $props();
+  const {
+    nodes,
+    edges,
+    typeLabels,
+    onchoose,
+    onchooseedge,
+    limit,
+    switches,
+    messages,
+  }: GraphSearchProps<Node, Edge> = $props();
+
+  // So many entries at a time by the keys for pages
+  const PAGE = 10;
 
   const words = $derived(mergeMessages(DEFAULT_SEARCH_MESSAGES, messages));
   const id = $props.id();
 
   let query = $state("");
+  let isExact = $state(false);
+  let isCased = $state(false);
   // The user is asking: not after a choice, Escape or when the focus has left
   let asking = $state(false);
-  const found = $derived(recordsFound(nodes, asking ? query : "", limit));
-  // By the node, for a match that is pressed is the one that is chosen, also where another comes before it meanwhile
-  const keysOf = listKeys();
-  const keys = $derived(keysOf(found.matches.map((node) => node.id)));
-  const open = $derived(found.matches.length > 0);
+  // Edges nobody hears of are not searched
+  const withEdges = $derived(!!edges && !!onchooseedge);
+  const matches = new Matches();
+  // Read anew with each letter: an application may add to a list without telling
+  const found = $derived(
+    matches.of(nodes, withEdges ? edges : undefined, {
+      typeLabels,
+      query: asking ? query : "",
+      isExact: !!switches && isExact,
+      isCased: !!switches && isCased,
+    }),
+  );
+  let shown = $state.raw<Shown>({});
+  const groups = $derived(matches.groups(found, limit, shown));
+  const entries = $derived(groups.flatMap((group) => group.entries));
+  const total = $derived(found.nodes.length + found.edges.length);
+  const open = $derived(entries.length > 0);
+
   const said = $derived.by(() => {
     if (!asking || query.trim() === "") return "";
-    return found.total > 0
-      ? words.count(found.matches.length, found.total)
-      : words.none;
+    if (total === 0) return withEdges ? words.noneWithEdges : words.none;
+    return groups
+      .map((group) =>
+        group.of === "nodes"
+          ? words.count(group.shown, group.total)
+          : words.countEdges(group.shown, group.total),
+      )
+      .join(", ");
   });
+  const label = $derived(withEdges ? words.labelWithEdges : words.label);
 
-  // The node, so that other matches leave none active. The application may hand it in as another object
-  let active = $state.raw<GraphNode>();
+  // By its key, so that other matches leave none active
+  let active = $state<string>();
   // The first that was the only match since the user has typed: Enter takes it without an arrow key, and none that comes to
   // its place
   let only = $state<string>();
   $effect.pre(() => {
-    if (found.total === 1) only ??= found.matches[0]?.id;
+    if (total === 1) only ??= entries[0]?.key;
   });
-  const at = $derived(found.matches.findIndex(({ id }) => id === active?.id));
-  const textOfId = (node: GraphNode) => kept(String(givenOf(node.id)));
+  const at = $derived(entries.findIndex(({ key }) => key === active));
   const idOf = (index: number) => `${id}-${index}`;
 
-  // Those that look like another one have their ids beside them
-  const alike = $derived(
-    timesIn(found.matches.map(({ label }) => looksOf(label))),
-  );
-  const isAmbiguous = (index: number) => alike[index] > 1;
-
+  let input = $state<HTMLInputElement>();
   let list = $state<HTMLElement>();
+  let place = $state<HTMLElement>();
+  // A browser does not turn an arrow by itself where one reads from right to left
+  let arrow = $state("→");
 
   function ask(): void {
     asking = true;
+    arrow = getComputedStyle(place!).direction === "rtl" ? "←" : "→";
     // The best matches are at the top
     if (list) list.scrollTop = 0;
+    shown = {};
     active = only = undefined;
   }
 
-  // What Enter takes where none is marked
-  function sole(): GraphNode | undefined {
-    if (active || found.total !== 1) return undefined;
-    return found.matches.find(({ id }) => id === (only ?? id));
+  // A list that is closed stays closed
+  function turnExact(to: boolean): void {
+    isExact = to;
+    if (asking) ask();
+  }
+  function turnCased(to: boolean): void {
+    isCased = to;
+    if (asking) ask();
   }
 
-  function choose(node: GraphNode | undefined): void {
-    if (!node) return;
-    query = seenIn(node.label) ? node.label : textOfId(node);
+  // A press beside the field, as on its list, leaves the focus in it where it is there
+  const isInField = () => !!input?.matches(":focus");
+  function leaveFocus(event: MouseEvent): void {
+    if (isInField()) event.preventDefault();
+  }
+
+  // After a press on its word the browser would give the box the focus
+  const turnedByWord = (element: Element) =>
+    on(element as HTMLLabelElement, "click", (event) => {
+      const box = (element as HTMLLabelElement).control;
+      if (event.target === box || !isInField()) return;
+      event.preventDefault();
+      box?.click();
+    });
+
+  // Enter in the search sends no form, on a switch either
+  function sendNone(event: KeyboardEvent): void {
+    if (event.key === "Enter") event.preventDefault();
+  }
+
+  // What Enter takes where none is marked
+  function sole(): Entry | undefined {
+    if (active !== undefined || total !== 1) return undefined;
+    return entries.find(({ key }) => key === (only ?? key));
+  }
+
+  const optionAt = (index: number) =>
+    list?.querySelectorAll("[role=option]")[index];
+
+  function mark(index: number): void {
+    active = entries[index].key;
+    // What is there stays, also when the other kind comes with data that are on their way
+    // The same is not said again, for each time all entries are made anew
+    if (groups.some((group) => shown[group.of] !== group.shown))
+      shown = Object.fromEntries(
+        groups.map((group) => [group.of, group.shown]),
+      );
+    optionAt(index)?.scrollIntoView({ block: "nearest" });
+  }
+
+  // The first that comes stands where the entry was, and is active
+  function showMore(entry: Entry & { kind: "more" }): void {
+    const { of, count } = entry;
+    const now = groups.find((group) => group.of === of)!.shown;
+    const index = entries.indexOf(entry);
+    shown = { ...shown, [of]: now + count };
+    flushSync();
+    mark(index);
+  }
+
+  function tell(entry: Entry & { kind: "node" | "edge" }): void {
+    query = entry.title;
     asking = false;
-    onchoose(own<Node>(node));
+    if (entry.kind === "node") onchoose(own<Node>(entry.node));
+    else onchooseedge?.(own<Edge>(entry.edge));
+  }
+
+  function choose(entry: Entry | undefined): void {
+    if (entry?.kind === "more") showMore(entry);
+    else if (entry) tell(entry);
   }
 
   function move(step: 1 | -1): void {
     if (!open) return ask();
-    const { matches } = found;
     const from = at < 0 && step < 0 ? 0 : at;
-    active = matches[(from + step + matches.length) % matches.length];
-    list?.children[matches.indexOf(active)].scrollIntoView({
-      block: "nearest",
-    });
+    mark((from + step + entries.length) % entries.length);
+  }
+
+  // No further than to the ends
+  function leap(step: number): void {
+    mark(Math.min(entries.length - 1, Math.max(0, at + step)));
   }
 
   function leave(): void {
@@ -92,13 +185,18 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
   const acts: Readonly<Record<string, () => void>> = {
     ArrowDown: () => move(1),
     ArrowUp: () => move(-1),
-    Enter: () => choose(found.matches[at] ?? sole()),
+    PageDown: () => leap(PAGE),
+    PageUp: () => leap(-PAGE),
+    Enter: () => choose(entries[at] ?? sole()),
     Escape: leave,
   };
 
-  // For an option, which has no keys of its own: they are the field's, which keeps the focus
+  // For an option, which has no keys of its own: they are the field's, which keeps the focus. The second click of two is
+  // for what the first one was for, and not for what has come to its place
   const pressed = (act: () => void) => (element: Element) =>
-    on(element, "click", act);
+    on(element as HTMLElement, "click", ({ detail }) => {
+      if (detail < 2) act();
+    });
 
   // A key of the browser's own shortcuts, as to select or to go to the start
   const isShortcut = (event: KeyboardEvent) =>
@@ -109,27 +207,66 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
     event.isComposing || event.keyCode === 229;
   const isTheirs = (event: KeyboardEvent) =>
     isShortcut(event) || composes(event);
+  const isHeld = ({ key, repeat }: KeyboardEvent) => key === "Enter" && repeat;
+  // An empty field leaves Escape to what the search stands in, as a dialog, and one without a list the pages to the page
+  const isIdle = ({ key }: KeyboardEvent) =>
+    key === "Escape" ? query === "" : key.startsWith("Page") && !open;
 
   function onkeydown(event: KeyboardEvent): void {
-    if (isTheirs(event)) return;
+    if (isTheirs(event) || isIdle(event)) return;
     if (!Object.hasOwn(acts, event.key)) return;
-    // An empty field leaves Escape to what the search stands in, as a dialog
-    if (event.key === "Escape" && query === "") return;
     event.preventDefault();
-    acts[event.key]();
+    // Held, it is still for what it was pressed for
+    if (!isHeld(event)) acts[event.key]();
   }
 </script>
 
+{#snippet option(entry: Entry, index: number)}
+  <li
+    id={idOf(index)}
+    class={["skg-option", index === at && "skg-active"]}
+    role="option"
+    aria-selected={index === at}
+    {@attach pressed(() => choose(entry))}
+  >
+    <!-- Each by itself: a character in a name may turn how what follows is read -->
+    {#if entry.kind === "more"}
+      {words.more(entry.count)}
+    {:else}
+      {#each entry.parts as part, place (place)}
+        {#if place > 0}<span aria-hidden="true">{arrow}</span>{/if}
+        <bdi>{part}</bdi>
+      {/each}
+      {#each entry.beside as text, place (place)}
+        <small>(<bdi>{text}</bdi>)</small>
+      {/each}
+    {/if}
+  </li>
+{/snippet}
+
+{#snippet turning(
+  word: string,
+  isOn: () => boolean,
+  turn: (to: boolean) => void,
+)}
+  <label {@attach turnedByWord} class="skg-switch">
+    <input type="checkbox" bind:checked={isOn, turn} onkeydown={sendNone} />
+    {word}
+  </label>
+{/snippet}
+
 <div class="skg-search">
-  <label for={id}>{words.label}</label>
-  <div class="skg-search-field">
+  <label for={id}>{label}</label>
+  <div bind:this={place} class="skg-search-field">
     <input
+      bind:this={input}
       {id}
       class="skg-input"
       type="text"
       role="combobox"
       autocomplete="off"
       spellcheck="false"
+      autocapitalize={switches ? "none" : undefined}
       aria-autocomplete="list"
       aria-expanded={open}
       aria-controls={open ? `${id}-list` : undefined}
@@ -139,6 +276,13 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
       onblur={() => (asking = false)}
       {onkeydown}
     />
+    {#if switches}
+      <!-- As in the list below, a press leaves the focus in the field -->
+      <div class="skg-switches" role="presentation" onmousedown={leaveFocus}>
+        {@render turning(words.exact, () => isExact, turnExact)}
+        {@render turning(words.caseSensitive, () => isCased, turnCased)}
+      </div>
+    {/if}
     <!-- A press on it leaves the focus in the field, and so the list open -->
     <div
       class="skg-found"
@@ -148,35 +292,32 @@ A field that finds nodes by their label or id. Its props are {@link GraphSearchP
       <!-- There before its words: a screen reader tells what comes into it -->
       <div class="skg-said" role="status">{said}</div>
       {#if open}
-        <ul
+        <div
           bind:this={list}
           {@attach pressedOnly}
           id="{id}-list"
           class="skg-options"
           role="listbox"
-          aria-label={words.label}
+          aria-label={label}
           tabindex="-1"
         >
-          {#each found.matches as node, index (keys[index])}
-            <li
-              id={idOf(index)}
-              class={["skg-option", index === at && "skg-active"]}
-              role="option"
-              aria-selected={index === at}
-              {@attach pressed(() => choose(node))}
+          {#each groups as { of, entries: own, from } (of)}
+            <ul
+              class="skg-matches"
+              role={withEdges ? "group" : "presentation"}
+              aria-labelledby={withEdges ? `${id}-${of}` : undefined}
             >
-              <!-- Each by itself: a character in a name may turn how what follows is read -->
-              {#if seenIn(node.label)}
-                <bdi>{node.label}</bdi>
-                {#if isAmbiguous(index)}<small>
-                    (<bdi>{textOfId(node)}</bdi>)
-                  </small>{/if}
-              {:else}
-                <bdi>{textOfId(node)}</bdi>
+              {#if withEdges}
+                <li id="{id}-{of}" class="skg-kind" role="presentation">
+                  {words[of]}
+                </li>
               {/if}
-            </li>
+              {#each own as entry, index (entry.key)}
+                {@render option(entry, from + index)}
+              {/each}
+            </ul>
           {/each}
-        </ul>
+        </div>
       {/if}
     </div>
   </div>
