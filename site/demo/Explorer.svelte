@@ -39,7 +39,7 @@
   let about = $state.raw<GraphNode>();
 
   // Those of the styled types that these data have
-  const typesIn = (all: { type?: string }[], styled = {}) =>
+  const typesIn = (all: (GraphNode | GraphEdge)[], styled = {}) =>
     Object.keys(styled).filter((type) => all.some((one) => one.type === type));
 
   const isShown = ({ type = "" }: GraphNode) => !hidden.node.includes(type);
