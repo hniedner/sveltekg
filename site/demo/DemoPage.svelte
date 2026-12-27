@@ -207,8 +207,9 @@
         tests run the current Chromium, Firefox and WebKit.
       </li>
       <li>
-        Hiding is no protection: the page has all the data you hand in, and a
-        server's page has the names of all nodes in its source.
+        A page rendered by a server has the names of all nodes in its source,
+        but for those that you hide. Hiding is no protection all the same: the
+        browser gets all the data you hand in.
       </li>
       <li>
         Before 1.0 a minor version may change the interface. Of screen readers
