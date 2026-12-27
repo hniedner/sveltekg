@@ -69,34 +69,45 @@ test("an option that becomes active is brought into view, by no more than that t
   expect(scrolled.mock.calls).toEqual([[{ block: "nearest" }]]);
 });
 
-// jsdom has no layout: a list of 100 px, at 50, whose options of 40 px stand in their order
+// jsdom has no layout: a list of 100 px, at 50, whose options stand in their order, 40 px high, or 150 with a long name
+function laidOut(list: HTMLElement): void {
+  const heightOf = ({ textContent }: Element) =>
+    textContent.includes("long") ? 150 : 40;
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+    function (this: Element) {
+      if (this === list) return new DOMRect(0, 50, 100, 100);
+      const options = screen.getAllByRole("option");
+      const above = options.slice(0, options.indexOf(this as HTMLElement));
+      const top = above.reduce((sum, option) => sum + heightOf(option), 50);
+      return new DOMRect(0, top - list.scrollTop, 100, heightOf(this));
+    },
+  );
+}
+const aortas = (count: number) =>
+  Array.from({ length: count }, (_, i) => ({
+    id: `${i}`,
+    label: `Aorta ${i}`,
+  }));
+
+// The marked one is the fourth of six, from 120 to 160
 test.each([
-  ["above what is seen", 200, 0, 0],
-  ["below it", 0, 5, 140],
-  ["partly in it", 0, 2, 20],
-  ["in it", 0, 1, 0],
+  ["above what is seen, is brought there", 80, 0, 0],
+  ["below it, is brought there", 80, 5, 140],
+  ["partly in it, is brought there", 100, 2, 80],
+  ["in it, stays there", 80, 2, 80],
+  ["further down, though the user had scrolled it away, is left", 0, 5, 0],
+  ["further up, though the user had scrolled it away, is left", 160, 0, 160],
 ])(
-  "a marked match that the data put %s is brought there by the list alone",
+  "a marked match that the data put %s, by the list alone",
   async (_, from, place, to) => {
-    const many = Array.from({ length: 6 }, (_, i) => ({
-      id: `${i}`,
-      label: `Aorta ${i}`,
-    }));
+    const many = aortas(6);
     const { rerender } = render(GraphSearch, {
       nodes: many,
       onchoose: vi.fn(),
     });
     await type("aor");
     const list = screen.getByRole("listbox");
-    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
-      function (this: Element) {
-        if (this === list) return new DOMRect(0, 50, 100, 100);
-        const index = screen
-          .getAllByRole("option")
-          .indexOf(this as HTMLElement);
-        return new DOMRect(0, 50 + index * 40 - list.scrollTop, 100, 40);
-      },
-    );
+    laidOut(list);
     for (let i = 0; i < 4; i++)
       await fireEvent.keyDown(field(), { key: "ArrowDown" });
     const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
@@ -109,6 +120,38 @@ test.each([
     expect(scrolled).not.toHaveBeenCalled();
   },
 );
+
+test.each([
+  ["another name so long that it is out of sight, is brought back", 0, 90],
+  // As scrollIntoView does: its start is read first
+  ["its own name higher than the list, shows its start", 1, 40],
+])(
+  "a marked match that keeps its place, where data make %s",
+  async (_, changed, to) => {
+    const nodes = aortas(3);
+    const { rerender } = render(GraphSearch, { nodes, onchoose: vi.fn() });
+    await type("aor");
+    const list = screen.getByRole("listbox");
+    laidOut(list);
+    await fireEvent.keyDown(field(), { key: "ArrowDown" });
+    await fireEvent.keyDown(field(), { key: "ArrowDown" });
+    const long = { ...nodes[changed], label: `Aorta ${changed}, long` };
+    await rerender({ nodes: nodes.with(changed, long) });
+    expect(list.scrollTop).toBe(to);
+  },
+);
+
+test("Show more, chosen where still more remain, leaves the list where it is", async () => {
+  render(GraphSearch, { nodes: aortas(200), onchoose: vi.fn() });
+  await type("aor");
+  const list = screen.getByRole("listbox");
+  laidOut(list);
+  await fireEvent.keyDown(field(), { key: "ArrowUp" });
+  list.scrollTop = 340;
+  await fireEvent.keyDown(field(), { key: "Enter" });
+  expect(screen.getAllByRole("option").at(-1)?.textContent).toMatch(/more/);
+  expect(list.scrollTop).toBe(340);
+});
 
 test("in a shadow root, whose elements the document does not find, the arrows go through the options too", async () => {
   const failed = vi.fn((event: Event) => event.preventDefault());

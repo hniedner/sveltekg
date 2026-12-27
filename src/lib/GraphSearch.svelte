@@ -146,14 +146,31 @@ A field that finds nodes by their label or id, and edges by their label or type.
     optionAt(index)?.scrollIntoView({ block: "nearest" });
   }
 
-  // Data that come may put the marked one elsewhere, and Enter would choose what nobody sees. The list alone is scrolled:
-  // the user has not asked for anything, and may have moved the page
+  // Data that come may put the marked one out of sight, where Enter would choose what nobody sees. It is brought back, unless
+  // the user had scrolled it away. By the list alone: the page may have been moved too
+  function placeOfMarked() {
+    const marked = list?.querySelector("[aria-selected=true]");
+    if (!list || !marked) return undefined;
+    const [seen, its] = [list, marked].map((it) => it.getBoundingClientRect());
+    return { above: its.top - seen.top, below: its.bottom - seen.bottom, seen };
+  }
+  let wasInSight = false;
+  $effect.pre(() => {
+    void entries;
+    const place = placeOfMarked();
+    wasInSight =
+      !!place &&
+      place.above < place.seen.height &&
+      place.below > -place.seen.height;
+  });
   $effect(() => {
-    const option = optionAt(at);
-    if (!list || !option) return;
-    const [seen, its] = [list, option].map((it) => it.getBoundingClientRect());
-    list.scrollTop +=
-      Math.min(0, its.top - seen.top) + Math.max(0, its.bottom - seen.bottom);
+    void entries;
+    const place = placeOfMarked();
+    if (!wasInSight || !place) return;
+    const { above, below } = place;
+    // One that is higher than the list by its start
+    list!.scrollTop +=
+      Math.min(0, Math.max(above, below)) + Math.max(0, Math.min(above, below));
   });
 
   // The first that comes stands where the entry was, and is active
@@ -162,6 +179,8 @@ A field that finds nodes by their label or id, and edges by their label or type.
     const now = groups.find((group) => group.of === of)!.shown;
     const index = entries.indexOf(entry);
     shown = { ...shown, [of]: now + count };
+    // Until then none is, or the list would follow the entry to its new end
+    active = undefined;
     flushSync();
     mark(index);
   }

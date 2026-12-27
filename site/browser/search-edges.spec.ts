@@ -73,6 +73,23 @@ test("a marked match that the data put elsewhere in the list is in sight there, 
   await expect(events).toHaveText(["chose v12"]);
 });
 
+test("where still more remain, the first new match stands where Show more was", async ({
+  page,
+}) => {
+  const { field, group, more } = await open(page, "search-edges-many");
+  await field.fill("vessel");
+  const nodes = group("Nodes").getByRole("option");
+  const marked = page.getByRole("option", { selected: true });
+  const count = await nodes.count();
+  for (let i = 0; i < count; i++) await field.press("ArrowDown");
+  await expect(marked).toHaveText(/^Show \d+ more$/);
+  const before = (await marked.boundingBox())!;
+  await field.press("Enter");
+  await expect(nodes.nth(count - 1)).toHaveAttribute("aria-selected", "true");
+  await expect(more("Nodes")).toHaveCount(1);
+  expect((await marked.boundingBox())!.y).toBeCloseTo(before.y, 0);
+});
+
 test("a finger's tap on Show more shows more, and the first new match is active and in sight", async ({
   page,
 }) => {
