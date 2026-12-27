@@ -58,6 +58,16 @@ test("an edge without a relation has one arrow between its two nodes", async () 
   ).toEqual(["Mitral valve", "Heart"]);
 });
 
+test("the arrows of an edge stand clear of the words at both sides", async () => {
+  open(
+    [node("mv", "Mitral valve"), node("h", "Heart")],
+    [{ source: "mv", target: "h", label: "part of" }],
+  );
+  await type("part of");
+  const written = screen.getByRole("option").textContent.trim();
+  expect(written.replace(/\s+/g, " ")).toBe("Mitral valve → part of → Heart");
+});
+
 test("once an edge without a relation is chosen, the field says the names of its two nodes", async () => {
   bare();
   await type("valve he");
