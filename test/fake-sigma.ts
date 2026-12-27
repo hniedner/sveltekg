@@ -50,6 +50,8 @@ export class FakeSigma {
   graph: DrawnGraph;
   readonly container: HTMLElement;
   readonly settings: Settings;
+  /** By which it works out what it draws of each node and edge */
+  readonly styles: unknown;
   // Its layer, by which it asks where the drawing is
   readonly mouse = {
     ...emitter(),
@@ -65,12 +67,13 @@ export class FakeSigma {
   constructor(
     graph: DrawnGraph,
     container: HTMLElement,
-    options: { readonly settings: Settings },
+    options: { readonly settings: Settings; readonly styles?: unknown },
   ) {
     this.graph = graph;
     this.container = container;
     container.append(this.mouse.container);
     this.settings = { ...options.settings };
+    this.styles = options.styles;
   }
 
   set(to: Partial<State>): void {

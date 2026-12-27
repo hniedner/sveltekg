@@ -86,13 +86,13 @@ readonly `Node`[]
 
 ### EdgeStyle
 
-How an edge is drawn. Its colour is written as a node's.
+How an edge is drawn
 
 #### Properties
 
 ##### color
 
-> `readonly` **color**: `string`
+> `readonly` **color**: [`GraphColor`](#graphcolor)
 
 The colour of its line and arrow
 
@@ -1468,14 +1468,13 @@ With Ctrl, Cmd or Shift held, which adds to a selection
 
 ### NodeStyle
 
-How a node is drawn. A colour is `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, or `rgb()` or `rgba()` with commas: the
-drawing is no HTML, so CSS variables, names and other functions mean nothing to it.
+How a node is drawn
 
 #### Properties
 
 ##### borderColor
 
-> `readonly` **borderColor**: `string`
+> `readonly` **borderColor**: [`GraphColor`](#graphcolor)
 
 The colour of its border, seen where `borderWidth` is more than 0
 
@@ -1487,7 +1486,7 @@ In pixels from 0.01 to 200, inside the shape; 0 is no border
 
 ##### color
 
-> `readonly` **color**: `string`
+> `readonly` **color**: [`GraphColor`](#graphcolor)
 
 What fills it
 
@@ -1754,6 +1753,38 @@ The node or edge whose callback answered it; without one it is the graph's style
 > **EdgeRule** = [`ValueRule`](#valuerule)\<[`EdgeStyle`](#edgestyle)\> \| [`ScaleRule`](#scalerule)\<`Pick`\<[`EdgeStyle`](#edgestyle), `"width"` \| `"color"`\>\>
 
 The same for edges
+
+***
+
+### GraphColor
+
+> **GraphColor** = `string` \| \{ `dark`: `string`; `light`: `string`; \}
+
+`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, or `rgb()` or `rgba()` with commas: the drawing is no HTML, so CSS variables,
+names and other functions mean nothing to it. Or a pair of such colours, of which the one is drawn on a light ground and
+the other on a dark one, by what the drawing stands on
+
+#### Union Members
+
+`string`
+
+***
+
+##### Type Literal
+
+\{ `dark`: `string`; `light`: `string`; \}
+
+###### dark
+
+> `readonly` **dark**: `string`
+
+On a dark one
+
+###### light
+
+> `readonly` **light**: `string`
+
+On a light ground
 
 ***
 

@@ -3,10 +3,17 @@ import { isShort, keyOf, listOf, quiet } from "./data.js";
 import { written } from "./label-text.js";
 import { own } from "./own.js";
 import { isDomain, numberIn, SCALES, shareOf } from "./rule-scales.js";
-import { read, USABLE, usable } from "./style-fields.js";
+import {
+  isNamed,
+  isObject,
+  kept,
+  keptOr,
+  read,
+  usable,
+  type Fields,
+} from "./style-fields.js";
 import type { SomeOf } from "./types.ts";
 
-type Fields = Readonly<Record<string, unknown>>;
 type Names<Style> = readonly (keyof Style & string)[];
 
 type Tell = (place: string, value: unknown) => void;
@@ -36,12 +43,6 @@ class Fault extends Error {
     this.value = value;
   }
 }
-
-const isObject = (value: unknown): value is Fields =>
-  typeof value === "object" && value !== null;
-// A list has numbers for names, which nobody has meant
-const isNamed = (value: unknown): value is Fields =>
-  isObject(value) && !Array.isArray(value);
 
 type Value = string | number | bigint | boolean;
 const KINDS: ReadonlySet<string> = new Set([
@@ -101,14 +102,15 @@ function byValue<Style extends object>(
   };
 }
 
+const isGiven = (value: unknown) => value !== undefined;
+
 type Along = (share: number) => unknown;
 
 function alongOf(name: string, given: unknown): Along | undefined {
   const ends = listOf(given as Iterable<unknown>);
-  const canScale = Object.hasOwn(SCALES, name) && ends?.length === 2;
-  return canScale && ends.every(USABLE[name])
-    ? SCALES[name](ends as never)
-    : undefined;
+  if (!Object.hasOwn(SCALES, name) || ends?.length !== 2) return undefined;
+  const both = ends.map((end) => kept(name, end));
+  return both.every(isGiven) ? SCALES[name](both as never) : undefined;
 }
 
 function byScale<Style extends object>(
@@ -127,10 +129,14 @@ function byScale<Style extends object>(
   });
   if (said.length === 0) throw new Fault("range", range);
   const scales = said.flatMap(({ name, given }) => {
-    const along = alongOf(name, given);
-    if (along) return [{ name, along }];
-    report(`range.${name}`, given);
-    return [];
+    const along = keptOr(
+      given,
+      (it) => alongOf(name, it),
+      (it) => {
+        report(`range.${name}`, it);
+      },
+    );
+    return along ? [{ name, along }] : [];
   });
   return (value, found) => {
     const at = numberIn(value);
@@ -154,8 +160,6 @@ function partsOf(rule: Fields): Fields {
   };
   return Object.fromEntries(PARTS.map((part) => [part, partOf(part)]));
 }
-
-const isGiven = (value: unknown) => value !== undefined;
 
 // By values or on a scale: one with both, or with neither, may mean anything
 function checkKind(rule: Fields, { values, domain, range }: Fields): void {

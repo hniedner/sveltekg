@@ -1,4 +1,5 @@
 import { givenOf, quiet, type GraphData } from "./data.js";
+import { sideOf, type Ground, type Sided } from "./ground.js";
 import { rulesIn, type Ruled } from "./rules.js";
 import {
   EDGE,
@@ -131,15 +132,15 @@ const givenEdgeStyle = (
 /** What each state changes */
 export interface StateStyles {
   readonly node: Readonly<
-    Record<"hovered" | "selected" | "muted", Partial<NodeStyle>>
+    Record<"hovered" | "selected" | "muted", Partial<Sided<NodeStyle>>>
   >;
   readonly edge: Readonly<
-    Record<"hovered" | "muted", Partial<Pick<EdgeStyle, "color" | "width">>>
+    Record<
+      "hovered" | "muted",
+      Partial<Sided<Pick<EdgeStyle, "color" | "width">>>
+    >
   >;
 }
-
-/** Whether dark lines are seen better on what the graph is drawn on, or light ones */
-export type Ground = "light" | "dark";
 
 // What is under the pointer stands out most from the ground, and what is muted least
 const statesOn = (hovered: string, muted: string): StateStyles => ({
@@ -158,34 +159,48 @@ const STATES: Record<Ground, StateStyles> = {
   dark: statesOn("#f9fafb", "#374151"),
 };
 
-// Each state's fields over its default ones
-function resolveStates(
-  states: GraphStyle["states"],
-  report: Report,
-  own: StateStyles,
-): StateStyles {
+const inStates = <OfNode, OfEdge>(
+  ofNode: (state: keyof StateStyles["node"]) => OfNode,
+  ofEdge: (state: keyof StateStyles["edge"]) => OfEdge,
+) => ({
+  node: {
+    hovered: ofNode("hovered"),
+    selected: ofNode("selected"),
+    muted: ofNode("muted"),
+  },
+  edge: { hovered: ofEdge("hovered"), muted: ofEdge("muted") },
+});
+
+// What the application says of the states, read once for both grounds
+function givenStates(states: GraphStyle["states"], report: Report) {
   const node = read(states, "node", report);
   const edge = read(states, "edge", report);
-  const ofNode = (state: keyof StateStyles["node"]) => ({
-    ...own.node[state],
-    ...usable(fieldsOf(NODE), [read(node, state, report)], report),
-  });
-  const ofEdge = (state: keyof StateStyles["edge"]) => ({
-    ...own.edge[state],
-    ...usable<Pick<EdgeStyle, "color" | "width">>(
+  const ofNode = (state: keyof StateStyles["node"]) =>
+    usable<NodeStyle>(fieldsOf(NODE), [read(node, state, report)], report);
+  const ofEdge = (state: keyof StateStyles["edge"]) =>
+    usable<Pick<EdgeStyle, "color" | "width">>(
       ["color", "width"],
       [read(edge, state, report)],
       report,
-    ),
+    );
+  return inStates(ofNode, ofEdge);
+}
+
+// Over the default ones of a ground, with its side of each pair
+function statesFor(
+  { node, edge }: ReturnType<typeof givenStates>,
+  ground: Ground,
+): StateStyles {
+  const own = STATES[ground];
+  const ofNode = (state: keyof StateStyles["node"]) => ({
+    ...own.node[state],
+    ...sideOf(node[state], ground),
   });
-  return {
-    node: {
-      hovered: ofNode("hovered"),
-      selected: ofNode("selected"),
-      muted: ofNode("muted"),
-    },
-    edge: { hovered: ofEdge("hovered"), muted: ofEdge("muted") },
-  };
+  const ofEdge = (state: keyof StateStyles["edge"]) => ({
+    ...own.edge[state],
+    ...sideOf(edge[state], ground),
+  });
+  return inStates(ofNode, ofEdge);
 }
 
 /** The styles of a graph's nodes and edges, each in the order of the data */
@@ -233,7 +248,7 @@ export function resolveStyles(
     issues.push({ kind: "unusable-style", field, value, of });
   const failed: Failed = (of, error) =>
     issues.push({ kind: "failed-style", of, error });
-  const states = read(rules.graphStyle, "states", report);
+  const states = givenStates(read(rules.graphStyle, "states", report), report);
   const ruled = ruledBy(rules, rules.all ?? { nodes, edges }, report);
   const given = edges.map((edge) =>
     givenEdgeStyle(edge, rules, report, failed, ruled.edge),
@@ -247,8 +262,8 @@ export function resolveStyles(
     // What cannot be used in it is told for each node already
     size: merge(NODE, [[read(rules.graphStyle, "node", unheard)]], unheard)
       .size,
-    states: resolveStates(states, report, STATES.light),
-    onDark: resolveStates(states, unheard, STATES.dark),
+    states: statesFor(states, "light"),
+    onDark: statesFor(states, "dark"),
     edgeLabels: typeLabelsOf(rules.typeLabels).edge,
     issues,
   };

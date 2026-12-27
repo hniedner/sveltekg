@@ -1,16 +1,18 @@
 <script lang="ts">
+  import type { Sided } from "./ground.ts";
   import { outlineOf } from "./outline.js";
   import type { EdgeStyle, NodeStyle } from "./types.ts";
 
   interface Props {
     /** Of a node or of an edge */
-    sample: { node?: NodeStyle; edge?: EdgeStyle };
+    sample: { node?: Sided<NodeStyle>; edge?: Sided<EdgeStyle> };
   }
   const { sample }: Props = $props();
   const { node, edge } = $derived(sample);
 
   // A wider line would hide its own arrow head, and the drawing has none thinner
-  const lineOf = ({ width }: EdgeStyle) => Math.min(12, Math.max(1, width));
+  const lineOf = ({ width }: Pick<EdgeStyle, "width">) =>
+    Math.min(12, Math.max(1, width));
 </script>
 
 {#if node}

@@ -276,7 +276,7 @@ test.each<[string, string, number, number[]]>([
     edgeRules: [rule],
   });
   for (const { color } of [styles.nodes[0], styles.edges[0]]) {
-    const got = channels(color);
+    const got = channels(color as string);
     mixed.slice(0, 3).forEach((channel, i) => {
       expect(Math.abs(got[i] - channel)).toBeLessThanOrEqual(1);
     });

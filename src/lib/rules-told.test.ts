@@ -262,7 +262,9 @@ test.each([
     expect(told).toEqual([unusableStyle(`${list} 2: ${at}`, value)]);
     // A mixed colour may be spelled in any way
     const [style] = styled[of];
-    expect({ ...style, color: channels(style.color) }).toMatchObject(rest);
+    expect({ ...style, color: channels(style.color as string) }).toMatchObject(
+      rest,
+    );
   },
 );
 

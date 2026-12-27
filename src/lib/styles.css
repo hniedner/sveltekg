@@ -345,6 +345,23 @@
   forced-color-adjust: none;
 }
 
+/* Not seen: by it the legend knows the ground of its samples. In a corner, where it lengthens no page */
+.skg-ground {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Has the colours of the one around it, and transitions, by which it tells of others */
+.skg-ground-heard {
+  color: inherit;
+  background-color: inherit;
+}
+
 .skg-search {
   display: flex;
   flex-wrap: wrap;

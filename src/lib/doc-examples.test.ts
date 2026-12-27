@@ -182,6 +182,18 @@ const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
       expect(at).not.toContain(-1);
     },
   ],
+  [KEYS.pairs]: [
+    "the drawing is given both colours of each pair, and the legend shows the one for a light ground",
+    async (key) => {
+      const stage = await mounted(codeOf(key), { nodes: NODES, edges: EDGES });
+      const { nodes, edges } = stage.styled();
+      expect(nodes[0].color).toEqual({ light: "#1d4ed8", dark: "#93c5fd" });
+      expect(edges[0].color).toEqual({ light: "#4b5563", dark: "#d1d5db" });
+      const legend = screen.getByRole("group", { name: "Legend" });
+      const fill = legend.querySelector("svg path")!.getAttribute("fill");
+      expect(fill).toBe("#1d4ed8");
+    },
+  ],
   [KEYS.words]: [
     "the words for the types stand in the legend and in the graph as text",
     async (key) => {

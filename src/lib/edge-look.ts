@@ -1,13 +1,13 @@
 // How the edges of the drawn graph look: their colour and width, and the way their lines run.
-import { channelsOf } from "./colours.js";
 import type { DrawnEdge, DrawnGraph, Ranks } from "./graph.ts";
 import type { Run } from "./layout/drawn.ts";
 import type { Line } from "./layout/line.ts";
 import type { Place } from "./layout/place.ts";
-import type { Ground, StateStyles, Styles } from "./style.ts";
+import { groundIn, sideOf, type Ground, type Sided } from "./ground.js";
+import type { StateStyles, Styles } from "./style.ts";
 import type { EdgeStyle } from "./types.ts";
 
-type Look = Pick<EdgeStyle, "color" | "width">;
+type Look = Sided<Pick<EdgeStyle, "color" | "width">>;
 
 // Where a layout puts each node under one other, the edges to those are the outline of the graph, and the others are
 // lighter: many of them cross. On white and on black ground each has the same contrast
@@ -39,28 +39,6 @@ export const statesIn = (
 const stepOf = (share: number) =>
   2 ** (Math.floor(2 * Math.log2(Math.min(1, Math.max(share, 0.05)))) / 2);
 
-// Lightness from which dark lines are seen better than light ones, by the usual weights of the channels
-const LIGHT = 128;
-
-// `color` as a browser computes it. Without a colour, or one that lets the page through, it is light
-function groundOf(color: string): Ground {
-  const [red, green, blue, alpha = 1] = channelsOf(color);
-  const lightness = 0.299 * red + 0.587 * green + 0.114 * blue;
-  return alpha > 0 && lightness < LIGHT ? "dark" : "light";
-}
-
-// It is asked with each drawing
-function groundIn(style: CSSStyleDeclaration): () => Ground {
-  let color: string | undefined;
-  let ground: Ground = "light";
-  return () => {
-    if (style.backgroundColor === color) return ground;
-    color = style.backgroundColor;
-    ground = groundOf(color);
-    return ground;
-  };
-}
-
 /**
  * Answers with how the edges are seen on an element each time it is asked, and tells when that is another way than the
  * last time: there is no event for another ground
@@ -70,7 +48,7 @@ export function followSight(
   share: () => number,
   changed: (sight: Sight) => void,
 ): () => Sight {
-  const ground = groundIn(getComputedStyle(element));
+  const ground = groundIn(element);
   let last = FULL;
   return () => {
     const now = {
@@ -132,7 +110,7 @@ export function lookOf(
     ...weightOf(run, seen),
     ...own,
   });
-  const { color, width } = lookAt(sight);
+  const { color, width } = sideOf(lookAt(sight), sight.ground);
   const way = own.curved ? BENT : wayOf(run.line);
   return {
     run,

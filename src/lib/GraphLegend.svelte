@@ -6,6 +6,8 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
   import { passFocusOn } from "./focus.js";
   import { pressedOnly } from "./press-list.js";
   import GraphSample from "./GraphSample.svelte";
+  import { hasPair, sideOf, type Ground } from "./ground.js";
+  import { followGround } from "./ground-told.js";
   import { DEFAULT_LEGEND_MESSAGES, mergeMessages } from "./messages.js";
   import {
     givenOf,
@@ -61,6 +63,10 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
     ),
   );
 
+  // What the samples stand on. On a server nobody knows
+  let ground = $state<Ground>("light");
+  const isPaired = $derived([...styles.nodes, ...styles.edges].some(hasPair));
+
   const keysOf = listKeys();
   const nodeKeys = $derived(keysOf(nodes));
   const edgeKeys = $derived(keysOf(edges));
@@ -77,7 +83,7 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
           type,
           text: textOfType(labels.node, type),
           off: hides(hiddenNodes, type),
-          sample: { node: styles.nodes[index] },
+          sample: { node: sideOf(styles.nodes[index], ground) },
         })),
       },
       {
@@ -88,7 +94,7 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
           type,
           text: textOfType(labels.edge, type),
           off: hides(hiddenEdges, type),
-          sample: { edge: styles.edges[index] },
+          sample: { edge: sideOf(styles.edges[index], ground) },
         })),
       },
     ].filter(({ entries }) => entries.length > 0),
@@ -133,4 +139,13 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
       </ul>
     </div>
   {/each}
+  {#if isPaired}
+    <span
+      class="skg-sample skg-ground"
+      aria-hidden="true"
+      {@attach followGround((now) => (ground = now))}
+    >
+      <span class="skg-ground-heard"></span>
+    </span>
+  {/if}
 </div>

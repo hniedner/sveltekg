@@ -10,6 +10,7 @@ import {
   statesIn,
   type Sight,
 } from "./edge-look.js";
+import { sideOf, type Sided } from "./ground.js";
 import { seenIn, written } from "./label-text.js";
 import type { Run, RunOf } from "./layout/drawn.ts";
 import type { Line } from "./layout/line.ts";
@@ -19,7 +20,7 @@ import { textOfType } from "./type-labels.js";
 import type { GraphEdge, GraphNode, NodeStyle } from "./types.ts";
 
 /** What the drawing reads from a node. `node` is the application's own object, handed back in events. */
-export interface DrawnNode extends NodeStyle {
+export interface DrawnNode extends Sided<NodeStyle> {
   readonly node: GraphNode;
   readonly label: string;
   readonly x: number;
@@ -65,7 +66,7 @@ const nodeLook = (
   styles: Styles,
   sight: Sight,
 ) => ({
-  ...styles.nodes[index],
+  ...sideOf(styles.nodes[index], sight.ground),
   label: written(node.label),
   states: statesIn(styles, sight).node,
 });
