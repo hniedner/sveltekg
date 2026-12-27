@@ -68,22 +68,22 @@ test.each([
 });
 
 test.each([
-  ["from this zoom on", 1, true],
-  ["only closer", 1.1, false],
+  ["from this zoom on", true, 1],
+  ["only closer", false, 1.1],
 ])(
   "a name beyond the edge that shows %s counts as out of sight: %s",
-  (_, from, isOut) => {
+  (_, isOut, from) => {
     const name = named(0, 200, { up: 101, from });
     expect(isLost(...sighted([], [name]), AROUND, AT)).toBe(isOut);
   },
 );
 
 test.each([
-  ["half", 1, false],
-  ["less than half", 0.999, true],
+  ["half", false, 1],
+  ["less than half", true, 0.999],
 ])(
   "a graph that is seen at %s the length it would have whole counts as small: %s",
-  (_, part, isSmall) => {
+  (_, isSmall, part) => {
     // Its names take no room here
     const box = withSides(boxOf(AROUND));
     const look = { ...AT, zoom: (zoomOf(box, VIEW) / 2) * part };

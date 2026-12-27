@@ -85,12 +85,16 @@ test.each([
   },
 );
 
-test("a second finger that comes and goes does not lose what waits for the first", async () => {
+test("a second finger that comes and goes neither lets go of the view for the first nor loses what waits", async () => {
   const it = await realGraph(SQUARE);
-  const first = it.hold("b", { isFinger: true });
+  it.hold("b", { isFinger: true });
   await it.change(FAR);
-  it.hold(undefined, { isFinger: true }).up();
-  first.up();
+  it.hold(undefined, { isFinger: true });
+  await fireEvent.pointerUp(window, { pointerType: "touch" });
+  await fireEvent.touchEnd(window, { touches: [{ clientX: 1, clientY: 1 }] });
+  it.settle();
+  expect(it.glides()).toBe(0);
+  await fireEvent.touchEnd(window, { touches: [] });
   it.settle();
   expect(offWhole(it)).toEqual([]);
 });
