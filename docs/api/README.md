@@ -1711,7 +1711,7 @@ A colour that cannot be read, a size of 0, under 0.01 or over 200, a width over 
 
 > `readonly` **field**: `string`
 
-Of a rule its place in the list, from 1 on, and the part of it: `nodeRules 2: domain`. `by` is a column that no node or edge has
+Of a rule its place in the list, from 1 on, and the part of it: `nodeRules 2: domain`. `by` is a column that no node or edge has. It may hold names from the look: show it as text
 
 ###### kind
 

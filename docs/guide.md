@@ -127,11 +127,12 @@ column, and then either `values` has a style for each value, or `domain` and `ra
 Here the type gives the shape, the status the colour and the uses the size. Give each field to one of them: two rules for one field hide each other, for the later one wins.
 
 - **A column** is a field of your node or edge if that is a text, a number, a boolean or a BigInt, else the field of that name in its `data`. So an `id`, `label` or `type`
-  in `data` is not reached where the node has its own. The component reads the columns that a rule names, and no other.
+  in `data` is not reached where the node has its own. A field that is there with `null` counts as missing, and `data` is asked. The component reads the columns that a rule names, and no other.
 - **Values** are compared as text: 1 and `"1"` are one, and `true` is `"true"`. A value without a style, a missing one, a date, an object or a list leaves the style that is there. For a node with
   several values make a column of your own, say `several`.
 - **A scale** takes numbers and texts such as `"12"`, `"-0.5"` or `"1e5"`. Beyond its ends it holds the end. Colours are mixed in between.
 - A rule that cannot be used, or one for a column that no node or edge has, is told to `ondataissue` as `unusable-style` with its place, as `nodeRules 2: domain`. A value that fits nothing is not told.
+- For thousands of nodes with many rules hold the data in `$state.raw`: in a deep `$state` Svelte watches each column of each node on its own, and styling takes many times as long.
 - `GraphLegend` explains the types, not the rules. Say what a rule shows as text too, as the labels do here: a style reaches neither the graph as text nor a reader who cannot tell the colours apart.
 
 ### By the properties of nodes and edges

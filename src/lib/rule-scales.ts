@@ -1,5 +1,6 @@
 // From one range to another: a number becomes a size, a width or a colour.
 import { channelsOf } from "./colours.js";
+import { isShort } from "./data.js";
 import { THINNEST } from "./style-fields.js";
 
 export type Ends<One> = readonly [One, One];
@@ -12,10 +13,11 @@ export const isDomain = (
   Number.isFinite((ends[1] as number) - (ends[0] as number));
 
 const NUMBER = /^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i;
+const isNumber = (text: string) => isShort(text) && NUMBER.test(text);
 /** A number, or a text that is written as one; undefined for all else */
 export function numberIn(value: unknown): number | undefined {
   if (typeof value === "string")
-    return NUMBER.test(value) ? Number(value) : undefined;
+    return isNumber(value) ? Number(value) : undefined;
   return typeof value === "number" || typeof value === "bigint"
     ? Number(value)
     : undefined;

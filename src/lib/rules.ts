@@ -51,7 +51,7 @@ const KINDS: ReadonlySet<string> = new Set([
   "boolean",
 ]);
 const isValue = (value: unknown): value is Value =>
-  KINDS.has(typeof value) && !Number.isNaN(value) && isShort(value);
+  KINDS.has(typeof value) && !Number.isNaN(value);
 
 const dataOf = ({ data }: Fields): Fields | undefined =>
   isObject(data) ? data : undefined;
@@ -64,8 +64,14 @@ function valueOf(given: Fields, column: string): Value | undefined {
   return isValue(second) ? second : undefined;
 }
 
+// Its own, or of its class: what every object has is no column
+const hasField = (fields: Fields, name: string): boolean =>
+  Object.hasOwn(fields, name) ||
+  (name in fields && !(name in Object.prototype));
 const hasColumn = (given: Fields, column: string): boolean =>
-  quiet(() => column in given || column in (dataOf(given) ?? {})) ?? false;
+  quiet(
+    () => hasField(given, column) || hasField(dataOf(given) ?? {}, column),
+  ) ?? false;
 
 // Each value's style by its text: 1 and "1" are one here, as they are as names in an object
 function byValue<Style extends object>(
@@ -79,7 +85,7 @@ function byValue<Style extends object>(
       report(place, error);
     });
     // A colour in place of a style, say
-    if (!isObject(style ?? {})) report(place, style);
+    if (!isNamed(style ?? {})) report(place, style);
     return usable(names, [style as SomeOf<Style>], (field, value) => {
       report(`${place}.${field}`, value);
     });
@@ -189,19 +195,33 @@ function ruleOf<Style extends object>(
   return { by, add: addsOf(names, parts, report) };
 }
 
+// How many entries a list has: none where it is no list, which is told, or not there
+function countIn(given: unknown, tell: (value: unknown) => void): number {
+  try {
+    if (Array.isArray(given)) return given.length;
+    if (given !== undefined && given !== null) tell(given);
+  } catch (error) {
+    tell(error);
+  }
+  return 0;
+}
+
 // Those of a list that can be used. Of each other one it is told what is wrong, with its place in the list, from 1 on
 function rulesOf<Style extends object>(
   list: string,
-  rules: readonly unknown[],
+  given: unknown,
   ...[names, all, report]: Knows<Style>
 ): Rule<Style>[] {
-  return Array.from(rules.keys()).flatMap((index) => {
+  const length = countIn(given, (value) => {
+    report(list, value);
+  });
+  return Array.from({ length }, (_, index) => index).flatMap((index) => {
     const place = `${list} ${index + 1}`;
     const tell: Tell = (part, value) => {
       report(part ? `${place}: ${part}` : place, value);
     };
     try {
-      return [ruleOf(rules[index], names, all, tell)];
+      return [ruleOf((given as unknown[])[index], names, all, tell)];
     } catch (error) {
       // Whatever else throws is a field or an entry of the application's
       if (error instanceof Fault) tell(error.part, error.value);
@@ -221,10 +241,7 @@ export function rulesIn<Style extends object>(
   given: unknown,
   ...knows: Knows<Style>
 ): Ruled<Style> {
-  const [, , report] = knows;
-  const isList = Array.isArray(given);
-  if (!isList && (given ?? undefined) !== undefined) report(list, given);
-  const checked = isList ? rulesOf(list, given, ...knows) : [];
+  const checked = rulesOf(list, given, ...knows);
   // The last goes first, and what it says stays: a colour that another one covers is not even mixed
   checked.reverse();
   const columns = [...new Set(checked.map(({ by }) => by))];

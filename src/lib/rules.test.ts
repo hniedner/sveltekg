@@ -76,6 +76,11 @@ test.each<[string, object, boolean, string?]>([
     true,
   ],
   ["the data's where the record's is NaN", p({ status: NaN, ...inData }), true],
+  [
+    "no value where the record's is too long, whatever the data's is",
+    p({ status: "a".repeat(16_384), ...inData }),
+    false,
+  ],
   ["an accessor of the record", new Reactive("hit"), true],
   ["an accessor of the data", p({ data: new Reactive("hit") }), true],
   ["the data's where the record's throws", throwing(inData), true],
@@ -227,9 +232,17 @@ test.each<[unknown, number]>([
   ["-0.5", 6],
   ["1e2", 8.8],
   // No number: the lower style
-  ...[" 250", "250 ", "", "0x10", "Infinity", "abc", true, NaN].map(
-    (value): [unknown, number] => [value, 9],
-  ),
+  ...[
+    " 250",
+    "250 ",
+    "",
+    "0x10",
+    "Infinity",
+    "abc",
+    true,
+    NaN,
+    "1".repeat(16_384),
+  ].map((value): [unknown, number] => [value, 9]),
 ])("case %#: on a scale the value %s gives the size %d", (value, size) => {
   const [probe, end] = sizesOf(value);
   expect(end).toBe(20);
@@ -252,6 +265,7 @@ test.each<[string, number[], unknown, number]>([
 test.each<[string, string, number, number[]]>([
   ["#000000", "#ffffff", 0.5, [127.5, 127.5, 127.5, 1]],
   ["#f00", "#00f", 0.25, [191.25, 0, 63.75, 1]],
+  ["RGB(0, 0, 0)", "Rgba(200,\n100, 40, 1)", 0.5, [100, 50, 20, 1]],
   ["rgba(0, 0, 0, 0)", "rgba(200, 100, 40, 1)", 0.5, [100, 50, 20, 0.5]],
   ["#11223344", "rgb(17, 34, 51)", 1, [17, 34, 51, 1]],
   ["#11223344", "rgb(17, 34, 51)", 0, [17, 34, 51, 0.267]],

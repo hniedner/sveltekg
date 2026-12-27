@@ -70,6 +70,12 @@ const FAULTS: [string, unknown, string, unknown][] = [
     ": by",
     "absent",
   ],
+  [
+    "a column that is only what every object has",
+    { by: "toString", values: {} },
+    ": by",
+    "toString",
+  ],
   ["a number for values", { by: "status", values: 5 }, ": values", 5],
   ["values that throw", throwing({ by: "status" }, "values"), ": values", GONE],
   ["no domain", { by: "status", range: { color } }, ": domain", undefined],
@@ -135,6 +141,15 @@ test.each(
   expect(told).toEqual([unusableStyle(list, value)]);
 });
 
+test.each(KINDS)(
+  "$list: a list that throws when it is counted is told",
+  async ({ list }) => {
+    const rules = new Proxy([], { get: gone });
+    const { told } = await shown({ [list]: rules });
+    expect(told).toEqual([unusableStyle(list, GONE)]);
+  },
+);
+
 test.each(KINDS)("$list that throws is told", async ({ list }) => {
   const { told } = await shown(throwing({}, list));
   expect(told).toEqual([unusableStyle(list, GONE)]);
@@ -154,6 +169,13 @@ const NODE_FIELDS: [string, object, string, unknown, object][] = [
     { values: { draft: { size: 30 }, final: "#222222" } },
     "values.final",
     "#222222",
+    { size: 30 },
+  ],
+  [
+    "a list in place of a style",
+    { values: { draft: { size: 30 }, final: ["#222222"] } },
+    "values.final",
+    ["#222222"],
     { size: 30 },
   ],
   [
