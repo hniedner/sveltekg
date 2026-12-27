@@ -370,7 +370,8 @@ passed over, and is marked again when it is back. Clear it yourself where a pane
 
 - **`GraphSearch`** finds nodes by label or id as the user types and hands the chosen one to `onchoose`. Enter takes the only
   match without an arrow key, but none that has come to its place since. It shows `limit` matches at first, ten by default, and
-  its last entry shows more, up to all of them. It can [find edges too](#a-search-for-edges).
+  its last entry shows more, up to all of them. It can [find edges too](#a-search-for-edges), and
+  offer [two switches](#exact-and-case-sensitive) to find less.
   `findNodes(nodes, query, limit)` is the search for nodes alone. Both find what is in the `nodes` they are given: where `showNode` hides
   some in the graph, pass them `nodes.filter(isShown)`. A type that is no text is read as one, so in data that nobody has checked compare `String(node.type)`.
 - **`GraphLegend`** lists the types with samples from the same `graphStyle`. With `ontoggle` its entries are buttons; you hold
@@ -455,6 +456,18 @@ two are marked in the text, and the focus stays in the field. Where `showEdge` h
 `edges.filter(isEdgeShown)`; those of a node that is not in `nodes` are left out by themselves.
 
 A list with nodes and edges shows five of each at first, and more of one where there are less of the other.
+
+### Exact and case sensitive
+
+With `switches` the user has two checkboxes under the field, both off at first:
+
+- **Exact** finds only what is the query as a whole: a node by its label or its id, an edge by its label or its type. A part of
+  them, or a piece of an edge's line, finds nothing then, and so does an edge without a label and a type.
+- **Case sensitive** finds only what has the capital and small letters, and the accents, of the query.
+
+Spaces around the query never count, and several in a row are as one. Of each text the first 1,000 characters are compared, and
+200 of an edge's type: two longer labels that begin alike are the same to Exact, and a longer type is not found by it.
+`findNodes` has no switches.
 
 ## Beside a table
 

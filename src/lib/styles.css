@@ -350,7 +350,8 @@
   flex-wrap: wrap;
   /* In a row that is narrow the field gives way */
   min-width: 0;
-  align-items: center;
+  /* The label beside the field, also where the switches are under it */
+  align-items: baseline;
   gap: 0.5rem;
 }
 
@@ -378,6 +379,23 @@
       )
     );
   border-radius: 0.25rem;
+}
+
+/* Under the field, no wider than it: long words go on another line */
+.skg-switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  width: 0;
+  min-width: 100%;
+}
+
+/* Large enough to be hit by a finger */
+.skg-switch {
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
+  min-height: 1.5rem;
 }
 
 /* Under the field and over what comes after it, a drawing too: what one types moves nothing on the page */

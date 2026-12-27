@@ -54,8 +54,9 @@ The graph, drawn and as text. Its props are [GraphViewProps](#graphviewprops); [
 
 > **findNodes**\<`Node`\>(`nodes`, `query`, `limit?`): [`FoundNodes`](#foundnodes)\<`Node`\>
 
-The nodes whose label or id contains the query in its first 1,000 characters, whatever the case and accents. A label that starts with it comes
-first, then one with a word that does, then one that contains it, then the ids; else they keep the data's order.
+The nodes whose label or id contains the query in its first 1,000 characters, whatever the case, the accents and the
+characters that show nothing, as a soft hyphen. A label that starts with it comes first, then one with a word that
+does, then one that contains it, then the ids; else they keep the data's order.
 
 #### Type Parameters
 
@@ -497,6 +498,12 @@ The words of the search
 
 #### Properties
 
+##### caseSensitive
+
+> `readonly` **caseSensitive**: `string`
+
+The switch by which capital and small letters, and accents, have to be as typed
+
 ##### count
 
 > `readonly` **count**: (`shown`, `total`) => `string`
@@ -542,6 +549,12 @@ The same of the edges, said after it
 > `readonly` **edges**: `string`
 
 The heading of the edges
+
+##### exact
+
+> `readonly` **exact**: `string`
+
+The switch by which the whole text has to be the query
 
 ##### label
 
@@ -663,6 +676,13 @@ Hears of the application's own edge. What follows, as to bring its nodes into vi
 ###### Returns
 
 `void`
+
+##### switches?
+
+> `optional` **switches?**: `boolean`
+
+Offers the user two switches, off at first: only what is the query as a whole, and only what has its capital and small
+letters and accents
 
 ##### typeLabels?
 

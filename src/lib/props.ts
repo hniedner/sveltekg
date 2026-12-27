@@ -209,6 +209,11 @@ export interface GraphSearchProps<
   typeLabels?: GraphTypeLabels | undefined;
   /** How many matches are shown at first, 10 by default: of nodes and edges together. An entry at the end shows more */
   limit?: number | undefined;
+  /**
+   * Offers the user two switches, off at first: only what is the query as a whole, and only what has its capital and small
+   * letters and accents
+   */
+  switches?: boolean | undefined;
   /** Replaces the component's own words, each on its own */
   messages?: SomeOf<GraphSearchMessages> | undefined;
 }
