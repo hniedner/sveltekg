@@ -93,3 +93,7 @@ test("an edge whose label is the number 0 is called 0", () => {
     written: ["0"],
   });
 });
+
+test("the blanks around the label of an edge are not drawn with it", () => {
+  expect(calledOf({ label: "  part of " }).drawn).toEqual(["part of"]);
+});

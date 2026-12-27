@@ -109,3 +109,68 @@ test("of 151 nodes that have shrunk the names are asked for no more than it take
   expect(seen.glides).toHaveLength(1);
   expect(ends).toHaveBeenCalledTimes(forWhole);
 });
+
+test("of a graph that is still all in view the names are not chosen a second time, for the whole", () => {
+  const { rename, glides, ends } = counted(150);
+  rename(0);
+  expect(glides).toEqual([]);
+  expect(ends).toHaveBeenCalledTimes(1);
+});
+
+// A graph that is wider than what the view shows of it once it has grown
+const WIDER = new Map(
+  [...places].map(([id, { x, y }]) => [id, { x: 3 * x, y }]),
+);
+
+// A button is held, and what has grown waits for it to be let go
+function held() {
+  const seen = staged(data, places);
+  seen.it.press();
+  seen.show(data, WIDER);
+  seen.arrive(WIDER);
+  return seen;
+}
+
+test("what waited for a button to be let go is dropped when the whole graph is shown meanwhile", () => {
+  const { it, replace } = held();
+  replace(data, places);
+  it.fit(places);
+  const before = it.spots();
+  it.lift();
+  expect(it.spots()).toEqual(before);
+});
+
+test("what waited for a button to be let go is dropped when the graph changes again, until that change has arrived", () => {
+  const { it, show } = held();
+  show(data, places);
+  const before = it.spots();
+  it.lift();
+  expect(it.spots()).toEqual(before);
+});
+
+test("a press and release after a change that moved nothing moves nothing, though the names need less room by then", () => {
+  let long = 200;
+  const ends: Ends = () => [endAt(last, long)];
+  const seen = staged(data, places, 10, { ends });
+  seen.show(data, places);
+  long = 0;
+  seen.arrive(places);
+  const before = seen.it.spots();
+  seen.it.press();
+  seen.it.lift();
+  expect(seen.it.spots()).toEqual(before);
+});
+
+test("finding that a long name has no room in the whole graph either leaves the nodes drawn as large as before", () => {
+  const row = inLine(18);
+  const end = row.places.get("n17")!;
+  let long = 0;
+  const ends: Ends = () => [endAt(end, long)];
+  const seen = staged(row.data, row.places, 10, { ends });
+  seen.show(row.data, row.places);
+  long = 5000;
+  const before = seen.it.share();
+  seen.arrive(row.places);
+  expect(seen.glides).toEqual([]);
+  expect(seen.it.share()).toBe(before);
+});

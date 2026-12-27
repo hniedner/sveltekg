@@ -29,6 +29,11 @@ test.each([
   ["ArrowUp", "aor", "taken"],
   ["a", "aor", "left to the page"],
   ["Tab", "aor", "left to the page"],
+  // Without a list they are the page's, which they scroll
+  ["PageDown", "", "left to the page"],
+  ["PageUp", "", "left to the page"],
+  ["PageDown", "aor", "taken"],
+  ["PageUp", "aor", "taken"],
 ])("%s with the text %j is %s", async (key, text, wanted) => {
   render(GraphSearch, { nodes, onchoose: vi.fn() });
   await type(text);
@@ -97,4 +102,45 @@ test("a key that comes before the list is on the page, as from a script that typ
   expect(first.getAttribute("aria-selected")).toBe("true");
   expect(failed).not.toHaveBeenCalled();
   window.removeEventListener("error", failed);
+});
+
+const activeOption = () =>
+  screen.queryByRole("option", { selected: true })?.textContent.trim();
+
+test("the keys for pages go no further than to the ends of the list", async () => {
+  render(GraphSearch, { nodes, onchoose: vi.fn() });
+  await type("aor");
+  const press = (key: string) => fireEvent.keyDown(field(), { key });
+  await press("ArrowDown");
+  await press("PageDown");
+  expect(activeOption()).toBe("Aortic valve");
+  await press("PageDown");
+  expect(activeOption()).toBe("Aortic valve");
+  await press("PageUp");
+  expect(activeOption()).toBe("Aorta");
+});
+
+test.each([
+  ["ArrowDown", ["Aorta", "Aortic arch", "Aortic valve"]],
+  ["ArrowUp", ["Aortic valve", "Aortic arch", "Aorta"]],
+])("a held %s goes on through the list", async (key, walked) => {
+  render(GraphSearch, { nodes, onchoose: vi.fn() });
+  await type("aor");
+  const seen: (string | undefined)[] = [];
+  for (const repeat of [false, true, true]) {
+    await fireEvent.keyDown(field(), { key, repeat });
+    seen.push(activeOption());
+  }
+  expect(seen).toEqual(walked);
+});
+
+test("the second press of a double click chooses nothing, as what it hits may have come there with the first", async () => {
+  const onchoose = vi.fn();
+  render(GraphSearch, { nodes, onchoose });
+  await type("aor");
+  const option = screen.getByRole("option", { name: "Aortic arch" });
+  for (const detail of [2, 3]) await fireEvent.click(option, { detail });
+  expect(onchoose).not.toHaveBeenCalled();
+  await fireEvent.click(option, { detail: 1 });
+  expect(onchoose).toHaveBeenCalledOnce();
 });

@@ -22,6 +22,8 @@
   const red = "#d00000";
   const blue = "#0000d0";
   const green = "#00a000";
+  // The same red, as a colour may be written too
+  const redInCapitals = "RGB(208, 0, 0)";
 
   const nodeLook: Partial<NodeStyle> = {
     shape: "square",
@@ -59,7 +61,7 @@
     "node-callback": {
       ...one,
       graphStyle: { nodeTypes: { organ: otherNodeLook } },
-      nodeStyle: () => nodeLook,
+      nodeStyle: () => ({ ...nodeLook, color: redInCapitals }),
     },
     "edge-graph": { ...two, graphStyle: { edge: edgeLook } },
     "edge-type": {
@@ -69,7 +71,7 @@
     "edge-callback": {
       ...two,
       graphStyle: { edgeTypes: { is_a: otherEdgeLook } },
-      edgeStyle: () => edgeLook,
+      edgeStyle: () => ({ ...edgeLook, color: redInCapitals }),
     },
     "edge-curved": {
       ...two,
