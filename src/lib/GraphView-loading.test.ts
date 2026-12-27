@@ -45,3 +45,13 @@ test.each(unusable(DEFAULT_MESSAGES))(
     ).toEqual(["Zoom in", "Zoom out", "Show the whole graph"]);
   },
 );
+
+// As from data that nobody has checked
+test.each([undefined, null])(
+  "a graph whose label is %s has no name, and no word for that in its place",
+  async (label) => {
+    await drawnGraph({ label: label as never });
+    const view = document.querySelector(".skg")!;
+    expect(view.getAttribute("aria-label")).toBe("");
+  },
+);

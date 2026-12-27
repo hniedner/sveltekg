@@ -79,6 +79,22 @@ test.each([
   ["on a node", "b"],
   ["beside the graph", undefined],
 ])(
+  "after a press %s with a finger that is not quite still, a node that comes outside is shown",
+  async (_, id) => {
+    const it = await realGraph(SQUARE);
+    const held = it.hold(id, { isFinger: true });
+    held.move(6, 4);
+    held.up();
+    it.settle();
+    await it.change(FAR);
+    expect(offWhole(it)).toEqual([]);
+  },
+);
+
+test.each([
+  ["on a node", "b"],
+  ["beside the graph", undefined],
+])(
   "after a drag of 11 pixels %s, a node that comes outside moves nothing",
   async (_, id) => {
     const it = await realGraph(SQUARE);
@@ -210,4 +226,13 @@ test("a node that was hidden when it came is in view once it is shown", async ()
   await it.change(FAR, { showNode: ({ id }) => id !== "far" });
   await it.show(() => true);
   expect(offWhole(it)).toEqual([]);
+});
+
+test("a change while the view glides to the whole, which keeps all in what it glides to, does not have it set out anew", async () => {
+  const it = await realGraph(SQUARE);
+  await it.data(FAR);
+  it.rest();
+  await it.data({ ...FAR, more: { x: 100, y: 100 } });
+  it.rest();
+  expect(it.glides()).toBe(1);
 });

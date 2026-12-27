@@ -108,6 +108,7 @@ test("nodes that have arrived further apart are drawn larger, also where the vie
 test.each<[string, (it: View) => void]>([
   ["moved the view", (it) => it.leave()],
   ["zoomed", (it) => it.zoom(-1, true)],
+  ["pressed on the drawing", (it) => it.press()],
 ])(
   "a view that was closer than the graph allows by now comes as close no more once the user has %s",
   (_, act) => {
@@ -120,6 +121,17 @@ test.each<[string, (it: View) => void]>([
     expect(limit()).toBe(1 / 20);
   },
 );
+
+test("a press that stops a glide of the drawing library's own leaves the view where it is by then", () => {
+  const { it, now, library, half } = zoomable();
+  it.fit(start);
+  library(4);
+  half();
+  const before = now();
+  it.press();
+  it.lift();
+  expect(now()).toEqual(before);
+});
 
 test.each<[string, (it: View) => void]>([
   ["a press", (it) => it.press()],
