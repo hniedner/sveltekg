@@ -511,3 +511,17 @@ test("of a kind without a match nothing is said, and it has no heading", async (
   expect(said()).toBe("1 edge found");
   expect(screen.queryByRole("group", { name: "Nodes" })).toBeNull();
 });
+
+test("the arrow goes by how the list is read, also where the field alone is turned", async () => {
+  open();
+  const arrowOf = async () => {
+    await type("supplies");
+    return screen.getByRole("option").querySelector("[aria-hidden]")!
+      .textContent;
+  };
+  field().style.direction = "rtl";
+  expect(await arrowOf()).toBe("→");
+  field().style.direction = "ltr";
+  field().parentElement!.style.direction = "rtl";
+  expect(await arrowOf()).toBe("←");
+});
