@@ -2,6 +2,7 @@
 // drawing only notes what it is asked for, and the packages this one does not depend on are stand-ins
 // (test/doc-stand-ins). What a browser then shows is for site/browser/. The types: doc-types.test.ts
 import {
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -226,6 +227,14 @@ const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
       expect(await found("heart")).toBe(0);
       await fireEvent.click(organ);
       expect(screen.getByText("Graph as text: 2 nodes, 1 edge")).toBeTruthy();
+      cleanup();
+      // A type that is a number: the legend has it as a text, from the names in graphStyle
+      const numbered = NODES.map((node, i) => ({ ...node, type: i }));
+      const code = codeOf(key).replace("organ:", "0:");
+      await mounted(code, { nodes: numbered, edges: EDGES });
+      await fireEvent.click(screen.getByRole("button", { name: "0" }));
+      expect(screen.getByText("Graph as text: 1 node, 0 edges")).toBeTruthy();
+      expect(await found("heart")).toBe(0);
     },
   ],
   [KEYS.properties]: [

@@ -501,15 +501,15 @@ passed over, and is marked again when it is back. Clear it yourself where a pane
 
   function toggle({ kind, type }: GraphLegendEntry) {
     const types = hidden[kind] ?? [];
-    const others = types.filter((one) => one !== type);
-    const isHidden = others.length < types.length;
-    hidden = { ...hidden, [kind]: isHidden ? others : [...types, type] };
+    const others = types.filter((one) => String(one) !== String(type));
+    const wasHidden = others.length < types.length;
+    hidden = { ...hidden, [kind]: wasHidden ? others : [...types, type] };
   }
 
-  // The search finds what is in the nodes it is given
-  const shown = $derived(
-    nodes.filter(({ type }) => !hidden.node?.includes(type ?? "")),
-  );
+  // The search finds what is in the nodes it is given. A type may be a number, which the legend has as a text
+  const isHidden = ({ type = "" }: GraphNode) =>
+    (hidden.node ?? []).some((one) => String(one) === String(type));
+  const shown = $derived(nodes.filter((node) => !isHidden(node)));
 </script>
 
 <GraphSearch nodes={shown} onchoose={({ id }) => graph?.flyTo(id)} />

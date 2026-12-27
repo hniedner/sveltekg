@@ -97,9 +97,11 @@ export function hiddenTypes(hidden: () => unknown): () => Hidden {
   };
 }
 
-// A text hides what has a style by it in the graph's look, whose names are texts: the number too, and by an empty one what
-// has no type
-const hides = (types: ReadonlySet<unknown>, type?: string): boolean =>
+/**
+ * A text hides what has a style by it in the graph's look, whose names are texts: the number too, and by an empty one what
+ * has no type
+ */
+export const hides = (types: ReadonlySet<unknown>, type?: string): boolean =>
   types.has(type) ||
   types.has(knownAs(type === undefined ? "" : String(givenOf(type))));
 

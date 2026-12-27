@@ -231,3 +231,14 @@ test("an entry of the legend's own list, which is that of graphStyle, hides the 
   await it.change({ hidden });
   expect(nodesOf(it)).toEqual(["n3"]);
 });
+
+test("the legend marks as hidden what the graph hides, where a stored list has numbers as texts", () => {
+  render(GraphLegend, {
+    ...{ nodeTypes: [7, "8", 9], edgeTypes: [7], ontoggle: vi.fn() },
+    hidden: { node: ["7", 8], edge: ["7"] },
+  } as never);
+  const isOn = screen
+    .getAllByRole("button")
+    .map((entry) => entry.getAttribute("aria-pressed"));
+  expect(isOn).toEqual(["false", "true", "true", "false"]);
+});
