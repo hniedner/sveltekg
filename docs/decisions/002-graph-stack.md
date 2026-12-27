@@ -18,7 +18,7 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
     `"shared"`, and uses blob URLs only for SVG and HTML label attachments. The package keeps the gestures from sigma that
     would show the hint, which a browser test holds to, and has no such attachments.
   - 4.1.4 has the same shader sources as 4.1.2 (its built files compared). It reads colours in capitals, `RGB(255, 0, 0)`, which 4.1.2 drew
-    black, moves a dragged node in the graph it shows by then, and takes two fingers that are lifted one by one for no tap.
+    black, moves a dragged node in the graph it shows by then, and after a pinch the finger that stays moves the view.
     What is said of 4.1.2 below was measured with that.
   - One version, not a range (2026-12-24): `src/lib/programs.ts` and `src/lib/label-programs.ts` rest on inner ways of
     sigma, and one that these tests have not seen may draw wrongly without an error. Another version is taken after this
