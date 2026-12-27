@@ -17,6 +17,7 @@ export type {
   DataIssue,
   EdgeRule,
   EdgeStyle,
+  GraphColor,
   GraphEdge,
   GraphLayout,
   GraphViewMessages,

@@ -53,7 +53,11 @@ const OUTLINES: Readonly<
 };
 
 /** The paths of a node's sample: the whole shape, and its border, to be filled by the even-odd rule */
-export function outlineOf({ shape, size, borderWidth }: NodeStyle): {
+export function outlineOf({
+  shape,
+  size,
+  borderWidth,
+}: Pick<NodeStyle, "shape" | "size" | "borderWidth">): {
   whole: string;
   border: string;
 } {

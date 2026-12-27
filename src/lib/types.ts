@@ -104,14 +104,25 @@ export type NodeShape =
   | "rectangle";
 
 /**
- * How a node is drawn. A colour is `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, or `rgb()` or `rgba()` with commas: the
- * drawing is no HTML, so CSS variables, names and other functions mean nothing to it.
+ * `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, or `rgb()` or `rgba()` with commas: the drawing is no HTML, so CSS variables,
+ * names and other functions mean nothing to it. Or a pair of such colours, of which the one is drawn on a light ground and
+ * the other on a dark one, by what the drawing stands on
  */
+export type GraphColor =
+  | string
+  | {
+      /** On a light ground */
+      readonly light: string;
+      /** On a dark one */
+      readonly dark: string;
+    };
+
+/** How a node is drawn */
 export interface NodeStyle {
   /** Its outline */
   readonly shape: NodeShape;
   /** What fills it */
-  readonly color: string;
+  readonly color: GraphColor;
   /**
    * The radius in pixels, from 0.01 to 200. Where neighbours usually stand closer than 2.5 times the graph's own node style is
    * wide, all nodes, borders and edges are drawn smaller by one factor, down to dots of 2.5 pixels; nodes that are selected,
@@ -119,15 +130,15 @@ export interface NodeStyle {
    */
   readonly size: number;
   /** The colour of its border, seen where `borderWidth` is more than 0 */
-  readonly borderColor: string;
+  readonly borderColor: GraphColor;
   /** In pixels from 0.01 to 200, inside the shape; 0 is no border */
   readonly borderWidth: number;
 }
 
-/** How an edge is drawn. Its colour is written as a node's. */
+/** How an edge is drawn */
 export interface EdgeStyle {
   /** The colour of its line and arrow */
-  readonly color: string;
+  readonly color: GraphColor;
   /** In pixels from 0.01 to 50 or 0, where there is room, as the `size` of a node */
   readonly width: number;
   /** Parallel edges are always curved apart */

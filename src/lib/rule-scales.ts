@@ -1,7 +1,9 @@
 // From one range to another: a number becomes a size, a width or a colour.
 import { channelsOf } from "./colours.js";
 import { isShort } from "./data.js";
+import { sideOf, type Ground } from "./ground.js";
 import { THINNEST } from "./style-fields.js";
+import type { GraphColor } from "./types.ts";
 
 export type Ends<One> = readonly [One, One];
 
@@ -47,10 +49,20 @@ function colorBetween(ends: Ends<string>): (share: number) => string {
   };
 }
 
+// A pair at either end makes a pair of what is between, each side of its own
+function paintBetween(ends: Ends<GraphColor>): (share: number) => GraphColor {
+  const on = (ground: Ground) =>
+    colorBetween(ends.map((color) => sideOf({ color }, ground).color) as never);
+  const [light, dark] = [on("light"), on("dark")];
+  return ends.some((end) => typeof end === "object")
+    ? (share) => ({ light: light(share), dark: dark(share) })
+    : light;
+}
+
 const sizeBetween = (ends: Ends<number>) => (share: number) =>
   sizeAt(ends, share);
 
 /** The fields of a style that can be on a scale */
 export const SCALES: Readonly<
-  Record<string, typeof sizeBetween | typeof colorBetween>
-> = { size: sizeBetween, width: sizeBetween, color: colorBetween };
+  Record<string, typeof sizeBetween | typeof paintBetween>
+> = { size: sizeBetween, width: sizeBetween, color: paintBetween };

@@ -1,4 +1,5 @@
 import { givenOf, quiet, type GraphData } from "./data.js";
+import { sideOf, type Ground, type Sided } from "./ground.js";
 import { rulesIn, type Ruled } from "./rules.js";
 import {
   EDGE,
@@ -131,15 +132,15 @@ const givenEdgeStyle = (
 /** What each state changes */
 export interface StateStyles {
   readonly node: Readonly<
-    Record<"hovered" | "selected" | "muted", Partial<NodeStyle>>
+    Record<"hovered" | "selected" | "muted", Partial<Sided<NodeStyle>>>
   >;
   readonly edge: Readonly<
-    Record<"hovered" | "muted", Partial<Pick<EdgeStyle, "color" | "width">>>
+    Record<
+      "hovered" | "muted",
+      Partial<Sided<Pick<EdgeStyle, "color" | "width">>>
+    >
   >;
 }
-
-/** Whether dark lines are seen better on what the graph is drawn on, or light ones */
-export type Ground = "light" | "dark";
 
 // What is under the pointer stands out most from the ground, and what is muted least
 const statesOn = (hovered: string, muted: string): StateStyles => ({
@@ -158,24 +159,31 @@ const STATES: Record<Ground, StateStyles> = {
   dark: statesOn("#f9fafb", "#374151"),
 };
 
-// Each state's fields over its default ones
+// Each state's fields over its default ones, as they are on this ground
 function resolveStates(
   states: GraphStyle["states"],
   report: Report,
-  own: StateStyles,
+  ground: Ground,
 ): StateStyles {
+  const own = STATES[ground];
   const node = read(states, "node", report);
   const edge = read(states, "edge", report);
   const ofNode = (state: keyof StateStyles["node"]) => ({
     ...own.node[state],
-    ...usable(fieldsOf(NODE), [read(node, state, report)], report),
+    ...sideOf(
+      usable<NodeStyle>(fieldsOf(NODE), [read(node, state, report)], report),
+      ground,
+    ),
   });
   const ofEdge = (state: keyof StateStyles["edge"]) => ({
     ...own.edge[state],
-    ...usable<Pick<EdgeStyle, "color" | "width">>(
-      ["color", "width"],
-      [read(edge, state, report)],
-      report,
+    ...sideOf(
+      usable<Pick<EdgeStyle, "color" | "width">>(
+        ["color", "width"],
+        [read(edge, state, report)],
+        report,
+      ),
+      ground,
     ),
   });
   return {
@@ -247,8 +255,8 @@ export function resolveStyles(
     // What cannot be used in it is told for each node already
     size: merge(NODE, [[read(rules.graphStyle, "node", unheard)]], unheard)
       .size,
-    states: resolveStates(states, report, STATES.light),
-    onDark: resolveStates(states, unheard, STATES.dark),
+    states: resolveStates(states, report, "light"),
+    onDark: resolveStates(states, unheard, "dark"),
     edgeLabels: typeLabelsOf(rules.typeLabels).edge,
     issues,
   };

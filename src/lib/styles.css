@@ -345,6 +345,15 @@
   forced-color-adjust: none;
 }
 
+/* Not seen: by it the legend knows the ground of its samples */
+.skg-ground {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .skg-search {
   display: flex;
   flex-wrap: wrap;

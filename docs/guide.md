@@ -42,11 +42,39 @@ answer for a single one, [rules](#by-the-columns-of-your-data) make a look of a 
 
 - Shapes are `circle`, `square`, `diamond`, `triangle`, `octagon` and `rectangle`.
 - `size` is a node's radius. It and `borderWidth` are used from 0.01 to 200 pixels, the `width` of an edge to 50, and both widths also as 0.
-- Colours are hex, or `rgb()` with commas: the drawing is no HTML and knows no CSS variable.
+- Colours are hex, or `rgb()` with commas: the drawing is no HTML and knows no CSS variable. A pair of them, as
+  `{ light: "#1d4ed8", dark: "#93c5fd" }`, is one [for a light and one for a dark ground](#a-colour-for-light-and-one-for-dark).
 - Sizes are pixels wherever there is room. In a crowd all things are drawn smaller together, down to dots, and grow to
   their size as the view comes closer. Hovered, selected and spotlit nodes stay large.
 - What a colour says must also be in the data as text. A style reaches neither the graph as text nor a reader who cannot
   tell the colours apart. A `type` does: see below.
+
+### A colour for light and one for dark
+
+Wherever a style takes a colour it also takes a pair: for all, by type, in a rule, at an end of a scale, in `states`, and in
+what `nodeStyle` and `edgeStyle` answer.
+
+```svelte
+<script lang="ts">
+  import { GraphLegend, GraphView } from "@coding_doc/sveltekg";
+
+  let { nodes, edges } = $props();
+  const graphStyle = {
+    nodeTypes: { organ: { color: { light: "#1d4ed8", dark: "#93c5fd" } } },
+    edge: { color: { light: "#4b5563", dark: "#d1d5db" } },
+  };
+</script>
+
+<GraphView {nodes} {edges} label="Anatomy" {graphStyle} />
+<GraphLegend {graphStyle} />
+```
+
+- Which one is drawn goes by what the drawing stands on, not by the reader's system: a white drawing on a dark page takes `light`. When
+  that changes, the drawing, the map and the legend change at once, and no node moves.
+- What stands on a drawing that lets the page through is reckoned from the colour of the names: under white names it is dark.
+- A pair with one colour alone, or with one that cannot be used, is told to `ondataissue` as `unusable-style`, and the
+  style under it stays: the package guesses no colour.
+- A legend that a server has rendered shows `light` until the page runs.
 
 ### Types in words
 
@@ -869,15 +897,15 @@ light, whatever the reader's system says. On a dark page the drawing, the overvi
 dark surface, `#181818`, and the labels are white. The default colours of nodes and edges are the same on both: they stand
 out from either by more than 3 to 1. What you set stays as you set it:
 
-- The colours of `graphStyle`, `nodeStyle` and `edgeStyle` are the same on both surfaces. Choose some that show on both, or
-  pass another `graphStyle` on a dark page.
+- A plain colour of `graphStyle`, `nodeStyle` or `edgeStyle` is the same on both surfaces. Choose some that show on both, or
+  give [a pair](#a-colour-for-light-and-one-for-dark).
 - `--skg-drawing: #ffffff` alone keeps the whole drawing light on a dark page: labels that you do not set are then black.
   They are black or white on a dark page, whichever is read better on your surface.
 - `--skg-label` alone has a dark page's drawing white under dark labels and dark under light ones.
 - On a light page neither token changes the other: for a dark drawing there set both.
-- `--skg-drawing: Canvas` is the page's own surface. With `transparent` the drawing cannot tell what is under it: nodes that
-  are hovered or muted, and the edges, then look as on a light one, and the labels are white on a dark page: set `--skg-label`
-  with it. So they are too in a picture of `toPng` without its surface.
+- `--skg-drawing: Canvas` is the page's own surface. With `transparent` the drawing cannot tell what is under it, and
+  goes by its labels, which are white on a dark page: nodes that are hovered or muted, the edges and the pairs then look as on a dark
+  one. Where the page is otherwise than its scheme, set `--skg-label` too. A picture of `toPng` without its surface has the colours of the drawing.
 
 In Chrome and Edge before 123 and Safari before 17.5, which lack CSS `light-dark()`, the drawing stays light.
 
