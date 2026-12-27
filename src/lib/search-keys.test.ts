@@ -97,6 +97,8 @@ test.each([
   ["in it, stays there", 80, 2, 80],
   ["further down, though the user had scrolled it away, is left", 0, 5, 0],
   ["further up, though the user had scrolled it away, is left", 160, 0, 160],
+  ["further down, though the user had left a sliver of it, is left", 25, 5, 25],
+  ["further up, though the user had left a sliver of it, is left", 155, 0, 155],
 ])(
   "a marked match that the data put %s, by the list alone",
   async (_, from, place, to) => {

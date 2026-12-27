@@ -152,21 +152,23 @@ A field that finds nodes by their label or id, and edges by their label or type.
     const marked = list?.querySelector("[aria-selected=true]");
     if (!list || !marked) return undefined;
     const [seen, its] = [list, marked].map((it) => it.getBoundingClientRect());
-    return { above: its.top - seen.top, below: its.bottom - seen.bottom, seen };
+    return {
+      above: its.top - seen.top,
+      below: its.bottom - seen.bottom,
+      // By its middle: of a sliver one cannot say what it is
+      isSeen:
+        Math.abs(its.top + its.bottom - seen.top - seen.bottom) < seen.height,
+    };
   }
-  let wasInSight = false;
+  let wasSeen = false;
   $effect.pre(() => {
     void entries;
-    const place = placeOfMarked();
-    wasInSight =
-      !!place &&
-      place.above < place.seen.height &&
-      place.below > -place.seen.height;
+    wasSeen = !!placeOfMarked()?.isSeen;
   });
   $effect(() => {
     void entries;
     const place = placeOfMarked();
-    if (!wasInSight || !place) return;
+    if (!wasSeen || !place) return;
     const { above, below } = place;
     // One that is higher than the list by its start
     list!.scrollTop +=
