@@ -288,3 +288,7 @@ button:not([class]) {
 .pills-lime {
   --skg-pill-text: #00ff00;
 }
+
+.left-to-right {
+  direction: ltr;
+}

@@ -260,12 +260,13 @@ test("the active option has a frame, and no other", async ({ page }) => {
 
 // What "stays usable" is measured by: not a time, but that the page holds no more options than are shown however many
 // nodes match, and that keys typed one by one end in the right answer within the specs' ordinary timeouts
-test("with 5,000 nodes, typing key by key ends in ten options of all that match, and one can be chosen", async ({
+test("with 5,000 nodes, typing key by key ends in ten matches of all there are, and more to ask for, and one can be chosen", async ({
   page,
 }) => {
   const { field, events, options, errors } = await open(page, "search-many");
   await field.pressSequentially("node 4");
-  await expect(options).toHaveCount(10);
+  await expect(options).toHaveCount(11);
+  await expect(options.last()).toHaveText("Show 90 more");
   await expect(page.getByRole("status")).toContainText("1111");
   await field.pressSequentially("999");
   await expect(options).toHaveText(["Node 4999"]);
@@ -317,6 +318,6 @@ test("a list that was scrolled shows the best matches again when the query chang
   await field.press("ArrowUp");
   await expect(options.first()).not.toBeInViewport();
   await field.pressSequentially("e");
-  await expect(options).toHaveCount(10);
+  await expect(options).toHaveCount(11);
   await expect(options.first()).toBeInViewport({ ratio: 0.9 });
 });

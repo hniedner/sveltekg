@@ -1,12 +1,11 @@
 import { MultiDirectedGraph } from "graphology";
-import type { GraphData } from "./data.ts";
+import { repeats, type GraphData } from "./data.js";
 import { reachOf } from "./edge-line.js";
 import {
   AGAIN,
   FULL,
   keepLines,
   lookOf,
-  repeats,
   spreadEdges,
   statesIn,
   type Sight,

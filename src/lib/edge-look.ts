@@ -1,12 +1,11 @@
 // How the edges of the drawn graph look: their colour and width, and the way their lines run.
 import { channelsOf } from "./colours.js";
-import { edgeKeys } from "./data.js";
 import type { DrawnEdge, DrawnGraph, Ranks } from "./graph.ts";
 import type { Run } from "./layout/drawn.ts";
 import type { Line } from "./layout/line.ts";
 import type { Place } from "./layout/place.ts";
 import type { Ground, StateStyles, Styles } from "./style.ts";
-import type { EdgeStyle, GraphEdge } from "./types.ts";
+import type { EdgeStyle } from "./types.ts";
 
 type Look = Pick<EdgeStyle, "color" | "width">;
 
@@ -146,18 +145,6 @@ export function lookOf(
     round: undefined,
     ...way,
     states: statesIn(styles, sight).edge,
-  };
-}
-
-/** Tells for each edge in turn whether the same one has come before: real data often have an edge several times */
-export function repeats(): (edge: GraphEdge) => boolean {
-  const seen = new Set<string>();
-  const keyOf = edgeKeys();
-  return (edge) => {
-    const key = keyOf(edge, edge.type, edge.label);
-    const isSeen = seen.has(key);
-    seen.add(key);
-    return isSeen;
   };
 }
 
