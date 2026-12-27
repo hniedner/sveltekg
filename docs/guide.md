@@ -19,7 +19,7 @@ How to use the parts of `@coding_doc/sveltekg`. The [README](../README.md) has t
 
 Nodes need `id` and `label`, edges `source` and `target`; both may have a `type`, and an edge a `label`. Pass objects of your
 own types: `GraphView<Concept, Relation>` hands them back as they are. An `id` or a `type` that is a number, as from a database, is taken
-too, and stays another than the same as a text: 1 is not `"1"`, neither in an edge's `source` nor in `selected` or `hidden`. 0 and -0 are one. The types ask for texts, so in TypeScript it needs a cast.
+too, and stays another than the same as a text: 1 is not `"1"`, neither in an edge's `source` nor in `selected`. Only a [type that is hidden](#hiding-types) as a text goes for the number too. 0 and -0 are one. The types ask for texts, so in TypeScript it needs a cast.
 
 Another array is other data. Keep one array while the data stays: an inline `[]` is another on every update. The same holds
 for `graphStyle` and the functions that answer for a node or an edge.
@@ -334,7 +334,8 @@ as it is not known what is to be hidden, nor where one of them throws: a sentenc
 `ondataissue` hears of `failed-filter`. Of a number, as `node.count`, make `Boolean(node.count)`.
 
 To hide whole types there is `hidden`, `{ node, edge }` with lists of types, the same object that `GraphLegend` takes. It works beside `showNode` and `showEdge`: what one of
-them hides is hidden. A field of another name, as `nodes`, or a text in place of a list is unclear, and nothing of the graph is shown then either.
+them hides is hidden. A field of another name, as `nodes`, or anything but an array or a `Set` of types is unclear, and nothing of the graph is shown then either. Missing or `null`, it hides nothing. The page has all the data here too:
+`hidden` protects nothing.
 
 Over the drawing the wheel zooms and one finger moves the view, and the page does not scroll. Where the view lies in a page
 that scrolls, above all on a phone, give it `gestures="shared"`, or a finger that comes down on the drawing never gets past
@@ -522,6 +523,11 @@ passed over, and is marked again when it is back. Clear it yourself where a pane
 />
 <GraphLegend {graphStyle} {hidden} ontoggle={toggle} />
 ```
+
+- `hidden` is plain data, which your application can store. Check what comes back from a store before your own code reads it, as the search does here: the graph shows nothing where
+  it is unclear, but the legend and the search do not know that.
+- A text hides what has a style by it in `graphStyle`: `"1"` also the type 1, and an empty one what has no type. The number 1 hides only the number.
+- What nobody may see must not be in `nodes` and `edges`: hiding takes it from view, not from the page.
 
 ### A search for edges
 

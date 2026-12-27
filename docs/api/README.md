@@ -1096,9 +1096,9 @@ an edge too
 
 > `optional` **hidden?**: [`GraphHiddenTypes`](#graphhiddentypes)
 
-Hides the nodes and the edges of these types, as `showNode` and `showEdge` do, which go on working beside it. `GraphLegend` takes the
-same object. Anything else than lists in `node` and `edge` is unclear, as a field of another name: nothing of the graph is shown then,
-and `ondataissue` hears of `failed-filter`. It protects nothing either
+Hides the nodes and the edges of these types, beside `showNode` and `showEdge`: what one of the three hides is hidden. `GraphLegend`
+takes the same object. Missing or `null`, it hides nothing. Where it is unclear, as with a field of another name, an object of a class, or anything but an
+array or a `Set` of types, nothing of the graph is shown, and `ondataissue` hears of `failed-filter`. It protects nothing: the page has all the data
 
 ##### label
 

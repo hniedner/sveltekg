@@ -6,6 +6,16 @@ export interface Unclear {
   readonly thrown?: Error;
 }
 
+// Its fields are accessors of its class, as those in Svelte's state: whether one is misnamed is not seen on the object
+class Chosen {
+  get node() {
+    return [];
+  }
+  get edges() {
+    return ["part_of"];
+  }
+}
+
 const given = (hidden: unknown) => () => ({ hidden });
 
 // Built for each test: an error of its own each time
@@ -33,6 +43,20 @@ export const UNCLEAR: [string, () => Unclear][] = [
   ["node, an object", given({ node: { organ: true } })],
   ["edge, a text", given({ edge: "part_of" })],
   ["edge, an object", given({ edge: {} })],
+  ["node, a Map", given({ node: new Map([["organ", true]]) })],
+  [
+    "node, a list that can be gone through once",
+    given({ node: new Set(["organ"]).values() }),
+  ],
+  ["node, a text as an object", given({ node: Object("organ") as unknown })],
+  ["an entry of the legend in node", given({ node: [{ type: "organ" }] })],
+  ["a promise", given(Promise.resolve({ node: ["organ"] }))],
+  ["a promise in node", given({ node: [Promise.resolve("organ")] })],
+  ["an object of a class", given(new Chosen())],
+  [
+    "a key edges that is not listed",
+    given(Object.defineProperty({ node: [] }, "edges", { value: [] })),
+  ],
   ["a key nodes", given({ nodes: ["organ"] })],
   ["a key edges, of nothing", given({ edges: undefined })],
   ["a key beside node", given({ node: ["organ"], types: [] })],

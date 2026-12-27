@@ -8,6 +8,7 @@ import {
   GraphLegend,
   GraphView,
   type GraphEdge,
+  type GraphLegendEntry,
   type GraphNode,
 } from "./index.ts";
 
@@ -38,9 +39,11 @@ test.each<[string, unknown, string[]]>([
   ["a type", ["organ"], ["n0"]],
   ["the types of a Set", new Set(["organ", "vessel"]), ["n0", "n1"]],
   ["the number 1, not the text", [1], ["n2"]],
-  ["the text 1, not the number", ["1"], ["n3"]],
-  ["null, not those without a type", [null], ["n4"]],
+  ["the text 1, and the number too, as in graphStyle", ["1"], ["n2", "n3"]],
+  ["null, and as in a stored list those without a type", [null], ["n4", "n5"]],
   ["undefined, those without a type", [undefined], ["n5"]],
+  ["the text null, and null too", ["null"], ["n4"]],
+  ["an empty text, and those without a type", [""], ["n5"]],
   ["a text, also in a list", ["part"], ["n6", "n7"]],
   ["a list, by its text", [["part"]], ["n6", "n7"]],
   ["constructor", ["constructor"], ["n8"]],
@@ -66,8 +69,8 @@ test.each<[string, unknown, string[]]>([
   ["a type, and no node", ["organ"], ["e0"]],
   ["the types of a Set", new Set(["organ", "is_a"]), ["e0", "e1"]],
   ["the number 1, not the text", [1], ["e2"]],
-  ["the text 1, not the number", ["1"], ["e3"]],
-  ["null", [null], ["e4"]],
+  ["the text 1, and the number too", ["1"], ["e2", "e3"]],
+  ["null, and those without a type", [null], ["e4", "e5"]],
   ["undefined", [undefined], ["e5"]],
   ["a list, by its text", [["is_a"]], ["e1"]],
   ["constructor", ["constructor"], ["e6"]],
@@ -206,8 +209,25 @@ test("what the legend hands over hides what its entry stands for, also a number"
   }
   expect(left).toEqual([
     ["n1 n2", 0],
-    ["n0 n2", 0],
+    ["n2", 0],
     ["n0 n1", 1],
     ["n0 n1 n2", 0],
   ]);
+});
+
+test("an entry of the legend's own list, which is that of graphStyle, hides the nodes that have its style", async () => {
+  const types = [7, null, undefined, "organ"];
+  const nodes = types.map((type, i) => ({ id: `n${i}`, label: "n", type }));
+  const square = { shape: "square" } as const;
+  const graphStyle = { nodeTypes: { 7: square, null: square, "": square } };
+  const ontoggle = vi.fn<(entry: GraphLegendEntry) => void>();
+  render(GraphLegend, { graphStyle, ontoggle });
+  for (const entry of screen.getAllByRole("button"))
+    await fireEvent.click(entry);
+  const it = await drawnGraph({ nodes, edges: [], graphStyle } as never);
+  const looks = it.styled().nodes.map(({ shape }) => shape);
+  expect(looks).toEqual(["square", "square", "square", "circle"]);
+  const hidden = { node: ontoggle.mock.calls.map(([{ type }]) => type) };
+  await it.change({ hidden });
+  expect(nodesOf(it)).toEqual(["n3"]);
 });
