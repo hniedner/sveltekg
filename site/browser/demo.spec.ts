@@ -75,6 +75,21 @@ test("by keyboard alone: a search leads to a node and what it is joined to, and 
   await expect(again).toBeFocused();
 });
 
+test("a search finds a line too, and leads to its two ends", async ({
+  page,
+}) => {
+  const { field, again } = await open(page);
+  await field.fill("part of brain");
+  const line = page
+    .getByRole("group", { name: "Edges" })
+    .getByRole("option")
+    .first();
+  const said = (await line.textContent())!.trim();
+  await line.click();
+  expect(said).toMatch(/part of\W+Brain$/);
+  await expect(again).toHaveAttribute("aria-disabled", "false");
+});
+
 test("'Show all' looks otherwise while there is nothing to go back from", async ({
   page,
 }) => {

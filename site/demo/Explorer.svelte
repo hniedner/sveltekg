@@ -58,6 +58,12 @@
     ]);
   }
 
+  // A line: what its first end is joined to, with both ends marked
+  function showLine({ source, target }: GraphEdge): void {
+    show(nodes.find(({ id }) => id === source)!);
+    selected = [source, target];
+  }
+
   function openMenu(node: GraphNode, point: MenuPoint): void {
     about = node;
     at = point;
@@ -78,7 +84,12 @@
 </script>
 
 <div class="bar">
-  <GraphSearch nodes={nodes.filter(isShown)} onchoose={show} />
+  <GraphSearch
+    nodes={nodes.filter(isShown)}
+    edges={edges.filter(isEdgeShown)}
+    onchoose={show}
+    onchooseedge={showLine}
+  />
   <GraphLayoutChooser
     layouts={["auto", "radial", "hierarchy", "force", "concentric", "grid"]}
     {layout}
