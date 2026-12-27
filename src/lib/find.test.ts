@@ -49,6 +49,26 @@ test("up to thirty marks of a letter count in scripts whose marks are letters", 
   expect(found(nodes, `\u0915${"\u0941".repeat(30)}\u0915`)).toEqual([long]);
 });
 
+test("characters that nobody sees do not count, in a label, an id or the query", () => {
+  // A soft hyphen, a zero-width space and a mark for the direction, as in text copied from a page
+  const nodes = [
+    node("Cardio\u00advascular"),
+    node("\u200eHeart\u200b valve", "ab\u00adc-1"),
+  ];
+  expect(found(nodes, "cardiovascular")).toEqual(["Cardio\u00advascular"]);
+  expect(found(nodes, "h\u00adeart va")).toEqual(["\u200eHeart\u200b valve"]);
+  expect(found(nodes, "abc")).toEqual(["\u200eHeart\u200b valve"]);
+  expect(found(nodes, "\u200b\u00ad")).toEqual([]);
+  // Nor does a space under an accent, which would be in all of several words
+  expect(found(nodes, "\u0301 \u0301")).toEqual([]);
+  expect(found([node("a \u0301 b")], "a b")).toHaveLength(1);
+});
+
+test("a label that begins with a character that nobody sees starts with what one sees", () => {
+  const nodes = [node("Big art"), node("\u200bArtery")];
+  expect(found(nodes, "art")).toEqual(["\u200bArtery", "Big art"]);
+});
+
 test("a query of several words matches from a later word on, ahead of one within a word", () => {
   const nodes = [node("Bright atrium"), node("Heart right atrium")];
   expect(found(nodes, "right atr")).toEqual([

@@ -54,8 +54,9 @@ The graph, drawn and as text. Its props are [GraphViewProps](#graphviewprops); [
 
 > **findNodes**\<`Node`\>(`nodes`, `query`, `limit?`): [`FoundNodes`](#foundnodes)\<`Node`\>
 
-The nodes whose label or id contains the query in its first 1,000 characters, whatever the case and accents. A label that starts with it comes
-first, then one with a word that does, then one that contains it, then the ids; else they keep the data's order.
+The nodes whose label or id contains the query in its first 1,000 characters, whatever the case, the accents and the
+characters that show nothing, as a soft hyphen. A label that starts with it comes first, then one with a word that
+does, then one that contains it, then the ids; else they keep the data's order.
 
 #### Type Parameters
 

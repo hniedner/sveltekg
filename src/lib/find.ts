@@ -1,9 +1,7 @@
 import { givenOf, usableData } from "./data.js";
-import { fewMarks, looksOf } from "./label-text.js";
+import { fewMarks, looksOf, seenIn } from "./label-text.js";
 import { own } from "./own.js";
 import type { GraphNode } from "./types.ts";
-
-const READ = 1000;
 
 // A stroke is no accent that a character could be taken apart into
 const STROKED: Readonly<Record<string, string>> = {
@@ -14,16 +12,18 @@ const STROKED: Readonly<Record<string, string>> = {
   Ŧ: "T",
 };
 
-// Without case and the accents of the Latin, Greek and Cyrillic scripts; other scripts' marks are letters of their own.
+// What a reader sees of it, without case and the accents of the Latin, Greek and Cyrillic scripts; other scripts' marks
+// are letters of their own.
 // In capitals, for the Greek sigma has two small forms; by way of small letters, for the sharp s has two capital ones
 export const fold = (text: string | null | undefined): string =>
-  fewMarks(String(text ?? "").slice(0, READ))
+  fewMarks(seenIn(text))
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .toUpperCase()
     .replace(/[ŁØĐĦŦ]/g, (letter) => STROKED[letter])
-    .replace(/\s+/g, " ")
+    // Spaces may have stood under accents
+    .replace(/ +/g, " ")
     .trim();
 
 const LETTER = /[\p{L}\p{N}\u0300-\u036f]/u;
@@ -76,17 +76,11 @@ const isWhole = (text: string, query: string) => text === query;
 const rankWhole: typeof rankIn = (text, query) =>
   isWhole(text, query) ? 0 : undefined;
 
-// As a whole a text is what a reader sees of it, without the characters that show nothing
-const readerOf = ({ isExact, isCased }: Switches): typeof fold => {
-  if (isCased) return looksOf;
-  return isExact ? (text) => fold(looksOf(text)) : fold;
-};
-
 export const wayOf = (switches: Switches): Way => {
   const { isExact } = switches;
   return {
     isExact,
-    read: readerOf(switches),
+    read: switches.isCased ? looksOf : fold,
     rank: isExact ? rankWhole : rankIn,
     fits: isExact ? isWhole : isIn,
   };
@@ -129,8 +123,9 @@ export interface FoundNodes<Node extends GraphNode = GraphNode> {
 }
 
 /**
- * The nodes whose label or id contains the query in its first 1,000 characters, whatever the case and accents. A label that starts with it comes
- * first, then one with a word that does, then one that contains it, then the ids; else they keep the data's order.
+ * The nodes whose label or id contains the query in its first 1,000 characters, whatever the case, the accents and the
+ * characters that show nothing, as a soft hyphen. A label that starts with it comes first, then one with a word that
+ * does, then one that contains it, then the ids; else they keep the data's order.
  */
 export function findNodes<Node extends GraphNode>(
   nodes: readonly Node[],
