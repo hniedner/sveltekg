@@ -303,6 +303,23 @@ const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
       }
     },
   ],
+  [KEYS.edges]: [
+    "a query across a part of its line finds the edge, and both its nodes are marked and in view",
+    async (key) => {
+      // To have all nodes in view would be to show the whole graph
+      const nodes = [...NODES, { id: "arm", label: "Arm" }];
+      const stage = await mounted(codeOf(key), { nodes, edges: EDGES });
+      const field = screen.getByRole("combobox");
+      field.focus();
+      await fireEvent.input(field, { target: { value: "part_of che" } });
+      stage.since();
+      await fireEvent.click(
+        screen.getByRole("option", { name: /Heart\W+part_of\W+Chest/ }),
+      );
+      expect(stage.marked().selected).toEqual(["heart", "chest"]);
+      expect(stage.since().join()).toMatch(/fit (?=.*heart)(?=.*chest)/);
+    },
+  ],
   [KEYS.table]: [
     "with a stand-in for SvelteDT: selection and what is shown are one for the table and the graph",
     async (key) => {

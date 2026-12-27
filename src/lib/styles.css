@@ -419,6 +419,18 @@
   list-style: none;
 }
 
+.skg-matches {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.skg-kind {
+  padding: 0.375rem 0.5rem 0.125rem;
+  font-size: 0.875em;
+  font-weight: 600;
+}
+
 .skg-option {
   padding: 0.375rem 0.5rem;
   line-height: 1.25rem;

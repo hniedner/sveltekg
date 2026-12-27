@@ -16,7 +16,7 @@ const STROKED: Readonly<Record<string, string>> = {
 
 // Without case and the accents of the Latin, Greek and Cyrillic scripts; other scripts' marks are letters of their own.
 // In capitals, for the Greek sigma has two small forms; by way of small letters, for the sharp s has two capital ones
-const fold = (text: string | null | undefined): string =>
+export const fold = (text: string | null | undefined): string =>
   fewMarks(String(text ?? "").slice(0, READ))
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -35,14 +35,37 @@ function startsWord(text: string, query: string): boolean {
   return at >= 0;
 }
 
-// The lower, the better; undefined is no match
-function rankOf({ label, id }: GraphNode, query: string): number | undefined {
-  const text = fold(label);
+/** How well a folded text matches: the lower, the better, and undefined for not at all */
+export function rankIn(text: string, query: string): number | undefined {
   if (text.startsWith(query)) return 0;
   if (startsWord(text, query)) return 1;
-  if (text.includes(query)) return 2;
-  return fold(givenOf(id)).includes(query) ? 3 : undefined;
+  return text.includes(query) ? 2 : undefined;
 }
+
+/** Those that have a rank, the best first, else in their order */
+export function ranked<Item>(
+  items: readonly Item[],
+  rankOf: (item: Item) => number | undefined,
+): Item[] {
+  const ranks: Item[][] = [];
+  for (const item of items) {
+    const rank = rankOf(item);
+    if (rank !== undefined) (ranks[rank] ??= []).push(item);
+  }
+  return ranks.flat();
+}
+
+/** All nodes that match, the best first */
+export const nodesFor = (
+  nodes: readonly GraphNode[],
+  wanted: string,
+): GraphNode[] =>
+  ranked(
+    nodes,
+    ({ label, id }) =>
+      rankIn(fold(label), wanted) ??
+      (fold(givenOf(id)).includes(wanted) ? 3 : undefined),
+  );
 
 /** What a search has found */
 export interface FoundNodes<Node extends GraphNode = GraphNode> {
@@ -50,24 +73,6 @@ export interface FoundNodes<Node extends GraphNode = GraphNode> {
   readonly matches: readonly Node[];
   /** How many there are, also beyond the limit */
   readonly total: number;
-}
-
-/** The same, as the records that a graph has of the nodes */
-export function recordsFound(
-  given: readonly GraphNode[],
-  query: string,
-  limit = 10,
-): FoundNodes {
-  const wanted = fold(query);
-  if (wanted === "") return { matches: [], total: 0 };
-  const ranks: GraphNode[][] = [[], [], [], []];
-  // Those that a graph of them draws
-  for (const node of usableData(given, []).nodes) {
-    const rank = rankOf(node, wanted);
-    if (rank !== undefined) ranks[rank].push(node);
-  }
-  const all = ranks.flat();
-  return { matches: all.slice(0, Math.max(0, limit)), total: all.length };
 }
 
 /**
@@ -79,6 +84,10 @@ export function findNodes<Node extends GraphNode>(
   query: string,
   limit = 10,
 ): FoundNodes<Node> {
-  const { matches, total } = recordsFound(nodes, query, limit);
-  return { matches: matches.map((node) => own<Node>(node)), total };
+  const wanted = fold(query);
+  if (wanted === "") return { matches: [], total: 0 };
+  // Those that a graph of them draws
+  const all = nodesFor(usableData(nodes, []).nodes, wanted);
+  const matches = all.slice(0, Math.max(0, limit));
+  return { matches: matches.map((node) => own<Node>(node)), total: all.length };
 }

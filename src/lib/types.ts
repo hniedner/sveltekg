@@ -289,12 +289,24 @@ export interface GraphLegendMessages {
 
 /** The words of the search */
 export interface GraphSearchMessages {
-  /** The label of the field */
+  /** The label of the field where nodes alone are searched */
   readonly label: string;
-  /** Announced: how many matches are shown, of how many */
+  /** The same where edges are searched too */
+  readonly labelWithEdges: string;
+  /** The heading of the nodes, where edges are searched too */
+  readonly nodes: string;
+  /** The heading of the edges */
+  readonly edges: string;
+  /** Announced: how many of the nodes that match are shown, of how many */
   readonly count: (shown: number, total: number) => string;
-  /** Announced and shown where nothing matches */
+  /** The same of the edges, said after it */
+  readonly countEdges: (shown: number, total: number) => string;
+  /** The last entry of a list that is not complete: how many come with it */
+  readonly more: (count: number) => string;
+  /** Announced and shown where no node matches */
   readonly none: string;
+  /** The same where edges are searched too, and none of both matches */
+  readonly noneWithEdges: string;
 }
 
 /** What `toPng` is asked for */

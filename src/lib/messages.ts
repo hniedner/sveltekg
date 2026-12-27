@@ -65,13 +65,21 @@ export const DEFAULT_LEGEND_MESSAGES: GraphLegendMessages = {
   edges: "Edges",
 };
 
+const countOf = (one: string) => (shown: number, total: number) =>
+  shown < total
+    ? `${shown} of ${total} ${one}s shown`
+    : `${total} ${total === 1 ? one : `${one}s`} found`;
+
 export const DEFAULT_SEARCH_MESSAGES: GraphSearchMessages = {
   label: "Find a node",
-  count: (shown, total) =>
-    shown < total
-      ? `${shown} of ${total} nodes shown`
-      : `${total} ${total === 1 ? "node" : "nodes"} found`,
+  labelWithEdges: "Find a node or an edge",
+  nodes: "Nodes",
+  edges: "Edges",
+  count: countOf("node"),
+  countEdges: countOf("edge"),
+  more: (count) => `Show ${count} more`,
   none: "No node found",
+  noneWithEdges: "Nothing found",
 };
 
 type Call = (...args: unknown[]) => unknown;

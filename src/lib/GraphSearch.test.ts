@@ -204,7 +204,8 @@ test("how many there are is announced politely, and when there are more than are
   const status = screen.getByRole("status");
   expect(status.getAttribute("aria-live") ?? "polite").toBe("polite");
   await type("aor");
-  expect(options()).toHaveLength(2);
+  expect(options()).toHaveLength(3);
+  expect(options()[2]).toBe("Show 1 more");
   // Both numbers, in the component's own words
   expect(said()).toMatch(/\b2\b.*\b3\b/);
   await type("liv");
@@ -220,7 +221,8 @@ test("how many there are is announced politely, and when there are more than are
 test("ten are shown by default", async () => {
   open({ nodes: Array.from({ length: 12 }, (_, i) => node(`Cell ${i}`)) });
   await type("cell");
-  expect(options()).toHaveLength(10);
+  expect(options()).toHaveLength(11);
+  expect(options()[10]).toBe("Show 2 more");
 });
 
 // Some of the component's words
