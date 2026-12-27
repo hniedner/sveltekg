@@ -159,6 +159,18 @@ const STATES: Record<Ground, StateStyles> = {
   dark: statesOn("#f9fafb", "#374151"),
 };
 
+const inStates = <OfNode, OfEdge>(
+  ofNode: (state: keyof StateStyles["node"]) => OfNode,
+  ofEdge: (state: keyof StateStyles["edge"]) => OfEdge,
+) => ({
+  node: {
+    hovered: ofNode("hovered"),
+    selected: ofNode("selected"),
+    muted: ofNode("muted"),
+  },
+  edge: { hovered: ofEdge("hovered"), muted: ofEdge("muted") },
+});
+
 // What the application says of the states, read once for both grounds
 function givenStates(states: GraphStyle["states"], report: Report) {
   const node = read(states, "node", report);
@@ -171,14 +183,7 @@ function givenStates(states: GraphStyle["states"], report: Report) {
       [read(edge, state, report)],
       report,
     );
-  return {
-    node: {
-      hovered: ofNode("hovered"),
-      selected: ofNode("selected"),
-      muted: ofNode("muted"),
-    },
-    edge: { hovered: ofEdge("hovered"), muted: ofEdge("muted") },
-  };
+  return inStates(ofNode, ofEdge);
 }
 
 // Over the default ones of a ground, with its side of each pair
@@ -195,14 +200,7 @@ function statesFor(
     ...own.edge[state],
     ...sideOf(edge[state], ground),
   });
-  return {
-    node: {
-      hovered: ofNode("hovered"),
-      selected: ofNode("selected"),
-      muted: ofNode("muted"),
-    },
-    edge: { hovered: ofEdge("hovered"), muted: ofEdge("muted") },
-  };
+  return inStates(ofNode, ofEdge);
 }
 
 /** The styles of a graph's nodes and edges, each in the order of the data */
