@@ -140,6 +140,12 @@
 
   <section aria-labelledby="why">
     <h2 id="why">Why SvelteKG</h2>
+    <p>
+      A drawing library puts dots and lines on a canvas. What people need to
+      work with a graph is still yours to build: names that can be read, a
+      search, a legend, a menu, a way in for those who use a keyboard or a
+      screen reader. SvelteKG is that part, as Svelte components.
+    </p>
     <ul class="cards">
       {#each reasons as [title, text] (title)}
         <li><strong>{title}</strong> {text}</li>

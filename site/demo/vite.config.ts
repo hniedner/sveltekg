@@ -19,11 +19,10 @@ const listener: Plugin = {
 
 // What the page says of the package is read from its manifest: the one place for the repository's and the homepage's
 // address
-const { name, version, repository, homepage } = JSON.parse(
+const { name, repository, homepage } = JSON.parse(
   readFileSync(join(import.meta.dirname, "..", "..", "package.json"), "utf8"),
 ) as {
   name: string;
-  version: string;
   repository: { url: string };
   homepage: string;
 };
@@ -62,7 +61,7 @@ export default defineConfig({
   base: "./",
   publicDir: false,
   define: {
-    PACKAGE: JSON.stringify(`${name}@${version}`),
+    PACKAGE: JSON.stringify(name),
     REPOSITORY: JSON.stringify(repository.url.replace(/^git\+|\.git$/g, "")),
     SENTENCE: JSON.stringify(SENTENCE),
   },

@@ -16,7 +16,6 @@ const manifest = JSON.parse(
   readFileSync(join(import.meta.dirname, "..", "..", "package.json"), "utf8"),
 ) as {
   name: string;
-  version: string;
   homepage: string;
   repository: { url: string };
 };
@@ -125,7 +124,7 @@ test("'Get started' leads to the install line and to the README's shortest examp
     part.getByRole("heading", { name: "Get started" }),
   ).toBeInViewport();
   await expect(
-    part.getByText(`npm install ${manifest.name}@${manifest.version}`, {
+    part.getByText(`npm install ${manifest.name}`, {
       exact: true,
     }),
   ).toBeVisible();
