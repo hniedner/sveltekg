@@ -12,7 +12,7 @@
 
   // The page about the colour scheme, synthetic data: a graph of some size with a node selected, its legend and its map.
   // ?case=scheme gives the graph no style, so that what it looks like is the package's; ?case=scheme-types gives each
-  // type a colour that stands out from white and from near black. From the address, before there is a graph, the root
+  // type a colour that stands out from white and from near black, and ?case=scheme-pairs one for a light and one for a dark ground. From the address, before there is a graph, the root
   // element can be given a color-scheme (&scheme=) and the two tokens of the drawing (&drawing=, &label=).
   interface Props {
     page: string;
@@ -61,18 +61,29 @@
     ...[7, 19, 31, 43].map((from, i) => edge(from, from + 11, i + 2)),
   ];
 
-  const graphStyle: GraphStyle | undefined =
-    page === "scheme-types"
-      ? {
-          nodeTypes: {
-            concept: { color: "#2563eb" },
-            process: { color: "#c2410c" },
-            agent: { color: "#15803d" },
-            place: { color: "#a855f7" },
-            record: { color: "#db2777" },
-          },
-        }
-      : undefined;
+  const pair = (light: string, dark: string) => ({ color: { light, dark } });
+  const STYLES: Record<string, GraphStyle> = {
+    "scheme-pairs": {
+      nodeTypes: {
+        concept: pair("#1d4ed8", "#93c5fd"),
+        process: pair("#9a3412", "#fdba74"),
+        agent: pair("#166534", "#86efac"),
+        place: pair("#7e22ce", "#d8b4fe"),
+        record: pair("#9d174d", "#f9a8d4"),
+      },
+      edgeTypes: { is_a: pair("#374151", "#e5e7eb") },
+    },
+    "scheme-types": {
+      nodeTypes: {
+        concept: { color: "#2563eb" },
+        process: { color: "#c2410c" },
+        agent: { color: "#15803d" },
+        place: { color: "#a855f7" },
+        record: { color: "#db2777" },
+      },
+    },
+  };
+  const graphStyle: GraphStyle | undefined = STYLES[page];
 
   interface Picturing {
     flyTo(id: string): void;

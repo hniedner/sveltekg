@@ -356,6 +356,7 @@
 
 /* Has the colours of the one around it, and transitions, by which it tells of others */
 .skg-ground-heard {
+  color: inherit;
   background-color: inherit;
 }
 
