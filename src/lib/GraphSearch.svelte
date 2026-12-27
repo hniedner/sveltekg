@@ -82,6 +82,8 @@ A field that finds nodes by their label or id, and edges by their label or type.
   let input = $state<HTMLInputElement>();
   let list = $state<HTMLElement>();
   let place = $state<HTMLElement>();
+  // Svelte takes away one that is written at the edge of a block
+  const SPACE = " ";
   // A browser does not turn an arrow by itself where one reads from right to left
   let arrow = $state("→");
 
@@ -234,7 +236,7 @@ A field that finds nodes by their label or id, and edges by their label or type.
       {words.more(entry.count)}
     {:else}
       {#each entry.parts as part, place (place)}
-        {#if place > 0}<span aria-hidden="true">{arrow}</span>{/if}
+        {#if place > 0}{SPACE}<span aria-hidden="true">{arrow}</span>{/if}
         <bdi>{part}</bdi>
       {/each}
       {#each entry.beside as text, place (place)}
