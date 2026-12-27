@@ -32,8 +32,8 @@ const ON_DARK = { tint: [0.22, 0.6], grey: [0.14, 0.4] };
 const DARK: Rgb = [24, 24, 24];
 // From so much contrast on a border is seen
 const SEEN = 1.5;
-// A colour that is nowhere further from the drawing, of 255, tints nothing
-const NEAR = 48;
+// A ground that is nowhere further from the drawing, of 255, is no tint
+const NEAR = 10;
 // What letters need to be read (WCAG 1.4.3)
 const READ = 4.5;
 
@@ -95,7 +95,7 @@ const tintedOn = (page: Page) => (color: string) => {
   const { drawing, label } = page;
   const { tint, grey } = isLight(page) ? ON_LIGHT : ON_DARK;
   const full = over(color, drawing);
-  const isOther = apart(full, drawing) >= NEAR;
+  const isOther = apart(mixed(full, drawing, tint[0]), drawing) >= NEAR;
   const [of, [ground, border]] = isOther ? [full, tint] : [label, grey];
   return look(
     groundOf(of, ground, page),

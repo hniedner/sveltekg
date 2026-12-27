@@ -33,6 +33,7 @@ test.each([
 
 test.each([
   ["white on a light page", LIGHT, "#ffffff"],
+  ["a pale grey on a light page", LIGHT, "#cccccc"],
   ["black on a dark page", DARK, "#000000"],
 ])(
   "%s, which would tint nothing, has a quiet ground from the labels' colour",
