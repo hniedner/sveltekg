@@ -19,6 +19,7 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
   import { resolveStyles } from "./style.js";
   import { listKeys, textOfType, typeLabelsOf } from "./type-labels.js";
   import type { GraphLegendProps } from "./props.ts";
+  import { hides } from "./visible.js";
 
   const {
     graphStyle,
@@ -75,7 +76,7 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
           key: nodeKeys[index],
           type,
           text: textOfType(labels.node, type),
-          off: hiddenNodes.has(type),
+          off: hides(hiddenNodes, type),
           sample: { node: styles.nodes[index] },
         })),
       },
@@ -86,7 +87,7 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
           key: edgeKeys[index],
           type,
           text: textOfType(labels.edge, type),
-          off: hiddenEdges.has(type),
+          off: hides(hiddenEdges, type),
           sample: { edge: styles.edges[index] },
         })),
       },

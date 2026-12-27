@@ -19,7 +19,7 @@ How to use the parts of `@coding_doc/sveltekg`. The [README](../README.md) has t
 
 Nodes need `id` and `label`, edges `source` and `target`; both may have a `type`, and an edge a `label`. Pass objects of your
 own types: `GraphView<Concept, Relation>` hands them back as they are. An `id` or a `type` that is a number, as from a database, is taken
-too, and stays another than the same as a text: 1 is not `"1"`, neither in an edge's `source` nor in `selected` or `hidden`. 0 and -0 are one. The types ask for texts, so in TypeScript it needs a cast.
+too, and stays another than the same as a text: 1 is not `"1"`, neither in an edge's `source` nor in `selected`. Only a [type that is hidden](#hiding-types) as a text goes for the number too. 0 and -0 are one. The types ask for texts, so in TypeScript it needs a cast.
 
 Another array is other data. Keep one array while the data stays: an inline `[]` is another on every update. The same holds
 for `graphStyle` and the functions that answer for a node or an edge.
@@ -333,6 +333,10 @@ neighbours is muted), `pointedNode` (the id of a node that looks as if the point
 as it is not known what is to be hidden, nor where one of them throws: a sentence stands in its place, on a server too, and
 `ondataissue` hears of `failed-filter`. Of a number, as `node.count`, make `Boolean(node.count)`.
 
+To hide whole types there is `hidden`, `{ node, edge }` with lists of types, the same object that `GraphLegend` takes. It works beside `showNode` and `showEdge`: what one of
+them hides is hidden. A field of another name, as `nodes`, or anything but an array or a `Set` of types is unclear, and nothing of the graph is shown then either. Missing or `null`, it hides nothing. The page has all the data here too:
+`hidden` protects nothing.
+
 Over the drawing the wheel zooms and one finger moves the view, and the page does not scroll. Where the view lies in a page
 that scrolls, above all on a phone, give it `gestures="shared"`, or a finger that comes down on the drawing never gets past
 it. The wheel, one finger and a pen then scroll the page; the wheel zooms with Ctrl or Cmd held, two fingers move and zoom the view,
@@ -432,7 +436,7 @@ passed over, and is marked again when it is back. Clear it yourself where a pane
   `findNodes(nodes, query, limit)` is the search for nodes alone. Both find what is in the `nodes` they are given: where `showNode` hides
   some in the graph, pass them `nodes.filter(isShown)`. A type that is no text is read as one, so in data that nobody has checked compare `String(node.type)`.
 - **`GraphLegend`** lists the types with samples from the same `graphStyle`. With `ontoggle` its entries are buttons; you hold
-  what is hidden, pass it to `hidden` and leave it out by `showNode` and `showEdge`. `typeLabels` gives the types [other words](#types-in-words), and `nodeTypes` and `edgeTypes` say which are listed.
+  what is hidden, and pass it to `hidden` of the legend and [of the graph](#hiding-types). `typeLabels` gives the types [other words](#types-in-words), and `nodeTypes` and `edgeTypes` say which are listed.
 - **`GraphLayoutChooser`** is a select of the `layouts` you offer. Pass what `onlayout` reports as `resolved`, and it names the layout that `auto` stands for.
 - **`GraphMinimap`**, between the tags of `GraphView`, is an overview in the corner of the drawing: each node is a dot, and a
   frame shows what is in view. A press or a drag in it moves the view.
@@ -471,6 +475,59 @@ passed over, and is marked again when it is back. Clear it yourself where a pane
   menu itself has the focus, and Enter runs nothing. Items with one label cannot be told apart, so give each its own.
 
 - **What else you put between the tags** of `GraphView` lies over the drawing, positioned by your own rules.
+
+### Hiding types
+
+```svelte
+<script lang="ts">
+  import {
+    GraphLegend,
+    GraphSearch,
+    GraphView,
+    type GraphEdge,
+    type GraphHiddenTypes,
+    type GraphLegendEntry,
+    type GraphNode,
+  } from "@coding_doc/sveltekg";
+
+  let { nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] } = $props();
+  const graphStyle = {
+    nodeTypes: { organ: { shape: "square" }, region: { shape: "diamond" } },
+    edgeTypes: { part_of: { width: 3 } },
+  } as const;
+
+  let hidden = $state<GraphHiddenTypes>({});
+  let graph = $state<GraphView>();
+
+  function toggle({ kind, type }: GraphLegendEntry) {
+    const types = hidden[kind] ?? [];
+    const others = types.filter((one) => String(one) !== String(type));
+    const wasHidden = others.length < types.length;
+    hidden = { ...hidden, [kind]: wasHidden ? others : [...types, type] };
+  }
+
+  // The search finds what is in the nodes it is given. A type may be a number, which the legend has as a text
+  const isHidden = ({ type = "" }: GraphNode) =>
+    (hidden.node ?? []).some((one) => String(one) === String(type));
+  const shown = $derived(nodes.filter((node) => !isHidden(node)));
+</script>
+
+<GraphSearch nodes={shown} onchoose={({ id }) => graph?.flyTo(id)} />
+<GraphView
+  bind:this={graph}
+  {nodes}
+  {edges}
+  label="Anatomy"
+  {graphStyle}
+  {hidden}
+/>
+<GraphLegend {graphStyle} {hidden} ontoggle={toggle} />
+```
+
+- `hidden` is plain data, which your application can store. Check what comes back from a store before your own code reads it, as the search does here: the graph shows nothing where
+  it is unclear, but the legend and the search do not know that.
+- A text hides what has a style by it in `graphStyle`: `"1"` also the type 1, and an empty one what has no type. The number 1 hides only the number.
+- What nobody may see must not be in `nodes` and `edges`: hiding takes it from view, not from the page.
 
 ### A search for edges
 

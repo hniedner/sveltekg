@@ -34,7 +34,7 @@ export interface GraphEdge {
 export interface GraphViewMessages {
   /** In place of a graph without nodes. This and the next six are told by a screen reader when they come */
   readonly empty: string;
-  /** In place of a graph of which `showNode` or `showEdge` does not say what is to be hidden */
+  /** In place of a graph of which `hidden`, `showNode` or `showEdge` does not say what is to be hidden */
   readonly refused: string;
   /** In place of the drawing in a browser without WebGL2 */
   readonly unsupported: string;
@@ -228,7 +228,7 @@ export type DataIssue<
   | { readonly kind: "unplaced-node"; readonly node: Node }
   /** The application's own layout threw, rejected or answered no Map: the graph is laid out by `force` */
   | { readonly kind: "failed-layout"; readonly error: unknown }
-  /** `showNode` or `showEdge` threw, or answered neither true nor false: nothing of the graph is shown */
+  /** `showNode` or `showEdge` threw, or answered neither true nor false, or `hidden` is not two lists of types: nothing of the graph is shown */
   | { readonly kind: "failed-filter"; readonly error: unknown }
   /** `nodeStyle` or `edgeStyle` threw for this node or edge, or a field of its answer did: it has the next lower style */
   | {
@@ -309,6 +309,14 @@ export interface GraphTypeLabels {
   readonly node?: Readonly<Record<string, string>> | undefined;
   /** By the `type` of an edge */
   readonly edge?: Readonly<Record<string, string>> | undefined;
+}
+
+/** The types that are not shown: what `hidden` of `GraphView` and of `GraphLegend` takes */
+export interface GraphHiddenTypes {
+  /** Those of nodes */
+  readonly node?: readonly string[] | undefined;
+  /** Those of edges */
+  readonly edge?: readonly string[] | undefined;
 }
 
 /** A type in the legend */

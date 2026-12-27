@@ -61,7 +61,7 @@ const PARTS: {
   ],
   "failed-filter": ({ error }) => [
     FAILURE,
-    `showNode or showEdge failed, so nothing of the graph is shown: ${reasonOf(error)}`,
+    `hidden, showNode or showEdge failed, so nothing of the graph is shown: ${reasonOf(error)}`,
   ],
   "failed-style": ({ of }) => [
     of,
