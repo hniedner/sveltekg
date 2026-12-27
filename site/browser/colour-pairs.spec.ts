@@ -122,14 +122,19 @@ test("a drawing that lets the page through goes by the colour of its names, also
   await expect.poll(() => has(page, ORGANS.light)).toBe(true);
 });
 
-for (const [name, property, away] of [
-  ["not displayed", "display", "none"],
-  ["skipped, as in closed details,", "content-visibility", "hidden"],
+for (const [name, property, away, top] of [
+  ["not displayed", "display", "none", 0],
+  ["skipped, as in closed details,", "content-visibility", "hidden", 0],
+  ["not displayed, far down in the page,", "display", "none", 3000],
 ] as const)
   test(`a legend that is ${name} while the scheme changes has the right colours once it is there again`, async ({
     page,
   }) => {
     await open(page);
+    await page.evaluate((top) => {
+      document.body.style.setProperty("padding", `${top}px 0`);
+      window.scrollTo(0, top);
+    }, top);
     const put = (value: string) =>
       page.locator("main").evaluate(
         (main, [property, value]) => {
@@ -143,6 +148,7 @@ for (const [name, property, away] of [
     await SWITCHES[0][1](page, "dark");
     await settle(page);
     await put("");
+    await expect(legendOf(page)).toBeInViewport();
     await expect.poll(() => samples(page)).toEqual(DARK);
   });
 

@@ -20,12 +20,13 @@ export const followGround =
       told(ground());
     };
     inner.addEventListener("transitionrun", tell);
-    // What is not shown has no transitions: once it is, it comes into sight
+    // What is not shown has no transitions: once it is, what holds it comes into sight. The element itself may stand
+    // elsewhere, in a corner that is out of sight
     const sight =
       "IntersectionObserver" in window
         ? new IntersectionObserver(tell)
         : undefined;
-    sight?.observe(element);
+    sight?.observe(element.parentElement!);
     tell();
     return () => {
       inner.removeEventListener("transitionrun", tell);
