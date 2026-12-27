@@ -157,7 +157,7 @@ export function labels(canvas: HTMLCanvasElement, parts: Parts) {
   const { element, sigma, share, redraw } = parts;
   hide(canvas);
   const sample = sampleIn(element);
-  const pen = new Pen(canvas, element, sample);
+  const pen = new Pen(canvas, element);
   let way: LabelWay = "plain";
   const { choice, names } = namesIn(parts, pen, () => way);
   let current: string | undefined;

@@ -6,13 +6,14 @@ export type Rgb = readonly [red: number, green: number, blue: number];
 export const WHITE: Rgb = [255, 255, 255];
 export const BLACK: Rgb = [0, 0, 0];
 
+const NONE: number[] = [];
+
 // As a browser paints it: a colour in a wider notation, as oklch(), is computed to the same text
 function painted(color: string): number[] {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;
   const context = canvas.getContext("2d");
-  // Outside the page an element has no colour, for which the canvas would stay black
-  if (!context || color === "") return [];
+  if (!context) return NONE;
   context.fillStyle = color;
   context.fillRect(0, 0, 1, 1);
   const [red, green, blue, alpha] = context.getImageData(0, 0, 1, 1).data;
@@ -36,13 +37,18 @@ const inRgb = (color: string): number[] | undefined =>
     .match(/[\d.]+/g)
     ?.map(Number);
 
-/** Of a colour: red, green and blue, and its alpha where it has one; none of no colour */
-export const channelsOf = (color: string): number[] =>
-  HEX.test(color) ? inHex(color) : (inRgb(color) ?? painted(color));
+/**
+ * Of a colour: red, green and blue, and its alpha where it has one. None of no colour, as an element has outside the page
+ */
+export function channelsOf(color: string): number[] {
+  if (color === "") return NONE;
+  return HEX.test(color) ? inHex(color) : (inRgb(color) ?? painted(color));
+}
 
-/** So much of a colour on another one */
+/** So much of a colour on another one, as it is then painted */
 export const mixed = (color: Rgb, ground: Rgb, share: number): Rgb => {
-  const at = (i: 0 | 1 | 2) => color[i] * share + ground[i] * (1 - share);
+  const at = (i: 0 | 1 | 2) =>
+    Math.round(color[i] * share + ground[i] * (1 - share));
   return [at(0), at(1), at(2)];
 };
 
@@ -59,11 +65,14 @@ export function contrast(a: Rgb, b: Rgb): number {
   return (Math.max(one, other) + 0.05) / (Math.min(one, other) + 0.05);
 }
 
+/** How far two colours are apart, in the channel where that is most */
+export const apart = (a: Rgb, b: Rgb): number =>
+  Math.max(...a.map((channel, i) => Math.abs(channel - b[i])));
+
 /** The one of them that is read best on this ground */
 export const readOn = (ground: Rgb, colors: readonly Rgb[]): Rgb =>
   colors.reduce((best, one) =>
     contrast(one, ground) > contrast(best, ground) ? one : best,
   );
 
-export const written = (color: Rgb): string =>
-  `rgb(${color.map(Math.round).join(", ")})`;
+export const written = (color: Rgb): string => `rgb(${color.join(", ")})`;

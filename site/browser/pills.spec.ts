@@ -338,18 +338,28 @@ test("on a transparent drawing the pills are seen and read against the ground th
 });
 
 // The picture that toPng() gives, over `under` where it lets through what is under it
-async function picture(page: Page, surface: boolean, under: Rgb) {
-  const base64 = await page.evaluate(async (surface) => {
-    const { graph } = window as unknown as {
-      graph: { toPng(options: object): Promise<Blob> };
-    };
-    const blob = await graph.toPng({ scale: 2, surface });
-    const bytes = new Uint8Array(await blob.arrayBuffer());
-    let binary = "";
-    for (let i = 0; i < bytes.length; i += 0x8000)
-      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    return btoa(binary);
-  }, surface);
+async function picture(
+  page: Page,
+  surface: boolean,
+  under: Rgb,
+  /** Set in the same step */
+  pill = "",
+) {
+  const base64 = await page.evaluate(
+    async ([surface, pill]) => {
+      if (pill) document.documentElement.style.setProperty("--skg-pill", pill);
+      const { graph } = window as unknown as {
+        graph: { toPng(options: object): Promise<Blob> };
+      };
+      const blob = await graph.toPng({ scale: 2, surface });
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      let binary = "";
+      for (let i = 0; i < bytes.length; i += 0x8000)
+        binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return btoa(binary);
+    },
+    [surface, pill] as const,
+  );
   const shot = await decode(page, base64);
   for (let i = 0; i < shot.data.length; i += 4) {
     const alpha = shot.data[i + 3] / 255;
@@ -372,6 +382,19 @@ for (const surface of [true, false])
     const taken = await grounds(await picture(page, surface, PAPER));
     expect(taken.filter((ground, i) => apart(ground, seen[i]) > 3)).toEqual([]);
   });
+
+test("a picture asked for in the step in which the application gives pills another ground has that one", async ({
+  page,
+}) => {
+  await open(page);
+  await expect.poll(() => faults(page, INK)).toEqual([]);
+  const shot = await picture(page, true, PAPER, "#004080");
+  const grounds = (await pillsIn(page, shot)).map(({ ground }) => ground);
+  expect(grounds.length).toBeGreaterThan(0);
+  expect(grounds.filter((ground) => apart(ground, [0, 64, 128]) > 3)).toEqual(
+    [],
+  );
+});
 
 for (const [name, media] of [
   ["in print", { media: "print" }],

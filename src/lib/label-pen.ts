@@ -17,16 +17,9 @@ const ROUND = 5;
 const LESS = 0.14;
 // Over or under its node it stands at that end of its lines which is nearer to the node, y downwards
 const NEARER: Record<string, number> = { above: LESS / 2, below: -LESS / 2 };
-// How far a pill reaches beside its letters, in pixels. Beside its node the name is so much further away than a plain one
-// that as much is free between the two as there: no name has less room for it, and none is lost
-const PILL = 4;
-const AWAY: Record<string, number> = {
-  right: PILL - BEYOND,
-  left: BEYOND - PILL,
-};
 // Of its border and that of an edge's label, in pixels
 const BORDER = 1;
-/** The properties by which the element for tokens has what no text uses there: the ground of pills and their letters */
+/** The properties by which the element has the ground of pills and their letters: it uses them for nothing else */
 export const TOKENS = {
   "--skg-pill": "outline-color",
   "--skg-pill-text": "text-decoration-color",
@@ -98,7 +91,6 @@ export class Pen {
   readonly #context: CanvasRenderingContext2D;
   /** It follows the element */
   readonly #style: CSSStyleDeclaration;
-  readonly #tokens: CSSStyleDeclaration;
   readonly #looks = pillLooks();
   // The colours of the letters and of what is under them, read once for each picture
   #letters = "";
@@ -121,16 +113,10 @@ export class Pen {
   #slantedFont = "";
   #height = 0;
 
-  /** `tokens`: has the colours of pills, by the properties of `TOKENS` */
-  constructor(
-    canvas: HTMLCanvasElement,
-    element: HTMLElement,
-    tokens = element,
-  ) {
+  constructor(canvas: HTMLCanvasElement, element: HTMLElement) {
     this.#canvas = canvas;
     this.#context = canvas.getContext("2d")!;
     this.#style = getComputedStyle(element);
-    this.#tokens = getComputedStyle(tokens);
   }
 
   /** Of a text, in pixels */
@@ -193,8 +179,8 @@ export class Pen {
     this.#looks.take({
       label: this.#letters,
       drawing: this.#ground,
-      pill: tokenIn(this.#tokens, "--skg-pill"),
-      text: tokenIn(this.#tokens, "--skg-pill-text"),
+      pill: tokenIn(this.#style, "--skg-pill"),
+      text: tokenIn(this.#style, "--skg-pill-text"),
     });
   }
 
@@ -253,10 +239,7 @@ export class Pen {
     if (under === "plate") this.#plate(w + 2 * BEYOND, h);
     this.#inkAsUsual();
     if (!under.endsWith("pill")) return;
-    this.#context.translate(
-      AWAY[aside] ?? 0,
-      (NEARER[aside] ?? 0) * this.#height,
-    );
+    this.#context.translate(0, (NEARER[aside] ?? 0) * this.#height);
     const looks = this.#looks;
     this.#pill(w, h, under === "pill" ? looks.rest(color) : looks.strong());
   }
@@ -276,7 +259,7 @@ export class Pen {
   // The letters after it are in its colours, until the context is restored
   #pill(w: number, h: number, look: PillLook): void {
     const context = this.#context;
-    const [width, height] = [w + 2 * PILL, h - LESS * this.#height];
+    const [width, height] = [w + 2 * BEYOND, h - LESS * this.#height];
     context.beginPath();
     context.roundRect(-width / 2, -height / 2, width, height, ROUND);
     context.fillStyle = look.ground;

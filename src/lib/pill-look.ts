@@ -1,5 +1,6 @@
 // The colours of the pills that names stand on.
 import {
+  apart,
   BLACK,
   channelsOf,
   contrast,
@@ -31,6 +32,8 @@ const ON_DARK = { tint: [0.22, 0.6], grey: [0.14, 0.4] };
 const DARK: Rgb = [24, 24, 24];
 // From so much contrast on a border is seen
 const SEEN = 1.5;
+// A colour that is nowhere further from the drawing, of 255, tints nothing
+const NEAR = 48;
 // What letters need to be read (WCAG 1.4.3)
 const READ = 4.5;
 
@@ -77,17 +80,26 @@ function groundOf(color: Rgb, share: number, { drawing, label }: Page): Rgb {
   return grounds.find((ground) => contrast(label, ground) >= needed) ?? drawing;
 }
 
-// Of the colour of a node. The letters are the application's own, or those of all labels
-const tintedOn = (text: string, page: Page) => (color: string) => {
-  const { drawing } = page;
-  const label = isColor(text) ? over(text, drawing) : page.label;
+// Its colour, with as much of the letters' as it takes to be seen beside the drawing
+function borderOf(color: Rgb, { drawing, label }: Page): Rgb {
+  const borders = [0, 0.1, 0.2, 0.3, 0.4].map((least) =>
+    mixed(label, color, least),
+  );
+  return (
+    borders.find((border) => contrast(border, drawing) >= SEEN) ?? borders[4]
+  );
+}
+
+// Of the colour of a node
+const tintedOn = (page: Page) => (color: string) => {
+  const { drawing, label } = page;
   const { tint, grey } = isLight(page) ? ON_LIGHT : ON_DARK;
   const full = over(color, drawing);
-  const isSeen = contrast(mixed(full, drawing, tint[1]), drawing) >= SEEN;
-  const [of, [ground, border]] = isSeen ? [full, tint] : [label, grey];
+  const isOther = apart(full, drawing) >= NEAR;
+  const [of, [ground, border]] = isOther ? [full, tint] : [label, grey];
   return look(
-    groundOf(of, ground, { drawing, label }),
-    mixed(of, drawing, border),
+    groundOf(of, ground, page),
+    borderOf(mixed(of, drawing, border), page),
     label,
   );
 };
@@ -111,8 +123,12 @@ function strongOn(tokens: Tokens, { drawing, label }: Page): PillLook {
 function looksFrom(tokens: Tokens) {
   const page = pageOf(tokens);
   const strong = strongOn(tokens, page);
+  // Letters of the application's own stand on the tints too
+  const letters = isColor(tokens.text)
+    ? over(tokens.text, page.drawing)
+    : page.label;
   if (!isColor(tokens.pill))
-    return { strong, rest: tintedOn(tokens.text, page) };
+    return { strong, rest: tintedOn({ ...page, label: letters }) };
   const own = ownOn(tokens, page);
   return { strong, rest: () => own };
 }

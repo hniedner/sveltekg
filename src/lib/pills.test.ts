@@ -23,7 +23,7 @@ function reach(drawn: readonly Ink[]) {
 }
 
 test.each(["at rest", "selected"])(
-  "a pill reaches 4 px beyond its letters at each side, %s",
+  "a pill reaches 3 px beyond its letters at each side, %s",
   (state) => {
     const it = stage();
     it.zoomTo(NEAR);
@@ -32,8 +32,8 @@ test.each(["at rest", "selected"])(
     const all = reach(it.look());
     expect(all).toHaveLength(4);
     for (const [left, right] of all) {
-      expect(left).toBeCloseTo(4, 8);
-      expect(right).toBeCloseTo(4, 8);
+      expect(left).toBeCloseTo(3, 8);
+      expect(right).toBeCloseTo(3, 8);
     }
   },
 );
@@ -47,7 +47,7 @@ test("the ground of a plain name that is singled out reaches no further than bef
   expect(name.x - ground.x).toBeCloseTo(3, 8);
 });
 
-// What one drawing of so many names with pills, on nodes of two colours, asks of the styles and of canvases
+// What one drawing of so many names with pills, each on a node of another colour, asks of the styles and of canvases
 function costOf(count: number) {
   let asked = 0;
   let read = 0;
@@ -83,7 +83,7 @@ function costOf(count: number) {
   nodes.forEach(({ id }, i) =>
     it.move(id, {
       ...places.get(id)!,
-      ...{ color: i % 2 ? "#ff0000" : "#0000ff" },
+      ...{ color: `#${(i + 256).toString(16).padStart(6, "0")}` },
     }),
   );
   it.way("pills");
