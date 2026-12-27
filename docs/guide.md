@@ -333,6 +333,9 @@ neighbours is muted), `pointedNode` (the id of a node that looks as if the point
 as it is not known what is to be hidden, nor where one of them throws: a sentence stands in its place, on a server too, and
 `ondataissue` hears of `failed-filter`. Of a number, as `node.count`, make `Boolean(node.count)`.
 
+To hide whole types there is `hidden`, `{ node, edge }` with lists of types, the same object that `GraphLegend` takes. It works beside `showNode` and `showEdge`: what one of
+them hides is hidden. A field of another name, as `nodes`, or a text in place of a list is unclear, and nothing of the graph is shown then either.
+
 Over the drawing the wheel zooms and one finger moves the view, and the page does not scroll. Where the view lies in a page
 that scrolls, above all on a phone, give it `gestures="shared"`, or a finger that comes down on the drawing never gets past
 it. The wheel, one finger and a pen then scroll the page; the wheel zooms with Ctrl or Cmd held, two fingers move and zoom the view,
@@ -432,7 +435,7 @@ passed over, and is marked again when it is back. Clear it yourself where a pane
   `findNodes(nodes, query, limit)` is the search for nodes alone. Both find what is in the `nodes` they are given: where `showNode` hides
   some in the graph, pass them `nodes.filter(isShown)`. A type that is no text is read as one, so in data that nobody has checked compare `String(node.type)`.
 - **`GraphLegend`** lists the types with samples from the same `graphStyle`. With `ontoggle` its entries are buttons; you hold
-  what is hidden, pass it to `hidden` and leave it out by `showNode` and `showEdge`. `typeLabels` gives the types [other words](#types-in-words), and `nodeTypes` and `edgeTypes` say which are listed.
+  what is hidden, and pass it to `hidden` of the legend and [of the graph](#hiding-types). `typeLabels` gives the types [other words](#types-in-words), and `nodeTypes` and `edgeTypes` say which are listed.
 - **`GraphLayoutChooser`** is a select of the `layouts` you offer. Pass what `onlayout` reports as `resolved`, and it names the layout that `auto` stands for.
 - **`GraphMinimap`**, between the tags of `GraphView`, is an overview in the corner of the drawing: each node is a dot, and a
   frame shows what is in view. A press or a drag in it moves the view.
@@ -471,6 +474,54 @@ passed over, and is marked again when it is back. Clear it yourself where a pane
   menu itself has the focus, and Enter runs nothing. Items with one label cannot be told apart, so give each its own.
 
 - **What else you put between the tags** of `GraphView` lies over the drawing, positioned by your own rules.
+
+### Hiding types
+
+```svelte
+<script lang="ts">
+  import {
+    GraphLegend,
+    GraphSearch,
+    GraphView,
+    type GraphEdge,
+    type GraphHiddenTypes,
+    type GraphLegendEntry,
+    type GraphNode,
+  } from "@coding_doc/sveltekg";
+
+  let { nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] } = $props();
+  const graphStyle = {
+    nodeTypes: { organ: { shape: "square" }, region: { shape: "diamond" } },
+    edgeTypes: { part_of: { width: 3 } },
+  } as const;
+
+  let hidden = $state<GraphHiddenTypes>({});
+  let graph = $state<GraphView>();
+
+  function toggle({ kind, type }: GraphLegendEntry) {
+    const types = hidden[kind] ?? [];
+    const others = types.filter((one) => one !== type);
+    const isHidden = others.length < types.length;
+    hidden = { ...hidden, [kind]: isHidden ? others : [...types, type] };
+  }
+
+  // The search finds what is in the nodes it is given
+  const shown = $derived(
+    nodes.filter(({ type }) => !hidden.node?.includes(type ?? "")),
+  );
+</script>
+
+<GraphSearch nodes={shown} onchoose={({ id }) => graph?.flyTo(id)} />
+<GraphView
+  bind:this={graph}
+  {nodes}
+  {edges}
+  label="Anatomy"
+  {graphStyle}
+  {hidden}
+/>
+<GraphLegend {graphStyle} {hidden} ontoggle={toggle} />
+```
 
 ### A search for edges
 

@@ -1,5 +1,100 @@
-import type { GraphData } from "./data.ts";
-import type { DataIssue, GraphEdge, GraphNode } from "./types.ts";
+// What of the data is shown: all but what the application hides.
+import { keyOf, textIn, type GraphData } from "./data.js";
+import type {
+  DataIssue,
+  GraphEdge,
+  GraphHiddenTypes,
+  GraphNode,
+} from "./types.ts";
+
+/** By their keys, as the records have them */
+interface Hidden {
+  readonly node: ReadonlySet<unknown>;
+  readonly edge: ReadonlySet<unknown>;
+  /** It is not known what is to be hidden, for this reason */
+  readonly failed?: { readonly error: unknown };
+}
+
+const NO_TYPES: ReadonlySet<unknown> = new Set();
+const NOTHING: Hidden = { node: NO_TYPES, edge: NO_TYPES };
+
+const SHAPE = "`hidden` is { node, edge }, each a list of types";
+const unclear = (what: string) => new TypeError(`${SHAPE}: ${what}`);
+
+const isMissing = (value: unknown): value is null | undefined =>
+  value === undefined || value === null;
+
+const isObject = (value: unknown): value is object =>
+  typeof value === "object" && value !== null;
+const isPlain = (value: object) => {
+  const made = Object.getPrototypeOf(value) as unknown;
+  return made === null || made === Object.prototype;
+};
+
+const FIELDS: ReadonlySet<string> = new Set(["node", "edge"]);
+
+// A promise, a list or a Map would pass for an object that hides nothing
+const isShape = (given: unknown): given is GraphHiddenTypes =>
+  isObject(given) && ("node" in given || "edge" in given || isPlain(given));
+
+function fieldsOf(given: unknown): GraphHiddenTypes {
+  if (!isShape(given)) throw unclear("this is something else");
+  if (!Object.keys(given).every((name) => FIELDS.has(name)))
+    throw unclear("it has a field of another name");
+  return given;
+}
+
+const isList = (value: unknown): value is Iterable<unknown> =>
+  isObject(value) &&
+  typeof (value as Partial<Iterable<unknown>>)[Symbol.iterator] === "function";
+
+// Of what an object has no text for there is none, and a function or a symbol is no type
+const typeIn = (type: unknown): unknown =>
+  ["function", "symbol"].includes(typeof type)
+    ? undefined
+    : isObject(type)
+      ? textIn(type)
+      : type;
+
+// None for a text that is too long for a type: no record has it
+function keysOf(given: unknown): unknown[] {
+  if (given === undefined) return [given];
+  const type = typeIn(given);
+  if (type === undefined) throw unclear("an entry can be no type");
+  const key = keyOf(type);
+  return key === undefined ? [] : [key];
+}
+
+function typesIn(name: "node" | "edge", given: unknown): ReadonlySet<unknown> {
+  if (isMissing(given)) return NO_TYPES;
+  if (!isList(given)) throw unclear(`${name} is no list`);
+  return new Set([...given].flatMap(keysOf));
+}
+
+function hiddenIn(given: unknown): Hidden {
+  if (isMissing(given)) return NOTHING;
+  try {
+    const { node, edge } = fieldsOf(given);
+    return { node: typesIn("node", node), edge: typesIn("edge", edge) };
+  } catch (error) {
+    return { ...NOTHING, failed: { error } };
+  }
+}
+
+const hasSame = (a: ReadonlySet<unknown>, b: ReadonlySet<unknown>) =>
+  a.size === b.size && [...a].every((one) => b.has(one));
+const isSame = (a: Hidden, b: Hidden) =>
+  !a.failed && !b.failed && hasSame(a.node, b.node) && hasSame(a.edge, b.edge);
+
+/** What `hidden` says by then, and the same object as the last time where that is the same */
+export function hiddenTypes(hidden: () => unknown): () => Hidden {
+  let last = NOTHING;
+  return () => {
+    const now = hiddenIn(hidden());
+    if (!isSame(last, now)) last = now;
+    return last;
+  };
+}
 
 const always = () => true;
 
@@ -18,16 +113,23 @@ function filtered(
   data: GraphData,
   showNode: (node: GraphNode) => boolean,
   showEdge: (edge: GraphEdge) => boolean,
+  hidden: Hidden | undefined,
 ): GraphData {
-  const nodes = data.nodes.filter((node) => said(showNode(node)));
+  if (hidden?.failed) throw hidden.failed.error;
+  const nodes = data.nodes.filter(
+    (node) => !hidden?.node.has(node.type) && said(showNode(node)),
+  );
   const ids = new Set(nodes.map(({ id }) => id));
   const edges = data.edges.filter(
     (edge) =>
-      ids.has(edge.source) && ids.has(edge.target) && said(showEdge(edge)),
+      ids.has(edge.source) &&
+      ids.has(edge.target) &&
+      !hidden?.edge.has(edge.type) &&
+      said(showEdge(edge)),
   );
-  const hidden =
+  const left =
     data.nodes.length - nodes.length + data.edges.length - edges.length;
-  return hidden === 0 ? data : { nodes, edges };
+  return left === 0 ? data : { nodes, edges };
 }
 
 /** What is shown of the data */
@@ -38,15 +140,16 @@ export interface Visible extends GraphData {
 
 /**
  * The data without what the application hides, and without the edges of a hidden node; the same object if nothing is. Where
- * one of the two fails, for one node or edge, nothing is shown: what it is about to hide must not be
+ * one of the three fails, for one node or edge, nothing is shown: what it is about to hide must not be
  */
 export function visibleData(
   data: GraphData,
   showNode?: Shows<GraphNode>,
   showEdge?: Shows<GraphEdge>,
+  hidden?: Hidden,
 ): Visible {
   try {
-    return filtered(data, showNode ?? always, showEdge ?? always);
+    return filtered(data, showNode ?? always, showEdge ?? always, hidden);
   } catch (error) {
     return { nodes: [], edges: [], failed: { kind: "failed-filter", error } };
   }

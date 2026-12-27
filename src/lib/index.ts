@@ -25,6 +25,7 @@ export type {
   LayoutFunction,
   GraphLayoutChooserMessages,
   LayoutOptions,
+  GraphHiddenTypes,
   GraphLegendEntry,
   GraphLegendMessages,
   GraphTypeLabels,

@@ -174,6 +174,26 @@ Selects its style and its legend entry, and what `hierarchy` ranks along
 
 ***
 
+### GraphHiddenTypes
+
+The types that are not shown: what `hidden` of `GraphView` and of `GraphLegend` takes
+
+#### Properties
+
+##### edge?
+
+> `readonly` `optional` **edge?**: readonly `string`[]
+
+Those of edges
+
+##### node?
+
+> `readonly` `optional` **node?**: readonly `string`[]
+
+Those of nodes
+
+***
+
 ### GraphLayoutChooserMessages
 
 The words of the part that chooses the layout
@@ -329,17 +349,9 @@ The same as `GraphView` has
 
 ##### hidden?
 
-> `optional` **hidden?**: `object`
+> `optional` **hidden?**: [`GraphHiddenTypes`](#graphhiddentypes)
 
-The types that are not shown. The application holds them, and hides them by `showNode` and `showEdge`
-
-###### edge?
-
-> `readonly` `optional` **edge?**: readonly `string`[]
-
-###### node?
-
-> `readonly` `optional` **node?**: readonly `string`[]
+The types that are not shown. The application holds them, and gives them to `GraphView` too
 
 ##### messages?
 
@@ -950,7 +962,7 @@ The name of `GraphMinimap`
 
 > `readonly` **refused**: `string`
 
-In place of a graph of which `showNode` or `showEdge` does not say what is to be hidden
+In place of a graph of which `hidden`, `showNode` or `showEdge` does not say what is to be hidden
 
 ##### selected
 
@@ -1079,6 +1091,14 @@ all on a phone: one finger that comes down on the drawing would not get past it.
 The look of the graph, for all nodes and edges and by type. As with `nodes`, another object or function is another
 look, which costs work: keep one while it says the same. This holds for the callbacks that answer for a node or
 an edge too
+
+##### hidden?
+
+> `optional` **hidden?**: [`GraphHiddenTypes`](#graphhiddentypes)
+
+Hides the nodes and the edges of these types, as `showNode` and `showEdge` do, which go on working beside it. `GraphLegend` takes the
+same object. Anything else than lists in `node` and `edge` is unclear, as a field of another name: nothing of the graph is shown then,
+and `ondataissue` hears of `failed-filter`. It protects nothing either
 
 ##### label
 
@@ -1675,7 +1695,7 @@ The application's own layout threw, rejected or answered no Map: the graph is la
 
 \{ `error`: `unknown`; `kind`: `"failed-filter"`; \}
 
-`showNode` or `showEdge` threw, or answered neither true nor false: nothing of the graph is shown
+`showNode` or `showEdge` threw, or answered neither true nor false, or `hidden` is not two lists of types: nothing of the graph is shown
 
 ***
 

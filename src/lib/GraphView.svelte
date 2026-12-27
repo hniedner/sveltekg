@@ -27,7 +27,7 @@
   import { areTyped, typeLabelsOf, viewWords } from "./type-labels.js";
   import type { GraphViewProps } from "./props.ts";
   import type { GraphEdge, GraphNode, PictureOptions } from "./types.ts";
-  import { issuesOf, noneOf, visibleData } from "./visible.js";
+  import { hiddenTypes, issuesOf, noneOf, visibleData } from "./visible.js";
   import { webGL2 } from "./webgl.js";
   import { Wishes } from "./wishes.js";
 
@@ -50,6 +50,7 @@
     pointedNode,
     showNode,
     showEdge,
+    hidden,
     draggable,
     gestures,
     controls,
@@ -73,8 +74,9 @@
   const data = $derived(usableData(sameNodes, sameEdges));
   const sameShowNode = $derived(showNode);
   const sameShowEdge = $derived(showEdge);
+  const hides = $derived.by(hiddenTypes(() => hidden));
   const visible = $derived(
-    visibleData(data, forOwn(sameShowNode), forOwn(sameShowEdge)),
+    visibleData(data, forOwn(sameShowNode), forOwn(sameShowEdge), hides),
   );
   const sameGraphStyle = $derived(graphStyle);
   const sameTypeLabels = $derived(typeLabels);

@@ -209,6 +209,25 @@ const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
       expect(edges[0].width).toBeCloseTo(1 + (4 * 6) / 19, 6);
     },
   ],
+  [KEYS.hiding]: [
+    "a press in the legend hides a type in the graph and for the search, and another one shows it again",
+    async (key) => {
+      await mounted(codeOf(key), { nodes: NODES, edges: EDGES });
+      const found = async (query: string) => {
+        const field = screen.getByRole("combobox");
+        await fireEvent.input(field, { target: { value: query } });
+        return screen.queryAllByRole("option").length;
+      };
+      const organ = screen.getByRole("button", { name: "organ" });
+      expect(await found("heart")).toBe(1);
+      await fireEvent.click(organ);
+      expect(organ.getAttribute("aria-pressed")).toBe("false");
+      expect(screen.getByText("Graph as text: 1 node, 0 edges")).toBeTruthy();
+      expect(await found("heart")).toBe(0);
+      await fireEvent.click(organ);
+      expect(screen.getByText("Graph as text: 2 nodes, 1 edge")).toBeTruthy();
+    },
+  ],
   [KEYS.properties]: [
     "category, number and weight of evidence give colour, shape, size and width, never beyond their ranges",
     async (key) => {
