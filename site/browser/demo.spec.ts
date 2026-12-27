@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { codeOf } from "../../test/doc-blocks.ts";
 import { settle, watch } from "./page.ts";
 
 const WIDE = { width: 1200, height: 1000 };
@@ -10,6 +11,16 @@ const PHONE = { width: 390, height: 844 };
 
 const sourceOf = (file: string) =>
   readFileSync(join(import.meta.dirname, "..", "demo", file), "utf8");
+
+const manifest = JSON.parse(
+  readFileSync(join(import.meta.dirname, "..", "..", "package.json"), "utf8"),
+) as {
+  name: string;
+  version: string;
+  homepage: string;
+  repository: { url: string };
+};
+const REPOSITORY = manifest.repository.url.replace(/^git\+|\.git$/g, "");
 
 async function open(page: Page) {
   const watched = watch(page);
@@ -20,6 +31,12 @@ async function open(page: Page) {
   await expect(drawing).toHaveAttribute("aria-busy", "false", {
     timeout: 15_000,
   });
+  // The second example's drawing too
+  await expect(page.getByRole("img", { name: /^Bicycle: / })).toHaveAttribute(
+    "aria-busy",
+    "false",
+    { timeout: 15_000 },
+  );
   return {
     ...watched,
     drawing,
@@ -33,9 +50,12 @@ for (const [name, viewport] of [
   ["a phone", PHONE],
 ] as const)
   for (const colorScheme of ["light", "dark"] as const)
-    test(`on ${name}, ${colorScheme}: axe and the policy find nothing, no error is told, and nothing is wider than the page`, async ({
+    test(`on ${name}, ${colorScheme}: axe and the policy find nothing, no error is told, no other host is asked, and nothing is wider than the page`, async ({
       page,
+      baseURL,
     }) => {
+      const asked: string[] = [];
+      page.on("request", (request) => asked.push(new URL(request.url()).host));
       await page.setViewportSize(viewport);
       await page.emulateMedia({ colorScheme });
       const { errors, violations } = await open(page);
@@ -43,12 +63,134 @@ for (const [name, viewport] of [
       expect(found).toEqual([]);
       expect(await violations()).toEqual([]);
       expect(errors).toEqual([]);
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth - innerWidth,
-        ),
-      ).toBeLessThanOrEqual(0);
+      expect([...new Set(asked)]).toEqual([new URL(baseURL!).host]);
+      expect(await tooWide(page)).toBeLessThanOrEqual(0);
     });
+
+const tooWide = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+
+test("at 320 px nothing is wider than the page, with the text of both graphs open", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await open(page);
+  for (const summary of await page.getByText(/^Graph as text: /).all())
+    await summary.click();
+  expect(await tooWide(page)).toBeLessThanOrEqual(0);
+});
+
+test("on a desktop the first screen has the name, the two ways on and the beginning of the demo", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const { drawing } = await open(page);
+  const banner = page.getByRole("banner");
+  await expect(
+    banner.getByRole("link", { name: "Get started" }),
+  ).toBeInViewport();
+  await expect(banner.getByRole("link", { name: "GitHub" })).toHaveAttribute(
+    "href",
+    REPOSITORY,
+  );
+  expect((await drawing.boundingBox())!.y).toBeLessThan(600);
+});
+
+test("the page has its landmarks, and its headings in the order of its parts", async ({
+  page,
+}) => {
+  await open(page);
+  await expect(page.getByRole("banner")).toHaveCount(1);
+  await expect(page.getByRole("main")).toHaveCount(1);
+  await expect(page.getByRole("contentinfo")).toHaveCount(1);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("SvelteKG");
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText([
+    "Live demo",
+    "Why SvelteKG",
+    "Get started",
+    "A graph beside a table",
+    "When to take something else",
+    "Before you start",
+    "The code of the big example",
+  ]);
+});
+
+test("'Get started' leads to the install line and to the README's shortest example, word for word", async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole("link", { name: "Get started" }).press("Enter");
+  const part = page.getByRole("region", { name: "Get started" });
+  await expect(
+    part.getByRole("heading", { name: "Get started" }),
+  ).toBeInViewport();
+  await expect(
+    part.getByText(`npm install ${manifest.name}@${manifest.version}`, {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect
+    .poll(() => part.locator("pre.code").evaluate((pre) => pre.textContent))
+    .toBe(codeOf("README.md / Start / svelte 1"));
+});
+
+test("the small graph and the table beside it share what is selected", async ({
+  page,
+}) => {
+  await open(page);
+  const part = page.getByRole("region", { name: "A graph beside a table" });
+  const wheel = part.getByRole("checkbox", { name: "Front wheel" });
+  const text = part.getByText(/^Graph as text: /);
+  await text.click();
+  // The node's own button in the text, which says whether the node is selected
+  const button = (pressed: boolean) =>
+    part.getByRole("button", { name: "Front wheel, part", pressed });
+  const node = button(false);
+  const chosen = button(true);
+  await expect(node).toHaveCount(1);
+  await wheel.press("Space");
+  await expect(chosen).toHaveCount(1);
+  // And from the graph back to the table
+  await chosen.press("Enter");
+  await expect(wheel).not.toBeChecked();
+});
+
+test("every link, button and field is reached by Tab, and shows where the focus is", async ({
+  page,
+  browserName,
+}) => {
+  // Safari's engine goes to links with Alt held, as Safari does unless it is set otherwise
+  const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
+  await open(page);
+  const unseen: string[] = [];
+  const reached = new Set<string>();
+  for (let press = 0; press < 80; press += 1) {
+    await page.keyboard.press(tab);
+    const at = await page.evaluate(() => {
+      const element = document.activeElement!;
+      const { outlineStyle, outlineWidth, boxShadow } =
+        getComputedStyle(element);
+      return {
+        said:
+          element.getAttribute("aria-label") ??
+          element.textContent?.trim().slice(0, 40) ??
+          "",
+        // The drawing's own ring is the package's, and is tested there
+        own: !element.closest(".skg"),
+        seen:
+          (outlineStyle !== "none" && parseFloat(outlineWidth) > 0) ||
+          boxShadow !== "none",
+      };
+    });
+    reached.add(at.said);
+    if (at.own && !at.seen) unseen.push(at.said);
+    if (at.said === "Licence") break;
+  }
+  expect(unseen).toEqual([]);
+  expect([...reached]).toEqual(
+    expect.arrayContaining(["Get started", "GitHub", "Changelog", "Licence"]),
+  );
+});
 
 test("on a phone the drawing begins in the upper half of the screen", async ({
   page,
@@ -161,22 +303,33 @@ test("2,000 made-up nodes are drawn at a press, and the body again at the next",
   expect(errors).toEqual([]);
 });
 
-test("its links and its install line are those of the package's manifest", async ({
+test("its links, and what a shared link shows, are those of the package's manifest", async ({
   page,
 }) => {
   await open(page);
-  const { name, version, repository } = JSON.parse(
-    readFileSync(join(import.meta.dirname, "..", "..", "package.json"), "utf8"),
-  ) as { name: string; version: string; repository: { url: string } };
-  const address = repository.url.replace(/^git\+|\.git$/g, "");
-  await expect(
-    page.getByRole("link", { name: "SvelteKG on GitHub" }),
-  ).toHaveAttribute("href", address);
-  await expect(page.getByRole("link", { name: "Guide" })).toHaveAttribute(
+  const footer = page.getByRole("contentinfo");
+  for (const [name, path] of [
+    ["SvelteKG on GitHub", ""],
+    ["Guide", "/blob/main/docs/guide.md"],
+    ["API reference", "/blob/main/docs/api/README.md"],
+    ["Changelog", "/blob/main/CHANGELOG.md"],
+    ["Contributing", "/blob/main/CONTRIBUTING.md"],
+    ["Security", "/blob/main/SECURITY.md"],
+    ["Licence", "/blob/main/LICENSE"],
+  ])
+    await expect(
+      footer.getByRole("link", { name, exact: true }),
+    ).toHaveAttribute("href", `${REPOSITORY}${path}`);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
     "href",
-    `${address}/blob/main/docs/guide.md`,
+    manifest.homepage,
   );
-  await expect(
-    page.getByText(`npm install ${name}@${version}`, { exact: true }),
-  ).toBeVisible();
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
+    "content",
+    manifest.homepage,
+  );
+  const said = await page
+    .locator('meta[name="description"]')
+    .getAttribute("content");
+  await expect(page.getByRole("banner")).toContainText(said!);
 });
