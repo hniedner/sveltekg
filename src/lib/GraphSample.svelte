@@ -14,7 +14,7 @@
 </script>
 
 {#if node}
-  {@const outline = outlineOf(node)}
+  {const outline = $derived(outlineOf(node))}
   <svg
     class="skg-sample"
     width="24"
@@ -29,8 +29,8 @@
     {/if}
   </svg>
 {:else if edge}
-  {@const width = lineOf(edge)}
-  {@const half = width / 2 + 3}
+  {const width = $derived(lineOf(edge))}
+  {const half = $derived(width / 2 + 3)}
   <svg
     class="skg-sample"
     width="40"

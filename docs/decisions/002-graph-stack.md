@@ -8,7 +8,7 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
   `default-src 'self'; script-src 'self'; style-src 'self'`.
 - **Candidates:** sigma 3.0.3 and sigma 4.1.2, both MIT, by the same three maintainers. An earlier component of the
   owner's runs on sigma 3 with node shapes in WebGL programs of its own, so other libraries were not compared.
-- **Decision:** sigma `4.1.2`, exactly; `@sigma/node-border` `~4.0.1` for borders, from the same
+- **Decision:** sigma `4.1.4`, exactly (4.1.2 until 2026-12-27); `@sigma/node-border` `~4.0.1` for borders, from the same
   repository and licence (MIT, no install script, published with provenance).
   - Version 4 (2026-10-08) has squares, diamonds, triangles, rounded rectangles, curved paths, self-loops, parallel
     edges and node and edge states built in. On version 3, last published 2026-04-30, the shapes would be shader
@@ -17,6 +17,9 @@ Evaluated 2026-12-21. "Measured" means run here on that day; versions, dates and
     edges and a loop are drawn without a violation. Sigma adds a `<style>` element only for the hint of its `gestureTarget`
     `"shared"`, and uses blob URLs only for SVG and HTML label attachments. The package keeps the gestures from sigma that
     would show the hint, which a browser test holds to, and has no such attachments.
+  - 4.1.4 has the same shader sources as 4.1.2 (its built files compared). It reads colours in capitals, `RGB(255, 0, 0)`, which 4.1.2 drew
+    black, moves a dragged node in the graph it shows by then, and takes two fingers that are lifted one by one for no tap.
+    What is said of 4.1.2 below was measured with that.
   - One version, not a range (2026-12-24): `src/lib/programs.ts` and `src/lib/label-programs.ts` rest on inner ways of
     sigma, and one that these tests have not seen may draw wrongly without an error. Another version is taken after this
     repository's tests ran on it. A range of patches comes back when the two files go, as when sigma makes its programs side
