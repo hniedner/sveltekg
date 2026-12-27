@@ -99,7 +99,5 @@ test("a limit that drops to 0 while the user is in the list leaves what is in it
   await press("ArrowDown");
   const before = options();
   await rerender({ limit: 0 });
-  expect(options().filter((one) => !one.startsWith("Show"))).toEqual(
-    before.filter((one) => !one.startsWith("Show")),
-  );
+  expect(options()).toEqual(before);
 });
