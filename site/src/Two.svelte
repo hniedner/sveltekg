@@ -35,7 +35,7 @@
 <main>
   <h1>SvelteKG test site: two graphs</h1>
   {#each graphs as { label, color, hidden } (label)}
-    {@const isShown = ({ id }: GraphNode) => id !== hidden}
+    {const isShown = ({ id }: GraphNode) => id !== hidden}
     <section aria-label={label}>
       <GraphSearch
         nodes={nodes.slice(0, 3).filter(isShown)}

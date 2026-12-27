@@ -168,7 +168,7 @@
 </script>
 
 {#snippet group(heading: string, nodes: readonly GraphNode[])}
-  {@const keys = keysOf(nodes.map(({ id }) => id))}
+  {const keys = $derived(keysOf(nodes.map(({ id }) => id)))}
   <li>
     <bdi>{heading}</bdi>
     <!-- Said once, when the focus comes into it, and not with each name -->
