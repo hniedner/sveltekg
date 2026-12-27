@@ -21,7 +21,7 @@ Svelte components. You give it nodes and edges, and your application keeps the s
 ## What you get
 
 - **Names that can be read,** written by the browser, so in any script it can write. They do not cover each other, and more of
-  them appear as one zooms in. Only the name of a node that is pointed at or selected may lie over others.
+  them appear as one zooms in. Only the name of a node that is pointed at, selected, in the spotlight or reached by keyboard may lie over others.
 - **Speed for a few thousand nodes.** On a fast Mac the first picture of 2,000 takes less than half a second.
   [Measurements and size](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#what-it-costs).
 - **A layout that fits the data:** a hierarchy, rings, one by forces, and more, or
@@ -30,7 +30,8 @@ Svelte components. You give it nodes and edges, and your application keeps the s
   whole graph can be opened as text, for a screen reader too.
 - **The parts around it,** to place where you like: a search for nodes and edges, a legend, menus, an overview map, a PNG
   picture.
-- **A strict content-security policy can stay:** `default-src 'self'` is enough. A page rendered by a server has the graph as text.
+- **A strict content-security policy can stay:** `default-src 'self'` is enough. A page rendered by a server has the graph as text, up to 5,000 nodes
+  and edges together.
 
 ## Start
 
@@ -77,8 +78,8 @@ Neither needs the other: [your application makes the link](https://github.com/hn
 - It needs Svelte 5.59.2 or a later Svelte 5, and Chrome or Edge 114, Firefox 128 or Safari 17. Without WebGL2 the graph is text.
 - In a page that scrolls, above all on a phone, give it `gestures="shared"`, or the page
   [does not scroll](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#state-and-events) while a finger or the wheel is over the drawing.
-- A page rendered by a server has the names of all nodes in its source, but for those that you hide. Hiding is no protection all
-  the same: the browser gets all the data you hand in. [Hand over only what the visitor may read](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#content-security-policy-and-server-render).
+- Hiding is no protection. The browser gets all the data you hand in, and what your framework sends along, as SvelteKit does with
+  what `load` answers, stands whole in the page's source. [Hand over only what the visitor may read](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#content-security-policy-and-server-render).
 - Before 1.0 a minor version may change the interface. The [changelog](https://github.com/hniedner/sveltekg/blob/main/CHANGELOG.md) says what changes for you, and the known
   limits. The only screen reader it was tried with is VoiceOver on a Mac, on a build of 22 December 2026.
 
