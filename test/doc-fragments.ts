@@ -4,10 +4,9 @@ import { codeOf, edit } from "./doc-blocks.ts";
 
 export const KEYS = {
   start: "README.md / Start / svelte 1",
-  parts: "README.md / With its parts / svelte 1",
-  installSh: "README.md / Install / sh 1",
-  stylesheet: "README.md / Install / js 1",
-  gate: "README.md / Development / sh 1",
+  parts: "docs/guide.md / All parts together / svelte 1",
+  installSh: "README.md / Start / sh 1",
+  stylesheet: "docs/guide.md / Size, tokens and classes / js 1",
   words: "docs/guide.md / Types in words / svelte 1",
   properties: "docs/guide.md / By the properties of nodes and edges / svelte 1",
   ownLayout: "docs/guide.md / A layout of your own / svelte 1",
