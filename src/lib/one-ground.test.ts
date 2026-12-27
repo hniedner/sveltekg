@@ -51,13 +51,18 @@ test.each([
     ON_LIGHT,
   ],
   [
-    "a grey that white is read worse on than black",
-    { ...LIGHT, drawing: "rgb(120, 120, 120)" },
+    "a grey just brighter than half",
+    { ...LIGHT, drawing: "rgb(129, 129, 129)" },
     ON_LIGHT,
   ],
   [
-    "a grey that white is read better on than black",
-    { ...LIGHT, drawing: "rgb(111, 111, 111)" },
+    "a grey just darker than half",
+    { ...LIGHT, drawing: "rgb(127, 127, 127)" },
+    ON_DARK,
+  ],
+  [
+    "a strong blue, on which light lines are seen better",
+    { ...LIGHT, drawing: "rgb(59, 130, 246)" },
     ON_DARK,
   ],
   [

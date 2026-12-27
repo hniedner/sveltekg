@@ -1,13 +1,5 @@
 // What the drawing stands on, and which side of a colour for light and dark is seen there.
-import {
-  BLACK,
-  channelsOf,
-  contrast,
-  mixed,
-  readOn,
-  WHITE,
-  type Rgb,
-} from "./colours.js";
+import { channelsOf, mixed, readOn, WHITE, type Rgb } from "./colours.js";
 import type { GraphColor } from "./types.ts";
 
 /** Whether dark lines are seen better on what the graph is drawn on, or light ones */
@@ -50,8 +42,14 @@ export function pageOf({
   return { drawing: ground, label: over(label, ground) };
 }
 
-export const groundOf = ({ drawing }: Page): Ground =>
-  contrast(drawing, WHITE) < contrast(drawing, BLACK) ? "light" : "dark";
+// From so much brightness on, of 255, by the usual weights of the channels. On a strong colour or a middle grey light lines
+// are seen better than dark ones, though black is read better there than white
+const BRIGHT = 128;
+
+export function groundOf({ drawing: [red, green, blue] }: Page): Ground {
+  const brightness = 0.299 * red + 0.587 * green + 0.114 * blue;
+  return brightness < BRIGHT ? "dark" : "light";
+}
 
 /** Answers with the ground of an element's surface each time it is asked. Its colours are read again once they are others */
 export function groundIn(element: Element): () => Ground {

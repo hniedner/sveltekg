@@ -54,9 +54,9 @@ test.each([
   ["rgb(140, 140, 255)", "light"],
   ["rgba(0, 0, 0, 0)", "light"],
   ["rgb(4, 210, 31)", "light"],
-  // White is read worse on the first than black, on the second better (WCAG)
-  ["rgb(120, 120, 120)", "light"],
-  ["rgb(111, 111, 111)", "dark"],
+  ["rgb(129, 129, 129)", "light"],
+  ["rgb(127, 127, 127)", "dark"],
+  ["rgb(59, 130, 246)", "dark"],
   ["oklch(0.2 0.02 260)", "dark"],
   ["color(srgb 0.95 0.95 0.95)", "light"],
   ["oklch(0.2 0.02 260 / 0)", "light"],
