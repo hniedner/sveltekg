@@ -111,3 +111,36 @@ test("a limit that drops to 0 while the user is in the list leaves what is in it
   await rerender({ limit: 0 });
   expect(options()).toEqual(before);
 });
+
+test.each([
+  ["with a type", "holds", ["Lung joins Heart (holds)(l)(h)"]],
+  ["without one", undefined, ["Lung joins Heart (l)(h)"]],
+])(
+  "edges %s that nothing tells apart have what they have beside them once",
+  async (_, kind, [line]) => {
+    const edge = { source: "l", target: "h", ...(kind ? { type: kind } : {}) };
+    open(
+      [node("l", "Lung"), node("h", "Heart")],
+      // The second has a character that nobody sees
+      [
+        { ...edge, label: "joins" },
+        { ...edge, label: "joins\u200b" },
+      ],
+    );
+    await type("joins");
+    expect(options()).toEqual([line, line]);
+  },
+);
+
+test("the marked option alone has the class of the marked one, by which a page styles it", async () => {
+  open([node("a", "Lung"), node("b", "Lungs")]);
+  await type("lung");
+  await press("ArrowDown");
+  expect(
+    screen.getAllByRole("option").map(({ classList }) => [...classList]),
+  ).toEqual([
+    expect.arrayContaining(["skg-option", "skg-active"]),
+    expect.not.arrayContaining(["skg-active"]),
+  ]);
+  expect(document.querySelectorAll("li.skg-option")).toHaveLength(2);
+});
