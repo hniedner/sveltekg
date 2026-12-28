@@ -272,8 +272,10 @@ test("another font of the element is what is written with, and measured", () => 
   zoomTo(4);
   expect(texts()).toHaveLength(4);
   element.style.font = "44px Verdana";
-  // Of the column only the hub's has room by now
-  expect(texts().sort()).toEqual(["Label b", "Label far"]);
+  // One of the column has room on two lines only
+  expect(texts().sort()).toEqual([
+    ...["Label", "Label a", "Label b", "Label far", "c"],
+  ]);
   expect(text("Label b")!.font).toMatch(/44px.*Verdana/);
 });
 
@@ -444,7 +446,7 @@ test("in a graph that has room when whole no label is written over a node of ful
 });
 
 test("in a crowd no label that begins to show where nodes have their full size is written over one", () => {
-  const full = 3;
+  const full = 1.5;
   const drawn = paired(full, true);
   const early = new Set(
     ZOOMS.filter((now) => now < full).flatMap((now) =>

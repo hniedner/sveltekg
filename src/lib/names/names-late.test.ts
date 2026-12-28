@@ -1,5 +1,5 @@
 // Names beyond the first two hundred stand only where their layout has left room. Where that is taken they wait, and
-// far closer than the whole graph they take any other place.
+// closer than twice the whole graph they take any other place.
 import { expect, test } from "vitest";
 import { name, placedIn, TEXT, wall } from "../../../test/name-crowds.ts";
 import type { Mark } from "./under.ts";
@@ -35,11 +35,12 @@ function waiting(
 // One among the first, and others further and further beyond them
 const NUMBERS = [100, 300, 500, 700];
 
-test("a name whose room is taken waits for it, and takes another place once the view is far closer", () => {
+test("a name whose room is taken waits for it, and takes another place once the view is more than twice as close", () => {
   // The first two hundred may stand anywhere from the start
   const at = waiting(NUMBERS);
   expect(at(1)).toEqual([100]);
-  expect(at(3)).toEqual([100]);
+  expect(at(1.9)).toEqual([100]);
+  expect(at(3)).toEqual([100, 300]);
   expect(at(12)).toEqual(NUMBERS);
 });
 
@@ -87,9 +88,9 @@ test("closer than whole a name whose room is taken waits for it, though another 
   const names = [name("Heart", 0, 0, { room }), name("", 1000, 1000)];
   const at = placedIn({ names, ways, whole: 1, isGrown: true });
   expect(at(1).size).toBe(0);
-  expect(at(3.5).size).toBe(0);
-  // Soon after it is four times as close it takes that side
-  expect(at(5).size).toBe(1);
+  expect(at(1.9).size).toBe(0);
+  // Soon after it is twice as close it takes that side
+  expect(at(2.5).size).toBe(1);
 });
 
 test("where the graph is whole, a name with one place only in its layout has it, and all four names show", () => {

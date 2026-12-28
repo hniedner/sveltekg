@@ -23,8 +23,9 @@ import type { Spot, Text } from "./spots.ts";
 
 // From one zoom that is looked at to the next, closer than whole: one comes just before twice and four times as close
 const STEP = 1.185;
-// So much closer a name that has found no place where its layout has left room takes any other
-const LATE = 4;
+// So much closer a name that has found no place where its layout has left room takes any other. At four times as close the
+// views before it had next to no names where lines run through that room
+const LATE = 2;
 // And so much closer it takes one over the heads of arrows
 const OVER_HEADS = 8;
 // How often names make way for others: more changes little, and so it does in a crowd, where it takes long and only those

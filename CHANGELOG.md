@@ -78,6 +78,13 @@
 - Who notices: Users of a search whose data change while its list is open.
 - What to do: Nothing.
 
+**Names in `hierarchy` and `radial` as the view comes closer**
+
+- Before: In a graph with many second parents, as one of dependencies, a view two to four times as close as the whole graph had few names or none, also after `fitNodes`.
+- Now: From about twice as close on a name takes any free place at its node, or one over a few lines, and no longer waits for the one its layout meant for it. The whole view is as before, and trees look nearly the same.
+- Who notices: Graphs in which nodes have several parents. Pictures that you compare in a test.
+- What to do: Nothing.
+
 ### Known limits
 
 - A large graph in `hierarchy` takes its time, as in 0.2.1: on a fast Mac its first picture is there after 0.17 seconds with 500 nodes and after 0.7 with 5,000, for the names get their places first. `radial` takes 0.45 and `force` 0.3 with 5,000.

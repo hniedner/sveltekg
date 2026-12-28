@@ -724,7 +724,7 @@ graph is shown.
 It is drawn with WebGL2 by [sigma](https://www.sigmajs.org/), for graphs of a few thousand nodes. On a fast Mac 2,000 are on the screen
 with their labels in less than half a second, 5,000 in less than one. On Windows the first graph that a browser shows takes longer,
 about 1.4 seconds without a graphics card, since the drawing's programs are made for it first. `force` then goes on settling, for
-about 3 seconds at 2,000 and 7.5 at 5,000. The view moves smoothly at both; while it zooms, up to a third of the frames come late.
+about 3 seconds at 2,000 and 7.5 at 5,000, and the names come at its end: until then there are nodes and lines alone. The view moves smoothly at both; while it zooms, up to a third of the frames come late.
 
 ## Where it was tried
 
@@ -910,4 +910,5 @@ up to 5,000 nodes and edges together and up to 500,000 letters, counted as they 
 1,000 letters, and a type, the label of an edge and a name at the other end of one with their first 200. With 2,000 nodes and 3,000 edges that is about 40 kB, compressed. A larger graph has its
 summary there, so put what matters of it in a `<noscript>` of your own if it is to be read without a script. The buttons over the
 drawing come with the script, the room for it is kept from the start, and the drawing is `aria-busy` until it is there. Where
-scripts are off the drawing, the search and the choice of layouts are hidden, and the text can be opened.
+scripts are off the drawing, the search and the choice of layouts are hidden, and the text can be opened. A legend
+stays to be read, and where it filters its buttons do nothing.
