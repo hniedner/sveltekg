@@ -81,12 +81,13 @@
 **Names in `hierarchy` as the view comes closer**
 
 - Before: In a graph with many second parents, as one of dependencies, a view two to four times as close as the whole graph had few names or none, also after `fitNodes`.
-- Now: From a little over twice as close on, a name whose place in the layout is taken stands at another side of its node, over three lines at most. In a graph of many hundred nodes the less important ones come later. The whole view is as before, and so is a narrow one with all nodes in one column; `labels="pills"` has not changed.
+- Now: From a little over twice as close on, a name whose place in the layout is taken stands at another side of its node, over three lines at most; from about four times on it takes any, as before. In a graph of many hundred nodes the less important ones come later. The whole view is as before, and so is a narrow one with all nodes in one column; `labels="pills"` has not changed.
 - Who notices: Users who zoom into a wide `hierarchy`: more names, and more of them over a line. Pictures that you compare in a test.
 - What to do: Nothing.
 
 ### Known limits
 
+- In a wide `hierarchy` a view a little over twice as close as the whole graph can lose some names when the graph changes a little; zooming in a step brings them back. In 0.2.1 those names were not there yet.
 - A large graph in `hierarchy` takes its time, as in 0.2.1: on a fast Mac its first picture is there after 0.17 seconds with 500 nodes and after 0.7 with 5,000, for the names get their places first. `radial` takes 0.45 and `force` 0.3 with 5,000.
 - It was not tried with a screen reader on this version, nor by hand on a phone.
 - In `GraphSearch` names that look alike have their ids beside them only where both are shown. Two edges that differ only in having an empty label and none, and nodes with the ids 1 and `"1"`, look the same there.
