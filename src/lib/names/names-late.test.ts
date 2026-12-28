@@ -106,3 +106,52 @@ test("where the graph is whole, a name with one place only in its layout has it,
   const at = placedIn({ names, ways, whole: 0.5, isPills: true });
   expect([...at(1).keys()].sort()).toEqual([0, 1, 2, 3]);
 });
+
+test("of many names that wait, the two hundred most important come at one step closer, and the others at the next", () => {
+  const numbers = Array.from({ length: 250 }, (_, i) => 200 + i);
+  const at = waiting(numbers);
+  expect(at(2)).toEqual([]);
+  expect(at(2.4)).toEqual(numbers.slice(0, 200));
+  expect(at(2.8)).toEqual(numbers);
+});
+
+test("names that find no place even then do not keep the less important ones from theirs", () => {
+  // Two hundred with six lines of others in each of sixteen directions, more than a name may cover, and one with one
+  const names = Array.from({ length: 401 }, (_, i) =>
+    name(i < 200 ? "" : "Heart", 0, 200 * i, { room }),
+  );
+  const ways = names.slice(200).flatMap(({ y }, i) => {
+    const count = i < 200 ? 96 : 16;
+    return Array.from({ length: count }, (_, k) => {
+      const turn = (2 * Math.PI * k) / count;
+      return wall(0, y, 90 * Math.cos(turn), y + 90 * Math.sin(turn));
+    });
+  });
+  const at = placedIn({ names, ways, whole: 4, isGrown: true });
+  expect(at(2.4).size).toBe(0);
+  expect([...at(2.8).keys()]).toEqual([400]);
+});
+
+test("on pills it waits on rather than cover a line of its own node, until it is free of that", () => {
+  // The line from the third to the first runs beside the only places that the others leave to the third
+  const [left, above] = [
+    { side: "left", lines: 1, width: 46 },
+    { side: "above", lines: 2, width: 108 },
+  ] as const;
+  const names = [
+    name("a amber", 6, -5, { size: 4, heads: 8, rank: 3, room: left }),
+    name("of of", 3, -20, {
+      ...{ size: 6, leads: true, rank: 1, family: true },
+      room: { ...left, width: 142 },
+    }),
+    name("a", -11, 3, {
+      ...{ size: 4, heads: 8, leads: true, rank: 2 },
+      room: above,
+    }),
+    name("of handle amber drum of lantern of drum of", -11, 8, { size: 4 }),
+  ];
+  const ways = [{ points: [6, -5, -11, 3], from: 0, to: 2 }];
+  const at = placedIn({ names, ways, whole: 0.5, isPills: true });
+  expect([...at(2.5).keys()].sort()).toEqual([0, 1, 3]);
+  expect(at(3.4).get(2)).toMatchObject({ side: "below", ground: false });
+});
