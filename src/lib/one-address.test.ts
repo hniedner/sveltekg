@@ -10,9 +10,19 @@ const PLACE = repository.url.replace(
   /^git\+https:\/\/github\.com\/|\.git$/g,
   "",
 );
+const HOSTS = ["github.com", "raw.githubusercontent.com"];
+
 // Of this repository, wherever it is: another one of the same owner's is another matter
-const ADDRESS =
-  /(?:github\.com|raw\.githubusercontent\.com)\/([\w-]+\/sveltekg)\b/g;
+const placesIn = (text: string) =>
+  Array.from(text.matchAll(/https:\/\/[^\s"'`<>()[\]]+/g), ([address]) => {
+    const { hostname, pathname } = new URL(address);
+    const [, owner, name] = pathname.split("/");
+    return { hostname, name, place: `${owner}/${name}` };
+  })
+    .filter(
+      ({ hostname, name }) => HOSTS.includes(hostname) && name === "sveltekg",
+    )
+    .map(({ place }) => place);
 
 test.each([
   ["README.md", textOf("README.md")],
@@ -20,7 +30,7 @@ test.each([
   ["the address for issues", bugs],
 ])("%s names no other place of the repository than package.json", (_, text) => {
   expect(PLACE).toMatch(/^[\w-]+\/sveltekg$/);
-  const places = Array.from(text.matchAll(ADDRESS), ([, place]) => place);
+  const places = placesIn(text);
   expect(places.filter((place) => place !== PLACE)).toEqual([]);
 });
 
