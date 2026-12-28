@@ -1,6 +1,6 @@
 {
   "name": "@coding_doc/sveltekg",
-  "version": "0.2.1",
+  "version": "0.3.0-rc.0",
   "description": "Graph view for Svelte 5 and SvelteKit: draws knowledge graphs, ontologies and terminologies (labelled nodes, typed edges) with WebGL. Layouts, keyboard access and a text alternative. CSP-safe, plain CSS.",
   "keywords": [
     "svelte",
@@ -27,6 +27,7 @@
     "type": "git",
     "url": "git+https://github.com/hniedner/sveltekg.git"
   },
+  "homepage": "https://hniedner.github.io/sveltekg/",
   "bugs": "https://github.com/hniedner/sveltekg/issues",
   "type": "module",
   "exports": {
@@ -65,7 +66,7 @@
     "suppressions": "sh scripts/suppressions.sh",
     "test": "vitest run --coverage",
     "test:browser": "playwright test",
-    "site:build": "vite build --config site/vite.config.ts",
+    "site:build": "vite build --config site/vite.config.ts && vite build --config site/demo/vite.config.ts",
     "site:serve": "node site/server.ts",
     "consumer": "pnpm run package && sh scripts/consumer.sh reports/pack/*.tgz",
     "mutation": "stryker run",

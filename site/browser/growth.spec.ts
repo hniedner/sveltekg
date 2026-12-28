@@ -202,6 +202,12 @@ test("a node taken hold of during a glide follows the pointer, and the others ar
     .poll(async () => (await drawn(undisturbed.drawing)).parent.x)
     .toBeLessThan(undisturbed.before.parent.x - 20);
   const end = await drawn(undisturbed.drawing);
+  // How far the glide takes each node: the drawing library lets the view run on after a drag that ends in motion, so the
+  // drag at the start may have left the two pages' views a few pixels apart
+  const goes = (id: Id): Spot => ({
+    x: end[id].x - undisturbed.before[id].x,
+    y: end[id].y - undisturbed.before[id].y,
+  });
   await other.close();
 
   const { drawing, errors, before } = await open(page);
@@ -229,8 +235,14 @@ test("a node taken hold of during a glide follows the pointer, and the others ar
   await expect.poll(() => offNow(drawing, { parent: dropped })).toEqual([]);
   await page.mouse.up();
   await page.clock.runFor(2000);
+  const arrived = Object.fromEntries(
+    FIRST.map((id) => [
+      id,
+      { x: before[id].x + goes(id).x, y: before[id].y + goes(id).y },
+    ]),
+  );
   await expect
-    .poll(() => offNow(drawing, { ...end, parent: dropped }))
+    .poll(() => offNow(drawing, { ...arrived, parent: dropped }))
     .toEqual([]);
   expect(errors).toEqual([]);
 });

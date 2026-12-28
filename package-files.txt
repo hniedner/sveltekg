@@ -305,6 +305,8 @@ package/dist/states.js
 package/dist/style.d.ts
 package/dist/style.js
 package/dist/styles.css
+package/dist/text-order.d.ts
+package/dist/text-order.js
 package/dist/text.d.ts
 package/dist/text.js
 package/dist/type-labels.d.ts

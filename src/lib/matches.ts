@@ -93,7 +93,27 @@ function nodeEntries(nodes: readonly GraphNode[], ids: Numbers): Entry[] {
   });
 }
 
-// The type where it is why the edge is found, or tells it from one that looks the same, and the ids where that does not
+const only = (isSo: boolean, ...texts: string[]) =>
+  isSo ? texts.filter(Boolean) : [];
+
+// What stands beside each edge: the type where it is why the edge is found, or tells it from one that looks the same, the ids
+// where that does not, and the type as the data have it where another type has the same words
+function besidesOf(lines: readonly EdgeLine[], looks: readonly string[]) {
+  const idsOf = ({ edge }: EdgeLine) =>
+    [edge.source, edge.target].map(idTextOf);
+  const typed = looks.map((look, i) => look + APART + lines[i].type);
+  const known = typed.map((look, i) => [look, ...idsOf(lines[i])].join(APART));
+  const [isAlike, isTwin, isSame] = [looks, typed, known].map(areAlike);
+  return lines.map((line, i) => {
+    const given = idTextOf(line.edge.type ?? "");
+    return [
+      ...only(isAlike(i) || line.isByType, line.type),
+      ...only(isTwin(i), ...idsOf(line)),
+      ...only(isSame(i) && given !== line.type, given),
+    ];
+  });
+}
+
 function edgeEntries(
   lines: readonly EdgeLine[],
   keyOf: ReturnType<typeof edgeKeys>,
@@ -101,15 +121,12 @@ function edgeEntries(
   const looks = lines.map(({ from, relation, to }) =>
     [from, relation, to].map(looksOf).join(APART),
   );
-  const isAlike = areAlike(looks);
-  const isTwin = areAlike(looks.map((look, i) => look + APART + lines[i].type));
-  return lines.map(({ edge, from, relation, to, type, isByType }, i) => {
+  const besides = besidesOf(lines, looks);
+  return lines.map(({ edge, from, relation, to }, i) => {
     const key = `edge ${keyOf(edge, edge.type, edge.label)}`;
-    const ids = isTwin(i) ? [edge.source, edge.target].map(idTextOf) : [];
-    const own = isAlike(i) || isByType ? [type].filter(Boolean) : [];
     const parts = [from, relation, to].filter(Boolean);
     const title = relation || parts.join(" ");
-    return { kind: "edge", key, edge, title, parts, beside: [...own, ...ids] };
+    return { kind: "edge", key, edge, title, parts, beside: besides[i] };
   });
 }
 

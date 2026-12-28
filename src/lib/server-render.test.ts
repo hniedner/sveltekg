@@ -106,7 +106,7 @@ test("a server's page says which nodes are selected", async () => {
 });
 
 test("in a server's page a name that turns the direction of reading keeps that to itself", async () => {
-  const turned = "Eve\u202E";
+  const turned = "Eve\u202Eab\u202C";
   const markup = await markupOf({
     nodes: [{ id: "a", label: turned }, ...ANATOMY.nodes.slice(1)],
     edges: ANATOMY.edges.slice(0, 1).map((edge) => ({ ...edge, type: turned })),

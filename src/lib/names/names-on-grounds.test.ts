@@ -90,6 +90,28 @@ test("where all stood over lines before, as on pills, they are no more by that",
   expect([...hemmed(30, { kept })(1).keys()]).toEqual([...usual.keys()]);
 });
 
+test("one for which its layout has left no room is not brought back over a line in a closer view either", () => {
+  const kept: Standing = {
+    ...{ lines: ["handle", "northern"], w: 48, h: 32 },
+    ...{ x0: 26, y0: 16, x1: 2.25, y1: 1.8000000000000007 },
+    side: "right up",
+    ground: false,
+    from: 1.168,
+  };
+  const names = [
+    name("kettle", -248, -37.5, { size: 8, rank: 1 }),
+    name("drum", 79, 46.5, { size: 8, heads: 8, leads: true, rank: 2 }),
+    name("lantern northern handle northern amber", -191, -59.5, {
+      ...{ size: 8, rank: 3 },
+    }),
+    // It stood there clear of all lines, 2.3 times as close as the whole graph, and now its line runs there
+    name("handle northern", -235, -37.5, { rank: 2, kept }),
+  ];
+  const ways = [{ points: [-235, -37.5, 79, 46.5], from: 3, to: 1 }];
+  const at = placedIn({ names, ways, whole: 0.5 });
+  expect([...at(2.5).keys()].sort()).toEqual([0, 1, 2]);
+});
+
 test("a name that stood clear of all lines is not kept over lines that now run there, where room is left for it", () => {
   const before = name("Heart", 0, 0);
   // The lines of another node, which is far off
