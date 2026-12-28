@@ -724,7 +724,7 @@ graph is shown.
 It is drawn with WebGL2 by [sigma](https://www.sigmajs.org/), for graphs of a few thousand nodes. On a fast Mac 2,000 are on the screen
 with their labels in less than half a second, 5,000 in less than one. On Windows the first graph that a browser shows takes longer,
 about 1.4 seconds without a graphics card, since the drawing's programs are made for it first. `force` then goes on settling, for
-about 3 seconds at 2,000 and 7.5 at 5,000, and the names come at its end: until then there are nodes and lines alone. The view moves smoothly at both; while it zooms, up to a third of the frames come late.
+about 3 seconds at 2,000 and 7.5 at 5,000, and the names come at its end: until then only nodes that are hovered, selected, in the spotlight or current have theirs. The view moves smoothly at both; while it zooms, up to a third of the frames come late.
 
 ## Where it was tried
 

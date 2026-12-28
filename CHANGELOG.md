@@ -78,11 +78,11 @@
 - Who notices: Users of a search whose data change while its list is open.
 - What to do: Nothing.
 
-**Names in `hierarchy` and `radial` as the view comes closer**
+**Names in `hierarchy` as the view comes closer**
 
 - Before: In a graph with many second parents, as one of dependencies, a view two to four times as close as the whole graph had few names or none, also after `fitNodes`.
-- Now: From about twice as close on a name takes any free place at its node, or one over a few lines, and no longer waits for the one its layout meant for it. The whole view is as before, and trees look nearly the same.
-- Who notices: Graphs in which nodes have several parents. Pictures that you compare in a test.
+- Now: From a little over twice as close on, a name whose place in the layout is taken stands at another side of its node, over three lines at most. In a graph of many hundred nodes the less important ones come later. The whole view is as before, and so is a narrow one with all nodes in one column; `labels="pills"` has not changed.
+- Who notices: Users who zoom into a wide `hierarchy`: more names, and more of them over a line. Pictures that you compare in a test.
 - What to do: Nothing.
 
 ### Known limits

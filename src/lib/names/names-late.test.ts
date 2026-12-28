@@ -1,5 +1,5 @@
 // Names beyond the first two hundred stand only where their layout has left room. Where that is taken they wait, and
-// closer than twice the whole graph they take any other place.
+// closer than twice the whole graph they take another place over few lines, and from four times on any.
 import { expect, test } from "vitest";
 import { name, placedIn, TEXT, wall } from "../../../test/name-crowds.ts";
 import type { Mark } from "./under.ts";
@@ -40,8 +40,7 @@ test("a name whose room is taken waits for it, and takes another place once the 
   const at = waiting(NUMBERS);
   expect(at(1)).toEqual([100]);
   expect(at(1.9)).toEqual([100]);
-  expect(at(3)).toEqual([100, 300]);
-  expect(at(12)).toEqual(NUMBERS);
+  expect(at(2.5)).toEqual(NUMBERS);
 });
 
 test.each([0, 250])(

@@ -1,62 +1,67 @@
-// The names in a view that is closer than the whole graph, of a graph with lines in most of the places that its layout has
-// kept for names: they are placed as they are for the drawing.
+// The names in views closer than the whole graph, where lines run through many of the places that the layout has kept for
+// names.
 import { expect, test } from "vitest";
-import { Keys, toGraph } from "./graph.ts";
-import { runsOf } from "./layout/drawn.ts";
-import { drawHierarchy } from "./layout/hierarchy.ts";
-import { namingOf } from "./layout/naming.ts";
-import { boxOf } from "./layout/place.ts";
-import { NEARLY } from "./names/named.ts";
-import { readGraph } from "./names/graph.ts";
-import { finished } from "./names/parts.ts";
-import { Placing } from "./names/place.ts";
-import { phasesOf } from "./names/swell.ts";
-import { resolveStyles } from "./style.ts";
-
-const VIEW = { width: 1066, height: 384 };
-const width = (of: string) => 6.4 * of.length;
-const text = { width, height: 16, cut: (of: string) => of, most: 320 };
+import { wholeView } from "../../test/whole-view.ts";
 
 // Made-up packages, each of which needs two of those before it
-const NODES = Array.from({ length: 150 }, (_, i) => ({
+const nodes = Array.from({ length: 150 }, (_, i) => ({
   id: `p${i}`,
   label: `Package number ${i}`,
 }));
-const EDGES = NODES.flatMap(({ id }, i) =>
+const edges = nodes.flatMap(({ id }, i) =>
   [0, 97]
     .slice(0, i)
     .map((more) => (Math.imul(i + more, 2654435761) >>> 0) % i)
     .map((to) => ({ source: id, target: `p${to}` })),
 );
+const seen = (width: number, height: number) =>
+  wholeView({ nodes, edges }, { layout: "hierarchy", view: { width, height } });
 
-test("three times as close as the whole graph two of three names have come, though lines run where their layout has room", () => {
-  const data = { nodes: NODES, edges: EDGES };
-  const drawn = drawHierarchy(
-    data,
-    {},
-    { width, line: text.height, view: VIEW },
-  );
-  const lines = {
-    runOf: runsOf(data, drawn),
-    sight: { ground: "light", share: 1 },
-  } as const;
-  const styles = resolveStyles(data, {});
-  const made = toGraph(data, styles, drawn.places, new Keys(), lines);
-  const graph = readGraph(made, namingOf(data, drawn), new Map());
-  const { x, y } = boxOf(drawn.places);
-  const whole = Math.min(
-    VIEW.width / (x[1] - x[0]),
-    VIEW.height / (y[1] - y[0]),
-  );
-  const zooms = {
-    far: whole / 4,
-    whole,
-    phases: phasesOf(() => 1, whole, 150),
-  };
-  const zoom = 3 * whole;
-  const placing = new Placing(graph, zooms, text, { shows: () => true });
-  const named = [...finished(placing.to(zoom)).values()].filter(
-    ({ from }) => from <= zoom * NEARLY,
-  );
-  expect(named.length).toBeGreaterThan(100);
+type Seen = ReturnType<typeof seen>;
+type Line = ReturnType<Seen["lines"]>[number];
+type Name = ReturnType<Seen["names"]>[number];
+
+// Whether a line runs through the box of a name, looked at from pixel to pixel where the two are near each other
+const runsUnder = ({ x, y, width, height }: Name, { through }: Line) => {
+  const isIn = (across: number, down: number) =>
+    across > x && across < x + width && down > y && down < y + height;
+  return through.slice(1).some((to, i) => {
+    const from = through[i];
+    const isAway =
+      Math.max(from.x, to.x) < x ||
+      Math.min(from.x, to.x) > x + width ||
+      Math.max(from.y, to.y) < y ||
+      Math.min(from.y, to.y) > y + height;
+    if (isAway) return false;
+    const [dx, dy] = [to.x - from.x, to.y - from.y];
+    const steps = Math.ceil(Math.hypot(dx, dy)) || 1;
+    return Array.from({ length: steps + 1 }, (_, k) => k / steps).some(
+      (share) => isIn(from.x + share * dx, from.y + share * dy),
+    );
+  });
+};
+
+test("three times as close as the whole graph two of three names have come", () => {
+  expect(seen(1066, 384).names(3).length).toBeGreaterThan(100);
+});
+
+test.each([3, 5])(
+  "%i times as close no name lies over more than three lines",
+  (closer) => {
+    const it = seen(1066, 384);
+    const lines = it.lines(closer);
+    const over = it
+      .names(closer)
+      .map((name) => lines.filter((line) => runsUnder(name, line)).length);
+    expect(Math.max(...over)).toBeGreaterThan(0);
+    expect(Math.max(...over)).toBeLessThanOrEqual(3);
+  },
+);
+
+test("in a narrow view, where all names stand in one column, they wait for their place in it", () => {
+  const it = seen(390, 700);
+  // Asked for as a zoom goes, for a name keeps the place that it got first
+  const names = [2.5, 3, 3.5, 4].map((closer) => it.names(closer)).at(-1)!;
+  expect(names).toHaveLength(150);
+  expect(names.filter(({ side }) => !side.startsWith("right"))).toEqual([]);
 });
