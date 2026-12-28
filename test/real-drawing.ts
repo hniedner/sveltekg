@@ -70,7 +70,9 @@ export async function realGraph(at: At, props: Props = {}, on: Browser = {}) {
     if (made.length === 0) throw new Error("no drawing yet");
   });
   flushSync();
-  const sigma = made[0];
+  // The library's drawing as it is by now: the package may end one and make another
+  let sigma = made[0];
+  const ofThis = made;
   const graph = (
     view.component as unknown as {
       graph(): Record<"fit" | "relayout" | "zoomIn" | "zoomOut", () => void> & {
@@ -83,6 +85,7 @@ export async function realGraph(at: At, props: Props = {}, on: Browser = {}) {
   // In a short frame a force layout gets one step further, by a clock that stands still in any other for ever
   const rest = (): void => {
     flushSync();
+    sigma = made[made.length - 1];
     for (let i = 0; clock.waiting() > 0 && i < 5000; i += 1)
       clock.frame(1000, true);
     if (clock.waiting() > 0) throw new Error("the graph does not settle");
@@ -122,7 +125,11 @@ export async function realGraph(at: At, props: Props = {}, on: Browser = {}) {
   return {
     ...clock,
     graph,
-    sigma,
+    get sigma() {
+      return sigma;
+    },
+    /** Each drawing of the library that was made for this graph, the first one first */
+    drawings: (): readonly FakeSigma[] => ofThis,
     resize,
     /** Lets the nodes come to rest, and leaves a glide of the view where it began */
     rest,

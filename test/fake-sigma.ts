@@ -52,6 +52,10 @@ export class FakeSigma {
   readonly settings: Settings;
   /** By which it works out what it draws of each node and edge */
   readonly styles: unknown;
+  /** The parts that its programs are made of */
+  readonly primitives: unknown;
+  /** Whether it has been ended */
+  isKilled = false;
   // Its layer, by which it asks where the drawing is
   readonly mouse = {
     ...emitter(),
@@ -67,13 +71,18 @@ export class FakeSigma {
   constructor(
     graph: DrawnGraph,
     container: HTMLElement,
-    options: { readonly settings: Settings; readonly styles?: unknown },
+    options: {
+      readonly settings: Settings;
+      readonly styles?: unknown;
+      readonly primitives?: unknown;
+    },
   ) {
     this.graph = graph;
     this.container = container;
     container.append(this.mouse.container);
     this.settings = { ...options.settings };
     this.styles = options.styles;
+    this.primitives = options.primitives;
   }
 
   set(to: Partial<State>): void {
@@ -215,6 +224,7 @@ export class FakeSigma {
   getEdgeState = () => ({ isHovered: false, muted: false });
   setEdgeState = () => undefined;
   kill(): void {
+    this.isKilled = true;
     this.events.emit("kill");
   }
 }

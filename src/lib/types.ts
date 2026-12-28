@@ -135,6 +135,9 @@ export interface NodeStyle {
   readonly borderWidth: number;
 }
 
+/** The kind of an edge's line */
+export type LineKind = "solid" | "dashed" | "dotted";
+
 /** How an edge is drawn */
 export interface EdgeStyle {
   /** The colour of its line and arrow */
@@ -143,6 +146,8 @@ export interface EdgeStyle {
   readonly width: number;
   /** Parallel edges are always curved apart */
   readonly curved: boolean;
+  /** The head of its arrow is whole in each, and a loop is always solid */
+  readonly line: LineKind;
 }
 
 /** Some of a style's fields. One that is missing or undefined leaves what the next lower style says. */

@@ -34,6 +34,7 @@ export type {
   MenuPoint,
   PictureOptions,
   NodeRule,
+  LineKind,
   NodeShape,
   NodeStyle,
   ResolvedLayout,

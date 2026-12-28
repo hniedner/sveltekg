@@ -6,6 +6,7 @@ import type {
   GraphColor,
   GraphEdge,
   GraphNode,
+  LineKind,
   NodeShape,
   NodeStyle,
   SomeOf,
@@ -25,7 +26,12 @@ export const NODE: NodeStyle = {
   borderColor: "#1e3a8a",
   borderWidth: 0,
 };
-export const EDGE: EdgeStyle = { color: "#6b7280", width: 2, curved: false };
+export const EDGE: EdgeStyle = {
+  color: "#6b7280",
+  width: 2,
+  curved: false,
+  line: "solid",
+};
 
 // What the drawing library reads for certain. It takes any other text for black, without a word
 const CHANNEL = "\\s*(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\s*";
@@ -41,6 +47,12 @@ const SHAPES: ReadonlySet<unknown> = new Set<NodeShape>([
   "triangle",
   "octagon",
   "rectangle",
+]);
+
+const LINES: ReadonlySet<unknown> = new Set<LineKind>([
+  "solid",
+  "dashed",
+  "dotted",
 ]);
 
 // An application may read a style from data it did not check, so a field's type is no proof of its value
@@ -67,6 +79,7 @@ const USABLE: Readonly<Record<string, (value: unknown) => boolean>> = {
   borderWidth: isSize,
   width: isUpTo(WIDEST),
   curved: (value) => typeof value === "boolean",
+  line: (value) => isShort(value) && LINES.has(value),
 };
 
 export type Fields = Readonly<Record<string, unknown>>;
