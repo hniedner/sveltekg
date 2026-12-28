@@ -151,6 +151,26 @@ const scenes = (count: number, holds: (seed: number) => boolean) =>
     return failed;
   });
 
+// The guide names it as the way to have the names of all that `fitNodes` shows
+function lacksOne(seed: number): boolean {
+  const { nodes, upTo } = scene(seed);
+  const all = written(nodes);
+  if (seed % 3 === 0) all.way("pills");
+  nodes.forEach(([id]) => all.mark(id, "selected"));
+  all.zoomTo([1, 1, 2][upTo(2)]);
+  const ink = all.look().filter(({ does }) => does === "fill");
+  // The view is 800 px wide
+  return nodes.some(([id], i) => {
+    const { x } = all.spot(id);
+    const isIn = x > 0 && x < 800;
+    return isIn && !ink.some(({ text }) => ` ${text}`.endsWith(` ${i}`));
+  });
+}
+
+test("each of several selected nodes in view has its name in full", () => {
+  expect(scenes(150, lacksOne)).toEqual([]);
+});
+
 test("a selected name lies on no other name", () => {
   expect(scenes(150, liesOnAnother)).toEqual([]);
 });

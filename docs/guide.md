@@ -657,9 +657,11 @@ They are reached through `bind:this`, in TypeScript with `let graph = $state<Gra
   graph out anew. While the drawing is loading or taken away they wait for it. Where there is none `flyTo(id)` goes to the
   node's entry in the text and the others do nothing. `relayout()` takes the size that the drawing has at that moment: where a
   CSS transition changes it, call it at the end.
-- `fitNodes(ids)` shows these nodes with their names, no closer than `flyTo` goes to one, and keeps them in view while a
-  layout moves them and when the drawing gets another size, until the user moves the view, something else is asked for, or
-  the graph gets other nodes or edges: then call it again, which may be at once with the change.
+- `fitNodes(ids)` has these nodes in view with room for their names, no closer than `flyTo` goes to one. Where they lie far
+  apart in a large graph the view is hardly closer than the whole, and as there, not every node has its name: pass the ids as
+  `selected` too where all of them are to have theirs. It keeps the nodes in view while a layout moves them and when the
+  drawing gets another size, until the user moves the view, something else is asked for, or the graph gets other nodes or
+  edges: then call it again, which may be at once with the change.
   It goes by what is shown when the view moves, so change `showNode` and call it at once. Ids that are hidden or unknown
   are passed over; without any other nothing moves. The ids of all nodes are what `fit()` shows. A node with its neighbours:
 
