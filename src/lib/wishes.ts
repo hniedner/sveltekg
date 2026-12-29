@@ -3,7 +3,7 @@
 // when there is a picture to look at.
 import type { Drawing } from "./drawing-types.ts";
 import type { Positions } from "./layout/positions.ts";
-import { isJump, NO_WISH, type Wish } from "./present.js";
+import { isJump, isShown, NO_WISH, type Shown, type Wish } from "./present.js";
 
 type Asked = Omit<Wish, "still">;
 
@@ -35,6 +35,8 @@ export class Wishes {
   // The picture was shown whole there too
   #isNew = false;
   #picture: number | undefined;
+  // In which the last of it was done, and nothing else is shown since: the view is there
+  #there: Shown | undefined;
 
   /** The steps that are asked for */
   get zoom(): number {
@@ -56,15 +58,22 @@ export class Wishes {
    * This is done in what the drawing shows by now, but for the zoom, which is done here. Answers whether something is
    * asked for again: what is owed from a picture that this one replaced
    */
-  did({ drawing, positions, drew }: Shows, now: Wish): boolean {
+  did({ drawing, positions, drew }: Shows, now: Wish, shown: Shown): boolean {
     const done = this.#zoomOrWait(drawing, now, positions.moving !== undefined);
     const picture = numberOf(positions);
     const isNext = picture === undefined || picture !== this.#picture;
     this.#picture = picture;
     if (drew()) return this.#settle(isNext && !isOver(done));
     this.#owed = after(this.#owed, done);
+    this.#there = this.#thereIn(shown, done, picture);
     this.#isNew ||= isNext;
     return false;
+  }
+
+  // Nowhere in what stands for a layout that has yet to answer, which is behind a notice
+  #thereIn(now: Shown, done: Asked, picture?: number): Shown | undefined {
+    if (picture === undefined) return undefined;
+    return isNone(done) && !isShown(this.#there, now) ? undefined : now;
   }
 
   // Out of sight, where nodes move without being shown, a zoom waits for the end, and counts from what the view shows
@@ -105,14 +114,14 @@ export class Wishes {
       this.#now = {
         ...after(this.#owed, this.#now),
         whole: true,
-        // Not where something else stood for the graph, behind a notice: the view was nowhere in this one
-        isAgain: this.#picture !== undefined,
+        isAgain: this.#there !== undefined,
       };
     this.#forget();
   }
 
   #forget(): void {
     this.#owed = NO_WISH;
+    this.#there = undefined;
     this.#isNew = false;
   }
 

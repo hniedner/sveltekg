@@ -250,7 +250,7 @@
     const now = { ...wishes.take(), still: untrack(() => still) };
     shown = present(drawing, positions, shown, view, { ...now, zoom: 0 });
     ({ moving, awaited } = positions);
-    if (wishes.did(stage, now)) wake();
+    if (wishes.did(stage, now, shown)) wake();
     if (awaited) return;
     resolved = laidBy(positions);
     tell(data, positions.issues);

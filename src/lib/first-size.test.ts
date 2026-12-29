@@ -123,6 +123,33 @@ test("the last node that is flown to while the graph is hidden is where the view
   expect(it.after(() => it.graph.zoomIn())).toEqual(["zoom 1"]);
 });
 
+const FIRST = { width: 1280, height: 720 };
+// None of the first nodes: another graph
+const others = nodes.map(({ id, label }) => ({
+  id: id === "d" ? id : `${id}2`,
+  label,
+}));
+
+const LATE = { id: "z", label: "z" };
+test.each([
+  ["a node of data that change after that", "d", others, []],
+  ["a node that comes after that", "z", [...nodes, LATE], edges],
+])(
+  "flown to while the graph is hidden, %s is where the view glides from the whole once it is seen: it was not there",
+  async (_, id, later, more) => {
+    const it = await hidden(FIRST);
+    it.open([[1280, 720]]);
+    it.wait();
+    it.open([[0, 0]]);
+    it.wait();
+    it.after(() => it.graph.flyTo(id));
+    await it.change({ nodes: later, edges: more });
+    it.since();
+    const heard = [...it.open([[1280, 720]]), ...it.wait()];
+    expect(heard.slice(-2)).toEqual(["fit", `glide to ${id}`]);
+  },
+);
+
 test.each([
   ["a panel that opens", { width: 6, height: 480 }],
   ["a view that is narrower at first", { width: 1100, height: 480 }],
@@ -245,7 +272,6 @@ const ASKED = {
     again: ["zoom 1 at once"],
   },
 };
-const FIRST = { width: 1280, height: 720 };
 const SIZES: Record<string, [width: number, height: number]> = {
   other: [300, 480],
   // As a scrollbar comes or goes
@@ -273,12 +299,6 @@ function layoutOf(name: string) {
     answer,
   };
 }
-
-// None of the first nodes: another graph
-const others = nodes.map(({ id, label }) => ({
-  id: id === "d" ? id : `${id}2`,
-  label,
-}));
 
 const ALL = Object.entries(DRAWN).flatMap(([drawn, layouts]) =>
   Object.entries(layouts).flatMap(([layout, sizes]) =>

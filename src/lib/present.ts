@@ -103,7 +103,7 @@ function move(drawing: Moves, view: View, places: Places, wish: Wish): void {
   if (wish.zoom !== 0) drawing.zoom(wish.zoom, still);
 }
 
-const isShown = (shown: Shown | undefined, now: Shown) =>
+export const isShown = (shown: Shown | undefined, now: Shown) =>
   shown?.data === now.data && shown.positions === now.positions;
 
 // How far apart its layout lets nodes be taken to stand. Where some are hidden the others stand further apart, and are
