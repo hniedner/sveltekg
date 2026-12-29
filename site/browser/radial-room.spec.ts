@@ -38,17 +38,22 @@ test("the height that the guide names for radial has every name written, and sma
   await expect.poll(() => written(page)).toBe(43);
 });
 
-test("with several relations the longer column needs twice as much for each of its names", async ({
-  page,
-}) => {
-  await page.addInitScript(hearNames);
-  await page.goto("/?case=radial-room-mixed");
-  const drawing = page.getByRole("img", { name: /^Room: / });
-  await expect(drawing).toHaveAttribute("aria-busy", "false");
-  // Thirty names, as twenty by one relation and ten by another, stand at one side
-  await give(page, 16, 80 + 14 * 30);
-  await expect.poll(() => written(page)).toBe(43);
-  // What is enough for the forty where they are all related in the same way
-  await give(page, 16, 360);
-  await expect.poll(() => written(page)).toBeLessThan(43);
-});
+for (const relations of [2, 4, 10])
+  test(`with ${relations} relations the longer column needs twice as much for each name and each further relation`, async ({
+    page,
+  }) => {
+    const guide = readFileSync("docs/guide.md", "utf8").replace(/\s+/g, " ");
+    expect(guide).toContain(
+      "allow 80 pixels and twice as much for each name and each further relation in the longer one.",
+    );
+    await page.addInitScript(hearNames);
+    await page.goto(`/?case=radial-room-mixed-${relations}`);
+    const drawing = page.getByRole("img", { name: /^Room: / });
+    await expect(drawing).toHaveAttribute("aria-busy", "false");
+    // Thirty of the forty stand at one side
+    await give(page, 16, 80 + 14 * (30 + relations - 1));
+    await expect.poll(() => written(page)).toBe(43);
+    // What is enough for the forty where they are all related in the same way
+    await give(page, 16, 360);
+    await expect.poll(() => written(page)).toBeLessThan(43);
+  });

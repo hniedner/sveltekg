@@ -203,8 +203,9 @@ may stay up to half as large again as it has to be, so that one node more or les
 
 In its two columns each name needs a row. With letters of 16 pixels allow 80 pixels and 7 more for each neighbour, so 360
 for 40 of them, and with letters of 12 pixels 80 and 6 more for each, so 320. That is where all neighbours are related in
-the same way and the columns are about equally long. With several relations one column can be longer: allow twice as much
-for each name in that one. A drawing that is a little lower leaves out many names at once, and more height or a smaller
+the same way and the columns are about equally long. With several relations one column can be longer, and each relation
+after the first in a column takes a row of its own: allow 80 pixels and twice as much for each name and each further
+relation in the longer one. A drawing that is a little lower leaves out many names at once, and more height or a smaller
 `font-size` of the element around the graph brings them back.
 
 `layoutOptions` has:

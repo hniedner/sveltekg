@@ -6,18 +6,27 @@
     type GraphNode,
   } from "@coding_doc/sveltekg";
 
-  // ?case=radial-room-mixed: a quarter of the neighbours is related otherwise, by an edge that does not rank, which makes one
+  // ?case=radial-room-mixed-2: a quarter of the neighbours is related otherwise, by an edge that does not rank, which makes one
   // column longer.
   interface Props {
     page: string;
   }
   const { page }: Props = $props();
-  const isMixed = untrack(() => page.endsWith("mixed"));
+  const isMixed = untrack(() => page.includes("mixed"));
+  // How many relations the longer column has: ?case=radial-room-mixed-10
+  const RANKS = Array.from(
+    { length: untrack(() => Number(page.split("-")[3] ?? 2)) },
+    (_, i) => (i === 0 ? "is_a" : `part_${i}`),
+  );
 
   // One node with forty neighbours and two parents, synthetic data. The spec gives the element around the graph its letters
   // and the drawing its height, and counts the names that are written
   const typeOf = (i: number) =>
-    !isMixed ? "is_a" : ["is_a", "part_of", "is_a", "near"][i % 4];
+    !isMixed
+      ? "is_a"
+      : i % 4 === 3
+        ? "near"
+        : RANKS[Math.floor(i / 4) % RANKS.length];
   const nodes: GraphNode[] = [{ id: "middle", label: "Middle" }];
   const edges: GraphEdge[] = [];
   for (let i = 0; i < 42; i += 1) {
@@ -41,7 +50,7 @@
     layout="radial"
     layoutOptions={{
       center: ["middle"],
-      hierarchyTypes: ["is_a", "part_of"],
+      hierarchyTypes: RANKS,
     }}
     controls={false}
   />
