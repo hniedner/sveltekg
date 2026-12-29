@@ -1091,7 +1091,8 @@ out from either by more than 3 to 1. What you set stays as you set it:
   goes by its labels, which are white on a dark page: nodes that are hovered or muted, the edges and the pairs then look as on a dark
   one. Where the page is otherwise than its scheme, set `--skg-label` too. A picture of `toPng` without its surface has the colours of the drawing.
 
-In Chrome and Edge before 123 and Safari before 17.5, which lack CSS `light-dark()`, the drawing stays light.
+In Chrome and Edge before 123 and Safari before 17.5, which lack CSS `light-dark()`, the drawing stays light. There neither token goes by the other: on a dark page
+set `--skg-drawing` and `--skg-label` both, or names can have the colour of their ground, and give no token a `light-dark()` of your own.
 
 The class `skg-minimap` is for you, to put the overview map elsewhere or give it another size. Set its width and its height: with one
 of them the other goes with it, in the proportion of 20 to 13. The other `skg-*` classes are the
@@ -1147,5 +1148,6 @@ up to 5,000 nodes and edges together and up to 500,000 letters, counted as they 
 1,000 letters, and a type, the label of an edge and a name at the other end of one with their first 200. With 2,000 nodes and 3,000 edges that is about 40 kB, compressed. A larger graph has its
 summary there, so put what matters of it in a `<noscript>` of your own if it is to be read without a script. The buttons over the
 drawing come with the script, the room for it is kept from the start, and the drawing is `aria-busy` until it is there. Where
-scripts are off the drawing, the search and the choice of layouts are hidden, and the text can be opened. A legend
+scripts are off the drawing, the search and the choice of layouts are hidden, and the text can be opened. Chrome and Edge before 120 leave them there, and
+they do nothing. A legend
 stays to be read, and where it filters its buttons do nothing.
