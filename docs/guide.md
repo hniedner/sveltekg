@@ -788,7 +788,8 @@ of them the browser stops the drawing of the oldest. A sentence in its place say
 
 Browsers write some warnings about the drawing to their console, which change nothing in it: Firefox "WebGL context was lost",
 once for a trial whether there is WebGL2 and again when a page is left, and "Drawing without vertex attrib 0 array enabled";
-Chromium "GPU stall due to ReadPixels".
+Chromium "GPU stall due to ReadPixels". WebKit wrote "There are too many active WebGL contexts on this page" in a test with
+sixteen graphs on a page, after others; all of them were drawn.
 
 In the tests of your application Firefox on Linux gives no WebGL without a display, also when it is headless: the graph is then
 text. Start them with `xvfb-run -a`, as in `xvfb-run -a npx playwright test`.
@@ -862,10 +863,11 @@ pane's height:
   step. The graph is then laid out for the new shape and shown whole. That gives up where nodes were dragged to and the
   view that the user had, so do not call it for each step of a divider.
 
-**Names that stay away after a change of size.** When the drawing becomes smaller and then as large as before, some names can
-stay away, in a crowded graph up to half of them: after a window was narrow for a while, by a divider, or in a pane like this
-one when "Graph as text" is opened and closed. The nodes are all there, and the text has every name. Zooming in brings names
-back, `fit()` does not, and `relayout()` brings back those that were there. This has it called once the size has come to rest:
+**Names that stay away after a change of size.** When the drawing becomes smaller and then as large as before, some names
+can stay away, in a crowded graph up to half of them: after a window was narrow for a while, by a divider, or in a pane like
+this one when "Graph as text" is opened and closed. The nodes are all there, and the text has every name. Zooming in brings
+names back, `fit()` does not, and `relayout()` brings them back in a graph that has not grown. This has it called once the
+size has come to rest:
 
 ```svelte
 <script lang="ts">
@@ -919,7 +921,9 @@ back, `fit()` does not, and `relayout()` brings back those that were there. This
 </div>
 ```
 
-It gives up dragged nodes and the user's own view each time. Where these matter more, offer a button that calls `relayout()`.
+It gives up dragged nodes and the user's own view each time. A graph that has grown, as by opened nodes, is then laid out as
+if it were the first: its picture can be quite another one, with fewer names or with more. Where that matters, offer a
+button that calls `relayout()` in place of this.
 
 **At another scale, and in a shadow root.** The page may be zoomed, moved to another screen, or show the graph larger or smaller by
 CSS `zoom` or `transform: scale()`; a rotated one is not reckoned with. Under `zoom` hand `GraphMenu` a
