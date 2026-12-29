@@ -79,7 +79,7 @@ test("what changes in a size that stays leaves the names where they stand", () =
 test("in a view that the user has moved, too, a name stays where it stands by now, and not where it stood first in this size", () => {
   const covers: Cover[] = [];
   const { names, sides, resize, choose } = stage("radial", covers);
-  resize({ width: 760, height: 480 }, true);
+  resize({ width: 760, height: 480 }, "moved");
   const first = sides();
   // Each name in turn has something laid over it, and is free again
   const moved = names().flatMap(({ id, x, y, width, height }) => {
@@ -94,4 +94,24 @@ test("in a view that the user has moved, too, a name stays where it stands by no
   });
   expect(moved.length).toBeGreaterThan(5);
   expect(moved.filter(([now, later]) => now !== later)).toEqual([]);
+});
+
+test.each(["radial", "hierarchy", "force"] as const)(
+  "%s: while the view gets a little smaller all names stay in sight, and none comes that was not there",
+  (layout) => {
+    const { sides, resize } = stage(layout);
+    const before = sides();
+    resize({ width: 574, height: 355 }, "passing");
+    expect(sides()).toEqual(before);
+    resize({ width: 510, height: 316 }, "passing");
+    expect(sides()).toEqual(before);
+  },
+);
+
+test("in a view that is much smaller at once, names give way to it at once", () => {
+  const { sides, resize } = stage("radial");
+  const before = sides();
+  resize({ width: 580, height: 198 }, "passing");
+  expect(sides().length).toBeLessThan(before.length);
+  expect(sides().length).toBeGreaterThan(0);
 });

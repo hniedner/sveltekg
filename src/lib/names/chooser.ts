@@ -190,8 +190,15 @@ export class Chooser {
     return this.#lettersOf(this.#choice);
   }
 
+  /**
+   * While the view gets a little smaller the names stay as they were, though they may touch by then: without this half of
+   * them would be gone at the first pixel, until those for the new size are chosen
+   */
   shows({ from }: Standing, zoom: number): boolean {
-    return !this.#isHidden && from <= (zoom / this.letters) * NEARLY;
+    const { ratio } = this.#parts.sigma.getCamera();
+    const smaller = this.#choice.whole / (zoom * ratio);
+    const by = Math.min(OTHER, Math.max(1, smaller));
+    return !this.#isHidden && from <= ((by * zoom) / this.letters) * NEARLY;
   }
 
   // As the camera has this ratio at the zoom
