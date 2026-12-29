@@ -159,6 +159,8 @@ export type SomeOf<Style> = {
 interface RuleBy {
   /** The column. A text, a number, a boolean or a BigInt in it counts; anything else leaves the lower style */
   readonly by: string;
+  /** The heading of the rule in the legend, in place of the column's name */
+  readonly label?: string | undefined;
 }
 
 /** A style for each value of a column */
@@ -351,6 +353,10 @@ export interface GraphLegendMessages {
   readonly nodes: string;
   /** The heading of the edge types */
   readonly edges: string;
+  /** A value of a rule that is an empty text */
+  readonly blank: string;
+  /** What a scale runs between: the two numbers of its `domain` */
+  readonly scale: (from: number, to: number) => string;
 }
 
 /** The words of the search */

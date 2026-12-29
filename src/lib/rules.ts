@@ -2,7 +2,13 @@
 import { isShort, keyOf, listOf, quiet } from "./data.js";
 import { written } from "./label-text.js";
 import { own } from "./own.js";
-import { isDomain, numberIn, SCALES, shareOf } from "./rule-scales.js";
+import {
+  isDomain,
+  numberIn,
+  SCALES,
+  shareOf,
+  type Ends,
+} from "./rule-scales.js";
 import {
   isNamed,
   isObject,
@@ -22,9 +28,19 @@ type Tell = (place: string, value: unknown) => void;
 export type Ruled<Style> = (of: object) => Partial<Style>;
 // Adds what one says of a column's value to what is found already, which goes before it
 type Adds<Style> = (value: Value, found: Partial<Style>) => void;
-interface Rule<Style> {
-  readonly by: string;
+/** What a rule says to a reader: a value with its look, or both ends of a scale with theirs */
+export interface Said<Style> {
+  readonly of: string | Ends<number>;
+  readonly looks: readonly Partial<Style>[];
+}
+interface Kind<Style> {
   readonly add: Adds<Style>;
+  readonly said: () => Said<Style>[];
+}
+interface Rule<Style> extends Kind<Style> {
+  /** The application's own */
+  readonly given: object;
+  readonly by: string;
 }
 
 type Knows<Style> = readonly [
@@ -79,7 +95,7 @@ function byValue<Style extends object>(
   names: Names<Style>,
   values: Fields,
   report: Tell,
-): Adds<Style> {
+): Kind<Style> {
   const styleOf = (name: string): Partial<Style> => {
     const place = `values.${written(name)}`;
     const style = read(values, name, (_, error) => {
@@ -91,14 +107,16 @@ function byValue<Style extends object>(
       report(`${place}.${field}`, value);
     });
   };
-  const styles = new Map(
-    Object.keys(values)
-      .filter(isShort)
-      .map((name) => [keyOf(name), styleOf(name)]),
-  );
-  return (value, found) => {
-    const style = styles.get(keyOf(String(value)));
-    for (const name in style) found[name] ??= style[name];
+  const all = Object.keys(values)
+    .filter(isShort)
+    .map((name) => ({ of: name, looks: [styleOf(name)] }));
+  const styles = new Map(all.map(({ of, looks }) => [keyOf(of), looks[0]]));
+  return {
+    add(value, found) {
+      const style = styles.get(keyOf(String(value)));
+      for (const name in style) found[name] ??= style[name];
+    },
+    said: () => all,
   };
 }
 
@@ -117,7 +135,7 @@ function byScale<Style extends object>(
   names: Names<Style>,
   { domain, range }: Fields,
   report: Tell,
-): Adds<Style> {
+): Kind<Style> {
   const ends = listOf(domain as Iterable<unknown>);
   if (!isDomain(ends)) throw new Fault("domain", domain);
   if (!isNamed(range)) throw new Fault("range", range);
@@ -138,12 +156,23 @@ function byScale<Style extends object>(
     );
     return along ? [{ name, along }] : [];
   });
-  return (value, found) => {
+  const add: Adds<Style> = (value, found) => {
     const at = numberIn(value);
     if (at === undefined) return;
     const share = shareOf(at, ends);
     for (const { name, along } of scales)
       found[name] ??= along(share) as Style[typeof name];
+  };
+  const lookAt = (end: number) => {
+    const look: Partial<Style> = {};
+    add(end, look);
+    return look;
+  };
+  return {
+    add,
+    // Without a field that can be used both ends look the same
+    said: () =>
+      scales.length > 0 ? [{ of: ends, looks: ends.map(lookAt) }] : [],
   };
 }
 
@@ -176,11 +205,11 @@ function columnIn(by: unknown, all: readonly object[]): string {
   return by;
 }
 
-function addsOf<Style extends object>(
+function kindOf<Style extends object>(
   names: Names<Style>,
   parts: Fields,
   report: Tell,
-): Adds<Style> {
+): Kind<Style> {
   if (!isGiven(parts.values)) return byScale(names, parts, report);
   if (!isNamed(parts.values)) throw new Fault("values", parts.values);
   return byValue(names, parts.values, report);
@@ -196,7 +225,7 @@ function ruleOf<Style extends object>(
   const parts = partsOf(rule);
   checkKind(rule, parts);
   const by = columnIn(parts.by, all);
-  return { by, add: addsOf(names, parts, report) };
+  return { given: rule, by, ...kindOf(names, parts, report) };
 }
 
 // How many entries a list has: none where it is no list, which is told, or not there
@@ -234,6 +263,15 @@ function rulesOf<Style extends object>(
     }
   });
 }
+
+/** What each rule of a list that can be used says to a reader, under its column */
+export const rulesSaid = <Style extends object>(
+  given: unknown,
+  names: Names<Style>,
+): { rule: object; by: string; said: Said<Style>[] }[] =>
+  rulesOf("", given, names, [], () => undefined)
+    .map(({ given: rule, by, said }) => ({ rule, by, said: said() }))
+    .filter(({ said }) => said.length > 0);
 
 /**
  * A list of rules as one function, which gives a node or an edge what they say together, field by field the last one that

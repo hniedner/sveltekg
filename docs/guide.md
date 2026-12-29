@@ -38,11 +38,13 @@ have both.
 ## Styles
 
 `graphStyle` sets the look of nodes (`shape`, `color`, `size`, `borderColor`, `borderWidth`) and edges (`color`, `width`,
-`curved`) for all (`node`, `edge`) and by type (`nodeTypes`, `edgeTypes`). `nodeStyle` and `edgeStyle` are functions that
+`curved`, `line`) for all (`node`, `edge`) and by type (`nodeTypes`, `edgeTypes`). `nodeStyle` and `edgeStyle` are functions that
 answer for a single one, [rules](#by-the-columns-of-your-data) make a look of a column of your data, and `graphStyle.states` sets how muted, hovered and selected ones look. Field by field the later of these wins: for all, by type, the rules from first to last, the function's answer, then muted, hovered and selected.
 
 - Shapes are `circle`, `square`, `diamond`, `triangle`, `octagon` and `rectangle`.
 - `size` is a node's radius. It and `borderWidth` are used from 0.01 to 200 pixels, the `width` of an edge to 50, and both widths also as 0.
+- `line` is `solid`, `dashed` or `dotted`, which tells edges apart also where colours do not. The head of the arrow is whole, and a loop is always solid.
+  What it [costs](#what-it-costs) counts only without a graphics card.
 - Colours are hex, or `rgb()` with commas: the drawing is no HTML and knows no CSS variable. A pair of them, as
   `{ light: "#1d4ed8", dark: "#93c5fd" }`, is one [for a light and one for a dark ground](#a-colour-for-light-and-one-for-dark).
 - Sizes are pixels wherever there is room. In a crowd all things are drawn smaller together, down to dots, and grow to
@@ -162,7 +164,9 @@ Here the type gives the shape, the status the colour and the uses the size. Give
 - **A scale** takes numbers and texts such as `"12"`, `"-0.5"` or `"1e5"`. Beyond its ends it holds the end. Colours are mixed in between.
 - A rule that cannot be used, or one for a column that no node or edge has, is told to `ondataissue` as `unusable-style` with its place, as `nodeRules 2: domain`. A value that fits nothing is not told.
 - For thousands of nodes with many rules hold the data in `$state.raw`: in a deep `$state` Svelte watches each column of each node on its own, and styling takes many times as long.
-- `GraphLegend` explains the types, not the rules. Say what a rule shows as text too, as the labels do here: a style reaches neither the graph as text nor a reader who cannot tell the colours apart.
+- `GraphLegend` lists each rule under its `label`, or the name of its column: every value with a sample, and a scale with one of each end. Its entries hide nothing:
+  `hidden` knows types only.
+- Say what a rule shows as text too, as the labels do here: a style reaches neither the graph as text nor a reader who cannot tell the colours apart.
 
 ### By the properties of nodes and edges
 
@@ -210,7 +214,7 @@ a size, and an edge is the wider the more it rests on:
 </ul>
 ```
 
-- The list below the graph is the application's own: `GraphLegend` explains the types of `graphStyle` only.
+- The list below the graph is the application's own: `GraphLegend` explains the types and the rules of `graphStyle`, and no function.
 - Keep one function while it says the same, as here. Another function is another look, and all is styled again.
 - Say the status and the number as text too, in the label or beside the graph: the look alone does not reach everybody.
 
@@ -466,7 +470,7 @@ passed over, and is marked again when it is back. Clear it yourself where a pane
   offer [two switches](#exact-and-case-sensitive) to find less.
   `findNodes(nodes, query, limit)` is the search for nodes alone. Both find what is in the `nodes` they are given: where `showNode` hides
   some in the graph, pass them `nodes.filter(isShown)`. A type that is no text is read as one, so in data that nobody has checked compare `String(node.type)`.
-- **`GraphLegend`** lists the types with samples from the same `graphStyle`. With `ontoggle` its entries are buttons; you hold
+- **`GraphLegend`** lists the types and the [rules](#by-the-columns-of-your-data) with samples from the same `graphStyle`. With `ontoggle` the entries of types are buttons; you hold
   what is hidden, and pass it to `hidden` of the legend and [of the graph](#hiding-types). `typeLabels` gives the types [other words](#types-in-words), and `nodeTypes` and `edgeTypes` say which are listed.
 - **`GraphLayoutChooser`** is a select of the `layouts` you offer. Pass what `onlayout` reports as `resolved`, and it names the layout that `auto` stands for.
 - **`GraphMinimap`**, between the tags of `GraphView`, is an overview in the corner of the drawing: each node is a dot, and a
@@ -869,6 +873,11 @@ It is drawn with WebGL2 by [sigma](https://www.sigmajs.org/), for graphs of a fe
 with their labels in less than half a second, 5,000 in less than one. On Windows the first graph that a browser shows takes longer,
 about 1.4 seconds without a graphics card, since the drawing's programs are made for it first. `force` then goes on settling, for
 about 3 seconds at 2,000 and 7.5 at 5,000, and the names come at its end: until then only nodes that are hovered, selected, in the spotlight or current have theirs. The view moves smoothly at both; while it zooms, up to a third of the frames come late.
+
+A graph with a dashed or dotted line costs more to draw, which counts only without a graphics card, and one without any pays nothing. Tried in December 2026 on
+Windows without a card: the first picture came 2 to 4 % later. While the view was dragged there were 16 to 19 % fewer pictures a second in
+`hierarchy`, at 500 and at 2,000 nodes, up to 22 % in single runs, and at most 10 % fewer in `force`. Where the first such line comes into a graph that is
+shown already, the page stands still for about 0.9 seconds there, once.
 
 ## Where it was tried
 

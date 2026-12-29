@@ -146,3 +146,34 @@ test.each([
     expect(bottom).toBeLessThanOrEqual(12);
   },
 );
+
+const patternOf = (line: EdgeStyle["line"], width = 1.5) =>
+  paths({ edge: { color: FILL, line, width } }).map(
+    (part) => part["stroke-dasharray"],
+  );
+
+test("the sample of an edge has the kind of its line, and its head is whole", () => {
+  expect(patternOf("solid")).toEqual([undefined, undefined]);
+  expect(paths({ edge: { color: FILL } })[0]).not.toHaveProperty(
+    "stroke-dasharray",
+  );
+  const [dashed, head] = patternOf("dashed", 1);
+  expect(dashed).toBe("4 3");
+  expect(head).toBeUndefined();
+  expect(patternOf("dotted", 1)[0]).toBe("1 2");
+});
+
+test.each([1, 1.5, 3, 12, 40])(
+  "the sample of a dashed or dotted edge %f px wide has gaps enough to tell it from a solid one, and its dashes are longer than its dots",
+  (width) => {
+    const [dashed, dotted] = (["dashed", "dotted"] as const).map((line) => {
+      const [dash, gap] = patternOf(line, width)[0].split(" ").map(Number);
+      const long = 25;
+      // As long as the line of the sample: three pieces with two gaps between them at least
+      expect(3 * dash + 2 * gap).toBeLessThanOrEqual(long + 0.01);
+      expect(gap).toBeGreaterThanOrEqual(2);
+      return dash;
+    });
+    expect(dashed).toBeGreaterThan(2 * dotted);
+  },
+);

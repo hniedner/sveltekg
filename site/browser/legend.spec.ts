@@ -503,3 +503,29 @@ test("the sample of an edge without a width has a line, as in the drawing", asyn
     })
     .toBeGreaterThan(30);
 });
+
+for (const colorScheme of ["light", "dark"] as const)
+  test(`the lists of rules are read in the ${colorScheme} colour scheme, the larger node of a scale has the larger sample, and axe finds no violation`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme });
+    const { errors } = watch(page);
+    await page.goto("/?case=legend-rules");
+    const legend = page.getByRole("group", { name: "Legend" });
+    const listed = async (name: string) =>
+      legend
+        .getByRole("list", { name, exact: true })
+        .getByRole("listitem")
+        .allInnerTexts();
+    expect(await listed("count")).toEqual(["from 0 to 500"]);
+    expect(await listed("Status")).toEqual(["draft", "final"]);
+    expect(await listed("Evidence")).toEqual(["weak"]);
+    const sizes = await legend
+      .getByRole("list", { name: "count" })
+      .locator(".skg-sample path")
+      .evaluateAll((all) => all.map((it) => it.getBoundingClientRect().width));
+    expect(sizes[1] / sizes[0]).toBeCloseTo(20 / 6, 1);
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations).toEqual([]);
+    expect(errors).toEqual([]);
+  });

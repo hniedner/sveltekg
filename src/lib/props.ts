@@ -168,7 +168,7 @@ export interface GraphLegendProps {
   typeLabels?: GraphTypeLabels | undefined;
   /** The types that are not shown. The application holds them, and gives them to `GraphView` too */
   hidden?: GraphHiddenTypes | undefined;
-  /** With it each entry is a button that shows and hides its type; it changes nothing by itself */
+  /** With it each entry of a type is a button that shows and hides that type, and those of rules are none; it changes nothing by itself */
   ontoggle?: ((entry: GraphLegendEntry) => void) | undefined;
   /** Replaces the component's own words, each on its own */
   messages?: SomeOf<GraphLegendMessages> | undefined;
