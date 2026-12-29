@@ -1,6 +1,7 @@
 // The lines of edges as the graphics card has them, beside where the package itself reckons them (src/lib/layout/line.ts),
 // by which names keep clear of them and labels of edges lie on them. The shader of the lines is run by itself.
 import { expect, test, type Page } from "@playwright/test";
+import { FAR } from "../../src/lib/dashes.ts";
 import type { DrawnEdge } from "../../src/lib/graph.ts";
 import { cornersOf, pointOn, type Line } from "../../src/lib/layout/line.ts";
 import { ONE, pathOne } from "../../src/lib/path-one.ts";
@@ -12,9 +13,10 @@ const NEAR = 0.05;
 // What the library says of a node, for a loop: a radius of 10
 const SIZE = 10;
 
-/** The places on the line at even steps of t, and its length as the shader has it */
+/** The places on the line at even steps of t, how far along it each is, and its length, as the shader has them */
 async function drawn(page: Page, edge: Partial<DrawnEdge>, ends: [Spot, Spot]) {
-  const { glsl, attributes } = pathOne();
+  const { glsl: path, attributes } = pathOne();
+  const glsl = path + FAR;
   const told = Object.fromEntries(
     Object.entries(ONE).map(([name, value]) => [
       name,
@@ -33,10 +35,12 @@ async function drawn(page: Page, edge: Partial<DrawnEdge>, ends: [Spot, Spot]) {
         const float u_correctionRatio = 1.0;
         const float u_sizeRatio = 1.0;
         uniform vec4 ends;
-        out vec3 place;
+        out vec4 place;
         ${glsl}
         void main() {
-          place = vec3(path_one_position(float(gl_VertexID) / ${STEPS}.0, ends.xy, ends.zw), path_one_length(ends.xy, ends.zw));
+          float t = float(gl_VertexID) / ${STEPS}.0;
+          vec2 at = path_one_position(t, ends.xy, ends.zw);
+          place = vec4(at, path_one_length(ends.xy, ends.zw), dashes_far(t, ends.xy, ends.zw));
           gl_Position = vec4(0.0);
           gl_PointSize = 1.0;
         }`,
@@ -62,7 +66,7 @@ async function drawn(page: Page, edge: Partial<DrawnEdge>, ends: [Spot, Spot]) {
         gl.getUniformLocation(program, "ends"),
         ...(ends.flat() as [number, number, number, number]),
       );
-      const all = new Float32Array(3 * (STEPS + 1));
+      const all = new Float32Array(4 * (STEPS + 1));
       const buffer = gl.createBuffer();
       gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, buffer);
       gl.bufferData(
@@ -78,9 +82,10 @@ async function drawn(page: Page, edge: Partial<DrawnEdge>, ends: [Spot, Spot]) {
       gl.getExtension("WEBGL_lose_context")?.loseContext();
       const places = Array.from(
         { length: STEPS + 1 },
-        (_, i): [number, number] => [all[3 * i], all[3 * i + 1]],
+        (_, i): [number, number] => [all[4 * i], all[4 * i + 1]],
       );
-      return { places, long: all[2] };
+      const far = places.map((_, i) => all[4 * i + 3]);
+      return { places, far, long: all[2] };
     },
     {
       glsl,
@@ -194,6 +199,51 @@ for (const [what, { edge, line }] of Object.entries(LINES))
         .toBeLessThan(0.005);
     }
   });
+
+// From either end. Dashes are as long as that says, and a hundredth of the line is seen nowhere
+for (const [what, { edge, line }] of Object.entries(LINES))
+  test(`${what} tells how far along it each place is, for dashes`, async ({
+    page,
+  }) => {
+    for (const [way, some] of Object.entries(ENDS)) {
+      const { places, far, long } = await drawn(
+        page,
+        edge,
+        endsFor(line, some),
+      );
+      const isBack = far[0] > far[STEPS];
+      const told = far.map((at) => (isBack ? long - at : at));
+      let gone = 0;
+      const real = places.map((place, i) => {
+        if (i > 0) gone += between(places[i - 1], place);
+        return gone;
+      });
+      const off = real.map((at, i) => Math.abs(told[i] - at) / long);
+      expect.soft(Math.max(...off), way).toBeLessThan(0.01);
+      // Exactly from that end, which edges share
+      const end = Math.min(far[0], far[STEPS]);
+      expect.soft(Math.abs(end), `${way}: end`).toBeLessThan(NEAR);
+      // Each stretch of it too, or dashes run together there
+      const stretches = real.flatMap((at, i) => {
+        const end = real.findIndex((other) => other - at >= long / 25);
+        return end < 0 ? [] : [(told[end] - told[i]) / (real[end] - at)];
+      });
+      expect.soft(Math.min(...stretches), way).toBeGreaterThan(0.85);
+      expect.soft(Math.max(...stretches), way).toBeLessThan(1.15);
+    }
+  });
+
+// The numbers of an edge are not quite the same in each pixel of it, and its dashes are counted from one end in all of them
+test("a line whose straight parts are equally long has its dashes from one end, whichever is longer by a rounding", async ({
+  page,
+}) => {
+  const ends = ENDS["up and to the right"];
+  const tell = async (from: number) =>
+    (await drawn(page, ranks("x", from, 0.7).edge, ends)).far;
+  const [less, more] = [await tell(0.299999), await tell(0.300001)];
+  const off = less.map((far, i) => Math.abs(far - more[i]));
+  expect(Math.max(...off)).toBeLessThan(NEAR);
+});
 
 // The library draws the head over so large a part of t as it is of the line's length: elsewhere it would be drawn out
 for (const what of [

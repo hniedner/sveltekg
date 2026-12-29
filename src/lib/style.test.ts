@@ -12,7 +12,12 @@ const NODE: NodeStyle = {
   borderColor: "#1e3a8a",
   borderWidth: 0,
 };
-const EDGE: EdgeStyle = { color: "#6b7280", width: 2, curved: false };
+const EDGE: EdgeStyle = {
+  color: "#6b7280",
+  width: 2,
+  curved: false,
+  line: "solid",
+};
 
 // An edge's style as the drawing gets it: from the styles of the whole graph
 function edgeStyleOf(
@@ -67,6 +72,7 @@ test("an edge's style is, field by field: default, the graph's, its type's, the 
     color: "#111111",
     width: 4,
     curved: true,
+    line: "solid",
   });
   expect(edgeStyle).toHaveBeenCalledWith(edge);
 });

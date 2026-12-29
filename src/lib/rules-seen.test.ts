@@ -85,7 +85,7 @@ test("an edge's style is, field by field: default, all, its type's, the rules in
     edgeStyle: () => ({ curved: false }),
   });
   const style = { color: second, width: 5, curved: false };
-  expect(drawn.styled().edges).toEqual([style]);
+  expect(drawn.styled().edges).toEqual([{ ...style, line: "solid" }]);
   expect(drawn.styled().given).toEqual([style]);
 });
 

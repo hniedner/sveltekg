@@ -28,6 +28,8 @@ package/dist/colours.d.ts
 package/dist/colours.js
 package/dist/covers.d.ts
 package/dist/covers.js
+package/dist/dashes.d.ts
+package/dist/dashes.js
 package/dist/data.d.ts
 package/dist/data.js
 package/dist/drag.d.ts
@@ -54,6 +56,8 @@ package/dist/fit-some.d.ts
 package/dist/fit-some.js
 package/dist/focus.d.ts
 package/dist/focus.js
+package/dist/follow-size.d.ts
+package/dist/follow-size.js
 package/dist/gestures.d.ts
 package/dist/gestures.js
 package/dist/graph.d.ts

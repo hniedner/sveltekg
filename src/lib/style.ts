@@ -219,6 +219,10 @@ export interface Styles {
   readonly issues: readonly DataIssue[];
 }
 
+/** Whether a line among them is dashed or dotted */
+export const hasDashes = ({ edges }: Styles): boolean =>
+  edges.some(({ line }) => line !== "solid");
+
 const unheard: Report = () => undefined;
 
 // The rules by column of the look, checked once

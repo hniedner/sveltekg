@@ -102,6 +102,12 @@ The colour of its line and arrow
 
 Parallel edges are always curved apart
 
+##### line
+
+> `readonly` **line**: [`LineKind`](#linekind)
+
+The head of its arrow is whole in each, and a loop is always solid
+
 ##### width
 
 > `readonly` **width**: `number`
@@ -1901,6 +1907,14 @@ readonly `Node`[]
 #### Returns
 
 `ReadonlyMap`\<`string`, [`GraphPlace`](#graphplace)\> \| `PromiseLike`\<`ReadonlyMap`\<`string`, [`GraphPlace`](#graphplace)\>\>
+
+***
+
+### LineKind
+
+> **LineKind** = `"solid"` \| `"dashed"` \| `"dotted"`
+
+The kind of an edge's line
 
 ***
 
