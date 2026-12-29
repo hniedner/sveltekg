@@ -22,6 +22,13 @@ The look of a graph can follow the columns of your data and can be saved, lines 
 - Who notices: Everybody who changes the size of a crowded graph. A few names, about one in twenty in our trials, stand at another side of their node after such a change.
 - What to do: Take out a call of `relayout()` that you have made for this, as the guide of 0.3.0 showed.
 
+**A view that is sent somewhere while the graph is hidden**
+
+- Before: After `flyTo`, `fitNodes` or `zoomIn` on a graph under `display: none`, as on a tab that is not open, the graph was at the place when it was shown, went back to the whole graph and glided there once more.
+- Now: It is there from the first picture. The same holds in a panel that is still opening: once its size stays, the view is there without a second glide. Where the data, the layout or what is hidden change after the call and before the graph is shown, it still glides there from the whole graph.
+- Who notices: Users of graphs on tabs and in panels.
+- What to do: Nothing.
+
 **The border of a selected node on a light ground**
 
 - Before: `#f59e0b`, 2.1 to 1 against white.
