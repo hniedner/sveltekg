@@ -15,7 +15,9 @@ const give = (page: Page, letters: number, height: number) =>
     [letters, height],
   );
 
-const written = async (page: Page) => (await linesOf(page)).length;
+// By what each name alone has: one may stand on two lines
+const written = async (page: Page) =>
+  (await linesOf(page)).filter((line) => /\d|Middle/.test(line)).length;
 
 test("the height that the guide names for radial has every name written, and smaller letters need less", async ({
   page,
