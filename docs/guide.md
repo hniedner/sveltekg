@@ -201,6 +201,10 @@ to be more than two and a half times as large for it, its lines may run across t
 as large as they are while there is room, and its columns up to 120 nodes; one that shrinks keeps its rings down to 80, and
 may stay up to half as large again as it has to be, so that one node more or less does not turn the picture.
 
+In its two columns each name needs a row. With letters of 16 pixels allow 80 pixels and 7 more for each neighbour, so 360 for 40
+of them, and with letters of 12 pixels 80 and 6 more for each, so 320. A drawing that is a little lower leaves out many names
+at once, and more height or a smaller `font-size` of the element around the graph brings them back.
+
 `layoutOptions` has:
 
 - `hierarchyTypes`: the types of the edges that rank. Without it `hierarchy` ranks along every edge.

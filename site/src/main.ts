@@ -28,6 +28,7 @@ import Panes from "./Panes.svelte";
 import Png from "./Png.svelte";
 import Props from "./Props.svelte";
 import Legible from "./Legible.svelte";
+import RadialRoom from "./RadialRoom.svelte";
 import Readme from "./Readme.svelte";
 import Restyle from "./Restyle.svelte";
 import Scheme from "./Scheme.svelte";
@@ -91,6 +92,7 @@ else if (page.startsWith("map"))
 else if (page === "props")
   mount(Props, { target: document.body, props: { page } });
 else if (page === "two") mount(Two, { target: document.body });
+else if (page === "radial-room") mount(RadialRoom, { target: document.body });
 else if (page === "readme") mount(Readme, { target: document.body });
 else if (page.startsWith("pane-"))
   mount(Panes, { target: document.body, props: { page } });
