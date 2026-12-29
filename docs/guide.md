@@ -781,6 +781,13 @@ For those who look after such machines, as virtual desktops often are:
 A page can have 16 graphs drawn at once in Chromium and WebKit, and in Firefox at least 20, as tried in December 2026. With more
 of them the browser stops the drawing of the oldest. A sentence in its place says so, and its text can be read.
 
+Browsers write some warnings about the drawing to their console, which change nothing in it: Firefox "WebGL context was lost",
+once for a trial whether there is WebGL2 and again when a page is left, and "Drawing without vertex attrib 0 array enabled";
+Chromium "GPU stall due to ReadPixels".
+
+In the tests of your application Firefox on Linux gives no WebGL without a display, also when it is headless: the graph is then
+text. Start them with `xvfb-run -a`, as in `xvfb-run -a npx playwright test`.
+
 A drawing that could not be loaded, as when the network failed for a moment, is not tried again by itself. It is when the
 component is mounted anew, by a `{#key}` around it for example.
 
