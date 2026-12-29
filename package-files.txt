@@ -246,6 +246,8 @@ package/dist/names/parts.d.ts
 package/dist/names/parts.js
 package/dist/names/place.d.ts
 package/dist/names/place.js
+package/dist/names/remembered.d.ts
+package/dist/names/remembered.js
 package/dist/names/said.d.ts
 package/dist/names/said.js
 package/dist/names/same.d.ts

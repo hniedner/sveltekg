@@ -17,11 +17,13 @@ import {
   type Frame,
   type Movement,
   type Parts,
+  type Sides,
 } from "./choice.js";
 import { readGraph } from "./graph.js";
 import { NEARLY } from "./named.js";
 import type { Standing } from "./named.ts";
 import { doPart, finished, type Work } from "./parts.js";
+import { isSame, placesFor, remember, type Memory } from "./remembered.js";
 import type { Spot, Text } from "./spots.ts";
 
 // The names are chosen anew where the whole graph is drawn so many times larger or smaller, as in another window
@@ -49,9 +51,9 @@ export class Chooser {
   readonly #parts: Parts;
   readonly #textIn: () => Text;
   #choice = NOTHING;
-  // Those of the time when something other than the size of the view changed last. Names keep to these and not to the last
-  // ones: else those that a smaller view had moved or left out would be missing also when it is as large as before
-  #stood = NOTHING.placed;
+  #memory: Memory = [];
+  // The size of the view that the graph was last fitted into with its names
+  #fitted: Sides | undefined;
   #isStale = true;
   #next: Next | undefined;
   // Room is made for the names of a graph just before they are placed
@@ -72,9 +74,12 @@ export class Chooser {
 
   /** Answers with what brings back those that are chosen now, and what is still to be done for them */
   keep(): () => void {
-    const before = [this.#choice, this.#isStale, this.#next] as const;
+    const before = [
+      ...([this.#choice, this.#memory] as const),
+      ...([this.#isStale, this.#next] as const),
+    ] as const;
     return () => {
-      [this.#choice, this.#isStale, this.#next] = before;
+      [this.#choice, this.#memory, this.#isStale, this.#next] = before;
       this.#read = undefined;
     };
   }
@@ -82,16 +87,9 @@ export class Chooser {
   /** Texts may be as wide as before word by word and yet be others: all is chosen anew then, whatever else is the same */
   forget(): void {
     this.#choice = { ...this.#choice, by: undefined };
-    this.changed();
-  }
-
-  /** What is drawn is another than before, not only its size: names stay near where they stand now */
-  changed(): void {
-    this.#stood = this.#choice.placed;
     this.stale();
   }
 
-  /** All is chosen anew, as for another size of the view: where names stood in the last one does not count */
   stale(): void {
     this.#isStale = true;
     this.#next = this.#read = undefined;
@@ -100,8 +98,9 @@ export class Chooser {
   moved(now: Movement): void {
     this.#movement = now;
     this.#naming = now.naming ?? this.#naming;
-    if (now.anew) [this.#choice, this.#isUnseen] = [NOTHING, true];
-    this.changed();
+    this.stale();
+    if (now.anew)
+      [this.#choice, this.#memory, this.#isUnseen] = [NOTHING, [], true];
     this.#isHidden ||= now.settling === true;
   }
 
@@ -134,6 +133,8 @@ export class Chooser {
     // Those that are drawn then fit into the view
     this.stale();
     this.#isUnseen = false;
+    const { width, height } = this.#parts.sigma.getDimensions();
+    this.#fitted = { width, height };
     if (isAgain) this.#read = read;
     if (this.#isRoomless(isAgain)) return [];
     const choice = finished(this.#chosen(whole, isAgain ? SURE : ANY));
@@ -208,10 +209,13 @@ export class Chooser {
   }
 
   *#chosen(whole: number, frame: Frame): Work<Choice> {
-    const text = this.#textIn();
-    const naming = this.#naming;
-    const graph = this.#parts.sigma.getGraph();
-    const read = this.#read ?? readGraph(graph, naming, this.#stood);
+    const [text, naming, { sigma }] = [
+      this.#textIn(),
+      this.#naming,
+      this.#parts,
+    ];
+    const stood = placesFor(this.#memory, sigma.getDimensions());
+    const read = this.#read ?? readGraph(sigma.getGraph(), naming, stood);
     const before = { ...this.#choice, read };
     return yield* choose(this.#parts, text, naming, whole, frame, before);
   }
@@ -239,8 +243,15 @@ export class Chooser {
     const choice = yield* this.#chosen(whole, frameIn(this.#parts));
     yield* this.#closer(choice);
     this.#choice = choice;
+    this.#remember(choice);
     this.#read = undefined;
     this.#isStale = this.#isHidden = false;
+  }
+
+  #remember({ placed }: Choice): void {
+    const size = this.#parts.sigma.getDimensions();
+    const isFitted = this.#fitted !== undefined && isSame(this.#fitted, size);
+    this.#memory = remember(this.#memory, size, placed, isFitted);
   }
 
   // The view may come closer meanwhile

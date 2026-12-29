@@ -136,10 +136,10 @@ const changesOf = (choice: Chooser, pen: Pen) => ({
     return pen;
   },
   /** A node stands elsewhere */
-  changed: () => choice.changed(),
+  changed: () => choice.stale(),
   /** Other styles: `isOther` if a label, the size of a node or the head of an arrow is another one */
   restyled(isOther: boolean): void {
-    if (isOther) choice.changed();
+    if (isOther) choice.stale();
   },
   /** Another graph, whose nodes begin to move or are where they belong */
   moved(movement: Movement): void {
@@ -196,7 +196,7 @@ export function labels(canvas: HTMLCanvasElement, parts: Parts) {
     setLabels(now: LabelWay): void {
       if (now === way) return;
       way = now;
-      choice.changed();
+      choice.stale();
       redraw();
     },
     /** The node the keyboard is on, by its key */
