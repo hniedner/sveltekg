@@ -17,6 +17,7 @@ export const KEYS = {
   pointed: "docs/guide.md / Beside a table / svelte 2",
   around: "docs/guide.md / Methods / js 1",
   picture: "docs/guide.md / Methods / js 2",
+  late: "docs/guide.md / Methods / ts 1",
   paneCss: "docs/guide.md / Size, tokens and classes / css 1",
   pane: "docs/guide.md / Size, tokens and classes / svelte 1",
   policy: "docs/guide.md / Content-security policy and server render / js 1",
@@ -53,4 +54,11 @@ ${codeOf(KEYS.around)}};
 export const pictureExample = (): string => `${METHODS}
 export default async (graph: GraphView): Promise<void> => {
 ${codeOf(KEYS.picture)}};
+`;
+
+/** Answers with the picture */
+export const lateExample = (): string => `${METHODS}
+export default async (graph: GraphView): Promise<Blob> => {
+${codeOf(KEYS.late)}return picture;
+};
 `;

@@ -24,6 +24,7 @@ import {
   aroundExample,
   KEYS,
   paneExample,
+  lateExample,
   pictureExample,
   pointedTable,
 } from "../../test/doc-fragments.ts";
@@ -376,6 +377,31 @@ const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
       expect(blobs).toEqual([await toPng.mock.results[0].value]);
       expect(saved).toEqual(["graph.png blob:picture"]);
       expect(revoke.mock.calls).toEqual([["blob:picture"]]);
+    },
+  ],
+  [KEYS.late]: [
+    "a picture that comes is the answer, and one that never comes is an error after half a minute, not a wait without an end",
+    async () => {
+      const save = await load<(graph: unknown) => Promise<Blob>>(
+        lateExample(),
+        "ts",
+      );
+      vi.useFakeTimers();
+      try {
+        const picture = new Blob(["png"]);
+        const toPng = vi.fn(() => Promise.resolve(picture));
+        expect(await save({ toPng })).toBe(picture);
+        expect(toPng.mock.calls).toEqual([[{ whole: true }]]);
+        const ended = vi.fn();
+        const never = save({ toPng: () => new Promise(() => undefined) });
+        never.catch(ended);
+        await vi.advanceTimersByTimeAsync(29_000);
+        expect(ended).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(ended).toHaveBeenCalledWith(expect.any(Error));
+      } finally {
+        vi.useRealTimers();
+      }
     },
   ],
   [KEYS.paneCss]: [

@@ -190,10 +190,10 @@ are written:
 One that grows or shrinks keeps the layout that `auto` chose at first, or each node that is opened might turn the whole picture;
 `relayout()` has it choose again.
 
-`radial` is for one node and its surroundings, and at its best up to about 100 nodes. Up to 100 nodes around the middle,
-each neighbour has a row of its own in a column at the left or at the right, with what ranks above the middle over it. Where
+`radial` is for one node and its surroundings, and at its best up to about 100 nodes. Up to 100 nodes, the middle
+among them, each neighbour has a row of its own in a column at the left or at the right, with what ranks above the middle over it. Where
 the view would cut more than seven of ten names in two columns, the same stands in one, and what ranks above the middle in
-steps that lead down to it. With more than 100 nodes that can be reached from the middle, they stand on rings around it, and
+steps that lead down to it. With more than 100 in all that can be reached from the middle, they stand on rings around it, and
 the whole view is an overview. The larger a branch is, the more of the circle it has, and the rings are as large as it takes
 for no two lines of a tree to cross. There are two exceptions. Where a node has several parents, the lines to those that do
 not lead to the middle first may cross others. And where a node far out has a very large family, so that the rings would have
@@ -208,7 +208,8 @@ may stay up to half as large again as it has to be, so that one node more or les
   parents on top, and `RL` has them at the left. The default, `auto`, goes by the shape of the view that the graph is laid out
   in: it is the one of these two in which the whole graph with room for its names is seen larger there, and `RL` where they
   are alike. A low and wide view so rather has the parents on top. With edges from parent to child take `TB` or `LR`.
-- `center`: the ids in the middle of `radial`; without it the node with the most edges.
+- `center`: the ids in the middle of `radial`; without it the node with the most edges. Another `center` has the graph laid out
+  from the start, and `auto` chooses its layout again: name `radial` yourself where the middle moves with your user.
 
 Which way your edges lead decides `direction`. Both of these draw the organ above the heart or at its left:
 
@@ -224,7 +225,8 @@ another of its parents may stand further down there.
 
 A graph that grows or shrinks keeps its picture, also where its nodes and edges come in another order, as long as at least two of its nodes stay: else it is another graph, which is laid out from the start. `hierarchy` and `radial` are laid out again around the node that got the most
 new neighbours, or else lost the most: it stays where it is, and the others glide to their places. `force` settles from
-where the nodes are. Under `concentric` and `grid` the nodes stay, and new ones go near their neighbours. `relayout()` lays
+where the nodes are. In `radial` what ranks above the middle stays in its rows when the graph grows, however many come: where a
+parent is opened and its children crowd one row, call `relayout()`, or make that parent the `center`. Under `concentric` and `grid` the nodes stay, and new ones go near their neighbours. `relayout()` lays
 all out from the start. While `force` settles for the first time, nodes that are added start it again, so pass a graph that
 arrives in parts in few steps. While the graph is hidden, as by `display: none`, `force` waits, and goes on when it is shown.
 
@@ -686,6 +688,16 @@ link.href = URL.createObjectURL(picture);
 link.download = "graph.png";
 link.click();
 URL.revokeObjectURL(link.href);
+```
+
+In rare cases Chromium never answers when it is asked for a picture, and the promise stays open. So do not let your user wait
+without an end:
+
+```ts
+const late = new Promise<never>((_, reject) => {
+  setTimeout(() => reject(new Error("The picture took too long.")), 30_000);
+});
+const picture = await Promise.race([graph.toPng({ whole: true }), late]);
 ```
 
 The view goes with the graph while it settles, until the user presses the drawing or the overview map, or zooms, and again
