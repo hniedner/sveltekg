@@ -198,8 +198,15 @@ test("a look has the names of the props of GraphView, and a type of its own", ()
   };
   // Checked by the compiler
   const props: Partial<GraphViewProps> = { ...look };
-  // @ts-expect-error -- ids belong to the data
-  const other: GraphLook = { layoutOptions: { center: ["a"] } };
+  // Ids belong to the data
+  type HasCenter = "center" extends keyof NonNullable<
+    GraphLook["layoutOptions"]
+  >
+    ? true
+    : false;
+  const hasCenter: HasCenter = false;
+  const other = { layoutOptions: { center: ["a"] } } as GraphLook;
   expect(props).toEqual(look);
+  expect(hasCenter).toBe(false);
   expect(() => api().writeLook(other)).toThrow(/layoutOptions\.center/);
 });
