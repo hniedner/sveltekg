@@ -201,9 +201,11 @@ to be more than two and a half times as large for it, its lines may run across t
 as large as they are while there is room, and its columns up to 120 nodes; one that shrinks keeps its rings down to 80, and
 may stay up to half as large again as it has to be, so that one node more or less does not turn the picture.
 
-In its two columns each name needs a row. With letters of 16 pixels allow 80 pixels and 7 more for each neighbour, so 360 for 40
-of them, and with letters of 12 pixels 80 and 6 more for each, so 320. A drawing that is a little lower leaves out many names
-at once, and more height or a smaller `font-size` of the element around the graph brings them back.
+In its two columns each name needs a row. With letters of 16 pixels allow 80 pixels and 7 more for each neighbour, so 360
+for 40 of them, and with letters of 12 pixels 80 and 6 more for each, so 320. That is where all neighbours are related in
+the same way and the columns are about equally long. With several relations one column can be longer: allow twice as much
+for each name in that one. A drawing that is a little lower leaves out many names at once, and more height or a smaller
+`font-size` of the element around the graph brings them back.
 
 `layoutOptions` has:
 
@@ -873,7 +875,7 @@ back, `fit()` does not, and `relayout()` brings back those that were there. This
     type GraphNode,
   } from "@coding_doc/sveltekg";
 
-  let { nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] } = $props();
+  const { nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] } = $props();
   let graph = $state<GraphView>();
   let waiting: ReturnType<typeof setTimeout> | undefined;
 
@@ -881,6 +883,11 @@ back, `fit()` does not, and `relayout()` brings back those that were there. This
   function relayoutAtRest() {
     clearTimeout(waiting);
     waiting = setTimeout(() => graph?.relayout(), 300);
+  }
+
+  // A menu that opens tells of it by the same event
+  function hearText({ target }: Event) {
+    if (target instanceof HTMLDetailsElement) relayoutAtRest();
   }
 
   function hearSize(pane: HTMLElement) {
@@ -901,7 +908,7 @@ back, `fit()` does not, and `relayout()` brings back those that were there. This
 </script>
 
 <!-- "Graph as text", opened or closed, changes the drawing's height and not the pane's -->
-<div class="pane" {@attach hearSize} ontogglecapture={relayoutAtRest}>
+<div class="pane" {@attach hearSize} ontogglecapture={hearText}>
   <GraphView
     bind:this={graph}
     {nodes}

@@ -433,7 +433,7 @@ const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
     },
   ],
   [KEYS.paneAtRest]: [
-    "the graph is laid out anew once after the text has been opened and closed, and not before a while has passed",
+    "the graph is laid out anew once after the text has been opened and closed, not before a while has passed, and not for a menu",
     async (key) => {
       const props = { nodes: NODES, edges: EDGES };
       const stage = await mounted(codeOf(key), props);
@@ -449,6 +449,12 @@ const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
         vi.advanceTimersByTime(100);
         flushSync();
         expect(stage.since()).toEqual(["show heart chest", "fit"]);
+        const menu = document.createElement("div");
+        box.parentElement!.append(menu);
+        menu.dispatchEvent(new Event("toggle"));
+        vi.advanceTimersByTime(1000);
+        flushSync();
+        expect(stage.since()).toEqual([]);
       } finally {
         vi.useRealTimers();
       }

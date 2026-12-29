@@ -2,7 +2,7 @@
 // changed the size, in the browser's own fonts.
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { codeOf } from "../../test/doc-blocks.ts";
+import { codeOf, edit } from "../../test/doc-blocks.ts";
 import { KEYS } from "../../test/doc-fragments.ts";
 import { hearNames, linesOf } from "./names-written.ts";
 
@@ -28,7 +28,12 @@ const pane = (page: Page, height: number) =>
 
 async function visit(page: Page) {
   expect(readFileSync("site/src/PaneAtRest.svelte", "utf8")).toBe(
-    codeOf(KEYS.paneAtRest),
+    // The linter does not see the type of a component
+    edit(
+      codeOf(KEYS.paneAtRest),
+      "$state<GraphView>()",
+      "$state<{ relayout(): void }>()",
+    ),
   );
   await page.addInitScript(hearNames);
   await page.goto("/?case=at-rest");
@@ -36,8 +41,18 @@ async function visit(page: Page) {
   await expect.poll(() => written(page)).toBe(ALL);
 }
 
-// Longer than the example waits, so that the smaller size has come to rest too
+// Until its names are the same for longer than the example waits
 const REST = 700;
+const settled = async (page: Page) => {
+  let [last, since] = ["", Date.now()];
+  await expect
+    .poll(async () => {
+      const now = (await linesOf(page)).join();
+      if (now !== last) [last, since] = [now, Date.now()];
+      return Date.now() - since;
+    })
+    .toBeGreaterThan(REST);
+};
 
 const CHANGES: [string, (page: Page, isSmall: boolean) => Promise<unknown>][] =
   [
@@ -73,10 +88,10 @@ for (const [name, change] of CHANGES)
         return now.width < before!.width || now.height < before!.height;
       })
       .toBe(true);
-    await page.waitForTimeout(REST);
+    await settled(page);
     expect(await written(page)).toBeLessThan(ALL);
     await change(page, false);
     await expect.poll(() => heightOf(page)).toBe(before!.height);
-    await page.waitForTimeout(REST);
+    await settled(page);
     expect(await written(page)).toBe(ALL);
   });

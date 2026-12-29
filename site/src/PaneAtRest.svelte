@@ -5,14 +5,19 @@
     type GraphNode,
   } from "@coding_doc/sveltekg";
 
-  let { nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] } = $props();
-  let graph = $state<GraphView>();
+  const { nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] } = $props();
+  let graph = $state<{ relayout(): void }>();
   let waiting: ReturnType<typeof setTimeout> | undefined;
 
   // Not for each size on the way: once none has come for a while
   function relayoutAtRest() {
     clearTimeout(waiting);
     waiting = setTimeout(() => graph?.relayout(), 300);
+  }
+
+  // A menu that opens tells of it by the same event
+  function hearText({ target }: Event) {
+    if (target instanceof HTMLDetailsElement) relayoutAtRest();
   }
 
   function hearSize(pane: HTMLElement) {
@@ -33,7 +38,7 @@
 </script>
 
 <!-- "Graph as text", opened or closed, changes the drawing's height and not the pane's -->
-<div class="pane" {@attach hearSize} ontogglecapture={relayoutAtRest}>
+<div class="pane" {@attach hearSize} ontogglecapture={hearText}>
   <GraphView
     bind:this={graph}
     {nodes}

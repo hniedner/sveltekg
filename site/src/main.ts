@@ -93,7 +93,8 @@ else if (page.startsWith("map"))
 else if (page === "props")
   mount(Props, { target: document.body, props: { page } });
 else if (page === "two") mount(Two, { target: document.body });
-else if (page === "radial-room") mount(RadialRoom, { target: document.body });
+else if (page.startsWith("radial-room"))
+  mount(RadialRoom, { target: document.body, props: { page } });
 else if (page === "readme") mount(Readme, { target: document.body });
 else if (page === "at-rest") mount(AtRest, { target: document.body });
 else if (page.startsWith("pane-"))
