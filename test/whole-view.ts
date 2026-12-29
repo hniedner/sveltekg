@@ -282,14 +282,16 @@ export function wholeView(data: GraphData, asked: Asked) {
     padding: PADDING,
     /**
      * The view gets another size, as src/lib/follow-size.ts has it: it is drawn in it, and once more when the size is at
-     * rest
+     * rest. `isMoved`: the user has moved the view, and the graph is not fitted into another size then
      */
-    resize(this: void, to: Screen): void {
+    resize(this: void, to: Screen, isMoved = false): void {
       const draw = () =>
         writer ? writer.draw() : void names.refresh(seeing.scale(), true);
       Object.assign(screen, to);
       draw();
-      it.resized();
+      if (!isMoved) it.resized();
+      if (writer) writer.rest();
+      else names.rest();
       draw();
     },
   };

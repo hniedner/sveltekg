@@ -1,6 +1,7 @@
 // A crowded graph whose view gets another size and then the one of before: the names that were there are there again.
 import { expect, test } from "vitest";
 import { withFonts } from "../../test/label-stage.ts";
+import type { Cover } from "./names/choice.ts";
 import { RESIZE } from "../../test/resize-graph.ts";
 import { wholeView } from "../../test/whole-view.ts";
 
@@ -36,9 +37,12 @@ test.each([
 );
 
 // Without a way of labels, so that the very names that the graph is fitted with are looked at
-const stage = (layout: "radial" | "hierarchy" | "force") => {
+const stage = (
+  layout: "radial" | "hierarchy" | "force",
+  covers: Cover[] = [],
+) => {
   const view = wholeView(RESIZE, {
-    ...{ view: VIEW, layout, options: { center: ["n0"] } },
+    ...{ view: VIEW, layout, options: { center: ["n0"] }, covers },
   });
   const sides = () => view.names().map(({ id, side }) => `${id} ${side}`);
   return { ...view, sides };
@@ -70,4 +74,24 @@ test("what changes in a size that stays leaves the names where they stand", () =
   const before = sides();
   choose();
   expect(sides()).toEqual(before);
+});
+
+test("in a view that the user has moved, too, a name stays where it stands by now, and not where it stood first in this size", () => {
+  const covers: Cover[] = [];
+  const { names, sides, resize, choose } = stage("radial", covers);
+  resize({ width: 760, height: 480 }, true);
+  const first = sides();
+  // Each name in turn has something laid over it, and is free again
+  const moved = names().flatMap(({ id, x, y, width, height }) => {
+    covers.push({ x, y, width, height });
+    choose();
+    const now = sides().find((one) => one.startsWith(`${id} `));
+    covers.pop();
+    choose();
+    const later = sides().find((one) => one.startsWith(`${id} `));
+    const isElsewhere = now !== undefined && !first.includes(now);
+    return isElsewhere ? [[now, later]] : [];
+  });
+  expect(moved.length).toBeGreaterThan(5);
+  expect(moved.filter(([now, later]) => now !== later)).toEqual([]);
 });
