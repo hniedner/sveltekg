@@ -7,9 +7,10 @@ How to use the parts of `@coding_doc/sveltekg`. The [README](../README.md) has t
 - [Layouts](#layouts) and [a layout of your own](#a-layout-of-your-own)
 - [State and events](#state-and-events)
 - [Opening nodes and other data](#opening-nodes-and-other-data)
-- [Parts](#parts)
+- [Parts](#parts) and [all of them together](#all-parts-together)
 - [Methods](#methods)
 - [Keyboard and text](#keyboard-and-text)
+- [What it costs](#what-it-costs) and [where it was tried](#where-it-was-tried)
 - [Where a browser draws slowly or not at all](#where-a-browser-draws-slowly-or-not-at-all)
 - [Size, tokens and classes](#size-tokens-and-classes)
 - [Words](#words)
@@ -238,6 +239,8 @@ are written:
   wherever the labels have it on the drawing. Where a tint would not be seen, as at a white node on white, it is a quiet grey.
   The name of a node that is hovered, selected or current is turned round: dark on a light page, light on a dark one.
   `--skg-pill` gives all pills one ground of your own, and `--skg-pill-text` their letters.
+- `--skg-pill-text` is your own colour on light and on dark pages: give it one for each, as `light-dark(#1f2937, #ffffff)`, or the
+  letters are hard to read on one of them.
 - A change of `labels` moves nothing in the drawing, and leaves the graph as text and the names for assistive technology as
   they are. A PNG shows what the drawing shows.
 - A name is on up to three lines. The nodes that matter most in the layout have theirs first, and more appear as the view
@@ -557,6 +560,67 @@ passed over, and is marked again when it is back. Clear it yourself where a pane
 - A text hides what has a style by it in `graphStyle`: `"1"` also the type 1, and an empty one what has no type. The number 1 hides only the number.
 - What nobody may see must not be in `nodes` and `edges`: hiding takes it from view, not from the page.
 
+### All parts together
+
+The application holds the state and passes it in: a click selects nothing by itself.
+
+```svelte
+<script lang="ts">
+  import {
+    GraphLayoutChooser,
+    GraphLegend,
+    GraphMinimap,
+    GraphSearch,
+    GraphView,
+    type GraphEdge,
+    type GraphLayout,
+    type GraphNode,
+  } from "@coding_doc/sveltekg";
+
+  interface Concept extends GraphNode {
+    code: string;
+  }
+  const { nodes, edges }: { nodes: Concept[]; edges: GraphEdge[] } = $props();
+
+  const graphStyle = {
+    nodeTypes: {
+      organ: { color: "#b91c1c" },
+      region: { color: "#1d4ed8", shape: "square" },
+    },
+    edgeTypes: { "part of": { color: "#15803d" } },
+  } as const;
+
+  let graph = $state<GraphView<Concept, GraphEdge>>();
+  let layout = $state<GraphLayout>("hierarchy");
+  let selected = $state<string[]>([]);
+
+  function choose({ id }: Concept) {
+    selected = [id];
+    graph?.flyTo(id);
+  }
+</script>
+
+<GraphSearch {nodes} onchoose={choose} />
+<GraphLayoutChooser
+  layouts={["hierarchy", "radial", "force"]}
+  {layout}
+  onchoose={(chosen) => (layout = chosen)}
+/>
+<GraphView
+  bind:this={graph}
+  {nodes}
+  {edges}
+  {graphStyle}
+  {layout}
+  {selected}
+  label="Anatomy"
+  onnodeclick={choose}
+>
+  <GraphMinimap />
+</GraphView>
+<GraphLegend {graphStyle} />
+```
+
 ### A search for edges
 
 Give `GraphSearch` the `edges` and `onchooseedge` too, and it finds both. An edge is found by its `label` and by its `type`, in
@@ -598,6 +662,9 @@ two are marked in the text, and the focus stays in the field. Where `showEdge` h
 `edges.filter(isEdgeShown)`; those of a node that is not in `nodes` are left out by themselves.
 
 A list with nodes and edges shows five of each at first, and more of one where there are less of the other.
+
+The field keeps the name that was chosen last. Where other data take the place of these, as those of another user, put a `{#key}`
+around the search too.
 
 ### Exact and case sensitive
 
@@ -732,9 +799,11 @@ They are reached through `bind:this`, in TypeScript with `let graph = $state<Gra
   graph out anew. While the drawing is loading or taken away they wait for it. Where there is none `flyTo(id)` goes to the
   node's entry in the text and the others do nothing. `relayout()` takes the size that the drawing has at that moment: where a
   CSS transition changes it, call it at the end.
-- `fitNodes(ids)` shows these nodes with their names, no closer than `flyTo` goes to one, and keeps them in view while a
-  layout moves them and when the drawing gets another size, until the user moves the view, something else is asked for, or
-  the graph gets other nodes or edges: then call it again, which may be at once with the change.
+- `fitNodes(ids)` has these nodes in view with room for their names, no closer than `flyTo` goes to one. Where they lie far
+  apart in a large graph the view is hardly closer than the whole, and as there, not every node has its name: pass the ids as
+  `selected` too where all of them are to have theirs. It keeps the nodes in view while a layout moves them and when the
+  drawing gets another size, until the user moves the view, something else is asked for, or the graph gets other nodes or
+  edges: then call it again, which may be at once with the change.
   It goes by what is shown when the view moves, so change `showNode` and call it at once. Ids that are hidden or unknown
   are passed over; without any other nothing moves. The ids of all nodes are what `fit()` shows. A node with its neighbours:
 
@@ -791,6 +860,22 @@ which then scrolls in itself. On paper it is whole, but in a pane that the graph
 
 With `prefers-reduced-motion` nothing glides, and a notice stands until a `force` layout is at its end.
 
+## What it costs
+
+`GraphView` adds about 18 kB to a page (compressed, without Svelte). The drawing and the layouts, about 168 kB, are loaded when a
+graph is shown.
+
+It is drawn with WebGL2 by [sigma](https://www.sigmajs.org/), for graphs of a few thousand nodes. On a fast Mac 2,000 are on the screen
+with their labels in less than half a second, 5,000 in less than one. On Windows the first graph that a browser shows takes longer,
+about 1.4 seconds without a graphics card, since the drawing's programs are made for it first. `force` then goes on settling, for
+about 3 seconds at 2,000 and 7.5 at 5,000, and the names come at its end: until then only nodes that are hovered, selected, in the spotlight or current have theirs. The view moves smoothly at both; while it zooms, up to a third of the frames come late.
+
+## Where it was tried
+
+It supports Chrome and Edge 114, Firefox 128 and Safari 17 or later. That floor is held by a lint rule and the type check's library
+level only; the tests run the current Chromium, Firefox and WebKit. By hand it was tried with one screen reader, VoiceOver on a Mac, on
+a build of 22 December 2026, and not with NVDA or JAWS; and in Safari on a Mac and on an iPhone on 26 December 2026.
+
 ## Where a browser draws slowly or not at all
 
 Without a graphics card some browsers draw WebGL2 in software. Where they tell of it, as Chrome and Edge do and Firefox does not,
@@ -826,6 +911,12 @@ A drawing that could not be loaded, as when the network failed for a moment, is 
 component is mounted anew, by a `{#key}` around it for example.
 
 ## Size, tokens and classes
+
+Import the stylesheet once, in the layout of your application for example:
+
+```js
+import "@coding_doc/sveltekg/styles.css";
+```
 
 `--skg-height` is the height of the drawing; it is as wide as the element around it. As a percentage it is the height of the
 graph with the line of its text, as a share of the element around it.
@@ -956,11 +1047,12 @@ Tried with SvelteKit 3.7 in Chromium, Firefox and WebKit. Where another version 
 names its hash. If you leave the style refused, there is a message in the console, and in Firefox the page's title stands in the
 page after a change of route.
 
-The drawing library is loaded in the browser only. **A server's page has the names and types of all nodes in its source**, so hand
+The drawing library is loaded in the browser only. **A server's page has the names and types of all nodes in its source**, but for those that `showNode` hides, and what SvelteKit's `load` answers stands there whole, the hidden ones too. So hand
 over there only what the visitor may read, or render the graph in the browser only: in SvelteKit within `{#if browser}`, with
 `browser` from `$app/env` (`$app/environment` in SvelteKit 2) and a height for the element around it, as the room for the drawing then comes with the script. It has the graph as text, under its summary and in words alone,
 up to 5,000 nodes and edges together and up to 500,000 letters, counted as they are written there: a name in its own entry with its first
 1,000 letters, and a type, the label of an edge and a name at the other end of one with their first 200. With 2,000 nodes and 3,000 edges that is about 40 kB, compressed. A larger graph has its
 summary there, so put what matters of it in a `<noscript>` of your own if it is to be read without a script. The buttons over the
 drawing come with the script, the room for it is kept from the start, and the drawing is `aria-busy` until it is there. Where
-scripts are off the drawing, the search and the choice of layouts are hidden, and the text can be opened.
+scripts are off the drawing, the search and the choice of layouts are hidden, and the text can be opened. A legend
+stays to be read, and where it filters its buttons do nothing.

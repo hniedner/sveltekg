@@ -126,6 +126,33 @@ test("shared: two fingers move and zoom the view, and the page does not scroll",
   expect(errors).toEqual([]);
 });
 
+for (const [gestures, what, moves] of [
+  ["default", "with no `gestures` given: the finger that stays", true],
+  ["shared", "shared: the finger that stays", false],
+] as const)
+  test(`${what} on the drawing after a zoom with two ${moves ? "moves the view on" : "does not move the view"}`, async ({
+    page,
+  }) => {
+    const { drawing, home, errors } = await open(page, gestures);
+    const [stays, goes] = [GROUND, by(GROUND, 100)];
+    await finger(drawing, "start", [stays]);
+    await finger(drawing, "start", [stays, goes]);
+    for (const far of [20, 40, 60])
+      await finger(drawing, "move", [stays, by(goes, far)]);
+    await expect.poll(() => width(drawing, home)).toBeGreaterThan(1.2);
+    await finger(drawing, "end", [stays], by(goes, 60));
+    const before = await atRest(page, () => spots(drawing));
+    for (const far of [10, 20, 30, 40])
+      await finger(drawing, "move", [by(stays, 0, far)]);
+    const moved = await atRest(page, () => spots(drawing));
+    await finger(drawing, "end", [], by(stays, 0, 40));
+    // As far as the finger
+    expect(Math.round((moved.c!.y - before.c!.y) / 10)).toBe(moves ? 4 : 0);
+    expect(Math.round((moved.c!.x - before.c!.x) / 10)).toBe(0);
+    await expect.poll(() => atRest(page, () => spots(drawing))).toEqual(moved);
+    expect(errors).toEqual([]);
+  });
+
 test("shared: a long press on a node asks for its menu and is no click, and a tap on it is one", async ({
   page,
 }) => {

@@ -8,6 +8,7 @@ import {
   freeSpots,
   groundsOf,
   isOnGround,
+  NEAR_GROUND,
   pillsOf,
   placeBefore,
   withPills,
@@ -23,7 +24,10 @@ import type { Spot, Text } from "./spots.ts";
 
 // From one zoom that is looked at to the next, closer than whole: one comes just before twice and four times as close
 const STEP = 1.185;
-// So much closer a name that has found no place where its layout has left room takes any other
+// So much closer a name that has found no place where its layout has left room takes another one over few lines at most:
+// where lines run through that room, views from here on would else have next to no names
+const SOON = 2;
+// So much closer it takes any other
 const LATE = 4;
 // And so much closer it takes one over the heads of arrows
 const OVER_HEADS = 8;
@@ -58,6 +62,8 @@ export class Placing {
   #waiting: readonly Waiting[] = [];
   // Where names may stand on pills, by the number of the name
   readonly #pills = new Map<number, readonly Candidate[]>();
+  // Where names may stand that wait no longer, by the number of the name
+  readonly #near = new Map<number, readonly Candidate[]>();
   // So many of the first may stand anywhere, though their layout has left room for them
   #opened = 0;
   // The next zoom to look at
@@ -129,11 +135,26 @@ export class Placing {
   }
 
   *#closer(zoom: number): Work {
+    if (zoom > SOON * this.#zooms.whole) this.#nearPlace();
     if (zoom > LATE * this.#zooms.whole) this.#anyPlace();
     const crowd = this.#board.crowdAt(zoom);
     yield* this.#step(zoom, crowd);
     yield* this.#onPills(zoom, crowd);
     yield* this.#board.inFull(zoom);
+  }
+
+  // Only so many at each step, as below. On pills they need not wait
+  #nearPlace(): void {
+    if (this.#frame.isPills) return;
+    const isNext = ({ index }: Waiting) => !this.#near.has(index);
+    for (const it of this.#waiting.filter(isNext).slice(0, FIRST)) {
+      const all =
+        roomsOf(it).length > 0
+          ? groundsOf(it.name, this.#text, NEAR_GROUND)
+          : [];
+      this.#board.widen(all);
+      this.#near.set(it.index, all);
+    }
   }
 
   // As one that is named in any case: with lines and arrows on all sides it would have no name at any zoom. Only so many
@@ -265,7 +286,8 @@ export class Placing {
     const { name } = it;
     const before = firstOf(name);
     if (!before || !isThere(name, zoom)) return [];
-    const candidates = [...it.candidates, ...this.#lastOf(it, before)];
+    const near = this.#near.get(it.index) ?? [];
+    const candidates = [...it.candidates, ...near, ...this.#lastOf(it, before)];
     return placeBefore(name, candidates, before, this.#text);
   }
 
@@ -276,10 +298,12 @@ export class Placing {
     return isFull ? [] : groundsOf(it.name, this.#text);
   }
 
-  // Closer than whole a name waits for the room that the layout has left
+  // Closer than whole a name waits for the room that the layout has left, for a while
   #wanted(it: Waiting, zoom: number): readonly Candidate[] {
     const waits = zoom > this.#zooms.whole && it.index >= this.#opened;
-    return waits && roomsOf(it).length > 0 ? [] : it.candidates;
+    return waits && roomsOf(it).length > 0
+      ? (this.#near.get(it.index) ?? [])
+      : it.candidates;
   }
 
   // Shows a name where one other is in the way that can stand elsewhere

@@ -122,7 +122,7 @@ test("an edge is named by its source, relation and target, without the arrows", 
 
 test("each part of an edge is kept apart from the others' direction of reading, and a node without a name is its id", async () => {
   open({
-    nodes: [node("x3", "\u200B"), node("rl", "ab\u202Edef")],
+    nodes: [node("x3", "\u200B"), node("rl", "ab\u202Edef\u202C")],
     edges: [edge("x3", "rl", "joins")],
   });
   await type("joins");
@@ -130,7 +130,7 @@ test("each part of an edge is kept apart from the others' direction of reading, 
     .queryAllByRole("option")
     .flatMap((option) => [...option.querySelectorAll("bdi")])
     .map(({ textContent }) => textContent);
-  expect(parts).toEqual(["x3", "joins", "ab\u202Edef"]);
+  expect(parts).toEqual(["x3", "joins", "ab\u202Edef\u202C"]);
 });
 
 test("nodes come first, then edges, each in a group under its heading; a kind without a match has none", async () => {

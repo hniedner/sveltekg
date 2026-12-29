@@ -82,6 +82,8 @@ A field that finds nodes by their label or id, and edges by their label or type.
   let input = $state<HTMLInputElement>();
   let list = $state<HTMLElement>();
   let place = $state<HTMLElement>();
+  // Svelte takes away one that is written at the edge of a block
+  const SPACE = " ";
   // A browser does not turn an arrow by itself where one reads from right to left
   let arrow = $state("→");
 
@@ -144,12 +146,43 @@ A field that finds nodes by their label or id, and edges by their label or type.
     optionAt(index)?.scrollIntoView({ block: "nearest" });
   }
 
+  // Data that come may put the marked one out of sight, where Enter would choose what nobody sees. It is brought back, unless
+  // the user had scrolled it away. By the list alone: the page may have been moved too
+  function placeOfMarked() {
+    const marked = list?.querySelector("[aria-selected=true]");
+    if (!list || !marked) return undefined;
+    const [seen, its] = [list, marked].map((it) => it.getBoundingClientRect());
+    return {
+      above: its.top - seen.top,
+      below: its.bottom - seen.bottom,
+      // By its middle: of a sliver one cannot say what it is
+      isSeen:
+        Math.abs(its.top + its.bottom - seen.top - seen.bottom) < seen.height,
+    };
+  }
+  let wasSeen = false;
+  $effect.pre(() => {
+    void entries;
+    wasSeen = !!placeOfMarked()?.isSeen;
+  });
+  $effect(() => {
+    void entries;
+    const place = placeOfMarked();
+    if (!wasSeen || !place) return;
+    const { above, below } = place;
+    // One that is higher than the list by its start
+    list!.scrollTop +=
+      Math.min(0, Math.max(above, below)) + Math.max(0, Math.min(above, below));
+  });
+
   // The first that comes stands where the entry was, and is active
   function showMore(entry: Entry & { kind: "more" }): void {
     const { of, count } = entry;
     const now = groups.find((group) => group.of === of)!.shown;
     const index = entries.indexOf(entry);
     shown = { ...shown, [of]: now + count };
+    // Until then none is, or the list would follow the entry to its new end
+    active = undefined;
     flushSync();
     mark(index);
   }
@@ -234,7 +267,7 @@ A field that finds nodes by their label or id, and edges by their label or type.
       {words.more(entry.count)}
     {:else}
       {#each entry.parts as part, place (place)}
-        {#if place > 0}<span aria-hidden="true">{arrow}</span>{/if}
+        {#if place > 0}{SPACE}<span aria-hidden="true">{arrow}</span>{/if}
         <bdi>{part}</bdi>
       {/each}
       {#each entry.beside as text, place (place)}

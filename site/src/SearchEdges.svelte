@@ -7,7 +7,7 @@
   } from "@coding_doc/sveltekg";
 
   // The page with a search over nodes and edges, synthetic data. "vessel" matches twelve nodes by their names and twelve
-  // edges by their relation. ?case=search-edges-rtl is read from right to left, and search-edges-many has 5,000 nodes and
+  // edges by their relation. F2 turns the order of the nodes round. ?case=search-edges-rtl is read from right to left, and search-edges-many has 5,000 nodes and
   // 10,000 edges.
   interface Props {
     page: string;
@@ -21,12 +21,12 @@
     id: `v${i + 1}`,
     label: `Vessel ${i + 1}`,
   }));
-  const nodes: GraphNode[] = [
+  let nodes = $state.raw<GraphNode[]>([
     ...vessels,
     { id: "mitral", label: "Mitral valve" },
     { id: "heart", label: "Heart" },
     { id: "valve", label: "Valve" },
-  ];
+  ]);
   const edges: GraphEdge[] = [
     { source: "mitral", target: "heart", label: "part of" },
     // Short enough for one line, by which the specs find the arrows
@@ -39,7 +39,13 @@
   ];
 
   const events = $state<string[]>([]);
+
+  function onkeydown({ key }: KeyboardEvent): void {
+    if (key === "F2") nodes = [...nodes].reverse();
+  }
 </script>
+
+<svelte:window {onkeydown} />
 
 <main dir={page === "search-edges-rtl" ? "rtl" : "ltr"}>
   <h1>SvelteKG test site: search for edges</h1>

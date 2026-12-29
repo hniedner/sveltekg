@@ -1,5 +1,102 @@
 # @coding_doc/sveltekg
 
+## 0.3.0-rc.0
+
+**A candidate: it is on npm under the tag `rc`, and becomes 0.3.0 if nobody finds a fault in it.** Try it with `npm install @coding_doc/sveltekg@rc`; without `@rc` you get 0.2.1.
+
+`GraphSearch` finds edges and has two switches, pills are seen, and a view that shows the whole graph goes on showing it when the graph changes. Update from 0.2.1 as usual; what follows says what looks or behaves otherwise without a change of yours.
+
+### New
+
+- **A search for edges.** Give `GraphSearch` the `edges` and `onchooseedge`, and with `typeLabels` the words for their types: a query finds an edge by its label, its type, or a piece of the whole line, as "part of hea". Nodes and edges stand under headings of their own, each with its count. Page Up and Page Down go ten entries.
+- **Every match can be reached.** Where there are more matches than are shown, the last entry shows more.
+- **Two switches for the search.** With `switches` the user has the checkboxes "Exact", which finds only what is the query as a whole, and "Case sensitive", which finds only what has its capital and small letters and its accents. Both are off at first.
+- **Colours for pills.** The tokens `--skg-pill` and `--skg-pill-text` give all pills a ground and letters of your own.
+
+### What changes for you
+
+**The whole graph stays in view**
+
+- Before: The view stayed where it was when nodes came or went, and new ones could lie outside it.
+- Now: A view that shows the whole graph glides to the whole again if some of the graph is out of sight after a change, or the graph is small in the view.
+- Who notices: Pages whose graph grows or shrinks while it is shown whole. Once the user has moved the view or dragged a node, or `flyTo` or `fitNodes` has moved it, it stays as before.
+- What to do: Nothing.
+
+**`limit` of `GraphSearch`**
+
+- Before: It was the most matches there could be.
+- Now: It is how many are shown at first; "Show … more" follows, also without edges.
+- Who notices: Who counts the options in a test finds one more. Who wanted a list that ends there.
+- What to do: For a list that ends at ten, search with `findNodes`, which has not changed in this.
+
+**The list of matches**
+
+- Before: A `ul`.
+- Now: A `div` with a `ul` in it.
+- Who notices: Rules of your own for `.skg-options`.
+- What to do: Look at them.
+
+**Words of the search**
+
+- Before: `GraphSearchMessages` had fewer words.
+- Now: It has eight more: `labelWithEdges`, `nodes`, `edges`, `countEdges`, `more`, `noneWithEdges`, `exact` and `caseSensitive`.
+- Who notices: Who gives only some words, as the type of the prop allows, has the English ones for the new. Who builds a whole `GraphSearchMessages` gets a type error until all are there.
+- What to do: Add `more` to a translation at once, and the others with the edges and the switches.
+
+**Pills look different**
+
+- Before: A pill had the colour of the drawing, so that only its outline was seen.
+- Now: It has a soft tint of its node's own colour and a fine border, tuned for light and for dark pages. The name of a node that is hovered, selected or current is turned round.
+- Who notices: Applications with `labels="pills"`, in `toPng` and in print too. The same nodes are named, and every name stands where it stood. With `plain` and `off` nothing changes.
+- What to do: Nothing. For pills in the colour of the drawing, as before, set `--skg-pill` to it and `--skg-pill-text` to that of your labels.
+
+**Characters that show nothing**
+
+- Before: A label with a soft hyphen or a zero-width space in it, as copied from a web page, was not found by its letters.
+- Now: `GraphSearch` and `findNodes` pass over such characters.
+- Who notices: Users who find more.
+- What to do: Nothing.
+
+**The drawing library, sigma 4.1.4 in place of 4.1.2**
+
+- Before: After two fingers had zoomed the view, the one that stayed did nothing until it was lifted.
+- Now: The finger moves the view on; with `gestures="shared"` it still does nothing.
+- Who notices: Hands on a touch screen.
+- What to do: Nothing.
+
+**Names that turn the direction of reading**
+
+- Before: A label or a type that closes a direction of reading it has not opened, or leaves one open, could turn round the package's own words beside it in the graph as text.
+- Now: Such a name is written without these marks, in the drawing, the text, the legend and the search. Names of up to 200 letters whose marks are in pairs stay as they are; a longer one, which is cut, may lose them.
+- Who notices: Nobody whose names are in order, also in Arabic and Hebrew.
+- What to do: Nothing.
+
+**The marked match when other data come**
+
+- Before: It could come to stand where the list has to be scrolled to see it, and Enter chose it all the same.
+- Now: The list follows a marked match that was in sight. One that the user has scrolled away is left where it is.
+- Who notices: Users of a search whose data change while its list is open.
+- What to do: Nothing.
+
+**Names in `hierarchy` as the view comes closer**
+
+- Before: In a graph with many second parents, as one of dependencies, a view two to four times as close as the whole graph had few names or none, also after `fitNodes`.
+- Now: From a little over twice as close on, a name whose place in the layout is taken stands at another side of its node, over three lines at most; from about four times on it takes any, as before. In a graph of many hundred nodes the less important ones come later. The whole view is as before, and so is a narrow one with all nodes in one column; `labels="pills"` has not changed. In `radial` a closer view may have a name more.
+- Who notices: Users who zoom into a wide `hierarchy`: more names, and more of them over a line. Pictures that you compare in a test.
+- What to do: Nothing.
+
+### Known limits
+
+- In a wide `hierarchy` a view a little over twice as close as the whole graph can lose some names when the graph changes a little; zooming in a step brings them back. In 0.2.1 those names were not there yet.
+- In a wide `hierarchy` of up to 150 nodes a closer view has fewer names than in one of a few nodes more, as in 0.2.1, where the difference was larger.
+- `fitNodes` does not bring the name of every node it shows where these lie far apart in a large graph, as in 0.2.1; the guide said that it did. Pass the ids as `selected` too, and all have theirs.
+- A large graph in `hierarchy` takes its time, as in 0.2.1: on a fast Mac its first picture is there after 0.17 seconds with 500 nodes and after 0.7 with 5,000, for the names get their places first. `radial` takes 0.45 and `force` 0.3 with 5,000.
+- It was not tried with a screen reader on this version, nor by hand on a phone.
+- In `GraphSearch` names that look alike have their ids beside them only where both are shown. Two edges that differ only in having an empty label and none, and nodes with the ids 1 and `"1"`, look the same there.
+- With reduced motion, `flyTo` or `fitNodes` in one step with new data shows more around what was asked for than without: the view is first the whole of the new graph, and in 0.2.1 it was not. What was asked for is in view either way.
+- In an application with Svelte's `experimental.async`, a marked match may still come to stand out of sight when other data come.
+- `GraphSearch` keeps the text of the last choice when it is given another data set. Put a `{#key}` around it where that is not wanted.
+
 ## 0.2.1
 
 **Update: this release repairs faults of 0.2.0 by which data that other people write can stop the page that shows them, and by which a key can act on another node than the one that was meant.** [The advisory](https://github.com/hniedner/sveltekg/security/advisories/GHSA-vhw2-59gv-mpfj) says who is affected and what helps until you can update. It brings no new feature.

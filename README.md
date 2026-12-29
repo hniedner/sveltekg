@@ -1,66 +1,43 @@
 # SvelteKG
 
-A graph view for Svelte 5 that draws any graph-shaped ontology or terminology: labelled nodes and typed edges. It
-knows no application concept; what a node or an edge means is the application's.
+[![npm](https://img.shields.io/npm/v/@coding_doc/sveltekg)](https://www.npmjs.com/package/@coding_doc/sveltekg)
+[![CI](https://github.com/hniedner/sveltekg/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hniedner/sveltekg/actions/workflows/ci.yml)
+[![MIT licence](https://img.shields.io/npm/l/@coding_doc/sveltekg)](https://github.com/hniedner/sveltekg/blob/main/LICENSE)
 
-![SvelteKG on a page: a search field and a select for the layout, below them a tree of labelled nodes in several shapes and
-colours, joined by arrows, with buttons to zoom and an overview map over it, and a legend of the types](https://raw.githubusercontent.com/hniedner/sveltekg/main/docs/images/graph.png)
+A graph view for Svelte 5: it draws knowledge graphs, ontologies and terminologies, and lets people search them, walk through
+them and read them as text.
 
-**Coming from 0.1.0?** Some things behave otherwise in 0.2.0, some are refused, and a page rendered by a server now has the names of
-all nodes in its source: [what changes for you, and the known limits](https://github.com/hniedner/sveltekg/blob/main/CHANGELOG.md#020).
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hniedner/sveltekg/main/docs/images/page-dark.webp">
+  <img alt="A page with SvelteKG: a search and a choice of layouts, below them the human body as a graph of labelled nodes in rings, joined by arrows, with an overview map, and a legend of the types" src="https://raw.githubusercontent.com/hniedner/sveltekg/main/docs/images/page-light.webp">
+</picture>
 
-**Status:** before 1.0 a minor version may change the interface; the
-[changelog](https://github.com/hniedner/sveltekg/blob/main/CHANGELOG.md) says how. It was tried by hand with one screen reader, VoiceOver on a Mac, on a build of
-22 December 2026, and not with NVDA or JAWS.
+## Why
 
-## Features
+A drawing library puts dots and lines on a canvas. What people need to work with a graph is still yours to build: names that
+can be read, a search, a legend, a menu, a way in for those who use a keyboard or a screen reader. SvelteKG is that part, as
+Svelte components. You give it nodes and edges, and your application keeps the say over what is selected and what is hidden.
 
-- Nodes in six shapes and directed edges, also curved, parallel and to the same node, styled for all, by type or one by
-  one. Drawn with WebGL2 by [sigma](https://www.sigmajs.org/), for graphs of a few thousand nodes: on a fast Mac 2,000 are
-  on the screen with their labels in less than half a second, 5,000 in less than one. On Windows the first graph that a browser
-  shows takes longer, about 1.4 seconds without a graphics card, since the drawing's programs are made for it first. `force` then goes on settling, for
-  about 3 seconds at 2,000 and 7.5 at 5,000. The view moves smoothly at both; while it zooms, up to a third of the frames
-  come late.
-- Labels in every script, written by the browser: [plain, on a ground of their own, or none](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#labels). Those of
-  nodes at rest do not lie over each other, and more appear as the view comes closer.
-- Five layouts, `force`, `hierarchy`, `radial`, `concentric` and `grid`, a default, `auto`, that chooses among the first
-  three by the data, or [one of your own](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#a-layout-of-your-own). A graph that grows keeps its picture.
-- Selection, a spotlight on a node and its neighbours, hidden types, dragged nodes, menus by secondary click, long press
-  and keyboard, and a PNG picture of the graph.
-- Parts to place where you like: a search, a legend, a choice of layouts and a menu; and an overview map over the drawing.
-- [Linked with a table](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#beside-a-table) of the same records: the two share what is selected and what is
-  shown, and the application holds it. For the table there is [SvelteDT](https://github.com/hniedner/sveltedt), a data
-  table for Svelte 5 by the same author.
-- The drawing works by keyboard, and below it the whole graph is there as text, also where a browser cannot draw it.
-- It needs no exception in a content-security policy of `default-src 'self'; script-src 'self'; style-src 'self'`.
-- A server render works. Every word can be replaced through `messages`.
-- `GraphView` adds about 18 kB to a page (compressed, without Svelte). The drawing and the layouts, about 168 kB, are loaded
-  when a graph is shown.
+## What you get
 
-It needs Svelte 5.59.2 or a later Svelte 5, and supports Chrome and Edge 114, Firefox 128 and Safari 17 or later. That
-floor is held by a lint rule and the type check's library level only; the tests run the current Chromium, Firefox and
-WebKit.
+- **Names that can be read,** written by the browser, so in any script it can write. They do not cover each other, and more of
+  them appear as one zooms in. Only the name of a node that is pointed at, selected, in the spotlight or reached by keyboard may lie over others.
+- **Speed for a few thousand nodes.** On a fast Mac the first picture of 2,000 takes less than half a second.
+  [Measurements and size](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#what-it-costs).
+- **A layout that fits the data:** a hierarchy, rings, one by forces, and more, or
+  [your own](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#a-layout-of-your-own).
+- **More than a picture.** The drawing works [by keyboard](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#keyboard-and-text) and by touch, and below it the
+  whole graph can be opened as text, for a screen reader too.
+- **The parts around it,** to place where you like: a search for nodes and edges, a legend, menus, an overview map, a PNG
+  picture.
+- **A strict content-security policy can stay:** `default-src 'self'` is enough. A page rendered by a server has the graph as text, up to 5,000 nodes
+  and edges together.
 
-**When to choose something else.** SvelteKG shows a graph; it does not edit one. Nodes are shapes with a label, not
-components of yours: for a flow chart or an editor take [Svelte Flow](https://svelteflow.dev/). For tens of thousands of
-nodes use sigma itself.
-
-**In a page that scrolls,** above all on a phone, give it `gestures="shared"`: else the wheel and one finger zoom and move the
-drawing, and the page [does not scroll](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#state-and-events) while they are over it.
-
-## Install
+## Start
 
 ```sh
 npm install @coding_doc/sveltekg
 ```
-
-Import the stylesheet once, in the layout of your application for example:
-
-```js
-import "@coding_doc/sveltekg/styles.css";
-```
-
-## Start
 
 ```svelte
 <script>
@@ -81,86 +58,33 @@ import "@coding_doc/sveltekg/styles.css";
 <GraphView {nodes} {edges} label="Anatomy" />
 ```
 
-A node needs an `id` and a `label`, an edge the ids of its `source` and `target`; `type` selects a style. Your own fields
-stay on them, and every callback hands your objects back. The drawing is 24rem high unless you set `--skg-height`.
+A node needs an `id` and a `label`, an edge the ids of its `source` and `target`. The drawing is as wide as what it stands in and
+24rem high, unless you set `--skg-height`. A click selects nothing by itself: it hands your own object to your application, which
+passes in what is selected. [All parts together](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#all-parts-together) shows that, with a search, a legend and colours
+by `type`.
 
-## With its parts
+## When to take something else
 
-The application holds the state and passes it in: a click selects nothing by itself.
+- To edit a graph, or for nodes that are components of yours: [Svelte Flow](https://svelteflow.dev/).
+- For tens of thousands of nodes and more: [sigma.js](https://www.sigmajs.org/) itself. SvelteKG draws with it, but its names,
+  layouts and text are made for a few thousand.
+- For algorithms on a graph as well as its picture: [Cytoscape.js](https://js.cytoscape.org/).
 
-```svelte
-<script lang="ts">
-  import {
-    GraphLayoutChooser,
-    GraphLegend,
-    GraphMinimap,
-    GraphSearch,
-    GraphView,
-    type GraphEdge,
-    type GraphLayout,
-    type GraphNode,
-  } from "@coding_doc/sveltekg";
+A table of the same records goes well with it, for example [SvelteDT](https://github.com/hniedner/sveltedt) by the same author.
+Neither needs the other: [your application makes the link](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#beside-a-table).
 
-  interface Concept extends GraphNode {
-    code: string;
-  }
-  const { nodes, edges }: { nodes: Concept[]; edges: GraphEdge[] } = $props();
+## Before you start
 
-  const graphStyle = {
-    nodeTypes: {
-      organ: { color: "#b91c1c" },
-      region: { color: "#1d4ed8", shape: "square" },
-    },
-    edgeTypes: { "part of": { color: "#15803d" } },
-  } as const;
-
-  let graph = $state<GraphView<Concept, GraphEdge>>();
-  let layout = $state<GraphLayout>("hierarchy");
-  let selected = $state<string[]>([]);
-
-  function choose({ id }: Concept) {
-    selected = [id];
-    graph?.flyTo(id);
-  }
-</script>
-
-<GraphSearch {nodes} onchoose={choose} />
-<GraphLayoutChooser
-  layouts={["hierarchy", "radial", "force"]}
-  {layout}
-  onchoose={(chosen) => (layout = chosen)}
-/>
-<GraphView
-  bind:this={graph}
-  {nodes}
-  {edges}
-  {graphStyle}
-  {layout}
-  {selected}
-  label="Anatomy"
-  onnodeclick={choose}
->
-  <GraphMinimap />
-</GraphView>
-<GraphLegend {graphStyle} />
-```
+- It needs Svelte 5.59.2 or a later Svelte 5, and Chrome or Edge 114, Firefox 128 or Safari 17. Without WebGL2 the graph is text.
+- In a page that scrolls, above all on a phone, give it `gestures="shared"`, or the page
+  [does not scroll](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#state-and-events) while a finger or the wheel is over the drawing.
+- Hiding is no protection. The browser gets all the data you hand in, and what your framework sends along, as SvelteKit does with
+  what `load` answers, stands whole in the page's source. [Hand over only what the visitor may read](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#content-security-policy-and-server-render).
+- Before 1.0 a minor version may change the interface. The [changelog](https://github.com/hniedner/sveltekg/blob/main/CHANGELOG.md) says what changes for you, and the known
+  limits. The only screen reader it was tried with is VoiceOver on a Mac, on a build of 22 December 2026.
 
 ## More
 
-- [The guide](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md): data, styles, layouts, state, keyboard and text, menus, pictures, tokens, content-security
-  policy.
-- [The API reference](https://github.com/hniedner/sveltekg/blob/main/docs/api/README.md): every component, prop and type. [The default words](https://github.com/hniedner/sveltekg/blob/main/src/lib/messages.ts).
-- [Why it is built as it is](https://github.com/hniedner/sveltekg/tree/main/docs/decisions).
-
-## Development
-
-```sh
-pnpm install
-pnpm gate        # format, lint, types, the site's build, unit tests, the package check, then the browser tests
-```
-
-See [CONTRIBUTING.md](https://github.com/hniedner/sveltekg/blob/main/CONTRIBUTING.md).
-
-## Licence
-
-MIT, see [LICENSE](https://github.com/hniedner/sveltekg/blob/main/LICENSE).
+[Guide](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md) · [API reference](https://github.com/hniedner/sveltekg/blob/main/docs/api/README.md) ·
+[Changelog](https://github.com/hniedner/sveltekg/blob/main/CHANGELOG.md) · [Why it is built as it is](https://github.com/hniedner/sveltekg/tree/main/docs/decisions) ·
+[Contributing](https://github.com/hniedner/sveltekg/blob/main/CONTRIBUTING.md) · [Security](https://github.com/hniedner/sveltekg/blob/main/SECURITY.md) · [MIT licence](https://github.com/hniedner/sveltekg/blob/main/LICENSE)
