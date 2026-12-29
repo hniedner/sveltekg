@@ -1,5 +1,84 @@
 # @coding_doc/sveltekg
 
+## 0.4.0
+
+The look of a graph can follow the columns of your data and can be saved, lines can be dashed or dotted, and no name stays away because the drawing was smaller before. Update from 0.3.0 as usual; what follows says what looks or behaves otherwise without a change of yours.
+
+### New
+
+- **A look by the columns of your data.** `graphStyle.nodeRules` and `edgeRules` give a style for each value of a column, or a scale from numbers to sizes, widths and colours, without a function. `GraphLegend` lists them. [An example](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#by-the-columns-of-your-data)
+- **A look can be saved.** `writeLook` makes a text of the style, the layout, the words and what is hidden, and `readLook` reads it again, checked: it throws where the rest would show more than was saved, and tells what else it has left out. [An example](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#saving-a-look)
+- **Dashed and dotted lines.** `line` in the style of an edge is `solid`, `dashed` or `dotted`. On a computer without a graphics card a graph with such lines draws fewer pictures a second; the guide has [the figures](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#what-it-costs).
+- **Colours in pairs.** A colour can be `{ light: "#1d4ed8", dark: "#93c5fd" }` wherever a style takes one. Which one is drawn goes by what the drawing stands on.
+- **What is hidden as plain data.** `GraphView` takes `hidden`, the same object as `GraphLegend`, beside `showNode` and `showEdge`.
+- **The buttons below the drawing.** `controls="below"` puts them in a line under it, where they cover no node and no name.
+
+### What changes for you
+
+**Names after a change of size**
+
+- Before: A drawing that became smaller and then as large as before, as with its window or by a divider, could miss up to half of its names until `relayout()` was called. While it got smaller about half of the names went at the first pixel, and came again once the size stayed.
+- Now: The names are chosen anew for each size that stays, whatever room the last one had, and stay in sight while it gets smaller.
+- Who notices: Everybody who changes the size of a crowded graph. A few names, about one in twenty in our trials, stand at another side of their node after such a change.
+- What to do: Take out a call of `relayout()` that you have made for this, as the guide of 0.3.0 showed.
+
+**The border of a selected node on a light ground**
+
+- Before: `#f59e0b`, 2.1 to 1 against white.
+- Now: `#d97706`, 3.2 to 1. On a dark ground it is as before.
+- Who notices: Who compares pictures.
+- What to do: Nothing. For the old colour give `states.node.selected.borderColor` in `graphStyle`.
+
+**A picture that never comes**
+
+- Before: In rare cases Chromium did not answer when `toPng()` asked it for a picture, and the promise stayed open.
+- Now: After ten seconds, or later for more than 24 million pixels, the picture is written another way.
+- Who notices: Users who had waited.
+- What to do: Nothing.
+
+**Grounds that let the page through, or are in the middle**
+
+- Before: Under light names a transparent drawing was taken for light, and a thin dark one over a light page, as `rgba(0, 0, 0, 0.3)`, for dark. Pills on a middle grey or a strong colour, as `#3b82f6`, were tinted as on a light page.
+- Now: The first is taken for dark, the second for light, and such pills are tinted as on a dark page.
+- Who notices: Pages that set `--skg-drawing` to such a colour: edges, and nodes that are hovered or muted, look otherwise there.
+- What to do: Nothing.
+
+**`controls`**
+
+- Before: `0` or an empty text took the buttons away.
+- Now: Only `false` does.
+- Who notices: JavaScript that hands over such values.
+- What to do: Write `false`.
+
+**`hidden` and `GraphLegend`**
+
+- Before: A prop `hidden` of `GraphView` did nothing, and the legend knew the type 7 as hidden only where `hidden` had the number.
+- Now: It hides, and where it is unclear, as with a field of another name, nothing of the graph is shown and `ondataissue` hears of `failed-filter`. The text `"7"` counts for the number too.
+- Who notices: Who has passed such a prop by chance.
+- What to do: Look at what is in it.
+
+**Types**
+
+- Before: The colours of `NodeStyle` and `EdgeStyle` were texts, `EdgeStyle` had no `line`, and `controls` was a boolean.
+- Now: A colour is a `GraphColor`, a text or a pair, `line` is there, and `controls` is `boolean | "below"`.
+- Who notices: Who reads a colour out of a style, or builds a whole `EdgeStyle`, gets a type error. Who gives styles to the package notices nothing.
+- What to do: Say which of the two colours is meant; add `line: "solid"`.
+
+**How much a page loads**
+
+- Before: About 24 kB with the page and 173 kB when a graph is shown, compressed.
+- Now: About 27 kB and 174 kB.
+
+### Known limits
+
+Those of 0.3.0, further down, hold for this release too, but for the three that it says 0.4.0 is to repair. Besides them:
+
+- In a graph of more than 150 nodes a view that quickly gets much smaller has few names until those for its size are chosen, and a small change of size after `fitNodes` can leave one of the names asked for cut at the edge: call it again then.
+- Where dashed lines of several edges share a short last stretch at a node, their dashes can fall between each other there, and that stretch looks solid.
+- A saved look is no protection: what nobody may see must not be in `nodes` and `edges`.
+- The full name that is shown while a node is pointed at does not go by Escape.
+- It was not tried with a screen reader on this version, nor by hand on a phone.
+
 ## 0.3.0
 
 `GraphSearch` finds edges and has two switches, pills are seen, and a view that shows the whole graph goes on showing it when the graph changes. Update from 0.2.1 as usual; what follows says what looks or behaves otherwise without a change of yours.
