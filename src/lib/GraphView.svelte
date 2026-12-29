@@ -6,9 +6,10 @@
   import { untrack } from "svelte";
   import { keysIn, knownAs, textIn, usableData } from "./data.js";
   import { passFocusOn } from "./focus.js";
-  import GraphControls from "./GraphControls.svelte";
+  import GraphDrawing from "./GraphDrawing.svelte";
   import GraphKeys from "./GraphKeys.svelte";
   import GraphNotices from "./GraphNotices.svelte";
+  import GraphStage from "./GraphStage.svelte";
   import GraphText from "./GraphText.svelte";
   import type { Positions } from "./layout/positions.ts";
   import { teller } from "./issues.js";
@@ -318,7 +319,14 @@
   <GraphNotices {words} notice={notice || (slow && "slow")} {arranging} />
   {#if !none}
     {#if !without}
-      <div class="skg-stage">
+      <GraphStage
+        {words}
+        {controls}
+        drawing={stage?.drawing}
+        onzoom={zoomBy}
+        onwhole={fit}
+        parts={children}
+      >
         <GraphKeys
           bind:this={keys}
           {label}
@@ -334,23 +342,16 @@
           onwhole={fit}
           oncurrent={(node: GraphNode) => oncurrent?.(own<Node>(node))}
         >
-          <div
-            class={["skg-drawing", arranging && "skg-arranging"]}
-            role="img"
-            aria-busy={!stage || settling}
-            aria-label={words.drawing(
-              label,
-              visible.nodes.length,
-              visible.edges.length,
-            )}
-            bind:this={container}
-          ></div>
+          <GraphDrawing
+            {label}
+            {words}
+            {visible}
+            {arranging}
+            isBusy={!stage || settling}
+            onelement={(element?: HTMLElement) => (container = element)}
+          />
         </GraphKeys>
-        {#if container && (controls ?? true)}
-          <GraphControls {words} onzoom={zoomBy} onwhole={fit} />
-        {/if}
-        {@render children?.()}
-      </div>
+      </GraphStage>
     {/if}
     <GraphText
       bind:this={text}

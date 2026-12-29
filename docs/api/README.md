@@ -480,9 +480,9 @@ The look of a graph as plain data, to be stored by `writeLook` and read by `read
 
 ##### controls?
 
-> `readonly` `optional` **controls?**: `boolean`
+> `readonly` `optional` **controls?**: `boolean` \| `"below"`
 
-Whether the drawing has its buttons
+Whether the drawing has its buttons, and whether they stand below it
 
 ##### draggable?
 
@@ -1188,9 +1188,10 @@ Lies over the drawing, where there can be one: `GraphMinimap`, or elements of th
 
 ##### controls?
 
-> `optional` **controls?**: `boolean`
+> `optional` **controls?**: `boolean` \| `"below"`
 
-Whether the buttons to zoom and to show the whole graph are over the drawing. True by default
+The buttons to zoom and to show the whole graph: over the drawing with `true`, the default, or in a line under it, where
+they cover nothing, with `below`. `false` takes them away
 
 ##### draggable?
 

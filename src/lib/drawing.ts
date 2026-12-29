@@ -257,8 +257,9 @@ function write(
 
 const named = (
   written: ReturnType<typeof labels>,
-): Pick<Drawing, "ruler" | "setLabels"> => ({
+): Pick<Drawing, "ruler" | "setLabels" | "covered"> => ({
   ruler: () => written.ruler(),
+  covered: () => written.covered(),
   setLabels: (way) => written.setLabels(way),
 });
 

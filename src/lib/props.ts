@@ -115,8 +115,11 @@ export interface GraphViewProps<
    * all on a phone: one finger that comes down on the drawing would not get past it. It may change at any time
    */
   gestures?: "drawing" | "shared" | undefined;
-  /** Whether the buttons to zoom and to show the whole graph are over the drawing. True by default */
-  controls?: boolean | undefined;
+  /**
+   * The buttons to zoom and to show the whole graph: over the drawing with `true`, the default, or in a line under it, where
+   * they cover nothing, with `below`. `false` takes them away
+   */
+  controls?: boolean | "below" | undefined;
   /** Lies over the drawing, where there can be one: `GraphMinimap`, or elements of the application's own */
   children?: Snippet | undefined;
   /**

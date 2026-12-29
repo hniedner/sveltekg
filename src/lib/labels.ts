@@ -138,6 +138,11 @@ const changesOf = (choice: Chooser, pen: Pen, redraw: () => void) => ({
     fit();
     if (choice.isStale) redraw();
   },
+  /** Other parts lie over the drawing */
+  covered(): void {
+    choice.changed();
+    redraw();
+  },
   /** By which another graph is laid out before it is drawn: it measures names as they are written then */
   ruler(): Ruler {
     pen.takeFont();

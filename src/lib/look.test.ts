@@ -50,6 +50,12 @@ test("a field that is undefined is as if it were not there", () => {
   );
 });
 
+test("a look with the buttons below the drawing is written and read back", () => {
+  const { writeLook, readLook } = api();
+  const look = { controls: "below" };
+  expect(readLook(writeLook(look))).toEqual({ look, issues: [] });
+});
+
 const rules = (count: number) =>
   Array.from({ length: count }, () => ({ by: "status", values: {} }));
 
