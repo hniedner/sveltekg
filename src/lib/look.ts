@@ -178,7 +178,7 @@ const LOOK: Readonly<Record<keyof GraphLook, Reads>> = {
   hidden: fields({ node: only(isObject), edge: only(isObject) }),
   typeLabels: each(["node", "edge"], () => entries(() => noNull(only(isWord)))),
   gestures: isOneOf("drawing", "shared"),
-  controls: only(isBoolean),
+  controls: isOneOf(true, false, "below"),
   draggable: only(isBoolean),
 };
 const readFields = fields(LOOK);

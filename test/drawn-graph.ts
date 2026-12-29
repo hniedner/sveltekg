@@ -189,6 +189,8 @@ function noting(heard: string[]) {
       heard.push(`put ${id} ${x} ${y}`);
     },
     setGestures: (...how) => (gestures = how),
+    // Of the names alone, which this drawing has none of
+    covered: () => undefined,
     current: () => undefined,
     point: (id) => (given = id),
     onPoint(listener) {

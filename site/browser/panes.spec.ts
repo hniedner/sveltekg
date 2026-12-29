@@ -269,6 +269,51 @@ for (const [how, query] of [
     expect(errors).toEqual([]);
   });
 
+for (const [how, query] of [
+  ["a pane with a height", "pane-share-below"],
+  [
+    "a flex column, below the application's own line",
+    "pane-share-column-bar-below",
+  ],
+])
+  test(`a height of 100 % fills ${how}, with the buttons below the drawing and the line of the text in it`, async ({
+    page,
+  }) => {
+    const { drawing, errors } = await visit(page, query);
+    const buttons = page.getByRole("group", { name: "View" });
+    for (const steps of [0, 8]) {
+      await divider(page).focus();
+      for (let i = 0; i < steps; i += 1) await page.keyboard.press("ArrowUp");
+      // From the top: under the drawing, above the text, within the pane, which the component fills
+      await expect
+        .poll(async () => {
+          const pane = await boxOf(region(page));
+          const [over, under, line] = [
+            await boxOf(drawing),
+            await boxOf(buttons),
+            await boxOf(text(page)),
+          ];
+          return {
+            underTheDrawing: under.top >= over.bottom,
+            aboveTheText: under.bottom <= line.top,
+            textInThePane: line.bottom <= pane.bottom,
+            fills:
+              Math.abs((await boxOf(group(page))).bottom - pane.bottom) < 1,
+            // All but the lines beside it
+            drawingIsHigh: over.height > pane.height - 130,
+          };
+        })
+        .toEqual({
+          underTheDrawing: true,
+          aboveTheText: true,
+          textInThePane: true,
+          fills: true,
+          drawingIsHigh: true,
+        });
+    }
+    expect(errors).toEqual([]);
+  });
+
 test("in a pane that is filled the notice that the graph is being arranged takes no room from the drawing", async ({
   page,
 }) => {

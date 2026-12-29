@@ -356,8 +356,8 @@ export interface GraphLook {
   readonly typeLabels?: GraphTypeLabels | undefined;
   /** Whose the wheel and one finger are */
   readonly gestures?: "drawing" | "shared" | undefined;
-  /** Whether the drawing has its buttons */
-  readonly controls?: boolean | undefined;
+  /** Whether the drawing has its buttons, and whether they stand below it */
+  readonly controls?: boolean | "below" | undefined;
   /** Whether nodes can be dragged */
   readonly draggable?: boolean | undefined;
 }

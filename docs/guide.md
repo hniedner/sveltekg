@@ -424,7 +424,8 @@ told to `ondataissue`. The package does not test or maintain other layouts.
 
 The application owns the state and passes it in: `selected` (ids), `spotlight` (the id of a node: all but it and its
 neighbours is muted), `pointedNode` (the id of a node that looks as if the pointer were over it), `showNode` and `showEdge` (what they hide keeps its place; they answer true or false at once, and protect nothing, since the page has all the data). It hears of `onnodeclick`,
-`onnodedblclick` and `onbackgroundclick`. The second argument of a click on a node says whether it is `additive`, with Ctrl, Cmd or Shift: for a selection of several. On a Mac a click with Ctrl is the secondary one, which asks for a menu: there it is Cmd or Shift. A node can be dragged and stays there until the next layout, unless `draggable={false}`. `controls={false}` takes the buttons to zoom away.
+`onnodedblclick` and `onbackgroundclick`. The second argument of a click on a node says whether it is `additive`, with Ctrl, Cmd or Shift: for a selection of several. On a Mac a click with Ctrl is the secondary one, which asks for a menu: there it is Cmd or Shift. A node can be dragged and stays there until the next layout, unless `draggable={false}`. `controls={false}` takes the buttons to zoom away,
+and `controls="below"` puts them in a line under the drawing, where they cover nothing.
 
 `showNode` and `showEdge` answer `true` or `false`; `null` and nothing hide. With any other answer nothing of the graph is shown,
 as it is not known what is to be hidden, nor where one of them throws: a sentence stands in its place, on a server too, and
@@ -1055,6 +1056,7 @@ pane's height:
   pane, a line of your own above the graph has its room first.
 - Write the percentage alone. A share of an element that has no height of its own, or one in a `calc()` with a length, counts as
   not set: the drawing then has 24rem.
+- With `controls="below"` the buttons have a line of their own there, and no name is covered by them.
 - While the divider moves, the graph is drawn for each size and laid out for none. The whole stays in view until the user
   moves the view; then theirs is kept.
 - `direction` is `auto` if you leave it out of `layoutOptions`: a hierarchy is laid out for the shape the pane has at that

@@ -155,6 +155,27 @@ test.each([undefined, null])(
   },
 );
 
+test.each(["beside", "", 0])(
+  "controls that are %j, which is no value of theirs, count as true",
+  async (unknown) => {
+    await drawnGraph({ controls: unknown } as object);
+    expect(screen.getByRole("group", { name: "View" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Zoom in" })).toBeTruthy();
+  },
+);
+
+// A change of the prop that draws anew would lose the user's view. How it looks: site/browser/controls.spec.ts
+test('a change of controls to "below" and back has the drawing asked for nothing', async () => {
+  const { change, since, made } = await drawnGraph();
+  since();
+  for (const controls of ["below", true] as const) {
+    await change({ controls });
+    expect(since()).toEqual([]);
+    expect(made()).toBe(1);
+    expect(screen.getAllByRole("button", { name: "Zoom in" })).toHaveLength(1);
+  }
+});
+
 test("the drawing marks the selection and what the spotlight mutes, and follows both", async () => {
   const { marked, change } = await drawnGraph({
     selected: ["a", "c"],

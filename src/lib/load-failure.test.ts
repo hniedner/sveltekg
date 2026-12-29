@@ -17,7 +17,10 @@ function failing() {
   } as unknown as WebGL2RenderingContext);
   const logged = vi.spyOn(console, "error").mockImplementation(() => {});
   const nodes = [{ id: "a", label: "Heart" }];
-  const view = render(GraphView, { nodes, edges: [], label: "Anatomy" });
+  // Buttons below the drawing, which are not to stay without one
+  const controls = "below" as unknown as boolean;
+  const props = { nodes, edges: [], label: "Anatomy", controls };
+  const view = render(GraphView, props);
   vi.stubGlobal("WebGL2RenderingContext", undefined);
   return { logged, ...view };
 }
@@ -26,6 +29,7 @@ test("a library that cannot be loaded is told of, also to the developer", async 
   const { logged } = failing();
   expect(await screen.findByText("The graph could not be drawn.")).toBeTruthy();
   expect(logged).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("button", { name: "Zoom in" })).toBeNull();
 });
 
 test("once the graph is off the page nobody is told", async () => {

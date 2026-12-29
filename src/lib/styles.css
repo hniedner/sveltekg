@@ -168,6 +168,14 @@
   gap: 0.25rem;
 }
 
+/* A line of their own, which the drawing leaves them in a graph that fills a place */
+.skg-below {
+  position: static;
+  flex: none;
+  justify-content: flex-end;
+  padding: 0.125rem 0.5rem;
+}
+
 .skg-minimap {
   position: absolute;
   right: 0.5rem;

@@ -128,7 +128,12 @@ function namesIn(parts: Parts, pen: Pen, way: () => LabelWay) {
 }
 
 // What becomes of the graph while it is drawn
-const changesOf = (choice: Chooser, pen: Pen) => ({
+const changesOf = (choice: Chooser, pen: Pen, redraw: () => void) => ({
+  /** Other parts lie over the drawing: the room for names is another, as with another size */
+  covered(): void {
+    choice.stale();
+    redraw();
+  },
   /** By which another graph is laid out before it is drawn: it measures names as they are written then */
   ruler(): Ruler {
     pen.takeFont();
@@ -191,7 +196,7 @@ export function labels(canvas: HTMLCanvasElement, parts: Parts) {
     keep: () => choice.keep(),
     /** What is drawn while it takes a picture has all of the labels */
     forPicture: parted.forPicture,
-    ...changesOf(choice, pen),
+    ...changesOf(choice, pen, redraw),
     /** Names of nodes are written in another way from now on. The room for them stays, by which nothing moves */
     setLabels(now: LabelWay): void {
       if (now === way) return;
