@@ -63,6 +63,7 @@ export const DEFAULT_LEGEND_MESSAGES: GraphLegendMessages = {
   label: "Legend",
   nodes: "Nodes",
   edges: "Edges",
+  blank: "(empty)",
   scale: (from, to) => `from ${from} to ${to}`,
 };
 

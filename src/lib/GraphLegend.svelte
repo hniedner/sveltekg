@@ -89,7 +89,7 @@ What the types of nodes and edges look like, and what the rules by column say. I
       ? { ...sample, node: sideOf(sample.node, ground) }
       : { edge: sideOf(sample.edge, ground) };
   const textOf = (of: string | readonly [number, number]) =>
-    typeof of === "string" ? written(of) : words.scale(...of);
+    typeof of === "string" ? written(of) || words.blank : words.scale(...of);
 
   const typeLists = $derived([
     {

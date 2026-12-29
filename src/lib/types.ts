@@ -353,6 +353,8 @@ export interface GraphLegendMessages {
   readonly nodes: string;
   /** The heading of the edge types */
   readonly edges: string;
+  /** A value of a rule that is an empty text */
+  readonly blank: string;
   /** What a scale runs between: the two numbers of its `domain` */
   readonly scale: (from: number, to: number) => string;
 }

@@ -315,6 +315,12 @@ The words of the legend: its name, and that of each list
 
 #### Properties
 
+##### blank
+
+> `readonly` **blank**: `string`
+
+A value of a rule that is an empty text
+
 ##### edges
 
 > `readonly` **edges**: `string`
@@ -395,7 +401,7 @@ What is listed, in this order. By default the types that `graphStyle` has a styl
 
 > `optional` **ontoggle?**: (`entry`) => `void`
 
-With it each entry is a button that shows and hides its type; it changes nothing by itself
+With it each entry of a type is a button that shows and hides that type, and those of rules are none; it changes nothing by itself
 
 ###### Parameters
 

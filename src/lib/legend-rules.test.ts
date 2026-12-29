@@ -49,7 +49,7 @@ const widthOf = ([fill]: Paths) => {
   return right - left;
 };
 
-// The narrow cast for the message that the types do not have yet
+// Any answer, also one that the types do not allow
 const scaleSays = (scale: unknown) =>
   ({ scale }) as NonNullable<GraphLegendProps["messages"]>;
 
@@ -87,6 +87,7 @@ test("rules need no types to be listed", () => {
 test.each([
   ["empty", ""],
   ["blank", " \n"],
+  ["of letters that are not seen", "\u200b"],
   ["a number", 5],
   ["an object", {}],
   ["a list", ["Status"]],
@@ -173,9 +174,7 @@ test("the application replaces the text of a scale", () => {
   legendOf(
     { nodeRules: [byRank] },
     {
-      messages: scaleSays(
-        (from: unknown, to: unknown) => `${String(from)} – ${String(to)}`,
-      ),
+      messages: { scale: (from, to) => `${from} – ${to}` },
     },
   );
   expect(shown()).toEqual([["rank", "0 – 500"]]);
@@ -288,6 +287,35 @@ test("the samples of a scale have the look for all in what the scale does not sa
   ]);
 });
 
+test("the samples of a rule by values differ in size as its nodes do, and fill the box where it says no size", () => {
+  legendOf({
+    node: { size: 10 },
+    nodeRules: [
+      {
+        by: "status",
+        values: { small: { size: 5 }, big: { size: 20 }, usual: {} },
+      },
+      { by: "rank", values: { one: {}, two: { color: "#111111" } } },
+    ],
+  });
+  const wide = (name: string) => samplesOf(name).map(([one]) => widthOf(one));
+  const near = (all: number[]) =>
+    all.map((width) => expect.closeTo(width, 5) as number);
+  expect(wide("status")).toEqual(near([5, 20, 10]));
+  expect(wide("rank")).toEqual(near([20, 20]));
+});
+
+test("a value that is an empty text is named, by a word that the application replaces", () => {
+  const look = { nodeRules: [{ by: "status", values: { "": {}, a: {} } }] };
+  const { unmount } = legendOf(look);
+  expect(shown()).toEqual([["status", "(empty)", "a"]]);
+  unmount();
+  legendOf(look, {
+    messages: { blank: "none" },
+  });
+  expect(shown()).toEqual([["status", "none", "a"]]);
+});
+
 const pair = (light: string, dark: string) => ({ light, dark });
 // Pairs in the rules only, so that the rules alone have the legend follow the ground
 const PAIRED = {
@@ -329,7 +357,6 @@ test("the samples of rules change with the ground", async () => {
   expect(coloursOf("status")).toEqual([[["#fdba74", "#fdba74"]]]);
 });
 
-// A guard: holds before there are lists of rules
 test("the samples of types show what the type gives, also where a rule goes over it", () => {
   const types = {
     nodeTypes: { organ: { color: "#111111", size: 12 } },
@@ -565,7 +592,7 @@ const markup = (container: HTMLElement) =>
     .replace(/<!--.*?-->/g, "")
     .replace(/(id|aria-labelledby)="[^"]*-(node|edge)"/g, '$1="*-$2"');
 
-// A guard: what the legend is without rules today
+// What it is without rules
 test.each([
   ["no rules", {}],
   ["empty lists of rules", { nodeRules: [], edgeRules: [] }],
