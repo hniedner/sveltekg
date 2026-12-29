@@ -518,6 +518,17 @@ test("a value whose style cannot be used stays, and looks as without it", () => 
   expect(calls(said)).toEqual([]);
 });
 
+test("a scale of which no field can be used and a rule without values are not in the legend", () => {
+  legendOf({
+    nodeRules: [
+      { by: "rank", domain: [0, 1], range: { color: ["red", "blue"] } },
+      { by: "kind", values: {} },
+      byStatus,
+    ],
+  });
+  expect(shown()).toEqual([["status", "draft", "final"]]);
+});
+
 test("a scale of which one field cannot be used shows the others", () => {
   const said = spoken();
   legendOf({

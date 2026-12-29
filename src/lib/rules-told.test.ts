@@ -150,6 +150,43 @@ test.each(KINDS)(
   },
 );
 
+test.each(KINDS)(
+  "$list that is null is none, and nothing is told",
+  async ({ list }) => {
+    const { told } = await shown({ [list]: null });
+    expect(told).toEqual([]);
+  },
+);
+
+test("a value whose style throws is told, and the others go on", async () => {
+  const values = throwing({ draft: { size: 30 } }, "final");
+  const { told, styled } = await shown({
+    nodeRules: [{ by: "status", values }],
+  });
+  expect(told).toEqual([unusableStyle("nodeRules 1: values.final", GONE)]);
+  expect(styled.nodes[0].size).toBe(30);
+});
+
+// As the fields of Svelte's state in a class are
+class Concept {
+  id = "a";
+  label = "a";
+  get rank() {
+    return undefined;
+  }
+}
+test("a column that the application's class has is not told, also where no record has a value in it", async () => {
+  const rule = { by: "rank", values: {} };
+  const { told } = await shown(
+    { nodeRules: [rule] },
+    {
+      nodes: [new Concept()],
+      edges: [],
+    },
+  );
+  expect(told).toEqual([]);
+});
+
 test.each(KINDS)("$list that throws is told", async ({ list }) => {
   const { told } = await shown(throwing({}, list));
   expect(told).toEqual([unusableStyle(list, GONE)]);

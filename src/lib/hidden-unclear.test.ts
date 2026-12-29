@@ -52,6 +52,21 @@ test.each(
   },
 );
 
+test.each([
+  [["organ"], "this is no plain object"],
+  [{ nodes: [] }, "it has a field of another name"],
+  [{ node: [{}] }, "an entry can be no type"],
+  [{ node: "organ" }, "node is no list"],
+  [{ edge: "part_of" }, "edge is no list"],
+])("of hidden %j it is told what is unclear", (hidden, what) => {
+  const ondataissue = vi.fn<(issue: DataIssue) => void>();
+  render(GraphView, { ...GOOD, ondataissue, hidden } as never);
+  const { error } = ondataissue.mock.calls[0][0] as { error: Error };
+  expect(error.message).toBe(
+    `\`hidden\` is { node, edge }, each a list of types: ${what}`,
+  );
+});
+
 test("a drawn graph goes when hidden gets unclear, is told of once however often it is given, and is back when it is clear", async () => {
   const ondataissue = vi.fn();
   const it = await drawnGraph({ ...GOOD, ondataissue });

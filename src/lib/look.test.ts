@@ -130,6 +130,51 @@ test.each(UNCLEAR)("hidden that is %s is not written", (_, make) => {
   expect(() => writeLook({ hidden, labels: "off" })).toThrow(Error);
 });
 
+test.each([
+  ["a word", { typeLabels: { node: { a: () => "A" } } }, "typeLabels.node.a"],
+  [
+    "nothing in a list",
+    { layoutOptions: { hierarchyTypes: ["is_a", undefined] } },
+    "layoutOptions.hierarchyTypes[1]",
+  ],
+  [
+    "a rule that is none",
+    { graphStyle: { nodeRules: [{ by: "status" }, ...rules(1)] } },
+    "graphStyle.nodeRules[0]",
+  ],
+  ["no look", null, "it"],
+  ["a text", "look", "it"],
+])("of %s the message names the place", (_, look, place) => {
+  const { writeLook } = api();
+  expect(thrownBy(() => writeLook(look)).message).toBe(
+    `This look cannot be written: ${place} would be lost`,
+  );
+});
+
+test("the message is short, however long the names are", () => {
+  const long = "x".repeat(1_000);
+  const values = { [long]: { [long]: 1 } };
+  const { writeLook } = api();
+  const { message } = thrownBy(() =>
+    writeLook({ graphStyle: { nodeRules: [{ by: "status", values }] } }),
+  );
+  expect(message.length).toBeLessThan(300);
+});
+
+test("objects without a prototype are plain ones", () => {
+  const { writeLook, readLook } = api();
+  const bare = (fields: object) =>
+    Object.assign(Object.create(null) as object, fields);
+  const look = bare({
+    graphStyle: bare({ node: bare({ size: 4 }) }),
+    hidden: bare({ node: ["organ"] }),
+  });
+  expect(readLook(writeLook(look)).look).toEqual({
+    graphStyle: { node: { size: 4 } },
+    hidden: { node: ["organ"] },
+  });
+});
+
 test("the message names the place as an issue does", () => {
   const rule = { by: "rank", domain: [0, 1], range: { size: new Set([1]) } };
   const { writeLook } = api();

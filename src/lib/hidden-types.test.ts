@@ -242,3 +242,16 @@ test("the legend marks as hidden what the graph hides, where a stored list has n
     .map((entry) => entry.getAttribute("aria-pressed"));
   expect(isOn).toEqual(["false", "true", "true", "false"]);
 });
+
+test("as many other types hide other nodes, and an object without a prototype is clear", async () => {
+  const it = await drawnGraph({
+    ...all,
+    hidden: { node: ["organ", "vessel"] },
+  });
+  expect(nodesOf(it)).toEqual(without(IDS, ["n0", "n1"]));
+  const node = ["organ", "constructor"];
+  await it.change({
+    hidden: Object.assign(Object.create(null) as object, { node }),
+  });
+  expect(nodesOf(it)).toEqual(without(IDS, ["n0", "n8"]));
+});

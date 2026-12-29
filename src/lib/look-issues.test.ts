@@ -217,10 +217,10 @@ const ISSUES: [string, Look, string, unknown, Look][] = [
 ];
 
 test.each(ISSUES)("%s is left out and told", (_, given, field, value, left) => {
-  expect(read(textOf(given))).toEqual({
-    look: left,
-    issues: [{ field, value }],
-  });
+  const { look, issues } = read(textOf(given));
+  // Strictly: a field that is undefined would still go over one that stands before {...look}
+  expect(look).toStrictEqual(left);
+  expect(issues).toEqual([{ field, value }]);
 });
 
 test("each fault is told, and one does not take another part with it", () => {
@@ -409,6 +409,41 @@ test("a number without an end is no type that ranks", () => {
   );
   expect(look).toEqual({ layoutOptions: { hierarchyTypes: ["is_a"] } });
   expect(issues).toHaveLength(1);
+});
+
+test("a scale whose only field cannot be used is told once, by that field", () => {
+  const rule = { ...scale, range: { color: ["red", BLACK] } };
+  const { look, issues } = read(textOf({ graphStyle: { nodeRules: [rule] } }));
+  expect(look).toEqual({ graphStyle: { nodeRules: [] } });
+  expect(issues.map(({ field }) => field)).toEqual([
+    "graphStyle.nodeRules[0].range.color",
+  ]);
+});
+
+test("a rule with null for values beside a domain is refused, as GraphView refuses it", () => {
+  const rule = { ...scale, values: null, range: { size: [1, 2] } };
+  const { look, issues } = read(textOf({ graphStyle: { nodeRules: [rule] } }));
+  expect(look).toEqual({ graphStyle: { nodeRules: [] } });
+  expect(issues).toEqual([{ field: "graphStyle.nodeRules[0]", value: rule }]);
+});
+
+test("a list with a text ranks as that text, a list in a list and an empty text rank nothing", () => {
+  const { look, issues } = read(
+    textOf({ layoutOptions: { hierarchyTypes: [["is_a"], [["is_a"]]] } }),
+  );
+  expect(look).toEqual({ layoutOptions: { hierarchyTypes: [["is_a"]] } });
+  expect(issues.map(({ field }) => field)).toEqual([
+    "layoutOptions.hierarchyTypes[1]",
+  ]);
+  expect(read(textOf({ layoutOptions: { hierarchyTypes: "" } }))).toEqual({
+    look: { layoutOptions: {} },
+    issues: [{ field: "layoutOptions.hierarchyTypes", value: "" }],
+  });
+});
+
+test("a number is a word for a type", () => {
+  const given = { typeLabels: { node: { a: 7 } } };
+  expect(read(textOf(given))).toEqual({ look: given, issues: [] });
 });
 
 const NAMES = ["__proto__", "constructor", "toString"];
