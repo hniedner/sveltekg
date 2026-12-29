@@ -175,5 +175,9 @@ test.each([1, 1.5, 3, 12, 40])(
       return dash;
     });
     expect(dashed).toBeGreaterThan(2 * dotted);
+    // As in the drawing, where the line is 4 widths and the gap 3
+    const [dash, gap] = patternOf("dashed", width)[0].split(" ").map(Number);
+    expect(dash / gap).toBeCloseTo(4 / 3, 5);
+    expect(dash).toBeCloseTo(4 * Math.min(width, 25 / 18), 5);
   },
 );

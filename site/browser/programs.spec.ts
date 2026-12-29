@@ -84,6 +84,11 @@ test("the programs that a drawing is given with its first dashed line are made s
   await expect.poll(async () => (await counted()).begun).toBeGreaterThan(1);
   const late = await counted();
   expect(late.atFirstWait).toBe(late.begun);
+  // What stood in for the browser's own ways of making programs has gone again
+  const left = await page.evaluate(() =>
+    Object.keys(document.querySelector("canvas")!.getContext("webgl2")!),
+  );
+  expect(left).toEqual([]);
 });
 
 // Run in the page before it opens

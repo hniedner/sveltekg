@@ -1,0 +1,73 @@
+// The drawing follows the size of its element and the pixels of the screen, until it is ended. What is seen then is in
+// site/browser/first-size.spec.ts and labels.spec.ts.
+import { afterEach, expect, test, vi } from "vitest";
+import { followSize } from "./follow-size.ts";
+
+afterEach(() => vi.unstubAllGlobals());
+
+// The browser's own, of which each tells once it is asked to
+function screen() {
+  const sizes = new Set<() => void>();
+  const ratios = new Set<() => void>();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      readonly tell: () => void;
+      constructor(tell: () => void) {
+        this.tell = tell;
+      }
+      observe() {
+        sizes.add(this.tell);
+      }
+      disconnect() {
+        sizes.delete(this.tell);
+      }
+    },
+  );
+  vi.stubGlobal("matchMedia", () => ({
+    addEventListener: (_: string, tell: () => void) => ratios.add(tell),
+    removeEventListener: (_: string, tell: () => void) => ratios.delete(tell),
+  }));
+  const all = (told: Set<() => void>) => () => {
+    [...told].forEach((tell) => tell());
+  };
+  const ratio = (to: number) => {
+    vi.stubGlobal("devicePixelRatio", to);
+    all(ratios)();
+  };
+  return { resize: all(sizes), ratio };
+}
+
+test("another size and other pixels of the screen have all drawn at once: its canvases first, then the lines' widths, then the picture", () => {
+  const { resize, ratio } = screen();
+  const done: string[] = [];
+  const element = document.createElement("div");
+  const size = { width: 100, height: 100 };
+  for (const side of ["Width", "Height"] as const)
+    for (const kind of ["client", "offset"])
+      Object.defineProperty(element, `${kind}${side}`, {
+        get: () => size[side === "Width" ? "width" : "height"],
+      });
+  const end = followSize(
+    {
+      // By force: by itself the library leaves them where only the pixels of the screen are others
+      resize: (force) => done.push(`resize ${force}`),
+      refresh: () => done.push("refresh"),
+    },
+    { resized: () => undefined },
+    { sight: () => done.push("sight") } as never,
+    element,
+  );
+  done.length = 0;
+  const all = ["resize true", "sight", "refresh"];
+  size.width = 200;
+  resize();
+  expect(done.splice(0)).toEqual(all);
+  ratio(2);
+  expect(done.splice(0)).toEqual(all);
+  end();
+  size.width = 300;
+  resize();
+  ratio(3);
+  expect(done).toEqual([]);
+});

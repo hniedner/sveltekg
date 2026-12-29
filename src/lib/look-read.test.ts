@@ -112,7 +112,7 @@ test.each([
   ["edgeRules", "entries that are no rules", 5],
 ] as const)("51 %s of %s are refused", (list, _, rule) => {
   expect(refusal(textOf({ graphStyle: { [list]: rules(51, rule) } }))).toMatch(
-    /rules/i,
+    new RegExp(`${list} has more than 50 rules`),
   );
 });
 

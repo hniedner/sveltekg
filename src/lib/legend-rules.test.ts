@@ -319,6 +319,7 @@ test("a value that is an empty text is named, by a word that the application rep
 const pair = (light: string, dark: string) => ({ light, dark });
 // Pairs in the rules only, so that the rules alone have the legend follow the ground
 const PAIRED = {
+  nodeTypes: { organ: { color: "#111111" } },
   nodeRules: [
     {
       ...byRank,
@@ -516,6 +517,17 @@ test("a value whose style cannot be used stays, and looks as without it", () => 
     texts.map((text) => [[text === "good" ? "#333333" : "#111111"]]),
   );
   expect(calls(said)).toEqual([]);
+});
+
+test("a scale of which no field can be used and a rule without values are not in the legend", () => {
+  legendOf({
+    nodeRules: [
+      { by: "rank", domain: [0, 1], range: { color: ["red", "blue"] } },
+      { by: "kind", values: {} },
+      byStatus,
+    ],
+  });
+  expect(shown()).toEqual([["status", "draft", "final"]]);
 });
 
 test("a scale of which one field cannot be used shows the others", () => {

@@ -264,7 +264,7 @@ function rulesOf<Style extends object>(
   });
 }
 
-/** What makes a rule one that cannot be used, if anything: which part of it, if one, and what stands there */
+/** What makes a rule of plain data one that cannot be used, if anything: which part of it, if one, and what stands there */
 export function faultIn(
   rule: unknown,
   names: readonly string[],
@@ -273,7 +273,7 @@ export function faultIn(
     ruleOf(rule, names as Names<object>, [], () => undefined);
     return undefined;
   } catch (error) {
-    return error instanceof Fault ? error : { part: "", value: error };
+    return error as Fault;
   }
 }
 
@@ -286,9 +286,9 @@ export const rulesSaid = <Style extends object>(
   given: unknown,
   names: Names<Style>,
 ): { rule: object; by: string; said: Said<Style>[] }[] =>
-  rulesOf("", given, names, [], () => undefined)
-    .map(({ given: rule, by, said }) => ({ rule, by, said: said() }))
-    .filter(({ said }) => said.length > 0);
+  rulesOf("", given, names, [], () => undefined).map(
+    ({ given: rule, by, said }) => ({ rule, by, said: said() }),
+  );
 
 /**
  * A list of rules as one function, which gives a node or an edge what they say together, field by field the last one that
