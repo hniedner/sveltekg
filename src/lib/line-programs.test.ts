@@ -73,8 +73,10 @@ test.each(["dashed", "dotted"])(
   "the first %s line that comes has the programs for edges exchanged, once, and no later one does",
   async (line) => {
     const real = await graph();
+    expect(real.sigma.ended).toEqual([]);
     await dash(real, excluding(line));
     expect(real.sigma.exchanged).toEqual([{ isKilled: false }]);
+    expect(real.sigma.ended.toSorted()).toEqual(["frame pass", "program"]);
     expect(programs(real)).not.toEqual(SOLID_PROGRAMS);
     await restyle(real, excluding("dashed", { edge: { line: "dashed" } }));
     await restyle(real, excluding("dotted", { edge: { line: "dotted" } }));

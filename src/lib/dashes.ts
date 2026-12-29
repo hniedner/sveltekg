@@ -12,7 +12,7 @@ import type { EdgeLayer } from "sigma/rendering";
 import type { DrawnEdge } from "./graph.ts";
 import { beginAll } from "./programs.js";
 import { hasDashes, type Styles } from "./style.js";
-import { SEGMENTS } from "./path-one.ts";
+import { SEGMENTS } from "./path-one.js";
 import type { LineKind } from "./types.ts";
 
 // In widths of the line. The gaps between dots are wider than they are, or thin ones run into a line

@@ -58,11 +58,15 @@ export class FakeSigma {
   isKilled = false;
   /** Each program for its edges that it was given in place of another, and whether one of them was ended */
   readonly exchanged: { isKilled: boolean }[] = [];
+  /** Which parts of the first programs for its edges were ended */
+  readonly ended: string[] = [];
   readonly pickingFrameBuffer = null;
   /** Whether the browser has taken the drawing away */
   isLost = false;
-  edgeFramePass = { kill: () => undefined };
-  #edgeProgram: { kill(): void } = { kill: () => undefined };
+  edgeFramePass = { kill: () => void this.ended.push("frame pass") };
+  #edgeProgram: { kill(): void } = {
+    kill: () => void this.ended.push("program"),
+  };
   // Its layer, by which it asks where the drawing is
   readonly mouse = {
     ...emitter(),
