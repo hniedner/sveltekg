@@ -36,6 +36,13 @@ The look of a graph can follow the columns of your data and can be saved, lines 
 - Who notices: Who compares pictures.
 - What to do: Nothing. For the old colour give `states.node.selected.borderColor` in `graphStyle`.
 
+**What has no type, in the legend**
+
+- Before: An entry without a type had no text beside its sample.
+- Now: It says "(empty)". `blank` in the `messages` of `GraphLegend` is the word.
+- Who notices: Who lists an empty type, or has a style for it.
+- What to do: Give `blank` for another word or language.
+
 **A picture that never comes**
 
 - Before: In rare cases Chromium did not answer when `toPng()` asked it for a picture, and the promise stayed open.
