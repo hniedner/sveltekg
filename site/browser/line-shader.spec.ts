@@ -40,7 +40,7 @@ async function drawn(page: Page, edge: Partial<DrawnEdge>, ends: [Spot, Spot]) {
         void main() {
           float t = float(gl_VertexID) / ${STEPS}.0;
           vec2 at = path_one_position(t, ends.xy, ends.zw);
-          place = vec4(at, path_one_length(ends.xy, ends.zw), dashes_far(at, t, ends.xy, ends.zw));
+          place = vec4(at, path_one_length(ends.xy, ends.zw), dashes_far(t, ends.xy, ends.zw));
           gl_Position = vec4(0.0);
           gl_PointSize = 1.0;
         }`,
@@ -220,6 +220,9 @@ for (const [what, { edge, line }] of Object.entries(LINES))
       });
       const off = real.map((at, i) => Math.abs(told[i] - at) / long);
       expect.soft(Math.max(...off), way).toBeLessThan(0.01);
+      // Exactly from that end, which edges share
+      const end = Math.min(far[0], far[STEPS]);
+      expect.soft(Math.abs(end), `${way}: end`).toBeLessThan(NEAR);
       // Each stretch of it too, or dashes run together there
       const stretches = real.flatMap((at, i) => {
         const end = real.findIndex((other) => other - at >= long / 25);

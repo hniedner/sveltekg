@@ -49,15 +49,16 @@ float dashes_bent(float t, vec2 way) {
 float dashes_ranks(vec2 gone, vec2 way) {
   float run = max(abs(way.x), 0.000001);
   float along = clamp(abs(gone.x) / run, 0.0, 1.0);
+  // Equal parts are not quite so in each pixel
+  bool isBack = 1.0 - v_rankTo > v_rankFrom + 0.0001;
+  float at = isBack ? 1.0 - along : along;
+  float before = isBack ? 1.0 - v_rankTo : v_rankFrom;
   float bent = max(v_rankTo - v_rankFrom, 0.000001);
-  float p = clamp((along - v_rankFrom) / bent, 0.0, 1.0);
+  float p = clamp((at - before) / bent, 0.0, 1.0);
   vec3 q = p * vec3(0.1127017, 0.5, 0.8872983);
   vec3 across = 6.0 * abs(way.y) * q * (1.0 - q);
   float arc = p * dot(sqrt(vec3(run * run * bent * bent) + across * across), vec3(0.2777778, 0.4444444, 0.2777778));
-  float far = run * (min(along, v_rankFrom) + max(along - v_rankTo, 0.0)) + arc;
-  float whole = dot(one_ranks_parts(way), vec3(1.0));
-  // Equal parts are not quite so in each pixel
-  return 1.0 - v_rankTo > v_rankFrom + 0.0001 ? whole - far : far;
+  return run * (min(at, before) + max(at - before - bent, 0.0)) + arc;
 }
 
 float dashes_round(vec2 gone, vec2 way) {
@@ -67,27 +68,32 @@ float dashes_round(vec2 gone, vec2 way) {
   return parts.x + parts.y + parts.z - far;
 }
 
-float dashes_far(vec2 place, float t, vec2 source, vec2 target) {
+float dashes_far(float t, vec2 source, vec2 target) {
   vec2 way = target - source;
-  vec2 gone = place - source;
-  return v_kind < 0.5 ? dashes_bent(t, way)
-    : v_kind < 1.5 ? dashes_ranks(one_turned(gone), one_turned(way)) : dashes_round(gone, way);
+  if (v_kind < 0.5) return dashes_bent(t, way);
+  if (v_kind < 1.5) {
+    vec2 turned = one_turned(way);
+    return dashes_ranks(one_turned(one_ranks(t, vec2(0.0), turned)), turned);
+  }
+  return dashes_round(one_round(t, vec2(0.0), way), way);
 }
 
 `;
 
 // The library tells a pixel its t, which runs evenly from one of the line's vertices to the next, as the pixels do. How far
-// along the line it is does not: that is reckoned at both vertices, and is even between them. The head of the arrow is whole
+// along the line that is does not where t is stretched: so it is reckoned at both vertices, and is even between them. The
+// head of the arrow is whole
 const DASHES = `
-float dashes_at(float t) {
-  return dashes_far(path_one_position(t, v_source, v_target), t, v_source, v_target);
-}
-
 float dashes_even() {
+  if (v_kind < 0.5) return dashes_far(v_t, v_source, v_target);
   float passed = v_zoneT * ${SEGMENTS}.0;
-  float step = v_t / max(passed, 0.0001);
+  float each = v_t / max(passed, 0.0001);
   float from = floor(passed);
-  return mix(dashes_at(from * step), dashes_at((from + 1.0) * step), passed - from);
+  return mix(
+    dashes_far(from * each, v_source, v_target),
+    dashes_far((from + 1.0) * each, v_source, v_target),
+    passed - from
+  );
 }
 
 vec4 layer_dashes(EdgeContext ctx) {
