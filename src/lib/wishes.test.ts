@@ -17,6 +17,8 @@ test("what was asked for before the graph is shown whole comes after that, unles
   expect(after(before, anew)).toEqual(anew);
 });
 
+const SHOWN = { data: { nodes: [], edges: [] }, positions: new Map() };
+
 // Takes what is asked for and says that it was done in this picture, where nobody could look at it unless `isSeen`
 function done(wishes: Wishes, picture: number | undefined, isSeen = false) {
   const now = { ...wishes.take(), still: false };
@@ -26,7 +28,7 @@ function done(wishes: Wishes, picture: number | undefined, isSeen = false) {
     positions: { awaited, layout: picture ?? 0, moving: undefined },
     drew: () => isSeen,
   };
-  return { now, isAgain: wishes.did(stage, now) };
+  return { now, isAgain: wishes.did(stage, now, SHOWN) };
 }
 const NONE = { ...NO_WISH, still: false };
 
@@ -46,7 +48,7 @@ test("what was done where nobody could see it is done once more after the whole,
   done(wishes, 1);
   wishes.ask({ zoom: 1 });
   expect(wishes.seen(true)).toBe(true);
-  const again = { ...NONE, whole: true, to: "b", zoom: 2 };
+  const again = { ...NONE, whole: true, isAgain: true, to: "b", zoom: 2 };
   expect(done(wishes, 2, true)).toEqual({ now: again, isAgain: false });
   expect(wishes.seen(true)).toBe(true);
   expect(wishes.take()).toEqual(NO_WISH);
@@ -108,7 +110,10 @@ test("what is owed is asked for again once: another size after that has nothing 
   wishes.ask({ to: "a" });
   done(wishes, 1);
   expect(wishes.seen(true)).toBe(true);
-  expect(wishes.take()).toEqual({ ...NO_WISH, to: "a", whole: true });
+  expect(wishes.take()).toEqual({
+    ...NO_WISH,
+    ...{ to: "a", whole: true, isAgain: true },
+  });
   expect(wishes.seen(false)).toBe(false);
 });
 
