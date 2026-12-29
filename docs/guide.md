@@ -1070,7 +1070,7 @@ in a closed one clicks on the drawing do nothing.
 
 **A graph that is hidden, or gets another shape.** Hide it by CSS, as with `display: none`, and not by `{#if}`, which forgets where
 nodes were dragged to, the view, the node the keyboard was on and whether the text is open. When the drawing gets another shape, a graph
-that is shown whole is so again, but its nodes keep their arrangement, and back in the size it had before it has the names it had there. `relayout()` makes one for the new shape, and takes
+that is shown whole is so again, but its nodes keep their arrangement, and the names are chosen anew for each size that stays: some change their side, and none stays away because the last size had less room. `relayout()` makes one for the new shape, and takes
 dragged nodes back.
 
 The graph and its parts follow the page's `color-scheme`, also when it changes while they are shown; a page that sets none is

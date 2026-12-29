@@ -298,7 +298,7 @@ export function createDrawing(
   const { marks, pointed } = marking(sigma, keys, nodeAt, singles, written);
   const pictured = picturing(sigma, seen, written);
   sigma.on("afterRender", dress.sight);
-  const leaveSize = followSize(sigma, seen, dress, container, written.sample);
+  const leaveSize = followSize(sigma, seen, dress, container, written);
   return {
     show(data, styles, places, movement, runOf) {
       const made = dress.make(data, lined(styles), places, runOf);

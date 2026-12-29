@@ -35,21 +35,39 @@ test.each([
   },
 );
 
-test("a name is not lost either where the view was made small in many steps, or something else changed while it was small", () => {
+// Without a way of labels, so that the very names that the graph is fitted with are looked at
+const stage = (layout: "radial" | "hierarchy" | "force") => {
   const view = wholeView(RESIZE, {
-    ...{ view: VIEW, layout: "radial", way: "plain" },
-    options: { center: ["n0"] },
+    ...{ view: VIEW, layout, options: { center: ["n0"] } },
   });
-  const named = () => view.names().map(({ id }) => id);
-  const before = named();
-  view.drawnLabels();
-  for (let step = 1; step <= 25; step += 1) {
-    view.resize({ width: 580 - 6 * step, height: 359 - 6 * step });
-    view.choose();
-    view.names();
-  }
-  expect(named().length).toBeLessThan(before.length);
-  view.resize(VIEW);
-  view.choose();
-  expect(before.filter((id) => !named().includes(id))).toEqual([]);
+  const sides = () => view.names().map(({ id, side }) => `${id} ${side}`);
+  return { ...view, sides };
+};
+
+test.each(["radial", "hierarchy", "force"] as const)(
+  "%s: the size of before has the names of before, at the same sides, whatever sizes came between and what changed in them",
+  (layout) => {
+    const { sides, resize, choose } = stage(layout);
+    const before = sides();
+    for (let step = 1; step <= 12; step += 1) {
+      resize({ width: 580 - 12 * step, height: 359 - 13 * step });
+      sides();
+    }
+    const small = sides();
+    expect(small.length).toBeLessThan(before.length);
+    // As for another font, or names in another way
+    choose();
+    expect(sides().length).toBeGreaterThan(0);
+    resize({ width: 500, height: 300 });
+    resize(VIEW);
+    expect(sides()).toEqual(before);
+  },
+);
+
+test("what changes in a size that stays leaves the names where they stand", () => {
+  const { sides, resize, choose } = stage("force");
+  resize({ width: 560, height: 340 });
+  const before = sides();
+  choose();
+  expect(sides()).toEqual(before);
 });

@@ -277,18 +277,20 @@ export function wholeView(data: GraphData, asked: Asked) {
       return writer!.drawn();
     },
     /** The names are chosen anew, as for another font: those that stood keep their places */
-    choose: () => names.stale(),
+    choose: () => names.changed(),
     lines,
     padding: PADDING,
     /**
      * The view gets another size, as src/lib/follow-size.ts has it: it is drawn in it, and once more when the size is at
      * rest
      */
-    resize(to: Screen): void {
+    resize(this: void, to: Screen): void {
+      const draw = () =>
+        writer ? writer.draw() : void names.refresh(seeing.scale(), true);
       Object.assign(screen, to);
-      writer!.draw();
+      draw();
       it.resized();
-      writer!.draw();
+      draw();
     },
   };
 }

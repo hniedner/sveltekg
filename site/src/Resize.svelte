@@ -15,6 +15,7 @@
   const all: GraphNode[] = RESIZE.nodes.map((node) =>
     node.id === "n5" ? { ...node, type: "found" } : node,
   );
+  let way = $state(labels);
   let count = $state(grown ? all.length / 2 : all.length);
   const nodes = $derived(all.slice(0, count));
   const edges = $derived(RESIZE.edges.slice(0, count - 1));
@@ -25,11 +26,17 @@
   <button type="button" onclick={() => (count = all.length)}>
     Add the rest
   </button>
+  <button
+    type="button"
+    onclick={() => (way = way === "plain" ? "pills" : "plain")}
+  >
+    Names in the other way
+  </button>
   <GraphView
     {nodes}
     {edges}
     {layout}
-    {labels}
+    labels={way}
     label="Resize"
     layoutOptions={{ center: ["n0"] }}
     graphStyle={{ nodeTypes: { found: { color: "#d000d0", size: 11 } } }}

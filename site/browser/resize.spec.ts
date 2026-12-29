@@ -270,3 +270,38 @@ test("in a view that the user has zoomed out, after a lower drawing and back eve
   await settled(page);
   await expect.poll(() => lostOf(page, before)).toEqual([]);
 });
+
+test("what changes while the drawing is low costs no name when it is as high as before", async ({
+  page,
+}) => {
+  await visit(page, "radial-plain");
+  const before = await named(page);
+  await size(page, LOW);
+  await settled(page);
+  const other = page.getByRole("button", { name: "Names in the other way" });
+  for (let i = 0; i < 2; i += 1) {
+    await other.click();
+    await settled(page);
+  }
+  await expect
+    .poll(async () => (await lostOf(page, before)).length)
+    .toBeGreaterThan(0);
+  await size(page, WHOLE);
+  await settled(page);
+  await expect.poll(() => lostOf(page, before)).toEqual([]);
+});
+
+test("in a view that the user has zoomed out, steps that are each a little smaller or larger cost no name", async ({
+  page,
+}) => {
+  await visit(page, "radial-plain");
+  await wheel(page, drawing(page));
+  await settled(page);
+  const before = await named(page);
+  // From one to the next less than a quarter, by which alone the names were not chosen anew
+  for (const height of [280, 225, 290, WHOLE[1]]) {
+    await size(page, [WHOLE[0], height]);
+    await settled(page);
+  }
+  await expect.poll(() => lostOf(page, before)).toEqual([]);
+});

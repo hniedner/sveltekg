@@ -57,6 +57,7 @@ test("another size and other pixels of the screen have all drawn at once: its ca
     { resized: () => undefined },
     { sight: () => done.push("sight") } as never,
     element,
+    { sample: document.createElement("span"), rest: () => undefined },
   );
   done.length = 0;
   const all = ["resize true", "sight", "refresh"];
@@ -70,4 +71,27 @@ test("another size and other pixels of the screen have all drawn at once: its ca
   resize();
   ratio(3);
   expect(done).toEqual([]);
+});
+
+test("once a size is at rest the graph is fitted into it, and then the names that are left are chosen", async () => {
+  const { resize } = screen();
+  const done: string[] = [];
+  const element = document.createElement("div");
+  for (const side of ["clientWidth", "clientHeight"])
+    Object.defineProperty(element, side, { value: 100 });
+  const end = followSize(
+    { resize: () => undefined, refresh: () => undefined },
+    { resized: () => done.push("fitted") },
+    { sight: () => undefined } as never,
+    element,
+    {
+      sample: document.createElement("span"),
+      rest: () => void done.push("names"),
+    },
+  );
+  resize();
+  resize();
+  expect(done).toEqual([]);
+  await vi.waitFor(() => expect(done).toEqual(["fitted", "names"]));
+  end();
 });
