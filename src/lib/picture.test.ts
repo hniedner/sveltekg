@@ -140,7 +140,9 @@ test("where the browser never answers, the picture is written another way after 
   const blob = await taken;
   expect(blob.type).toBe("image/png");
   expect(await blob.text()).toBe("at once");
-  expect(warned).toHaveBeenCalledOnce();
+  expect(warned.mock.calls).toEqual([
+    [expect.stringMatching(/^SvelteKG: the browser has not answered/)],
+  ]);
   asked[0](picture);
   expect(await taken).toBe(blob);
   // The next one is asked for as ever

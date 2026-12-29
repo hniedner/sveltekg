@@ -88,7 +88,7 @@ const patienceFor = ({ width, height }: HTMLCanvasElement) =>
 const BASE = ";base64,";
 // The same picture, but the page stands still until it is written
 function atOnce(canvas: HTMLCanvasElement): Blob {
-  const url = canvas.toDataURL("image/png");
+  const url = canvas.toDataURL();
   const from = url.indexOf(BASE);
   if (from < 0) return refuse("large");
   const text = atob(url.slice(from + BASE.length));
