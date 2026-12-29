@@ -432,6 +432,28 @@ const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
       expect(parent.y === child.y || parent.x === child.x).toBe(true);
     },
   ],
+  [KEYS.paneAtRest]: [
+    "the graph is laid out anew once after the text has been opened and closed, and not before a while has passed",
+    async (key) => {
+      const props = { nodes: NODES, edges: EDGES };
+      const stage = await mounted(codeOf(key), props);
+      stage.since();
+      const box = document.querySelector("details")!;
+      vi.useFakeTimers();
+      try {
+        box.dispatchEvent(new Event("toggle"));
+        vi.advanceTimersByTime(200);
+        box.dispatchEvent(new Event("toggle"));
+        vi.advanceTimersByTime(200);
+        expect(stage.since()).toEqual([]);
+        vi.advanceTimersByTime(100);
+        flushSync();
+        expect(stage.since()).toEqual(["show heart chest", "fit"]);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  ],
   [KEYS.policy]: [
     "with stand-ins for SvelteKit: the policy lets the style of its route announcer, and no other",
     async (key) => {

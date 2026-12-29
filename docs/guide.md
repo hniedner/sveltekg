@@ -652,6 +652,9 @@ keyboard's focus that has changed, while SvelteDT 1.3 stays with the row under a
 With `spotlight={pointed}` in place of `pointedNode` all but the node and its neighbours is muted, which is much movement
 for a mouse that runs down a table.
 
+A mouse that leaves the table clears what both share, also the mark of a node that the keyboard is on. Where your users work
+with both at once, keep one variable for what each side has told, and give each side the other's.
+
 SvelteDT's guide [Link the table with a second view](https://github.com/hniedner/sveltedt/blob/main/docs/guides/linked-views.md)
 goes on from here, with a server's rows and a search that both follow.
 
@@ -736,8 +739,8 @@ With `prefers-reduced-motion` nothing glides, and a notice stands until a `force
 
 ## What it costs
 
-`GraphView` adds about 18 kB to a page (compressed, without Svelte). The drawing and the layouts, about 168 kB, are loaded when a
-graph is shown.
+`GraphView` adds about 24 kB to a small page that is built with Svelte (compressed), and `GraphLegend` 2 more. The drawing and the
+layouts, about 173 kB, are loaded when a graph is shown.
 
 It is drawn with WebGL2 by [sigma](https://www.sigmajs.org/), for graphs of a few thousand nodes. On a fast Mac 2,000 are on the screen
 with their labels in less than half a second, 5,000 in less than one. On Windows the first graph that a browser shows takes longer,
@@ -799,6 +802,9 @@ Import the stylesheet once, in the layout of your application for example:
 import "@coding_doc/sveltekg/styles.css";
 ```
 
+Import it there also where you load the graph itself later, by `import()`. In an application whose styles came with that part
+WebKit wrote "ResizeObserver loop completed with undelivered notifications" into the console, and no longer once they were there first.
+
 `--skg-height` is the height of the drawing; it is as wide as the element around it. As a percentage it is the height of the
 graph with the line of its text, as a share of the element around it.
 Set the tokens on `:root` for all graphs, or
@@ -854,6 +860,60 @@ pane's height:
   step. The graph is then laid out for the new shape and shown whole. That gives up where nodes were dragged to and the
   view that the user had, so do not call it for each step of a divider.
 
+**Names that stay away after a change of size.** When the drawing becomes smaller and then as large as before, some names can
+stay away, in a crowded graph up to half of them: after a window was narrow for a while, by a divider, or in a pane like this
+one when "Graph as text" is opened and closed. The nodes are all there, and the text has every name. Zooming in brings names
+back, `fit()` does not, and `relayout()` brings back those that were there. This has it called once the size has come to rest:
+
+```svelte
+<script lang="ts">
+  import {
+    GraphView,
+    type GraphEdge,
+    type GraphNode,
+  } from "@coding_doc/sveltekg";
+
+  let { nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] } = $props();
+  let graph = $state<GraphView>();
+  let waiting: ReturnType<typeof setTimeout> | undefined;
+
+  // Not for each size on the way: once none has come for a while
+  function relayoutAtRest() {
+    clearTimeout(waiting);
+    waiting = setTimeout(() => graph?.relayout(), 300);
+  }
+
+  function hearSize(pane: HTMLElement) {
+    let last = "";
+    const observer = new ResizeObserver(() => {
+      const size = `${pane.clientWidth} x ${pane.clientHeight}`;
+      // A pane that is hidden has no size, and mostly the same as before when it is shown again
+      if (pane.clientWidth === 0 || size === last) return;
+      if (last) relayoutAtRest();
+      last = size;
+    });
+    observer.observe(pane);
+    return () => {
+      observer.disconnect();
+      clearTimeout(waiting);
+    };
+  }
+</script>
+
+<!-- "Graph as text", opened or closed, changes the drawing's height and not the pane's -->
+<div class="pane" {@attach hearSize} ontogglecapture={relayoutAtRest}>
+  <GraphView
+    bind:this={graph}
+    {nodes}
+    {edges}
+    label="Anatomy"
+    layout="radial"
+  />
+</div>
+```
+
+It gives up dragged nodes and the user's own view each time. Where these matter more, offer a button that calls `relayout()`.
+
 **At another scale, and in a shadow root.** The page may be zoomed, moved to another screen, or show the graph larger or smaller by
 CSS `zoom` or `transform: scale()`; a rotated one is not reckoned with. Under `zoom` hand `GraphMenu` a
 point that is divided by it, as it stands at its point times the zoom of what it is in. In an open shadow root, import the stylesheet there;
@@ -861,7 +921,7 @@ in a closed one clicks on the drawing do nothing.
 
 **A graph that is hidden, or gets another shape.** Hide it by CSS, as with `display: none`, and not by `{#if}`, which forgets where
 nodes were dragged to, the view, the node the keyboard was on and whether the text is open. When the drawing gets another shape, a graph
-that is shown whole is so again, but its nodes keep their arrangement. `relayout()` makes one for the new shape, and takes
+that is shown whole is so again, but its nodes keep their arrangement, and some names can stay away (see above). `relayout()` makes one for the new shape, and takes
 dragged nodes back.
 
 The graph and its parts follow the page's `color-scheme`, also when it changes while they are shown; a page that sets none is

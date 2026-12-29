@@ -20,6 +20,7 @@ export const KEYS = {
   late: "docs/guide.md / Methods / ts 1",
   paneCss: "docs/guide.md / Size, tokens and classes / css 1",
   pane: "docs/guide.md / Size, tokens and classes / svelte 1",
+  paneAtRest: "docs/guide.md / Size, tokens and classes / svelte 2",
   policy: "docs/guide.md / Content-security policy and server render / js 1",
 } as const;
 

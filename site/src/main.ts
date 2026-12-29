@@ -2,6 +2,7 @@ import { hydrate, mount } from "svelte";
 import "@coding_doc/sveltekg/styles.css";
 import "./site.css";
 import App from "./App.svelte";
+import AtRest from "./AtRest.svelte";
 import Changed from "./Changed.svelte";
 import Chooser from "./Chooser.svelte";
 import Controls from "./Controls.svelte";
@@ -94,6 +95,7 @@ else if (page === "props")
 else if (page === "two") mount(Two, { target: document.body });
 else if (page === "radial-room") mount(RadialRoom, { target: document.body });
 else if (page === "readme") mount(Readme, { target: document.body });
+else if (page === "at-rest") mount(AtRest, { target: document.body });
 else if (page.startsWith("pane-"))
   mount(Panes, { target: document.body, props: { page } });
 else if (page.startsWith("png-"))
