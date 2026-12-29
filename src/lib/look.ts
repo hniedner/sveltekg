@@ -201,7 +201,9 @@ function fieldsIn(text: unknown): Fields {
  * rules in a list, and more than 262,144 letters
  */
 export function readLook(text: string): {
+  /** What could be used, for `GraphView` */
   look: GraphLook;
+  /** What could not */
   issues: LookIssue[];
 } {
   const given = fieldsIn(text);

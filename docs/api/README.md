@@ -82,6 +82,56 @@ readonly `Node`[]
 
 [`FoundNodes`](#foundnodes)\<`Node`\>
 
+***
+
+### readLook()
+
+> **readLook**(`text`): `object`
+
+Reads the text of a look, from `writeLook` or from anywhere: pass it on to `GraphView` as `{...look}`. What cannot be used is
+left out and stands in `issues`, also a field of a wrong name, which would do nothing. It throws where the rest would show
+more than was saved, or mean something else: at another version, a `hidden` that is unclear, what is no look, more than 50
+rules in a list, and more than 262,144 letters
+
+#### Parameters
+
+##### text
+
+`string`
+
+#### Returns
+
+##### issues
+
+> **issues**: [`LookIssue`](#lookissue)[]
+
+What could not
+
+##### look
+
+> **look**: [`GraphLook`](#graphlook)
+
+What could be used, for `GraphView`
+
+***
+
+### writeLook()
+
+> **writeLook**(`look`): `string`
+
+A look as text, for `readLook`. It throws where something of it would not come back the same: a layout function, the ids in
+`center`, a `Set`, a field that no look has. What is `undefined` is not written
+
+#### Parameters
+
+##### look
+
+[`GraphLook`](#graphlook)
+
+#### Returns
+
+`string`
+
 ## Interfaces
 
 ### EdgeStyle
@@ -375,7 +425,7 @@ As `nodeTypes`, for edges
 
 ##### graphStyle?
 
-> `optional` **graphStyle?**: [`GraphStyle`](#graphstyle-1)
+> `optional` **graphStyle?**: [`GraphStyle`](#graphstyle-2)
 
 The same as `GraphView` has
 
@@ -418,6 +468,69 @@ With it each entry of a type is a button that shows and hides that type, and tho
 > `optional` **typeLabels?**: [`GraphTypeLabels`](#graphtypelabels)
 
 The text of a type, which is the type itself where there is none. `GraphView` takes the same
+
+***
+
+### GraphLook
+
+The look of a graph as plain data, to be stored by `writeLook` and read by `readLook`. Its names are those of the props of
+`GraphView`. What belongs to the data, as ids and places, is not in it
+
+#### Properties
+
+##### controls?
+
+> `readonly` `optional` **controls?**: `boolean`
+
+Whether the drawing has its buttons
+
+##### draggable?
+
+> `readonly` `optional` **draggable?**: `boolean`
+
+Whether nodes can be dragged
+
+##### gestures?
+
+> `readonly` `optional` **gestures?**: `"drawing"` \| `"shared"`
+
+Whose the wheel and one finger are
+
+##### graphStyle?
+
+> `readonly` `optional` **graphStyle?**: [`GraphStyle`](#graphstyle-2)
+
+With at most 50 rules for nodes and 50 for edges
+
+##### hidden?
+
+> `readonly` `optional` **hidden?**: [`GraphHiddenTypes`](#graphhiddentypes)
+
+The types that are not shown. A text in which it is unclear is refused
+
+##### labels?
+
+> `readonly` `optional` **labels?**: `"off"` \| `"plain"` \| `"pills"`
+
+How the names of the nodes are written
+
+##### layout?
+
+> `readonly` `optional` **layout?**: [`GraphLayout`](#graphlayout)
+
+One by its name: a function of the application's own is no data
+
+##### layoutOptions?
+
+> `readonly` `optional` **layoutOptions?**: `Omit`\<[`LayoutOptions`](#layoutoptions-2), `"center"`\>
+
+Without `center`, which has ids
+
+##### typeLabels?
+
+> `readonly` `optional` **typeLabels?**: [`GraphTypeLabels`](#graphtypelabels)
+
+The words for the types
 
 ***
 
@@ -1118,7 +1231,7 @@ all on a phone: one finger that comes down on the drawing would not get past it.
 
 ##### graphStyle?
 
-> `optional` **graphStyle?**: [`GraphStyle`](#graphstyle-1)
+> `optional` **graphStyle?**: [`GraphStyle`](#graphstyle-2)
 
 The look of the graph, for all nodes and edges and by type. As with `nodes`, another object or function is another
 look, which costs work: keep one while it says the same. This holds for the callbacks that answer for a node or
@@ -1159,7 +1272,7 @@ the graph grows. While its first answer is awaited a notice stands in place of t
 
 ##### layoutOptions?
 
-> `optional` **layoutOptions?**: [`LayoutOptions`](#layoutoptions-1)
+> `optional` **layoutOptions?**: [`LayoutOptions`](#layoutoptions-2)
 
 What the layouts read besides the graph
 
@@ -1465,6 +1578,26 @@ alike. With edges from parent to child `TB` and `LR` draw the same pictures.
 > `readonly` `optional` **hierarchyTypes?**: readonly `string`[]
 
 For `hierarchy`, `radial` and `auto`: the types of the edges that rank. Without it `hierarchy` ranks along every edge.
+
+***
+
+### LookIssue
+
+What `readLook` has left out of a look
+
+#### Properties
+
+##### field
+
+> `readonly` **field**: `string`
+
+Where it stood, as `graphStyle.nodeTypes.organ.color` or `graphStyle.nodeRules[1].by`. It may hold names from the text: show it as text
+
+##### value
+
+> `readonly` **value**: `unknown`
+
+What stood there
 
 ***
 
@@ -1948,7 +2081,7 @@ readonly `Node`[]
 
 ##### options
 
-[`LayoutOptions`](#layoutoptions-1)
+[`LayoutOptions`](#layoutoptions-2)
 
 #### Returns
 
