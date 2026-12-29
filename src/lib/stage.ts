@@ -36,6 +36,8 @@ interface Hears {
   press(node: GraphNode | undefined): void;
   /** What tells the application that a menu is asked for there, if it listens to that */
   menu(under: Under): Tell;
+  /** Whether a line is dashed or dotted by now: the drawing begins with what these need */
+  dashed(): boolean;
   /** The browser has taken the drawing away, or given it back */
   lost(now: boolean): void;
   /** A layout of the application's own has answered for a graph that is seen */
@@ -129,6 +131,11 @@ function pressing(
   };
 }
 
+const losing = (hears: Hears): Omit<DrawingEvents, keyof Presses> => ({
+  onLost: () => hears.lost(true),
+  onRestored: () => hears.lost(false),
+});
+
 /** Loads the drawing library and draws into the element; returns what ends both */
 export function start(
   element: HTMLElement,
@@ -153,16 +160,19 @@ export function start(
       });
       leaveSize = size.end;
       positions.seen = seenIn(() => own!.ruler(), size);
-      own = createDrawing(element, {
-        ...pressing(
-          pointer,
-          hears,
-          press,
-          dragging(positions, (id, place) => own?.put(id, place)),
-        ),
-        onLost: () => hears.lost(true),
-        onRestored: () => hears.lost(false),
-      });
+      own = createDrawing(
+        element,
+        {
+          ...pressing(
+            pointer,
+            hears,
+            press,
+            dragging(positions, (id, place) => own?.put(id, place)),
+          ),
+          ...losing(hears),
+        },
+        hears.dashed(),
+      );
       const drew = () => size.drew() && positions.awaited !== "anew";
       const clock = framesOf(element);
       hears.ready({ drawing: own, positions, drew, clock });

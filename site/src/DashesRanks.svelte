@@ -10,16 +10,23 @@
   const EDGE_TYPES: GraphStyle["edgeTypes"] = {
     dashed: { color: "#d00000", line: "dashed" },
     dotted: { color: "#0000d0", line: "dotted" },
+    back: { color: "#00a000", line: "dashed" },
   };
-  const ids = ["all", "one", "two", "dashed", "dotted"];
+  const ids = ["all", "one", "two", "dashed", "dotted", "back"];
   const nodes = ids.map((id) => ({ id, label: "" }));
+  const under = (source: string, target: string) => ({
+    source,
+    target,
+    type: "is_a",
+  });
+  // The one that goes back is no part of the hierarchy: it is straight for long at its target
   const edges: GraphEdge[] = [
-    { source: "one", target: "all" },
-    { source: "two", target: "one" },
-    ...["dashed", "dotted"].flatMap((type) => [
-      { source: type, target: "two" },
-      { source: type, target: "all", type },
-    ]),
+    under("one", "all"),
+    under("two", "one"),
+    ...["dashed", "dotted", "back"].map((id) => under(id, "two")),
+    { source: "dashed", target: "all", type: "dashed" },
+    { source: "dotted", target: "all", type: "dotted" },
+    { source: "all", target: "back", type: "back" },
   ];
   const graphStyle: GraphStyle = {
     node: { color: "#808080", size: 6 },
@@ -36,6 +43,7 @@
     label="Dashes"
     controls={false}
     layout="hierarchy"
+    layoutOptions={{ hierarchyTypes: ["is_a"] }}
     {graphStyle}
   />
 </main>

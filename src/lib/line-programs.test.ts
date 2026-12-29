@@ -59,10 +59,13 @@ test.each([undefined, "solid"])(
 );
 
 test.each(["dashed", "dotted"])(
-  "a graph that is drawn with a %s line has other programs for it",
+  "a graph that is drawn with a %s line has other programs for it from the start, which are made once",
   async (line) => {
     const real = await graph({ graphStyle: excluding(line) });
     expect(programs(real)).not.toEqual(SOLID_PROGRAMS);
+    expect(real.sigma.exchanged).toEqual([]);
+    await restyle(real, excluding("dotted", { edge: { line: "dashed" } }));
+    expect(real.sigma.exchanged).toEqual([]);
   },
 );
 

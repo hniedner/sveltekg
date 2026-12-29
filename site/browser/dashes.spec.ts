@@ -140,6 +140,7 @@ test("a line that a layout by ranks bends has its dashes evenly up to its node",
   const lines: [Rgb, dash: number, gap: number][] = [
     [[208, 0, 0], 4, 3],
     [[0, 0, 208], 1, 2],
+    [[0, 160, 0], 4, 3],
   ];
   const shot = () =>
     atRest(page, () => drawing.screenshot({ scale: "css" }).then(String));

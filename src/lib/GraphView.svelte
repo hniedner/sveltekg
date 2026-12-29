@@ -23,7 +23,7 @@
   import { isOne, laidBy, present, type Shown, type Wish } from "./present.js";
   import { optionsOf, start, untracked, type Stage } from "./stage.js";
   import { marksOf } from "./states.js";
-  import { resolveStyles } from "./style.js";
+  import { hasDashes, resolveStyles } from "./style.js";
   import { areTyped, typeLabelsOf, viewWords } from "./type-labels.js";
   import type { GraphViewProps } from "./props.ts";
   import type { GraphEdge, GraphNode, PictureOptions } from "./types.ts";
@@ -204,11 +204,10 @@
     const end = start(element, pointer, {
       press: (node) => keys?.press(node),
       menu: (under) => menuOf(under, menus),
+      dashed: () => hasDashes(styles),
       lost: (now) => (lost = now),
       answered: wake,
-      seen(isOther) {
-        if (wishes.seen(isOther)) wake();
-      },
+      seen: (isOther) => wishes.seen(isOther) && wake(),
       ready: (now) => (stage = now),
       failed: () => (without = "failed"),
     });

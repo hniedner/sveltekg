@@ -1,5 +1,6 @@
 // Dashed and dotted lines. Their programs reckon for each pixel how far along its line it is, which lets a computer without
-// a graphics card draw fewer pictures a second. So a drawing has them from its first such line on, and none without one.
+// a graphics card draw fewer pictures a second. So a drawing has them from its first such line on, and none without one: it
+// begins with them, or is given them.
 //
 // The library takes programs only as it is made. When the browser gives back a drawing that it took away it makes them anew
 // from what it keeps in `internals.primitives`, and the same is done here for those of the edges: so the view, the marks and
@@ -9,7 +10,7 @@ import type Sigma from "sigma";
 import type { EdgePrimitives, generateEdgeProgram } from "sigma/primitives";
 import type { EdgeLayer } from "sigma/rendering";
 import type { DrawnEdge } from "./graph.ts";
-import type { Styles } from "./style.ts";
+import { hasDashes, type Styles } from "./style.js";
 import { SEGMENTS } from "./path-one.ts";
 import type { LineKind } from "./types.ts";
 
@@ -81,14 +82,16 @@ float dashes_far(float t, vec2 source, vec2 target) {
 `;
 
 // The library tells a pixel its t, which runs evenly from one of the line's vertices to the next, as the pixels do. How far
-// along the line that is does not where t is stretched: so it is reckoned at both vertices, and is even between them. The
-// head of the arrow is whole
+// along the line that is does not where t is stretched: there it is reckoned at both vertices, and is even between them.
+// Along ranks that is so in the first two parts and, before a long straight end, at three fifths (path-one.ts): elsewhere
+// once is enough, which a computer without a graphics card needs. The head of the arrow is whole
 const DASHES = `
 float dashes_even() {
-  if (v_kind < 0.5) return dashes_far(v_t, v_source, v_target);
   float passed = v_zoneT * ${SEGMENTS}.0;
   float each = v_t / max(passed, 0.0001);
   float from = floor(passed);
+  bool isStretched = v_kind > 1.5 || from < 2.0 || abs((from + 0.5) * each - 0.58) < 0.04;
+  if (v_kind < 0.5 || !isStretched) return dashes_far(v_t, v_source, v_target);
   return mix(
     dashes_far(from * each, v_source, v_target),
     dashes_far((from + 1.0) * each, v_source, v_target),
@@ -117,14 +120,20 @@ const LAYER: EdgeLayer = {
   attributes: NAMES.map((name) => ({ name, size: 1, type: FLOAT })),
 };
 
-// With what dashed and dotted lines need
-const withDashes = (edges: EdgePrimitives): EdgePrimitives => ({
-  ...edges,
-  layers: [LAYER],
-  variables: Object.fromEntries(
-    NAMES.map((name) => [name, { type: "number", default: 0 } as const]),
-  ),
-});
+/** With what dashed and dotted lines need, if there are such */
+export const withDashes = <Edges extends EdgePrimitives>(
+  edges: Edges,
+  isDashed: boolean,
+): Edges =>
+  isDashed
+    ? {
+        ...edges,
+        layers: [LAYER],
+        variables: Object.fromEntries(
+          NAMES.map((name) => [name, { type: "number", default: 0 } as const]),
+        ),
+      }
+    : edges;
 
 type Generated = ReturnType<typeof generateEdgeProgram>;
 interface Inner {
@@ -161,23 +170,22 @@ function exchange(sigma: Sigma, edges: EdgePrimitives, make: Make): void {
   sigma.refresh({ schedule: true });
 }
 
-const isSolid = ({ line }: Styles["edges"][number]) => line === "solid";
-
 /**
  * To be told of the styles before they are drawn, which it hands back: the first dashed or dotted line among them has the
- * drawing's programs for its edges, which are made of these parts, exchanged for others, made by `make`
+ * drawing's programs for its edges, which are made of these parts, exchanged for others, made by `make`. `isDashed`: it
+ * was made with those
  */
 export function lining(
   sigma: object,
   edges: EdgePrimitives,
   make: Make,
+  isDashed: boolean,
 ): (styles: Styles) => Styles {
-  let isDashed = false;
   return (styles) => {
-    if (!isDashed && !styles.edges.every(isSolid)) {
+    if (!isDashed && hasDashes(styles)) {
       isDashed = true;
       // The library's types tell a drawing from others by the parts that it is made of
-      exchange(sigma as Sigma, withDashes(edges), make);
+      exchange(sigma as Sigma, withDashes(edges, true), make);
     }
     return styles;
   };
