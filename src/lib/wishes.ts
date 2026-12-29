@@ -3,7 +3,7 @@
 // when there is a picture to look at.
 import type { Drawing } from "./drawing-types.ts";
 import type { Positions } from "./layout/positions.ts";
-import { NO_WISH, type Wish } from "./present.js";
+import { isJump, NO_WISH, type Wish } from "./present.js";
 
 type Asked = Omit<Wish, "still">;
 
@@ -76,7 +76,7 @@ export class Wishes {
       this.ask({ zoom: this.zoom + zoom });
       return { ...now, zoom: 0 };
     }
-    drawing.zoom(zoom, still);
+    drawing.zoom(zoom, isJump(now));
     return now;
   }
 
@@ -102,7 +102,12 @@ export class Wishes {
   #again(): void {
     const { to, zoom } = this.#owed;
     if (to !== undefined || (this.#isNew && zoom !== 0))
-      this.#now = { ...after(this.#owed, this.#now), whole: true };
+      this.#now = {
+        ...after(this.#owed, this.#now),
+        whole: true,
+        // Not where something else stood for the graph, behind a notice: the view was nowhere in this one
+        isAgain: this.#picture !== undefined,
+      };
     this.#forget();
   }
 

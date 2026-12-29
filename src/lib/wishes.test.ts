@@ -46,7 +46,7 @@ test("what was done where nobody could see it is done once more after the whole,
   done(wishes, 1);
   wishes.ask({ zoom: 1 });
   expect(wishes.seen(true)).toBe(true);
-  const again = { ...NONE, whole: true, to: "b", zoom: 2 };
+  const again = { ...NONE, whole: true, isAgain: true, to: "b", zoom: 2 };
   expect(done(wishes, 2, true)).toEqual({ now: again, isAgain: false });
   expect(wishes.seen(true)).toBe(true);
   expect(wishes.take()).toEqual(NO_WISH);
@@ -108,7 +108,10 @@ test("what is owed is asked for again once: another size after that has nothing 
   wishes.ask({ to: "a" });
   done(wishes, 1);
   expect(wishes.seen(true)).toBe(true);
-  expect(wishes.take()).toEqual({ ...NO_WISH, to: "a", whole: true });
+  expect(wishes.take()).toEqual({
+    ...NO_WISH,
+    ...{ to: "a", whole: true, isAgain: true },
+  });
   expect(wishes.seen(false)).toBe(false);
 });
 
