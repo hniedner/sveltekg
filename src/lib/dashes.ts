@@ -12,16 +12,8 @@ import type { EdgeLayer } from "sigma/rendering";
 import type { DrawnEdge } from "./graph.ts";
 import { beginAll } from "./programs.js";
 import { hasDashes, type Styles } from "./style.js";
+import { KINDS } from "./line-kinds.js";
 import { SEGMENTS } from "./path-one.js";
-import type { LineKind } from "./types.ts";
-
-// In widths of the line. The gaps between dots are wider than they are, or thin ones run into a line
-const KINDS: Record<LineKind, { readonly dash: number; readonly gap: number }> =
-  {
-    solid: { dash: 0, gap: 0 },
-    dashed: { dash: 4, gap: 3 },
-    dotted: { dash: 1, gap: 2 },
-  };
 
 type Told = Pick<DrawnEdge, "line" | "loopRadius">;
 const ofLine = ({ line, loopRadius }: Told) =>

@@ -198,6 +198,8 @@ package/dist/layout/wanted.d.ts
 package/dist/layout/wanted.js
 package/dist/legible.d.ts
 package/dist/legible.js
+package/dist/line-kinds.d.ts
+package/dist/line-kinds.js
 package/dist/mapped.d.ts
 package/dist/mapped.js
 package/dist/marking.d.ts

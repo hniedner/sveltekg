@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Sided } from "./ground.ts";
+  import { KINDS } from "./line-kinds.js";
   import { outlineOf } from "./outline.js";
   import type { EdgeStyle, NodeStyle } from "./types.ts";
 
@@ -13,6 +14,14 @@
   // A wider line would hide its own arrow head, and the drawing has none thinner
   const lineOf = ({ width }: Pick<EdgeStyle, "width">) =>
     Math.min(12, Math.max(1, width));
+
+  // Three dashes and the gaps between them are 18 widths long: those of a wide line are as short as it takes
+  const LONG = 25;
+  const dashesOf = ({ line }: Pick<EdgeStyle, "line">, width: number) => {
+    const { dash, gap } = KINDS[line];
+    const unit = Math.min(width, LONG / 18);
+    return dash > 0 ? `${dash * unit} ${gap * unit}` : undefined;
+  };
 </script>
 
 {#if node}
@@ -40,7 +49,12 @@
     viewBox="0 -12 40 24"
     aria-hidden="true"
   >
-    <path d="M2 0H27" stroke={edge.color} stroke-width={width} />
+    <path
+      d="M2 0H{2 + LONG}"
+      stroke={edge.color}
+      stroke-width={width}
+      stroke-dasharray={dashesOf(edge, width)}
+    />
     <path d="M27 {-half}L38 0L27 {half}Z" fill={edge.color} />
   </svg>
 {/if}
