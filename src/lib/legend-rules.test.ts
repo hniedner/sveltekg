@@ -319,6 +319,7 @@ test("a value that is an empty text is named, by a word that the application rep
 const pair = (light: string, dark: string) => ({ light, dark });
 // Pairs in the rules only, so that the rules alone have the legend follow the ground
 const PAIRED = {
+  nodeTypes: { organ: { color: "#111111" } },
   nodeRules: [
     {
       ...byRank,
