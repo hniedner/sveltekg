@@ -369,7 +369,7 @@ The words of the legend: its name, and that of each list
 
 > `readonly` **blank**: `string`
 
-A value of a rule that is an empty text
+A type, or a value of a rule, that is an empty text: of a type, what has none
 
 ##### edges
 

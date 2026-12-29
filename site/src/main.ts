@@ -87,7 +87,10 @@ else if (page.startsWith("labels-"))
 else if (page.startsWith("layout-"))
   mount(Layouts, { target: document.body, props: { page } });
 else if (page === "dashes-ranks") mount(DashesRanks, { target: document.body });
-else if (page === "dashes") mount(Dashes, { target: document.body });
+else if (page === "dashes")
+  mount(Dashes, { target: document.body, props: { width: 4 } });
+else if (page === "dashes-wide")
+  mount(Dashes, { target: document.body, props: { width: 12 } });
 else if (page.startsWith("lines-"))
   mount(Lines, { target: document.body, props: { page } });
 else if (page.startsWith("own-"))

@@ -98,7 +98,7 @@ What the types of nodes and edges look like, and what the rules by column say. I
       entries: nodes.map((type, index) => ({
         key: nodeKeys[index],
         toggled: { kind: "node" as const, type },
-        text: textOfType(labels.node, type),
+        text: textOfType(labels.node, type) || words.blank,
         off: hides(hiddenNodes, type),
         samples: [seen({ node: styles.nodes[index] })],
       })),
@@ -109,7 +109,7 @@ What the types of nodes and edges look like, and what the rules by column say. I
       entries: edges.map((type, index) => ({
         key: edgeKeys[index],
         toggled: { kind: "edge" as const, type },
-        text: textOfType(labels.edge, type),
+        text: textOfType(labels.edge, type) || words.blank,
         off: hides(hiddenEdges, type),
         samples: [seen({ edge: styles.edges[index] })],
       })),

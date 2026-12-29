@@ -316,6 +316,21 @@ test("a value that is an empty text is named, by a word that the application rep
   expect(shown()).toEqual([["status", "none", "a"]]);
 });
 
+test("the entry of what has no type is named too", () => {
+  const { unmount } = legendOf(
+    { nodeTypes: { "": {}, organ: {} } },
+    { ontoggle: vi.fn() },
+  );
+  expect(shown()).toEqual([["Nodes", "(empty)", "organ"]]);
+  expect(screen.getByRole("button", { name: "(empty)" })).toBeTruthy();
+  unmount();
+  legendOf(
+    { nodeTypes: { "": {} } },
+    { typeLabels: { node: { "": "Others" } } },
+  );
+  expect(shown()).toEqual([["Nodes", "Others"]]);
+});
+
 const pair = (light: string, dark: string) => ({ light, dark });
 // Pairs in the rules only, so that the rules alone have the legend follow the ground
 const PAIRED = {

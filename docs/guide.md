@@ -44,6 +44,7 @@ answer for a single one, [rules](#by-the-columns-of-your-data) make a look of a 
 - Shapes are `circle`, `square`, `diamond`, `triangle`, `octagon` and `rectangle`.
 - `size` is a node's radius. It and `borderWidth` are used from 0.01 to 200 pixels, the `width` of an edge to 50, and both widths also as 0.
 - `line` is `solid`, `dashed` or `dotted`, which tells edges apart also where colours do not. The head of the arrow is whole, and a loop is always solid.
+  The wider the line, the longer its dashes, up to a width of 4 pixels.
   What it [costs](#what-it-costs) counts only without a graphics card.
 - Colours are hex, or `rgb()` with commas: the drawing is no HTML and knows no CSS variable. A pair of them, as
   `{ light: "#1d4ed8", dark: "#93c5fd" }`, is one [for a light and one for a dark ground](#a-colour-for-light-and-one-for-dark).
@@ -164,7 +165,7 @@ Here the type gives the shape, the status the colour and the uses the size. Give
 - **A scale** takes numbers and texts such as `"12"`, `"-0.5"` or `"1e5"`. Beyond its ends it holds the end. Colours are mixed in between.
 - A rule that cannot be used, or one for a column that no node or edge has, is told to `ondataissue` as `unusable-style` with its place, as `nodeRules 2: domain`. A value that fits nothing is not told.
 - For thousands of nodes with many rules hold the data in `$state.raw`: in a deep `$state` Svelte watches each column of each node on its own, and styling takes many times as long.
-- `GraphLegend` lists each rule under its `label`, or the name of its column: every value with a sample, and a scale with one of each end. Its entries hide nothing:
+- `GraphLegend` lists each rule under its `label`, or the name of its column: every value with a sample, and a scale with one of each end. Also one for a column that your data do not have. Its samples of lines are 12 pixels wide at most. Its entries hide nothing:
   `hidden` knows types only.
 - Say what a rule shows as text too, as the labels do here: a style reaches neither the graph as text nor a reader who cannot tell the colours apart.
 
@@ -268,7 +269,7 @@ A look is plain data: the style, the layout, what is hidden, the words for types
   more than 50 rules in a list, 1,000 styles by type or value in all, 100 faults, or 262,144 letters. Keep the look you have then, and do not draw without `hidden`.
 - **Else it leaves out** what cannot be used, and tells it in `issues`, each with its `field` and `value`. Look at them: a field with a wrong name does nothing, so a `hiden` hides nothing.
 - **`writeLook` throws** where something would not come back the same, as a layout function, a `Set` or `center`.
-- Types and values that your data do not have are kept. What nobody may see must not be in `nodes` and `edges`: a look is no protection.
+- Types and values that your data do not have are kept. What nobody may see must not be in `nodes` and `edges`: a look is no protection. It can also make nodes invisible without hiding them, by a colour that lets all through.
 
 ### Labels
 
@@ -614,6 +615,9 @@ passed over, and is marked again when it is back. Clear it yourself where a pane
 - `hidden` is plain data, which your application can store. Check what comes back from a store before your own code reads it, as the search does here: the graph shows nothing where
   it is unclear, but the legend and the search do not know that.
 - A text hides what has a style by it in `graphStyle`: `"1"` also the type 1, and an empty one what has no type. The number 1 hides only the number.
+  A type that is `null`, as databases have it, is one of its own: `null` in the list hides it, and with it what has no type.
+- An entry of the legend that comes from `graphStyle` stands for the text and the number, and is marked as hidden where the text is in the list. For types that are numbers pass them to
+  the legend as `nodeTypes` or `edgeTypes`.
 - What nobody may see must not be in `nodes` and `edges`: hiding takes it from view, not from the page.
 
 ### All parts together

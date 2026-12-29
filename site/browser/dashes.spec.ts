@@ -35,9 +35,9 @@ async function pieces(drawing: Locator, name: Name) {
   return found;
 }
 
-async function open(page: Page) {
+async function open(page: Page, name = "dashes") {
   const { errors } = watch(page);
-  await page.goto("/?case=dashes");
+  await page.goto(`/?case=${name}`);
   const drawing = page.getByRole("img", { name: /^Dashes: / });
   await expect
     .poll(async () => (await pieces(drawing, "solid")).length)
@@ -91,6 +91,23 @@ test("the first dashed and dotted lines come into the drawing that is there: eve
     .poll(async () => (await pieces(drawing, "dashed")).length)
     .toBe(1);
   expect(errors).toEqual([]);
+});
+
+test("dashes and dots of a wide line are as long as those of one of 4 pixels, so that a short line has gaps too", async ({
+  page,
+}) => {
+  const { drawing, toggle } = await open(page, "dashes-wide");
+  await toggle();
+  await expect
+    .poll(async () => (await pieces(drawing, "dashed")).length)
+    .toBeGreaterThan(6);
+  const dashed = usual(await pieces(drawing, "dashed"));
+  near(dashed.step, 7 * WIDTH, 1);
+  near(dashed.dash, 4 * WIDTH, 2);
+  const dots = usual(await pieces(drawing, "dotted"));
+  near(dots.step, 3 * WIDTH, 1);
+  near(dots.dash, WIDTH, 2);
+  expect(await pieces(drawing, "solid")).toHaveLength(1);
 });
 
 test("the view stays where the user has moved it when the first dashed line comes", async ({
