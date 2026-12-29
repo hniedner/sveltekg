@@ -123,7 +123,9 @@ function writerOn(parts: Omit<Parameters<typeof labels>[1], "element">) {
 }
 
 export function wholeView(data: GraphData, asked: Asked) {
-  const { view: screen, covers = [], way, states = {} } = asked;
+  const { covers = [], way, states = {} } = asked;
+  // Its sides are another's once `resize` has been called
+  const screen = { ...asked.view };
   const positions = placesOf(data, asked);
   const places = new Map(positions.follow());
   const { drawn, runOf, active } = positions;
@@ -278,6 +280,16 @@ export function wholeView(data: GraphData, asked: Asked) {
     choose: () => names.stale(),
     lines,
     padding: PADDING,
+    /**
+     * The view gets another size, as src/lib/follow-size.ts has it: it is drawn in it, and once more when the size is at
+     * rest
+     */
+    resize(to: Screen): void {
+      Object.assign(screen, to);
+      writer!.draw();
+      it.resized();
+      writer!.draw();
+    },
   };
 }
 

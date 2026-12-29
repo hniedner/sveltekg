@@ -12,7 +12,6 @@ import {
   aroundExample,
   KEYS,
   paneExample,
-  lateExample,
   pictureExample,
   pointedTable,
 } from "../../test/doc-fragments.ts";
@@ -25,7 +24,6 @@ const WHOLE: Record<string, [lang: string, code: () => string]> = {
   [KEYS.pointed]: ["svelte", pointedTable],
   [KEYS.around]: ["ts", aroundExample],
   [KEYS.picture]: ["ts", pictureExample],
-  [KEYS.late]: ["ts", lateExample],
 };
 
 const STAND_INS = Object.fromEntries(

@@ -18,6 +18,7 @@ import {
   type Movement,
   type Parts,
 } from "./choice.js";
+import { readGraph } from "./graph.js";
 import { NEARLY } from "./named.js";
 import type { Standing } from "./named.ts";
 import { doPart, finished, type Work } from "./parts.js";
@@ -48,6 +49,9 @@ export class Chooser {
   readonly #parts: Parts;
   readonly #textIn: () => Text;
   #choice = NOTHING;
+  // Those of the time when something other than the size of the view changed last. Names keep to these and not to the last
+  // ones: else those that a smaller view had moved or left out would be missing also when it is as large as before
+  #stood = NOTHING.placed;
   #isStale = true;
   #next: Next | undefined;
   // Room is made for the names of a graph just before they are placed
@@ -78,9 +82,16 @@ export class Chooser {
   /** Texts may be as wide as before word by word and yet be others: all is chosen anew then, whatever else is the same */
   forget(): void {
     this.#choice = { ...this.#choice, by: undefined };
+    this.changed();
+  }
+
+  /** What is drawn is another than before, not only its size: names stay near where they stand now */
+  changed(): void {
+    this.#stood = this.#choice.placed;
     this.stale();
   }
 
+  /** All is chosen anew, as for another size of the view: where names stood in the last one does not count */
   stale(): void {
     this.#isStale = true;
     this.#next = this.#read = undefined;
@@ -89,8 +100,8 @@ export class Chooser {
   moved(now: Movement): void {
     this.#movement = now;
     this.#naming = now.naming ?? this.#naming;
-    this.stale();
     if (now.anew) [this.#choice, this.#isUnseen] = [NOTHING, true];
+    this.changed();
     this.#isHidden ||= now.settling === true;
   }
 
@@ -196,10 +207,13 @@ export class Chooser {
     return lettersAt(letters, this.#parts.sigma.getCamera().ratio);
   }
 
-  #chosen(whole: number, frame: Frame): Work<Choice> {
+  *#chosen(whole: number, frame: Frame): Work<Choice> {
     const text = this.#textIn();
-    const before = { ...this.#choice, read: this.#read };
-    return choose(this.#parts, text, this.#naming, whole, frame, before);
+    const naming = this.#naming;
+    const graph = this.#parts.sigma.getGraph();
+    const read = this.#read ?? readGraph(graph, naming, this.#stood);
+    const before = { ...this.#choice, read };
+    return yield* choose(this.#parts, text, naming, whole, frame, before);
   }
 
   // It is 0 where a side is as long as the margins around the graph: no name has room, and to find that out takes long

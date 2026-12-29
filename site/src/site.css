@@ -143,16 +143,6 @@ button:not([class]) {
   width: 20rem;
 }
 
-/* The guide's pane, of a fixed height that a spec may change */
-.at-rest {
-  inline-size: min(100%, 580px);
-  font-size: 12px;
-}
-.at-rest .pane {
-  --skg-height: 100%;
-  height: var(--pane, 440px);
-}
-
 /* A pane whose size the user sets, and what stands below it. The names have a colour that nothing else there has */
 .panes {
   --skg-label: #ff6600;

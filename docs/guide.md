@@ -479,8 +479,8 @@ that is still loading.
   let edges = $state.raw<GraphEdge[]>([]);
   let graph = $state<GraphView>();
 
-  const keyOf = ({ source, target, type }: GraphEdge) =>
-    JSON.stringify([source, type, target]);
+  const keyOf = ({ source, target, type, label }: GraphEdge) =>
+    JSON.stringify([source, target, type, label]);
 
   async function open({ id }: GraphNode) {
     const more: { nodes: GraphNode[]; edges: GraphEdge[] } = await load(id);
@@ -904,16 +904,6 @@ link.click();
 URL.revokeObjectURL(link.href);
 ```
 
-In rare cases Chromium never answers when it is asked for a picture, and the promise stays open. So do not let your user wait
-without an end:
-
-```ts
-const late = new Promise<never>((_, reject) => {
-  setTimeout(() => reject(new Error("The picture took too long.")), 30_000);
-});
-const picture = await Promise.race([graph.toPng({ whole: true }), late]);
-```
-
 The view goes with the graph while it settles, until the user presses the drawing or the overview map, or zooms, and again
 after `fit()`. When it has settled, or has grown or shrunk, a view that showed all of it and in which nobody has moved anything since glides to
 the whole again if some of the graph is out of sight by then, or if it takes up less than a quarter of the room it could have.
@@ -1073,68 +1063,6 @@ pane's height:
   step. The graph is then laid out for the new shape and shown whole. That gives up where nodes were dragged to and the
   view that the user had, so do not call it for each step of a divider.
 
-**Names that stay away after a change of size.** When the drawing becomes smaller and then as large as before, some names
-can stay away, in a crowded graph up to half of them: after a window was narrow for a while, by a divider, or in a pane like
-this one when "Graph as text" is opened and closed. The nodes are all there, and the text has every name. Zooming in brings
-names back, `fit()` does not, and `relayout()` brings them back in a graph that has not grown. This has it called once the
-size has come to rest:
-
-```svelte
-<script lang="ts">
-  import {
-    GraphView,
-    type GraphEdge,
-    type GraphNode,
-  } from "@coding_doc/sveltekg";
-
-  const { nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] } = $props();
-  let graph = $state<GraphView>();
-  let waiting: ReturnType<typeof setTimeout> | undefined;
-
-  // Not for each size on the way: once none has come for a while
-  function relayoutAtRest() {
-    clearTimeout(waiting);
-    waiting = setTimeout(() => graph?.relayout(), 300);
-  }
-
-  // A menu that opens tells of it by the same event
-  function hearText({ target }: Event) {
-    if (target instanceof HTMLDetailsElement) relayoutAtRest();
-  }
-
-  function hearSize(pane: HTMLElement) {
-    let last = "";
-    const observer = new ResizeObserver(() => {
-      const size = `${pane.clientWidth} x ${pane.clientHeight}`;
-      // A pane that is hidden has no size, and mostly the same as before when it is shown again
-      if (pane.clientWidth === 0 || size === last) return;
-      if (last) relayoutAtRest();
-      last = size;
-    });
-    observer.observe(pane);
-    return () => {
-      observer.disconnect();
-      clearTimeout(waiting);
-    };
-  }
-</script>
-
-<!-- "Graph as text", opened or closed, changes the drawing's height and not the pane's -->
-<div class="pane" {@attach hearSize} ontogglecapture={hearText}>
-  <GraphView
-    bind:this={graph}
-    {nodes}
-    {edges}
-    label="Anatomy"
-    layout="radial"
-  />
-</div>
-```
-
-It gives up dragged nodes and the user's own view each time. A graph that has grown, as by opened nodes, is then laid out as
-if it were the first: its picture can be quite another one, with fewer names or with more. Where that matters, offer a
-button that calls `relayout()` in place of this.
-
 **At another scale, and in a shadow root.** The page may be zoomed, moved to another screen, or show the graph larger or smaller by
 CSS `zoom` or `transform: scale()`; a rotated one is not reckoned with. Under `zoom` hand `GraphMenu` a
 point that is divided by it, as it stands at its point times the zoom of what it is in. In an open shadow root, import the stylesheet there;
@@ -1142,7 +1070,7 @@ in a closed one clicks on the drawing do nothing.
 
 **A graph that is hidden, or gets another shape.** Hide it by CSS, as with `display: none`, and not by `{#if}`, which forgets where
 nodes were dragged to, the view, the node the keyboard was on and whether the text is open. When the drawing gets another shape, a graph
-that is shown whole is so again, but its nodes keep their arrangement, and some names can stay away (see above). `relayout()` makes one for the new shape, and takes
+that is shown whole is so again, but its nodes keep their arrangement, and back in the size it had before it has the names it had there. `relayout()` makes one for the new shape, and takes
 dragged nodes back.
 
 The graph and its parts follow the page's `color-scheme`, also when it changes while they are shown; a page that sets none is
