@@ -131,6 +131,8 @@ test.each([
   "#a1B2c3",
   "#A1b2C3d4",
   "rgb(1,2,3)",
+  // 199 letters, the most
+  `rgb(1,2,3${" ".repeat(189)})`,
   "RGB(255, 0, 128)",
   "rgba(1, 2, 3, 0.5)",
   "Rgba(1,2,3,0)",
@@ -164,6 +166,7 @@ test.each([
   "color-mix(in srgb, #000 50%, #fff)",
   "hsl(0, 100%, 50%)",
   "rgb(1 2 3)",
+  `rgb(1,2,3${" ".repeat(190)})`,
   "rgb(1, 2)",
   "rgb(256, 0, 0)",
   "rgba(1, 2, 3, 1.5)",
