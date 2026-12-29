@@ -91,6 +91,10 @@ What the types of nodes and edges look like, and what the rules by column say. I
   const textOf = (of: string | readonly [number, number]) =>
     typeof of === "string" ? written(of) || words.blank : words.scale(...of);
 
+  // Unchecked data can have the type 0, which is one
+  const named = (of: typeof labels.node, type: string) =>
+    String(textOfType(of, type) ?? "") || words.blank;
+
   const typeLists = $derived([
     {
       key: "node",
@@ -98,7 +102,7 @@ What the types of nodes and edges look like, and what the rules by column say. I
       entries: nodes.map((type, index) => ({
         key: nodeKeys[index],
         toggled: { kind: "node" as const, type },
-        text: textOfType(labels.node, type) || words.blank,
+        text: named(labels.node, type),
         off: hides(hiddenNodes, type),
         samples: [seen({ node: styles.nodes[index] })],
       })),
@@ -109,7 +113,7 @@ What the types of nodes and edges look like, and what the rules by column say. I
       entries: edges.map((type, index) => ({
         key: edgeKeys[index],
         toggled: { kind: "edge" as const, type },
-        text: textOfType(labels.edge, type) || words.blank,
+        text: named(labels.edge, type),
         off: hides(hiddenEdges, type),
         samples: [seen({ edge: styles.edges[index] })],
       })),
