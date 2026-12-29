@@ -259,7 +259,8 @@ test("on a dark page the map, the legend's samples and the PNG have the drawing'
   await expect.poll(async () => isDark(surfaceOf(await bare(page)))).toBe(true);
   const ground = String(surfaceOf(await bare(page)));
   await expect.poll(() => besides(page)).toEqual([ground, ground]);
-  await expect.poll(() => pngSurface(page)).toBe(ground);
+  // A browser that does not answer takes ten seconds (picture.ts)
+  await expect.poll(() => pngSurface(page), { timeout: 20_000 }).toBe(ground);
   // Closer, so that the frame is inside the map
   await page.evaluate(() => {
     const { graph } = window as unknown as { graph: { zoomIn(): void } };

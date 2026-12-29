@@ -892,3 +892,24 @@ test("a picture that is thousands of pixels wide is whole or refused, never a pa
     ),
   ).toEqual([]);
 });
+
+test("where the browser never answers, the same picture comes all the same, and the drawing goes on", async ({
+  page,
+}) => {
+  await page.addInitScript(telling);
+  await page.goto("/?case=png-look");
+  const drawing = page.locator(".skg-drawing");
+  await expect(drawing).toHaveAttribute("aria-busy", "false");
+  const [usual] = await ask(page, { whole: true });
+  await page.evaluate(() => {
+    const { prototype } = HTMLCanvasElement;
+    const own = Reflect.get(prototype, "toBlob") as () => void;
+    prototype.toBlob = () => {
+      // Once
+      prototype.toBlob = own;
+    };
+  });
+  const [silent, next] = await ask(page, { whole: true }, { whole: true });
+  expect(silent).toEqual(usual);
+  expect(next).toEqual(usual);
+});

@@ -876,6 +876,8 @@ They are reached through `bind:this`, in TypeScript with `let graph = $state<Gra
   drawing could not be loaded or a filter failed, while the browser has taken the drawing away, once the graph has left the page, or in a size
   that the browser cannot make. So await it before you take the graph away. While the notice stands that the
   graph is being arranged it waits for the end of that, which for a graph that is hidden comes only once it is shown.
+  In rare cases Chromium never answers when it is asked for a picture: after ten seconds it is then written another way, for which the page stands still, a quarter
+  of a second for a usual picture and some seconds for a very large one.
 
 ```js
 const picture = await graph.toPng({ whole: true });

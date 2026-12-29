@@ -1,6 +1,7 @@
 // The picture of the drawing. The drawing itself is drawn once with the pixels of the picture, read, and drawn as it was,
 // all before the browser shows anything: a second one would ask for one more WebGL context, of which a page has few, and
 // for the whole graph on the graphics card twice.
+import { DEV } from "esm-env";
 import type { Places } from "./layout/place.ts";
 import type { PictureOptions } from "./types.ts";
 
@@ -76,11 +77,35 @@ function usable(sigma: Seen, scale: number): WebGL2RenderingContext {
   return gl?.isContextLost() === false ? gl : refuse("lost");
 }
 
+// Chromium was seen to be asked and never to answer, about once in some thousand pictures (December 2026). The largest that
+// was tried, 24 million pixels, took 3.4 seconds on a very loaded machine
+const PATIENCE = 10_000;
+
+const BASE = ";base64,";
+// The same picture, but the page stands still until it is written
+function atOnce(canvas: HTMLCanvasElement): Blob {
+  const url = canvas.toDataURL("image/png");
+  const from = url.indexOf(BASE);
+  if (from < 0) return refuse("large");
+  const text = atob(url.slice(from + BASE.length));
+  const bytes = Uint8Array.from(text, (letter) => letter.charCodeAt(0));
+  return new Blob([bytes], { type: "image/png" });
+}
+
 const encoded = ({ canvas }: CanvasRenderingContext2D) =>
   new Promise<Blob>((done, fail) => {
-    canvas.toBlob((blob) =>
-      blob ? done(blob) : fail(new Error(REASONS.large)),
-    );
+    const clock = setTimeout(() => {
+      if (DEV)
+        console.warn(
+          "SvelteKG: the browser has not answered with the picture for ten seconds, so it is written another way.",
+        );
+      done(Promise.resolve().then(() => atOnce(canvas)));
+    }, PATIENCE);
+    canvas.toBlob((blob) => {
+      clearTimeout(clock);
+      if (blob) done(blob);
+      else fail(new Error(REASONS.large));
+    });
   });
 
 /** `glimpse` shows the whole of the places until what it returns is called */
