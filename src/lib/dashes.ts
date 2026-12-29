@@ -10,6 +10,7 @@ import type Sigma from "sigma";
 import type { EdgePrimitives, generateEdgeProgram } from "sigma/primitives";
 import type { EdgeLayer } from "sigma/rendering";
 import type { DrawnEdge } from "./graph.ts";
+import { beginAll } from "./programs.js";
 import { hasDashes, type Styles } from "./style.js";
 import { SEGMENTS } from "./path-one.ts";
 import type { LineKind } from "./types.ts";
@@ -159,7 +160,13 @@ function exchange(sigma: Sigma, edges: EdgePrimitives, make: Make): void {
   inner.internals.primitives = { ...inner.internals.primitives, edges };
   const gl = sigma.getWebGLContext();
   if (gl.isContextLost()) return;
-  const made = make(gl, inner.pickingFrameBuffer, sigma, edges);
+  const end = beginAll(gl, (it) => void make(it, null, sigma, edges));
+  let made: Generated;
+  try {
+    made = make(gl, inner.pickingFrameBuffer, sigma, edges);
+  } finally {
+    end();
+  }
   inner.edgeProgram.kill();
   inner.edgeFramePass.kill();
   inner.edgeProgram = made.edgeProgram;
