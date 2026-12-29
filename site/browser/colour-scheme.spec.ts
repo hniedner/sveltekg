@@ -238,12 +238,16 @@ test("on a dark page the hovered node and the keyboard's focus ring stand out fr
     .toBeGreaterThan(RING);
 });
 
+// In two calls: the picture never came twice, and so the trace tells which step is silent
 async function pngSurface(page: Page) {
-  const base64 = await page.evaluate(async () => {
+  const picture = await page.evaluateHandle(() => {
     const { graph } = window as unknown as {
       graph: { toPng(): Promise<Blob> };
     };
-    const bytes = new Uint8Array(await (await graph.toPng()).arrayBuffer());
+    return graph.toPng();
+  });
+  const base64 = await picture.evaluate(async (blob) => {
+    const bytes = new Uint8Array(await blob.arrayBuffer());
     let binary = "";
     for (let i = 0; i < bytes.length; i += 0x8000)
       binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -259,7 +263,8 @@ test("on a dark page the map, the legend's samples and the PNG have the drawing'
   await expect.poll(async () => isDark(surfaceOf(await bare(page)))).toBe(true);
   const ground = String(surfaceOf(await bare(page)));
   await expect.poll(() => besides(page)).toEqual([ground, ground]);
-  await expect.poll(() => pngSurface(page)).toBe(ground);
+  // A browser that does not answer takes ten seconds (picture.ts)
+  await expect.poll(() => pngSurface(page), { timeout: 20_000 }).toBe(ground);
   // Closer, so that the frame is inside the map
   await page.evaluate(() => {
     const { graph } = window as unknown as { graph: { zoomIn(): void } };

@@ -1,6 +1,7 @@
 // The picture of the drawing. The drawing itself is drawn once with the pixels of the picture, read, and drawn as it was,
 // all before the browser shows anything: a second one would ask for one more WebGL context, of which a page has few, and
 // for the whole graph on the graphics card twice.
+import { DEV } from "esm-env";
 import type { Places } from "./layout/place.ts";
 import type { PictureOptions } from "./types.ts";
 
@@ -76,11 +77,41 @@ function usable(sigma: Seen, scale: number): WebGL2RenderingContext {
   return gl?.isContextLost() === false ? gl : refuse("lost");
 }
 
+// Chromium was asked for a picture and no bytes of it ever came, about once in some thousand (December 2026). Which step is
+// silent, writing or reading, is not known: this is for the first. A picture of 24 million pixels took 3.4 seconds on a very
+// loaded machine, and one that is only slow must not be stopped
+const PATIENCE = 10_000;
+const USUAL = 24_000_000;
+const patienceFor = ({ width, height }: HTMLCanvasElement) =>
+  PATIENCE * Math.max(1, (width * height) / USUAL);
+
+const BASE = ";base64,";
+// The same picture, but the page stands still until it is written
+function atOnce(canvas: HTMLCanvasElement): Blob {
+  const url = canvas.toDataURL("image/png");
+  const from = url.indexOf(BASE);
+  if (from < 0) return refuse("large");
+  const text = atob(url.slice(from + BASE.length));
+  // `from` would make a list of all letters first, which takes gigabytes for a large picture
+  const bytes = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i += 1) bytes[i] = text.charCodeAt(i);
+  return new Blob([bytes], { type: "image/png" });
+}
+
 const encoded = ({ canvas }: CanvasRenderingContext2D) =>
   new Promise<Blob>((done, fail) => {
-    canvas.toBlob((blob) =>
-      blob ? done(blob) : fail(new Error(REASONS.large)),
-    );
+    const clock = setTimeout(() => {
+      if (DEV)
+        console.warn(
+          "SvelteKG: the browser has not answered with the picture for a long time, so it is written another way.",
+        );
+      done(Promise.resolve().then(() => atOnce(canvas)));
+    }, patienceFor(canvas));
+    canvas.toBlob((blob) => {
+      clearTimeout(clock);
+      if (blob) done(blob);
+      else fail(new Error(REASONS.large));
+    });
   });
 
 /** `glimpse` shows the whole of the places until what it returns is called */
