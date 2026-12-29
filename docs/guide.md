@@ -45,6 +45,7 @@ answer for a single one, [rules](#by-the-columns-of-your-data) make a look of a 
 - `size` is a node's radius. It and `borderWidth` are used from 0.01 to 200 pixels, the `width` of an edge to 50, and both widths also as 0: a border is gone then, and an edge is as thin as a line can be drawn.
 - `line` is `solid`, `dashed` or `dotted`, which tells edges apart also where colours do not. The head of the arrow is whole, and a loop is always solid.
   The wider the line, the longer its dashes, from a width of 1 pixel up to one of 4.
+  On a page zoomed out to 50 % on an ordinary screen a thin solid line can look broken too, so tell the types apart by colour as well.
   What it [costs](#what-it-costs) counts only without a graphics card.
 - Colours are hex, or `rgb()` with commas: the drawing is no HTML and knows no CSS variable. A pair of them, as
   `{ light: "#1d4ed8", dark: "#93c5fd" }`, is one [for a light and one for a dark ground](#a-colour-for-light-and-one-for-dark).
@@ -889,7 +890,7 @@ They are reached through `bind:this`, in TypeScript with `let graph = $state<Gra
   ```
 
 - `toPng({ whole, scale, surface })` promises a `Blob`, a PNG picture of what is in view with its labels, or with `whole: true`
-  of the whole graph. `scale` is its pixels to one of the page, 2 if it is not given, and `surface: false` leaves the
+  of the whole graph. `scale` is its pixels to one of the page, before any CSS `zoom` or `transform`, 2 if it is not given, and `surface: false` leaves the
   background out. It is rejected with an `Error` that says why where there can be none: without WebGL2, without nodes, where the
   drawing could not be loaded or a filter failed, while the browser has taken the drawing away, once the graph has left the page, or in a size
   that the browser cannot make. So await it before you take the graph away. While the notice stands that the
@@ -1037,7 +1038,7 @@ pane's height:
 /* The divider sets the height, as one of its own, by flex or by a grid */
 .pane {
   --skg-height: 100%;
-  height: 40vh;
+  height: max(40vh, 15rem);
 }
 ```
 
@@ -1057,6 +1058,8 @@ pane's height:
   pane, a line of your own above the graph has its room first.
 - Write the percentage alone. A share of an element that has no height of its own, or one in a `calc()` with a length, counts as
   not set: the drawing then has 24rem.
+- Give the pane a least height, as the 15rem above, and the divider too: a share of the window is little on a page zoomed to 400 %.
+  In a drawing lower than about 120 pixels nodes become too small to be seen, and one lower than 60 is upside down.
 - With `controls="below"` the buttons have a line of their own there, and no name is covered by them.
 - While the divider moves, the graph is drawn for each size and laid out for none. The whole stays in view until the user
   moves the view; then theirs is kept.
@@ -1067,7 +1070,8 @@ pane's height:
   view that the user had, so do not call it for each step of a divider.
 
 **At another scale, and in a shadow root.** The page may be zoomed, moved to another screen, or show the graph larger or smaller by
-CSS `zoom` or `transform: scale()`; a rotated one is not reckoned with. Under `zoom` hand `GraphMenu` a
+CSS `zoom` or `transform: scale()`; a rotated one is not reckoned with. Enlarged by CSS the drawing is
+a little soft; enlarged by the browser's own zoom it is sharp. Under `zoom` hand `GraphMenu` a
 point that is divided by it, as it stands at its point times the zoom of what it is in. In an open shadow root, import the stylesheet there;
 in a closed one clicks on the drawing do nothing.
 
@@ -1091,7 +1095,8 @@ out from either by more than 3 to 1. What you set stays as you set it:
   goes by its labels, which are white on a dark page: nodes that are hovered or muted, the edges and the pairs then look as on a dark
   one. Where the page is otherwise than its scheme, set `--skg-label` too. A picture of `toPng` without its surface has the colours of the drawing.
 
-In Chrome and Edge before 123 and Safari before 17.5, which lack CSS `light-dark()`, the drawing stays light.
+In Chrome and Edge before 123 and Safari before 17.5, which lack CSS `light-dark()`, the drawing stays light. There neither token goes by the other: on a dark page
+set `--skg-drawing` and `--skg-label` both, or names can have the colour of their ground, and give no token a `light-dark()` of your own.
 
 The class `skg-minimap` is for you, to put the overview map elsewhere or give it another size. Set its width and its height: with one
 of them the other goes with it, in the proportion of 20 to 13. The other `skg-*` classes are the
@@ -1147,5 +1152,6 @@ up to 5,000 nodes and edges together and up to 500,000 letters, counted as they 
 1,000 letters, and a type, the label of an edge and a name at the other end of one with their first 200. With 2,000 nodes and 3,000 edges that is about 40 kB, compressed. A larger graph has its
 summary there, so put what matters of it in a `<noscript>` of your own if it is to be read without a script. The buttons over the
 drawing come with the script, the room for it is kept from the start, and the drawing is `aria-busy` until it is there. Where
-scripts are off the drawing, the search and the choice of layouts are hidden, and the text can be opened. A legend
+scripts are off the drawing, the search and the choice of layouts are hidden, and the text can be opened. Chrome and Edge before 120 leave them there, and
+they do nothing. A legend
 stays to be read, and where it filters its buttons do nothing.
