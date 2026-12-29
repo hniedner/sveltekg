@@ -1,8 +1,6 @@
 # @coding_doc/sveltekg
 
-## 0.3.0-rc.0
-
-**A candidate: it is on npm under the tag `rc`, and becomes 0.3.0 if nobody finds a fault in it.** Try it with `npm install @coding_doc/sveltekg@rc`; without `@rc` you get 0.2.1.
+## 0.3.0
 
 `GraphSearch` finds edges and has two switches, pills are seen, and a view that shows the whole graph goes on showing it when the graph changes. Update from 0.2.1 as usual; what follows says what looks or behaves otherwise without a change of yours.
 
