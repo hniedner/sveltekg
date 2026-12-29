@@ -196,6 +196,8 @@ package/dist/layout/state.d.ts
 package/dist/layout/state.js
 package/dist/layout/wanted.d.ts
 package/dist/layout/wanted.js
+package/dist/legend-rules.d.ts
+package/dist/legend-rules.js
 package/dist/legible.d.ts
 package/dist/legible.js
 package/dist/line-kinds.d.ts

@@ -29,7 +29,7 @@ export interface StyleRules {
     ((node: GraphNode) => SomeOf<NodeStyle> | undefined) | undefined;
   readonly edgeStyle?:
     ((edge: GraphEdge) => SomeOf<EdgeStyle> | undefined) | undefined;
-  /** What is so for all and by type alone, as the legend shows it: rules by column are not looked at */
+  /** What is so for all and by type alone, as the legend shows types: rules by column are not looked at */
   readonly typesOnly?: boolean | undefined;
   /** The data with what is hidden, where that is more: a rule may be about nothing that is shown */
   readonly all?: GraphData | undefined;
@@ -224,6 +224,14 @@ export const hasDashes = ({ edges }: Styles): boolean =>
   edges.some(({ line }) => line !== "solid");
 
 const unheard: Report = () => undefined;
+
+/** How nodes and edges look that have no type, and nothing but these said of them */
+export const looksOf = (graphStyle: GraphStyle | undefined) => ({
+  node: (look: Partial<NodeStyle>): NodeStyle =>
+    merge(NODE, [[read(graphStyle, "node", unheard)], [look]], unheard),
+  edge: (look: Partial<EdgeStyle>): EdgeStyle =>
+    merge(EDGE, [[read(graphStyle, "edge", unheard)], [look]], unheard),
+});
 
 // The rules by column of the look, checked once
 function ruledBy(

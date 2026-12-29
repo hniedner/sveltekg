@@ -6,10 +6,14 @@
 
   interface Props {
     /** Of a node or of an edge */
-    sample: { node?: Sided<NodeStyle>; edge?: Sided<EdgeStyle> };
+    sample: {
+      node?: Sided<NodeStyle>;
+      edge?: Sided<EdgeStyle>;
+      share?: number;
+    };
   }
   const { sample }: Props = $props();
-  const { node, edge } = $derived(sample);
+  const { node, edge, share } = $derived(sample);
 
   // A wider line would hide its own arrow head, and the drawing has none thinner
   const lineOf = ({ width }: Pick<EdgeStyle, "width">) =>
@@ -25,7 +29,7 @@
 </script>
 
 {#if node}
-  {const outline = $derived(outlineOf(node))}
+  {const outline = $derived(outlineOf(node, share))}
   <svg
     class="skg-sample"
     width="24"

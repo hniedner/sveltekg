@@ -135,39 +135,6 @@ const TYPED = {
   nodeTypes: { organ: { color: "#111111", size: 12 } },
   edgeTypes: { part_of: { color: "#222222" } },
 };
-const LOOK = { color: "#ff0000" };
-const scaled = { domain: [0, 1], range: { color: ["#ff0000", "#00ff00"] } };
-const RULES = [
-  one("type", "organ", LOOK),
-  one("type", "part_of", LOOK),
-  one("id", "organ", LOOK),
-  one("label", "", LOOK),
-  { by: "type", ...scaled },
-  // Faulty ones: the legend says nothing of them
-  { by: 5 },
-  null,
-];
-const samples = (graphStyle: object) => {
-  const { container, unmount } = render(GraphLegend, {
-    graphStyle: styleWith(graphStyle),
-  });
-  const drawn = [...container.querySelectorAll("svg")].map(
-    (svg) => svg.innerHTML,
-  );
-  unmount();
-  return drawn;
-};
-
-// A guard: green while there are no rules
-test("the legend shows what a type gives and nothing of the rules, and warns of none", () => {
-  const warned = vi.spyOn(console, "warn");
-  const plain = samples(TYPED);
-  expect(plain).toHaveLength(2);
-  expect(samples({ ...TYPED, nodeRules: RULES, edgeRules: RULES })).toEqual(
-    plain,
-  );
-  expect(warned).not.toHaveBeenCalled();
-});
 
 // A guard: green while there are no rules
 test.each(["nodeRules", "edgeRules"])(

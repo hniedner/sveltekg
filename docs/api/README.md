@@ -14,7 +14,7 @@ Chooses the layout. Its props are [GraphLayoutChooserProps](#graphlayoutchooserp
 
 > `const` **GraphLegend**: `Component`
 
-What the types of nodes and edges look like. Its props are [GraphLegendProps](#graphlegendprops).
+What the types of nodes and edges look like, and what the rules by column say. Its props are [GraphLegendProps](#graphlegendprops).
 
 ***
 
@@ -332,6 +332,26 @@ The accessible name of the legend
 > `readonly` **nodes**: `string`
 
 The heading of the node types
+
+##### scale
+
+> `readonly` **scale**: (`from`, `to`) => `string`
+
+What a scale runs between: the two numbers of its `domain`
+
+###### Parameters
+
+###### from
+
+`number`
+
+###### to
+
+`number`
+
+###### Returns
+
+`string`
 
 ***
 
@@ -1570,6 +1590,16 @@ The column. A text, a number, a boolean or a BigInt in it counts; anything else 
 
 The two numbers between which the scale runs. A value beyond them has the look of the nearer one
 
+##### label?
+
+> `readonly` `optional` **label?**: `string`
+
+The heading of the rule in the legend, in place of the column's name
+
+###### Inherited from
+
+`RuleBy.label`
+
 ##### range
 
 > `readonly` **range**: \{ readonly \[Field in string \| number \| symbol\]?: readonly \[Style\[Field\], Style\[Field\]\] \}
@@ -1615,6 +1645,16 @@ The column. A text, a number, a boolean or a BigInt in it counts; anything else 
 > `readonly` `optional` **domain?**: `undefined`
 
 Not beside `values`
+
+##### label?
+
+> `readonly` `optional` **label?**: `string`
+
+The heading of the rule in the legend, in place of the column's name
+
+###### Inherited from
+
+`RuleBy.label`
 
 ##### range?
 
@@ -1815,7 +1855,7 @@ Chooses the layout. Its props are [GraphLayoutChooserProps](#graphlayoutchooserp
 
 > **GraphLegend** = `ReturnType`\<*typeof* [`GraphLegend`](#graphlegend-1)\>
 
-What the types of nodes and edges look like. Its props are [GraphLegendProps](#graphlegendprops).
+What the types of nodes and edges look like, and what the rules by column say. Its props are [GraphLegendProps](#graphlegendprops).
 
 ***
 

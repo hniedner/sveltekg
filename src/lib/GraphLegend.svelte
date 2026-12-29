@@ -1,9 +1,10 @@
 <!--
 @component
-What the types of nodes and edges look like. Its props are {@link GraphLegendProps}.
+What the types of nodes and edges look like, and what the rules by column say. Its props are {@link GraphLegendProps}.
 -->
 <script lang="ts">
   import { passFocusOn } from "./focus.js";
+  import { written } from "./label-text.js";
   import { pressedOnly } from "./press-list.js";
   import GraphSample from "./GraphSample.svelte";
   import { hasPair, sideOf, type Ground } from "./ground.js";
@@ -18,6 +19,7 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
     quiet,
     textsOnce,
   } from "./data.js";
+  import { rulesListed, type Sample } from "./legend-rules.js";
   import { resolveStyles } from "./style.js";
   import { listKeys, textOfType, typeLabelsOf } from "./type-labels.js";
   import type { GraphLegendProps } from "./props.ts";
@@ -65,39 +67,70 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
 
   // What the samples stand on. On a server nobody knows
   let ground = $state<Ground>("light");
-  const isPaired = $derived([...styles.nodes, ...styles.edges].some(hasPair));
-
+  const rules = $derived(rulesListed(graphStyle));
+  const isPaired = $derived(
+    [
+      ...styles.nodes,
+      ...styles.edges,
+      ...rules
+        .flatMap(({ entries }) => entries)
+        .flatMap(({ samples }) => samples)
+        .map((sample) => ("node" in sample ? sample.node : sample.edge)),
+    ].some(hasPair),
+  );
   const keysOf = listKeys();
   const nodeKeys = $derived(keysOf(nodes));
   const edgeKeys = $derived(keysOf(edges));
   const hiddenNodes = $derived(new Set(keysIn(quiet(() => hidden?.node))));
   const hiddenEdges = $derived(new Set(keysIn(quiet(() => hidden?.edge))));
 
+  const seen = (sample: Sample) =>
+    "node" in sample
+      ? { ...sample, node: sideOf(sample.node, ground) }
+      : { edge: sideOf(sample.edge, ground) };
+  const textOf = (of: string | readonly [number, number]) =>
+    typeof of === "string" ? written(of) : words.scale(...of);
+
+  const typeLists = $derived([
+    {
+      key: "node",
+      name: words.nodes,
+      entries: nodes.map((type, index) => ({
+        key: nodeKeys[index],
+        toggled: { kind: "node" as const, type },
+        text: textOfType(labels.node, type),
+        off: hides(hiddenNodes, type),
+        samples: [seen({ node: styles.nodes[index] })],
+      })),
+    },
+    {
+      key: "edge",
+      name: words.edges,
+      entries: edges.map((type, index) => ({
+        key: edgeKeys[index],
+        toggled: { kind: "edge" as const, type },
+        text: textOfType(labels.edge, type),
+        off: hides(hiddenEdges, type),
+        samples: [seen({ edge: styles.edges[index] })],
+      })),
+    },
+  ]);
+  // Entries of rules hide nothing: `hidden` knows types only
+  const ruleLists = $derived(
+    rules.map(({ name, entries }, index) => ({
+      key: `rule-${index}`,
+      name,
+      entries: entries.map(({ of, samples }, index) => ({
+        key: String(index),
+        toggled: undefined,
+        text: textOf(of),
+        off: false,
+        samples: samples.map(seen),
+      })),
+    })),
+  );
   const lists = $derived(
-    [
-      {
-        kind: "node" as const,
-        name: words.nodes,
-        entries: nodes.map((type, index) => ({
-          key: nodeKeys[index],
-          type,
-          text: textOfType(labels.node, type),
-          off: hides(hiddenNodes, type),
-          sample: { node: sideOf(styles.nodes[index], ground) },
-        })),
-      },
-      {
-        kind: "edge" as const,
-        name: words.edges,
-        entries: edges.map((type, index) => ({
-          key: edgeKeys[index],
-          type,
-          text: textOfType(labels.edge, type),
-          off: hides(hiddenEdges, type),
-          sample: { edge: sideOf(styles.edges[index], ground) },
-        })),
-      },
-    ].filter(({ entries }) => entries.length > 0),
+    [...typeLists, ...ruleLists].filter(({ entries }) => entries.length > 0),
   );
 
   // An entry that the application moves in the list, as one that sorts the hidden last, would lose the focus
@@ -115,24 +148,31 @@ What the types of nodes and edges look like. Its props are {@link GraphLegendPro
   bind:this={legend}
   {@attach pressedOnly}
 >
-  {#each lists as { kind, name, entries } (kind)}
+  {#each lists as { key, name, entries } (key)}
     <div class="skg-legend-part">
-      <span id="{id}-{kind}">{name}</span>
+      <span id="{id}-{key}">{name}</span>
       <!-- The role is said again for Safari, which takes it from a list without marks -->
-      <ul class="skg-legend-list" role="list" aria-labelledby="{id}-{kind}">
-        {#each entries as { key, type, text, off, sample } (key)}
+      <ul class="skg-legend-list" role="list" aria-labelledby="{id}-{key}">
+        {#each entries as { key, toggled, text, off, samples } (key)}
           <li>
-            {#if ontoggle}
+            {#if ontoggle && toggled}
               <button
                 type="button"
                 class={["skg-entry", "skg-toggle", off && "skg-off"]}
                 aria-pressed={!off}
-                onclick={() => ontoggle({ kind, type: givenOf(type) })}
+                onclick={() =>
+                  ontoggle({ ...toggled, type: givenOf(toggled.type) })}
               >
-                <GraphSample {sample} />{text}
+                {#each samples as sample, index (index)}<GraphSample
+                    {sample}
+                  />{/each}{text}
               </button>
             {:else}
-              <span class="skg-entry"><GraphSample {sample} />{text}</span>
+              <span class="skg-entry">
+                {#each samples as sample, index (index)}<GraphSample
+                    {sample}
+                  />{/each}{text}
+              </span>
             {/if}
           </li>
         {/each}
