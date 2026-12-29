@@ -145,10 +145,14 @@ export interface StateStyles {
 }
 
 // What is under the pointer stands out most from the ground, and what is muted least
-const statesOn = (hovered: string, muted: string): StateStyles => ({
+const statesOn = (
+  hovered: string,
+  muted: string,
+  selected: string,
+): StateStyles => ({
   node: {
     hovered: { borderColor: hovered, borderWidth: 2 },
-    selected: { borderColor: "#f59e0b", borderWidth: 4 },
+    selected: { borderColor: selected, borderWidth: 4 },
     muted: { color: muted },
   },
   edge: {
@@ -156,9 +160,10 @@ const statesOn = (hovered: string, muted: string): StateStyles => ({
     muted: { color: muted },
   },
 });
+// The amber of a selected node is darker on a light ground, to stand out 3 to 1 from it
 const STATES: Record<Ground, StateStyles> = {
-  light: statesOn("#111827", "#e5e7eb"),
-  dark: statesOn("#f9fafb", "#374151"),
+  light: statesOn("#111827", "#e5e7eb", "#d97706"),
+  dark: statesOn("#f9fafb", "#374151", "#f59e0b"),
 };
 
 const inStates = <OfNode, OfEdge>(
