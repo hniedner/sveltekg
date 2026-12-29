@@ -96,6 +96,8 @@
 - With reduced motion, `flyTo` or `fitNodes` in one step with new data shows more around what was asked for than without: the view is first the whole of the new graph, and in 0.2.1 it was not. What was asked for is in view either way.
 - In an application with Svelte's `experimental.async`, a marked match may still come to stand out of sight when other data come.
 - `GraphSearch` keeps the text of the last choice when it is given another data set. Put a `{#key}` around it where that is not wanted.
+- In rare cases Chromium never answers when `toPng()` asks it for a picture, and the promise stays open. The guide shows how an application stops waiting; 0.4.0 will do so by itself.
+- Where a graph is removed within some milliseconds of a change of the page's colour scheme, the console can show an uncaught error of the drawing library. Nothing else happens, and other graphs go on. 0.4.0 repairs it.
 
 ## 0.2.1
 
