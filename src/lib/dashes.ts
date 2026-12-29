@@ -1,0 +1,178 @@
+// Dashed and dotted lines. Their programs reckon for each pixel how far along its line it is, which lets a computer without
+// a graphics card draw fewer pictures a second. So a drawing has them from its first such line on, and none without one.
+//
+// The library takes programs only as it is made. When the browser gives back a drawing that it took away it makes them anew
+// from what it keeps in `internals.primitives`, and the same is done here for those of the edges: so the view, the marks and
+// all else of the drawing stay. This rests on inner ways of sigma 4.1.4, one version of which package.json names, and
+// site/browser/dashes.spec.ts fails where they are others.
+import type Sigma from "sigma";
+import type { EdgePrimitives, generateEdgeProgram } from "sigma/primitives";
+import type { EdgeLayer } from "sigma/rendering";
+import type { DrawnEdge } from "./graph.ts";
+import type { Styles } from "./style.ts";
+import { SEGMENTS } from "./path-one.ts";
+import type { LineKind } from "./types.ts";
+
+// In widths of the line. The gaps between dots are wider than they are, or thin ones run into a line
+const KINDS: Record<LineKind, { readonly dash: number; readonly gap: number }> =
+  {
+    solid: { dash: 0, gap: 0 },
+    dashed: { dash: 4, gap: 3 },
+    dotted: { dash: 1, gap: 2 },
+  };
+
+type Told = Pick<DrawnEdge, "line" | "loopRadius">;
+const ofLine = ({ line, loopRadius }: Told) =>
+  KINDS[loopRadius === undefined ? line : "solid"];
+
+/** What the layer is told of an edge, each a number that its GLSL has by the same name after `v_` */
+export const DASHED = {
+  dash: (edge: Told) => ofLine(edge).dash,
+  gap: (edge: Told) => ofLine(edge).gap,
+};
+const NAMES = Object.keys(DASHED);
+
+/**
+ * How far along its line a place is, in the kinds of path-one.ts, from one of its ends. `t` runs evenly only along the
+ * straight one
+ */
+export const FAR = `
+// By Gauss's rule of five points
+float dashes_bent(float t, vec2 way) {
+  vec4 at = t * vec4(0.0469100771, 0.2307653450, 0.7692346550, 0.9530899229);
+  float middle = one_speed(0.5 * t, way);
+  return t * (0.1184634425 * (one_speed(at.x, way) + one_speed(at.w, way))
+    + 0.2393143353 * (one_speed(at.y, way) + one_speed(at.z, way)) + 0.2844444444 * middle);
+}
+
+// From the end where the longer straight part is: edges share it, and so their dashes lie on each other
+float dashes_ranks(vec2 gone, vec2 way) {
+  float run = max(abs(way.x), 0.000001);
+  float along = clamp(abs(gone.x) / run, 0.0, 1.0);
+  float bent = max(v_rankTo - v_rankFrom, 0.000001);
+  float p = clamp((along - v_rankFrom) / bent, 0.0, 1.0);
+  vec3 q = p * vec3(0.1127017, 0.5, 0.8872983);
+  vec3 across = 6.0 * abs(way.y) * q * (1.0 - q);
+  float arc = p * dot(sqrt(vec3(run * run * bent * bent) + across * across), vec3(0.2777778, 0.4444444, 0.2777778));
+  float far = run * (min(along, v_rankFrom) + max(along - v_rankTo, 0.0)) + arc;
+  float whole = dot(one_ranks_parts(way), vec3(1.0));
+  // Equal parts are not quite so in each pixel
+  return 1.0 - v_rankTo > v_rankFrom + 0.0001 ? whole - far : far;
+}
+
+float dashes_round(vec2 gone, vec2 way) {
+  vec3 parts = one_round_parts(way);
+  float up = clamp(abs(gone.y) / max(parts.y, 0.000001), 0.0, 1.0);
+  float far = up < 0.001 ? -gone.x : up > 0.999 ? parts.x + parts.y + gone.x + parts.x : parts.x + parts.y * up;
+  return parts.x + parts.y + parts.z - far;
+}
+
+float dashes_far(vec2 place, float t, vec2 source, vec2 target) {
+  vec2 way = target - source;
+  vec2 gone = place - source;
+  return v_kind < 0.5 ? dashes_bent(t, way)
+    : v_kind < 1.5 ? dashes_ranks(one_turned(gone), one_turned(way)) : dashes_round(gone, way);
+}
+
+`;
+
+// The library tells a pixel its t, which runs evenly from one of the line's vertices to the next, as the pixels do. How far
+// along the line it is does not: that is reckoned at both vertices, and is even between them. The head of the arrow is whole
+const DASHES = `
+float dashes_at(float t) {
+  return dashes_far(path_one_position(t, v_source, v_target), t, v_source, v_target);
+}
+
+float dashes_even() {
+  float passed = v_zoneT * ${SEGMENTS}.0;
+  float step = v_t / max(passed, 0.0001);
+  float from = floor(passed);
+  return mix(dashes_at(from * step), dashes_at((from + 1.0) * step), passed - from);
+}
+
+vec4 layer_dashes(EdgeContext ctx) {
+  float seen = 1.0;
+  if (v_dash > 0.0 && v_zone < 1.5) {
+    float dash = v_dash * ctx.thickness;
+    float at = mod(dashes_even(), dash + v_gap * ctx.thickness);
+    seen = smoothstep(-ctx.aaWidth, ctx.aaWidth, 0.5 * dash - abs(at - 0.5 * dash));
+  }
+  return vec4(v_color.rgb, v_color.a * seen);
+}
+`;
+
+// As WebGL calls it
+const FLOAT = 5126;
+
+const LAYER: EdgeLayer = {
+  name: "dashes",
+  glsl: FAR + DASHES,
+  uniforms: [],
+  attributes: NAMES.map((name) => ({ name, size: 1, type: FLOAT })),
+};
+
+// With what dashed and dotted lines need
+const withDashes = (edges: EdgePrimitives): EdgePrimitives => ({
+  ...edges,
+  layers: [LAYER],
+  variables: Object.fromEntries(
+    NAMES.map((name) => [name, { type: "number", default: 0 } as const]),
+  ),
+});
+
+type Generated = ReturnType<typeof generateEdgeProgram>;
+interface Inner {
+  readonly pickingFrameBuffer: WebGLFramebuffer | null;
+  readonly internals: { primitives: { readonly edges?: EdgePrimitives } };
+  createEdgeLabelPrograms: () => unknown;
+  edgeProgram: Generated["edgeProgram"];
+  edgeFramePass: Generated["framePass"];
+  edgeVariableEntries: [string, unknown][];
+  edgePathsByName: Map<string, unknown>;
+}
+
+type Make = (
+  gl: WebGL2RenderingContext,
+  pickingBuffer: WebGLFramebuffer | null,
+  sigma: Sigma,
+  edges: EdgePrimitives,
+) => Generated;
+
+// All is drawn anew with the next picture. A drawing that the browser has taken away has them once it is given back
+function exchange(sigma: Sigma, edges: EdgePrimitives, make: Make): void {
+  const inner = sigma as unknown as Inner;
+  inner.internals.primitives = { ...inner.internals.primitives, edges };
+  const gl = sigma.getWebGLContext();
+  if (gl.isContextLost()) return;
+  const made = make(gl, inner.pickingFrameBuffer, sigma, edges);
+  inner.edgeProgram.kill();
+  inner.edgeFramePass.kill();
+  inner.edgeProgram = made.edgeProgram;
+  inner.edgeFramePass = made.framePass;
+  inner.createEdgeLabelPrograms = () => made.createLabelPrograms();
+  inner.edgeVariableEntries = Object.entries(made.variables);
+  inner.edgePathsByName = new Map(made.paths.map((path) => [path.name, path]));
+  sigma.refresh({ schedule: true });
+}
+
+const isSolid = ({ line }: Styles["edges"][number]) => line === "solid";
+
+/**
+ * To be told of the styles before they are drawn, which it hands back: the first dashed or dotted line among them has the
+ * drawing's programs for its edges, which are made of these parts, exchanged for others, made by `make`
+ */
+export function lining(
+  sigma: object,
+  edges: EdgePrimitives,
+  make: Make,
+): (styles: Styles) => Styles {
+  let isDashed = false;
+  return (styles) => {
+    if (!isDashed && !styles.edges.every(isSolid)) {
+      isDashed = true;
+      // The library's types tell a drawing from others by the parts that it is made of
+      exchange(sigma as Sigma, withDashes(edges), make);
+    }
+    return styles;
+  };
+}

@@ -52,10 +52,17 @@ export class FakeSigma {
   readonly settings: Settings;
   /** By which it works out what it draws of each node and edge */
   readonly styles: unknown;
-  /** The parts that its programs are made of */
-  readonly primitives: unknown;
+  /** As the library keeps the parts that its programs are made of, by which it makes them again */
+  readonly internals: { primitives: unknown };
   /** Whether it has been ended */
   isKilled = false;
+  /** Each program for its edges that it was given in place of another, and whether one of them was ended */
+  readonly exchanged: { isKilled: boolean }[] = [];
+  readonly pickingFrameBuffer = null;
+  /** Whether the browser has taken the drawing away */
+  isLost = false;
+  edgeFramePass = { kill: () => undefined };
+  #edgeProgram: { kill(): void } = { kill: () => undefined };
   // Its layer, by which it asks where the drawing is
   readonly mouse = {
     ...emitter(),
@@ -82,8 +89,27 @@ export class FakeSigma {
     container.append(this.mouse.container);
     this.settings = { ...options.settings };
     this.styles = options.styles;
-    this.primitives = options.primitives;
+    this.internals = { primitives: options.primitives };
   }
+
+  get edgeProgram() {
+    return this.#edgeProgram;
+  }
+  set edgeProgram(program: { kill(): void }) {
+    const noted = { isKilled: false };
+    this.exchanged.push(noted);
+    this.#edgeProgram = { kill: () => void (noted.isKilled = true) };
+    void program;
+  }
+
+  /** One that takes all it is told, and makes programs of anything */
+  getWebGLContext = (): unknown =>
+    new Proxy(
+      { isContextLost: () => this.isLost },
+      {
+        get: (own, name): unknown => Reflect.get(own, name) ?? (() => ({})),
+      },
+    );
 
   set(to: Partial<State>): void {
     const next = { ...this.state, ...to };

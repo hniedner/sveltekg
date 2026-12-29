@@ -17,6 +17,7 @@ import { Keys, nodeOf, putNode, type DrawnGraph } from "./graph.js";
 import { drawn, listen, listenToDrags } from "./drawing-events.js";
 import type { Drawing, DrawingEvents } from "./drawing-types.ts";
 import { noWiderThanDots } from "./arrow-head.js";
+import { followSize } from "./follow-size.js";
 import { labelsLater } from "./label-programs.js";
 import { labels } from "./labels.js";
 import { CLOSEST, FURTHEST, keepSingles } from "./legible.js";
@@ -29,17 +30,18 @@ import {
   ofNode,
 } from "./state-fields.js";
 import { marking } from "./marking.js";
-import { OCTAGON } from "./octagon.js";
 import { coversOf } from "./covers.js";
+import { DASHED, lining } from "./dashes.js";
 import { dressed } from "./dress.js";
+import { OCTAGON } from "./octagon.js";
 import { ONE, pathOne } from "./path-one.js";
 import { pictures } from "./picture.js";
 import { beginAll } from "./programs.js";
 import { mapped } from "./mapped.js";
 import { middleOf, PADDING } from "./room.js";
-import { hearRatio, hearSizes } from "./sizing.js";
 import { view } from "./view.js";
 
+// Those that every drawing begins with
 const PRIMITIVES = {
   nodes: {
     shapes: [
@@ -96,6 +98,7 @@ const stylesWith = (size: Singles["size"]) =>
       depth: edgeDepth,
       path: "one",
       ...ONE,
+      ...DASHED,
       head: "arrow",
     },
   }) as const;
@@ -257,25 +260,10 @@ const picturing = (
   };
 };
 
-// Sigma itself follows only the window. The sample tells of another font, for which there is no event. Another size empties
-// sigma's canvases and stretches the one of the labels, so all is drawn at once, before the browser shows that; first the
-// edges have the width for this size. Room for labels takes longer than a frame in a large graph, and a window has another
-// size in each
-const followSize = (
-  sigma: Drawn,
-  { resized }: Pick<ReturnType<typeof view>, "resized">,
-  { sight }: Pick<ReturnType<typeof dressed>, "sight">,
-  ...elements: Parameters<typeof hearSizes>[0]
-) => {
-  const each = () => {
-    // By itself it leaves the canvases as they are where only the pixels of the screen have changed (4.1.2)
-    sigma.resize(true);
-    sight();
-    sigma.refresh();
-  };
-  const ends = [hearSizes(elements, { each, calm: resized }), hearRatio(each)];
-  return () => ends.forEach((end) => end());
-};
+const liningOf = (sigma: Drawn) =>
+  lining(sigma, PRIMITIVES.edges, (...how) =>
+    generateEdgeProgram(...how, true, PRIMITIVES.nodes),
+  );
 
 /** Draws into `container`, whose size it follows. */
 export function createDrawing(
@@ -284,11 +272,11 @@ export function createDrawing(
 ): Drawing {
   const keys = new Keys();
   const dress = dressed(container, keys, () => seen.share());
-  const { graph } = dress;
   // The labels are over the view and come after it
-  const made = make(graph(), container, keys, () => written);
+  const made = make(dress.graph(), container, keys, () => written);
   const { sigma, singles, seen } = made;
-  const nodeAt = (key: string) => nodeOf(graph(), key);
+  const lined = liningOf(sigma);
+  const nodeAt = (key: string) => nodeOf(dress.graph(), key);
   const { follow, leave, press, lift, pinch, measure, ...camera } = seen;
   const gestures = listen(sigma, events, nodeAt, { leave, press, lift, pinch });
   const showGraph = listenToDrags(sigma, events, nodeAt);
@@ -299,7 +287,7 @@ export function createDrawing(
   const leaveSize = followSize(sigma, seen, dress, container, written.sample);
   return {
     show(data, styles, places, movement, runOf) {
-      const made = dress.make(data, styles, places, runOf);
+      const made = dress.make(data, lined(styles), places, runOf);
       measure(styles.size, made, movement.apart, movement.inPixels);
       written.moved(movement);
       showGraph(made);
@@ -307,7 +295,7 @@ export function createDrawing(
     },
     restyle(styles) {
       measure(styles.size);
-      written.restyled(dress.again(styles));
+      written.restyled(dress.again(lined(styles)));
     },
     ...marks,
     ...camera,
@@ -320,7 +308,7 @@ export function createDrawing(
       pointed.moved(!arrived);
       follow(places, arrived, still);
     },
-    put: (id, place) => putNode(graph(), keys.of(id), place),
+    put: (id, place) => putNode(dress.graph(), keys.of(id), place),
     setGestures: (...how) => gestures.choose(...how),
     destroy() {
       leaveSize();

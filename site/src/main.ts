@@ -5,6 +5,8 @@ import App from "./App.svelte";
 import Changed from "./Changed.svelte";
 import Chooser from "./Chooser.svelte";
 import Controls from "./Controls.svelte";
+import Dashes from "./Dashes.svelte";
+import DashesRanks from "./DashesRanks.svelte";
 import Focus from "./Focus.svelte";
 import Gestures from "./Gestures.svelte";
 import Gone from "./Gone.svelte";
@@ -82,6 +84,8 @@ else if (page.startsWith("labels-"))
   mount(Labels, { target: document.body, props: { page } });
 else if (page.startsWith("layout-"))
   mount(Layouts, { target: document.body, props: { page } });
+else if (page === "dashes-ranks") mount(DashesRanks, { target: document.body });
+else if (page === "dashes") mount(Dashes, { target: document.body });
 else if (page.startsWith("lines-"))
   mount(Lines, { target: document.body, props: { page } });
 else if (page.startsWith("own-"))

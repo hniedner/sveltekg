@@ -116,6 +116,7 @@ export function lookOf(
     run,
     color,
     width,
+    line: edges[index].line,
     full: lookAt(FULL).width,
     // What it was before another style goes
     curvature: undefined,

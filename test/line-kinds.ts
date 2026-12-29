@@ -17,7 +17,7 @@ interface Parts {
 
 /** What the programs for edges of one drawing of the library are made of */
 export function edgeProgramsOf(sigma: FakeSigma) {
-  const { edges } = sigma.primitives as { readonly edges: Parts };
+  const { edges } = sigma.internals.primitives as { readonly edges: Parts };
   const names = (parts: Named = []) => parts.map(({ name }) => name);
   return {
     paths: names(edges.paths),
