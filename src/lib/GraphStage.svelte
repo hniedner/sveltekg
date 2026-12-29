@@ -2,6 +2,7 @@
 <script lang="ts">
   import { onMount, untrack, type Snippet } from "svelte";
   import type { Drawing } from "./drawing.ts";
+  import { passFocusOn } from "./focus.js";
   import GraphControls from "./GraphControls.svelte";
   import type { GraphViewMessages } from "./types.ts";
 
@@ -30,24 +31,42 @@
   const isBelow = $derived(controls === "below");
 
   // The names are chosen for what lies over the drawing, of whose change the drawing does not hear by itself
-  let last = untrack(() => isBelow);
+  const isOver = $derived(controls !== false && !isBelow);
+  let last = untrack(() => isOver);
   $effect(() => {
-    if (isBelow === last) return;
-    last = isBelow;
+    if (isOver === last) return;
+    last = isOver;
     untrack(() => drawing)?.covered();
+  });
+
+  // Over the drawing or under it they are others: the one that has the focus passes it on to the same one there
+  let stage = $state<HTMLElement>();
+  const buttonsNow = () => [
+    ...stage!
+      .closest(".skg")!
+      .querySelectorAll<HTMLElement>(".skg-controls > button"),
+  ];
+  $effect.pre(() => {
+    void [isOver, isBelow];
+    const view = untrack(() => stage)?.closest<HTMLElement>(".skg");
+    if (!view) return;
+    const at = buttonsNow().findIndex((button) => button.matches(":focus"));
+    passFocusOn(view, () => buttonsNow()[at]?.focus({ preventScroll: true }));
   });
 </script>
 
 {#snippet buttons()}
   {#if isOffered}
-    <GraphControls {words} {isBelow} {onzoom} {onwhole} />
+    <GraphControls {words} {onzoom} {onwhole} />
   {/if}
 {/snippet}
 
-<div class="skg-stage">
+<div class="skg-stage" bind:this={stage}>
   {@render children()}
   {#if !isBelow}{@render buttons()}{/if}
   {@render parts?.()}
 </div>
-<!-- Outside of what lies over the drawing: they cover nothing -->
-{#if isBelow}{@render buttons()}{/if}
+{#if isBelow}
+  <!-- Outside of what lies over the drawing: they cover nothing. It is there before them, or what follows would move -->
+  <div class="skg-below">{@render buttons()}</div>
+{/if}

@@ -126,6 +126,7 @@ function noting(heard: string[]) {
   let marks: Parameters<Drawing["mark"]> | undefined;
   let styled: Parameters<Drawing["show"]>[1] | undefined;
   let gestures: Parameters<Drawing["setGestures"]> | undefined;
+  let covers = 0;
   let restyled = 0;
   // As a drawing is before it is told anything
   let way: unknown = "plain";
@@ -190,7 +191,7 @@ function noting(heard: string[]) {
     },
     setGestures: (...how) => (gestures = how),
     // Of the names alone, which this drawing has none of
-    covered: () => undefined,
+    covered: () => void (covers += 1),
     current: () => undefined,
     point: (id) => (given = id),
     onPoint(listener) {
@@ -220,6 +221,8 @@ function noting(heard: string[]) {
     restyled: () => restyled,
     /** The node that the application points at from outside */
     given: () => given,
+    /** How often it was told that something else lies over it */
+    covers: () => covers,
     /** The user points at a node of the data, or at none; answers whether anybody hears of it */
     point: (node?: GraphNode) => {
       told = hearing && node;
@@ -284,6 +287,7 @@ export async function drawings(on?: Browser) {
     restyled: () => now().restyled(),
     marked: () => now().marked(),
     given: () => now().given(),
+    covers: () => now().covers(),
     point: (node?: GraphNode) => now().point(node),
     way: () => now().way(),
     loaded: async (count = 1): Promise<void> => {

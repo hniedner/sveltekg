@@ -3,12 +3,10 @@
 
   interface Props {
     words: GraphViewMessages;
-    /** In a line under the drawing, not over it */
-    isBelow: boolean;
     onzoom: (steps: number) => void;
     onwhole: () => void;
   }
-  const { words, isBelow, onzoom, onwhole }: Props = $props();
+  const { words, onzoom, onwhole }: Props = $props();
 
   // Each an icon of 16 by 16, drawn with lines
   const buttons = $derived([
@@ -22,11 +20,7 @@
   ]);
 </script>
 
-<div
-  class={["skg-controls", isBelow && "skg-below"]}
-  role="group"
-  aria-label={words.controls}
->
+<div class="skg-controls" role="group" aria-label={words.controls}>
   {#each buttons as { name, icon, act }, index (index)}
     <!-- Not to send a form around the graph -->
     <button
