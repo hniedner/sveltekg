@@ -2,6 +2,6 @@
 "@coding_doc/sveltekg": patch
 ---
 
-`toPng()` always ends. In rare cases Chromium never answers when it is asked for a picture, and the promise stayed open: now the picture is written another way after ten seconds.
+`toPng()` no longer stays open where the browser does not answer. In rare cases Chromium was asked for a picture and it never came: now the picture is written another way after ten seconds, or later for one of more than 24 million pixels.
 
 What changes for you: nothing.

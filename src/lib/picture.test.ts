@@ -150,6 +150,16 @@ test("where the browser never answers, the picture is written another way after 
   expect(vi.getTimerCount()).toBe(0);
 });
 
+test("a picture of more than 24 million pixels is waited for as much longer as it is larger", async () => {
+  const { take, atOnce } = silent();
+  // 100 by 100 on the page: 48 million pixels
+  void take(PLACES, { scale: Math.sqrt(4_800) });
+  await vi.advanceTimersByTimeAsync(19_900);
+  expect(atOnce).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(200);
+  expect(atOnce).toHaveBeenCalledOnce();
+});
+
 test("where it cannot be written that way either there is none", async () => {
   const { take } = silent("data:,");
   const why = take(PLACES, {}).catch(String);

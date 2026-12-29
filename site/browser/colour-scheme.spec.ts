@@ -238,12 +238,16 @@ test("on a dark page the hovered node and the keyboard's focus ring stand out fr
     .toBeGreaterThan(RING);
 });
 
+// In two calls: the picture never came twice, and so the trace tells which step is silent
 async function pngSurface(page: Page) {
-  const base64 = await page.evaluate(async () => {
+  const picture = await page.evaluateHandle(() => {
     const { graph } = window as unknown as {
       graph: { toPng(): Promise<Blob> };
     };
-    const bytes = new Uint8Array(await (await graph.toPng()).arrayBuffer());
+    return graph.toPng();
+  });
+  const base64 = await picture.evaluate(async (blob) => {
+    const bytes = new Uint8Array(await blob.arrayBuffer());
     let binary = "";
     for (let i = 0; i < bytes.length; i += 0x8000)
       binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));

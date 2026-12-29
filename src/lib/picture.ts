@@ -77,9 +77,13 @@ function usable(sigma: Seen, scale: number): WebGL2RenderingContext {
   return gl?.isContextLost() === false ? gl : refuse("lost");
 }
 
-// Chromium was seen to be asked and never to answer, about once in some thousand pictures (December 2026). The largest that
-// was tried, 24 million pixels, took 3.4 seconds on a very loaded machine
+// Chromium was asked for a picture and no bytes of it ever came, about once in some thousand (December 2026). Which step is
+// silent, writing or reading, is not known: this is for the first. A picture of 24 million pixels took 3.4 seconds on a very
+// loaded machine, and one that is only slow must not be stopped
 const PATIENCE = 10_000;
+const USUAL = 24_000_000;
+const patienceFor = ({ width, height }: HTMLCanvasElement) =>
+  PATIENCE * Math.max(1, (width * height) / USUAL);
 
 const BASE = ";base64,";
 // The same picture, but the page stands still until it is written
@@ -88,7 +92,9 @@ function atOnce(canvas: HTMLCanvasElement): Blob {
   const from = url.indexOf(BASE);
   if (from < 0) return refuse("large");
   const text = atob(url.slice(from + BASE.length));
-  const bytes = Uint8Array.from(text, (letter) => letter.charCodeAt(0));
+  // `from` would make a list of all letters first, which takes gigabytes for a large picture
+  const bytes = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i += 1) bytes[i] = text.charCodeAt(i);
   return new Blob([bytes], { type: "image/png" });
 }
 
@@ -97,10 +103,10 @@ const encoded = ({ canvas }: CanvasRenderingContext2D) =>
     const clock = setTimeout(() => {
       if (DEV)
         console.warn(
-          "SvelteKG: the browser has not answered with the picture for ten seconds, so it is written another way.",
+          "SvelteKG: the browser has not answered with the picture for a long time, so it is written another way.",
         );
       done(Promise.resolve().then(() => atOnce(canvas)));
-    }, PATIENCE);
+    }, patienceFor(canvas));
     canvas.toBlob((blob) => {
       clearTimeout(clock);
       if (blob) done(blob);
