@@ -129,9 +129,14 @@ function namesIn(parts: Parts, pen: Pen, way: () => LabelWay) {
 
 // What becomes of the graph while it is drawn
 const changesOf = (choice: Chooser, pen: Pen, redraw: () => void) => ({
-  /** The view has another size, and stays so: in one that the user has moved nothing else has the names chosen for it */
-  rest(): void {
-    if (choice.rest()) redraw();
+  /**
+   * The view has another size, and stays so. `fit` has the graph seen in it as before, by the names that it has there. In a
+   * view that the user has moved nothing is done for that, and so nothing else has the names chosen
+   */
+  rest(fit: () => void): void {
+    choice.rest();
+    fit();
+    if (choice.isStale) redraw();
   },
   /** By which another graph is laid out before it is drawn: it measures names as they are written then */
   ruler(): Ruler {

@@ -276,8 +276,10 @@ export function wholeView(data: GraphData, asked: Asked) {
       writer!.draw();
       return writer!.drawn();
     },
-    /** The names are chosen anew, as for another font: those that stood keep their places */
+    /** The names are asked for anew, though nothing has changed */
     choose: () => names.changed(),
+    /** They are chosen anew, as for another font: those that stood keep their places if they can */
+    otherFont: () => names.forget(),
     lines,
     padding: PADDING,
     /**
@@ -291,9 +293,12 @@ export function wholeView(data: GraphData, asked: Asked) {
       Object.assign(screen, to);
       draw();
       if (how === "passing") return;
-      if (how !== "moved") it.resized();
-      if (writer) writer.rest();
-      else names.rest();
+      const fit = () => (how === "moved" ? undefined : it.resized());
+      if (writer) writer.rest(fit);
+      else {
+        names.rest();
+        fit();
+      }
       draw();
     },
   };

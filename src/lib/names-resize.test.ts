@@ -51,7 +51,7 @@ const stage = (
 test.each(["radial", "hierarchy", "force"] as const)(
   "%s: the size of before has the names of before, at the same sides, whatever sizes came between and what changed in them",
   (layout) => {
-    const { sides, resize, choose } = stage(layout);
+    const { sides, resize, otherFont } = stage(layout);
     const before = sides();
     for (let step = 1; step <= 12; step += 1) {
       resize({ width: 580 - 12 * step, height: 359 - 13 * step });
@@ -60,7 +60,7 @@ test.each(["radial", "hierarchy", "force"] as const)(
     const small = sides();
     expect(small.length).toBeLessThan(before.length);
     // As for another font, or names in another way
-    choose();
+    otherFont();
     expect(sides().length).toBeGreaterThan(0);
     resize({ width: 500, height: 300 });
     resize(VIEW);
@@ -68,33 +68,31 @@ test.each(["radial", "hierarchy", "force"] as const)(
   },
 );
 
-test("what changes in a size that stays leaves the names where they stand", () => {
-  const { sides, resize, choose } = stage("force");
-  resize({ width: 560, height: 340 });
-  const before = sides();
-  choose();
-  expect(sides()).toEqual(before);
-});
-
-test("in a view that the user has moved, too, a name stays where it stands by now, and not where it stood first in this size", () => {
-  const covers: Cover[] = [];
-  const { names, sides, resize, choose } = stage("radial", covers);
-  resize({ width: 760, height: 480 }, "moved");
-  const first = sides();
-  // Each name in turn has something laid over it, and is free again
-  const moved = names().flatMap(({ id, x, y, width, height }) => {
-    covers.push({ x, y, width, height });
-    choose();
-    const now = sides().find((one) => one.startsWith(`${id} `));
-    covers.pop();
-    choose();
-    const later = sides().find((one) => one.startsWith(`${id} `));
-    const isElsewhere = now !== undefined && !first.includes(now);
-    return isElsewhere ? [[now, later]] : [];
-  });
-  expect(moved.length).toBeGreaterThan(5);
-  expect(moved.filter(([now, later]) => now !== later)).toEqual([]);
-});
+test.each([
+  ["the whole graph", undefined],
+  ["what the user has moved the view to", "moved"],
+] as const)(
+  "in a view of %s a name stays where it stands by now, and not where it stood first in this size",
+  (_, how) => {
+    const covers: Cover[] = [];
+    const { names, sides, resize, otherFont } = stage("radial", covers);
+    resize({ width: 760, height: 480 }, how);
+    const first = sides();
+    // Each name in turn has something laid over it, and is free again
+    const moved = names().flatMap(({ id, x, y, width, height }) => {
+      covers.push({ x, y, width, height });
+      otherFont();
+      const now = sides().find((one) => one.startsWith(`${id} `));
+      covers.pop();
+      otherFont();
+      const later = sides().find((one) => one.startsWith(`${id} `));
+      const isElsewhere = now !== undefined && !first.includes(now);
+      return isElsewhere ? [[now, later]] : [];
+    });
+    expect(moved.length).toBeGreaterThan(5);
+    expect(moved.filter(([now, later]) => now !== later)).toEqual([]);
+  },
+);
 
 test.each(["radial", "hierarchy", "force"] as const)(
   "%s: while the view gets a little smaller all names stay in sight, and none comes that was not there",

@@ -73,7 +73,7 @@ test("another size and other pixels of the screen have all drawn at once: its ca
   expect(done).toEqual([]);
 });
 
-test("once a size is at rest the graph is fitted into it, and then the names that are left are chosen", async () => {
+test("once a size is at rest the names are told, and it is they who have the graph fitted into it", async () => {
   const { resize } = screen();
   const done: string[] = [];
   const element = document.createElement("div");
@@ -86,12 +86,15 @@ test("once a size is at rest the graph is fitted into it, and then the names tha
     element,
     {
       sample: document.createElement("span"),
-      rest: () => void done.push("names"),
+      rest: (fit) => {
+        done.push("names");
+        fit();
+      },
     },
   );
   resize();
   resize();
   expect(done).toEqual([]);
-  await vi.waitFor(() => expect(done).toEqual(["fitted", "names"]));
+  await vi.waitFor(() => expect(done).toEqual(["names", "fitted"]));
   end();
 });

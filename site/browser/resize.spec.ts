@@ -305,3 +305,26 @@ test("in a view that the user has zoomed out, steps that are each a little small
   }
   await expect.poll(() => lostOf(page, before)).toEqual([]);
 });
+
+test("after fitNodes a drawing that gets a little larger or smaller cuts none of the names asked for", async ({
+  page,
+}) => {
+  await visit(page, "force-plain");
+  await page.getByRole("button", { name: "Some of them" }).click();
+  await settled(page);
+  // Those of the page's button. Each is written from its left end on
+  const cut = async () =>
+    Object.entries(await placesOf(page)).filter(([line, at]) => {
+      const number = Number(/^\W*(\d+) /.exec(line)?.[1] ?? -1);
+      return number >= 8 && number < 20 && Number(at.split(",")[0]) < 0;
+    });
+  for (const other of [
+    [610, 380],
+    [640, 400],
+    [560, 345],
+  ] as const) {
+    await size(page, other);
+    await settled(page);
+    await expect.poll(cut).toEqual([]);
+  }
+});

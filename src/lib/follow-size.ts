@@ -26,10 +26,7 @@ export const followSize = (
     sight();
     sigma.refresh();
   };
-  const calm = () => {
-    resized();
-    rest();
-  };
+  const calm = () => rest(resized);
   const ends = [hearSizes([element, sample], { each, calm }), hearRatio(each)];
   return () => ends.forEach((end) => end());
 };

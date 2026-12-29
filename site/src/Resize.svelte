@@ -15,6 +15,7 @@
   const all: GraphNode[] = RESIZE.nodes.map((node) =>
     node.id === "n5" ? { ...node, type: "found" } : node,
   );
+  let graph = $state<{ fitNodes(ids: readonly string[]): void }>();
   let way = $state(labels);
   let count = $state(grown ? all.length / 2 : all.length);
   const nodes = $derived(all.slice(0, count));
@@ -32,7 +33,14 @@
   >
     Names in the other way
   </button>
+  <button
+    type="button"
+    onclick={() => graph?.fitNodes(all.slice(8, 20).map(({ id }) => id))}
+  >
+    Some of them
+  </button>
   <GraphView
+    bind:this={graph}
     {nodes}
     {edges}
     {layout}

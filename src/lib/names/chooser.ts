@@ -54,6 +54,8 @@ export class Chooser {
   #isKept = false;
   // The size of the view that they were chosen for
   #size = "";
+  // And the one that they were last asked for: in a large graph it takes a while until they are chosen
+  #asked = "";
   #choice = NOTHING;
   #isStale = true;
   #next: Next | undefined;
@@ -76,9 +78,9 @@ export class Chooser {
   /** Answers with what brings back those that are chosen now, and what is still to be done for them */
   keep(): () => void {
     const before = [this.#choice, this.#isStale, this.#next] as const;
-    const isKept = this.#isKept;
+    const asked = [this.#isKept, this.#size, this.#asked] as const;
     return () => {
-      this.#isKept = isKept;
+      [this.#isKept, this.#size, this.#asked] = asked;
       [this.#choice, this.#isStale, this.#next] = before;
       this.#read = undefined;
     };
@@ -101,11 +103,13 @@ export class Chooser {
     this.#next = this.#read = undefined;
   }
 
-  /** The size of the view is at rest. Answers whether the names are yet to be chosen for it */
-  rest(): boolean {
-    if (this.#size === "" || this.#size === this.#sidesNow()) return false;
-    this.stale();
-    return true;
+  /** The size of the view is at rest: names that were chosen for another one are chosen anew when they are next asked for */
+  rest(): void {
+    if (this.#asked !== "" && this.#asked !== this.#sidesNow()) this.stale();
+  }
+
+  get isStale(): boolean {
+    return this.#isStale;
   }
 
   moved(now: Movement): void {
@@ -165,7 +169,7 @@ export class Chooser {
     if (!this.#movement.arrived || this.#isHidden) return [];
     const letters = lettersAt(this.#choice.letters, ratio);
     const share = this.#parts.share(ratio) / letters;
-    const isShown = ({ from }: Standing) => from <= (zoom / letters) * NEARLY;
+    const isShown = this.#shownAt(zoom, ratio, letters);
     return keys.flatMap((key) => {
       const kept = this.placed.get(key);
       const spot = kept && shownOf(kept, isShown);
@@ -190,15 +194,17 @@ export class Chooser {
     return this.#lettersOf(this.#choice);
   }
 
-  /**
-   * While the view gets a little smaller the names stay as they were, though they may touch by then: without this half of
-   * them would be gone at the first pixel, until those for the new size are chosen
-   */
-  shows({ from }: Standing, zoom: number): boolean {
+  shows(spot: Standing, zoom: number): boolean {
     const { ratio } = this.#parts.sigma.getCamera();
+    return !this.#isHidden && this.#shownAt(zoom, ratio, this.letters)(spot);
+  }
+
+  // While the view gets a little smaller the names stay as they were, though they may touch by then: without this half of
+  // them would be gone at the first pixel, until those for the new size are chosen
+  #shownAt(zoom: number, ratio: number, letters: number) {
     const smaller = this.#choice.whole / (zoom * ratio);
     const by = Math.min(OTHER, Math.max(1, smaller));
-    return !this.#isHidden && from <= ((by * zoom) / this.letters) * NEARLY;
+    return ({ from }: Standing) => from <= ((by * zoom) / letters) * NEARLY;
   }
 
   // As the camera has this ratio at the zoom
@@ -254,6 +260,7 @@ export class Chooser {
     if (this.#isFor(whole))
       return next ?? { work: this.#closer(this.#choice), anew: 0 };
     if (next && !isOther(whole, next.anew)) return next;
+    this.#asked = this.#sidesNow();
     return { work: this.#anew(whole), anew: whole };
   }
 
@@ -264,7 +271,7 @@ export class Chooser {
   // Where nothing that names are chosen by has changed these are the same as before, as when the whole graph is shown again
   *#anew(whole: number): Work {
     // It may be another one when all is done
-    const size = this.#sidesNow();
+    const size = this.#asked;
     const choice = yield* this.#chosen(whole, frameIn(this.#parts));
     yield* this.#closer(choice);
     this.#choice = choice;
