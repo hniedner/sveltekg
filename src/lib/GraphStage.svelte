@@ -32,10 +32,8 @@
 
   // The names are chosen for what lies over the drawing, of whose change the drawing does not hear by itself
   const isOver = $derived(controls !== false && !isBelow);
-  let last = untrack(() => isOver);
   $effect(() => {
-    if (isOver === last) return;
-    last = isOver;
+    void isOver;
     untrack(() => drawing)?.covered();
   });
 
