@@ -194,6 +194,38 @@ const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
       expect(edges[0].width).toBeCloseTo(1 + (4 * 6) / 19, 6);
     },
   ],
+  [KEYS.look]: [
+    "a look that is saved comes back, one that cannot be used is told and changes nothing, and what is left out is told",
+    async (key) => {
+      const bone = { id: "rib", label: "Rib", type: "bone" };
+      const nodes = [...NODES, bone];
+      const stored = vi.spyOn(Storage.prototype, "getItem");
+      await mounted(codeOf(key), { nodes, edges: EDGES });
+      const press = (name: string) =>
+        fireEvent.click(screen.getByRole("button", { name }));
+      const shown = (count: number) =>
+        expect(
+          screen.getByText(new RegExp(`^Graph as text: ${count} node`)),
+        ).toBeTruthy();
+      const status = () =>
+        document.querySelector('p[role="status"]')!.textContent;
+      shown(2);
+      await press("Save");
+      await press("Load");
+      expect(stored.mock.results[0].value).toContain('"version":1');
+      expect(status()).toBe("");
+      shown(2);
+      stored.mockReturnValue('{"version":1,"hidden":"bone"}');
+      await press("Load");
+      expect(status()).toMatch(/hidden/);
+      shown(2);
+      stored.mockReturnValue('{"version":1,"hiden":{"node":["bone"]}}');
+      await press("Load");
+      expect(status()).toBe("Left out: hiden");
+      shown(3);
+      localStorage.clear();
+    },
+  ],
   [KEYS.hiding]: [
     "a press in the legend hides a type in the graph and for the search, and another one shows it again",
     async (key) => {

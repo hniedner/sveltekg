@@ -337,6 +337,29 @@ export interface GraphHiddenTypes {
   readonly edge?: readonly string[] | undefined;
 }
 
+/**
+ * The look of a graph as plain data, to be stored by `writeLook` and read by `readLook`. Its names are those of the props of
+ * `GraphView`. What belongs to the data, as ids and places, is not in it
+ */
+export interface GraphLook {
+  readonly layout?: GraphLayout | undefined;
+  readonly layoutOptions?: Omit<LayoutOptions, "center"> | undefined;
+  readonly labels?: "off" | "plain" | "pills" | undefined;
+  readonly graphStyle?: GraphStyle | undefined;
+  readonly hidden?: GraphHiddenTypes | undefined;
+  readonly typeLabels?: GraphTypeLabels | undefined;
+  readonly gestures?: "drawing" | "shared" | undefined;
+  readonly controls?: boolean | undefined;
+  readonly draggable?: boolean | undefined;
+}
+
+/** What `readLook` has left out of a look */
+export interface LookIssue {
+  /** Where it stood, as `graphStyle.nodeTypes.organ.color` or `graphStyle.nodeRules[1].by`. It may hold names from the text: show it as text */
+  readonly field: string;
+  readonly value: unknown;
+}
+
 /** A type in the legend */
 export interface GraphLegendEntry {
   /** Whether it is a type of nodes or of edges */

@@ -264,6 +264,23 @@ function rulesOf<Style extends object>(
   });
 }
 
+/** What makes a rule one that cannot be used, if anything: which part of it, if one, and what stands there */
+export function faultIn(
+  rule: unknown,
+  names: readonly string[],
+): { readonly part: string; readonly value: unknown } | undefined {
+  try {
+    ruleOf(rule, names as Names<object>, [], () => undefined);
+    return undefined;
+  } catch (error) {
+    return error instanceof Fault ? error : { part: "", value: error };
+  }
+}
+
+/** Whether a scale can have these ends for a field */
+export const scaleTakes = (name: string, ends: unknown): boolean =>
+  quiet(() => alongOf(name, ends)) !== undefined;
+
 /** What each rule of a list that can be used says to a reader, under its column */
 export const rulesSaid = <Style extends object>(
   given: unknown,

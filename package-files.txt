@@ -202,6 +202,8 @@ package/dist/legible.d.ts
 package/dist/legible.js
 package/dist/line-kinds.d.ts
 package/dist/line-kinds.js
+package/dist/look.d.ts
+package/dist/look.js
 package/dist/mapped.d.ts
 package/dist/mapped.js
 package/dist/marking.d.ts

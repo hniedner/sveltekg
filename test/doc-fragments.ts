@@ -9,6 +9,7 @@ export const KEYS = {
   stylesheet: "docs/guide.md / Size, tokens and classes / js 1",
   pairs: "docs/guide.md / A colour for light and one for dark / svelte 1",
   words: "docs/guide.md / Types in words / svelte 1",
+  look: "docs/guide.md / Saving a look / svelte 1",
   rules: "docs/guide.md / By the columns of your data / svelte 1",
   properties: "docs/guide.md / By the properties of nodes and edges / svelte 1",
   ownLayout: "docs/guide.md / A layout of your own / svelte 1",

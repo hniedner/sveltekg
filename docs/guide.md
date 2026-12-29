@@ -218,6 +218,56 @@ a size, and an edge is the wider the more it rests on:
 - Keep one function while it says the same, as here. Another function is another look, and all is styled again.
 - Say the status and the number as text too, in the label or beside the graph: the look alone does not reach everybody.
 
+### Saving a look
+
+A look is plain data: the style, the layout, what is hidden, the words for types. `writeLook` makes a text of it for a store, and `readLook` reads such a text with all checks.
+
+```svelte
+<script lang="ts">
+  import {
+    GraphView,
+    readLook,
+    writeLook,
+    type GraphLook,
+  } from "@coding_doc/sveltekg";
+
+  let { nodes, edges } = $props();
+  let look = $state<GraphLook>({
+    layout: "hierarchy",
+    graphStyle: { edgeTypes: { excludes: { line: "dashed" } } },
+    hidden: { node: ["bone"] },
+  });
+  let notice = $state("");
+
+  function save() {
+    localStorage.setItem("look", writeLook(look));
+  }
+
+  function load() {
+    try {
+      const read = readLook(localStorage.getItem("look") ?? "");
+      look = read.look;
+      notice = read.issues.map(({ field }) => `Left out: ${field}`).join(", ");
+    } catch (error) {
+      notice = String(error);
+    }
+  }
+</script>
+
+<button type="button" onclick={save}>Save</button>
+<button type="button" onclick={load}>Load</button>
+<p role="status">{notice}</p>
+<GraphView {nodes} {edges} label="Anatomy" {...look} />
+```
+
+- **A look has** `layout`, `layoutOptions`, `labels`, `graphStyle`, `hidden`, `typeLabels`, `gestures`, `controls` and `draggable`, as the props of `GraphView`.
+  Ids and places are not in it, for they belong to the data: `center`, `selected`, dragged nodes. What stands after `{...look}` goes over it.
+- **`readLook` throws** where the rest would show more than was saved or mean something else: at a `hidden` that is unclear, another version, no JSON,
+  more than 50 rules in a list, or more than 262,144 letters. Keep the look you have then, and do not draw without `hidden`.
+- **Else it leaves out** what cannot be used, and tells it in `issues`, each with its `field` and `value`. Look at them: a field with a wrong name does nothing, so a `hiden` hides nothing.
+- **`writeLook` throws** where something would not come back the same, as a layout function, a `Set` or `center`.
+- Types and values that your data do not have are kept. What nobody may see must not be in `nodes` and `edges`: a look is no protection.
+
 ### Labels
 
 Labels have the font of the element around the graph and the colour of `--skg-label`. `labels` says how the names of the nodes

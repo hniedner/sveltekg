@@ -247,6 +247,8 @@ export async function drawings(on?: Browser) {
   const heard: string[] = [];
   const made: (ReturnType<typeof noting> & { events: DrawingEvents })[] = [];
   const library = await import("../src/lib/drawing.ts");
+  // The component loads both, for which a loaded machine takes longer than `loaded` waits
+  await import("../src/lib/layout/positions.ts");
   const create = vi
     .spyOn(library, "createDrawing")
     .mockImplementation((_, events) => {
