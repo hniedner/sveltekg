@@ -422,7 +422,7 @@ told to `ondataissue`. The package does not test or maintain other layouts.
 
 ## State and events
 
-The application owns the state and passes it in: `selected` (ids), `spotlight` (the id of a node: all but it and its
+The application owns the state and passes it in: `selected` (ids; a node that is out of sight stays so, and `fitNodes` or `flyTo` brings it into view), `spotlight` (the id of a node: all but it and its
 neighbours is muted), `pointedNode` (the id of a node that looks as if the pointer were over it), `showNode` and `showEdge` (what they hide keeps its place; they answer true or false at once, and protect nothing, since the page has all the data). It hears of `onnodeclick`,
 `onnodedblclick` and `onbackgroundclick`. The second argument of a click on a node says whether it is `additive`, with Ctrl, Cmd or Shift: for a selection of several. On a Mac a click with Ctrl is the secondary one, which asks for a menu: there it is Cmd or Shift. A node can be dragged and stays there until the next layout, unless `draggable={false}`. `controls={false}` takes the buttons to zoom away,
 and `controls="below"` puts them in a line under the drawing, where they cover nothing.
@@ -537,7 +537,8 @@ passed over, and is marked again when it is back. Clear it yourself where a pane
   what is hidden, and pass it to `hidden` of the legend and [of the graph](#hiding-types). `typeLabels` gives the types [other words](#types-in-words), and `nodeTypes` and `edgeTypes` say which are listed.
 - **`GraphLayoutChooser`** is a select of the `layouts` you offer. Pass what `onlayout` reports as `resolved`, and it names the layout that `auto` stands for.
 - **`GraphMinimap`**, between the tags of `GraphView`, is an overview in the corner of the drawing: each node is a dot, and a
-  frame shows what is in view. A press or a drag in it moves the view.
+  frame shows what is in view. A press or a drag in it moves the view: with it a view that has come closer can be moved
+  without dragging, by one click or tap.
 - **`GraphMenu`** is a menu with the keys that assistive technology expects. You hold where it is open:
 
   ```svelte
@@ -937,8 +938,8 @@ With `prefers-reduced-motion` nothing glides, and a notice stands until a `force
 
 ## What it costs
 
-`GraphView` adds about 24 kB to a small page that is built with Svelte (compressed), and `GraphLegend` 2 more. The drawing and the
-layouts, about 173 kB, are loaded when a graph is shown.
+`GraphView` adds about 27 kB to a small page that is built with Svelte (compressed), and `GraphLegend` 2 more. The drawing and the
+layouts, about 174 kB, are loaded when a graph is shown.
 
 It is drawn with WebGL2 by [sigma](https://www.sigmajs.org/), for graphs of a few thousand nodes. On a fast Mac 2,000 are on the screen
 with their labels in less than half a second, 5,000 in less than one. On Windows the first graph that a browser shows takes longer,
