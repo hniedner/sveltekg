@@ -25,7 +25,7 @@ type Names<Style> = readonly (keyof Style & string)[];
 type Tell = (place: string, value: unknown) => void;
 
 /** What the rules together say of a node or an edge */
-export type Ruled<Style> = (of: object) => Partial<Style>;
+export type Ruled<Style> = (of: object) => Partial<Style> | undefined;
 // Adds what one says of a column's value to what is found already, which goes before it
 type Adds<Style> = (value: Value, found: Partial<Style>) => void;
 /** What a rule says to a reader: a value with its look, or both ends of a scale with theirs */
@@ -301,6 +301,7 @@ export function rulesIn<Style extends object>(
   ...knows: Knows<Style>
 ): Ruled<Style> {
   const checked = rulesOf(list, given, ...knows);
+  if (checked.length === 0) return () => undefined;
   // The last goes first, and what it says stays: a colour that another one covers is not even mixed
   checked.reverse();
   const columns = [...new Set(checked.map(({ by }) => by))];

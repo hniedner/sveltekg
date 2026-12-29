@@ -42,7 +42,9 @@ const given = <Style extends object>(
   report: Report,
 ): Partial<Style> =>
   layers.reduce<Partial<Style>>(
-    (merged, layer) => ({ ...merged, ...usable(fields, layer, report) }),
+    // Most say nothing, of each of thousands of nodes
+    (merged, layer) =>
+      layer[0] ? { ...merged, ...usable(fields, layer, report) } : merged,
     {},
   );
 
@@ -89,7 +91,7 @@ function answerOf<Of extends GraphNode | GraphEdge, Style extends object>(
   }
 }
 
-const ruledByNone = () => ({});
+const ruledByNone = () => undefined;
 
 export function resolveNodeStyle(
   node: GraphNode,

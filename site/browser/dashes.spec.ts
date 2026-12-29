@@ -110,6 +110,36 @@ test("dashes and dots of a wide line are as long as those of one of 4 pixels, so
   expect(await pieces(drawing, "solid")).toHaveLength(1);
 });
 
+test("a line thinner than a pixel has the dashes of one of a pixel, or they would fall between the pixels", async ({
+  page,
+}) => {
+  const { drawing, toggle } = await open(page, "dashes-thin");
+  await toggle();
+  // Its colour is pale: of the row of the dashed line, where it is more than half as strong as anywhere there
+  const rises = async () => {
+    const { width, height, at } = await picture(drawing);
+    const from = Math.round(width / 2) - 70;
+    const strengths = Array.from({ length: 140 }, (_, i) => {
+      let most = 0;
+      for (let y = 3; y < height - 3; y += 1) {
+        const [red, green, blue] = at(from + i, y);
+        // Green is the dashed line alone
+        most = Math.max(most, green - Math.max(red, blue));
+      }
+      return most;
+    });
+    const half = Math.max(...strengths) / 2;
+    return strengths.flatMap((now, i) =>
+      i > 0 && now > half && strengths[i - 1] <= half ? [i] : [],
+    );
+  };
+  await expect.poll(async () => (await rises()).length).toBeGreaterThan(15);
+  const all = await rises();
+  const steps = all.slice(1).map((x, i) => x - all[i]);
+  expect(middle(steps)).toBe(7);
+  expect(Math.max(...steps)).toBeLessThanOrEqual(8);
+});
+
 test("the view stays where the user has moved it when the first dashed line comes", async ({
   page,
 }) => {

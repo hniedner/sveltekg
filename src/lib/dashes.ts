@@ -95,8 +95,10 @@ float dashes_even() {
 vec4 layer_dashes(EdgeContext ctx) {
   float seen = 1.0;
   if (v_dash > 0.0 && v_zone < 1.5) {
-    // The library smooths over half a pixel of the page, on any screen: seen in three browsers
-    float width = min(ctx.thickness, ${2 * COUNTED}.0 * ctx.aaWidth);
+    // The library smooths over half a pixel of the page, on any screen: seen in three browsers. Of a line thinner than a pixel
+    // the dots would fall between the pixels
+    float pixel = 2.0 * ctx.aaWidth;
+    float width = clamp(ctx.thickness, pixel, ${COUNTED}.0 * pixel);
     float dash = v_dash * width;
     float at = mod(dashes_even(), dash + v_gap * width);
     seen = smoothstep(-ctx.aaWidth, ctx.aaWidth, 0.5 * dash - abs(at - 0.5 * dash));

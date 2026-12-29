@@ -42,9 +42,9 @@ have both.
 answer for a single one, [rules](#by-the-columns-of-your-data) make a look of a column of your data, and `graphStyle.states` sets how muted, hovered and selected ones look. Field by field the later of these wins: for all, by type, the rules from first to last, the function's answer, then muted, hovered and selected.
 
 - Shapes are `circle`, `square`, `diamond`, `triangle`, `octagon` and `rectangle`.
-- `size` is a node's radius. It and `borderWidth` are used from 0.01 to 200 pixels, the `width` of an edge to 50, and both widths also as 0.
+- `size` is a node's radius. It and `borderWidth` are used from 0.01 to 200 pixels, the `width` of an edge to 50, and both widths also as 0: a border is gone then, and an edge is as thin as a line can be drawn.
 - `line` is `solid`, `dashed` or `dotted`, which tells edges apart also where colours do not. The head of the arrow is whole, and a loop is always solid.
-  The wider the line, the longer its dashes, up to a width of 4 pixels.
+  The wider the line, the longer its dashes, from a width of 1 pixel up to one of 4.
   What it [costs](#what-it-costs) counts only without a graphics card.
 - Colours are hex, or `rgb()` with commas: the drawing is no HTML and knows no CSS variable. A pair of them, as
   `{ light: "#1d4ed8", dark: "#93c5fd" }`, is one [for a light and one for a dark ground](#a-colour-for-light-and-one-for-dark).

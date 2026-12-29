@@ -89,6 +89,8 @@ else if (page.startsWith("layout-"))
 else if (page === "dashes-ranks") mount(DashesRanks, { target: document.body });
 else if (page === "dashes")
   mount(Dashes, { target: document.body, props: { width: 4 } });
+else if (page === "dashes-thin")
+  mount(Dashes, { target: document.body, props: { width: 0.5 } });
 else if (page === "dashes-wide")
   mount(Dashes, { target: document.body, props: { width: 12 } });
 else if (page.startsWith("lines-"))
