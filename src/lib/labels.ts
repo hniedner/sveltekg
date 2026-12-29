@@ -128,7 +128,16 @@ function namesIn(parts: Parts, pen: Pen, way: () => LabelWay) {
 }
 
 // What becomes of the graph while it is drawn
-const changesOf = (choice: Chooser, pen: Pen) => ({
+const changesOf = (choice: Chooser, pen: Pen, redraw: () => void) => ({
+  /**
+   * The view has another size, and stays so. `fit` has the graph seen in it as before, by the names that it has there. In a
+   * view that the user has moved nothing is done for that, and so nothing else has the names chosen
+   */
+  rest(fit: () => void): void {
+    choice.rest();
+    fit();
+    if (choice.isStale) redraw();
+  },
   /** By which another graph is laid out before it is drawn: it measures names as they are written then */
   ruler(): Ruler {
     pen.takeFont();
@@ -136,10 +145,10 @@ const changesOf = (choice: Chooser, pen: Pen) => ({
     return pen;
   },
   /** A node stands elsewhere */
-  changed: () => choice.stale(),
+  changed: () => choice.changed(),
   /** Other styles: `isOther` if a label, the size of a node or the head of an arrow is another one */
   restyled(isOther: boolean): void {
-    if (isOther) choice.stale();
+    if (isOther) choice.changed();
   },
   /** Another graph, whose nodes begin to move or are where they belong */
   moved(movement: Movement): void {
@@ -175,7 +184,7 @@ export function labels(canvas: HTMLCanvasElement, parts: Parts) {
     sample,
     /** To be called after each time the graph is drawn */
     draw(): void {
-      if (pen.begin(sigma.getDimensions())) choice.stale();
+      if (pen.begin(sigma.getDimensions())) choice.changed();
       const zoom = zoomOf(sigma);
       parted.refresh(zoom);
       names.write((spot) => choice.shows(spot, zoom), current);
@@ -191,12 +200,12 @@ export function labels(canvas: HTMLCanvasElement, parts: Parts) {
     keep: () => choice.keep(),
     /** What is drawn while it takes a picture has all of the labels */
     forPicture: parted.forPicture,
-    ...changesOf(choice, pen),
+    ...changesOf(choice, pen, redraw),
     /** Names of nodes are written in another way from now on. The room for them stays, by which nothing moves */
     setLabels(now: LabelWay): void {
       if (now === way) return;
       way = now;
-      choice.stale();
+      choice.changed();
       redraw();
     },
     /** The node the keyboard is on, by its key */
