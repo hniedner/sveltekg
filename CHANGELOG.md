@@ -91,6 +91,9 @@ Those of 0.3.0, further down, hold for this release too, but for the three that 
 - Where dashed lines of several edges share a short last stretch at a node, their dashes can fall between each other there, and that stretch looks solid.
 - A saved look is no protection: what nobody may see must not be in `nodes` and `edges`.
 - The full name that is shown while a node is pointed at does not go by Escape.
+- A graph that is shown for the first time after it was hidden has another arrangement for about a fifth of a second. Where nodes were added while it was hidden, the view is too close for a moment and glides back. Both as in 0.3.0.
+- A drawing lower than about 120 pixels has nodes too small to be seen, and one lower than 60 is upside down, as in 0.3.0. The guide has a least height for a pane.
+- In the open text a single word of about 30 letters or more scrolls sideways on a page zoomed to 400 %, as in 0.3.0.
 - It was not tried with a screen reader on this version, nor by hand on a phone.
 
 ## 0.3.0
