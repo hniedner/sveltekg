@@ -25,6 +25,7 @@ import {
   aroundExample,
   KEYS,
   paneExample,
+  lateExample,
   pictureExample,
   pointedTable,
 } from "../../test/doc-fragments.ts";
@@ -462,6 +463,31 @@ const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
       expect(revoke.mock.calls).toEqual([["blob:picture"]]);
     },
   ],
+  [KEYS.late]: [
+    "a picture that comes is the answer, and one that never comes is an error after half a minute, not a wait without an end",
+    async () => {
+      const save = await load<(graph: unknown) => Promise<Blob>>(
+        lateExample(),
+        "ts",
+      );
+      vi.useFakeTimers();
+      try {
+        const picture = new Blob(["png"]);
+        const toPng = vi.fn(() => Promise.resolve(picture));
+        expect(await save({ toPng })).toBe(picture);
+        expect(toPng.mock.calls).toEqual([[{ whole: true }]]);
+        const ended = vi.fn();
+        const never = save({ toPng: () => new Promise(() => undefined) });
+        never.catch(ended);
+        await vi.advanceTimersByTimeAsync(29_000);
+        expect(ended).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(ended).toHaveBeenCalledWith(expect.any(Error));
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  ],
   [KEYS.paneCss]: [
     "the rule reaches the pane that holds the graph, gives it a height and tells the graph to take all of it",
     async (key) => {
@@ -488,6 +514,34 @@ const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
       // From child to parent: the parent is on top or at the left, in line with its only child
       expect(parent.y > child.y || parent.x < child.x).toBe(true);
       expect(parent.y === child.y || parent.x === child.x).toBe(true);
+    },
+  ],
+  [KEYS.paneAtRest]: [
+    "the graph is laid out anew once after the text has been opened and closed, not before a while has passed, and not for a menu",
+    async (key) => {
+      const props = { nodes: NODES, edges: EDGES };
+      const stage = await mounted(codeOf(key), props);
+      stage.since();
+      const box = document.querySelector("details")!;
+      vi.useFakeTimers();
+      try {
+        box.dispatchEvent(new Event("toggle"));
+        vi.advanceTimersByTime(200);
+        box.dispatchEvent(new Event("toggle"));
+        vi.advanceTimersByTime(200);
+        expect(stage.since()).toEqual([]);
+        vi.advanceTimersByTime(100);
+        flushSync();
+        expect(stage.since()).toEqual(["show heart chest", "fit"]);
+        const menu = document.createElement("div");
+        box.parentElement!.append(menu);
+        menu.dispatchEvent(new Event("toggle"));
+        vi.advanceTimersByTime(1000);
+        flushSync();
+        expect(stage.since()).toEqual([]);
+      } finally {
+        vi.useRealTimers();
+      }
     },
   ],
   [KEYS.policy]: [

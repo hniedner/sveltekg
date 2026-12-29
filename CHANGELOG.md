@@ -1,8 +1,6 @@
 # @coding_doc/sveltekg
 
-## 0.3.0-rc.0
-
-**A candidate: it is on npm under the tag `rc`, and becomes 0.3.0 if nobody finds a fault in it.** Try it with `npm install @coding_doc/sveltekg@rc`; without `@rc` you get 0.2.1.
+## 0.3.0
 
 `GraphSearch` finds edges and has two switches, pills are seen, and a view that shows the whole graph goes on showing it when the graph changes. Update from 0.2.1 as usual; what follows says what looks or behaves otherwise without a change of yours.
 
@@ -96,6 +94,9 @@
 - With reduced motion, `flyTo` or `fitNodes` in one step with new data shows more around what was asked for than without: the view is first the whole of the new graph, and in 0.2.1 it was not. What was asked for is in view either way.
 - In an application with Svelte's `experimental.async`, a marked match may still come to stand out of sight when other data come.
 - `GraphSearch` keeps the text of the last choice when it is given another data set. Put a `{#key}` around it where that is not wanted.
+- **Names can stay away after a change of size.** When the drawing becomes smaller and then as large as before, as in a resized window, by a divider, or in a pane of a fixed height when "Graph as text" is opened and closed, some names can be gone; in the worst case tried, 15 of 32. The nodes stay, and the text has every name. It is so in 0.2.1 too. `relayout()` brings the names back, but lays a graph that has grown out as if it were the first, which can be quite another picture; the guide shows how to call it once the size has come to rest ("Names that stay away after a change of size"). 0.4.0 is to repair it.
+- In rare cases Chromium never answers when `toPng()` asks it for a picture, and the promise stays open. The guide shows how an application stops waiting; 0.4.0 will do so by itself.
+- Where a graph is removed within some milliseconds of a change of the page's colour scheme, the console can show an uncaught error of the drawing library. Nothing else happens, and other graphs go on. 0.4.0 repairs it.
 
 ## 0.2.1
 
