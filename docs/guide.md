@@ -190,16 +190,23 @@ are written:
 One that grows or shrinks keeps the layout that `auto` chose at first, or each node that is opened might turn the whole picture;
 `relayout()` has it choose again.
 
-`radial` is for one node and its surroundings, and at its best up to about 100 nodes. Up to 100 nodes around the middle,
-each neighbour has a row of its own in a column at the left or at the right, with what ranks above the middle over it. Where
+`radial` is for one node and its surroundings, and at its best up to about 100 nodes. Up to 100 nodes, the middle
+among them, each neighbour has a row of its own in a column at the left or at the right, with what ranks above the middle over it. Where
 the view would cut more than seven of ten names in two columns, the same stands in one, and what ranks above the middle in
-steps that lead down to it. With more than 100 nodes that can be reached from the middle, they stand on rings around it, and
+steps that lead down to it. With more than 100 in all that can be reached from the middle, they stand on rings around it, and
 the whole view is an overview. The larger a branch is, the more of the circle it has, and the rings are as large as it takes
 for no two lines of a tree to cross. There are two exceptions. Where a node has several parents, the lines to those that do
 not lead to the middle first may cross others. And where a node far out has a very large family, so that the rings would have
 to be more than two and a half times as large for it, its lines may run across the middle. A graph that grows keeps its rings
 as large as they are while there is room, and its columns up to 120 nodes; one that shrinks keeps its rings down to 80, and
 may stay up to half as large again as it has to be, so that one node more or less does not turn the picture.
+
+In its two columns each name needs a row. With letters of 16 pixels allow 80 pixels and 7 more for each neighbour, so 360
+for 40 of them, and with letters of 12 pixels 80 and 6 more for each, so 320. That is where all neighbours are related in
+the same way and the columns are about equally long. With several relations one column can be longer, and each relation
+after the first in a column takes a row of its own: allow 80 pixels and twice as much for each name and each further
+relation in the longer one. A drawing that is a little lower leaves out many names at once, and more height or a smaller
+`font-size` of the element around the graph brings them back.
 
 `layoutOptions` has:
 
@@ -208,7 +215,8 @@ may stay up to half as large again as it has to be, so that one node more or les
   parents on top, and `RL` has them at the left. The default, `auto`, goes by the shape of the view that the graph is laid out
   in: it is the one of these two in which the whole graph with room for its names is seen larger there, and `RL` where they
   are alike. A low and wide view so rather has the parents on top. With edges from parent to child take `TB` or `LR`.
-- `center`: the ids in the middle of `radial`; without it the node with the most edges.
+- `center`: the ids in the middle of `radial`; without it the node with the most edges. Another `center` has the graph laid out
+  from the start, and `auto` chooses its layout again: name `radial` yourself where the middle moves with your user.
 
 Which way your edges lead decides `direction`. Both of these draw the organ above the heart or at its left:
 
@@ -224,7 +232,8 @@ another of its parents may stand further down there.
 
 A graph that grows or shrinks keeps its picture, also where its nodes and edges come in another order, as long as at least two of its nodes stay: else it is another graph, which is laid out from the start. `hierarchy` and `radial` are laid out again around the node that got the most
 new neighbours, or else lost the most: it stays where it is, and the others glide to their places. `force` settles from
-where the nodes are. Under `concentric` and `grid` the nodes stay, and new ones go near their neighbours. `relayout()` lays
+where the nodes are. In `radial` what ranks above the middle stays in its rows when the graph grows, however many come: where a
+parent is opened and its children crowd one row, call `relayout()`, or make that parent the `center`. Under `concentric` and `grid` the nodes stay, and new ones go near their neighbours. `relayout()` lays
 all out from the start. While `force` settles for the first time, nodes that are added start it again, so pass a graph that
 arrives in parts in few steps. While the graph is hidden, as by `display: none`, `force` waits, and goes on when it is shown.
 
@@ -646,6 +655,9 @@ keyboard's focus that has changed, while SvelteDT 1.3 stays with the row under a
 With `spotlight={pointed}` in place of `pointedNode` all but the node and its neighbours is muted, which is much movement
 for a mouse that runs down a table.
 
+A mouse that leaves the table clears what both share, also the mark of a node that the keyboard is on. Where your users work
+with both at once, keep one variable for what each side has told, and give each side the other's.
+
 SvelteDT's guide [Link the table with a second view](https://github.com/hniedner/sveltedt/blob/main/docs/guides/linked-views.md)
 goes on from here, with a server's rows and a search that both follow.
 
@@ -688,6 +700,16 @@ link.click();
 URL.revokeObjectURL(link.href);
 ```
 
+In rare cases Chromium never answers when it is asked for a picture, and the promise stays open. So do not let your user wait
+without an end:
+
+```ts
+const late = new Promise<never>((_, reject) => {
+  setTimeout(() => reject(new Error("The picture took too long.")), 30_000);
+});
+const picture = await Promise.race([graph.toPng({ whole: true }), late]);
+```
+
 The view goes with the graph while it settles, until the user presses the drawing or the overview map, or zooms, and again
 after `fit()`. When it has settled, or has grown or shrunk, a view that showed all of it and in which nobody has moved anything since glides to
 the whole again if some of the graph is out of sight by then, or if it takes up less than a quarter of the room it could have.
@@ -720,8 +742,8 @@ With `prefers-reduced-motion` nothing glides, and a notice stands until a `force
 
 ## What it costs
 
-`GraphView` adds about 18 kB to a page (compressed, without Svelte). The drawing and the layouts, about 168 kB, are loaded when a
-graph is shown.
+`GraphView` adds about 24 kB to a small page that is built with Svelte (compressed), and `GraphLegend` 2 more. The drawing and the
+layouts, about 173 kB, are loaded when a graph is shown.
 
 It is drawn with WebGL2 by [sigma](https://www.sigmajs.org/), for graphs of a few thousand nodes. On a fast Mac 2,000 are on the screen
 with their labels in less than half a second, 5,000 in less than one. On Windows the first graph that a browser shows takes longer,
@@ -765,6 +787,14 @@ For those who look after such machines, as virtual desktops often are:
 A page can have 16 graphs drawn at once in Chromium and WebKit, and in Firefox at least 20, as tried in December 2026. With more
 of them the browser stops the drawing of the oldest. A sentence in its place says so, and its text can be read.
 
+Browsers write some warnings about the drawing to their console, which change nothing in it: Firefox "WebGL context was lost",
+once for a trial whether there is WebGL2 and again when a page is left, and "Drawing without vertex attrib 0 array enabled";
+Chromium "GPU stall due to ReadPixels". WebKit wrote "There are too many active WebGL contexts on this page" in a test with
+sixteen graphs on a page, after others; all of them were drawn.
+
+In the tests of your application Firefox on Linux gives no WebGL without a display, also when it is headless: the graph is then
+text. Start them with `xvfb-run -a`, as in `xvfb-run -a npx playwright test`.
+
 A drawing that could not be loaded, as when the network failed for a moment, is not tried again by itself. It is when the
 component is mounted anew, by a `{#key}` around it for example.
 
@@ -775,6 +805,9 @@ Import the stylesheet once, in the layout of your application for example:
 ```js
 import "@coding_doc/sveltekg/styles.css";
 ```
+
+Import it there also where you load the graph itself later, by `import()`. In an application whose styles came with that part
+WebKit wrote "ResizeObserver loop completed with undelivered notifications" into the console, and no longer once they were there first.
 
 `--skg-height` is the height of the drawing; it is as wide as the element around it. As a percentage it is the height of the
 graph with the line of its text, as a share of the element around it.
@@ -831,6 +864,68 @@ pane's height:
   step. The graph is then laid out for the new shape and shown whole. That gives up where nodes were dragged to and the
   view that the user had, so do not call it for each step of a divider.
 
+**Names that stay away after a change of size.** When the drawing becomes smaller and then as large as before, some names
+can stay away, in a crowded graph up to half of them: after a window was narrow for a while, by a divider, or in a pane like
+this one when "Graph as text" is opened and closed. The nodes are all there, and the text has every name. Zooming in brings
+names back, `fit()` does not, and `relayout()` brings them back in a graph that has not grown. This has it called once the
+size has come to rest:
+
+```svelte
+<script lang="ts">
+  import {
+    GraphView,
+    type GraphEdge,
+    type GraphNode,
+  } from "@coding_doc/sveltekg";
+
+  const { nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] } = $props();
+  let graph = $state<GraphView>();
+  let waiting: ReturnType<typeof setTimeout> | undefined;
+
+  // Not for each size on the way: once none has come for a while
+  function relayoutAtRest() {
+    clearTimeout(waiting);
+    waiting = setTimeout(() => graph?.relayout(), 300);
+  }
+
+  // A menu that opens tells of it by the same event
+  function hearText({ target }: Event) {
+    if (target instanceof HTMLDetailsElement) relayoutAtRest();
+  }
+
+  function hearSize(pane: HTMLElement) {
+    let last = "";
+    const observer = new ResizeObserver(() => {
+      const size = `${pane.clientWidth} x ${pane.clientHeight}`;
+      // A pane that is hidden has no size, and mostly the same as before when it is shown again
+      if (pane.clientWidth === 0 || size === last) return;
+      if (last) relayoutAtRest();
+      last = size;
+    });
+    observer.observe(pane);
+    return () => {
+      observer.disconnect();
+      clearTimeout(waiting);
+    };
+  }
+</script>
+
+<!-- "Graph as text", opened or closed, changes the drawing's height and not the pane's -->
+<div class="pane" {@attach hearSize} ontogglecapture={hearText}>
+  <GraphView
+    bind:this={graph}
+    {nodes}
+    {edges}
+    label="Anatomy"
+    layout="radial"
+  />
+</div>
+```
+
+It gives up dragged nodes and the user's own view each time. A graph that has grown, as by opened nodes, is then laid out as
+if it were the first: its picture can be quite another one, with fewer names or with more. Where that matters, offer a
+button that calls `relayout()` in place of this.
+
 **At another scale, and in a shadow root.** The page may be zoomed, moved to another screen, or show the graph larger or smaller by
 CSS `zoom` or `transform: scale()`; a rotated one is not reckoned with. Under `zoom` hand `GraphMenu` a
 point that is divided by it, as it stands at its point times the zoom of what it is in. In an open shadow root, import the stylesheet there;
@@ -838,7 +933,7 @@ in a closed one clicks on the drawing do nothing.
 
 **A graph that is hidden, or gets another shape.** Hide it by CSS, as with `display: none`, and not by `{#if}`, which forgets where
 nodes were dragged to, the view, the node the keyboard was on and whether the text is open. When the drawing gets another shape, a graph
-that is shown whole is so again, but its nodes keep their arrangement. `relayout()` makes one for the new shape, and takes
+that is shown whole is so again, but its nodes keep their arrangement, and some names can stay away (see above). `relayout()` makes one for the new shape, and takes
 dragged nodes back.
 
 The graph and its parts follow the page's `color-scheme`, also when it changes while they are shown; a page that sets none is
