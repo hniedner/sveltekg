@@ -5,6 +5,7 @@ export { default as GraphSearch } from "./GraphSearch.svelte";
 export { default as GraphView } from "./GraphView.svelte";
 export { default as GraphLayoutChooser } from "./GraphLayoutChooser.svelte";
 export { findNodes, type FoundNodes } from "./find.js";
+export { readLook, writeLook } from "./look.js";
 export type { NodeClick } from "./pointer.ts";
 export type {
   GraphLayoutChooserProps,
@@ -20,6 +21,8 @@ export type {
   GraphColor,
   GraphEdge,
   GraphLayout,
+  GraphLook,
+  LookIssue,
   GraphViewMessages,
   GraphNode,
   GraphStyle,

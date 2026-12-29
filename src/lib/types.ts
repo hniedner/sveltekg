@@ -337,6 +337,39 @@ export interface GraphHiddenTypes {
   readonly edge?: readonly string[] | undefined;
 }
 
+/**
+ * The look of a graph as plain data, to be stored by `writeLook` and read by `readLook`. Its names are those of the props of
+ * `GraphView`. What belongs to the data, as ids and places, is not in it
+ */
+export interface GraphLook {
+  /** One by its name: a function of the application's own is no data */
+  readonly layout?: GraphLayout | undefined;
+  /** Without `center`, which has ids */
+  readonly layoutOptions?: Omit<LayoutOptions, "center"> | undefined;
+  /** How the names of the nodes are written */
+  readonly labels?: "off" | "plain" | "pills" | undefined;
+  /** With at most 50 rules for nodes and 50 for edges */
+  readonly graphStyle?: GraphStyle | undefined;
+  /** The types that are not shown. A text in which it is unclear is refused */
+  readonly hidden?: GraphHiddenTypes | undefined;
+  /** The words for the types */
+  readonly typeLabels?: GraphTypeLabels | undefined;
+  /** Whose the wheel and one finger are */
+  readonly gestures?: "drawing" | "shared" | undefined;
+  /** Whether the drawing has its buttons */
+  readonly controls?: boolean | undefined;
+  /** Whether nodes can be dragged */
+  readonly draggable?: boolean | undefined;
+}
+
+/** What `readLook` has left out of a look */
+export interface LookIssue {
+  /** Where it stood, as `graphStyle.nodeTypes.organ.color` or `graphStyle.nodeRules[1].by`. It may hold names from the text: show it as text */
+  readonly field: string;
+  /** What stood there */
+  readonly value: unknown;
+}
+
 /** A type in the legend */
 export interface GraphLegendEntry {
   /** Whether it is a type of nodes or of edges */
