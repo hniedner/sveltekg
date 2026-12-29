@@ -15,6 +15,25 @@ test("told another way of labels it has the graph drawn again, and told the way 
   expect(redraw).toHaveBeenCalledTimes(1);
 });
 
+test("told that a size is at rest it has the graph fitted first, and drawn again only where the names are yet to be chosen for it", () => {
+  const { it, look, resize, redraw } = stage();
+  const done: string[] = [];
+  redraw.mockImplementation(() => done.push("drawn"));
+  look();
+  it.rest(() => done.push("fitted"));
+  expect(done.splice(0)).toEqual(["fitted"]);
+  resize(700, 1500);
+  it.rest(() => done.push("fitted"));
+  expect(done.splice(0)).toEqual(["fitted", "drawn"]);
+  // Here fitting it has the names chosen by itself
+  resize(600, 1400);
+  it.rest(() => {
+    done.push("fitted");
+    look();
+  });
+  expect(done.splice(0)).toEqual(["fitted"]);
+});
+
 const LONG = "a concept whose name is long enough for two lines and more";
 
 test.each([

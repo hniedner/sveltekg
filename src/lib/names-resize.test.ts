@@ -113,3 +113,33 @@ test("in a view that is much smaller at once, names give way to it at once", () 
   expect(sides().length).toBeLessThan(before.length);
   expect(sides().length).toBeGreaterThan(0);
 });
+
+test.each(["radial", "hierarchy", "force"] as const)(
+  "%s: in a view that the user has moved, steps that are each a little smaller or larger cost no name, nor its side",
+  (layout) => {
+    const { sides, resize } = stage(layout);
+    const before = sides();
+    for (const height of [280, 225, 290, VIEW.height]) {
+      resize({ width: VIEW.width, height }, "moved");
+      sides();
+    }
+    expect(sides()).toEqual(before);
+  },
+);
+
+test.each(["radial", "hierarchy", "force"] as const)(
+  "%s: the names of a size are the same whichever size came before",
+  (layout) => {
+    const [short, long] = [stage(layout), stage(layout)];
+    const last = { width: 470, height: 300 };
+    short.sides();
+    short.resize(last);
+    long.sides();
+    for (const width of [300, 900, 420]) {
+      long.resize({ width, height: 260 });
+      long.sides();
+    }
+    long.resize(last);
+    expect(long.sides()).toEqual(short.sides());
+  },
+);
