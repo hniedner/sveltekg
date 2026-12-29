@@ -12,7 +12,7 @@ import type { EdgeLayer } from "sigma/rendering";
 import type { DrawnEdge } from "./graph.ts";
 import { beginAll } from "./programs.js";
 import { hasDashes, type Styles } from "./style.js";
-import { KINDS } from "./line-kinds.js";
+import { COUNTED, KINDS } from "./line-kinds.js";
 import { SEGMENTS } from "./path-one.js";
 
 type Told = Pick<DrawnEdge, "line" | "loopRadius">;
@@ -95,8 +95,12 @@ float dashes_even() {
 vec4 layer_dashes(EdgeContext ctx) {
   float seen = 1.0;
   if (v_dash > 0.0 && v_zone < 1.5) {
-    float dash = v_dash * ctx.thickness;
-    float at = mod(dashes_even(), dash + v_gap * ctx.thickness);
+    // The library smooths over half a pixel of the page, on any screen: seen in three browsers. Of a line thinner than a pixel
+    // the dots would fall between the pixels
+    float pixel = 2.0 * ctx.aaWidth;
+    float width = clamp(ctx.thickness, pixel, ${COUNTED}.0 * pixel);
+    float dash = v_dash * width;
+    float at = mod(dashes_even(), dash + v_gap * width);
     seen = smoothstep(-ctx.aaWidth, ctx.aaWidth, 0.5 * dash - abs(at - 0.5 * dash));
   }
   return vec4(v_color.rgb, v_color.a * seen);

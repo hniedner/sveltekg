@@ -386,7 +386,7 @@ export interface GraphLegendMessages {
   readonly nodes: string;
   /** The heading of the edge types */
   readonly edges: string;
-  /** A value of a rule that is an empty text */
+  /** A type, or a value of a rule, that is an empty text: of a type, what has none */
   readonly blank: string;
   /** What a scale runs between: the two numbers of its `domain` */
   readonly scale: (from: number, to: number) => string;

@@ -6,6 +6,12 @@
     type LineKind,
   } from "@coding_doc/sveltekg";
 
+  interface Props {
+    /** How wide the lines are */
+    width: number;
+  }
+  const { width }: Props = $props();
+
   // Lines with gaps and without, each in a colour of its own, synthetic data. They lie as this page's own layout says
   const PAIRS = ["solid", "dashed", "dotted", "bent"] as const;
   const COLOURS = {
@@ -37,7 +43,7 @@
   const line = (kind: LineKind): LineKind => (isOn ? kind : "solid");
   const graphStyle = $derived<GraphStyle>({
     node: { color: "#808080", size: 6 },
-    edge: { width: 4 },
+    edge: { width },
     edgeTypes: {
       solid: { color: COLOURS.solid },
       dashed: { color: COLOURS.dashed, line: line("dashed") },

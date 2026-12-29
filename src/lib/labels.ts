@@ -207,6 +207,8 @@ export function labels(canvas: HTMLCanvasElement, parts: Parts) {
     destroy(): void {
       leaveFonts();
       parted.stop();
+      // The browser tells of a change from before, also once it is gone
+      sample.removeEventListener("transitionrun", redraw);
       sample.remove();
     },
   };
