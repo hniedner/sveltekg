@@ -80,6 +80,18 @@ const LOST: [string, Look][] = [
       },
     },
   ],
+  [
+    "nothing in the types that rank, which would be a type",
+    { layoutOptions: { hierarchyTypes: [undefined, "is_a"] } },
+  ],
+  [
+    "a list with a hole",
+    { layoutOptions: { hierarchyTypes: Object.assign(Array(2), ["is_a"]) } },
+  ],
+  [
+    "what is hidden in a field that is not listed",
+    { hidden: Object.defineProperty({}, "node", { value: ["organ"] }) },
+  ],
   ["a hidden type that is NaN", { hidden: { node: [NaN] } }],
   ["a hidden type that is a BigInt", { hidden: { node: [1n] } }],
   ["a date for a hidden type", { hidden: { node: [new Date(0)] } }],
@@ -116,6 +128,16 @@ test.each(UNCLEAR)("hidden that is %s is not written", (_, make) => {
   const { hidden } = make();
   // What the application's own code throws may come as it is: it has no words of ours
   expect(() => writeLook({ hidden, labels: "off" })).toThrow(Error);
+});
+
+test("the message names the place as an issue does", () => {
+  const rule = { by: "rank", domain: [0, 1], range: { size: new Set([1]) } };
+  const { writeLook } = api();
+  const values = { draft: { size: NaN } };
+  const nodeRules = [{ by: "status", values }, rule];
+  expect(() => writeLook({ graphStyle: { nodeRules } })).toThrow(
+    /graphStyle\.nodeRules\[(0\]\.values\.draft\.size|1\])/,
+  );
 });
 
 test("a look has the names of the props of GraphView, and a type of its own", () => {

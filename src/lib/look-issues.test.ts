@@ -248,31 +248,26 @@ test("a type that ranks which can be none is left out and told", () => {
   );
   expect(look).toEqual({ layoutOptions: { hierarchyTypes: ["is_a", 2] } });
   expect(issues).toHaveLength(1);
-  expect(issues[0].field).toMatch(/^layoutOptions\.hierarchyTypes\b/);
+  expect(issues[0].field).toBe("layoutOptions.hierarchyTypes[1]");
 });
 
-// The faulty rule stands second. How its place is spelled, and whether it counts from 0 or 1, is left free
-const AT = String.raw`^graphStyle\.(node|edge)Rules\W+[12]`;
+// The faulty rule stands second, and places are counted from 0
 const FAULTY: [string, unknown, string][] = [
-  ["a number", 5, String.raw`\]?$`],
-  ["a rule with a column only", { by: "status" }, String.raw`\]?$`],
+  ["a number", 5, ""],
+  ["a rule with a column only", { by: "status" }, ""],
   [
     "a rule with values and a domain",
     { by: "status", values: {}, domain: [0, 1] },
-    String.raw`\]?$`,
+    "",
   ],
-  ["a rule without a column", { values: {} }, String.raw`\W+by$`],
-  ["a number for values", { by: "status", values: 5 }, String.raw`\W+values$`],
+  ["a rule without a column", { values: {} }, ".by"],
+  ["a number for values", { by: "status", values: 5 }, ".values"],
   [
     "a domain of one number",
     { by: "rank", domain: [0], range: { color: [BLACK, BLACK] } },
-    String.raw`\W+domain$`,
+    ".domain",
   ],
-  [
-    "an empty range",
-    { by: "rank", domain: [0, 1], range: {} },
-    String.raw`\W+range$`,
-  ],
+  ["an empty range", { by: "rank", domain: [0, 1], range: {} }, ".range"],
 ];
 
 test.each(
@@ -287,7 +282,7 @@ test.each(
   );
   expect(look).toEqual({ graphStyle: { [list]: [before, after] } });
   expect(issues).toHaveLength(1);
-  expect(issues[0].field).toMatch(new RegExp(AT + end));
+  expect(issues[0].field).toBe(`graphStyle.${list}[1]${end}`);
 });
 
 const scale = { by: "rank", domain: [0, 1] };
@@ -302,28 +297,28 @@ const IN_RULES: [string, object, string, unknown, object][] = [
   [
     "a colour under a value",
     { by: "status", values: { draft: { color: "red", size: 4 } } },
-    "color",
+    "values.draft.color",
     "red",
     { by: "status", values: { draft: { size: 4 } } },
   ],
   [
     "a field that no style has, under a value",
     { by: "status", values: { draft: { colour: BLACK, size: 4 } } },
-    "colour",
+    "values.draft.colour",
     BLACK,
     { by: "status", values: { draft: { size: 4 } } },
   ],
   [
     "a shape in a range",
     { ...scale, range: { shape: ["circle", "square"], size: [1, 2] } },
-    "shape",
+    "range.shape",
     ["circle", "square"],
     { ...scale, range: { size: [1, 2] } },
   ],
   [
     "a colour in a range",
     { ...scale, range: { color: ["red", BLACK], size: [1, 2] } },
-    "color",
+    "range.color",
     ["red", BLACK],
     { ...scale, range: { size: [1, 2] } },
   ],
@@ -337,9 +332,7 @@ test.each(IN_RULES)(
     );
     expect(look).toEqual({ graphStyle: { nodeRules: [left] } });
     expect(issues.map((issue) => issue.value)).toEqual([value]);
-    expect(issues[0].field).toMatch(
-      new RegExp(String.raw`^graphStyle\.nodeRules\W.*\b${name}$`),
-    );
+    expect(issues[0].field).toBe(`graphStyle.nodeRules[0].${name}`);
   },
 );
 
@@ -359,6 +352,63 @@ test("types, values, columns and words that some data do not have are kept witho
     },
   };
   expect(read(textOf(given))).toEqual({ look: given, issues: [] });
+});
+
+test("null is as if it were not there, but for a type or a value: that stands in the legend, without a style", () => {
+  const given = {
+    ...{ layout: null, labels: null, controls: null, typeLabels: null },
+    graphStyle: {
+      node: { color: null, size: 4 },
+      nodeTypes: { organ: null },
+      nodeRules: [{ by: "status", label: null, values: { draft: null } }],
+    },
+  };
+  const left = {
+    graphStyle: {
+      node: { size: 4 },
+      nodeTypes: { organ: {} },
+      nodeRules: [{ by: "status", values: { draft: {} } }],
+    },
+  };
+  expect(read(textOf(given))).toEqual({ look: left, issues: [] });
+  const { writeLook } = api();
+  expect(writeLook(given)).toContain('"draft":null');
+});
+
+test("one text for the types that rank is kept", () => {
+  const given = { layoutOptions: { hierarchyTypes: "is_a" } };
+  expect(read(textOf(given))).toEqual({ look: given, issues: [] });
+});
+
+test("a scale of which nothing is left is told", () => {
+  const rule = { ...scale, range: { size: null } };
+  expect(read(textOf({ graphStyle: { nodeRules: [rule] } }))).toEqual({
+    look: { graphStyle: { nodeRules: [] } },
+    issues: [{ field: "graphStyle.nodeRules[0].range", value: {} }],
+  });
+});
+
+test("an unknown field in a pair of a range is left out and told, as in any pair", () => {
+  const pair = { light: BLACK, dark: BLACK };
+  const range = (more: object) => ({
+    ...scale,
+    range: { color: [BLACK, { ...pair, ...more }] },
+  });
+  const { look, issues } = read(
+    textOf({ graphStyle: { nodeRules: [range({ x: 1 })] } }),
+  );
+  expect(look).toEqual({ graphStyle: { nodeRules: [range({})] } });
+  expect(issues).toEqual([
+    { field: "graphStyle.nodeRules[0].range.color[1].x", value: 1 },
+  ]);
+});
+
+test("a number without an end is no type that ranks", () => {
+  const { look, issues } = read(
+    textWith('"layoutOptions":{"hierarchyTypes":["is_a",1e999]}'),
+  );
+  expect(look).toEqual({ layoutOptions: { hierarchyTypes: ["is_a"] } });
+  expect(issues).toHaveLength(1);
 });
 
 const NAMES = ["__proto__", "constructor", "toString"];

@@ -91,7 +91,7 @@ readonly `Node`[]
 Reads the text of a look, from `writeLook` or from anywhere: pass it on to `GraphView` as `{...look}`. What cannot be used is
 left out and stands in `issues`, also a field of a wrong name, which would do nothing. It throws where the rest would show
 more than was saved, or mean something else: at another version, a `hidden` that is unclear, what is no look, more than 50
-rules in a list, and more than 262,144 letters
+rules in a list, 1,000 styles by type or value, 100 issues or 262,144 letters
 
 #### Parameters
 

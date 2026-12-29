@@ -244,8 +244,10 @@ A look is plain data: the style, the layout, what is hidden, the words for types
   }
 
   function load() {
+    const text = localStorage.getItem("look");
+    if (text === null) return;
     try {
-      const read = readLook(localStorage.getItem("look") ?? "");
+      const read = readLook(text);
       look = read.look;
       notice = read.issues.map(({ field }) => `Left out: ${field}`).join(", ");
     } catch (error) {
@@ -263,7 +265,7 @@ A look is plain data: the style, the layout, what is hidden, the words for types
 - **A look has** `layout`, `layoutOptions`, `labels`, `graphStyle`, `hidden`, `typeLabels`, `gestures`, `controls` and `draggable`, as the props of `GraphView`.
   Ids and places are not in it, for they belong to the data: `center`, `selected`, dragged nodes. What stands after `{...look}` goes over it.
 - **`readLook` throws** where the rest would show more than was saved or mean something else: at a `hidden` that is unclear, another version, no JSON,
-  more than 50 rules in a list, or more than 262,144 letters. Keep the look you have then, and do not draw without `hidden`.
+  more than 50 rules in a list, 1,000 styles by type or value in all, 100 faults, or 262,144 letters. Keep the look you have then, and do not draw without `hidden`.
 - **Else it leaves out** what cannot be used, and tells it in `issues`, each with its `field` and `value`. Look at them: a field with a wrong name does nothing, so a `hiden` hides nothing.
 - **`writeLook` throws** where something would not come back the same, as a layout function, a `Set` or `center`.
 - Types and values that your data do not have are kept. What nobody may see must not be in `nodes` and `edges`: a look is no protection.

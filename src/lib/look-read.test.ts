@@ -116,6 +116,33 @@ test.each([
   );
 });
 
+const styles = (count: number, from = 0) =>
+  Object.fromEntries(
+    Array.from({ length: count }, (_, i) => [`t${from + i}`, {}]),
+  );
+
+test("a thousand styles by name are read, of types and values together, and one more is refused: a legend has an entry for each", () => {
+  const { readLook } = api();
+  const look = (more: number) => ({
+    graphStyle: {
+      nodeTypes: styles(300),
+      edgeTypes: styles(200),
+      nodeRules: [{ by: "status", values: styles(250) }],
+      edgeRules: [{ by: "status", values: styles(250 + more) }],
+    },
+  });
+  expect(readLook(textOf(look(0)))).toEqual({ look: look(0), issues: [] });
+  expect(refusal(textOf(look(1)))).toMatch(/1,?000/);
+});
+
+test("a hundred faults are told, and a text with more is refused", () => {
+  const { readLook } = api();
+  const faulty = (count: number) =>
+    textOf({ layoutOptions: { hierarchyTypes: Array(count).fill({}) } });
+  expect(readLook(faulty(100)).issues).toHaveLength(100);
+  expect(refusal(faulty(101))).toMatch(/100/);
+});
+
 // What makes GraphView show nothing, as far as JSON can say it
 const UNCLEAR: [string, string][] = [
   ["a text", '"organ"'],

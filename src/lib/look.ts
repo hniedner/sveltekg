@@ -20,6 +20,9 @@ const VERSION = 1;
 // In UTF-16 units, as a text has its length
 const LONGEST = 262_144;
 const MOST_RULES = 50;
+// By their names, in all: the legend has an entry for each
+const MOST_STYLES = 1_000;
+const MOST_ISSUES = 100;
 
 type Tell = (field: string, value: unknown) => void;
 // What of a value is kept, undefined for nothing. It tells what is left out
@@ -56,7 +59,6 @@ const noNull =
   (value, ...more) =>
     isMissing(value) ? undefined : reads(value, ...more);
 
-const names = (reads: Reads) => entries(() => noNull(reads));
 // What a store has as null is not there
 const fields = (all: Readonly<Record<string, Reads>>) =>
   entries((name) => (Object.hasOwn(all, name) ? noNull(all[name]) : undefined));
@@ -92,29 +94,53 @@ const field =
 const NODE_FIELDS = fieldsOf(NODE);
 const EDGE_FIELDS = fieldsOf(EDGE);
 const styleOf = (all: readonly string[]) => each(all, field);
+// One without a style is a type, or a value of the column, all the same
+const stylesOf = (all: readonly string[]) =>
+  entries(
+    () =>
+      (style, ...more) =>
+        styleOf(all)(style ?? {}, ...more),
+  );
 
-const ruleOf =
-  (all: readonly string[]): Reads =>
-  (value, at, tell) => {
-    const fault = faultIn(value, all);
-    if (fault)
-      return void tell(fault.part ? under(at, fault.part) : at, fault.value);
-    const read = fields({
-      by: only(isText),
-      label: only(isText),
-      // One without a style is a value of the column all the same
-      values: entries(
-        () => (style, place, told) => styleOf(all)(style ?? {}, place, told),
-      ),
-      domain: only(Array.isArray),
-      range: each(all, (name) => only((ends) => scaleTakes(name, ends))),
-    })(value, at, tell) as Fields;
-    // Of a scale nothing may be left, which is told by then
-    return faultIn(read, all) ? undefined : read;
+// Its ends one by one, for a pair may have more than its two sides
+const rangeOf =
+  (name: string): Reads =>
+  (ends, at, tell) =>
+    scaleTakes(name, ends)
+      ? listed(field(name))(ends, at, tell)
+      : void tell(at, ends);
+
+const ruleOf = (all: readonly string[]): Reads => {
+  const parts = fields({
+    by: only(isText),
+    label: only(isText),
+    values: stylesOf(all),
+    domain: only(Array.isArray),
+    range: each(all, rangeOf),
+  });
+  return (value, at, tell) => {
+    let isTold = false;
+    const told: Tell = (...what) => {
+      isTold = true;
+      tell(...what);
+    };
+    const isUsable = (rule: unknown) => {
+      const fault = faultIn(rule, all);
+      if (fault && !isTold)
+        told(fault.part ? under(at, fault.part) : at, fault.value);
+      return !fault;
+    };
+    if (!isUsable(value)) return undefined;
+    const read = parts(value, at, told);
+    // Of a scale nothing may be left
+    return isUsable(read) ? read : undefined;
   };
+};
 
 const isType = (value: unknown) =>
-  !isObject(value) || (Array.isArray(value) && textIn(value) !== undefined);
+  Array.isArray(value)
+    ? textIn(value) !== undefined
+    : !isObject(value) && Math.abs(value as number) !== Infinity;
 const typesIn: Reads = (value, ...more) =>
   isText(value) && value !== "" ? value : listed(only(isType))(value, ...more);
 
@@ -138,10 +164,10 @@ const LOOK: Readonly<Record<keyof GraphLook, Reads>> = {
   labels: only((value) => labelWayOf(value) === value),
   graphStyle: fields({
     node: styleOf(NODE_FIELDS),
-    nodeTypes: names(styleOf(NODE_FIELDS)),
+    nodeTypes: stylesOf(NODE_FIELDS),
     nodeRules: listed(ruleOf(NODE_FIELDS)),
     edge: styleOf(EDGE_FIELDS),
-    edgeTypes: names(styleOf(EDGE_FIELDS)),
+    edgeTypes: stylesOf(EDGE_FIELDS),
     edgeRules: listed(ruleOf(EDGE_FIELDS)),
     states: fields({
       node: each(["hovered", "selected", "muted"], () => styleOf(NODE_FIELDS)),
@@ -150,7 +176,7 @@ const LOOK: Readonly<Record<keyof GraphLook, Reads>> = {
   }),
   // Checked before all else, and refused where it is unclear
   hidden: fields({ node: only(isObject), edge: only(isObject) }),
-  typeLabels: each(["node", "edge"], () => names(only(isWord))),
+  typeLabels: each(["node", "edge"], () => entries(() => noNull(only(isWord)))),
   gestures: isOneOf("drawing", "shared"),
   controls: only(isBoolean),
   draggable: only(isBoolean),
@@ -174,12 +200,30 @@ function checkHidden(hidden: unknown): void {
   if (failed) throw failed.error;
 }
 
-function checkRules(graphStyle: unknown): void {
-  for (const list of ["nodeRules", "edgeRules"]) {
-    const rules = isNamed(graphStyle) ? graphStyle[list] : undefined;
-    if (Array.isArray(rules) && rules.length > MOST_RULES)
-      refuse(`${list} has more than ${MOST_RULES} rules`);
-  }
+const sizeOf = (styles: unknown) =>
+  isNamed(styles) ? Object.keys(styles).length : 0;
+
+// How many styles the rules of a list have by value
+function valuesIn(list: string, rules: unknown): number {
+  if (!Array.isArray(rules)) return 0;
+  if (rules.length > MOST_RULES)
+    refuse(`${list} has more than ${MOST_RULES} rules`);
+  return rules.reduce<number>(
+    (sum, rule) => sum + (isNamed(rule) ? sizeOf(rule.values) : 0),
+    0,
+  );
+}
+
+function checkSizes(graphStyle: unknown): void {
+  if (!isNamed(graphStyle)) return;
+  const { nodeTypes, edgeTypes, nodeRules, edgeRules } = graphStyle;
+  const count =
+    sizeOf(nodeTypes) +
+    sizeOf(edgeTypes) +
+    valuesIn("nodeRules", nodeRules) +
+    valuesIn("edgeRules", edgeRules);
+  if (count > MOST_STYLES)
+    refuse(`it has more than ${MOST_STYLES} styles by type or value`);
 }
 
 function fieldsIn(text: unknown): Fields {
@@ -198,7 +242,7 @@ function fieldsIn(text: unknown): Fields {
  * Reads the text of a look, from `writeLook` or from anywhere: pass it on to `GraphView` as `{...look}`. What cannot be used is
  * left out and stands in `issues`, also a field of a wrong name, which would do nothing. It throws where the rest would show
  * more than was saved, or mean something else: at another version, a `hidden` that is unclear, what is no look, more than 50
- * rules in a list, and more than 262,144 letters
+ * rules in a list, 1,000 styles by type or value, 100 issues or 262,144 letters
  */
 export function readLook(text: string): {
   /** What could be used, for `GraphView` */
@@ -207,12 +251,14 @@ export function readLook(text: string): {
   issues: LookIssue[];
 } {
   const given = fieldsIn(text);
-  checkRules(given.graphStyle);
+  checkSizes(given.graphStyle);
   checkHidden(given.hidden);
   const issues: LookIssue[] = [];
-  const look = readFields(given, "", (field, value) =>
-    issues.push({ field, value }),
-  ) as GraphLook;
+  const look = readFields(given, "", (field, value) => {
+    if (issues.length === MOST_ISSUES)
+      refuse(`it has more than ${MOST_ISSUES} faults`);
+    issues.push({ field, value });
+  }) as GraphLook;
   return { look, issues };
 }
 
@@ -222,8 +268,10 @@ const isPlain = (value: object) => {
   return made === null || Object.getPrototypeOf(made) === null;
 };
 
+const isEmpty = (read: unknown) =>
+  read === undefined || (isNamed(read) && Object.keys(read).length === 0);
 const isSame = (given: unknown, read: unknown) =>
-  given === read || (isMissing(given) && isMissing(read));
+  given === read || (isMissing(given) && isEmpty(read));
 // What was read has only lists, plain objects and simple values
 const isAlike = (given: unknown, read: unknown): boolean =>
   isObject(given) &&
@@ -233,13 +281,22 @@ const isAlike = (given: unknown, read: unknown): boolean =>
 const ownIn = (read: Fields, name: string) =>
   Object.hasOwn(read, name) ? read[name] : undefined;
 
+// Also what is not listed, or is missing in a list: the package reads by name
+const partsOf = (given: object, at: string) =>
+  Array.isArray(given)
+    ? [...given.keys()].map((index) => [String(index), `${at}[${index}]`])
+    : Reflect.ownKeys(given).map((name) => [
+        String(name),
+        under(at, String(name)),
+      ]);
+
 // Where what is given is not what was read; undefined for nowhere
 function lostIn(given: unknown, read: unknown, at: string): string | undefined {
   if (isSame(given, read)) return undefined;
   if (!isAlike(given, read)) return at;
-  const [from, to] = [given as Fields, read as Fields];
-  for (const name of Object.keys(from)) {
-    const lost = lostIn(from[name], ownIn(to, name), under(at, name));
+  for (const [name, place] of partsOf(given as object, at)) {
+    const [from, to] = [(given as Fields)[name], ownIn(read as Fields, name)];
+    const lost = lostIn(from, to, place);
     if (lost !== undefined) return lost;
   }
   return undefined;
