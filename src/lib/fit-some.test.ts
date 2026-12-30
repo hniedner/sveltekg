@@ -204,6 +204,31 @@ test("the edges of the whole view count for names until the view is sent elsewhe
   expect(seen.it.middle()).toEqual(middleOf(boxOf(wide)));
 });
 
+test("a user who moves the view after a change leaves the edges of the whole view as they are for names, wherever it was", () => {
+  const { data, places } = rows(20);
+  const seen = staged(data, places, 10);
+  const middle = middleOf(boxOf(places));
+  seen.show(data, places);
+  seen.it.press();
+  seen.it.leave();
+  expect(seen.it.middle()).toEqual(middle);
+  seen.it.fitTo(SOME, true);
+  seen.it.leave();
+  expect(seen.it.middle()).toBeUndefined();
+});
+
+test("a glimpse of the whole graph has edges for names, also while the view is elsewhere in a graph that has changed", () => {
+  const { data, places } = rows(20);
+  const seen = staged(data, places, 10);
+  seen.show(data, places);
+  seen.it.fitTo(SOME, true);
+  const wide = spread(places, 3);
+  const back = seen.it.glimpse(wide);
+  expect(seen.it.middle()).toEqual(middleOf(boxOf(wide)));
+  back();
+  expect(seen.it.middle()).toBeUndefined();
+});
+
 test("in a view of another size the nodes are fitted again, but not in one of the same, nor once the user has moved it", () => {
   const screen = { ...SCREEN };
   const { seen } = twenty({ screen });

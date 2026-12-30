@@ -117,12 +117,36 @@ const NOWHERE = {
   again: nowhere as () => void,
 };
 
+// The box of the whole graph
+function boxed(sigma: Seen) {
+  // The graph has been changed since it was shown whole: its box stays as it is, or all would move on the screen
+  let held = false;
+  // The view was sent to some of the nodes since. A user who moves it by hand leaves this as it is
+  let isLeft = false;
+  return {
+    isHeld: () => held,
+    hold(this: void) {
+      held = true;
+    },
+    leave(this: void) {
+      isLeft = true;
+    },
+    /** The graph is shown whole as it is now */
+    renew(this: void) {
+      held = isLeft = false;
+    },
+    middle: () =>
+      held && isLeft ? undefined : middleOf(sigma.getCustomBBox()),
+  };
+}
+
 function goals(sigma: Seen) {
   const sides = () => Object.values(sigma.getDimensions()).join(" ");
   let now = NOWHERE;
   // The sides of the view when it was sent there
   let seenIn = "";
   return {
+    box: boxed(sigma),
     now: () => now,
     set(this: void, goal: Partial<typeof NOWHERE>) {
       seenIn = sides();
@@ -169,13 +193,11 @@ function wholes(
   { state, isGliding }: Mover,
   measured: Scaled,
   goes: ReturnType<typeof follower>,
-  { now, set }: ReturnType<typeof goals>,
+  { now, set, box }: ReturnType<typeof goals>,
 ) {
   const { press, lift, then, drop } = waiting();
   const isDue = keeper(sigma, measured, state);
   const whole = { isWhole: true, follow: goes.whole, again: goes.wholeAgain };
-  // The graph has been changed since it was shown whole: its box stays as it is, or all would move on the screen
-  let held = false;
   // A press has stopped it on its way there
   let isMidway = false;
   // A view that nobody has moved shows the graph whole again, if it does not by now
@@ -184,7 +206,8 @@ function wholes(
     // Without a size once it has one
     set({ ...kept, again: () => keep(places, true) });
     if (!isDue(places, isMidway)) return;
-    held = isMidway = false;
+    isMidway = false;
+    box.renew();
     set(whole);
     goes.back(places, still);
   };
@@ -195,7 +218,6 @@ function wholes(
   // It goes with nothing
   const hold = () => set(now().isWhole ? kept : {});
   return {
-    isHeld: () => held,
     /** The user takes hold of it, which is no move yet */
     press(this: void) {
       const { isWhole, again } = now();
@@ -206,7 +228,8 @@ function wholes(
     shown: {
       lift,
       fit(this: void, places: Places) {
-        held = isMidway = false;
+        isMidway = false;
+        box.renew();
         drop();
         set(whole);
         goes.first(places);
@@ -217,7 +240,7 @@ function wholes(
         hold();
         // The end that is told first is not that of the change
         if (isEarly && now().isWhole) set({ ...kept, arrive: hold });
-        held = true;
+        box.hold();
       },
     },
   };
@@ -235,24 +258,26 @@ export function sender(
   const goes = follower(sigma, moves, measured);
   const { close, fitted } = aimer(sigma, keys, moves, measured, reach);
   const goal = goals(sigma);
-  const { now, set, resized } = goal;
-  const { isHeld, press, shown } = wholes(sigma, moves, measured, goes, goal);
+  const { now, set, resized, box } = goal;
+  const { press, shown } = wholes(sigma, moves, measured, goes, goal);
   const send = (to: () => State, move: Mover["jump"], isKept: boolean) => {
     const go = (by: Mover["jump"]) => () => {
       const state = to();
       if (state) by(state);
     };
     // First, for the names that `to` asks for are chosen by where the view is
+    box.leave();
+    go(move)();
     set({
-      ...(isHeld() ? { arrive: go(move) } : { follow: goes.with(go(jump)) }),
+      ...(box.isHeld()
+        ? { arrive: go(move) }
+        : { follow: goes.with(go(jump)) }),
       ...(isKept && { again: go(jump) }),
     });
-    go(move)();
   };
   return {
     ...shown,
-    middle: () =>
-      isHeld() && !now().isWhole ? undefined : middleOf(sigma.getCustomBBox()),
+    middle: box.middle,
     stop: () => set({}),
     press,
     jumpTo: (id: string) => send(() => close(id), jump, false),

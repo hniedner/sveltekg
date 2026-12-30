@@ -5,7 +5,7 @@ import type { DrawnGraph, Keys } from "./graph.ts";
 import { boxOf, type Place, type Places } from "./layout/place.js";
 import { measurer, WHOLE, type Ends, type Measured } from "./measure.js";
 import { mover, type Camera } from "./mover.js";
-import { withSides } from "./room.js";
+import { middleOf, withSides } from "./room.js";
 import { sender } from "./sent.js";
 import { panner } from "./pan.js";
 import { pincher, type Touches } from "./pinch.js";
@@ -41,8 +41,8 @@ export interface View extends Pick<
     inPixels?: boolean,
   ) => void;
   /**
-   * The middle of the view that shows the whole graph, in the graph. None while the view is somewhere else after the graph
-   * has changed: that view is one of the graph from before then
+   * The middle of the view that shows the whole graph, in the graph. None once the graph has changed and the view was sent
+   * to some of its nodes: that view is one of the graph from before then
    */
   readonly middle: (this: void) => Place | undefined;
   /** The share of their size that things are drawn at, now or at another ratio of the camera */
@@ -136,9 +136,14 @@ function scaler(sigma: Seen, measured: Measured, ends: Ends) {
 }
 export type Scaled = ReturnType<typeof scaler>;
 
-const glimpser =
-  (sigma: Seen, measured: Scaled): View["glimpse"] =>
-  (places) => {
+function glimpser(
+  sigma: Seen,
+  measured: Scaled,
+  middle: View["middle"],
+): Pick<View, "glimpse" | "middle"> {
+  let isOn = false;
+  const glimpse: View["glimpse"] = (places) => {
+    isOn = true;
     const camera = sigma.getCamera();
     const states = [camera.getPreviousState(), camera.getState()];
     const before = sigma.getCustomBBox();
@@ -147,6 +152,7 @@ const glimpser =
     measured.prepare(places, true);
     measured.limit();
     return () => {
+      isOn = false;
       sigma.setCustomBBox(before);
       // Before the camera, which is held to the limit
       back();
@@ -154,6 +160,12 @@ const glimpser =
       states.forEach((state) => camera.setState(state));
     };
   };
+  return {
+    glimpse,
+    // The whole graph is in it as it is now, wherever the view is
+    middle: () => (isOn ? middleOf(sigma.getCustomBBox()) : middle()),
+  };
+}
 
 /**
  * What a drawing shows of the graph. `ends`: where the labels end that show when it is whole; `reach`: those of some of its
@@ -169,7 +181,13 @@ export function view(
   const measured = scaler(sigma, measurer(sigma), ends);
   const { measure, share, limit, closest } = measured;
   const moves = mover(camera, closest);
-  const { stop, press, ...sent } = sender(sigma, keys, moves, measured, reach);
+  const { stop, press, middle, ...sent } = sender(
+    sigma,
+    keys,
+    moves,
+    measured,
+    reach,
+  );
   const leave = () => {
     moves.forget();
     stop();
@@ -180,7 +198,7 @@ export function view(
     ...panner(sigma, keys, moves, stop),
     ...sent,
     pinch: pincher(sigma, closest),
-    glimpse: glimpser(sigma, measured),
+    ...glimpser(sigma, measured, middle),
     measure,
     share,
     zoom(steps, still) {
