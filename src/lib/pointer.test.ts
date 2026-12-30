@@ -169,6 +169,21 @@ test("a press that is told once more is on what it was on, though the drawing ha
   expect(heard).toEqual(["click heart", "click lung"]);
 });
 
+test.each([
+  ["another end", { source: "heart", target: "chest" }, ["no zoom"]],
+  ["another type", { ...edge.edge, type: "part_of" }, ["no zoom"]],
+  ["another id", { ...edge.edge, id: "2" }, ["no zoom"]],
+  ["nothing else, as another object", { ...edge.edge }, []],
+])(
+  "quick clicks on two lines, the second with %s: only those on one line are a double click, which zooms",
+  (_, second, expected) => {
+    const { heard, click, double } = pointer();
+    click(edge);
+    double({ edge: second });
+    expect(heard).toEqual(expected);
+  },
+);
+
 test("a press that is told once more is one: the click after it is the second of a double click", () => {
   const { it, heard, click, double } = pointer();
   click({ node: heart });
