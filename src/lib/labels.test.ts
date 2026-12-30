@@ -515,6 +515,21 @@ test("the label of a hovered loop is at its tip, beside the node", () => {
   expect(node.y - y).toBeGreaterThan(2 * SIZE);
 });
 
+test("the label of a hovered loop whose tip is out of view stands beside the node still, not on it", () => {
+  const { text, spot, hoverEdge } = stage(
+    {
+      nodes: COLUMN.nodes,
+      edges: [{ source: "a", target: "a", type: "loop" }],
+    },
+    // At the upper edge of the view
+    new Map([...PLACES, ["a", { x: 0, y: 590 }]]),
+  );
+  hoverEdge(0);
+  const { x, width } = text("loop")!;
+  expect(spot("a").y).toBeLessThan(2 * SIZE);
+  expect(x + width / 2 - spot("a").x).toBeGreaterThan(SIZE);
+});
+
 test("the graph is drawn again when the labels or their ground take another colour", () => {
   const { it, redraw } = stage();
   redraw.mockClear();

@@ -222,7 +222,10 @@
   { relation, nodes, edges }: TextGroup,
   from?: GraphNode,
 )}
-  {const keys = $derived(keysOf(nodes.map(({ id }) => id)))}
+  <!-- By the edges where these have buttons: with one of several to the same node its button goes, and no other gets the focus -->
+  {const keys = $derived(
+    keysOf(nodes.map(({ id }, at) => (onedgeclick && edges?.[at].id) ?? id)),
+  )}
   <li>
     <bdi>{heading}</bdi>
     <!-- Said once, when the focus comes into it, and not with each name -->

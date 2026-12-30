@@ -55,6 +55,21 @@ test("the mouse comes to a line: its own edge is told once, and undefined once a
   expect(await told()).toEqual([]);
 });
 
+test("where the line under the pointer has another place in new data, the library has it hovered there, so that it tells when it is left", async () => {
+  const it = await pointed();
+  it.move();
+  it.pointTo(one);
+  expect(await it.told()).toEqual([one]);
+  await it.set({ edges: [two, one] });
+  const hovered = (edge: Named) =>
+    (it.sigma.getEdgeState(it.keyOf(edge)) as { isHovered?: boolean })
+      .isHovered ?? false;
+  expect([hovered(two), hovered(one)]).toEqual([false, true]);
+  expect(await it.told()).toEqual([]);
+  it.pointOff(one);
+  expect(await it.told()).toEqual([undefined]);
+});
+
 test("a finger on a line points at nothing, and the mouse after it does", async () => {
   const { pointTo, pointOff, move, sigma, told } = await pointed();
   sigma.touch.emit("touchdown", {

@@ -63,7 +63,7 @@ export function followProps<Node extends GraphNode, Edge extends GraphEdge>(
       .drawing()
       ?.markLines(
         made.selectedEdges(),
-        knownAs(props.pointedEdge) || undefined,
+        knownAs(props.pointedEdge) ?? undefined,
       ),
   );
   $effect(() => made.drawing()?.setClickableLines(made.isClickable()));

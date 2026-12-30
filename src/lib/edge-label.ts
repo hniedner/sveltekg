@@ -29,17 +29,17 @@ const FINE = Array.from({ length: 199 }, (_, i) => (i + 1) / 200);
 
 // The places on the screen that are in view, the best first: of a loop its tip, and of a line that is seen only elsewhere
 // the middle of that part. None of a line that is nowhere in view
-function placesOf(sigma: Seen, key: string, share: number): Place[] {
+function placesOf(around: Around, key: string): Place[] {
+  const { sigma } = around;
   const graph = sigma.getGraph();
   const [from, to] = graph
     .extremities(key)
     .map((node) => sigma.graphToViewport(graph.getNodeAttributes(node)));
   const edge = graph.getEdgeAttributes(key);
-  if (graph.isSelfLoop(key)) {
-    const radius = radiusIn(sigma, graph.source(key), share);
-    const tip = tipOf(from, ((edge.loopRadius ?? 0) / 2) * radius);
-    return [tip].filter((at) => isIn(at, sigma.getDimensions()));
-  }
+  if (graph.isSelfLoop(key))
+    return [middleIn(around, key)].filter((at) =>
+      isIn(at, sigma.getDimensions()),
+    );
   const seen = (shares: readonly number[]) =>
     shares
       .map((at) => middleOf(from, to, edge, at))
@@ -108,19 +108,22 @@ function waysOf(
   });
 }
 
-// Where its name may stand. A hovered line is under the pointer, so in view, however little of it
-function placesFor(
-  { sigma, share }: Around,
-  key: string,
-  isHovered: boolean,
-): Place[] {
-  const seen = placesOf(sigma, key, share);
-  if (seen.length > 0 || !isHovered) return seen;
+// Of a loop its tip, of any other line its middle
+function middleIn({ sigma, share }: Around, key: string): Place {
   const graph = sigma.getGraph();
+  const edge = graph.getEdgeAttributes(key);
   const [from, to] = graph
     .extremities(key)
     .map((node) => sigma.graphToViewport(graph.getNodeAttributes(node)));
-  return [middleOf(from, to, graph.getEdgeAttributes(key))];
+  if (!graph.isSelfLoop(key)) return middleOf(from, to, edge);
+  const radius = radiusIn(sigma, graph.source(key), share);
+  return tipOf(from, ((edge.loopRadius ?? 0) / 2) * radius);
+}
+
+// Where its name may stand. A hovered line is under the pointer, so in view, however little of it
+function placesFor(around: Around, key: string, isHovered: boolean): Place[] {
+  const seen = placesOf(around, key);
+  return seen.length > 0 || !isHovered ? seen : [middleIn(around, key)];
 }
 
 // Writes it on its edge in view, over no other name, and where it covers no dot if there is such a place

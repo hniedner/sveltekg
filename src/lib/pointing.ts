@@ -336,13 +336,22 @@ class Lines implements Things<GraphEdge> {
   // It looks hovered by the library's own state
   look = (): void => undefined;
 
-  /** Another graph is drawn: where the library had a line under the pointer, there may be another one now */
+  #hover(key: string | undefined, isHovered: boolean): void {
+    if (key !== undefined && this.#sigma.getGraph().hasEdge(key))
+      this.#sigma.setEdgeState(key, { isHovered });
+  }
+
+  /**
+   * Another graph is drawn: where the library had a line under the pointer, there may be another one now. It has the line
+   * where that is by now, or it would not tell that the pointer has left it
+   */
   shown(): void {
     const found = this.#found;
     if (!found || this.#isAt(found.name, found.key)) return;
-    this.#found = undefined;
-    if (this.#sigma.getGraph().hasEdge(found.key))
-      this.#sigma.setEdgeState(found.key, { isHovered: false });
+    const key = this.#keyFor(found.name);
+    this.#found = key === undefined ? undefined : { ...found, key };
+    this.#hover(found.key, false);
+    this.#hover(key, true);
   }
 }
 

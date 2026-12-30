@@ -7,6 +7,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/svelte";
+import { tick } from "svelte";
 import { expect, test, vi } from "vitest";
 import { GraphView } from "./index.ts";
 
@@ -91,6 +92,25 @@ test("two edges that differ in their id alone have a button each, which hands ou
   for (const one of all) await fireEvent.click(one);
   expect(onedgeclick.mock.calls.map(([edge]) => edge as object)).toEqual(twins);
   expect(onedgeclick.mock.calls[1][0]).toBe(twins[1]);
+});
+
+test("with an edge its button goes, and the key that follows does not press that of another edge to the same node", async () => {
+  const twins = ["p1", "p2", "p3"].map((id) => ({ ...partOf, id }));
+  const onedgeclick = vi.fn();
+  const { rerender } = await open({ edges: twins, onedgeclick });
+  const all = () => screen.getAllByRole("button", { name: HEART_CHEST });
+  const [first, second] = all();
+  first.focus();
+  await rerender({ edges: twins.slice(1) } as object);
+  await tick();
+  expect(all()).toHaveLength(2);
+  expect(all()[0]).toBe(second);
+  expect(all()).not.toContain(document.activeElement);
+  expect(document.activeElement).not.toBe(document.body);
+  // One before it goes: the button stays, and the focus on it
+  second.focus();
+  await rerender({ edges: [twins[1]] } as object);
+  expect(document.activeElement).toBe(second);
 });
 
 test("where selectedEdges is given each button says whether its edge is chosen, and without it none does", async () => {

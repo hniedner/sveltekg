@@ -35,7 +35,10 @@ type Written = Partial<Pick<ReturnType<typeof labels>, "lines">>;
 function keysOf(graph: DrawnGraph, ids: readonly string[]): string[][] {
   const found = new Map(ids.map((id) => [id, [] as string[]]));
   if (found.size > 0)
-    graph.forEachEdge((key, { edge }) => found.get(edge.id!)?.push(key));
+    graph.forEachEdge((key, { edge: { id } }) => {
+      // A list from outside may hold nothing where an id was meant, and an edge without one is not called by that
+      if (id !== undefined) found.get(id)?.push(key);
+    });
   return [...found.values()];
 }
 
