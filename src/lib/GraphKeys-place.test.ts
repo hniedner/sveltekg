@@ -114,6 +114,18 @@ test("the keys that zoom keep the node that the keyboard is on in view, once the
   expect(revealed).toEqual([["b", false]]);
 });
 
+test("a node that the user has moved the view away from is not brought back by the keys that zoom", async () => {
+  const { heard, revealed, button, move, draw } = shown();
+  button().focus();
+  move({ b: { x: -900, y: 50 } });
+  draw();
+  revealed.length = 0;
+  await fireEvent.keyDown(button(), { key: "+" });
+  await tick();
+  expect(heard.at(-1)).toBe("zoom 1");
+  expect(revealed).toEqual([]);
+});
+
 test("the page scrolls with the node that the keyboard comes to while the view glides there, no further than it must, and not later", async () => {
   vi.useFakeTimers({ toFake: ["performance"] });
   const scroll = vi

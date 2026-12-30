@@ -80,6 +80,16 @@ export const pointsOf = (from: Place, to: Place, line: Drawn): number[] =>
         return [x, y];
       });
 
-/** Such points as places */
-export const pairsIn = (points: readonly number[]): Place[] =>
-  points.flatMap((x, i) => (i % 2 === 0 ? [{ x, y: points[i + 1] }] : []));
+// How far a bent line gets along one axis: from its ends and its middle, where the curve would turn
+function turnOf(from: number, middle: number, to: number): number {
+  const pull = 2 * middle - (from + to) / 2;
+  const bend = from - 2 * pull + to;
+  const at = bend === 0 ? 0 : (from - pull) / bend;
+  return at > 0 && at < 1 ? from - (from - pull) * at : from;
+}
+
+/** The place in the graph up to which a bent line lies beyond both its ends, along each axis; its beginning where it does not */
+export function bulgeOf(from: Place, to: Place, line: Drawn): Place {
+  const { x, y } = placeOn(line, from, to, 0.5);
+  return { x: turnOf(from.x, x, to.x), y: turnOf(from.y, y, to.y) };
+}

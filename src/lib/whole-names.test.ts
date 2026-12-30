@@ -62,17 +62,39 @@ test("a small graph whose names fit a narrow view at full size is drawn at that,
   expect(zoomOf(seen.it)).toBeCloseTo(1, 6);
 });
 
-test("lines between the same nodes that bend beyond all nodes are in view where the graph is whole", () => {
+// Forty nodes in rows, with so many edges from end to end of a row or, turned, of a column
+function bent(count: number, ends = ["n0", "n6"]) {
   const nodes = Array.from({ length: 40 }, (_, i) => ({
     ...{ id: `n${i}`, label: `Node ${i}` },
   }));
-  // Along the first row
-  const edges = ["a", "b", "c", "d"].map((type) => ({
-    ...{ source: "n0", target: "n6", type },
+  const [source, target] = ends;
+  const edges = Array.from({ length: count }, (_, i) => ({
+    ...{ source, target, type: `t${i}` },
   }));
-  const view = { width: 900, height: 440 };
-  const heights = wholeView({ nodes, edges }, { layout: "grid", view })
-    .lines()
-    .flatMap(({ through }) => through.map(({ y }) => y));
-  expect(Math.min(...heights)).toBeGreaterThan(0);
+  const view = { width: 640, height: 440 };
+  return wholeView({ nodes, edges }, { layout: "grid", view });
+}
+
+test.each([
+  ["above", ["n0", "n6"]],
+  ["beside", ["n0", "n35"]],
+])(
+  "lines between the same nodes that bend beyond all nodes, %s them, are in view where the graph is whole",
+  (_, ends) => {
+    const places = bent(4, ends)
+      .lines()
+      .flatMap(({ through }) => through);
+    expect(Math.min(...places.map(({ x }) => x))).toBeGreaterThan(0);
+    expect(Math.min(...places.map(({ y }) => y))).toBeGreaterThan(0);
+  },
+);
+
+test("a hundred lines between two nodes leave the others more than half as large as without them", () => {
+  const widthOf = (count: number) => {
+    const across = bent(count)
+      .dots()
+      .map(({ x }) => x);
+    return Math.max(...across) - Math.min(...across);
+  };
+  expect(widthOf(100)).toBeGreaterThan(widthOf(1) / 2);
 });

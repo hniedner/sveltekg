@@ -335,7 +335,7 @@ One that grows or shrinks keeps the layout that `auto` chose at first, or each n
 
 `radial` is for one node and its surroundings, and at its best up to about 100 nodes. Up to 100 nodes, the middle
 among them, each neighbour has a row of its own in a column at the left or at the right, with what ranks above the middle over it, unless
-more than twice as many nodes hang on those alone, as many siblings of the middle do: then these stand in the columns too. Where
+more nodes hang on those alone than there are of them, as with siblings of the middle: then these stand in the columns too. Where
 the view would cut more than seven of ten names in two columns, the same stands in one, and what ranks above the middle in
 steps that lead down to it. With more than 100 in all that can be reached from the middle, they stand on rings around it, and
 the whole view is an overview. The larger a branch is, the more of the circle it has, and the rings are as large as it takes

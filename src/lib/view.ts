@@ -2,7 +2,7 @@ import type { CameraState } from "sigma/types";
 import type { Drawing } from "./drawing.ts";
 import type { Reach } from "./fit-some.ts";
 import type { DrawnGraph, Keys } from "./graph.ts";
-import { pairsIn, pointsOf } from "./edge-line.js";
+import { bulgeOf } from "./edge-line.js";
 import { boxOf, type Place, type Places } from "./layout/place.js";
 import { measurer, WHOLE, type Ends, type Measured } from "./measure.js";
 import { mover, type Camera } from "./mover.js";
@@ -105,13 +105,31 @@ function spotter(sigma: Seen, keys: Keys): Pick<View, "spot" | "spots"> {
   };
 }
 
-// Where the lines that bend run: they may lie further out than all nodes
-function bends(graph: DrawnGraph): Place[] {
-  const all: Place[] = [];
+// Lines that bend may lie further out than all nodes, at each side by so much of the graph's length: hundreds between two
+// nodes would else leave the others too small to be seen
+const BULGE = 1 / 4;
+
+type Box = ReturnType<typeof boxOf>;
+
+function withBulges(graph: DrawnGraph, { x, y }: Box): Box {
+  const most = BULGE * Math.max(x[1] - x[0], y[1] - y[0]);
+  const wider: Box = { x: [...x], y: [...y] };
   graph.forEachEdge((_key, edge, _source, _target, from, to) => {
-    if (edge.path === "curved") all.push(...pairsIn(pointsOf(from, to, edge)));
+    if (edge.path !== "curved") return;
+    const at = bulgeOf(from, to, edge);
+    for (const side of ["x", "y"] as const) {
+      const [low, high] = wider[side];
+      wider[side] = [Math.min(low, at[side]), Math.max(high, at[side])];
+    }
   });
-  return all;
+  const held = (
+    [low, high]: [number, number],
+    [from, to]: [number, number],
+  ): [number, number] => [
+    Math.max(from, low - most),
+    Math.min(to, high + most),
+  ];
+  return { x: held(x, wider.x), y: held(y, wider.y) };
 }
 
 // Sigma scales the graph to its box. The box is held in between, so a node that is added beyond it, or hidden, moves no
@@ -119,8 +137,7 @@ function bends(graph: DrawnGraph): Place[] {
 function scaler(sigma: Seen, measured: Measured, ends: Ends) {
   /** From when the graph is drawn again */
   const prepare = (places: Places, isWhole: boolean) => {
-    const all = [...places.values(), ...bends(sigma.getGraph())];
-    const box = withSides(boxOf(all));
+    const box = withSides(withBulges(sigma.getGraph(), boxOf(places)));
     // Before it is measured, which sigma does by its box
     sigma.setCustomBBox(box);
     const roomy = measured.scale(box, isWhole ? ends : () => []);
