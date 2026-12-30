@@ -143,3 +143,19 @@ test.each(["radial", "hierarchy", "force"] as const)(
     expect(long.sides()).toEqual(short.sides());
   },
 );
+
+test.each(["radial", "hierarchy", "force"] as const)(
+  "%s: the names of a size are the same whichever size came before, also where something else changes with it",
+  (layout) => {
+    const after = (before: { width: number; height: number }) => {
+      const { sides, resize, choose } = stage(layout);
+      resize(before, "moved");
+      sides();
+      // So little larger or smaller that the names of before are still there
+      resize({ width: 540, height: 330 }, "passing");
+      choose();
+      return sides();
+    };
+    expect(after({ width: 500, height: 305 })).toEqual(after(VIEW));
+  },
+);

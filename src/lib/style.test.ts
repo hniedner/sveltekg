@@ -332,3 +332,11 @@ test("a style function that throws is heard of where nobody else is told", () =>
     "no data",
   );
 });
+
+test("a type has only the style that is given for it, and not one that the object of styles inherits", () => {
+  const nodeTypes = Object.create({
+    organ: { size: 12 },
+  }) as NonNullable<GraphStyle["nodeTypes"]>;
+  const graphStyle: GraphStyle = { nodeTypes };
+  expect(resolveNodeStyle(node, { graphStyle }, vi.fn())).toEqual(NODE);
+});
