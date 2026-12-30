@@ -5,7 +5,12 @@
 //    hardly more edges than nodes. What ranks is then the outline of the graph.
 // 3. Everything else is `force`, which takes nothing for granted.
 import type { GraphData } from "../data.ts";
-import type { GraphEdge, LayoutOptions, ResolvedLayout } from "../types.ts";
+import type {
+  GraphEdge,
+  GraphLayout,
+  LayoutOptions,
+  ResolvedLayout,
+} from "../types.ts";
 
 // A node with fewer neighbours is in a chain
 const STAR = 3;
@@ -75,3 +80,21 @@ export function automatic(
   if (isStar(data)) return "radial";
   return isRanked(data, hierarchyTypes) || isTree(data) ? "hierarchy" : "force";
 }
+
+const NAMES: Record<ResolvedLayout, true> = {
+  hierarchy: true,
+  radial: true,
+  force: true,
+  concentric: true,
+  grid: true,
+};
+
+const isLayout = (name: GraphLayout): name is ResolvedLayout =>
+  Object.hasOwn(NAMES, name);
+
+/** The layout that `name` stands for with this data; a name that is none of them, as from an address, is `auto` */
+export const resolve = (
+  data: GraphData,
+  name: GraphLayout,
+  options: LayoutOptions,
+): ResolvedLayout => (isLayout(name) ? name : automatic(data, options));

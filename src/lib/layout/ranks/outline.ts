@@ -1,6 +1,7 @@
 // Ranks folded into one column, for a view in which two columns of names do not fit beside each other: every node in a
 // row of its own below its parent and a step aside, in the order and with the gaps that it has in ranks. The line to a
 // second parent runs round all of that, so that nothing is under it.
+import { lanesFor } from "../lanes.js";
 import { RADIUS } from "../seen.js";
 import { roomIn } from "./fit.js";
 import { BESIDE, endsOf, PAUSE, rowOf, STRAIGHT, type Put } from "./form.js";
@@ -14,6 +15,8 @@ const STEP = 26;
 
 // Drawn so much smaller aside, the steps still tell who stands under whom
 const STEPS = 0.35;
+
+export { lanesFor };
 
 /** By node, the one that it stands under */
 export type Parents = ReadonlyMap<number, number>;
@@ -71,33 +74,6 @@ function rowsOf(
 }
 
 export const pairOf = (under: number, over: number) => `${under} ${over}`;
-
-/** A line beside rows, from the upper of its two to the lower */
-export interface Span {
-  readonly key: string;
-  readonly from: number;
-  readonly to: number;
-}
-
-// Beyond so many lanes nobody follows a line, and to look for a free one for each takes the square of the lines
-const MOST = 500;
-
-/**
- * Lines that have a part of the way in common are beside each other, a shorter one nearer: by lane, their keys. Those for
- * which so many lanes are not enough lie over each other in the outermost
- */
-export function lanesFor(spans: readonly Span[]): string[][] {
-  const lanes: Span[][] = [];
-  const long = ({ from, to }: Span) => to - from;
-  for (const span of [...spans].sort((a, b) => long(a) - long(b))) {
-    const isFree = (lane: readonly Span[]) =>
-      lane.every(({ from, to }) => to < span.from || from > span.to);
-    const free = lanes.find(isFree) ?? lanes[MOST - 1];
-    if (free) free.push(span);
-    else lanes.push([span]);
-  }
-  return lanes.map((lane) => lane.map(({ key }) => key));
-}
 
 function lanesOf(
   { up, beside }: Net,

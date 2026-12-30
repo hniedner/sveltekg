@@ -223,6 +223,12 @@ export default [
       ],
     },
   },
+  // To have a module arrive late, or not at all, only a module mock will do: nothing else reaches a dynamic import.
+  // This one gives the module itself (importOriginal), so that no test proves a stand-in
+  {
+    files: ["test/held-layouts.ts"],
+    rules: { "vitest/no-restricted-vi-methods": "off" },
+  },
   // Playwright's own rules for the browser specs. Only site/browser/: the plugin knows test and expect by name, so
   // it would read Vitest files too.
   {

@@ -1,18 +1,20 @@
 // What `Positions` keeps from one change of the data to the next.
 import { edgeKeys, type GraphData } from "../data.js";
 import { listKeys } from "../type-labels.js";
-import type { GraphNode, LayoutOptions } from "../types.ts";
+import type { GraphLayout, GraphNode, LayoutOptions } from "../types.ts";
+import { resolve } from "./auto.js";
 import { bent } from "./bends.js";
 import { runsOf, type RunOf } from "./drawn.js";
-import { SeenForce } from "./force-seen.js";
+import type { SeenForce } from "./force-seen.ts";
 import { PLAIN, type Frame } from "./frame.js";
 import { around, fromOrigin, originOf, startsOf } from "./growth.js";
 import type { Arranged, LayoutName } from "./layout.ts";
+import { lacking, loaded, type Part } from "./loaded.js";
 import { usualGap } from "./place-new.js";
 import type { Place, Places } from "./place.ts";
 import type { Before } from "./radial.ts";
 import type { Seen } from "./seen.ts";
-import { RANKED } from "./wanted.js";
+import { asked, RANKED, readsTypes, sameShape } from "./wanted.js";
 
 export interface Arrangement {
   /** The same map as before when no node was placed or removed */
@@ -129,6 +131,19 @@ export function asBefore({ active, data }: State, now: GraphData): GraphData {
 export const directionOf = ({ drawn }: State, { direction }: LayoutOptions) =>
   drawn?.direction ?? direction;
 
+/** A force layout from scratch, which has yet to settle */
+export const runAnew = (data: GraphData, seen: Seen): SeenForce =>
+  new (loaded("force").SeenForce)(data, seen);
+
+/** Forgets where the nodes were dragged that are gone */
+export function dropGone(
+  dragged: Map<string, Place>,
+  { nodes }: GraphData,
+): void {
+  const ids = new Set(nodes.map(({ id }) => id));
+  for (const id of dragged.keys()) if (!ids.has(id)) dragged.delete(id);
+}
+
 /** Settles a force layout that has grown, from these places */
 export function runAgain(
   { positions: stood, frame = PLAIN }: State,
@@ -138,7 +153,8 @@ export function runAgain(
   dragged: Places,
 ): SeenForce {
   const isNew = (id: string) => !stood.has(id);
-  const run = new SeenForce(data, seen, { places, frame, isNew });
+  const grown = { places, frame, isNew };
+  const run = new (loaded("force").SeenForce)(data, seen, grown);
   dragged.forEach((place, id) => run.hold(id, place));
   return run;
 }
@@ -176,4 +192,46 @@ export function glideOf(
       origin: originOf(places, to, dragged),
     },
   };
+}
+
+/**
+ * Whether the picture of `last` stays for these data under what is wanted. One node that is left is no arrangement to
+ * keep: a concept that is expanded for the first time, or a step to its neighbour, is another graph. `isComputed`: there
+ * are no places yet to keep
+ */
+export function stays(
+  last: State,
+  data: GraphData,
+  wanted: string,
+  isComputed: boolean,
+): boolean {
+  if (last.wanted !== wanted) return false;
+  if (isComputed) return sameShape(last.data, data, readsTypes(last.active!));
+  const kept = data.nodes.filter(({ id }) => last.positions.has(id)).length;
+  return kept > 1 || kept === data.nodes.length;
+}
+
+/** The same for a layout by its name, where that of `last` is in force */
+export function keeps(
+  last: State,
+  data: GraphData,
+  name: GraphLayout,
+  options: LayoutOptions,
+  isComputed: boolean,
+): boolean {
+  const { active } = last;
+  if (!active) return false;
+  return stays(last, data, asked(name, active, options), isComputed);
+}
+
+/** What is to be loaded before these can be drawn after `last`: a picture that stays keeps its layout, which is there */
+export function needed(
+  last: State | undefined,
+  data: GraphData,
+  name: GraphLayout,
+  options: LayoutOptions,
+  isComputed: boolean,
+): Part | undefined {
+  if (last && keeps(last, data, name, options, isComputed)) return undefined;
+  return lacking(resolve(data, name, options));
 }

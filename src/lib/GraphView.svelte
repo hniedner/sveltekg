@@ -11,11 +11,9 @@
   import GraphNotices from "./GraphNotices.svelte";
   import GraphStage from "./GraphStage.svelte";
   import GraphText from "./GraphText.svelte";
-  import type { Positions } from "./layout/positions.ts";
   import { teller } from "./issues.js";
   import { labelWayOf } from "./label-way.js";
   import { followProps } from "./follow-props.svelte.js";
-  import { follow } from "./layout/settle.js";
   import { menuOf, type Menus } from "./menu-press.js";
   import { prefersStill } from "./motion.js";
   import { setOver } from "./over.js";
@@ -29,6 +27,7 @@
   import type { GraphViewProps } from "./props.ts";
   import type { GraphEdge, GraphNode, PictureOptions } from "./types.ts";
   import { hiddenTypes, issuesOf, noneOf, visibleData } from "./visible.js";
+  import { firstOf, Waiting } from "./waiting.svelte.js";
   import { webGL2 } from "./webgl.js";
   import { Wishes } from "./wishes.js";
 
@@ -120,16 +119,16 @@
   const none = $derived(noneOf(data, visible));
   const notice = $derived(none || (without ?? (lost && "lost")));
   let shown: Shown | undefined;
-  // The nodes are still on their way, which a user who prefers reduced motion is told instead of shown
-  let moving = $state.raw<Positions["moving"]>();
-  // A layout of the application's own has yet to answer
-  let awaited = $state<Positions["awaited"]>();
-  const settling = $derived((moving ?? awaited) !== undefined && !lost);
-  let still = $state(false);
-  const arranging = $derived(
-    settling && (awaited ? awaited === "anew" : still),
-  );
   let resolved = $state<ReturnType<typeof laidBy>>();
+  const waiting = new Waiting({
+    stage: () => (lost ? undefined : stage),
+    lost: () => lost,
+    came: wake,
+    failed(isBare) {
+      // With no picture to be seen it is as when the drawing cannot be loaded
+      if (isBare || !shown) without = "failed";
+    },
+  });
 
   // Untracked: an application may call the methods from an effect of its own
   function ask(more: Partial<Wish>): void {
@@ -200,6 +199,8 @@
     background: onbackgroundcontextmenu,
   });
 
+  const arranging = $derived(waiting.arranging);
+
   // Draws into the element; returns what ends that
   function begin(element: HTMLElement): () => void {
     wishes.begin();
@@ -210,12 +211,13 @@
       lost: (now) => (lost = now),
       answered: wake,
       seen: (isOther) => wishes.seen(isOther) && wake(),
+      first: () => firstOf(data, sameLayout, options),
       ready: (now) => (stage = now),
       failed: () => (without = "failed"),
     });
     return () => {
       end();
-      stage = shown = moving = awaited = undefined;
+      stage = shown = waiting.moving = waiting.awaited = undefined;
       lost = false;
     };
   }
@@ -233,6 +235,13 @@
   // Before the effect below: the first picture has them that way
   $effect(() => stage?.drawing.setLabels(labelWayOf(labels)));
 
+  // Nothing of what stands for a layout that has yet to answer
+  function report(positions: Stage["positions"]): void {
+    if (waiting.awaited) return;
+    resolved = laidBy(positions);
+    tell(data, positions.issues);
+  }
+
   $effect(() => {
     void asked;
     // A drawing that is taken away measures nothing: what changes meanwhile is drawn when it is back
@@ -245,15 +254,16 @@
       layoutOptions: options,
       styles,
     };
-    still = isStill();
+    const needs = positions.needs(data, sameLayout, options, wishes.isAnew);
+    if (waiting.holds(needs)) return;
+    waiting.still = isStill();
     // Taken before: what is drawn may have the application ask for more, which is for the next time
-    const now = { ...wishes.take(), still: untrack(() => still) };
+    const now = { ...wishes.take(), still: untrack(() => waiting.still) };
     shown = present(drawing, positions, shown, view, { ...now, zoom: 0 });
-    ({ moving, awaited } = positions);
+    waiting.take(positions);
     if (wishes.did(stage, now, shown)) wake();
-    if (awaited) return;
-    resolved = laidBy(positions);
-    tell(data, positions.issues);
+    waiting.holds(positions.missing);
+    report(positions);
   });
 
   // Where there is no drawing the text takes what is asked for, as soon as it is there
@@ -264,18 +274,7 @@
     if (isOne(to)) void untrack(() => text!.goTo(to));
   });
 
-  // On its own: a style that changes with every frame would take each frame back
-  $effect(() => {
-    if (!stage || lost || !moving) return;
-    const { drawing, positions, clock } = stage;
-    return follow(positions, clock, (places, done, runOf) => {
-      // Behind the notice only the end is to be seen
-      if (done || !still) drawing.place(places, done, still, runOf);
-      if (!done) return;
-      moving = undefined;
-      if (wishes.zoom !== 0) wake();
-    });
-  });
+  waiting.follow(() => wishes.zoom !== 0);
 
   const toBeSeen = $derived(arranging || lost ? undefined : stage?.drawing);
   followProps(() => ofDrawing, {
@@ -292,7 +291,8 @@
 
   const pictures = new PicturesAsked(() => ({
     no: notice || undefined,
-    drawing: toBeSeen,
+    // Asked for while a layout is loading, it is of the picture in that
+    drawing: waiting.isLoading ? undefined : toBeSeen,
     places: () => shown!.positions,
   }));
 
@@ -343,7 +343,7 @@
             {words}
             {visible}
             {arranging}
-            isBusy={!stage || settling}
+            isBusy={!stage || waiting.busy}
             onelement={(element?: HTMLElement) => (container = element)}
           />
         </GraphKeys>

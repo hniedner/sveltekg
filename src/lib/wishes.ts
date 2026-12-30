@@ -43,6 +43,11 @@ export class Wishes {
     return this.#now.zoom;
   }
 
+  /** Another layout is asked for */
+  get isAnew(): boolean {
+    return this.#now.anew;
+  }
+
   ask(more: Partial<Asked>): void {
     this.#now = { ...this.#now, ...more };
   }

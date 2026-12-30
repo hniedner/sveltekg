@@ -5,10 +5,11 @@ import type {
   LayoutFunction,
   LayoutOptions,
 } from "../types.ts";
-import { SeenForce } from "./force-seen.js";
+import type { SeenForce } from "./force-seen.ts";
 import { arrange, resolve, type Arranged, type LayoutName } from "./layout.js";
 import type { RunOf } from "./drawn.ts";
 import { between } from "./growth.js";
+import { lacking, type Part } from "./loaded.js";
 import { placeNew, usualGap } from "./place-new.js";
 import { Requests, Unusable, type Answer } from "./request.js";
 import type { Place, Places } from "./place.ts";
@@ -16,14 +17,19 @@ import { UNSEEN, type Seen } from "./seen.js";
 import {
   asBefore,
   beforeOf,
+  dropGone,
   isOtherForm,
   directionOf,
   glideOf,
   runAgain,
+  runAnew,
   saidOf,
   type Arrangement,
   type Glide,
   ended,
+  keeps,
+  needed,
+  stays,
   type State,
 } from "./state.js";
 import { asked, middle, RANKED, readsTypes, sameShape } from "./wanted.js";
@@ -60,6 +66,31 @@ export class Positions {
   /** The application's own layout has yet to answer: with nothing to show until then, or for a graph that has changed */
   get awaited(): "anew" | "change" | undefined {
     return this.#requests.awaited;
+  }
+
+  /**
+   * What is to be loaded before an update with these can be asked for. A graph that keeps its picture keeps its layout,
+   * which is there; `isAnew`: it is to be forgotten first
+   */
+  needs(
+    data: GraphData,
+    layout: GraphLayout | LayoutFunction,
+    options: LayoutOptions,
+    isAnew: boolean,
+  ): Part | undefined {
+    if (typeof layout === "function") return undefined;
+    const last = isAnew ? undefined : this.#state;
+    return needed(last, data, layout, options, this.#isComputed);
+  }
+
+  // The layout is still being computed, for the first time
+  get #isComputed(): boolean {
+    return this.#run !== undefined && !this.#again;
+  }
+
+  /** What is to be loaded before the failure of the application's own layout can be taken up: `force` takes over */
+  get missing(): Part | undefined {
+    return this.#requests.isFailed ? lacking("force") : undefined;
   }
 
   /** What in the last answer of the application's own layout could not be used */
@@ -192,15 +223,13 @@ export class Positions {
     options: LayoutOptions,
   ): Arrangement {
     const last = this.#state;
-    if (
-      !last?.active ||
-      !this.#stays(last, data, asked(name, last.active, options))
-    )
+    if (!last || !keeps(last, data, name, options, this.#isComputed))
       return this.#layOut(data, name, options);
     const next = asBefore(last, data);
-    if (!sameShape(last.data, next, readsTypes(last.active)))
+    const active = last.active!;
+    if (!sameShape(last.data, next, readsTypes(active)))
       return {
-        positions: this.#layOutAgain(last, last.active, next, options),
+        positions: this.#layOutAgain(last, active, next, options),
         fit: isOtherForm(last, this.#state!),
       };
     // Other objects for the same graph move nothing, nor end what moves
@@ -215,13 +244,17 @@ export class Positions {
   ): Arrangement {
     const wanted = this.#requests.keyOf(layout, options);
     const last = this.#state;
-    const stays = last !== undefined && this.#stays(last, data, wanted);
-    if (stays && this.#isAsked(last, data)) this.#state = { ...last, data };
+    const isKept =
+      last !== undefined && stays(last, data, wanted, this.#isComputed);
+    if (isKept && this.#requests.isFor(data, last.data))
+      this.#state = { ...last, data };
     else {
-      const before = this.#prepare(stays ? last : undefined, data, wanted);
+      const before = this.#prepare(isKept ? last : undefined, data, wanted);
       this.#requests.ask(layout, { data, before, options });
     }
-    const fit = this.#take(this.#requests.take(), data, wanted);
+    // A failure stays untaken while what takes over is missing
+    const answer = this.#requests.take(lacking("force") !== undefined);
+    const fit = this.#take(answer, data, wanted);
     return { positions: this.#state!.positions, fit };
   }
 
@@ -232,29 +265,16 @@ export class Positions {
     wanted: string,
   ): GraphData | undefined {
     if (last && this.awaited !== "anew") return this.#makeRoom(last, data);
-    this.#makeWay(data, wanted);
+    // Nobody sees where the nodes stand until the answer is there
+    const places = new Map(arrange(data, "grid", {}).places);
+    this.#layAnew(data, undefined, wanted, places);
     return undefined;
-  }
-
-  #isAsked(last: State, data: GraphData): boolean {
-    const { latest } = this.#requests;
-    return last.data === data || sameShape(latest!.data, data, true);
-  }
-
-  // Nobody sees where the nodes stand until the answer is there
-  #makeWay(data: GraphData, wanted: string): void {
-    this.#layAnew(
-      data,
-      undefined,
-      wanted,
-      new Map(arrange(data, "grid", {}).places),
-    );
   }
 
   // The picture stays, with new nodes near their neighbours
   #makeRoom(last: State, data: GraphData): GraphData | undefined {
     const { awaited, latest } = this.#requests;
-    this.#dropDragged(data);
+    dropGone(this.#dragged, data);
     this.#run = this.#glide = undefined;
     this.#unusable.clear();
     const positions = new Map(placeNew(data, last.positions, last.gap));
@@ -300,7 +320,7 @@ export class Positions {
     data: GraphData,
     options: LayoutOptions,
   ): Places {
-    this.#dropDragged(data);
+    dropGone(this.#dragged, data);
     this.#begun = this.#arrived = true;
     const seen = this.seen(data, true);
     const center = middle(active, data, options.center, last.center);
@@ -324,23 +344,6 @@ export class Positions {
     return positions;
   }
 
-  #dropDragged({ nodes }: GraphData): void {
-    const ids = new Set(nodes.map(({ id }) => id));
-    for (const id of this.#dragged.keys())
-      if (!ids.has(id)) this.#dragged.delete(id);
-  }
-
-  // One node that is left is no arrangement to keep: a concept that is expanded for the first time, or a step to its
-  // neighbour, is another graph
-  #stays(last: State, data: GraphData, wanted: string): boolean {
-    if (last.wanted !== wanted) return false;
-    // While it is computed there are no places yet to keep
-    if (this.#run && !this.#again)
-      return sameShape(last.data, data, readsTypes(last.active!));
-    const kept = data.nodes.filter(({ id }) => last.positions.has(id)).length;
-    return kept > 1 || kept === data.nodes.length;
-  }
-
   #layOut(
     data: GraphData,
     name: GraphLayout,
@@ -348,7 +351,7 @@ export class Positions {
   ): Arrangement {
     const active = resolve(data, name, options);
     const seen = this.seen(data, false);
-    const run = active === "force" ? new SeenForce(data, seen) : undefined;
+    const run = active === "force" ? runAnew(data, seen) : undefined;
     const drawn = run ? undefined : arrange(data, active, options, seen);
     const positions = new Map(run?.places() ?? drawn!.places);
     this.#layAnew(data, active, asked(name, active, options), positions);

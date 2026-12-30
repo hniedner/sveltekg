@@ -1025,8 +1025,16 @@ With `prefers-reduced-motion` nothing glides, and a notice stands until a `force
 
 ## What it costs
 
-`GraphView` adds about 27 kB to a small page that is built with Svelte (compressed), and `GraphLegend` 2 more. The drawing and the
-layouts, about 174 kB, are loaded when a graph is shown.
+`GraphView` adds about 28 kB to a small page that is built with Svelte (compressed), and `GraphLegend` 2 more. The drawing,
+about 154 kB, is loaded when a graph is shown, and with it the layout that the graph needs: about 9 kB for `radial` or
+`hierarchy` and 6 for `force`, which `auto` may stand for, and which also takes over from a layout of your own that fails.
+`grid` and `concentric` come with the drawing. A layout is loaded once for all graphs of the page.
+
+A change to a layout that the page has not loaded yet takes a request: until it is there the last picture stays and can be
+used, the drawing has `aria-busy="true"`, and `onlayout` hears of the new one once it is drawn. Where it cannot be loaded,
+as offline or on an old page after a new deployment has removed its files, the picture stays, a development build tells in
+the console, and the next change asks again. Without any picture the graph says that it could not be drawn. So that pages
+that are open can still load a layout, keep the files of the last deployment for a while.
 
 It is drawn with WebGL2 by [sigma](https://www.sigmajs.org/), for graphs of a few thousand nodes. On a fast Mac 2,000 are on the screen
 with their labels in less than half a second, 5,000 in less than one. On Windows the first graph that a browser shows takes longer,

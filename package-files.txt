@@ -122,6 +122,8 @@ package/dist/layout/hierarchy.d.ts
 package/dist/layout/hierarchy.js
 package/dist/layout/kin.d.ts
 package/dist/layout/kin.js
+package/dist/layout/lanes.d.ts
+package/dist/layout/lanes.js
 package/dist/layout/layout.d.ts
 package/dist/layout/layout.js
 package/dist/layout/libraries.d.ts
@@ -130,6 +132,8 @@ package/dist/layout/line.d.ts
 package/dist/layout/line.js
 package/dist/layout/links.d.ts
 package/dist/layout/links.js
+package/dist/layout/loaded.d.ts
+package/dist/layout/loaded.js
 package/dist/layout/naming.d.ts
 package/dist/layout/naming.js
 package/dist/layout/place-new.d.ts
@@ -343,6 +347,8 @@ package/dist/view.d.ts
 package/dist/view.js
 package/dist/visible.d.ts
 package/dist/visible.js
+package/dist/waiting.svelte.d.ts
+package/dist/waiting.svelte.js
 package/dist/webgl.d.ts
 package/dist/webgl.js
 package/dist/wishes.d.ts

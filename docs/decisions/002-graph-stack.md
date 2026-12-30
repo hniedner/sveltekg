@@ -187,8 +187,11 @@ The hierarchy as it was before the lanes, compared in Node on 2026-12-21 on seed
 - **No worker:** the force layout's own worker is built from a blob URL, which the policy refuses, and a worker file
   of ours would depend on each application's bundler. The iterations run on the main thread in time slices instead.
   Radial, concentric and grid placement are a few lines each and need no library.
-- They are loaded with the drawing: the whole is 121 KB gzip (measured, 2026-12-21). None of the
-  graphology packages is published with provenance.
+- `force` (with ForceAtlas2), `hierarchy` and `radial` are each loaded when a graph first needs it, by a dynamic import
+  (2026-12-30); `grid`, `concentric` and the choice of `auto` come with the drawing. A page that Vite builds then fetches,
+  gzip: 154 kB with `grid`, 160 with `force`, 163 with `radial` and 164 with `hierarchy`, where it was 174 for any of them.
+  It takes more requests for that: 12 files instead of 4 with `radial`, since the bundler gives what several of these
+  parts share a file of its own. None of the graphology packages is published with provenance.
 
 Measured in Node on synthetic graphs with 1.5 edges per node:
 
