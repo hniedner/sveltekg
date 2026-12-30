@@ -614,10 +614,17 @@ test("another graphStyle has other lists", async () => {
 });
 
 // Without the marks that Svelte leaves in the page, and with the legend's own number in its ids taken out
-const markup = (container: HTMLElement) =>
-  container.innerHTML
-    .replace(/<!--.*?-->/g, "")
-    .replace(/(id|aria-labelledby)="[^"]*-(node|edge)"/g, '$1="*-$2"');
+function markup(container: HTMLElement): string {
+  const copy = container.cloneNode(true) as HTMLElement;
+  const marks = document.createTreeWalker(copy, NodeFilter.SHOW_COMMENT);
+  const all: Node[] = [];
+  while (marks.nextNode()) all.push(marks.currentNode);
+  for (const mark of all) (mark as Comment).remove();
+  return copy.innerHTML.replace(
+    /(id|aria-labelledby)="[^"]*-(node|edge)"/g,
+    '$1="*-$2"',
+  );
+}
 
 // What it is without rules
 test.each([
