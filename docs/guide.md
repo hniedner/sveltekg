@@ -315,7 +315,8 @@ are written:
   reach edges; the graph as text tells every relation.
 - A chosen edge and the one of `pointedEdge` show their names in the same way, whatever `labels` says. Where several are
   chosen, no name lies over another one: that of the line under the pointer is written first, then that of `pointedEdge`,
-  then the others in the order of `selectedEdges`, and one without room is left out.
+  then the others in the order of `selectedEdges`, and one without room is left out. Of very
+  many, only the first 200 are tried.
 - When a token changes its colour, the labels take it by themselves.
 
 ## Layouts

@@ -16,10 +16,10 @@ export function nodeUnder(graph: Now, key: string): Under {
 
 // The key of an edge is its place in the data, so it is found by its ends, type, label and id
 const SAME = ["source", "target", "type", "label", "id"] as const;
+export const isSameEdge = (a: GraphEdge, b: GraphEdge): boolean =>
+  SAME.every((field) => a[field] === b[field]);
 const edgeLike = (graph: DrawnGraph, edge: GraphEdge): GraphEdge | undefined =>
-  graph
-    .mapEdges((_, drawn) => drawn.edge)
-    .find((one) => SAME.every((field) => one[field] === edge[field]));
+  graph.mapEdges((_, drawn) => drawn.edge).find((one) => isSameEdge(one, edge));
 
 /** The edge with this key */
 export function edgeUnder(graph: Now, key: string): Under {

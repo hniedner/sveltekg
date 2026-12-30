@@ -1,10 +1,9 @@
 // Which node is pointed at: the one under the mouse or a pen, or the one with the keyboard's ring, whichever came last,
 // and the other one once that ends. The node under the pointer that is told is also the one that looks hovered. The same
 // of which line is under the pointer, which has no ring.
-import { edgeKeys } from "./data.js";
 import type { Drawn } from "./drawing.ts";
-import type { DrawnGraph } from "./graph.ts";
 import type { Place } from "./layout/place.ts";
+import { isSameEdge } from "./pressed.js";
 import type { GraphEdge, GraphNode } from "./types.ts";
 
 // The picture is at rest once nothing in it has moved for so long, in milliseconds: until then the drawing library may
@@ -285,38 +284,36 @@ export function pointing(
 }
 
 /**
- * The lines, by all that tells one from another: a key of the drawing is a place in the data, where another line may
- * stand by now. `key` is the one the library has a line by
+ * The lines, by a number for each that the pointer comes to: a key of the drawing is a place in the data, where another line
+ * may stand by now. `key` is the one the library has a line by
  */
 class Lines implements Things<GraphEdge> {
   readonly #sigma: SeenOfLines;
-  readonly #keyOf = edgeKeys();
-  // Where the line under the pointer was found
-  #found: { readonly name: string; readonly key: string } | undefined;
+  // The line that was found under the pointer last, and where
+  #found:
+    | { readonly name: string; readonly key: string; readonly edge: GraphEdge }
+    | undefined;
+  #count = 0;
 
   constructor(sigma: SeenOfLines) {
     this.#sigma = sigma;
   }
 
-  #nameOf(graph: DrawnGraph, key: string): string {
-    const { edge } = graph.getEdgeAttributes(key);
-    return this.#keyOf(edge, edge.type, edge.label, edge.id);
-  }
-
-  #isAt(name: string, key: string): boolean {
-    const graph = this.#sigma.getGraph();
-    return graph.hasEdge(key) && this.#nameOf(graph, key) === name;
-  }
-
   #keyFor(name: string): string | undefined {
-    const found = this.#found;
-    if (found?.name === name && this.#isAt(name, found.key)) return found.key;
-    return this.#sigma.getGraph().findEdge((key) => this.#isAt(name, key));
+    if (this.#found?.name !== name) return undefined;
+    const { key, edge } = this.#found;
+    const graph = this.#sigma.getGraph();
+    const isAt = (at: string) =>
+      isSameEdge(graph.getEdgeAttribute(at, "edge"), edge);
+    return graph.hasEdge(key) && isAt(key) ? key : graph.findEdge(isAt);
   }
 
   enter(key: string): string {
-    const name = this.#nameOf(this.#sigma.getGraph(), key);
-    this.#found = { name, key };
+    const edge = this.#sigma.getGraph().getEdgeAttribute(key, "edge");
+    const last = this.#found;
+    const isLast = last !== undefined && isSameEdge(last.edge, edge);
+    const name = isLast ? last.name : String((this.#count += 1));
+    this.#found = { name, key, edge };
     return name;
   }
 
@@ -347,8 +344,8 @@ class Lines implements Things<GraphEdge> {
    */
   shown(): void {
     const found = this.#found;
-    if (!found || this.#isAt(found.name, found.key)) return;
-    const key = this.#keyFor(found.name);
+    const key = found && this.#keyFor(found.name);
+    if (!found || key === found.key) return;
     this.#found = key === undefined ? undefined : { ...found, key };
     this.#hover(found.key, false);
     this.#hover(key, true);

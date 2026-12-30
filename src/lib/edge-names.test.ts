@@ -1,6 +1,6 @@
 // The names of chosen edges and of the pointed one, on a canvas that records. A node here has no label, so all that is
 // written is an edge's.
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { cleared, edgeGraph, type Named } from "../../test/edge-stage.ts";
 
 afterEach(cleared);
@@ -106,4 +106,18 @@ test("where not all names have room, that of the edge under the pointer is writt
   it.pointTo(CROWD[29]);
   expect(it.texts()).toContain("relation29");
   expect(overlaps(it.written())).toEqual([]);
+});
+
+test("of very many chosen edges only the first are looked at for a name, so that each picture is soon there", async () => {
+  // Side by side between two nodes, most of them far out of view
+  const many = Array.from({ length: 1000 }, (_, i): Named => ({
+    ...{ id: `e${i}`, source: "a", target: "b", label: `name ${i}` },
+  }));
+  const it = await edgeGraph(many, {
+    selectedEdges: many.map(({ id }) => id as string).reverse(),
+  });
+  const read = vi.spyOn(it.sigma.graph, "extremities");
+  expect(it.texts().length).toBeGreaterThan(0);
+  expect(read.mock.calls.length).toBeGreaterThan(100);
+  expect(read.mock.calls.length).toBeLessThan(700);
 });

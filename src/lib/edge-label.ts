@@ -21,6 +21,8 @@ interface Seen {
 const SHARES = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8];
 // One that is wider is rather broken, in pixels
 const LONG = 160;
+// So many of the chosen ones are tried in each picture: more have no room beside each other, and a table may choose all
+const MOST = 200;
 // The names of relations often have their words joined like this
 const WORDS = /[^\s_]*[\s_]+|[^\s_]+$/g;
 
@@ -137,6 +139,7 @@ function writeEdge(
   const label = sigma.getGraph().getEdgeAttribute(key, "label").trim();
   if (!label) return;
   const places = placesFor(around, key, isHovered);
+  if (places.length === 0) return;
   const open = waysOf(around, label, places).filter(
     ({ box }) => !taken.some((other) => lieOver(box, other)),
   );
@@ -161,7 +164,7 @@ export function writeEdges(
   const graph = sigma.getGraph();
   const hovered = graph.findEdge((edge) => sigma.getEdgeState(edge).isHovered);
   const all = hovered === undefined ? chosen : [hovered, ...chosen];
-  const keys = new Set(all.filter((key) => graph.hasEdge(key)));
+  const keys = new Set(all.slice(0, MOST).filter((key) => graph.hasEdge(key)));
   if (keys.size === 0) return;
   const around = { sigma, pen, share, dots: dotsOf(sigma, share) };
   const taken: Box[] = [];
