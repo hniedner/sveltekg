@@ -56,6 +56,8 @@ export class Chooser {
   #size = "";
   // And the one that they were last asked for: in a large graph it takes a while until they are chosen
   #asked = "";
+  // Whether the view of the whole graph had edges for them then
+  #isFramed = true;
   #choice = NOTHING;
   #isStale = true;
   #next: Next | undefined;
@@ -79,8 +81,10 @@ export class Chooser {
   keep(): () => void {
     const before = [this.#choice, this.#isStale, this.#next] as const;
     const asked = [this.#isKept, this.#size, this.#asked] as const;
+    const isFramed = this.#isFramed;
     return () => {
       [this.#isKept, this.#size, this.#asked] = asked;
+      this.#isFramed = isFramed;
       [this.#choice, this.#isStale, this.#next] = before;
       this.#read = undefined;
     };
@@ -211,9 +215,17 @@ export class Chooser {
   #refresh(zoom: number, ratio: number, isAll = false): boolean {
     const whole = zoom * ratio;
     if (this.#isEarly(whole)) return true;
+    this.#lookAtFrame();
     this.#zoom = zoom;
     this.#next = this.#nextFor(whole);
     return isAll || this.#isAtOnce() ? this.go(Infinity) : this.#start();
+  }
+
+  // The view has left the whole graph for some nodes, or shows it again
+  #lookAtFrame(): void {
+    const isFramed = this.#parts.middle() !== undefined;
+    if (isFramed !== this.#isFramed) this.changed();
+    this.#isFramed = isFramed;
   }
 
   // Where no name is to be seen yet they are not to come later than the nodes

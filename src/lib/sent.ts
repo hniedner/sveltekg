@@ -128,8 +128,12 @@ function boxed(sigma: Seen) {
     hold(this: void) {
       held = true;
     },
-    leave(this: void) {
+    /** `go` tells where the view is to be, for which it asks for names. The whole graph may be what these nodes need */
+    leave(this: void, go: () => State): State {
       isLeft = true;
+      const state = go();
+      isLeft = state !== WHOLE;
+      return state;
     },
     /** The graph is shown whole as it is now */
     renew(this: void) {
@@ -262,11 +266,9 @@ export function sender(
   const { press, shown } = wholes(sigma, moves, measured, goes, goal);
   const send = (to: () => State, move: Mover["jump"], isKept: boolean) => {
     const go = (by: Mover["jump"]) => () => {
-      const state = to();
+      const state = box.leave(to);
       if (state) by(state);
     };
-    // First, for the names that `to` asks for are chosen by where the view is
-    box.leave();
     go(move)();
     set({
       ...(box.isHeld()

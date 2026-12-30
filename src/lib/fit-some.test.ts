@@ -217,6 +217,21 @@ test("a user who moves the view after a change leaves the edges of the whole vie
   expect(seen.it.middle()).toBeUndefined();
 });
 
+test("nodes that need the whole view leave it its edges for names, also once the graph has changed", () => {
+  const { data, places } = rows(20);
+  const seen = staged(data, places, 10);
+  const middle = middleOf(boxOf(places));
+  seen.it.fitTo([...places.keys()].slice(1), true);
+  expect(seen.now()).toEqual(WHOLE);
+  seen.show(data, places);
+  expect(seen.it.middle()).toEqual(middle);
+  // As from where it was sent before
+  seen.it.fitTo(SOME, true);
+  expect(seen.it.middle()).toBeUndefined();
+  seen.it.fitTo([...places.keys()], true);
+  expect(seen.it.middle()).toEqual(middle);
+});
+
 test("a glimpse of the whole graph has edges for names, also while the view is elsewhere in a graph that has changed", () => {
   const { data, places } = rows(20);
   const seen = staged(data, places, 10);

@@ -137,6 +137,29 @@ test("a graph that was read for one picture is read again for the next, where na
   expect(times(() => chooser.refresh(4, true))).toBe(1);
 });
 
+test("names are chosen anew once the view of the whole graph has no edges for them any more, and once it has them again", () => {
+  const { parts, key } = partsOf(40);
+  let middle: Spot | undefined = { x: 0, y: 0 };
+  const chooser = new Chooser({ ...parts, middle: () => middle }, () => TEXT);
+  chooser.moved({ arrived: true, naming: namingOf(40) });
+  // Far beyond the edges
+  const isShown = () => {
+    chooser.refresh(1, true);
+    return chooser.placed.get(key("n19"))!.spot.from <= 1;
+  };
+  expect(isShown()).toBe(false);
+  const back = chooser.keep();
+  middle = undefined;
+  expect(isShown()).toBe(true);
+  // As after a picture: there is nothing to choose anew then
+  middle = { x: 0, y: 0 };
+  back();
+  expect(chooser.isStale).toBe(false);
+  const read = vi.spyOn(parts.sigma.getGraph(), "forEachEdge");
+  expect(isShown()).toBe(false);
+  expect(read).not.toHaveBeenCalled();
+});
+
 test("made again, room is only for names that must be there, where all stand in one column", () => {
   const column = chooserOf(5, namingOf(5, roomFor(5, true)));
   // None of them is marked
