@@ -59,14 +59,10 @@ const seenIn =
     return { width: pen.width, line: pen.height, view, letters };
   };
 
-// The layouts apart from the library that draws, and the path of its lines, a part of it: together they are more than Vite
-// lets one part be without a warning. None is to be done without, so all are loaded at once
+// The layouts apart from the library that draws: together they are nearly as large as Vite lets one part be without a
+// warning
 const load = () =>
-  Promise.all([
-    import("./drawing.js"),
-    import("./layout/positions.js"),
-    import("./path-one.js"),
-  ]);
+  Promise.all([import("./drawing.js"), import("./layout/positions.js")]);
 
 type Presses = Omit<DrawingEvents, "onLost" | "onRestored">;
 

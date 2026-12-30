@@ -31,7 +31,7 @@ const NAMES = Object.keys(DASHED);
  * straight one
  */
 export const FAR = `
-// By Gauss's rule of five points
+${/* By Gauss's rule of five points */ ""}
 float dashes_bent(float t, vec2 way) {
   vec4 at = t * vec4(0.0469100771, 0.2307653450, 0.7692346550, 0.9530899229);
   float middle = one_speed(0.5 * t, way);
@@ -39,11 +39,11 @@ float dashes_bent(float t, vec2 way) {
     + 0.2393143353 * (one_speed(at.y, way) + one_speed(at.z, way)) + 0.2844444444 * middle);
 }
 
-// From the end where the longer straight part is: edges share it, and so their dashes lie on each other
+${/* From the end where the longer straight part is: edges share it, and so their dashes lie on each other */ ""}
 float dashes_ranks(vec2 gone, vec2 way) {
   float run = max(abs(way.x), 0.000001);
   float along = clamp(abs(gone.x) / run, 0.0, 1.0);
-  // Equal parts are not quite so in each pixel
+  ${/* Equal parts are not quite so in each pixel */ ""}
   bool isBack = 1.0 - v_rankTo > v_rankFrom + 0.0001;
   float at = isBack ? 1.0 - along : along;
   float before = isBack ? 1.0 - v_rankTo : v_rankFrom;
@@ -95,8 +95,7 @@ float dashes_even() {
 vec4 layer_dashes(EdgeContext ctx) {
   float seen = 1.0;
   if (v_dash > 0.0 && v_zone < 1.5) {
-    // The library smooths over half a pixel of the page, on any screen: seen in three browsers. Of a line thinner than a pixel
-    // the dots would fall between the pixels
+    ${/* The library smooths over half a pixel of the page, on any screen: seen in three browsers. Of a line thinner than a pixel the dots would fall between the pixels */ ""}
     float pixel = 2.0 * ctx.aaWidth;
     float width = clamp(ctx.thickness, pixel, ${COUNTED}.0 * pixel);
     float dash = v_dash * width;

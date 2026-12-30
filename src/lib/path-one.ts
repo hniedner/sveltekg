@@ -46,7 +46,7 @@ float one_loop() {
   return v_loopRadius * v_sourceNodeSize * u_correctionRatio / u_sizeRatio;
 }
 
-// Without a bend it is straight, and with both ends at one node only the loop is left of it
+${/* Without a bend it is straight, and with both ends at one node only the loop is left of it */ ""}
 vec2 one_bent(float t, vec2 source, vec2 way) {
   float u = 1.0 - t;
   return source + t * way + 2.0 * u * t * v_curvature * vec2(-way.y, way.x)
@@ -57,7 +57,7 @@ float one_speed(float t, vec2 way) {
   return length(way + 2.0 * (1.0 - 2.0 * t) * v_curvature * vec2(-way.y, way.x));
 }
 
-// By Gauss's rule of five points
+${/* By Gauss's rule of five points */ ""}
 float one_bent_length(vec2 way) {
   return 0.1184634425 * (one_speed(0.0469100771, way) + one_speed(0.9530899229, way))
     + 0.2393143353 * (one_speed(0.2307653450, way) + one_speed(0.7692346550, way))
@@ -71,12 +71,12 @@ float one_bent_length(vec2 way) {
 // rational spline; Gregory, Delbourgo, 1982). The straight part at the source is passed quickly, and most of t belongs to
 // the bent part, which needs the vertices. Its length is by the same rule, within 0.2 % of the true one.
 const RANKS = `
-// So that it runs along x
+${/* So that it runs along x */ ""}
 vec2 one_turned(vec2 way) {
   return v_rankAxis < 0.5 ? way : way.yx;
 }
 
-// The lengths of the straight part before the bent one, of that, and of the straight part after it
+${/* The lengths of the straight part before the bent one, of that, and of the straight part after it */ ""}
 vec3 one_ranks_parts(vec2 way) {
   float run = max(abs(way.x), 0.000001);
   vec3 across = 6.0 * abs(way.y) * vec3(0.0447095, 0.1775127, 0.25);
@@ -93,7 +93,7 @@ vec2 one_ranks(float t, vec2 source, vec2 way) {
   float part = parts.z / whole;
   float even = min(part, 0.4);
   float end = part > even ? even + 0.04 : even;
-  // How much of the way along x is behind: in the first part, in the last, evenly at its end, and in the bent one
+  ${/* How much of the way along x is behind: in the first part, in the last, evenly at its end, and in the bent one */ ""}
   float first = v_rankFrom * t / max(start, 0.000001);
   float left = 1.0 - t;
   float ahead = left < even ? left : even + (part - even) * (left - even) / max(end - even, 0.000001);
@@ -102,13 +102,13 @@ vec2 one_ranks(float t, vec2 source, vec2 way) {
   float bent = v_rankTo - v_rankFrom;
   float p = (t - start) / share;
   float q = p * (1.0 - p);
-  // The steeper it is, the more it turns at its ends
+  ${/* The steeper it is, the more it turns at its ends */ ""}
   float slow = clamp(run * bent / parts.y, 0.2, 1.0);
   float fast = parts.z > 0.0 ? slow : clamp(whole * share / (run * bent), 0.1, 1000.0);
   float between = v_rankFrom + bent * (p * p + slow * q) / (1.0 + (slow + fast - 2.0) * q);
   float along = t < start ? first : left < end ? last : between;
   float over = smoothstep(v_rankFrom, v_rankTo, along);
-  // One of several between two nodes keeps a little beside the others
+  ${/* One of several between two nodes keeps a little beside the others */ ""}
   float apart = smoothstep(0.0, 0.08, along) * smoothstep(0.0, 0.08, 1.0 - along);
   return source + one_turned(vec2(way.x * along, way.y * over + v_rankAside * abs(way.x) * apart));
 }
@@ -122,13 +122,13 @@ const ROUND = `
 const float ONE_STEP = ${STEP.toFixed(9)};
 const float ONE_QUICK = 0.02;
 
-// The lengths of the way out, along and back
+${/* The lengths of the way out, along and back */ ""}
 vec3 one_round_parts(vec2 way) {
   float high = abs(way.y);
   return vec3(v_round * high, high, way.x + v_round * high);
 }
 
-// How far it has come in each part, one after the other, and all of that together
+${/* How far it has come in each part, one after the other, and all of that together */ ""}
 vec2 one_round(float t, vec2 source, vec2 way) {
   vec3 parts = one_round_parts(way);
   float whole = max(parts.x + parts.y + parts.z, 0.000001);
@@ -137,9 +137,9 @@ vec2 one_round(float t, vec2 source, vec2 way) {
   float first = ONE_QUICK + 3.0 * ONE_STEP;
   float after = 1.0 - even - ONE_QUICK;
   float second = after - 3.0 * ONE_STEP;
-  // Out, along, back, and back evenly
+  ${/* Out, along, back, and back evenly */ ""}
   vec4 gone = clamp((vec4(t) - vec4(0.0, first, after, 1.0 - even)) / vec4(ONE_QUICK, second - first, ONE_QUICK, even), 0.0, 1.0);
-  // Of both corners: from twice as much before each to as much after it
+  ${/* Of both corners: from twice as much before each to as much after it */ ""}
   vec2 steps = clamp((vec2(t) - vec2(ONE_QUICK, second)) / ONE_STEP, 0.0, 3.0);
   vec2 upTo = 2.0 - max(2.0 - steps, 0.0);
   vec2 past = max(steps - 1.0, 0.0);

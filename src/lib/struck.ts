@@ -197,7 +197,7 @@ function paint(painting: Painting, key: string, edge: DrawnEdge): void {
   strike(painting, way, far, reach, size);
 }
 
-// A canvas of the size of the drawing, with as many pixels as it has at the moment, also for a picture
+// With as many pixels as the drawing has at the moment, also for a picture
 function cleared(
   sigma: Seen,
   canvas: HTMLCanvasElement,
@@ -205,16 +205,10 @@ function cleared(
 ): void {
   const { width, height } = sigma.getDimensions();
   const ratio = window.devicePixelRatio;
-  const [wide, high] = [width, height].map((side) => Math.round(side * ratio));
-  if (canvas.width !== wide || canvas.height !== high) {
-    Object.assign(canvas, { width: wide, height: high });
-    Object.assign(canvas.style, {
-      width: `${width}px`,
-      height: `${height}px`,
-    });
-  }
-  context.setTransform(ratio, 0, 0, ratio, 0, 0);
-  context.clearRect(0, 0, width, height);
+  // Which clears it too
+  canvas.width = Math.round(width * ratio);
+  canvas.height = Math.round(height * ratio);
+  context.scale(ratio, ratio);
 }
 
 // Has the strokes drawn after each time the graph is, while `isAny`
