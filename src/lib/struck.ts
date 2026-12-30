@@ -104,15 +104,20 @@ interface Room {
   /** What the strokes and the head of the arrow take of it */
   readonly half: number;
   readonly head: number;
+  /** Fewer lines meet at its beginning than at its end */
+  readonly isFreeAtSource: boolean;
 }
 
 // How far back from the end the middle of the strokes is: before the head, or where the line is too short for all, in the
-// middle between the nodes
-function farIn({ long, source, target, half, head }: Room, gap: number) {
+// middle between the nodes. Lines that end at one node come together before it, and nobody could tell whose strokes there
+// are: they are at the other end then
+function farIn(room: Room, gap: number): number | undefined {
+  const { long, source, target, half, head } = room;
   const free = long - source - target;
   if (free <= 0) return undefined;
   const usual = target + head + gap + half;
-  return usual + half + gap <= long - source ? usual : target + free / 2;
+  if (usual + half + gap > long - source) return target + free / 2;
+  return room.isFreeAtSource ? long - source - gap - half : usual;
 }
 
 // Of a square the corners are further out
@@ -189,6 +194,7 @@ function paint(painting: Painting, key: string, edge: DrawnEdge): void {
       target: radius,
       half: halfOfStrokes(reach, size),
       head: headOf(radius, width),
+      isFreeAtSource: graph.degree(source) < graph.degree(target),
     },
     GAP * size,
   );

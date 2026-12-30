@@ -142,7 +142,8 @@ Wrong: `mark: "struck"` on a type that is called "has the finding". The strokes 
 takes the relation to hold. Call it "does not have the finding".
 
 - Each line of the type has two short slanted strokes across it near its arrow head, in the colour that the line has at
-  the moment, also on a dashed or dotted line. A line that is too short for them has them in its middle. Zoomed out, or in
+  the moment, also on a dashed or dotted line. Where more lines meet at the arrow head than at the other end, they are at that
+  end, where each line can be told from the others. A line that is too short for them has them in its middle. Zoomed out, or in
   a crowd, they are smaller, as the arrow heads are.
 - They are in the pictures of [`toPng`](#methods) and in the sample of the legend, not on the overview map. A name that is
   written on a line may cover them, and says what they say.

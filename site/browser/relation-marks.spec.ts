@@ -8,6 +8,7 @@ import {
   picture,
   search,
   settle,
+  spots,
   unlike,
   pixels,
   watch,
@@ -283,3 +284,37 @@ test("on a dark ground the strokes have the line's colour for it", async ({
   });
   expect(errors).toEqual([]);
 });
+
+// Where they come together no line can be told from another, nor whose strokes there are
+for (const layout of ["hierarchy", "radial"])
+  test(`struck lines that come together before they end at one node each have strokes at their other end (${layout})`, async ({
+    page,
+  }) => {
+    await page.goto(`/?case=marks-joined&layout=${layout}`);
+    const drawing = page.getByRole("img", { name: /^Joined: / });
+    await expect(drawing).toHaveAttribute("aria-busy", "false");
+    const colours = {
+      a: [208, 0, 0],
+      b: [0, 0, 208],
+      c: [0, 160, 0],
+      d: [208, 0, 208],
+      e: [0, 160, 160],
+    } satisfies Record<string, Rgb>;
+    const ids = Object.keys(colours) as (keyof typeof colours)[];
+    const places = () => spots(drawing, colours, ids);
+    await expect.poll(async () => Object.keys(await places())).toEqual(ids);
+    const nodes = await atRest(page, places);
+    const before = await picture(drawing);
+    await press(page, "Marks");
+    await expect
+      .poll(async () => {
+        const changed = changedIn([before, await picture(drawing)]);
+        return ids.filter(
+          (id) =>
+            changed.filter(
+              ({ x, y }) => Math.hypot(x - nodes[id]!.x, y - nodes[id]!.y) < 40,
+            ).length >= 20,
+        );
+      })
+      .toEqual(ids);
+  });
