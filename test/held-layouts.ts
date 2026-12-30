@@ -27,12 +27,16 @@ export async function coldPage() {
   const gates = new Map<Fetched, Promise<void>>();
   const opens = new Map<Fetched, () => void>();
   const loaded = new Map<Fetched, Promise<unknown>>();
-  const failing = new Set<Fetched>();
+  const failing = new Map<Fetched, number>();
+  const requests = new Map<Fetched, number>();
   for (const name of Object.keys(LAYOUT_MODULES) as Fetched[])
     vi.doMock(LAYOUT_MODULES[name], async (importOriginal) => {
       asked.add(name);
       await gates.get(name);
-      if (failing.has(name)) throw new Error(`no ${name}`);
+      requests.set(name, (requests.get(name) ?? 0) + 1);
+      const left = failing.get(name) ?? 0;
+      failing.set(name, left - 1);
+      if (left > 0) throw new Error(`no ${name}`);
       const module = importOriginal();
       loaded.set(name, module);
       return module;
@@ -44,12 +48,17 @@ export async function coldPage() {
     flushSync,
     /** The layouts whose modules have been asked for */
     asked: (): Fetched[] => [...asked].sort(),
+    /** How often its module has been asked for */
+    requests: (name: Fetched): number => requests.get(name) ?? 0,
     hold(name: Fetched): void {
       gates.set(name, new Promise((open) => opens.set(name, open)));
     },
-    /** Every request for it fails, until it is mended */
-    fail(name: Fetched): void {
-      failing.add(name);
+    /**
+     * Every request for it fails, until it is mended. With `times` the request after so many succeeds, so that code
+     * that asks again by itself for ever comes to an end
+     */
+    fail(name: Fetched, times = Infinity): void {
+      failing.set(name, times);
     },
     mend(name: Fetched): void {
       failing.delete(name);

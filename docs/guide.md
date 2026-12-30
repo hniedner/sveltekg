@@ -1025,16 +1025,23 @@ With `prefers-reduced-motion` nothing glides, and a notice stands until a `force
 
 ## What it costs
 
-`GraphView` adds about 28 kB to a small page that is built with Svelte (compressed), and `GraphLegend` 2 more. The drawing,
+`GraphView` adds about 29 kB to a small page that is built with Svelte (compressed), and `GraphLegend` 2 more. The drawing,
 about 154 kB, is loaded when a graph is shown, and with it the layout that the graph needs: about 9 kB for `radial` or
 `hierarchy` and 6 for `force`, which `auto` may stand for, and which also takes over from a layout of your own that fails.
 `grid` and `concentric` come with the drawing. A layout is loaded once for all graphs of the page.
 
-A change to a layout that the page has not loaded yet takes a request: until it is there the last picture stays and can be
-used, the drawing has `aria-busy="true"`, and `onlayout` hears of the new one once it is drawn. Where it cannot be loaded,
-as offline or on an old page after a new deployment has removed its files, the picture stays, a development build tells in
-the console, and the next change asks again. Without any picture the graph says that it could not be drawn. So that pages
-that are open can still load a layout, keep the files of the last deployment for a while.
+A change to a layout that the page has not loaded yet takes a request. Only the arrangement waits for it: new data,
+filters and styles are drawn at once, by the layout and options that drew last, or where those would need another one too,
+by the layout that the nodes stand in. Meanwhile the drawing has `aria-busy="true"`, `onlayout` hears nothing, and what
+you ask of the view (`fit`, `fitNodes`, `flyTo`, zooming, `relayout`, `toPng`) is done once the layout is there. A page's
+first picture has nothing to stand in for it and comes with the layout.
+
+Where a layout cannot be loaded, as offline or on an old page after a new deployment has removed its files, a development
+build tells once in the console, the graph goes on in the layout that stood in, and what was asked of the view is done on
+it. The layout is asked for again when you give another layout or other options, or call `relayout()`; not by data,
+filters, styles or a resize. A layout of your own that fails where `force` cannot be loaded leaves the last picture, and
+`ondataissue` hears of `failed-layout`. Without any picture the graph says that it could not be drawn. So that pages that
+are open can still load a layout, keep the files of the last deployment for a while.
 
 It is drawn with WebGL2 by [sigma](https://www.sigmajs.org/), for graphs of a few thousand nodes. On a fast Mac 2,000 are on the screen
 with their labels in less than half a second, 5,000 in less than one. On Windows the first graph that a browser shows takes longer,

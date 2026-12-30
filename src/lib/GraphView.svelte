@@ -20,14 +20,21 @@
   import { forOwn, own } from "./own.js";
   import { PicturesAsked } from "./pictures-asked.svelte.js";
   import { handlersOf, Pointer } from "./pointer.js";
-  import { isOne, laidBy, present, type Shown, type Wish } from "./present.js";
+  import {
+    isOne,
+    laidBy,
+    type Shown,
+    type View,
+    type Wish,
+  } from "./present.js";
   import { optionsOf, start, untracked, type Stage } from "./stage.js";
   import { hasDashes, resolveStyles } from "./style.js";
   import { areTyped, typeLabelsOf, viewWords } from "./type-labels.js";
   import type { GraphViewProps } from "./props.ts";
   import type { GraphEdge, GraphNode, PictureOptions } from "./types.ts";
   import { hiddenTypes, issuesOf, noneOf, visibleData } from "./visible.js";
-  import { firstOf, Waiting } from "./waiting.svelte.js";
+  import { Turns } from "./turns.js";
+  import { Waiting } from "./waiting.svelte.js";
   import { webGL2 } from "./webgl.js";
   import { Wishes } from "./wishes.js";
 
@@ -124,11 +131,8 @@
     stage: () => (lost ? undefined : stage),
     lost: () => lost,
     came: wake,
-    failed(isBare) {
-      // With no picture to be seen it is as when the drawing cannot be loaded
-      if (isBare || !shown) without = "failed";
-    },
   });
+  const turns = new Turns(waiting, wishes);
 
   // Untracked: an application may call the methods from an effect of its own
   function ask(more: Partial<Wish>): void {
@@ -138,6 +142,7 @@
 
   /** Lays the graph out anew and shows it whole */
   export function relayout(): void {
+    turns.forgive();
     ask({ anew: true, zoom: 0, to: undefined });
   }
 
@@ -211,13 +216,15 @@
       lost: (now) => (lost = now),
       answered: wake,
       seen: (isOther) => wishes.seen(isOther) && wake(),
-      first: () => firstOf(data, sameLayout, options),
       ready: (now) => (stage = now),
       failed: () => (without = "failed"),
     });
+    untrack(() => turns.ahead(data, { layout: sameLayout, options }));
     return () => {
       end();
-      stage = shown = waiting.moving = waiting.awaited = undefined;
+      turns.end();
+      waiting.end();
+      stage = shown = undefined;
       lost = false;
     };
   }
@@ -235,35 +242,29 @@
   // Before the effect below: the first picture has them that way
   $effect(() => stage?.drawing.setLabels(labelWayOf(labels)));
 
-  // Nothing of what stands for a layout that has yet to answer
-  function report(positions: Stage["positions"]): void {
-    if (waiting.awaited) return;
-    resolved = laidBy(positions);
+  // Nothing of what stands for a layout that has yet to answer or to be loaded
+  function report(positions: Stage["positions"], isHeld: boolean): void {
+    if (positions.awaited) return;
     tell(data, positions.issues);
+    // With no picture to be seen it is as when the drawing cannot be loaded
+    if (positions.isBare) without = "failed";
+    else if (!isHeld) resolved = laidBy(positions);
+  }
+
+  // Brings the drawing to the data of now, by the layout that there is for them
+  function draw(now: Stage, view: Pick<View, "data" | "visible" | "styles">) {
+    const turn = { layout: sameLayout, options };
+    const update = turns.draw(now, turn, view, shown, isStill);
+    if (update.shown) {
+      shown = update.shown;
+      report(now.positions, update.isHeld);
+    } else if (!update.isHeld) without = "failed";
   }
 
   $effect(() => {
     void asked;
     // A drawing that is taken away measures nothing: what changes meanwhile is drawn when it is back
-    if (!stage || lost) return;
-    const { drawing, positions } = stage;
-    const view = {
-      data,
-      visible,
-      layout: sameLayout,
-      layoutOptions: options,
-      styles,
-    };
-    const needs = positions.needs(data, sameLayout, options, wishes.isAnew);
-    if (waiting.holds(needs)) return;
-    waiting.still = isStill();
-    // Taken before: what is drawn may have the application ask for more, which is for the next time
-    const now = { ...wishes.take(), still: untrack(() => waiting.still) };
-    shown = present(drawing, positions, shown, view, { ...now, zoom: 0 });
-    waiting.take(positions);
-    if (wishes.did(stage, now, shown)) wake();
-    waiting.holds(positions.missing);
-    report(positions);
+    if (stage && !lost) draw(stage, { data, visible, styles });
   });
 
   // Where there is no drawing the text takes what is asked for, as soon as it is there

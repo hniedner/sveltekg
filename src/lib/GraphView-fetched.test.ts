@@ -2,72 +2,25 @@
 // has loaded none (test/held-layouts.ts). Which files a browser fetches: site/browser/layouts-fetched.spec.ts
 import { screen } from "@testing-library/svelte";
 import { afterEach, expect, test, vi } from "vitest";
+import {
+  busy,
+  chain,
+  circle,
+  cold,
+  failingLayouts as failing,
+  kindsOf,
+  leaveAll,
+  leaving,
+  lung,
+  moves,
+  star,
+  type Graph,
+  type Props,
+} from "../../test/cold-graph.ts";
 import { coldPage, ticks, type Fetched } from "../../test/held-layouts.ts";
-import type { GraphLayout, LayoutFunction, ResolvedLayout } from "./index.ts";
+import type { GraphLayout, ResolvedLayout } from "./index.ts";
 
-type Page = Awaited<ReturnType<typeof coldPage>>;
-type Graph = Awaited<ReturnType<Page["drawnGraph"]>>;
-type Props = NonNullable<Parameters<Page["drawnGraph"]>[0]>;
-
-const leaving: (() => void)[] = [];
-afterEach(async () => {
-  leaving.splice(0).forEach((leave) => leave());
-  await ticks();
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
-
-const busy = () =>
-  screen.getByRole("img", { name: /^Anatomy/ }).getAttribute("aria-busy");
-
-// What moves the picture or the view, of all that the drawing was asked for since the last look
-const moves = (graph: Graph) =>
-  graph.since().filter((one) => /^(show|place|fit|zoom|glide|jump)/.test(one));
-
-// A graph on a page that has loaded no layout, with what it reports by onlayout
-async function cold(props: Props = {}) {
-  const page = await coldPage();
-  const told: (ResolvedLayout | undefined)[] = [];
-  const onlayout = (now: ResolvedLayout | undefined) => void told.push(now);
-  const graph = await page.drawnGraph({
-    layout: "radial",
-    onlayout,
-    ...props,
-  });
-  leaving.push(() => void graph.leave());
-  await vi.waitFor(() => expect(told).toHaveLength(1));
-  graph.since();
-  const change = async (more: Props) => {
-    await graph.change(more);
-    page.flushSync();
-  };
-  // A module arrives, and the nodes of a force layout come to rest
-  const arrive = async (name: Fetched) => {
-    await page.arrive(name);
-    while (graph.waiting()) graph.frame(1000);
-  };
-  return { page, graph, told, change, arrive };
-}
-
-const lung = { id: "d", label: "Lung" };
-const names = (ids: string) => ids.split(" ").map((id) => ({ id, label: id }));
-const edgesOf = (...pairs: string[]) =>
-  pairs.map((pair) => {
-    const [source, target] = pair.split(">");
-    return { source, target, type: "is_a" };
-  });
-const star = {
-  nodes: names("a b c d"),
-  edges: edgesOf("b>a", "c>a", "d>a"),
-};
-const chain = {
-  nodes: names("a b c d"),
-  edges: edgesOf("b>a", "c>b", "d>c"),
-};
-const circle = {
-  nodes: names("a b c d"),
-  edges: edgesOf("b>a", "c>b", "d>c", "a>d"),
-};
+afterEach(leaveAll);
 
 test.each<[string, GraphLayout, Props, Fetched[]]>([
   ["grid", "grid", {}, []],
@@ -91,7 +44,7 @@ test.each<[GraphLayout, ResolvedLayout & Fetched]>([
   ["radial", "hierarchy"],
   ["grid", "radial"],
 ])(
-  "from %s to %s the last picture stays, busy and untold, until the layout is there",
+  "from %s to %s the arrangement stays, busy and untold, until the layout is there",
   async (from, to) => {
     const { page, graph, told, change, arrive } = await cold({ layout: from });
     page.hold(to);
@@ -160,15 +113,15 @@ test.each<[string, GraphLayout, ResolvedLayout[]]>([
   },
 );
 
-test("data that change while the layout loads are drawn in it as they are by then", async () => {
+test("data that change while the layout loads are drawn at once, and in that layout once it is there", async () => {
   const { page, graph, told, change, arrive } = await cold();
   page.hold("hierarchy");
   await change({ layout: "hierarchy" });
   await change({ nodes: [...page.nodes, lung] });
-  const meanwhile = { busy: busy(), told: [...told] };
+  const meanwhile = { shown: graph.shown(), busy: busy(), told: [...told] };
   await arrive("hierarchy");
   expect({ meanwhile, shown: graph.shown(), told }).toEqual({
-    meanwhile: { busy: "true", told: ["radial"] },
+    meanwhile: { shown: ["a", "b", "c", "d"], busy: "true", told: ["radial"] },
     shown: ["a", "b", "c", "d"],
     told: ["radial", "hierarchy"],
   });
@@ -227,48 +180,25 @@ test("a graph that is gone before its layout arrives does nothing more", async (
   });
 });
 
-test.each<[string, Props]>([
-  ["relayout()", {}],
-  [
-    "a graph of other nodes",
-    { nodes: names("x y z"), edges: edgesOf("y>x", "z>y") },
-  ],
-])(
-  "under auto, %s, which takes another layout, waits for it with the last picture",
-  async (what, other) => {
-    const { page, graph, told, change, arrive } = await cold({
-      ...star,
-      layout: "auto",
-    });
-    page.hold("hierarchy");
-    if (what === "relayout()") {
-      // The layout in force stays with the new edges, until the graph is laid out anew
-      await change({ edges: chain.edges });
-      graph.since();
-      graph.graph.relayout();
-      page.flushSync();
-    } else await change(other);
-    expect({ moves: moves(graph), busy: busy(), told }).toEqual({
-      moves: [],
-      busy: "true",
-      told: ["radial"],
-    });
-    await arrive("hierarchy");
-    expect(told).toEqual(["radial", "hierarchy"]);
-  },
-);
-
-const failing: [string, LayoutFunction][] = [
-  [
-    "throws",
-    () => {
-      throw new Error("none");
-    },
-  ],
-  ["rejects", () => Promise.reject(new Error("none"))],
-];
-const kindsOf = (ondataissue: ReturnType<typeof vi.fn>) =>
-  ondataissue.mock.calls.map(([issue]) => (issue as { kind: string }).kind);
+test("under auto, relayout() that takes another layout waits for it with the arrangement there is", async () => {
+  const { page, graph, told, change, arrive } = await cold({
+    ...star,
+    layout: "auto",
+  });
+  page.hold("hierarchy");
+  // The layout in force stays with the new edges, until the graph is laid out anew
+  await change({ edges: chain.edges });
+  graph.since();
+  graph.graph.relayout();
+  page.flushSync();
+  expect({ moves: moves(graph), busy: busy(), told }).toEqual({
+    moves: [],
+    busy: "true",
+    told: ["radial"],
+  });
+  await arrive("hierarchy");
+  expect(told).toEqual(["radial", "hierarchy"]);
+});
 
 test.each(failing)(
   "an own layout that %s before force is loaded has force drawn when that is there, and is told of",

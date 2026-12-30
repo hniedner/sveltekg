@@ -1,34 +1,15 @@
-// What the graph waits for: nodes on their way, the answer of a layout of the application's own, and a layout that is yet
-// to be loaded, for which the last picture stays.
-import { DEV } from "esm-env";
-import { resolve } from "./layout/auto.js";
-import { fetched, type Part } from "./layout/loaded.js";
+// What the graph waits for, as far as it is shown: nodes on their way, the answer of a layout of the application's own,
+// and a layout that is yet to be loaded.
 import type { Positions } from "./layout/positions.ts";
 import { follow } from "./layout/settle.js";
 import type { Stage } from "./stage.ts";
-import type {
-  GraphLayout,
-  LayoutFunction,
-  LayoutOptions,
-  ResolvedLayout,
-} from "./types.ts";
-
-/** What the first picture is laid out by, unless that is a layout of the application's own */
-export const firstOf = (
-  data: Parameters<typeof resolve>[0],
-  layout: GraphLayout | LayoutFunction,
-  options: LayoutOptions,
-): ResolvedLayout | undefined =>
-  typeof layout === "function" ? undefined : resolve(data, layout, options);
 
 interface Hears {
   /** Unless the browser has taken the drawing away */
   stage(): Stage | undefined;
   lost(): boolean;
-  /** What was waited for is there */
+  /** What was waited for is there, or is not to be had */
   came(): void;
-  /** It could not be loaded: the next change asks again. `isBare`: what stands for it is behind a notice */
-  failed(isBare: boolean): void;
 }
 
 export class Waiting {
@@ -37,22 +18,12 @@ export class Waiting {
   // A layout of the application's own has yet to answer
   awaited = $state<Positions["awaited"]>();
   still = $state(false);
-  #isLoading = $state(false);
-  // By the latest changes; what arrives for an earlier one draws nothing
-  #wanted: Part | undefined;
-  readonly #asked: Partial<Record<Part, boolean>> = {};
+  // For what is shown only: the effect that draws never reads it
+  isLoading = $state(false);
   readonly #hears: Hears;
 
-  /** To be made in a component */
   constructor(hears: Hears) {
     this.#hears = hears;
-    $effect.pre(() => () => {
-      this.#wanted = undefined;
-    });
-  }
-
-  get isLoading(): boolean {
-    return this.#isLoading;
   }
 
   readonly #settling = $derived.by(
@@ -69,7 +40,11 @@ export class Waiting {
   }
 
   get busy(): boolean {
-    return this.#settling || this.#isLoading;
+    return this.#settling || this.isLoading;
+  }
+
+  came(): void {
+    this.#hears.came();
   }
 
   /** What is on its way since the positions were brought up to date */
@@ -78,35 +53,9 @@ export class Waiting {
     this.awaited = awaited;
   }
 
-  /** Whether there is a layout to wait for, which is then asked for */
-  holds(part: Part | undefined): boolean {
-    this.#wanted = part;
-    this.#isLoading = part !== undefined;
-    if (part && !this.#asked[part]) this.#ask(part);
-    return part !== undefined;
-  }
-
-  #ask(part: Part): void {
-    this.#asked[part] = true;
-    void fetched(part).then(
-      () => this.#answered(part),
-      (error: unknown) => this.#answered(part, { error }),
-    );
-  }
-
-  #answered(part: Part, failure?: { readonly error: unknown }): void {
-    this.#asked[part] = false;
-    if (this.#wanted !== part) return;
-    if (failure) this.#failed(failure.error);
-    else this.#hears.came();
-  }
-
-  #failed(error: unknown): void {
-    const isBare = this.awaited === "anew";
-    this.#wanted = this.awaited = undefined;
-    this.#isLoading = false;
-    this.#hears.failed(isBare);
-    if (DEV) console.error("SvelteKG: a layout could not be loaded.", error);
+  /** The drawing is gone */
+  end(): void {
+    this.moving = this.awaited = undefined;
   }
 
   /**
@@ -124,7 +73,7 @@ export class Waiting {
         if (done || !this.still) drawing.place(places, done, this.still, runOf);
         if (!done) return;
         this.moving = undefined;
-        if (isAsked()) this.#hears.came();
+        if (isAsked()) this.came();
       });
     });
   }

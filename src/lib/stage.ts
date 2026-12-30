@@ -3,7 +3,6 @@ import { untrack } from "svelte";
 import { quiet, textIn, typeKeyOf, type GraphData } from "./data.js";
 import { dragging } from "./drag.js";
 import type { Drawing, DrawingEvents, Under } from "./drawing-types.ts";
-import { fetched } from "./layout/loaded.js";
 import type { Positions } from "./layout/positions.ts";
 import type { Ruler } from "./label-pen.ts";
 import type { Seen } from "./layout/seen.ts";
@@ -18,7 +17,6 @@ import type {
   GraphNode,
   LayoutFunction,
   LayoutOptions,
-  ResolvedLayout,
 } from "./types.ts";
 
 /** The drawing and where its nodes stand, once the library is loaded */
@@ -32,8 +30,6 @@ export interface Stage {
 }
 
 interface Hears {
-  /** The layout of the first picture, unless it is the application's own */
-  first(): ResolvedLayout | undefined;
   ready(stage: Stage): void;
   failed(): void;
   /** Without a node it is beside them */
@@ -64,13 +60,9 @@ const seenIn =
   };
 
 // The layouts apart from the library that draws: together they are nearly as large as Vite lets one part be without a
-// warning. With them what the first picture is laid out by
-const load = (first: ResolvedLayout | undefined) =>
-  Promise.all([
-    import("./drawing.js"),
-    import("./layout/positions.js"),
-    first && fetched(first),
-  ]);
+// warning
+const load = () =>
+  Promise.all([import("./drawing.js"), import("./layout/positions.js")]);
 
 type Presses = Omit<DrawingEvents, "onLost" | "onRestored">;
 
@@ -154,7 +146,7 @@ export function start(
   let own: Drawing | undefined;
   let leaveSize: (() => void) | undefined;
   const press = new MenuPress();
-  load(untrack(() => hears.first()))
+  load()
     .then(([{ createDrawing }, { Positions }]) => {
       if (ended) return;
       const positions = new Positions(() =>
@@ -163,7 +155,7 @@ export function start(
       // Before the drawing, which so has the new places when it fits them into the size
       const size = sizing(element, ({ isLayout, isDrawing }) => {
         // The application's own layout knows of no size, and is not asked again for one
-        if (isLayout && positions.active) positions.forget();
+        if (isLayout && positions.active) positions.outdate();
         hears.seen(isLayout || isDrawing);
       });
       leaveSize = size.end;
