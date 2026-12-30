@@ -50,7 +50,6 @@ test.each<[string, unknown, Named[]]>([
   expect(chosenOf(it)).toEqual(chosen);
 });
 
-// A guard: a text is no list of the letters in it
 test("a list that holds nothing where an id was meant chooses no edge without an id", async () => {
   const plain: Named = { source: "a", target: "b", label: "binds" };
   const it = await edgeGraph([plain, two], { selectedEdges: [undefined] });
@@ -67,6 +66,7 @@ test("an empty text is an id as any other, for a chosen edge and a pointed one",
   expect(pointed.looks(empty)).toMatchObject({ isOnTop: true });
 });
 
+// A guard: a text is no list of the letters in it
 test("selectedEdges that is a text chooses nothing", async () => {
   const it = await edgeGraph(edges, { selectedEdges: "e1" });
   expect(chosenOf(it)).toEqual([]);
