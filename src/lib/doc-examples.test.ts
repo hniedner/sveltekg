@@ -417,6 +417,33 @@ const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
       expect(row().getAttribute("aria-current")).toBe("false");
     },
   ],
+  [KEYS.lines]: [
+    "a row and its line are chosen and pointed at together",
+    async (key) => {
+      const stage = await mounted(codeOf(key));
+      const row = screen.getByRole("button", {
+        name: "Heart valve, part of, Heart",
+      });
+      const edge = {
+        id: "r1",
+        source: "valve",
+        target: "heart",
+        label: "part of",
+      };
+      await fireEvent.click(row);
+      expect(stage.lines()).toEqual([["r1"], undefined]);
+      stage.events().onPress({ edge }, new MouseEvent("mousedown"), false);
+      stage.events().onClick(new MouseEvent("mouseup"));
+      flushSync();
+      expect(row.getAttribute("aria-pressed")).toBe("false");
+      await fireEvent.pointerEnter(row.closest("tr")!);
+      expect(stage.lines()).toEqual([[], "r1"]);
+      await fireEvent.pointerLeave(row.closest("tr")!);
+      stage.pointLine(edge);
+      flushSync();
+      expect(row.closest("tr")!.getAttribute("aria-current")).toBe("true");
+    },
+  ],
   [KEYS.around]: [
     "a node and its neighbours, either way, are what the view fits",
     async () => {

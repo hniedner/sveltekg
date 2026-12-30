@@ -53,6 +53,14 @@ const PARTS: {
     Object(edge) === edge ? (edge as object) : GRAPH,
     "an edge is no object, or has a field of which no text can be made, or a type or label of 16,384 letters or more, or `edges` is no list",
   ],
+  "unusable-edge-id": ({ edge }) => [
+    edge,
+    "an edge's id is no text or number, or has 16,384 letters or more, and counts as none",
+  ],
+  "duplicate-edge-id": ({ edge }) => [
+    edge,
+    `the edge id ${idOf(edge.id)} is taken`,
+  ],
   "duplicate-node": ({ node }) => [
     node,
     `the node id ${idOf(node.id)} is taken`,

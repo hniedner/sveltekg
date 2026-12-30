@@ -5,9 +5,19 @@
   import { lend, passFocusOn } from "./focus.js";
   import { seenIn, written } from "./label-text.js";
   import { isAdditive, type NodeClick } from "./pointer.js";
-  import { graphAsText, writtenEntries, type TextEntry } from "./text.js";
+  import {
+    graphAsText,
+    writtenEntries,
+    type TextEntry,
+    type TextGroup,
+  } from "./text.js";
   import { listKeys } from "./type-labels.js";
-  import type { GraphViewMessages, GraphNode, MenuPoint } from "./types.ts";
+  import type {
+    GraphEdge,
+    GraphViewMessages,
+    GraphNode,
+    MenuPoint,
+  } from "./types.ts";
 
   interface Props {
     data: GraphData;
@@ -17,6 +27,10 @@
     /** The types tell the nodes apart, so that each entry says its node's */
     typed: boolean;
     selected: readonly string[] | undefined;
+    /** The ids of the chosen edges */
+    selectedEdges?: readonly string[] | undefined;
+    /** With it each edge has a button */
+    onedgeclick?: ((edge: GraphEdge, click: NodeClick) => void) | undefined;
     /** Without it a node's name is plain text */
     onclick: ((node: GraphNode, click: NodeClick) => void) | undefined;
     /** With it an entry has a button for the node's menu */
@@ -33,6 +47,8 @@
     edgeLabels,
     typed,
     selected,
+    selectedEdges,
+    onedgeclick,
     onclick,
     onmenu,
     asked,
@@ -56,8 +72,14 @@
   const open = $derived(asked ?? (early || (alone && size <= MOST)));
   const isFew = $derived(IS_SERVER && size <= MOST_SENT);
 
-  const entries = $derived(open || isFew ? graphAsText(data, edgeLabels) : []);
   const chosen = $derived(new Set(selected));
+  const chosenEdges = $derived(new Set(selectedEdges));
+  const withEdges = $derived(!!onedgeclick || chosenEdges.size > 0);
+  const entries = $derived(
+    open || isFew ? graphAsText(data, edgeLabels, withEdges) : [],
+  );
+  const isChosen = (edge: GraphEdge | undefined) =>
+    edge?.id !== undefined && chosenEdges.has(edge.id);
   let list = $state<HTMLElement>();
   let summary = $state<HTMLElement>();
   let last = $state<HTMLElement>();
@@ -66,8 +88,9 @@
   // So many Tab stops that there is a way past them, which is one more itself. Each edge has a link at both its ends
   const LONG = 20;
   const perNode = $derived(Number(!!onclick) + Number(!!onmenu));
+  const perEdge = $derived(2 + Number(!!onedgeclick));
   const isLong = $derived(
-    2 * data.edges.length + perNode * data.nodes.length > LONG,
+    perEdge * data.edges.length + perNode * data.nodes.length > LONG,
   );
 
   // Unchecked data may have no label
@@ -91,18 +114,22 @@
   const sayOf = (node: GraphNode) =>
     chosen.has(node.id) ? words.selected(titleOf(node)) : titleOf(node);
 
+  // In words alone nothing but they says that an edge is chosen
+  const otherEnd = (node: GraphNode, edge: GraphEdge | undefined) =>
+    isChosen(edge) ? words.selected(linkOf(node)) : linkOf(node);
+
   // An entry in words alone
   const inWords = ({ node, leaving, arriving }: TextEntry) => {
-    const line = (heading: string, nodes: readonly GraphNode[]) => ({
+    const line = (heading: string, { nodes, edges }: TextGroup) => ({
       heading,
-      names: nodes.map(linkOf),
+      names: nodes.map((other, at) => otherEnd(other, edges?.[at])),
     });
     return {
       key: node.id,
       title: sayOf(node),
       lines: [
-        ...leaving.map((to) => line(words.leaving(to.relation), to.nodes)),
-        ...arriving.map((by) => line(words.arriving(by.relation), by.nodes)),
+        ...leaving.map((to) => line(words.leaving(to.relation), to)),
+        ...arriving.map((by) => line(words.arriving(by.relation), by)),
       ],
     };
   };
@@ -154,7 +181,7 @@
   // Before the entries change, or have a button less, with which the one that holds the focus may go
   let ids: readonly string[] = [];
   $effect.pre(() => {
-    void [onclick, onmenu];
+    void [onclick, onmenu, onedgeclick];
     const before = ids;
     ids = entries.map(({ node }) => node.id);
     if (!list || !box) return;
@@ -167,16 +194,53 @@
   });
 </script>
 
-{#snippet group(heading: string, nodes: readonly GraphNode[])}
-  {const keys = $derived(keysOf(nodes.map(({ id }) => id)))}
+<!-- The button of an edge, which is called by the whole statement -->
+{#snippet edgeButton(
+  from: GraphNode,
+  relation: string | undefined,
+  to: GraphNode,
+  edge: GraphEdge,
+)}
+  <button
+    type="button"
+    class="skg-actions skg-edge"
+    aria-label={words.edge(
+      linkOf(from),
+      relation && written(relation),
+      linkOf(to),
+    )}
+    aria-pressed={selectedEdges && isChosen(edge)}
+    onclick={(event) => onedgeclick!(edge, { additive: isAdditive(event) })}
+  >
+    →
+  </button>
+{/snippet}
+
+<!-- `from`: of the edges that leave, whose buttons stand here -->
+{#snippet group(
+  heading: string,
+  { relation, nodes, edges }: TextGroup,
+  from?: GraphNode,
+)}
+  <!-- By the edges where these have buttons: with one of several to the same node its button goes, and no other gets the focus -->
+  {const keys = $derived(
+    keysOf(nodes.map(({ id }, at) => (onedgeclick && edges?.[at].id) ?? id)),
+  )}
   <li>
     <bdi>{heading}</bdi>
     <!-- Said once, when the focus comes into it, and not with each name -->
     <span role="group" aria-label={heading}>
       {#each nodes as node, index (keys[index])}
+        {const edge = $derived(from && edges?.[index])}
         <button type="button" class="skg-link" onclick={() => goTo(node.id)}>
           {linkOf(node)}
         </button>
+        {#if edge && onedgeclick}
+          {@render edgeButton(from!, relation, node, edge)}
+        {:else if isChosen(edge)}
+          <!-- Beside the link, which is called by its node alone -->
+          <bdi>{words.selected(linkOf(node))}</bdi>
+        {/if}
       {/each}
     </span>
   </li>
@@ -234,11 +298,11 @@
           {/if}
           {#if leaving.length + arriving.length > 0}
             <ul>
-              {#each leaving as { relation, nodes } (knownAs(relation))}
-                {@render group(words.leaving(relation), nodes)}
+              {#each leaving as to (knownAs(to.relation))}
+                {@render group(words.leaving(to.relation), to, node)}
               {/each}
-              {#each arriving as { relation, nodes } (knownAs(relation))}
-                {@render group(words.arriving(relation), nodes)}
+              {#each arriving as by (knownAs(by.relation))}
+                {@render group(words.arriving(by.relation), by)}
               {/each}
             </ul>
           {/if}

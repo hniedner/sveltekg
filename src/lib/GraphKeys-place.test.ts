@@ -114,6 +114,23 @@ test("the keys that zoom keep the node that the keyboard is on in view, once the
   expect(revealed).toEqual([["b", false]]);
 });
 
+test("whether the node is in view is asked before the view zooms, and it is brought back after that", async () => {
+  const { heard, revealed, button, move } = shown();
+  button().focus();
+  revealed.length = 0;
+  // As the zoom has it leave the view
+  const push = heard.push.bind(heard);
+  heard.push = (...all) => {
+    if (all.includes("zoom 1")) move({ b: { x: -900, y: 50 } });
+    expect(revealed).toEqual([]);
+    return push(...all);
+  };
+  await fireEvent.keyDown(button(), { key: "+" });
+  await tick();
+  expect(heard.at(-1)).toBe("zoom 1");
+  expect(revealed).toEqual([["b", false]]);
+});
+
 test("a node that the user has moved the view away from is not brought back by the keys that zoom", async () => {
   const { heard, revealed, button, move, draw } = shown();
   button().focus();

@@ -91,6 +91,17 @@ export interface GraphViewProps<
    */
   pointedNode?: string | undefined;
   /**
+   * The `id`s of the edges drawn as chosen, over the other lines and with their names, in this order where not all
+   * names have room. The application owns the choice: a click changes nothing by itself. An id that is unknown or
+   * hidden does nothing
+   */
+  selectedEdges?: readonly string[] | undefined;
+  /**
+   * The `id` of an edge whose line looks as if the pointer were over it, with its name. It moves no view and is not told
+   * to `onedgepoint`. An id that is unknown or hidden shows nothing
+   */
+  pointedEdge?: string | undefined;
+  /**
    * Hides the nodes it answers false for, with their edges, from the drawing, the text and the counts. A hidden node
    * keeps its place, so hiding moves nothing. It answers `true` or `false` at once: `null` and nothing hide the node too. With
    * any other answer, as a number, a text or a promise, or where it throws, nothing of the graph is shown, but a sentence that
@@ -155,6 +166,17 @@ export interface GraphViewProps<
    * none when the node goes. So do not move the view from it
    */
   onnodepoint?: ((node: Node | undefined) => void) | undefined;
+  /**
+   * Called with the application's own edge object when its line in the drawing is clicked, for both clicks of a double
+   * click too, or its button in the graph as text, which this adds. A double click on a line zooms
+   */
+  onedgeclick?: ((edge: Edge, click: NodeClick) => void) | undefined;
+  /**
+   * Hears which edge's line the mouse or a pen is on, or undefined for none, once for each change, as `onnodepoint`
+   * does for nodes: a finger and the keyboard do not count. A node over a line wins. It ends with undefined when the line
+   * is gone or hidden
+   */
+  onedgepoint?: ((edge: Edge | undefined) => void) | undefined;
   /** Replaces the component's own words, each on its own */
   messages?: SomeOf<GraphViewMessages> | undefined;
 }

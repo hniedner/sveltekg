@@ -138,7 +138,7 @@ export interface StateStyles {
   >;
   readonly edge: Readonly<
     Record<
-      "hovered" | "muted",
+      "hovered" | "selected" | "muted",
       Partial<Sided<Pick<EdgeStyle, "color" | "width">>>
     >
   >;
@@ -157,6 +157,7 @@ const statesOn = (
   },
   edge: {
     hovered: { color: hovered },
+    selected: { color: selected, width: 4 },
     muted: { color: muted },
   },
 });
@@ -175,7 +176,11 @@ const inStates = <OfNode, OfEdge>(
     selected: ofNode("selected"),
     muted: ofNode("muted"),
   },
-  edge: { hovered: ofEdge("hovered"), muted: ofEdge("muted") },
+  edge: {
+    hovered: ofEdge("hovered"),
+    selected: ofEdge("selected"),
+    muted: ofEdge("muted"),
+  },
 });
 
 // What the application says of the states, read once for both grounds

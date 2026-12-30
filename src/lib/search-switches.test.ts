@@ -293,7 +293,7 @@ test("a letter typed and a switch turned each read every field of the data once 
     edges: hearts.edges.map(counted),
   });
   // id, label and type of a node; the ends, label and type of an edge
-  const once = 3 * hearts.nodes.length + 4 * hearts.edges.length;
+  const once = 3 * hearts.nodes.length + 5 * hearts.edges.length;
   await turn("Exact", "Case sensitive");
   field().focus();
   reads = 0;

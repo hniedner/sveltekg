@@ -123,7 +123,7 @@ function edgeEntries(
   );
   const besides = besidesOf(lines, looks);
   return lines.map(({ edge, from, relation, to }, i) => {
-    const key = `edge ${keyOf(edge, edge.type, edge.label)}`;
+    const key = `edge ${keyOf(edge, edge.type, edge.label, edge.id)}`;
     const parts = [from, relation, to].filter(Boolean);
     const title = relation || parts.join(" ");
     return { kind: "edge", key, edge, title, parts, beside: besides[i] };

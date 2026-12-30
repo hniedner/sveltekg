@@ -586,7 +586,8 @@
 }
 
 /* Told by its weight and border, which forced colours leave */
-.skg-name[aria-pressed="true"] {
+.skg-name[aria-pressed="true"],
+.skg-edge[aria-pressed="true"] {
   font-weight: bold;
   border: 2px solid var(--skg-text, CanvasText);
 }

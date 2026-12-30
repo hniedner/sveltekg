@@ -166,9 +166,9 @@ const ISSUES: [string, Look, string, unknown, Look][] = [
   [
     "a state that is none",
     inStyle({
-      states: { edge: { selected: kept, muted: kept } },
+      states: { edge: { spotlit: kept, muted: kept } },
     }),
-    "graphStyle.states.edge.selected",
+    "graphStyle.states.edge.spotlit",
     kept,
     inStyle({ states: { edge: { muted: kept } } }),
   ],

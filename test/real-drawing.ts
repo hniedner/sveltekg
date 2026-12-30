@@ -148,6 +148,9 @@ export async function realGraph(at: At, props: Props = {}, on: Browser = {}) {
     },
     show: (showNode: (node: GraphNode) => boolean) =>
       view.rerender({ showNode } as never).then(settle),
+    /** Other props, with the nodes and edges as they are */
+    set: (props: object): Promise<void> =>
+      view.rerender(props as never).then(settle),
     hold,
     /** The application takes the graph off the page */
     leave: () => view.unmount(),
