@@ -1,6 +1,8 @@
 // What the labels of a drawing are told, and how they fit a small view.
 import { expect, test } from "vitest";
 import { COLUMN, stage, withFonts } from "../../test/label-stage.ts";
+import { wholeView } from "../../test/whole-view.ts";
+import type { Cover } from "./names/choice.ts";
 import { wordsOf } from "./names/spots.ts";
 
 withFonts();
@@ -32,6 +34,31 @@ test("told that a size is at rest it has the graph fitted first, and drawn again
     look();
   });
   expect(done.splice(0)).toEqual(["fitted"]);
+});
+
+test("told that other parts lie over the drawing it is drawn again, with no name under them", () => {
+  const covers: Cover[] = [];
+  const { covered, drawnLabels } = wholeView(COLUMN, {
+    ...{ view: { width: 800, height: 600 }, way: "plain", covers },
+  });
+  const texts = () =>
+    drawnLabels().flatMap(({ does, text }) => (does === "fill" ? [text] : []));
+  const before = texts();
+  expect(before).toHaveLength(COLUMN.nodes.length);
+  covers.push({ x: 0, y: 0, width: 800, height: 600 });
+  // Nobody has said so yet
+  expect(texts()).toEqual(before);
+  expect(covered()).toBe(1);
+  expect(texts()).toEqual([]);
+});
+
+test("the names reach as far for a graph that has changed since its names were chosen as for one that has none yet", () => {
+  const { it, look } = stage();
+  const first = it.ends(1);
+  expect(first.length).toBeGreaterThan(0);
+  look();
+  it.changed();
+  expect(it.ends(1)).toEqual(first);
 });
 
 const LONG = "a concept whose name is long enough for two lines and more";

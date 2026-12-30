@@ -178,6 +178,7 @@ export function wholeView(data: GraphData, asked: Asked) {
     },
     () => text(screen),
   );
+  let redraws = 0;
   const writer =
     way &&
     writerOn({
@@ -185,7 +186,7 @@ export function wholeView(data: GraphData, asked: Asked) {
       share: it.share,
       middle: () => middleOf(seeing.box()),
       covers: () => covers,
-      redraw: () => undefined,
+      redraw: () => void (redraws += 1),
     });
   if (writer) wayOf(writer, way);
   const apart = drawn?.apart;
@@ -275,6 +276,12 @@ export function wholeView(data: GraphData, asked: Asked) {
     drawnLabels: (): Ink[] => {
       writer!.draw();
       return writer!.drawn();
+    },
+    /** The writer is told that other parts lie over the drawing. Answers how often it asks to be drawn again for that */
+    covered: () => {
+      const before = redraws;
+      writer!.covered();
+      return redraws - before;
     },
     /** The names are asked for anew, though nothing has changed */
     choose: () => names.changed(),
