@@ -294,6 +294,8 @@ class Lines implements Things<GraphEdge> {
     | { readonly name: string; readonly key: string; readonly edge: GraphEdge }
     | undefined;
   #count = 0;
+  // The library has it there still
+  #isUnder = false;
 
   constructor(sigma: SeenOfLines) {
     this.#sigma = sigma;
@@ -314,7 +316,12 @@ class Lines implements Things<GraphEdge> {
     const isLast = last !== undefined && isSameEdge(last.edge, edge);
     const name = isLast ? last.name : String((this.#count += 1));
     this.#found = { name, key, edge };
+    this.#isUnder = true;
     return name;
+  }
+
+  leave(): void {
+    this.#isUnder = false;
   }
 
   isDrawn = (name: string): boolean => this.#keyFor(name) !== undefined;
@@ -327,6 +334,7 @@ class Lines implements Things<GraphEdge> {
   };
 
   unhover = (name: string): void => {
+    this.leave();
     this.#sigma.setEdgeState(this.#keyFor(name)!, { isHovered: false });
   };
 
@@ -347,6 +355,7 @@ class Lines implements Things<GraphEdge> {
     const key = found && this.#keyFor(found.name);
     if (!found || key === found.key) return;
     this.#found = key === undefined ? undefined : { ...found, key };
+    if (!this.#isUnder) return;
     this.#hover(found.key, false);
     this.#hover(key, true);
   }
@@ -359,7 +368,10 @@ export function linePointing(sigma: SeenOfLines, isRunning: boolean) {
   sigma.on("enterEdge", ({ edge, event }) =>
     it.enter(lines.enter(edge), event),
   );
-  sigma.on("leaveEdge", () => it.leave());
+  sigma.on("leaveEdge", () => {
+    lines.leave();
+    it.leave();
+  });
   listenToPointer(it, sigma);
   it.moved(isRunning);
   return {

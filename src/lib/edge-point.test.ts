@@ -70,6 +70,20 @@ test("where the line under the pointer has another place in new data, the librar
   expect(await it.told()).toEqual([undefined]);
 });
 
+test("a line that the pointer has left does not look hovered again where it has another place in new data", async () => {
+  const it = await pointed();
+  it.move();
+  it.pointTo(one);
+  it.pointOff(one);
+  it.sigma.events.emit("leaveStage", {});
+  expect((await it.told()).at(-1)).toBeUndefined();
+  const before = it.looks(one);
+  await it.set({ edges: [two, one] });
+  expect(it.looks(one)).toEqual(before);
+  expect(it.texts()).toEqual(expect.not.arrayContaining(["binds"]));
+  expect(await it.told()).toEqual([]);
+});
+
 test("a finger on a line points at nothing, and the mouse after it does", async () => {
   const { pointTo, pointOff, move, sigma, told } = await pointed();
   sigma.touch.emit("touchdown", {
