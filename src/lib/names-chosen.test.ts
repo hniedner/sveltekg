@@ -160,6 +160,51 @@ test("names are chosen anew once the view of the whole graph has no edges for th
   expect(read).not.toHaveBeenCalled();
 });
 
+test("shown whole, a graph has the names that it has without a view elsewhere before", () => {
+  // Three columns at the right edge, where names stand left; without that edge they stand right
+  const { parts, key } = partsOf(
+    60,
+    () => [],
+    (i) => ({ x: 385 - 80 * (i % 3), y: 280 - 18 * Math.floor(i / 3) }),
+  );
+  const wide = { ...TEXT, width: (text: string) => 14 * text.length };
+  const chosen = (
+    before: (chooser: Chooser, isElsewhere: () => void) => void,
+  ) => {
+    let middle: Spot | undefined = { x: 0, y: 0 };
+    const chooser = new Chooser({ ...parts, middle: () => middle }, () => wide);
+    chooser.moved({ arrived: true, naming: namingOf(60) });
+    before(chooser, () => (middle = undefined));
+    middle = { x: 0, y: 0 };
+    chooser.ends(1);
+    chooser.refresh(1, true);
+    return ids(60).map((id) => chooser.placed.get(key(id))!.spot.side);
+  };
+  const plain = chosen(() => undefined);
+  expect(plain).toContain("left");
+  const again = chosen((chooser, isElsewhere) => {
+    isElsewhere();
+    chooser.refresh(1, true);
+    expect(chooser.placed.get(key("n0"))!.spot.side).toBe("right");
+  });
+  expect(again).toEqual(plain);
+});
+
+test("a choice that is on its way is begun anew once the edges count no more", () => {
+  const { parts, key } = partsOf(200);
+  let middle: Spot | undefined = { x: 0, y: 0 };
+  const chooser = new Chooser({ ...parts, middle: () => middle }, () => TEXT);
+  chooser.moved({ arrived: true, naming: namingOf(200) });
+  chooser.refresh(1, true);
+  chooser.changed();
+  chooser.refresh(1);
+  expect(chooser.go(0)).toBe(false);
+  middle = undefined;
+  chooser.refresh(1, true);
+  // Far beyond the edges
+  expect(chooser.placed.get(key("n19"))!.spot.from).toBeLessThanOrEqual(1);
+});
+
 test("made again, room is only for names that must be there, where all stand in one column", () => {
   const column = chooserOf(5, namingOf(5, roomFor(5, true)));
   // None of them is marked

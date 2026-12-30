@@ -224,7 +224,9 @@ export class Chooser {
   // The view has left the whole graph for some nodes, or shows it again
   #lookAtFrame(): void {
     const isFramed = this.#parts.middle() !== undefined;
-    if (isFramed !== this.#isFramed) this.changed();
+    // Those that are to be chosen from the start anyway do not go by where they stood without it
+    const isChosen = !this.#isStale || this.#next !== undefined;
+    if (isFramed !== this.#isFramed && isChosen) this.changed();
     this.#isFramed = isFramed;
   }
 
