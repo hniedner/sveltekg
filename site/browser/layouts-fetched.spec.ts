@@ -43,16 +43,18 @@ async function scripts(page: Page) {
   };
 }
 
+const graphOf = (page: Page) => (name: string) => ({
+  drawing: page.getByRole("img", { name: new RegExp(`^${name}: `) }),
+  reports: page
+    .getByRole("list", { name: `Layouts of the ${name.toLowerCase()} graph` })
+    .getByRole("listitem"),
+});
+
 async function open(page: Page) {
   const watched = watch(page);
   const files = await scripts(page);
   await page.goto("/?case=fetched");
-  const graph = (name: string) => ({
-    drawing: page.getByRole("img", { name: new RegExp(`^${name}: `) }),
-    reports: page
-      .getByRole("list", { name: `Layouts of the ${name.toLowerCase()} graph` })
-      .getByRole("listitem"),
-  });
+  const graph = graphOf(page);
   const first = graph("First");
   const choose = (name: string) =>
     page.getByRole("button", { name, exact: true }).click();
@@ -106,10 +108,12 @@ for (const [name, part] of [
 test("a layout that was fetched once is fetched no more, neither by a second change nor by a second graph", async ({
   page,
 }) => {
-  const { files, first, graph, choose, errors } = await open(page);
+  const { files, first, graph, choose, errors, violations } = await open(page);
   await expect(first.reports).toHaveText(["radial"]);
   await choose("Force");
   await expect(first.reports).toHaveText(["radial", "force"]);
+  // Here, where no screenshot has been taken, to which WebKit's policy objects
+  expect(await violations()).toEqual([]);
   await choose("Radial");
   await choose("Force");
   await expect(first.reports).toHaveText([
@@ -144,6 +148,39 @@ test("a layout whose file cannot be fetched leaves the picture as it is, and a l
   await expect(first.reports).toHaveText(["radial", "force"]);
 });
 
+test("a first picture that waits for its layout has the spotlight as one that does not, and tells no error meanwhile", async ({
+  page,
+  browser,
+}) => {
+  const spotlit = "/?case=fetched&spotlight=child";
+  // In a context of its own: WebKit keeps a page's scripts for the next one
+  const other = await browser.newPage();
+  await other.goto(spotlit);
+  const one = graphOf(other)("First");
+  await expect(one.reports).toHaveText(["radial"]);
+  await expect(one.drawing).toHaveAttribute("aria-busy", "false");
+  const before = await pixels(one.drawing);
+  await other.close();
+  const first = graphOf(page)("First");
+  const { errors } = watch(page);
+  const files = await scripts(page);
+  const arrive = files.hold("radial");
+  await page.goto(spotlit, { waitUntil: "commit" });
+  // The drawing is there, and has had frames to look at what it was told
+  await expect(page.locator("canvas").first()).toBeAttached();
+  await page.evaluate(async () => {
+    for (let i = 0; i < 5; i += 1)
+      await new Promise((done) => requestAnimationFrame(done));
+  });
+  await expect(first.drawing).toHaveAttribute("aria-busy", "true");
+  arrive();
+  await expect(first.reports).toHaveText(["radial"]);
+  await expect
+    .poll(async () => unlike(await pixels(first.drawing), before))
+    .toBe(0);
+  expect(errors).toEqual([]);
+});
+
 // A guard: the first picture is to come no later than before
 test("the first layout is fetched together with the drawing, not after it", async ({
   page,
@@ -153,9 +190,5 @@ test("the first layout is fetched together with the drawing, not after it", asyn
   await page.goto("/?case=fetched", { waitUntil: "commit" });
   await expect.poll(() => files.count("radial")).toBe(1);
   arrive();
-  await expect(
-    page
-      .getByRole("list", { name: "Layouts of the first graph" })
-      .getByRole("listitem"),
-  ).toHaveText(["radial"]);
+  await expect(graphOf(page)("First").reports).toHaveText(["radial"]);
 });

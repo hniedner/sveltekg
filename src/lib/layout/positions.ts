@@ -266,11 +266,11 @@ export class Positions {
       const before = this.#prepare(isKept ? last : undefined, data, wanted);
       this.#requests.ask(layout, { data, before, options });
     }
-    this.#giveUp(data, wanted);
+    const isBack = this.#giveUp(data, wanted);
     // A failure stays untaken while what takes over is missing
     const answer = this.#requests.take(lacking("force") !== undefined);
-    const fit = this.#take(answer, data, wanted);
-    return { positions: this.#state!.positions, fit };
+    const isAnew = this.#take(answer, data, wanted);
+    return { positions: this.#state!.positions, fit: isAnew || isBack };
   }
 
   // Shows what can be shown until the answer is there. Answers with the data of the last arrangement, where it stays
@@ -287,12 +287,14 @@ export class Positions {
     return undefined;
   }
 
-  // Where `force` is not to be had the failure is told, and the picture there was stays
-  #giveUp(data: GraphData, wanted: string): void {
-    if (!this.missing || !this.isForceRefused) return;
+  // Where `force` is not to be had the failure is told, and the picture there was stays. Answers whether it is back in
+  // place of what stood for the answer, in which the view may have moved
+  #giveUp(data: GraphData, wanted: string): boolean {
+    if (!this.missing || !this.isForceRefused) return false;
     const isAnew = this.awaited === "anew";
     this.#unusable.found(this.#requests.take(false)!, []);
     if (isAnew) this.#state = this.#aside.back(data, wanted) ?? this.#state;
+    return isAnew;
   }
 
   // The picture stays, with new nodes near their neighbours

@@ -428,7 +428,7 @@ In TypeScript the function's type is `LayoutFunction`. The function is given the
 function change, and by `relayout()`; so keep one function while the layout stays. The graph changes with its nodes, its edges and
 their ends and types: when only other fields of yours have changed, such as places from a server, call `relayout()`. Only the latest answer counts. While a
 first answer is awaited, a notice stands in place of the graph; while one for a graph that has grown is, the picture
-stays. A node without a usable place, two numbers of at most a thousand million, goes near its neighbours, and where the function fails, `force` stands in: both are
+stays. A node without a usable place, two numbers of at most a thousand million, goes near its neighbours, and where the function fails, `force` stands in, or the last picture where that cannot be loaded: both are
 told to `ondataissue`. The package does not test or maintain other layouts.
 
 ## State and events
@@ -1040,7 +1040,7 @@ Where a layout cannot be loaded, as offline or on an old page after a new deploy
 build tells once in the console, the graph goes on in the layout that stood in, and what was asked of the view is done on
 it. The layout is asked for again when you give another layout or other options, or call `relayout()`; not by data,
 filters, styles or a resize. A layout of your own that fails where `force` cannot be loaded leaves the last picture, and
-`ondataissue` hears of `failed-layout`. Without any picture the graph says that it could not be drawn. So that pages that
+`ondataissue` hears of `failed-layout`. Without any picture the graph says that it could not be drawn, and that is final: only a new `GraphView` tries again. So that pages that
 are open can still load a layout, keep the files of the last deployment for a while.
 
 It is drawn with WebGL2 by [sigma](https://www.sigmajs.org/), for graphs of a few thousand nodes. On a fast Mac 2,000 are on the screen

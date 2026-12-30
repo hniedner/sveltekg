@@ -108,6 +108,8 @@
   let keys = $state<{ press(node: GraphNode | undefined): void }>();
   // The drawing and where its nodes stand, once the library is loaded
   let stage = $state.raw<Stage>();
+  // The drawing once it shows a graph, which may wait for its layout: before, there is nothing to be marked
+  let drawn = $state.raw<Stage["drawing"]>();
   // What the methods below ask for; the effect that draws does it, with the data and options as they are by then
   // Another object each time and no count: at the end of an effect that would be read as it was before the step
   let asked = $state.raw({});
@@ -224,7 +226,7 @@
       end();
       turns.end();
       waiting.end();
-      stage = shown = undefined;
+      stage = shown = drawn = undefined;
       lost = false;
     };
   }
@@ -257,6 +259,7 @@
     const update = turns.draw(now, turn, view, shown, isStill);
     if (update.shown) {
       shown = update.shown;
+      drawn = now.drawing;
       report(now.positions, update.isHeld);
     } else if (!update.isHeld) without = "failed";
   }
@@ -277,18 +280,18 @@
 
   waiting.follow(() => wishes.zoom !== 0);
 
-  const toBeSeen = $derived(arranging || lost ? undefined : stage?.drawing);
+  const toBeSeen = $derived(arranging || lost ? undefined : drawn);
   followProps(() => ofDrawing, {
-    drawing: () => stage?.drawing,
+    drawing: () => drawn,
     seen: () => toBeSeen,
-    kept: () => (lost ? undefined : stage?.drawing),
+    kept: () => (lost ? undefined : drawn),
     visible: () => visible,
     selected: () => chosen,
     selectedEdges: () => chosenEdges,
     isClickable: () => !!onedgeclick,
   });
   const unseen = () => !toBeSeen;
-  setOver({ drawing: () => stage?.drawing, unseen, words: () => words });
+  setOver({ drawing: () => drawn, unseen, words: () => words });
 
   const pictures = new PicturesAsked(() => ({
     no: notice || undefined,

@@ -8,7 +8,12 @@ import { fetched, lacking, type Part } from "./layout/loaded.js";
 import type { Positions } from "./layout/positions.ts";
 import { NO_WISH, present, type Shown, type View } from "./present.js";
 import type { Stage } from "./stage.ts";
-import type { GraphLayout, LayoutFunction, LayoutOptions } from "./types.ts";
+import type {
+  GraphLayout,
+  LayoutFunction,
+  LayoutOptions,
+  ResolvedLayout,
+} from "./types.ts";
 import type { Waiting } from "./waiting.svelte.ts";
 import type { Wishes } from "./wishes.ts";
 
@@ -16,6 +21,11 @@ import type { Wishes } from "./wishes.ts";
 export interface Turn {
   readonly layout: GraphLayout | LayoutFunction;
   readonly options: LayoutOptions;
+}
+
+interface Wanted {
+  readonly part: Part;
+  readonly turn: Turn;
 }
 
 export interface Update {
@@ -36,11 +46,13 @@ export class Turns {
   readonly #waiting: Waiting;
   readonly #wishes: Wishes;
   // What is on its way for the latest changes, and what could not be loaded
-  #wanted: { readonly part: Part; readonly turn: Turn } | undefined;
-  #refused: Turn | undefined;
+  #wanted: Wanted | undefined;
+  #refused: { readonly turn: Turn; readonly parts: Set<Part> } | undefined;
   readonly #asked: Partial<Record<Part, boolean>> = {};
-  // What the last update that drew was given
+  // What the last update that drew was given, and the last built-in layout that the nodes stood in. Both outlast a
+  // drawing that is gone with its data for a moment
   #drawn: Turn | undefined;
+  #stood: ResolvedLayout | undefined;
 
   constructor(waiting: Waiting, wishes: Wishes) {
     this.#waiting = waiting;
@@ -73,6 +85,7 @@ export class Turns {
     const all = { ...view, layout, layoutOptions };
     const next = present(drawing, positions, shown, all, { ...done, zoom: 0 });
     this.#waiting.take(positions);
+    this.#stood = positions.active ?? this.#stood;
     if (typeof turn.layout === "function")
       this.#owe(positions.missing, turn, isHeld);
     if (this.#wishes.did(stage, done, next)) this.#waiting.came();
@@ -106,7 +119,7 @@ export class Turns {
   #keep(positions: Positions, turn: Turn, draws: Turn | undefined): void {
     this.#drawn = draws ?? this.#drawn;
     // Nothing is loaded for a layout that stands in
-    positions.isForceRefused = draws !== turn || this.#isRefused(turn);
+    positions.isForceRefused = draws !== turn || this.#isRefused("force", turn);
   }
 
   #lacked(
@@ -125,27 +138,29 @@ export class Turns {
     options: LayoutOptions,
     isAnew: boolean,
   ): Turn | undefined {
-    const { active } = positions;
-    const stood = active && { layout: active, options };
+    const stood = this.#stood && { layout: this.#stood, options };
     return [this.#drawn, stood].find(
       (one) => one && !positions.needs(data, one.layout, one.options, isAnew),
     );
   }
 
-  #isRefused(turn: Turn): boolean {
-    return this.#refused !== undefined && isSame(this.#refused, turn);
+  #isRefused(part: Part, turn: Turn): boolean {
+    const refused = this.#refused;
+    return !!refused?.parts.has(part) && isSame(refused.turn, turn);
   }
 
   // Asks for `part`, unless that was in vain for the same. Answers whether it is on its way
   #wait(part: Part | undefined, turn: Turn): boolean {
-    if (!this.#isRefused(turn)) this.#refused = undefined;
-    const wanted = part && !this.#refused ? { part, turn } : undefined;
+    if (this.#refused && !isSame(this.#refused.turn, turn))
+      this.#refused = undefined;
+    const isDue = part && !this.#isRefused(part, turn);
+    const wanted = isDue ? { part, turn } : undefined;
     this.#want(wanted);
     if (wanted) this.#ask(wanted.part);
     return wanted !== undefined;
   }
 
-  #want(wanted: { part: Part; turn: Turn } | undefined): void {
+  #want(wanted: Wanted | undefined): void {
     this.#wanted = wanted;
     this.#waiting.isLoading = wanted !== undefined;
   }
@@ -174,12 +189,14 @@ export class Turns {
     const wanted = this.#wanted;
     if (wanted?.part !== part) return;
     this.#want(undefined);
-    if (failure) this.#refuse(wanted.turn, failure.error);
+    if (failure) this.#refuse(wanted, failure.error);
     this.#waiting.came();
   }
 
-  #refuse(turn: Turn, error: unknown): void {
-    this.#refused = turn;
+  #refuse({ part, turn }: Wanted, error: unknown): void {
+    // Under the same turn, as `auto`, other data may have needed another one
+    const parts = this.#refused?.parts ?? [];
+    this.#refused = { turn, parts: new Set([...parts, part]) };
     if (DEV) console.error("SvelteKG: a layout could not be loaded.", error);
   }
 }

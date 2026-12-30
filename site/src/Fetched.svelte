@@ -26,6 +26,9 @@
   }));
   const LAYOUTS = { Radial: "radial", Force: "force", Hierarchy: "hierarchy" };
 
+  // From the address, so that the first picture has it
+  const spotlight = new URLSearchParams(location.search).get("spotlight");
+
   let layout = $state<GraphLayout>("radial");
   let graphs = $state.raw(["First"]);
   const reports = $state<Record<string, (ResolvedLayout | undefined)[]>>({
@@ -50,6 +53,7 @@
       {edges}
       label={graph}
       {layout}
+      spotlight={spotlight ?? undefined}
       graphStyle={{ node: { size: 15 }, edge: { color: "#999999", width: 2 } }}
       nodeStyle={({ id }: GraphNode) => ({ color: COLOURS[id] })}
       onlayout={(inForce: ResolvedLayout | undefined) =>
