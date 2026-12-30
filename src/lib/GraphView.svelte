@@ -20,13 +20,7 @@
   import { forOwn, own } from "./own.js";
   import { PicturesAsked } from "./pictures-asked.svelte.js";
   import { handlersOf, Pointer } from "./pointer.js";
-  import {
-    isOne,
-    laidBy,
-    type Shown,
-    type View,
-    type Wish,
-  } from "./present.js";
+  import { isOne, laidBy, type Shown, type Wish } from "./present.js";
   import { optionsOf, start, untracked, type Stage } from "./stage.js";
   import { hasDashes, resolveStyles } from "./style.js";
   import { areTyped, typeLabelsOf, viewWords } from "./type-labels.js";
@@ -254,7 +248,8 @@
   }
 
   // Brings the drawing to the data of now, by the layout that there is for them
-  function draw(now: Stage, view: Pick<View, "data" | "visible" | "styles">) {
+  function draw(now: Stage): void {
+    const view = { data, visible, styles };
     const turn = { layout: sameLayout, options };
     const update = turns.draw(now, turn, view, shown, isStill);
     if (update.shown) {
@@ -267,7 +262,7 @@
   $effect(() => {
     void asked;
     // A drawing that is taken away measures nothing: what changes meanwhile is drawn when it is back
-    if (stage && !lost) draw(stage, { data, visible, styles });
+    if (stage && !lost) draw(stage);
   });
 
   // Where there is no drawing the text takes what is asked for, as soon as it is there
@@ -282,7 +277,7 @@
 
   const seen = $derived(arranging || lost ? undefined : drawn);
   followProps(() => ofDrawing, {
-    drawing: () => drawn,
+    drawing: () => stage?.drawing,
     seen: () => seen,
     kept: () => (lost ? undefined : drawn),
     visible: () => visible,
@@ -290,7 +285,12 @@
     selectedEdges: () => chosenEdges,
     isClickable: () => !!onedgeclick,
   });
-  setOver({ drawing: () => drawn, unseen: () => !seen, words: () => words });
+  // At once: the names of the first picture keep out from under what lies over the drawing
+  setOver({
+    drawing: () => stage?.drawing,
+    unseen: () => !seen,
+    words: () => words,
+  });
 
   const pictures = new PicturesAsked(() => ({
     no: notice || undefined,

@@ -93,3 +93,19 @@ test("the picture that comes back where neither an own layout nor force is to be
   page.flushSync();
   expect(moves(graph)).toContain("fit");
 });
+
+test("what lies over the drawing is in its place, and the gestures are set, before the first picture", async () => {
+  const page = await coldPage();
+  page.hold("radial");
+  const graph = await page.loadingGraph({
+    layout: "radial",
+    gestures: "shared",
+  });
+  leaving.push(() => void graph.leave());
+  await graph.loaded();
+  await ticks();
+  page.flushSync();
+  expect(graph.shown()).toEqual([]);
+  expect(document.querySelector(".skg-minimap")).not.toBeNull();
+  expect(graph.gestures()?.[0]).toBe("shared");
+});
