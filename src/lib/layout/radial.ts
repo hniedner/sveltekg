@@ -129,15 +129,22 @@ interface Plan {
 // As it was `last`, or else in two columns if a view has room for these
 function planOf(scene: Scene, last: Sizes | undefined): Plan {
   const { data, center, options, seen, before } = scene;
-  // What stands above the middle does so again in a graph that has grown, however crowded it is there
-  const family = familyOf(data, center, options, last?.isUp || undefined);
   const { cut, full } = widthsOf(scene);
-  const crown = crownOf(family.above, leadsOf(scene), cut);
-  const middle = family.middle.map((kin) => {
-    const children = kin.children.filter(({ id }) => !crown.has(id));
-    return { ...kin, children };
-  });
-  const inOne = (columns: Columns): Sizes => {
+  const kinOf = (isOne: boolean) => {
+    // What stands above the middle does so again in a graph that has grown, however crowded it is there
+    const isUp = last?.isUp || undefined;
+    const family = familyOf(data, center, options, isUp, isOne);
+    const crown = crownOf(family.above, leadsOf(scene), cut);
+    const middle = family.middle.map((kin) => {
+      const children = kin.children.filter(({ id }) => !crown.has(id));
+      return { ...kin, children };
+    });
+    return { family, crown, middle };
+  };
+  const inOne = (
+    columns: Columns,
+    { family, crown, middle }: ReturnType<typeof kinOf>,
+  ): Sizes => {
     const names = [
       ...descentTo(center, family.above, leadsOf(scene), crown).rows,
       ...center.map((id) => ({ id, step: 0 })),
@@ -148,8 +155,12 @@ function planOf(scene: Scene, last: Sizes | undefined): Plan {
     return foldedSizes(rows, crown.size, isLow, seen);
   };
   const as = (isOne: boolean): Plan => {
+    const kin = kinOf(isOne);
+    const { family, crown, middle } = kin;
     const columns = columnsOf(middle, isOne, before?.places);
-    const sizes = isOne ? inOne(columns) : sizesOf(columns, crown, full, seen);
+    const sizes = isOne
+      ? inOne(columns, kin)
+      : sizesOf(columns, crown, full, seen);
     return { family, crown, columns, sizes };
   };
   if (last) {

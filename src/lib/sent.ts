@@ -226,7 +226,7 @@ function wholes(
     press(this: void) {
       const { isWhole, again } = now();
       isMidway ||= isWhole && isGliding();
-      set(isWhole ? { ...kept, again } : {});
+      set({ ...(isWhole && kept), again });
       press(isMidway ? () => look(goes.shown()) : nowhere);
     },
     shown: {

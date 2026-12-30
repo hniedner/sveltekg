@@ -334,7 +334,8 @@ One that grows or shrinks keeps the layout that `auto` chose at first, or each n
 `relayout()` has it choose again.
 
 `radial` is for one node and its surroundings, and at its best up to about 100 nodes. Up to 100 nodes, the middle
-among them, each neighbour has a row of its own in a column at the left or at the right, with what ranks above the middle over it. Where
+among them, each neighbour has a row of its own in a column at the left or at the right, with what ranks above the middle over it, unless
+more nodes hang on those alone than there are of them, as with siblings of the middle: then these stand in the columns too. Where
 the view would cut more than seven of ten names in two columns, the same stands in one, and what ranks above the middle in
 steps that lead down to it. With more than 100 in all that can be reached from the middle, they stand on rings around it, and
 the whole view is an overview. The larger a branch is, the more of the circle it has, and the rings are as large as it takes
@@ -918,7 +919,7 @@ The drawing is one Tab stop. Arrow keys go to the nearest node that way. Space i
 selection (`additive`); a Mac may keep Space with Ctrl or Cmd for itself, so name Shift to your users. Enter is a double click,
 without the clicks that come before one of the mouse: where a click selects and a double click opens, let the double click
 select too. `+`, `-` and
-`0` zoom, and Shift with an arrow key moves the view. The focus is on a button over the current node, and `oncurrent` hears
+`0` zoom, `+` and `-` with the current node in view, and Shift with an arrow key moves the view. The focus is on a button over the current node, and `oncurrent` hears
 which that is. Where that node goes, the one nearest to it has the focus: Space, Enter and the keys for a menu then do nothing
 for half a second, as they may have been meant for the one that is gone, or until the next arrow key or a press on a node.
 

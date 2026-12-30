@@ -167,6 +167,7 @@ function noting(heard: string[]) {
     zoom: (steps, still) => void heard.push(`zoom ${steps}${how(still)}`),
     pan: note("pan"),
     reveal: () => undefined,
+    isSeen: () => true,
     spot: spotOf,
     spots: () => new Map(ids.map((id) => [id, places.get(id)!])),
     dots: () => [],

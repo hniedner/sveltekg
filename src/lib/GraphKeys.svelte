@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { untrack, type Snippet } from "svelte";
+  import { tick, untrack, type Snippet } from "svelte";
   import type { Drawing } from "./drawing.ts";
   import { meant, type Meant } from "./keys.js";
-  import { nearest, nextNode, type Direction } from "./layout/direction.js";
+  import { nearest, nextNode, ON_SCREEN } from "./layout/direction.js";
+  import type { Direction } from "./layout/direction.ts";
   import type { Place } from "./layout/place.ts";
   import { knowHeights } from "./own-height.js";
   import type { Handlers } from "./pointer.ts";
@@ -232,14 +233,6 @@
     else if (other) oncurrent(other);
   }
 
-  // The screen's y grows downwards
-  const ON_SCREEN: Record<Direction, Direction> = {
-    up: "down",
-    down: "up",
-    left: "left",
-    right: "right",
-  };
-
   function step(node: GraphNode, to: Direction): void {
     const spots = drawing!.spots();
     const there = nodeOf(nextNode(spots, node.id, ON_SCREEN[to]));
@@ -273,6 +266,14 @@
     told = false;
   }
 
+  // About the middle of the view, by which the current node may leave it. Where the user has left it behind, it stays there
+  async function zoom({ id }: GraphNode, steps: number): Promise<void> {
+    const isKept = drawing?.isSeen(id);
+    onzoom(steps);
+    await tick();
+    if (isKept && !arranging) drawing?.reveal(id, isStill());
+  }
+
   // A key that is held clicks once
   const ACTS: {
     [Act in Meant["act"]]: (
@@ -283,7 +284,7 @@
   } = {
     go: (node, { to }) => step(node, to),
     pan: (_, { x, y }) => drawing!.pan(x, y, isStill()),
-    zoom: (_, { steps }) => onzoom(steps),
+    zoom: (node, { steps }) => void zoom(node, steps),
     whole: () => onwhole(),
     click: (node, { additive }, held) => {
       if (!held) click(node, additive);

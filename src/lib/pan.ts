@@ -1,5 +1,7 @@
 // Moves of the view from where it is, at the zoom it has.
 import type { Keys } from "./graph.ts";
+import { isIn } from "./in-view.js";
+import type { Place } from "./layout/place.ts";
 import type { Mover } from "./mover.ts";
 import type { Seen, View } from "./view.ts";
 
@@ -21,7 +23,7 @@ export function panner(
   keys: Keys,
   { aim, state, jump, glide }: Mover,
   leave: () => void,
-): Pick<View, "pan" | "center" | "reveal"> {
+): Pick<View, "pan" | "center" | "reveal" | "isSeen"> {
   const goal = () => ({ cameraState: state() });
   const by = (x: number, y: number, still: boolean) => {
     const seen = goal();
@@ -35,6 +37,14 @@ export function panner(
       y: cameraState.y + to.y - from.y,
     });
   };
+  // Where a node is once the glide is at its end. What changes while the browser has taken the drawing away is not in it yet
+  const spotOf = (id: string): Place | undefined => {
+    const graph = sigma.getGraph();
+    const key = keys.of(id);
+    if (!graph.hasNode(key)) return undefined;
+    const place = sigma.graphToFramedGraph(graph.getNodeAttributes(key));
+    return sigma.framedGraphToViewport(place, goal());
+  };
   return {
     pan(x, y, still) {
       const { width, height } = sigma.getDimensions();
@@ -46,18 +56,15 @@ export function panner(
       jump({ ...sigma.graphToFramedGraph(place), ratio });
     },
     reveal(id, still) {
-      const graph = sigma.getGraph();
-      const key = keys.of(id);
-      // What changes while the browser has taken the drawing away is not in it yet
-      if (!graph.hasNode(key)) return;
-      const place = graph.getNodeAttributes(key);
-      const at = sigma.framedGraphToViewport(
-        sigma.graphToFramedGraph(place),
-        goal(),
-      );
+      const at = spotOf(id);
+      if (!at) return;
       const { width, height } = sigma.getDimensions();
       const [x, y] = [toInside(at.x, width), toInside(at.y, height)];
       if (x !== 0 || y !== 0) by(x, y, still);
+    },
+    isSeen(id) {
+      const at = spotOf(id);
+      return at !== undefined && isIn(at, sigma.getDimensions());
     },
   };
 }

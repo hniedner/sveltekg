@@ -95,6 +95,21 @@ test("in a narrow view what ranks above the middle stands above it, and all else
   for (const { y } of read(places).flat()) expect(y).toBeLessThan(middle.y);
 });
 
+test.each([1, 2, 30])(
+  "in a narrow view a parent stands above the middle also where %i others hang on it, and no child of the middle stands there",
+  (count) => {
+    const others = ids("sibling", count).map((source) => ({
+      ...{ source, target: "parent", type: "is_a" },
+    }));
+    const children = EDGES.filter(({ source }) => source.startsWith("child"));
+    const { places } = drawn(NARROW, [EDGES[0], ...children, ...others]);
+    const at = (id: string) => places.get(id)!;
+    expect(at("parent").y).toBeGreaterThan(at("middle").y);
+    for (const { source } of children)
+      expect(at(source).y).toBeLessThan(at("middle").y);
+  },
+);
+
 test("in a narrow view the line to a second parent goes round the rows between, at the left", () => {
   const second = { source: "child5", target: "child0", type: "is_a" };
   const edges = [...EDGES, second];
