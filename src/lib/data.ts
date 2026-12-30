@@ -118,24 +118,17 @@ export class Numbers {
 
 /**
  * Tells edges from others: by their ends with a type, which is a key, and a label, which is the text itself. An id tells
- * lines apart, and finds in a search, and nothing for a layout
+ * lines apart, and finds in a search, and nothing for a layout. `isTyped`: as all but the lines do, which are the same for
+ * the types 1 and "1", as the words for them are
  */
-export function edgeKeys(): (
-  edge: GraphEdge,
-  type?: string,
-  label?: string,
-  id?: string,
-) => string {
+export function edgeKeys(
+  isTyped = false,
+): (edge: GraphEdge, type?: string, label?: string, id?: string) => string {
   const numbers = new Numbers();
+  const typeIn = (type: string) => (isTyped ? type : `${givenOf(type)}`);
   return ({ source, target }, type, label, id) =>
-    // Of the types 1 and "1" the words are the same, and so is the line; null is no type
-    [
-      source,
-      target,
-      isNothing(type) ? undefined : `${givenOf(type)}`,
-      label,
-      id,
-    ]
+    // null is no type
+    [source, target, isNothing(type) ? undefined : typeIn(type), label, id]
       .map((text) => numbers.of(text))
       .join(" ");
 }

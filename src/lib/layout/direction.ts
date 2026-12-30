@@ -1,6 +1,13 @@
 import type { Place, Places } from "./place.ts";
 
 export type Direction = "up" | "down" | "left" | "right";
+/** On a screen, whose y grows downwards */
+export const ON_SCREEN: Readonly<Record<Direction, Direction>> = {
+  up: "down",
+  down: "up",
+  left: "left",
+  right: "right",
+};
 
 // How far a step goes the asked way, and how far aside
 const STEPS: Record<Direction, (x: number, y: number) => [number, number]> = {

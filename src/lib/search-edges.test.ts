@@ -324,6 +324,20 @@ test.each([
   },
 );
 
+test('nor is one of the type "1" taken for one of the type 1', async () => {
+  const { onchooseedge, rerender } = open();
+  // As unchecked data have it
+  const typed = (type: unknown) => [
+    { ...edges[0], type, label: "borders" } as (typeof edges)[number],
+  ];
+  await rerender({ edges: typed(1) });
+  await type("borders");
+  expect(options()).toHaveLength(1);
+  await rerender({ edges: typed("1") });
+  await press("Enter");
+  expect(onchooseedge).not.toHaveBeenCalled();
+});
+
 test("a node that goes while the list is open takes its edges with it", async () => {
   const { rerender } = open();
   await type("part of");

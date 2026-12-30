@@ -1,0 +1,58 @@
+// Whether a node is in view is asked while the view still glides: it goes by where that ends.
+import { expect, test } from "vitest";
+import { graph } from "../../test/graphs.ts";
+import { Keys, toGraph } from "./graph.ts";
+import { panner } from "./pan.ts";
+import { resolveStyles } from "./style.ts";
+
+// One unit is a pixel, and the camera is at the middle of a view of 400 by 300
+function gliding(to: { x: number; ratio: number }) {
+  const data = graph("near far");
+  const keys = new Keys();
+  const places = new Map([
+    ["near", { x: 0, y: 0 }],
+    ["far", { x: 1000, y: 0 }],
+  ]);
+  const drawn = toGraph(data, resolveStyles(data, {}), places, keys);
+  const [now, end] = [{ x: 0, ratio: 1 }, to].map((state) => ({
+    ...{ ...state, y: 0, angle: 0 },
+  }));
+  const sigma = {
+    getGraph: () => drawn,
+    getDimensions: () => ({ width: 400, height: 300 }),
+    graphToFramedGraph: (place: object) => place,
+    framedGraphToViewport: (
+      { x, y }: { x: number; y: number },
+      { cameraState = now } = {},
+    ) => ({
+      x: 200 + (x - cameraState.x) / cameraState.ratio,
+      y: 150 - y / cameraState.ratio,
+    }),
+  };
+  const mover = { aim: () => end, state: () => end };
+  return panner(
+    sigma as unknown as Parameters<typeof panner>[0],
+    keys,
+    mover as unknown as Parameters<typeof panner>[2],
+    () => undefined,
+  );
+}
+
+test.each([
+  [
+    "to a node that is not in the picture yet",
+    { x: 1000, ratio: 1 },
+    false,
+    true,
+  ],
+  ["away from the one that is still in it", { x: 500, ratio: 1 }, false, false],
+  ["so far away that both are in it", { x: 500, ratio: 4 }, true, true],
+])("while the view glides %s, what is seen is what will be", (...asked) => {
+  const [, to, near, far] = asked;
+  const it = gliding(to);
+  expect([it.isSeen("near"), it.isSeen("far")]).toEqual([near, far]);
+});
+
+test("a node that is not drawn is not seen", () => {
+  expect(gliding({ x: 0, ratio: 1 }).isSeen("gone")).toBe(false);
+});

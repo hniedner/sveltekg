@@ -1,6 +1,7 @@
 // The radial layout reads which edge types rank: it lays out again when they change, and the layouts that show nothing of
 // the edges' types do not.
 import { expect, test } from "vitest";
+import { knownAs } from "../data.ts";
 import type { LayoutOptions } from "../types.ts";
 import { type LayoutName } from "./layout.ts";
 import { Positions } from "./positions.ts";
@@ -57,6 +58,29 @@ test.each<LayoutName | "auto">(["radial", "auto"])(
     expect(height(positions)).toBeCloseTo(height(anew), 0);
   },
 );
+
+test('hierarchy: where two edges change the types 1 and "1" with each other, the one that ranks now decides who is on top', () => {
+  const both = (up: unknown, down: unknown) => {
+    const { nodes, edges } = graph("a b", "a>b b>a");
+    // As unchecked data have it, known as the package knows them
+    const types = [up, down].map((type) => knownAs(type) as string);
+    return { nodes, edges: edges.map((e, i) => ({ ...e, type: types[i] })) };
+  };
+  const options: LayoutOptions = {
+    direction: "BT",
+    hierarchyTypes: [knownAs("1")],
+  };
+  const positions = new Positions();
+  const isBOnTop = () => {
+    positions.settle(true);
+    const at = spot(positions.follow()!);
+    return at("b").y > at("a").y;
+  };
+  positions.update(both("1", 1), "hierarchy", options);
+  expect(isBOnTop()).toBe(true);
+  positions.update(both(1, "1"), "hierarchy", options);
+  expect(isBOnTop()).toBe(false);
+});
 
 test.each<LayoutName>(["force", "concentric", "grid"])(
   "%s: new data that differ in the type of an edge alone move nothing",

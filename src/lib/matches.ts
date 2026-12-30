@@ -151,7 +151,7 @@ interface Asked extends Switches {
 export class Matches {
   // Of what has been in the list, and not of all that is searched
   readonly #ids = new Numbers();
-  readonly #keyOf = edgeKeys();
+  readonly #keyOf = edgeKeys(true);
 
   /** All nodes and edges that match, the best first */
   of(

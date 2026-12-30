@@ -47,6 +47,7 @@ export function shown(
     spots: () => new Map(nodes.map(({ id }) => [id, moved.get(id)!])),
     radius: () => props.radius ?? 10,
     current: (id?: string) => (labelled = id),
+    isSeen: (id: string) => (spot(id)?.x ?? -1) >= 0,
     reveal: (...how: unknown[]) => revealed.push(how),
     pan: (x: number, y: number) => heard.push(`pan ${x} ${y}`),
     onDrawn: (listener: () => void) => {

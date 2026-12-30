@@ -141,19 +141,22 @@ class Tree {
 
 /**
  * Puts every node under the one that reaches it first, and tells which stand above the middle. `isUp`: whether any do,
- * where that is known
+ * where that is known. `isOne`: all stands in one column, which has room for whatever hangs on those above: among its
+ * children a parent would read as one of them
  */
 export function familyOf(
   data: GraphData,
   center: readonly string[],
   options: LayoutOptions,
   isUp?: boolean,
+  isOne = false,
 ): Family {
   const ways = waysOf(data);
   const ranks = ranksBy(options);
   const above = ancestors(center, ways, ranks);
   const hasRoom = () =>
-    above.size <= MOST_ABOVE && !isCrowded(data, center, above, ways);
+    above.size <= MOST_ABOVE &&
+    (isOne || !isCrowded(data, center, above, ways));
   if (!(isUp ?? hasRoom())) above.clear();
   const tree = new Tree(ways);
   const middle = center.map((id) => tree.root(id));
