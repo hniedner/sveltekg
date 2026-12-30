@@ -25,7 +25,7 @@ The look of a graph can follow the columns of your data and can be saved, lines 
 **A view that is sent somewhere while the graph is hidden**
 
 - Before: After `flyTo`, `fitNodes` or `zoomIn` on a graph under `display: none`, as on a tab that is not open, the graph was at the place when it was shown, went back to the whole graph and glided there once more.
-- Now: It is there from the first picture. The same holds in a panel that is still opening: once its size stays, the view is there without a second glide. Where the data, the layout or what is hidden change after the call and before the graph is shown, it still glides there from the whole graph.
+- Now: It is there from the first picture, where half a second or more lies between the call and the showing; before that the rest of the one glide is seen. The same holds in a panel that is still opening: once its size stays, the view is there without a second glide. Where the data, the layout or what is hidden change after the call and before the graph is shown, it still glides there from the whole graph, and may flash up at the place before that.
 - Who notices: Users of graphs on tabs and in panels.
 - What to do: Nothing.
 
@@ -91,7 +91,10 @@ Those of 0.3.0, further down, hold for this release too, but for the three that 
 - Where dashed lines of several edges share a short last stretch at a node, their dashes can fall between each other there, and that stretch looks solid.
 - A saved look is no protection: what nobody may see must not be in `nodes` and `edges`.
 - The full name that is shown while a node is pointed at does not go by Escape.
-- A graph that is shown for the first time after it was hidden has another arrangement for about a fifth of a second. Where nodes were added while it was hidden, the view is too close for a moment and glides back. Both as in 0.3.0.
+- A graph that is shown for the first time after it was hidden has another arrangement for up to half a second. Where nodes were added while it was hidden, the view is too close for a moment and glides back. Both as in 0.3.0.
+- After a node is opened, some of the nodes that `fitNodes` brings into view can have no name although there is room, in our trials up to five of nine under `radial`, as in 0.3.0. Pass their ids as `selected` too, or call `fit()`, and all nine had theirs. The next version is to repair it.
+- A `GraphMenu` whose words change as it opens, as with the name of the node in them, can lie partly or wholly out of the window when it opens near the lower or the right edge, as in 0.3.0. Words that are the same for each node, as "Expand", keep it in the window. The next version is to repair it.
+- Under `hierarchy` and `radial` a main edge without a colour of its own is a little darker on a light ground, and lighter on a dark one, than its sample in `GraphLegend`. Give the types colours in `graphStyle` where that matters.
 - A drawing lower than about 120 pixels has nodes too small to be seen, and one lower than 60 is upside down, as in 0.3.0. The guide has a least height for a pane.
 - In the open text a single word of about 30 letters or more scrolls sideways on a page zoomed to 400 %, as in 0.3.0.
 - It was not tried with a screen reader on this version, nor by hand on a phone.
