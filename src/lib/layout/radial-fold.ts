@@ -9,7 +9,7 @@ import type { Line } from "./line.ts";
 import type { Place, Places } from "./place.ts";
 import { besideLine } from "./radial-lines.js";
 import { asideOf, BESIDE, dotsFor, rowIn, type Sizes } from "./radial-size.js";
-import { lanesFor } from "./ranks/outline.js";
+import { lanesFor } from "./lanes.js";
 import { RADIUS, viewOf, type Seen } from "./seen.js";
 
 // What is left free above and below, in pixels, so that the first name stands below the buttons; or less for more rows.

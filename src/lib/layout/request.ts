@@ -9,6 +9,7 @@ import type {
   LayoutOptions,
 } from "../types.ts";
 import type { Place } from "./place.ts";
+import { sameShape } from "./wanted.js";
 
 export type Answer =
   { readonly places: ReadonlyMap<string, Place> } | { readonly error: unknown };
@@ -113,8 +114,19 @@ export class Requests {
     });
   }
 
-  /** The answer, once; undefined while there is none */
-  take(): Answer | undefined {
+  /** Whether these data, or the graph they are of, were asked about last: `now` is what stands for it */
+  isFor(data: GraphData, now: GraphData): boolean {
+    return now === data || sameShape(this.#latest!.data, data, true);
+  }
+
+  /** The answer that is there to be taken is a failure */
+  get isFailed(): boolean {
+    return this.#answer !== undefined && "error" in this.#answer;
+  }
+
+  /** The answer, once; undefined while there is none, and while a failure is held back */
+  take(isFailureHeld: boolean): Answer | undefined {
+    if (isFailureHeld && this.isFailed) return undefined;
     const answer = this.#answer;
     this.#answer = undefined;
     this.#taken ||= answer !== undefined;

@@ -155,7 +155,7 @@ export function start(
       // Before the drawing, which so has the new places when it fits them into the size
       const size = sizing(element, ({ isLayout, isDrawing }) => {
         // The application's own layout knows of no size, and is not asked again for one
-        if (isLayout && positions.active) positions.forget();
+        if (isLayout && positions.active) positions.outdate();
         hears.seen(isLayout || isDrawing);
       });
       leaveSize = size.end;

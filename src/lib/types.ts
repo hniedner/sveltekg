@@ -265,7 +265,7 @@ export type DataIssue<
   | { readonly kind: "dangling-edge"; readonly edge: Edge }
   /** The application's own layout gave it no usable place: it stands near its neighbours */
   | { readonly kind: "unplaced-node"; readonly node: Node }
-  /** The application's own layout threw, rejected or answered no Map: the graph is laid out by `force` */
+  /** The application's own layout threw, rejected or answered no Map: the graph is laid out by `force`, or keeps its last picture where that cannot be loaded */
   | { readonly kind: "failed-layout"; readonly error: unknown }
   /** `showNode` or `showEdge` threw, or answered neither true nor false, or `hidden` is not two lists of types: nothing of the graph is shown */
   | { readonly kind: "failed-filter"; readonly error: unknown }

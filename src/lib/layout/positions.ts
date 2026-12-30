@@ -5,28 +5,34 @@ import type {
   LayoutFunction,
   LayoutOptions,
 } from "../types.ts";
-import { SeenForce } from "./force-seen.js";
-import { arrange, resolve, type Arranged, type LayoutName } from "./layout.js";
+import type { SeenForce } from "./force-seen.ts";
+import { arrange, type Arranged, type LayoutName } from "./layout.js";
 import type { RunOf } from "./drawn.ts";
-import { between } from "./growth.js";
+import { lacking, type Part } from "./loaded.js";
 import { placeNew, usualGap } from "./place-new.js";
-import { Requests, Unusable, type Answer } from "./request.js";
+import { Requests, Unusable } from "./request.js";
 import type { Place, Places } from "./place.ts";
 import { UNSEEN, type Seen } from "./seen.js";
 import {
   asBefore,
-  beforeOf,
+  dropGone,
   isOtherForm,
-  directionOf,
   glideOf,
-  runAgain,
-  saidOf,
+  movedOn,
+  restored,
+  glided,
   type Arrangement,
   type Glide,
   ended,
+  keeps,
+  needed,
+  rankedAgain,
+  Aside,
+  laidOut,
+  stays,
   type State,
 } from "./state.js";
-import { asked, middle, RANKED, readsTypes, sameShape } from "./wanted.js";
+import { middle, RANKED, readsTypes, sameShape } from "./wanted.js";
 
 export type { Arrangement } from "./state.ts";
 
@@ -49,6 +55,11 @@ export class Positions {
   #arrived = false;
   readonly #requests: Requests;
   readonly #unusable = new Unusable();
+  // The places are for another size: they stay until there are others
+  #isStale = false;
+  readonly #aside = new Aside();
+  /** Where the application's own layout fails now, `force` is not to be had */
+  isForceRefused = false;
   // Until the graph is laid out anew
   readonly #dragged = new Map<string, Place>();
 
@@ -60,6 +71,41 @@ export class Positions {
   /** The application's own layout has yet to answer: with nothing to show until then, or for a graph that has changed */
   get awaited(): "anew" | "change" | undefined {
     return this.#requests.awaited;
+  }
+
+  /**
+   * What is to be loaded before an update with these can be asked for. A graph that keeps its picture keeps its layout,
+   * which is there; `isAnew`: it is to be forgotten first
+   */
+  needs(
+    data: GraphData,
+    layout: GraphLayout | LayoutFunction,
+    options: LayoutOptions,
+    isAnew: boolean,
+  ): Part | undefined {
+    if (typeof layout === "function") return undefined;
+    const last = isAnew ? undefined : this.#last;
+    return needed(last, data, layout, options, this.#isComputed);
+  }
+
+  // What is to be kept of
+  get #last(): State | undefined {
+    return this.#isStale ? undefined : this.#state;
+  }
+
+  /** There is nothing to show: no layout has placed the nodes, and none is to */
+  get isBare(): boolean {
+    return this.#aside.isBare;
+  }
+
+  // The layout is still being computed, for the first time
+  get #isComputed(): boolean {
+    return this.#run !== undefined && !this.#again;
+  }
+
+  /** What is to be loaded before the failure of the application's own layout can be taken up: `force` takes over */
+  get missing(): Part | undefined {
+    return this.#requests.isFailed ? lacking("force") : undefined;
   }
 
   /** What in the last answer of the application's own layout could not be used */
@@ -104,13 +150,11 @@ export class Positions {
   follow(): Places | undefined {
     const { positions } = this.#state ?? {};
     this.#run?.places().forEach((place, id) => positions?.set(id, place));
-    if (this.#run?.done) this.#end();
+    if (this.#run?.done) {
+      this.#state = ended(this.#state, this.#run, this.#again);
+      this.#run = undefined;
+    }
     return positions;
-  }
-
-  #end(): void {
-    if (this.#state) this.#state = ended(this.#state, this.#run!, this.#again);
-    this.#run = undefined;
   }
 
   /**
@@ -118,19 +162,17 @@ export class Positions {
    * and move there. A large force graph settles in frames in any case. Answers whether there was such a change.
    */
   settle(still: boolean): boolean {
-    const begun = this.#begun;
-    this.#begun = false;
-    if (this.#arrived) this.#depart(still);
-    this.#arrived = false;
+    const [begun, arrived] = [this.#begun, this.#arrived];
+    this.#begun = this.#arrived = false;
+    if (arrived) this.#depart(still);
     return begun;
   }
 
   #depart(still: boolean): void {
-    if (still) this.#finish();
-    else
-      this.#glide?.from.forEach((place, id) =>
-        this.#state?.positions.set(id, place),
-      );
+    if (still) return this.#finish();
+    this.#glide?.from.forEach((place, id) =>
+      this.#state?.positions.set(id, place),
+    );
   }
 
   #finish(): void {
@@ -144,10 +186,7 @@ export class Positions {
 
   /** Puts the nodes that glide so far on their way, from 0 to 1, in the same map, and answers with it */
   glide(share: number): Places | undefined {
-    const { from, to } = this.#glide ?? {};
-    to?.forEach((place, id) =>
-      this.#state?.positions.set(id, between(from!.get(id)!, place, share)),
-    );
+    glided(this.#state?.positions, this.#glide, share);
     if (share === 1) this.#glide = undefined;
     return this.#state?.positions;
   }
@@ -169,8 +208,14 @@ export class Positions {
     return true;
   }
 
+  /** The next update lays out anew, and until then the nodes stay */
+  outdate(): void {
+    this.#isStale = true;
+  }
+
   /** The next update lays out anew */
   forget(): void {
+    this.#aside.keep(this.#state, this.awaited);
     this.#state = undefined;
   }
 
@@ -191,16 +236,14 @@ export class Positions {
     name: GraphLayout,
     options: LayoutOptions,
   ): Arrangement {
-    const last = this.#state;
-    if (
-      !last?.active ||
-      !this.#stays(last, data, asked(name, last.active, options))
-    )
+    const last = this.#last;
+    if (!last || !keeps(last, data, name, options, this.#isComputed))
       return this.#layOut(data, name, options);
     const next = asBefore(last, data);
-    if (!sameShape(last.data, next, readsTypes(last.active)))
+    const active = last.active!;
+    if (!sameShape(last.data, next, readsTypes(active)))
       return {
-        positions: this.#layOutAgain(last, last.active, next, options),
+        positions: this.#layOutAgain(last, active, next, options),
         fit: isOtherForm(last, this.#state!),
       };
     // Other objects for the same graph move nothing, nor end what moves
@@ -214,14 +257,15 @@ export class Positions {
     options: LayoutOptions,
   ): Arrangement {
     const wanted = this.#requests.keyOf(layout, options);
-    const last = this.#state;
-    const stays = last !== undefined && this.#stays(last, data, wanted);
-    if (stays && this.#isAsked(last, data)) this.#state = { ...last, data };
+    const last = this.#last;
+    const isKept = last && stays(last, data, wanted, this.#isComputed);
+    if (isKept && this.#requests.isFor(data, last.data))
+      this.#state = { ...last, data };
     else {
-      const before = this.#prepare(stays ? last : undefined, data, wanted);
+      const before = this.#prepare(isKept ? last : undefined, data, wanted);
       this.#requests.ask(layout, { data, before, options });
     }
-    const fit = this.#take(this.#requests.take(), data, wanted);
+    const fit = this.#take(data, wanted);
     return { positions: this.#state!.positions, fit };
   }
 
@@ -232,39 +276,39 @@ export class Positions {
     wanted: string,
   ): GraphData | undefined {
     if (last && this.awaited !== "anew") return this.#makeRoom(last, data);
-    this.#makeWay(data, wanted);
+    this.#aside.keep(this.#state, this.awaited);
+    // Nobody sees where the nodes stand until the answer is there
+    const { places } = arrange(data, "grid", {});
+    this.#layAnew(data, undefined, wanted, new Map(places));
     return undefined;
   }
 
-  #isAsked(last: State, data: GraphData): boolean {
-    const { latest } = this.#requests;
-    return last.data === data || sameShape(latest!.data, data, true);
-  }
-
-  // Nobody sees where the nodes stand until the answer is there
-  #makeWay(data: GraphData, wanted: string): void {
-    this.#layAnew(
-      data,
-      undefined,
-      wanted,
-      new Map(arrange(data, "grid", {}).places),
-    );
+  // Where `force` is not to be had the failure is told, and the picture there was stays. Answers whether it is back in
+  // place of what stood for the answer, in which the view may have moved
+  #giveUp(data: GraphData, wanted: string): boolean {
+    if (!this.missing || !this.isForceRefused) return false;
+    const isAnew = this.awaited === "anew";
+    this.#unusable.found(this.#requests.take(false)!, []);
+    if (isAnew) this.#state = this.#aside.back(data, wanted) ?? this.#state;
+    return isAnew;
   }
 
   // The picture stays, with new nodes near their neighbours
   #makeRoom(last: State, data: GraphData): GraphData | undefined {
     const { awaited, latest } = this.#requests;
-    this.#dropDragged(data);
+    dropGone(this.#dragged, data);
     this.#run = this.#glide = undefined;
     this.#unusable.clear();
-    const positions = new Map(placeNew(data, last.positions, last.gap));
-    this.#state = { ...last, data, positions };
+    this.#state = restored(last, data, last.wanted);
     this.#begun = true;
     return awaited ? latest!.before : last.data;
   }
 
-  // Answers whether the graph is laid out anew
-  #take(answer: Answer | undefined, data: GraphData, wanted: string): boolean {
+  // Answers whether the graph is to be shown whole: laid out anew, or back
+  #take(data: GraphData, wanted: string): boolean {
+    if (this.#giveUp(data, wanted)) return true;
+    // A failure stays untaken while what takes over is missing
+    const answer = this.#requests.take(lacking("force") !== undefined);
     if (!answer) return false;
     if ("error" in answer) {
       this.#layOut(data, "force", {});
@@ -300,45 +344,20 @@ export class Positions {
     data: GraphData,
     options: LayoutOptions,
   ): Places {
-    this.#dropDragged(data);
+    dropGone(this.#dragged, data);
     this.#begun = this.#arrived = true;
     const seen = this.seen(data, true);
     const center = middle(active, data, options.center, last.center);
     const next = { ...last, data, center };
     if (RANKED.has(active)) {
-      const drawn = arrange(
-        data,
-        active,
-        { ...options, center, direction: directionOf(last, options) },
-        seen,
-        beforeOf(last, this.#dragged),
-      );
+      const dragged = this.#dragged;
+      const drawn = rankedAgain(next, active, options, seen, dragged);
       return this.#glideFrom(next, last.data, drawn);
     }
-    const positions = new Map(placeNew(data, last.positions, last.gap));
-    this.#state = { ...next, positions };
-    if (active === "force") {
-      this.#run = runAgain(last, data, positions, seen, this.#dragged);
-      this.#again = true;
-    }
-    return positions;
-  }
-
-  #dropDragged({ nodes }: GraphData): void {
-    const ids = new Set(nodes.map(({ id }) => id));
-    for (const id of this.#dragged.keys())
-      if (!ids.has(id)) this.#dragged.delete(id);
-  }
-
-  // One node that is left is no arrangement to keep: a concept that is expanded for the first time, or a step to its
-  // neighbour, is another graph
-  #stays(last: State, data: GraphData, wanted: string): boolean {
-    if (last.wanted !== wanted) return false;
-    // While it is computed there are no places yet to keep
-    if (this.#run && !this.#again)
-      return sameShape(last.data, data, readsTypes(last.active!));
-    const kept = data.nodes.filter(({ id }) => last.positions.has(id)).length;
-    return kept > 1 || kept === data.nodes.length;
+    const { state, run } = movedOn(last, next, seen, this.#dragged);
+    this.#state = state;
+    if (run) [this.#run, this.#again] = [run, true];
+    return state.positions;
   }
 
   #layOut(
@@ -346,16 +365,11 @@ export class Positions {
     name: GraphLayout,
     options: LayoutOptions,
   ): Arrangement {
-    const active = resolve(data, name, options);
-    const seen = this.seen(data, false);
-    const run = active === "force" ? new SeenForce(data, seen) : undefined;
-    const drawn = run ? undefined : arrange(data, active, options, seen);
-    const positions = new Map(run?.places() ?? drawn!.places);
-    this.#layAnew(data, active, asked(name, active, options), positions);
-    this.#run = run;
-    const center = middle(active, data, options.center);
-    this.#state = { ...this.#state!, center, ...saidOf(data, drawn) };
-    return { positions, fit: true };
+    const all = laidOut(data, name, options, this.seen(data, false));
+    this.#layAnew(data, all.active, all.wanted, all.positions);
+    this.#run = all.run;
+    this.#state = { ...this.#state!, ...all.said };
+    return { positions: all.positions, fit: true };
   }
 
   #layAnew(
@@ -366,7 +380,7 @@ export class Positions {
   ): void {
     this.#layout += 1;
     this.#run = this.#glide = undefined;
-    this.#again = this.#begun = this.#arrived = false;
+    this.#again = this.#begun = this.#arrived = this.#isStale = false;
     this.#dragged.clear();
     this.#unusable.clear();
     const gap = usualGap(positions);

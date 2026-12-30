@@ -76,7 +76,7 @@ const PARTS: {
   "failed-layout": ({ error }) => [
     // A function may throw anything
     error instanceof Object ? error : FAILURE,
-    "the application's layout failed, and force stands in for it",
+    "the application's layout failed: force stands in for it, or the last picture where force cannot be loaded",
   ],
   "failed-filter": ({ error }) => [
     FAILURE,

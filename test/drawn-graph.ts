@@ -266,7 +266,8 @@ export async function drawings(on?: Browser) {
   const made: (ReturnType<typeof noting> & { events: DrawingEvents })[] = [];
   const library = await import("../src/lib/drawing.ts");
   // The component loads both, for which a loaded machine takes longer than `loaded` waits
-  await import("../src/lib/layout/positions.ts");
+  // Where a test has a module of a layout fail (held-layouts.ts), it is for the component to meet
+  await import("../src/lib/layout/positions.ts").catch(() => undefined);
   const create = vi
     .spyOn(library, "createDrawing")
     .mockImplementation((_, events) => {

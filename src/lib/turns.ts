@@ -1,0 +1,206 @@
+// Which layout an update is given: what is asked for, or while that is not there one that is, so that the drawing always
+// shows the data of now. That a layout is on its way, or was asked for in vain, is plain state: nothing wakes by it.
+import { DEV } from "esm-env";
+import { untrack } from "svelte";
+import type { GraphData } from "./data.ts";
+import { resolve } from "./layout/auto.js";
+import { fetched, lacking, type Part } from "./layout/loaded.js";
+import type { Positions } from "./layout/positions.ts";
+import { NO_WISH, present, type Shown, type View } from "./present.js";
+import type { Stage } from "./stage.ts";
+import type {
+  GraphLayout,
+  LayoutFunction,
+  LayoutOptions,
+  ResolvedLayout,
+} from "./types.ts";
+import type { Waiting } from "./waiting.svelte.ts";
+import type { Wishes } from "./wishes.ts";
+
+/** A layout with its options, as an update is given them */
+export interface Turn {
+  readonly layout: GraphLayout | LayoutFunction;
+  readonly options: LayoutOptions;
+}
+
+interface Wanted {
+  readonly part: Part;
+  readonly turn: Turn;
+}
+
+export interface Update {
+  /** Undefined where nothing can be drawn: not yet, or never */
+  readonly shown?: Shown;
+  /** What is asked for is on its way */
+  readonly isHeld: boolean;
+}
+
+const valuesOf = ({ hierarchyTypes, direction, center }: LayoutOptions) =>
+  JSON.stringify([hierarchyTypes, direction, center]);
+
+const isSame = (one: Turn, other: Turn) =>
+  one.layout === other.layout &&
+  valuesOf(one.options) === valuesOf(other.options);
+
+export class Turns {
+  readonly #waiting: Waiting;
+  readonly #wishes: Wishes;
+  // What is on its way for the latest changes, and what could not be loaded
+  #wanted: Wanted | undefined;
+  #refused: { readonly turn: Turn; readonly parts: Set<Part> } | undefined;
+  readonly #asked: Partial<Record<Part, boolean>> = {};
+  // What the last update that drew was given, and the last built-in layout that the nodes stood in. Both outlast a
+  // drawing that is gone with its data for a moment
+  #drawn: Turn | undefined;
+  #stood: ResolvedLayout | undefined;
+
+  constructor(waiting: Waiting, wishes: Wishes) {
+    this.#waiting = waiting;
+    this.#wishes = wishes;
+  }
+
+  /** Asks for the layout of the first picture, beside the drawing */
+  ahead(data: GraphData, turn: Turn): void {
+    const { layout, options } = turn;
+    if (typeof layout === "function") return;
+    this.#wait(lacking(resolve(data, layout, options)), turn);
+  }
+
+  /** Brings the drawing to the data of now. While what is asked for is on its way, all that is wished for waits */
+  draw(
+    stage: Stage,
+    turn: Turn,
+    view: Pick<View, "data" | "visible" | "styles">,
+    shown: Shown | undefined,
+    isStill: () => boolean,
+  ): Update {
+    const { drawing, positions } = stage;
+    const { draws, isHeld } = this.#plan(positions, view.data, turn);
+    if (!draws) return { isHeld };
+    this.#waiting.still = isStill();
+    // Taken before: what is drawn may have the application ask for more, which is for the next time
+    const wish = isHeld ? NO_WISH : this.#wishes.take();
+    const done = { ...wish, still: untrack(() => this.#waiting.still) };
+    const { layout, options: layoutOptions } = draws;
+    const all = { ...view, layout, layoutOptions };
+    const next = present(drawing, positions, shown, all, { ...done, zoom: 0 });
+    this.#took(positions);
+    if (typeof turn.layout === "function")
+      this.#owe(positions.missing, turn, isHeld);
+    if (this.#wishes.did(stage, done, next)) this.#waiting.came();
+    return { shown: next, isHeld };
+  }
+
+  #took(positions: Positions): void {
+    this.#waiting.take(positions);
+    this.#stood = positions.active ?? this.#stood;
+  }
+
+  // The application's own layout may have failed only now, or answered before `force` that it waited for was there
+  #owe(part: Part | undefined, turn: Turn, isHeld: boolean): void {
+    if (!this.#wait(part, turn) && isHeld) this.#waiting.came();
+  }
+
+  // The first of these that lacks nothing: what is asked for, what the last update was given, the layout the nodes
+  // stand in
+  #plan(
+    positions: Positions,
+    data: GraphData,
+    turn: Turn,
+  ): { readonly draws: Turn | undefined; readonly isHeld: boolean } {
+    const { isAnew } = this.#wishes;
+    const part = this.#lacked(positions, data, turn, isAnew);
+    const isHeld = this.#wait(part, turn);
+    // A layout of the application's own stands for itself while `force` is missing
+    const isThere = !part || typeof turn.layout === "function";
+    const draws = isThere
+      ? turn
+      : this.#standIn(positions, data, turn.options, isAnew && !isHeld);
+    this.#keep(positions, turn, draws);
+    return { draws, isHeld };
+  }
+
+  #keep(positions: Positions, turn: Turn, draws: Turn | undefined): void {
+    this.#drawn = draws ?? this.#drawn;
+    // Nothing is loaded for a layout that stands in
+    positions.isForceRefused = draws !== turn || this.#isRefused("force", turn);
+  }
+
+  #lacked(
+    positions: Positions,
+    data: GraphData,
+    { layout, options }: Turn,
+    isAnew: boolean,
+  ): Part | undefined {
+    if (typeof layout === "function") return positions.missing;
+    return positions.needs(data, layout, options, isAnew);
+  }
+
+  #standIn(
+    positions: Positions,
+    data: GraphData,
+    options: LayoutOptions,
+    isAnew: boolean,
+  ): Turn | undefined {
+    const stood = this.#stood && { layout: this.#stood, options };
+    return [this.#drawn, stood].find(
+      (one) => one && !positions.needs(data, one.layout, one.options, isAnew),
+    );
+  }
+
+  // What was refused for another turn is forgotten
+  #isRefused(part: Part | undefined, turn: Turn): boolean {
+    if (this.#refused && !isSame(this.#refused.turn, turn))
+      this.#refused = undefined;
+    return !!part && !!this.#refused?.parts.has(part);
+  }
+
+  // Asks for `part`, unless that was in vain for the same. Answers whether it is on its way
+  #wait(part: Part | undefined, turn: Turn): boolean {
+    const isRefused = this.#isRefused(part, turn);
+    const wanted = part && !isRefused ? { part, turn } : undefined;
+    this.#want(wanted);
+    if (wanted) this.#ask(wanted.part);
+    return wanted !== undefined;
+  }
+
+  #want(wanted: Wanted | undefined): void {
+    this.#wanted = wanted;
+    this.#waiting.isLoading = wanted !== undefined;
+  }
+
+  /** What could not be loaded is asked for again */
+  forgive(): void {
+    this.#refused = undefined;
+  }
+
+  /** The drawing is gone: what arrives now does nothing */
+  end(): void {
+    this.#want(undefined);
+  }
+
+  #ask(part: Part): void {
+    if (this.#asked[part]) return;
+    this.#asked[part] = true;
+    void fetched(part).then(
+      () => this.#answered(part),
+      (error: unknown) => this.#answered(part, { error }),
+    );
+  }
+
+  #answered(part: Part, failure?: { readonly error: unknown }): void {
+    this.#asked[part] = false;
+    const wanted = this.#wanted;
+    if (wanted?.part !== part) return;
+    this.#want(undefined);
+    if (failure) this.#refuse(wanted, failure.error);
+    this.#waiting.came();
+  }
+
+  #refuse({ part, turn }: Wanted, error: unknown): void {
+    // Under the same turn, as `auto`, other data may have needed another one
+    const parts = this.#refused?.parts ?? [];
+    this.#refused = { turn, parts: new Set([...parts, part]) };
+    if (DEV) console.error("SvelteKG: a layout could not be loaded.", error);
+  }
+}

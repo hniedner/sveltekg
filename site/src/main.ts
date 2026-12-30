@@ -8,6 +8,7 @@ import Chosen from "./Chosen.svelte";
 import Controls from "./Controls.svelte";
 import Dashes from "./Dashes.svelte";
 import DashesRanks from "./DashesRanks.svelte";
+import Fetched from "./Fetched.svelte";
 import Focus from "./Focus.svelte";
 import Gestures from "./Gestures.svelte";
 import Gone from "./Gone.svelte";
@@ -67,6 +68,7 @@ else if (page.startsWith("placed"))
   mount(Placed, { target: document.body, props: { page } });
 else if (page === "chooser") mount(Chooser, { target: document.body });
 else if (page === "chosen") mount(Chosen, { target: document.body });
+else if (page === "fetched") mount(Fetched, { target: document.body });
 else if (page.startsWith("focus"))
   mount(Focus, { target: document.body, props: { page } });
 else if (page.startsWith("search-edges"))
