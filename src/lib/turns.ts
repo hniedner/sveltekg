@@ -84,12 +84,16 @@ export class Turns {
     const { layout, options: layoutOptions } = draws;
     const all = { ...view, layout, layoutOptions };
     const next = present(drawing, positions, shown, all, { ...done, zoom: 0 });
-    this.#waiting.take(positions);
-    this.#stood = positions.active ?? this.#stood;
+    this.#took(positions);
     if (typeof turn.layout === "function")
       this.#owe(positions.missing, turn, isHeld);
     if (this.#wishes.did(stage, done, next)) this.#waiting.came();
     return { shown: next, isHeld };
+  }
+
+  #took(positions: Positions): void {
+    this.#waiting.take(positions);
+    this.#stood = positions.active ?? this.#stood;
   }
 
   // The application's own layout may have failed only now, or answered before `force` that it waited for was there
@@ -144,17 +148,17 @@ export class Turns {
     );
   }
 
-  #isRefused(part: Part, turn: Turn): boolean {
-    const refused = this.#refused;
-    return !!refused?.parts.has(part) && isSame(refused.turn, turn);
+  // What was refused for another turn is forgotten
+  #isRefused(part: Part | undefined, turn: Turn): boolean {
+    if (this.#refused && !isSame(this.#refused.turn, turn))
+      this.#refused = undefined;
+    return !!part && !!this.#refused?.parts.has(part);
   }
 
   // Asks for `part`, unless that was in vain for the same. Answers whether it is on its way
   #wait(part: Part | undefined, turn: Turn): boolean {
-    if (this.#refused && !isSame(this.#refused.turn, turn))
-      this.#refused = undefined;
-    const isDue = part && !this.#isRefused(part, turn);
-    const wanted = isDue ? { part, turn } : undefined;
+    const isRefused = this.#isRefused(part, turn);
+    const wanted = part && !isRefused ? { part, turn } : undefined;
     this.#want(wanted);
     if (wanted) this.#ask(wanted.part);
     return wanted !== undefined;

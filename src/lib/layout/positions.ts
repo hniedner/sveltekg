@@ -10,7 +10,7 @@ import { arrange, type Arranged, type LayoutName } from "./layout.js";
 import type { RunOf } from "./drawn.ts";
 import { lacking, type Part } from "./loaded.js";
 import { placeNew, usualGap } from "./place-new.js";
-import { Requests, Unusable, type Answer } from "./request.js";
+import { Requests, Unusable } from "./request.js";
 import type { Place, Places } from "./place.ts";
 import { UNSEEN, type Seen } from "./seen.js";
 import {
@@ -258,19 +258,15 @@ export class Positions {
   ): Arrangement {
     const wanted = this.#requests.keyOf(layout, options);
     const last = this.#last;
-    const isKept =
-      last !== undefined && stays(last, data, wanted, this.#isComputed);
+    const isKept = last && stays(last, data, wanted, this.#isComputed);
     if (isKept && this.#requests.isFor(data, last.data))
       this.#state = { ...last, data };
     else {
       const before = this.#prepare(isKept ? last : undefined, data, wanted);
       this.#requests.ask(layout, { data, before, options });
     }
-    const isBack = this.#giveUp(data, wanted);
-    // A failure stays untaken while what takes over is missing
-    const answer = this.#requests.take(lacking("force") !== undefined);
-    const isAnew = this.#take(answer, data, wanted);
-    return { positions: this.#state!.positions, fit: isAnew || isBack };
+    const fit = this.#take(data, wanted);
+    return { positions: this.#state!.positions, fit };
   }
 
   // Shows what can be shown until the answer is there. Answers with the data of the last arrangement, where it stays
@@ -308,8 +304,11 @@ export class Positions {
     return awaited ? latest!.before : last.data;
   }
 
-  // Answers whether the graph is laid out anew
-  #take(answer: Answer | undefined, data: GraphData, wanted: string): boolean {
+  // Answers whether the graph is to be shown whole: laid out anew, or back
+  #take(data: GraphData, wanted: string): boolean {
+    if (this.#giveUp(data, wanted)) return true;
+    // A failure stays untaken while what takes over is missing
+    const answer = this.#requests.take(lacking("force") !== undefined);
     if (!answer) return false;
     if ("error" in answer) {
       this.#layOut(data, "force", {});

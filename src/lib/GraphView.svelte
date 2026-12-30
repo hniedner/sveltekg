@@ -280,23 +280,22 @@
 
   waiting.follow(() => wishes.zoom !== 0);
 
-  const toBeSeen = $derived(arranging || lost ? undefined : drawn);
+  const seen = $derived(arranging || lost ? undefined : drawn);
   followProps(() => ofDrawing, {
     drawing: () => drawn,
-    seen: () => toBeSeen,
+    seen: () => seen,
     kept: () => (lost ? undefined : drawn),
     visible: () => visible,
     selected: () => chosen,
     selectedEdges: () => chosenEdges,
     isClickable: () => !!onedgeclick,
   });
-  const unseen = () => !toBeSeen;
-  setOver({ drawing: () => drawn, unseen, words: () => words });
+  setOver({ drawing: () => drawn, unseen: () => !seen, words: () => words });
 
   const pictures = new PicturesAsked(() => ({
     no: notice || undefined,
     // Asked for while a layout is loading, it is of the picture in that
-    drawing: waiting.isLoading ? undefined : toBeSeen,
+    drawing: waiting.isLoading ? undefined : seen,
     places: () => shown!.positions,
   }));
 
