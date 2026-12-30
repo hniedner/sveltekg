@@ -104,3 +104,18 @@ test.each([500, 2000, 5000])(
     expect(width / height / ((x[1] - x[0]) / (y[1] - y[0]))).toBeGreaterThan(3);
   },
 );
+
+test("an empty text among the types that rank stands for the edges without a type", () => {
+  const data: GraphData = {
+    nodes: ["a", "b", "c"].map((id) => ({ id, label: id })),
+    edges: [
+      { source: "a", target: "b" },
+      { source: "c", target: "b", type: "near" },
+    ],
+  };
+  const places = layOut(data, "hierarchy", {
+    ...{ direction: "up", hierarchyTypes: [""] },
+  });
+  const rankOf = (id: string) => places.get(id)!.y;
+  expect(rankOf("a")).not.toBeCloseTo(rankOf("b"));
+});
