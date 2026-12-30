@@ -5,8 +5,8 @@
 **Names after a node is opened**
 
 - Before: After nodes were added and `fitNodes` was called for them, as when a reader opens a node, some or all of the new nodes had no name although there was room.
-- Now: They have their names. In a narrow `hierarchy`, as in a window of 600 pixels, one or two of them can still go without, where lines run through the only free ground.
-- Who notices: Everybody who adds nodes to a graph and sends the view to them.
+- Now: They have their names. The same holds for names at the edge of the drawing or under its buttons: they come as soon as the view is a little closer than the whole graph.
+- Who notices: Everybody who adds nodes to a graph and sends the view to them, or to nodes at its edge.
 - What to do: Nothing. If you passed the new ids as `selected` only for their names, you can take that out.
 
 **The place of `GraphMenu`**

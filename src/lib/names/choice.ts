@@ -53,8 +53,8 @@ export interface Parts {
   /** The share of their size that letters have where the whole graph is seen */
   readonly letters: () => number;
   /**
-   * The middle of the view that shows the whole graph, in the graph. None where some nodes are beyond its edges by now:
-   * then no name is left out for want of room there
+   * The middle of the view that shows the whole graph, in the graph. Without it no name is left out for want of room at the
+   * edges of that view
    */
   readonly middle: () => Place | undefined;
   /** Whether names stand on pills */

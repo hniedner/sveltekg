@@ -242,14 +242,17 @@ export function sender(
       const state = to();
       if (state) by(state);
     };
-    go(move)();
+    // First, for the names that `to` asks for are chosen by where the view is
     set({
       ...(isHeld() ? { arrive: go(move) } : { follow: goes.with(go(jump)) }),
       ...(isKept && { again: go(jump) }),
     });
+    go(move)();
   };
   return {
     ...shown,
+    middle: () =>
+      isHeld() && !now().isWhole ? undefined : middleOf(sigma.getCustomBBox()),
     stop: () => set({}),
     press,
     jumpTo: (id: string) => send(() => close(id), jump, false),

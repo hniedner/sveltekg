@@ -1,9 +1,10 @@
 // The view that has some of the nodes in it. The library is a fake that scales and limits as it does; what is seen then is
 // for the browser specs.
 import { expect, test } from "vitest";
-import { fitter, middleOfWhole } from "./fit-some.ts";
+import { fitter } from "./fit-some.ts";
 import { boxOf, type Place, type Places } from "./layout/place.ts";
 import { WHOLE } from "./measure.ts";
+import { middleOf } from "./room.ts";
 import {
   endAt,
   inLine,
@@ -176,6 +177,33 @@ test("in a graph that has changed the view waits for the nodes to arrive, and go
   expect(margin(seen, SOME)).toBeGreaterThan(0);
 });
 
+test("the edges of the whole view count for names until the view is sent elsewhere in a graph that has changed, and again once that is shown whole", () => {
+  const { data, places } = rows(20);
+  const wide = spread(places, 3);
+  const asked: unknown[] = [];
+  const seen = staged(data, places, 10, {
+    reach: () => {
+      asked.push(seen.it.middle());
+      return [];
+    },
+  });
+  const middle = middleOf(boxOf(places));
+  seen.it.fitTo(SOME, true);
+  expect(asked).toContainEqual(middle);
+  seen.it.fit(places);
+  seen.show(data, places);
+  // The view is still that of the whole graph
+  expect(seen.it.middle()).toEqual(middle);
+  asked.length = 0;
+  seen.it.fitTo(SOME, true);
+  seen.arrive(wide, true);
+  expect(asked.length).toBeGreaterThan(1);
+  expect(asked.filter(Boolean)).toEqual([]);
+  expect(seen.it.middle()).toBeUndefined();
+  seen.it.fit(wide);
+  expect(seen.it.middle()).toEqual(middleOf(boxOf(wide)));
+});
+
 test("in a view of another size the nodes are fitted again, but not in one of the same, nor once the user has moved it", () => {
   const screen = { ...SCREEN };
   const { seen } = twenty({ screen });
@@ -296,28 +324,3 @@ test.each([
     expect(cameraFor(one, other).ratio).toBeGreaterThan(1);
   },
 );
-
-test("the whole graph has its middle in the middle of the view, and none once a node stands beyond its edges", () => {
-  const nodes = new Map([
-    ["a", { x: 0, y: 0 }],
-    ["b", { x: 1, y: 0 }],
-  ]);
-  const { width, height } = SCREEN;
-  // One unit of the library's is as wide as the view, whose middle is at half of it
-  const sigma = {
-    getGraph: () => ({
-      nodes: () => [...nodes.keys()],
-      getNodeAttributes: (key: string) => nodes.get(key)!,
-    }),
-    getCustomBBox: () => ({ x: [0, 1], y: [-0.5, 0.5] }),
-    getDimensions: () => SCREEN,
-    graphToFramedGraph: (place: Place) => place,
-    framedGraphToViewport: ({ x, y }: Place) => ({
-      x: x * width,
-      y: height / 2 - y * width,
-    }),
-  } as unknown as Parameters<typeof middleOfWhole>[0];
-  expect(middleOfWhole(sigma)).toEqual({ x: 0.5, y: 0 });
-  nodes.set("c", { x: 0.5, y: 0.4 });
-  expect(middleOfWhole(sigma)).toBeUndefined();
-});

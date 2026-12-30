@@ -1,6 +1,6 @@
 // The camera that has some of the nodes in view.
 import type { CameraState } from "sigma/types";
-import { boxOf, type Place, type Places } from "./layout/place.js";
+import { boxOf, type Places } from "./layout/place.js";
 import { WHOLE, type Measured } from "./measure.js";
 import { middleOf, withRoom, withSides, zoomOf, type End } from "./room.js";
 import type { Seen } from "./view.ts";
@@ -51,17 +51,6 @@ const placesOf = (sigma: Sees, keys: readonly string[]): Places =>
       return [key, { x, y }] as const;
     }),
   );
-
-/**
- * The middle of the view that shows the whole graph, in the graph; none where some nodes are beyond its edges, as those
- * that were added while the view was somewhere else
- */
-export function middleOfWhole(
-  sigma: Sees & Pick<Seen, "getCustomBBox">,
-): Place | undefined {
-  const all = boxOf(placesOf(sigma, sigma.getGraph().nodes()));
-  return isInWhole(sigma, all) ? middleOf(sigma.getCustomBBox()) : undefined;
-}
 
 /**
  * With their names, but no closer than the view goes to one node. Where the names would need more than the whole graph

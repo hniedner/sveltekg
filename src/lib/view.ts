@@ -40,6 +40,11 @@ export interface View extends Pick<
     apart?: number | null,
     inPixels?: boolean,
   ) => void;
+  /**
+   * The middle of the view that shows the whole graph, in the graph. None while the view is somewhere else after the graph
+   * has changed: that view is one of the graph from before then
+   */
+  readonly middle: (this: void) => Place | undefined;
   /** The share of their size that things are drawn at, now or at another ratio of the camera */
   readonly share: (this: void, ratio?: number) => number;
   /**

@@ -17,7 +17,6 @@ import { Keys, nodeOf, putNode, type DrawnGraph } from "./graph.js";
 import { drawn, listen, listenToDrags } from "./drawing-events.js";
 import type { Drawing, DrawingEvents } from "./drawing-types.ts";
 import { noWiderThanDots } from "./arrow-head.js";
-import { middleOfWhole } from "./fit-some.js";
 import { followSize } from "./follow-size.js";
 import { labelsLater } from "./label-programs.js";
 import { labels } from "./labels.js";
@@ -236,13 +235,13 @@ function make(
 function write(
   sigma: Drawn,
   container: HTMLElement,
-  { share }: Pick<ReturnType<typeof view>, "share">,
+  { share, middle }: Pick<ReturnType<typeof view>, "share" | "middle">,
 ): ReturnType<typeof labels> {
   const written = labels(sigma.createCanvas("labels"), {
     element: container,
     sigma,
     share,
-    middle: () => middleOfWhole(sigma),
+    middle,
     covers: () => coversOf(container),
     redraw: () => sigma.scheduleRender(),
   });
