@@ -1,6 +1,7 @@
 // The whole view of a small graph with its names, which are placed as they are for the drawing.
 import { expect, test } from "vitest";
 import { graph } from "../../test/graphs.ts";
+import { wholeView } from "../../test/whole-view.ts";
 import { staged, zoomOf, type Ends } from "../../test/view-stage.ts";
 import { Keys, toGraph } from "./graph.ts";
 import { runsOf } from "./layout/drawn.ts";
@@ -59,4 +60,19 @@ test("a small graph whose names fit a narrow view at full size is drawn at that,
   seen.it.it.fit(drawn.places);
   expect(seen.named).toBe(6);
   expect(zoomOf(seen.it)).toBeCloseTo(1, 6);
+});
+
+test("lines between the same nodes that bend beyond all nodes are in view where the graph is whole", () => {
+  const nodes = Array.from({ length: 40 }, (_, i) => ({
+    ...{ id: `n${i}`, label: `Node ${i}` },
+  }));
+  // Along the first row
+  const edges = ["a", "b", "c", "d"].map((type) => ({
+    ...{ source: "n0", target: "n6", type },
+  }));
+  const view = { width: 900, height: 440 };
+  const heights = wholeView({ nodes, edges }, { layout: "grid", view })
+    .lines()
+    .flatMap(({ through }) => through.map(({ y }) => y));
+  expect(Math.min(...heights)).toBeGreaterThan(0);
 });

@@ -2,6 +2,7 @@ import type { CameraState } from "sigma/types";
 import type { Drawing } from "./drawing.ts";
 import type { Reach } from "./fit-some.ts";
 import type { DrawnGraph, Keys } from "./graph.ts";
+import { pairsIn, pointsOf } from "./edge-line.js";
 import { boxOf, type Place, type Places } from "./layout/place.js";
 import { measurer, WHOLE, type Ends, type Measured } from "./measure.js";
 import { mover, type Camera } from "./mover.js";
@@ -104,12 +105,22 @@ function spotter(sigma: Seen, keys: Keys): Pick<View, "spot" | "spots"> {
   };
 }
 
+// Where the lines that bend run: they may lie further out than all nodes
+function bends(graph: DrawnGraph): Place[] {
+  const all: Place[] = [];
+  graph.forEachEdge((_key, edge, _source, _target, from, to) => {
+    if (edge.path === "curved") all.push(...pairsIn(pointsOf(from, to, edge)));
+  });
+  return all;
+}
+
 // Sigma scales the graph to its box. The box is held in between, so a node that is added beyond it, or hidden, moves no
 // other on the screen
 function scaler(sigma: Seen, measured: Measured, ends: Ends) {
   /** From when the graph is drawn again */
   const prepare = (places: Places, isWhole: boolean) => {
-    const box = withSides(boxOf(places));
+    const all = [...places.values(), ...bends(sigma.getGraph())];
+    const box = withSides(boxOf(all));
     // Before it is measured, which sigma does by its box
     sigma.setCustomBBox(box);
     const roomy = measured.scale(box, isWhole ? ends : () => []);

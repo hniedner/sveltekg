@@ -1,6 +1,7 @@
 // Where the button over the current node is, and when the view and the page go to it. As it is seen:
 // site/browser/keyboard.spec.ts
 import { fireEvent, screen } from "@testing-library/svelte";
+import { tick } from "svelte";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { NODES, shown } from "../../test/graph-keys.ts";
 
@@ -102,6 +103,16 @@ test.each([
     ]);
   },
 );
+
+test("the keys that zoom keep the node that the keyboard is on in view, once the view has zoomed", async () => {
+  const { heard, revealed, button } = shown();
+  button().focus();
+  revealed.length = 0;
+  await fireEvent.keyDown(button(), { key: "+" });
+  await tick();
+  expect(heard.at(-1)).toBe("zoom 1");
+  expect(revealed).toEqual([["b", false]]);
+});
 
 test("the page scrolls with the node that the keyboard comes to while the view glides there, no further than it must, and not later", async () => {
   vi.useFakeTimers({ toFake: ["performance"] });

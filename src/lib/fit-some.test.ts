@@ -271,6 +271,26 @@ test("in a view of another size the nodes are fitted again, but not in one of th
   expect(seen.now()).toEqual(left);
 });
 
+test("a click, which moves nothing, leaves the nodes fitted in a view of another size", () => {
+  const screen = { ...SCREEN };
+  // In two columns, so high that the width of the view hardly tells how large the whole is seen
+  const { data } = rows(20);
+  const places = new Map(
+    data.nodes.map(({ id }, i) => [
+      id,
+      { x: 200 * (i % 2), y: -100 * Math.floor(i / 2) },
+    ]),
+  );
+  const seen = staged(data, places, 10, { screen });
+  const pair = ["n8", "n9"];
+  seen.it.fitTo(pair, true);
+  seen.it.press();
+  seen.it.lift();
+  Object.assign(screen, { width: 140, height: 600 });
+  seen.it.resized();
+  expect(margin(seen, pair, screen)).toBeGreaterThan(5);
+});
+
 test("another graph without one of them keeps the rest in view in another size", () => {
   const screen = { ...SCREEN };
   const { data, places } = rows(20);

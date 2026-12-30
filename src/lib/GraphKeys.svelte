@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack, type Snippet } from "svelte";
+  import { tick, untrack, type Snippet } from "svelte";
   import type { Drawing } from "./drawing.ts";
   import { meant, type Meant } from "./keys.js";
   import { nearest, nextNode, type Direction } from "./layout/direction.js";
@@ -273,6 +273,13 @@
     told = false;
   }
 
+  // About the middle of the view, by which the current node may leave it. The view is told of the zoom with the next update
+  async function zoom(steps: number): Promise<void> {
+    onzoom(steps);
+    await tick();
+    if (current && !arranging) drawing?.reveal(current.id, isStill());
+  }
+
   // A key that is held clicks once
   const ACTS: {
     [Act in Meant["act"]]: (
@@ -283,7 +290,7 @@
   } = {
     go: (node, { to }) => step(node, to),
     pan: (_, { x, y }) => drawing!.pan(x, y, isStill()),
-    zoom: (_, { steps }) => onzoom(steps),
+    zoom: (_, { steps }) => void zoom(steps),
     whole: () => onwhole(),
     click: (node, { additive }, held) => {
       if (!held) click(node, additive);

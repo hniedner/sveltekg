@@ -919,7 +919,7 @@ The drawing is one Tab stop. Arrow keys go to the nearest node that way. Space i
 selection (`additive`); a Mac may keep Space with Ctrl or Cmd for itself, so name Shift to your users. Enter is a double click,
 without the clicks that come before one of the mouse: where a click selects and a double click opens, let the double click
 select too. `+`, `-` and
-`0` zoom, and Shift with an arrow key moves the view. The focus is on a button over the current node, and `oncurrent` hears
+`0` zoom, `+` and `-` with the current node in view, and Shift with an arrow key moves the view. The focus is on a button over the current node, and `oncurrent` hears
 which that is. Where that node goes, the one nearest to it has the focus: Space, Enter and the keys for a menu then do nothing
 for half a second, as they may have been meant for the one that is gone, or until the next arrow key or a press on a node.
 

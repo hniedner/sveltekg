@@ -79,3 +79,7 @@ export const pointsOf = (from: Place, to: Place, line: Drawn): number[] =>
         const { x, y } = placeOn(line, from, to, share);
         return [x, y];
       });
+
+/** Such points as places */
+export const pairsIn = (points: readonly number[]): Place[] =>
+  points.flatMap((x, i) => (i % 2 === 0 ? [{ x, y: points[i + 1] }] : []));
