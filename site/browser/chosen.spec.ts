@@ -143,6 +143,19 @@ test("a click on a line hands out its row, and a click beside the lines does not
   expect(errors).toEqual([]);
 });
 
+test("quick clicks on two lines are one on each, and the view stays", async ({
+  page,
+}) => {
+  const { drawing, errors, home, click, binds, drives } = await open(page);
+  await click(binds);
+  await click(drives);
+  await expect(list(page, "Clicks")).toHaveText(["binds", "drives"]);
+  // Longer than the zoom of a double click lasts
+  for (let time = 0; time < 30; time += 1) await settle(page);
+  expect(await spotsOf(drawing, COLOURS, ALL)).toEqual(home);
+  expect(errors).toEqual([]);
+});
+
 test("a node over a line wins, and is then the only one pointed at", async ({
   page,
 }) => {

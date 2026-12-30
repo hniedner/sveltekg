@@ -1,5 +1,6 @@
 import type { Under } from "./drawing-types.ts";
 import type { Place } from "./layout/place.ts";
+import { isSameEdge } from "./pressed.js";
 import type { GraphEdge, GraphNode } from "./types.ts";
 
 /** How a node was clicked */
@@ -45,11 +46,13 @@ export const STILL = 10;
 export const isAdditive = ({ ctrlKey, metaKey, shiftKey }: Click) =>
   Boolean(ctrlKey || metaKey || shiftKey);
 
-// No id is taken for an edge or the background
-function nameOf({ node, edge }: Under): string {
-  if (node) return `node ${node.id}`;
-  return edge ? "edge" : "background";
-}
+const idOf = ({ node }: Under) => node?.id;
+
+// Whether two clicks were on the same: the node with this id, a line, or beside both. The objects may be others by then
+const areOnOne = (a: Under, b: Under): boolean =>
+  a.edge && b.edge
+    ? isSameEdge(a.edge, b.edge)
+    : idOf(a) === idOf(b) && a.edge === b.edge;
 
 /**
  * Makes the application's clicks of what the drawing library tells. The library calls any second release within its
@@ -61,9 +64,9 @@ export class Pointer {
   #at: Place = { x: 0, y: 0 };
   #under: Under = {};
   #isAgain = false;
-  // What the last press has clicked, and the one before it: by id, for the data may change in between
-  #clicked: string | undefined;
-  #before: string | undefined;
+  // What the last press has clicked, and the one before it
+  #clicked: Under | undefined;
+  #before: Under | undefined;
 
   constructor(handlers: Handlers) {
     this.#handlers = handlers;
@@ -100,7 +103,7 @@ export class Pointer {
   click(event: Click): void {
     const on = this.pressed;
     if (!on) return;
-    this.#clicked = nameOf(on);
+    this.#clicked = on;
     const how = { additive: isAdditive(event) };
     if (on.node) this.#handlers.click(on.node, how);
     else if (on.edge) this.#handlers.edge?.(on.edge, how);
@@ -110,8 +113,12 @@ export class Pointer {
   /** The same for the second time. `keep` stops the zoom */
   double(event: Click, keep: () => void): void {
     this.click(event);
-    const again = this.#clicked !== undefined && this.#clicked === this.#before;
-    if (!again || this.#listens(event)) keep();
+    if (!this.#isSecond() || this.#listens(event)) keep();
+  }
+
+  #isSecond(): boolean {
+    const [now, before] = [this.#clicked, this.#before];
+    return !!now && !!before && areOnOne(now, before);
   }
 
   #listens(event: Click): boolean {
