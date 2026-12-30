@@ -116,16 +116,18 @@ export class Numbers {
   }
 }
 
-/** Tells edges from others: by their ends with a type, which is a key, and a label, which is the text itself */
-export function edgeKeys(): (
-  edge: GraphEdge,
-  type?: string,
-  label?: string,
-) => string {
+/**
+ * Tells edges from others: by their ends with a type, which is a key, and a label, which is the text itself. `isTyped`: as
+ * all but the lines do, which are the same for the types 1 and "1", as the words for them are
+ */
+export function edgeKeys(
+  isTyped = false,
+): (edge: GraphEdge, type?: string, label?: string) => string {
   const numbers = new Numbers();
+  const typeIn = (type: string) => (isTyped ? type : `${givenOf(type)}`);
   return ({ source, target }, type, label) =>
-    // Of the types 1 and "1" the words are the same, and so is the line; null is no type
-    [source, target, isNothing(type) ? undefined : `${givenOf(type)}`, label]
+    // null is no type
+    [source, target, isNothing(type) ? undefined : typeIn(type), label]
       .map((text) => numbers.of(text))
       .join(" ");
 }
