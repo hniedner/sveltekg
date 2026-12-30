@@ -1,5 +1,15 @@
-import { givenOf, isShort, quiet, type GraphData } from "./data.js";
-import { written } from "./label-text.js";
+import { givenOf, quiet, type GraphData } from "./data.js";
+import { sideOf, type Ground, type Sided } from "./ground.js";
+import { rulesIn, type Ruled } from "./rules.js";
+import {
+  EDGE,
+  fieldsOf,
+  NODE,
+  read,
+  usable,
+  type Layers,
+  type Report,
+} from "./style-fields.js";
 import { typeLabelsOf } from "./type-labels.js";
 import type {
   DataIssue,
@@ -8,7 +18,6 @@ import type {
   GraphNode,
   GraphStyle,
   GraphTypeLabels,
-  NodeShape,
   NodeStyle,
   SomeOf,
 } from "./types.ts";
@@ -20,102 +29,11 @@ export interface StyleRules {
     ((node: GraphNode) => SomeOf<NodeStyle> | undefined) | undefined;
   readonly edgeStyle?:
     ((edge: GraphEdge) => SomeOf<EdgeStyle> | undefined) | undefined;
+  /** What is so for all and by type alone, as the legend shows types: rules by column are not looked at */
+  readonly typesOnly?: boolean | undefined;
+  /** The data with what is hidden, where that is more: a rule may be about nothing that is shown */
+  readonly all?: GraphData | undefined;
 }
-
-// A field's value that cannot be used, and the node or edge whose callback answered it
-type Report = (
-  field: string,
-  value: unknown,
-  of: GraphNode | GraphEdge | undefined,
-) => void;
-
-const NODE: NodeStyle = {
-  shape: "circle",
-  color: "#2563eb",
-  size: 10,
-  borderColor: "#1e3a8a",
-  borderWidth: 0,
-};
-const EDGE: EdgeStyle = { color: "#6b7280", width: 2, curved: false };
-
-// What the drawing library reads for certain. It takes any other text for black, without a word
-const CHANNEL = "\\s*(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\s*";
-const ALPHA = "\\s*(?:0|1(?:\\.0+)?|0?\\.\\d+)\\s*";
-const COLOR = new RegExp(
-  `^(?:#(?:[\\da-f]{3,4}|[\\da-f]{6}|[\\da-f]{8})|rgba?\\(${CHANNEL},${CHANNEL},${CHANNEL}(?:,${ALPHA})?\\))$`,
-  "i",
-);
-const SHAPES: ReadonlySet<unknown> = new Set<NodeShape>([
-  "circle",
-  "square",
-  "diamond",
-  "triangle",
-  "octagon",
-  "rectangle",
-]);
-
-// An application may read a style from data it did not check, so a field's type is no proof of its value
-// No colour is as long as what somebody may have given for one
-const LONG = 200;
-const isColor = (value: unknown) =>
-  typeof value === "string" && value.length < LONG && COLOR.test(value);
-// More covers most of a drawing, and names, which stand clear of all that, take long to be placed; less is not seen. What is reckoned from them, as by dividing one by the other, stays a
-// number that way
-const THINNEST = 0.01;
-const [LARGEST, WIDEST] = [200, 50];
-const isUpTo = (most: number) => (value: unknown) =>
-  value === 0 ||
-  (typeof value === "number" && value >= THINNEST && value <= most);
-const isSize = isUpTo(LARGEST);
-const USABLE: Readonly<Record<string, (value: unknown) => boolean>> = {
-  shape: (value) => isShort(value) && SHAPES.has(value),
-  color: isColor,
-  size: (value) => isSize(value) && value !== 0,
-  borderColor: isColor,
-  borderWidth: isSize,
-  width: isUpTo(WIDEST),
-  curved: (value) => typeof value === "boolean",
-};
-
-// A style's layers from the lowest to the highest, each with the node or edge whose callback gave it
-type Layers<Style> = readonly (readonly [
-  SomeOf<Style> | undefined,
-  (GraphNode | GraphEdge)?,
-])[];
-
-// By name, not from a copy: the reactive fields of a class are accessors, which a spread leaves out. One that throws gives
-// nothing, and is told with its error in place of a value
-function read<Of extends object, Field extends keyof Of & string>(
-  of: Of | null | undefined,
-  field: Field,
-  report: Report,
-): Of[Field] | undefined {
-  try {
-    return of?.[field];
-  } catch (error) {
-    report(written(field), error, undefined);
-    return undefined;
-  }
-}
-
-// The fields of a layer that can be used; the others are reported
-function usable<Style extends object>(
-  fields: readonly (keyof Style & string)[],
-  [layer, of]: Layers<Style>[number],
-  report: Report,
-): Partial<Style> {
-  const found: Partial<Style> = {};
-  for (const field of fields) {
-    const value: unknown = read(layer, field, report);
-    if (value === undefined) continue;
-    if (USABLE[field](value)) found[field] = value as Style[typeof field];
-    else report(field, value, of);
-  }
-  return found;
-}
-
-const fieldsOf = <Style extends object>(style: Style) =>
-  Object.keys(style) as (keyof Style & string)[];
 
 // Field by field, the highest layer that gives a usable value; a field that none gives is left out
 const given = <Style extends object>(
@@ -124,7 +42,9 @@ const given = <Style extends object>(
   report: Report,
 ): Partial<Style> =>
   layers.reduce<Partial<Style>>(
-    (merged, layer) => ({ ...merged, ...usable(fields, layer, report) }),
+    // Most say nothing, of each of thousands of nodes
+    (merged, layer) =>
+      layer[0] ? { ...merged, ...usable(fields, layer, report) } : merged,
     {},
   );
 
@@ -171,35 +91,41 @@ function answerOf<Of extends GraphNode | GraphEdge, Style extends object>(
   }
 }
 
+const ruledByNone = () => undefined;
+
 export function resolveNodeStyle(
   node: GraphNode,
   { graphStyle, nodeStyle }: StyleRules,
   report: Report,
   failed: Failed = rethrow,
+  ruled: Ruled<NodeStyle> = ruledByNone,
 ): NodeStyle {
   return merge(
     NODE,
     [
       [read(graphStyle, "node", report)],
       [ofType(read(graphStyle, "nodeTypes", report), node.type, report)],
+      [ruled(node)],
       [answerOf(nodeStyle, node, fieldsOf(NODE), failed), node],
     ],
     report,
   );
 }
 
-/** What the application says of an edge, without what is so by default */
-export const givenEdgeStyle = (
+// What the application says of an edge, without what is so by default
+const givenEdgeStyle = (
   edge: GraphEdge,
   { graphStyle, edgeStyle }: StyleRules,
   report: Report,
-  failed: Failed = rethrow,
+  failed: Failed,
+  ruled: Ruled<EdgeStyle>,
 ): Partial<EdgeStyle> =>
   given<EdgeStyle>(
     fieldsOf(EDGE),
     [
       [read(graphStyle, "edge", report)],
       [ofType(read(graphStyle, "edgeTypes", report), edge.type, report)],
+      [ruled(edge)],
       [answerOf(edgeStyle, edge, fieldsOf(EDGE), failed), edge],
     ],
     report,
@@ -208,21 +134,25 @@ export const givenEdgeStyle = (
 /** What each state changes */
 export interface StateStyles {
   readonly node: Readonly<
-    Record<"hovered" | "selected" | "muted", Partial<NodeStyle>>
+    Record<"hovered" | "selected" | "muted", Partial<Sided<NodeStyle>>>
   >;
   readonly edge: Readonly<
-    Record<"hovered" | "muted", Partial<Pick<EdgeStyle, "color" | "width">>>
+    Record<
+      "hovered" | "muted",
+      Partial<Sided<Pick<EdgeStyle, "color" | "width">>>
+    >
   >;
 }
 
-/** Whether dark lines are seen better on what the graph is drawn on, or light ones */
-export type Ground = "light" | "dark";
-
 // What is under the pointer stands out most from the ground, and what is muted least
-const statesOn = (hovered: string, muted: string): StateStyles => ({
+const statesOn = (
+  hovered: string,
+  muted: string,
+  selected: string,
+): StateStyles => ({
   node: {
     hovered: { borderColor: hovered, borderWidth: 2 },
-    selected: { borderColor: "#f59e0b", borderWidth: 4 },
+    selected: { borderColor: selected, borderWidth: 4 },
     muted: { color: muted },
   },
   edge: {
@@ -230,39 +160,54 @@ const statesOn = (hovered: string, muted: string): StateStyles => ({
     muted: { color: muted },
   },
 });
+// The amber of a selected node is darker on a light ground, to stand out 3 to 1 from it
 const STATES: Record<Ground, StateStyles> = {
-  light: statesOn("#111827", "#e5e7eb"),
-  dark: statesOn("#f9fafb", "#374151"),
+  light: statesOn("#111827", "#e5e7eb", "#d97706"),
+  dark: statesOn("#f9fafb", "#374151", "#f59e0b"),
 };
 
-// Each state's fields over its default ones
-function resolveStates(
-  states: GraphStyle["states"],
-  report: Report,
-  own: StateStyles,
-): StateStyles {
+const inStates = <OfNode, OfEdge>(
+  ofNode: (state: keyof StateStyles["node"]) => OfNode,
+  ofEdge: (state: keyof StateStyles["edge"]) => OfEdge,
+) => ({
+  node: {
+    hovered: ofNode("hovered"),
+    selected: ofNode("selected"),
+    muted: ofNode("muted"),
+  },
+  edge: { hovered: ofEdge("hovered"), muted: ofEdge("muted") },
+});
+
+// What the application says of the states, read once for both grounds
+function givenStates(states: GraphStyle["states"], report: Report) {
   const node = read(states, "node", report);
   const edge = read(states, "edge", report);
-  const ofNode = (state: keyof StateStyles["node"]) => ({
-    ...own.node[state],
-    ...usable(fieldsOf(NODE), [read(node, state, report)], report),
-  });
-  const ofEdge = (state: keyof StateStyles["edge"]) => ({
-    ...own.edge[state],
-    ...usable<Pick<EdgeStyle, "color" | "width">>(
+  const ofNode = (state: keyof StateStyles["node"]) =>
+    usable<NodeStyle>(fieldsOf(NODE), [read(node, state, report)], report);
+  const ofEdge = (state: keyof StateStyles["edge"]) =>
+    usable<Pick<EdgeStyle, "color" | "width">>(
       ["color", "width"],
       [read(edge, state, report)],
       report,
-    ),
+    );
+  return inStates(ofNode, ofEdge);
+}
+
+// Over the default ones of a ground, with its side of each pair
+function statesFor(
+  { node, edge }: ReturnType<typeof givenStates>,
+  ground: Ground,
+): StateStyles {
+  const own = STATES[ground];
+  const ofNode = (state: keyof StateStyles["node"]) => ({
+    ...own.node[state],
+    ...sideOf(node[state], ground),
   });
-  return {
-    node: {
-      hovered: ofNode("hovered"),
-      selected: ofNode("selected"),
-      muted: ofNode("muted"),
-    },
-    edge: { hovered: ofEdge("hovered"), muted: ofEdge("muted") },
-  };
+  const ofEdge = (state: keyof StateStyles["edge"]) => ({
+    ...own.edge[state],
+    ...sideOf(edge[state], ground),
+  });
+  return inStates(ofNode, ofEdge);
 }
 
 /** The styles of a graph's nodes and edges, each in the order of the data */
@@ -281,7 +226,37 @@ export interface Styles {
   readonly issues: readonly DataIssue[];
 }
 
+/** Whether a line among them is dashed or dotted */
+export const hasDashes = ({ edges }: Styles): boolean =>
+  edges.some(({ line }) => line !== "solid");
+
 const unheard: Report = () => undefined;
+
+/** How nodes and edges look that have no type, and nothing but these said of them */
+export const looksOf = (graphStyle: GraphStyle | undefined) => ({
+  node: (look: Partial<NodeStyle>): NodeStyle =>
+    merge(NODE, [[read(graphStyle, "node", unheard)], [look]], unheard),
+  edge: (look: Partial<EdgeStyle>): EdgeStyle =>
+    merge(EDGE, [[read(graphStyle, "edge", unheard)], [look]], unheard),
+});
+
+// The rules by column of the look, checked once
+function ruledBy(
+  { graphStyle, typesOnly }: StyleRules,
+  all: GraphData,
+  report: Report,
+): { node: Ruled<NodeStyle>; edge: Ruled<EdgeStyle> } {
+  if (typesOnly) return { node: ruledByNone, edge: ruledByNone };
+  const ofNodes = read(graphStyle, "nodeRules", report);
+  const ofEdges = read(graphStyle, "edgeRules", report);
+  const tell = (field: string, value: unknown) => {
+    report(field, value, undefined);
+  };
+  return {
+    node: rulesIn("nodeRules", ofNodes, fieldsOf(NODE), all.nodes, tell),
+    edge: rulesIn("edgeRules", ofEdges, fieldsOf(EDGE), all.edges, tell),
+  };
+}
 
 export function resolveStyles(
   { nodes, edges }: GraphData,
@@ -292,19 +267,22 @@ export function resolveStyles(
     issues.push({ kind: "unusable-style", field, value, of });
   const failed: Failed = (of, error) =>
     issues.push({ kind: "failed-style", of, error });
-  const states = read(rules.graphStyle, "states", report);
+  const states = givenStates(read(rules.graphStyle, "states", report), report);
+  const ruled = ruledBy(rules, rules.all ?? { nodes, edges }, report);
   const given = edges.map((edge) =>
-    givenEdgeStyle(edge, rules, report, failed),
+    givenEdgeStyle(edge, rules, report, failed, ruled.edge),
   );
   return {
-    nodes: nodes.map((node) => resolveNodeStyle(node, rules, report, failed)),
+    nodes: nodes.map((node) =>
+      resolveNodeStyle(node, rules, report, failed, ruled.node),
+    ),
     edges: given.map((own) => ({ ...EDGE, ...own })),
     given,
     // What cannot be used in it is told for each node already
     size: merge(NODE, [[read(rules.graphStyle, "node", unheard)]], unheard)
       .size,
-    states: resolveStates(states, report, STATES.light),
-    onDark: resolveStates(states, unheard, STATES.dark),
+    states: statesFor(states, "light"),
+    onDark: statesFor(states, "dark"),
     edgeLabels: typeLabelsOf(rules.typeLabels).edge,
     issues,
   };

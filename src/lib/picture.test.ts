@@ -20,6 +20,7 @@ beforeEach(() => {
   vi.stubGlobal("devicePixelRatio", 1.5);
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -113,4 +114,63 @@ test("where the graphics card draws into less than it was asked for there is non
   await expect(take(PLACES, { whole: true })).rejects.toThrow(/too large/);
   expect(drawn).toEqual(["before", "whole 2", "view 1.5"]);
   expect(told).toHaveBeenCalledTimes(2);
+});
+
+// As it was seen with Chromium, once in some thousand pictures: the browser is asked and never answers
+function silent(url = `data:image/png;base64,${btoa("at once")}`) {
+  vi.useFakeTimers();
+  const it = stage();
+  const asked: BlobCallback[] = [];
+  vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((done) =>
+    asked.push(done),
+  );
+  const atOnce = vi
+    .spyOn(HTMLCanvasElement.prototype, "toDataURL")
+    .mockReturnValue(url);
+  const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  return { ...it, asked, atOnce, warned };
+}
+
+test("where the browser never answers, the picture is written another way after ten seconds, and a late answer changes nothing", async () => {
+  const { take, asked, atOnce, warned } = silent();
+  const taken = take(PLACES, {});
+  await vi.advanceTimersByTimeAsync(9_999);
+  expect(atOnce).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  const blob = await taken;
+  expect(blob.type).toBe("image/png");
+  expect(await blob.text()).toBe("at once");
+  expect(warned.mock.calls).toEqual([
+    [expect.stringMatching(/^SvelteKG: the browser has not answered/)],
+  ]);
+  asked[0](picture);
+  expect(await taken).toBe(blob);
+  // The next one is asked for as ever
+  const next = take(PLACES, {});
+  asked[1](picture);
+  expect(await next).toBe(picture);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+test("a picture of more than 24 million pixels is waited for as much longer as it is larger", async () => {
+  const { take, atOnce } = silent();
+  // 100 by 100 on the page: 48 million pixels
+  void take(PLACES, { scale: Math.sqrt(4_800) });
+  await vi.advanceTimersByTimeAsync(19_900);
+  expect(atOnce).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(200);
+  expect(atOnce).toHaveBeenCalledOnce();
+});
+
+test("where it cannot be written that way either there is none", async () => {
+  const { take } = silent("data:,");
+  const why = take(PLACES, {}).catch(String);
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(await why).toMatch(/too large/);
+});
+
+test("a picture that comes leaves no clock behind", async () => {
+  vi.useFakeTimers();
+  expect(await stage().take(PLACES, {})).toBe(picture);
+  expect(vi.getTimerCount()).toBe(0);
 });

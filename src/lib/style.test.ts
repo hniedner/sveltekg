@@ -12,7 +12,12 @@ const NODE: NodeStyle = {
   borderColor: "#1e3a8a",
   borderWidth: 0,
 };
-const EDGE: EdgeStyle = { color: "#6b7280", width: 2, curved: false };
+const EDGE: EdgeStyle = {
+  color: "#6b7280",
+  width: 2,
+  curved: false,
+  line: "solid",
+};
 
 // An edge's style as the drawing gets it: from the styles of the whole graph
 function edgeStyleOf(
@@ -67,6 +72,7 @@ test("an edge's style is, field by field: default, the graph's, its type's, the 
     color: "#111111",
     width: 4,
     curved: true,
+    line: "solid",
   });
   expect(edgeStyle).toHaveBeenCalledWith(edge);
 });
@@ -125,6 +131,8 @@ test.each([
   "#a1B2c3",
   "#A1b2C3d4",
   "rgb(1,2,3)",
+  // 199 letters, the most
+  `rgb(1,2,3${" ".repeat(189)})`,
   "RGB(255, 0, 128)",
   "rgba(1, 2, 3, 0.5)",
   "Rgba(1,2,3,0)",
@@ -158,6 +166,7 @@ test.each([
   "color-mix(in srgb, #000 50%, #fff)",
   "hsl(0, 100%, 50%)",
   "rgb(1 2 3)",
+  `rgb(1,2,3${" ".repeat(190)})`,
   "rgb(1, 2)",
   "rgb(256, 0, 0)",
   "rgba(1, 2, 3, 1.5)",
@@ -322,4 +331,12 @@ test("a style function that throws is heard of where nobody else is told", () =>
   expect(() => resolveNodeStyle(node, { nodeStyle }, vi.fn())).toThrow(
     "no data",
   );
+});
+
+test("a type has only the style that is given for it, and not one that the object of styles inherits", () => {
+  const nodeTypes = Object.create({
+    organ: { size: 12 },
+  }) as NonNullable<GraphStyle["nodeTypes"]>;
+  const graphStyle: GraphStyle = { nodeTypes };
+  expect(resolveNodeStyle(node, { graphStyle }, vi.fn())).toEqual(NODE);
 });

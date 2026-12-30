@@ -42,6 +42,11 @@ export interface Wish {
   readonly to?: string | readonly string[] | undefined;
   /** Without a glide */
   readonly still: boolean;
+  /**
+   * It was done before the graph was seen, and the view is there by now: a glide from the whole graph would leave that
+   * and come back
+   */
+  readonly isAgain?: boolean;
 }
 
 export const NO_WISH: Omit<Wish, "still"> = {
@@ -49,6 +54,9 @@ export const NO_WISH: Omit<Wish, "still"> = {
   whole: false,
   zoom: 0,
 };
+
+/** Whether the view goes there without a glide */
+export const isJump = ({ still, isAgain }: Wish) => still || isAgain === true;
 
 /** Whether it is one node and not some. In unchecked data an id may be a number */
 export const isOne = (to: Wish["to"]): to is string =>
@@ -88,13 +96,14 @@ function fitTo(
 }
 
 function move(drawing: Moves, view: View, places: Places, wish: Wish): void {
-  const { to, still } = wish;
+  const { to } = wish;
+  const still = isJump(wish);
   if (isOne(to)) flyTo(drawing, view.visible, to, still);
   else if (to) fitTo(drawing, view, places, to, still);
-  if (wish.zoom !== 0) drawing.zoom(wish.zoom, wish.still);
+  if (wish.zoom !== 0) drawing.zoom(wish.zoom, still);
 }
 
-const isShown = (shown: Shown | undefined, now: Shown) =>
+export const isShown = (shown: Shown | undefined, now: Shown) =>
   shown?.data === now.data && shown.positions === now.positions;
 
 // How far apart its layout lets nodes be taken to stand. Where some are hidden the others stand further apart, and are

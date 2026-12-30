@@ -60,6 +60,17 @@ test("among many nodes with a few very large ones, a place is told to be taken j
 const RIGHT = spotAt("right", { lines: ["A name"], w: 60, h: 16 }, 8);
 const LOOK: Look = { heads: true, beyond: 0, most: 0 };
 
+test("a node somewhat larger than the many others around it is found under a place that only it reaches", () => {
+  const nodes = Array.from({ length: 100 }, (_, i) => ({
+    ...{ x: 10 * (i % 10), y: 10 * Math.floor(i / 10) },
+    size: i === 18 ? 25 : 4,
+  }));
+  // Below the lowest row, where there is no node but the edge of that one
+  const below = spotAt("below", { lines: ["A name"], w: 59, h: 16 }, 6);
+  const [taken] = new Under(nodes, [], [], [GROWN]).until(7, [below], 1, LOOK);
+  expect(taken).toBeGreaterThan(1);
+});
+
 // A square of nodes, 25 apart, and what a name looks at on the average
 function looksAt(count: number, floor: number, largest: number): number {
   const across = Math.ceil(Math.sqrt(count));

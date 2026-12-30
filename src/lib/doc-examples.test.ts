@@ -2,6 +2,7 @@
 // drawing only notes what it is asked for, and the packages this one does not depend on are stand-ins
 // (test/doc-stand-ins). What a browser then shows is for site/browser/. The types: doc-types.test.ts
 import {
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -24,7 +25,6 @@ import {
   aroundExample,
   KEYS,
   paneExample,
-  lateExample,
   pictureExample,
   pointedTable,
 } from "../../test/doc-fragments.ts";
@@ -154,6 +154,18 @@ const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
       await load(`${codeOf(key)}export default 0;\n`, "js");
     },
   ],
+  [KEYS.pairs]: [
+    "the drawing is given both colours of each pair, and the legend shows the one for a light ground",
+    async (key) => {
+      const stage = await mounted(codeOf(key), { nodes: NODES, edges: EDGES });
+      const { nodes, edges } = stage.styled();
+      expect(nodes[0].color).toEqual({ light: "#1d4ed8", dark: "#93c5fd" });
+      expect(edges[0].color).toEqual({ light: "#4b5563", dark: "#d1d5db" });
+      const legend = screen.getByRole("group", { name: "Legend" });
+      const fill = legend.querySelector("svg path")!.getAttribute("fill");
+      expect(fill).toBe("#1d4ed8");
+    },
+  ],
   [KEYS.words]: [
     "the words for the types stand in the legend and in the graph as text",
     async (key) => {
@@ -168,6 +180,77 @@ const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
       const [heart, chest] = await asText();
       expect(heart).toMatch(/Heart, Organ.*part of.*Chest/);
       expect(chest).toMatch(/Chest, Body region.*part of.*Heart/);
+    },
+  ],
+  [KEYS.rules]: [
+    "the type gives the shape, the status the colour, the uses the size, and the sources a line's width",
+    async (key) => {
+      const stage = await mounted(codeOf(key));
+      const { nodes, edges } = stage.styled();
+      expect(nodes).toMatchObject([
+        { shape: "square", color: "#15803d", size: 16.08 },
+        { shape: "diamond", color: "#b45309", size: 6.84 },
+      ]);
+      expect(edges[0].width).toBeCloseTo(1 + (4 * 6) / 19, 6);
+    },
+  ],
+  [KEYS.look]: [
+    "a look that is saved comes back, one that cannot be used is told and changes nothing, and what is left out is told",
+    async (key) => {
+      const bone = { id: "rib", label: "Rib", type: "bone" };
+      const nodes = [...NODES, bone];
+      const stored = vi.spyOn(Storage.prototype, "getItem");
+      await mounted(codeOf(key), { nodes, edges: EDGES });
+      const press = (name: string) =>
+        fireEvent.click(screen.getByRole("button", { name }));
+      const shown = (count: number) =>
+        expect(
+          screen.getByText(new RegExp(`^Graph as text: ${count} node`)),
+        ).toBeTruthy();
+      const status = () =>
+        document.querySelector('p[role="status"]')!.textContent;
+      shown(2);
+      await press("Save");
+      await press("Load");
+      expect(stored.mock.results[0].value).toContain('"version":1');
+      expect(status()).toBe("");
+      shown(2);
+      stored.mockReturnValue('{"version":1,"hidden":"bone"}');
+      await press("Load");
+      expect(status()).toMatch(/hidden/);
+      shown(2);
+      stored.mockReturnValue('{"version":1,"hiden":{"node":["bone"]}}');
+      await press("Load");
+      expect(status()).toBe("Left out: hiden");
+      shown(3);
+      localStorage.clear();
+    },
+  ],
+  [KEYS.hiding]: [
+    "a press in the legend hides a type in the graph and for the search, and another one shows it again",
+    async (key) => {
+      await mounted(codeOf(key), { nodes: NODES, edges: EDGES });
+      const found = async (query: string) => {
+        const field = screen.getByRole("combobox");
+        await fireEvent.input(field, { target: { value: query } });
+        return screen.queryAllByRole("option").length;
+      };
+      const organ = screen.getByRole("button", { name: "organ" });
+      expect(await found("heart")).toBe(1);
+      await fireEvent.click(organ);
+      expect(organ.getAttribute("aria-pressed")).toBe("false");
+      expect(screen.getByText("Graph as text: 1 node, 0 edges")).toBeTruthy();
+      expect(await found("heart")).toBe(0);
+      await fireEvent.click(organ);
+      expect(screen.getByText("Graph as text: 2 nodes, 1 edge")).toBeTruthy();
+      cleanup();
+      // A type that is a number: the legend has it as a text, from the names in graphStyle
+      const numbered = NODES.map((node, i) => ({ ...node, type: i }));
+      const code = codeOf(key).replace("organ:", "0:");
+      await mounted(code, { nodes: numbered, edges: EDGES });
+      await fireEvent.click(screen.getByRole("button", { name: "0" }));
+      expect(screen.getByText("Graph as text: 1 node, 0 edges")).toBeTruthy();
+      expect(await found("heart")).toBe(0);
     },
   ],
   [KEYS.properties]: [
@@ -218,15 +301,16 @@ const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
     },
   ],
   [KEYS.open]: [
-    "a double click adds the neighbours and has them fitted, and opening a node again adds nothing",
+    "a double click adds the neighbours and has them fitted, with each relation between the same two, and opening a node again adds nothing",
     async (key) => {
       const [heart, chest] = NODES;
       const [lung, liver] = ["lung", "liver"].map((id) => ({ id, label: id }));
       const inChest = { source: "lung", target: "chest", type: "part_of" };
+      const near = { ...EDGES[0], label: "close to" };
       const byLiver = { source: "liver", target: "heart", type: "part_of" };
       const around: Record<string, object> = {
         heart: { nodes: [chest, liver], edges: [...EDGES, byLiver] },
-        chest: { nodes: [heart, lung], edges: [...EDGES, inChest] },
+        chest: { nodes: [heart, lung], edges: [...EDGES, near, inChest] },
       };
       const load = vi.fn((id: string) => Promise.resolve(around[id]));
       // A node that is given twice is left out of the drawing, and warned of
@@ -250,7 +334,7 @@ const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
             /^fit (?=.*chest)(?=.*heart)(?=.*lung)/,
           );
         });
-        expect(summary()).toBe("Graph as text: 4 nodes, 3 edges");
+        expect(summary()).toBe("Graph as text: 4 nodes, 4 edges");
         expect(warned).not.toHaveBeenCalled();
       }
     },
@@ -379,31 +463,6 @@ const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
       expect(revoke.mock.calls).toEqual([["blob:picture"]]);
     },
   ],
-  [KEYS.late]: [
-    "a picture that comes is the answer, and one that never comes is an error after half a minute, not a wait without an end",
-    async () => {
-      const save = await load<(graph: unknown) => Promise<Blob>>(
-        lateExample(),
-        "ts",
-      );
-      vi.useFakeTimers();
-      try {
-        const picture = new Blob(["png"]);
-        const toPng = vi.fn(() => Promise.resolve(picture));
-        expect(await save({ toPng })).toBe(picture);
-        expect(toPng.mock.calls).toEqual([[{ whole: true }]]);
-        const ended = vi.fn();
-        const never = save({ toPng: () => new Promise(() => undefined) });
-        never.catch(ended);
-        await vi.advanceTimersByTimeAsync(29_000);
-        expect(ended).not.toHaveBeenCalled();
-        await vi.advanceTimersByTimeAsync(1_000);
-        expect(ended).toHaveBeenCalledWith(expect.any(Error));
-      } finally {
-        vi.useRealTimers();
-      }
-    },
-  ],
   [KEYS.paneCss]: [
     "the rule reaches the pane that holds the graph, gives it a height and tells the graph to take all of it",
     async (key) => {
@@ -430,34 +489,6 @@ const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
       // From child to parent: the parent is on top or at the left, in line with its only child
       expect(parent.y > child.y || parent.x < child.x).toBe(true);
       expect(parent.y === child.y || parent.x === child.x).toBe(true);
-    },
-  ],
-  [KEYS.paneAtRest]: [
-    "the graph is laid out anew once after the text has been opened and closed, not before a while has passed, and not for a menu",
-    async (key) => {
-      const props = { nodes: NODES, edges: EDGES };
-      const stage = await mounted(codeOf(key), props);
-      stage.since();
-      const box = document.querySelector("details")!;
-      vi.useFakeTimers();
-      try {
-        box.dispatchEvent(new Event("toggle"));
-        vi.advanceTimersByTime(200);
-        box.dispatchEvent(new Event("toggle"));
-        vi.advanceTimersByTime(200);
-        expect(stage.since()).toEqual([]);
-        vi.advanceTimersByTime(100);
-        flushSync();
-        expect(stage.since()).toEqual(["show heart chest", "fit"]);
-        const menu = document.createElement("div");
-        box.parentElement!.append(menu);
-        menu.dispatchEvent(new Event("toggle"));
-        vi.advanceTimersByTime(1000);
-        flushSync();
-        expect(stage.since()).toEqual([]);
-      } finally {
-        vi.useRealTimers();
-      }
     },
   ],
   [KEYS.policy]: [

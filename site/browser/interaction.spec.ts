@@ -31,7 +31,7 @@ type Spots = Partial<Record<Id, Spot>>;
 const ALL: Id[] = ["a", "b", "c", "d", "e"];
 
 // The default colours of the states
-const SELECTED: Rgb = [245, 158, 11];
+const SELECTED: Rgb = [217, 119, 6];
 const HOVERED: Rgb = [17, 24, 39];
 const MUTED: Rgb = [229, 231, 235];
 const OLIVE: Rgb = [128, 128, 0];

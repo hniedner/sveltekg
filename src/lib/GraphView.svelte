@@ -6,9 +6,10 @@
   import { untrack } from "svelte";
   import { keysIn, knownAs, textIn, usableData } from "./data.js";
   import { passFocusOn } from "./focus.js";
-  import GraphControls from "./GraphControls.svelte";
+  import GraphDrawing from "./GraphDrawing.svelte";
   import GraphKeys from "./GraphKeys.svelte";
   import GraphNotices from "./GraphNotices.svelte";
+  import GraphStage from "./GraphStage.svelte";
   import GraphText from "./GraphText.svelte";
   import type { Positions } from "./layout/positions.ts";
   import { teller } from "./issues.js";
@@ -23,11 +24,11 @@
   import { isOne, laidBy, present, type Shown, type Wish } from "./present.js";
   import { optionsOf, start, untracked, type Stage } from "./stage.js";
   import { marksOf } from "./states.js";
-  import { resolveStyles } from "./style.js";
+  import { hasDashes, resolveStyles } from "./style.js";
   import { areTyped, typeLabelsOf, viewWords } from "./type-labels.js";
   import type { GraphViewProps } from "./props.ts";
   import type { GraphEdge, GraphNode, PictureOptions } from "./types.ts";
-  import { issuesOf, noneOf, visibleData } from "./visible.js";
+  import { hiddenTypes, issuesOf, noneOf, visibleData } from "./visible.js";
   import { webGL2 } from "./webgl.js";
   import { Wishes } from "./wishes.js";
 
@@ -50,6 +51,7 @@
     pointedNode,
     showNode,
     showEdge,
+    hidden,
     draggable,
     gestures,
     controls,
@@ -73,8 +75,9 @@
   const data = $derived(usableData(sameNodes, sameEdges));
   const sameShowNode = $derived(showNode);
   const sameShowEdge = $derived(showEdge);
+  const hides = $derived.by(hiddenTypes(() => hidden));
   const visible = $derived(
-    visibleData(data, forOwn(sameShowNode), forOwn(sameShowEdge)),
+    visibleData(data, forOwn(sameShowNode), forOwn(sameShowEdge), hides),
   );
   const sameGraphStyle = $derived(graphStyle);
   const sameTypeLabels = $derived(typeLabels);
@@ -87,6 +90,7 @@
       typeLabels: sameTypeLabels,
       nodeStyle: forOwn(sameNodeStyle),
       edgeStyle: forOwn(sameEdgeStyle),
+      all: data,
     }),
   );
   const chosen = $derived(keysIn(selected));
@@ -202,11 +206,10 @@
     const end = start(element, pointer, {
       press: (node) => keys?.press(node),
       menu: (under) => menuOf(under, menus),
+      dashed: () => hasDashes(styles),
       lost: (now) => (lost = now),
       answered: wake,
-      seen(isOther) {
-        if (wishes.seen(isOther)) wake();
-      },
+      seen: (isOther) => wishes.seen(isOther) && wake(),
       ready: (now) => (stage = now),
       failed: () => (without = "failed"),
     });
@@ -247,7 +250,7 @@
     const now = { ...wishes.take(), still: untrack(() => still) };
     shown = present(drawing, positions, shown, view, { ...now, zoom: 0 });
     ({ moving, awaited } = positions);
-    if (wishes.did(stage, now)) wake();
+    if (wishes.did(stage, now, shown)) wake();
     if (awaited) return;
     resolved = laidBy(positions);
     tell(data, positions.issues);
@@ -316,7 +319,14 @@
   <GraphNotices {words} notice={notice || (slow && "slow")} {arranging} />
   {#if !none}
     {#if !without}
-      <div class="skg-stage">
+      <GraphStage
+        {words}
+        {controls}
+        drawing={stage?.drawing}
+        onzoom={zoomBy}
+        onwhole={fit}
+        parts={children}
+      >
         <GraphKeys
           bind:this={keys}
           {label}
@@ -332,23 +342,16 @@
           onwhole={fit}
           oncurrent={(node: GraphNode) => oncurrent?.(own<Node>(node))}
         >
-          <div
-            class={["skg-drawing", arranging && "skg-arranging"]}
-            role="img"
-            aria-busy={!stage || settling}
-            aria-label={words.drawing(
-              label,
-              visible.nodes.length,
-              visible.edges.length,
-            )}
-            bind:this={container}
-          ></div>
+          <GraphDrawing
+            {label}
+            {words}
+            {visible}
+            {arranging}
+            isBusy={!stage || settling}
+            onelement={(element?: HTMLElement) => (container = element)}
+          />
         </GraphKeys>
-        {#if container && (controls ?? true)}
-          <GraphControls {words} onzoom={zoomBy} onwhole={fit} />
-        {/if}
-        {@render children?.()}
-      </div>
+      </GraphStage>
     {/if}
     <GraphText
       bind:this={text}

@@ -2,7 +2,6 @@
 import {
   apart,
   BLACK,
-  channelsOf,
   contrast,
   mixed,
   readOn,
@@ -10,6 +9,7 @@ import {
   written,
   type Rgb,
 } from "./colours.js";
+import { groundOf, isColor, over, pageOf, type Page } from "./ground.js";
 
 /** What the stylesheets say, as the browser computes it. A token that is not set is transparent */
 export interface Tokens {
@@ -28,8 +28,6 @@ export interface PillLook {
 // How much of the node's colour is in the ground and in the border; and of the labels', where that would not be seen
 const ON_LIGHT = { tint: [0.14, 0.55], grey: [0.09, 0.45] };
 const ON_DARK = { tint: [0.22, 0.6], grey: [0.14, 0.4] };
-// What a page that shows through is taken for, by the labels that are to be read on it
-const DARK: Rgb = [24, 24, 24];
 // From so much contrast on a border is seen
 const SEEN = 1.5;
 // A ground that is nowhere further from the drawing, of 255, is no tint
@@ -37,43 +35,14 @@ const NEAR = 10;
 // What letters need to be read (WCAG 1.4.3)
 const READ = 4.5;
 
-const rgbOf = ([red, green, blue]: readonly number[]): Rgb => [
-  red,
-  green,
-  blue,
-];
-const alphaOf = (channels: readonly number[]) =>
-  channels.length === 0 ? 0 : (channels[3] ?? 1);
-const isColor = (color: string) => alphaOf(channelsOf(color)) > 0;
-const over = (color: string, ground: Rgb): Rgb => {
-  const channels = channelsOf(color);
-  const alpha = alphaOf(channels);
-  return alpha === 0 ? ground : mixed(rgbOf(channels), ground, alpha);
-};
-
 const look = (ground: Rgb, border: Rgb, letters: Rgb): PillLook => ({
   ground: written(ground),
   border: written(border),
   letters: written(letters),
 });
 
-/** What is under the pills, and what is written there: the colours of the drawing and of its labels */
-interface Page {
-  readonly drawing: Rgb;
-  readonly label: Rgb;
-}
-
-function pageOf({ label, drawing }: Tokens): Page {
-  const behind = readOn(rgbOf(channelsOf(label)), [WHITE, DARK]);
-  const ground = over(drawing, behind);
-  return { drawing: ground, label: over(label, ground) };
-}
-
-const isLight = ({ drawing }: Page) =>
-  contrast(drawing, WHITE) < contrast(drawing, BLACK);
-
 // Of a colour on the drawing as much as the letters leave: where they are hardly read on it nothing
-function groundOf(color: Rgb, share: number, { drawing, label }: Page): Rgb {
+function groundWith(color: Rgb, share: number, { drawing, label }: Page): Rgb {
   const needed = Math.min(READ, contrast(label, drawing));
   const shares = Array.from({ length: 10 }, (_, i) => share * 0.7 ** i);
   const grounds = shares.map((least) => mixed(color, drawing, least));
@@ -93,12 +62,12 @@ function borderOf(color: Rgb, { drawing, label }: Page): Rgb {
 // Of the colour of a node
 const tintedOn = (page: Page) => (color: string) => {
   const { drawing, label } = page;
-  const { tint, grey } = isLight(page) ? ON_LIGHT : ON_DARK;
+  const { tint, grey } = groundOf(page) === "light" ? ON_LIGHT : ON_DARK;
   const full = over(color, drawing);
   const isOther = apart(mixed(full, drawing, tint[0]), drawing) >= NEAR;
   const [of, [ground, border]] = isOther ? [full, tint] : [label, grey];
   return look(
-    groundOf(of, ground, page),
+    groundWith(of, ground, page),
     borderOf(mixed(of, drawing, border), page),
     label,
   );

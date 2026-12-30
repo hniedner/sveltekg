@@ -167,3 +167,43 @@ test("as all in the middle but one go, that one stands in the middle of the ring
     .map(([, { x, y }]) => Math.hypot(x - middle.x, y - middle.y));
   expect(Math.max(...away) - Math.min(...away)).toBeLessThan(1);
 });
+
+// Not where they stood on both sides of the ray from the middle to the left: there the order starts anew
+test("children whose parent is new, all on the right of the middle, stay in the order in which they stood", () => {
+  const nodes = Array.from({ length: 150 }, (_, i) => `n${i}`);
+  const to = (target: string) => (source: string) => ({
+    source,
+    target,
+    type: "is_a",
+  });
+  const dataOf = (ids: readonly string[], edges: GraphData["edges"]) => ({
+    nodes: ids.map((id) => ({ id, label: id })),
+    edges,
+  });
+  const [middle, ...rest] = nodes;
+  const some = rest.slice(20, 30);
+  const positions = new Positions();
+  const options = { center: [middle] };
+  positions.update(dataOf(nodes, rest.map(to(middle))), "radial", options);
+  // The new parent stands between them and the middle, and the data has them the other way round
+  const others = rest.filter((id) => !some.includes(id));
+  const after = positions.update(
+    dataOf(
+      [middle, "new", ...others, ...some.toReversed()],
+      [
+        to(middle)("new"),
+        ...others.map(to(middle)),
+        ...some.toReversed().map(to("new")),
+      ],
+    ),
+    "radial",
+    options,
+  ).positions;
+  const at = (id: string) => after.get(id)!;
+  const { x, y } = at("new");
+  const off = (id: string) => {
+    const angle = Math.atan2(at(id).y, at(id).x) - Math.atan2(y, x);
+    return Math.atan2(Math.sin(angle), Math.cos(angle));
+  };
+  expect([...some].sort((a, b) => off(a) - off(b))).toEqual(some);
+});

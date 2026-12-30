@@ -10,7 +10,7 @@
   // the rest. Synthetic data, a tree. Each word after ?case=pane is a class of the pane (site.css): what gives the drawing
   // its height, and how the pane lays out what is in it. ?case=pane-force settles 300 nodes, pane-bar has a line of the
   // application's own above the graph, pane-none no height, and
-  // pane-controls the buttons over the drawing.
+  // pane-controls the buttons over the drawing, pane-below under it.
   interface Props {
     page: string;
   }
@@ -75,7 +75,9 @@
         {nodes}
         {edges}
         label="Panes"
-        controls={words.includes("controls")}
+        controls={words.includes("below")
+          ? "below"
+          : words.includes("controls")}
         layout={isForce ? "force" : "auto"}
         graphStyle={{ node: { color: "#0000d0" }, edge: { color: "#00a000" } }}
       />

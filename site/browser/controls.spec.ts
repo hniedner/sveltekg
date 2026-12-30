@@ -108,6 +108,118 @@ test("by default three buttons in a named group lie over the drawing, read after
     .toEqual([]);
 });
 
+// How the buttons lie to the drawing: those smaller than 24 px, those that lie over any of it, and their tops
+async function lie(page: Page, drawing: Locator) {
+  const { y, height } = (await drawing.boundingBox())!;
+  const all = await controls(page).getByRole("button").all();
+  const boxes = await Promise.all(
+    all.map(async (it) => (await it.boundingBox())!),
+  );
+  return {
+    buttons: boxes.length,
+    small: boxes.filter((box) => box.width < 24 || box.height < 24).length,
+    overTheDrawing: boxes.filter((box) => box.y < y + height).length,
+    lines: new Set(boxes.map((box) => Math.round(box.y))).size,
+  };
+}
+
+const BELOW = { buttons: 3, small: 0, overTheDrawing: 0, lines: 1 };
+const OVER = { buttons: 3, small: 0, overTheDrawing: 3, lines: 1 };
+
+test('with controls "below" the three buttons of the named group stand in a line under the drawing, outside of it', async ({
+  page,
+}) => {
+  const { drawing, errors } = await open(page, "controls-below");
+  await expect(controls(page)).toMatchAriaSnapshot(`
+    - group "Look around":
+      - button "Closer"
+      - button "Further"
+      - button "All of it"
+  `);
+  await expect.poll(() => lie(page, drawing)).toEqual(BELOW);
+  // Above the text
+  await expect
+    .poll(async () => {
+      const group = (await controls(page).boundingBox())!;
+      const line = (await page.getByText(/^Graph as text/).boundingBox())!;
+      return group.y + group.height <= line.y;
+    })
+    .toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("with a value of controls that is none of theirs the buttons lie over the drawing", async ({
+  page,
+}) => {
+  const { drawing } = await open(page, "controls-unknown");
+  await expect.poll(() => lie(page, drawing)).toEqual(OVER);
+});
+
+test("a change of controls while the graph is shown moves the buttons, and keeps the drawing's height and the user's view", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { drawing, errors, home } = await open(page);
+  const { height } = (await drawing.boundingBox())!;
+  await drag(page, drawing, { x: 60, y: 30 }, { x: 150, y: height / 2 });
+  const panned = await atRest(page, () => view(drawing));
+  expect(panned.middle!.x - home.middle!.x).toBeGreaterThan(30);
+  const toggle = button(page, "Buttons below or over");
+  for (const wanted of [BELOW, OVER]) {
+    await toggle.click();
+    await expect.poll(() => lie(page, drawing)).toEqual(wanted);
+    await expect
+      .poll(async () => (await drawing.boundingBox())!.height)
+      .toBe(height);
+    await atRest(page, () => view(drawing));
+    await zoomed(drawing, panned, 1);
+  }
+  expect(errors).toEqual([]);
+});
+
+// How many pixels of the names' canvas have ink, in a box of the drawing or in all of it
+const namesInk = (
+  drawing: Locator,
+  box?: { x: number; y: number; width: number; height: number },
+) =>
+  drawing
+    .locator("canvas.skg-labels")
+    .evaluate((canvas: HTMLCanvasElement, box) => {
+      const scale = canvas.width / canvas.clientWidth;
+      const { x, y, width, height } = box ?? {
+        x: 0,
+        y: 0,
+        width: canvas.clientWidth,
+        height: canvas.clientHeight,
+      };
+      const { data } = canvas
+        .getContext("2d")!
+        .getImageData(x * scale, y * scale, width * scale, height * scale);
+      let count = 0;
+      for (let i = 3; i < data.length; i += 4) if (data[i] > 0) count += 1;
+      return count;
+    }, box);
+
+async function withNames(page: Page, query: string) {
+  await page.goto(`/?case=${query}`);
+  const drawing = page.getByRole("img", { name: /^Controls: / });
+  await expect.poll(() => namesInk(drawing)).toBeGreaterThan(0);
+  await atRest(page, () => namesInk(drawing));
+  return drawing;
+}
+
+test('with controls "below" names are written in the corner of the drawing that the buttons over it keep free', async ({
+  page,
+}) => {
+  const over = await withNames(page, "controls-corner");
+  const group = (await controls(page).boundingBox())!;
+  const origin = (await over.boundingBox())!;
+  const corner = { ...group, x: group.x - origin.x, y: group.y - origin.y };
+  await expect.poll(() => namesInk(over, corner)).toBe(0);
+  const below = await withNames(page, "controls-corner-below");
+  await expect.poll(() => namesInk(below, corner)).toBeGreaterThan(20);
+});
+
 test("each button does its step about the middle of the view, also after a pan", async ({
   page,
 }) => {
@@ -189,49 +301,54 @@ for (const [limit, there, back, steps, times] of [
   });
 }
 
-test("the keyboard reaches the buttons with Tab and presses them with Enter and Space, with a focus that shows", async ({
-  page,
-  browserName,
-}) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  const { drawing, home } = await open(page);
-  // WebKit, as Safari, takes Tab to every control only with Alt
-  const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
-  // The button and the room around it, where its focus ring is
-  const look = async (name: string) => {
-    const { x, y, width, height } = (await button(page, name).boundingBox())!;
-    const clip = {
-      x: x - 4,
-      y: y - 4,
-      width: width + 8,
-      height: height + 8,
+for (const query of ["controls", "controls-below"])
+  test(`on ?case=${query} Tab goes from the drawing to the buttons and on to the text, and Enter and Space press them, with a focus that shows`, async ({
+    page,
+    browserName,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const { drawing, home } = await open(page, query);
+    // WebKit, as Safari, takes Tab to every control only with Alt
+    const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
+    // The button and the room around it, where its focus ring is
+    const look = async (name: string) => {
+      const { x, y, width, height } = (await button(page, name).boundingBox())!;
+      const clip = {
+        x: x - 4,
+        y: y - 4,
+        width: width + 8,
+        height: height + 8,
+      };
+      return (await page.screenshot({ clip })).toString("base64");
     };
-    return (await page.screenshot({ clip })).toString("base64");
-  };
-  const unfocused = await look("Closer");
-  await button(page, "Fill the data").focus();
-  // The drawing's one stop comes first
-  await page.keyboard.press(tab);
-  await expect(page.getByRole("application").getByRole("button")).toBeFocused();
-  await page.keyboard.press(tab);
-  await expect(button(page, "Closer")).toBeFocused();
-  await expect.poll(() => look("Closer")).not.toBe(unfocused);
-  await page.keyboard.press("Enter");
-  await zoomed(drawing, home, STEP);
-  await page.keyboard.press("Space");
-  await zoomed(drawing, home, STEP ** 2);
-  await page.keyboard.press(tab);
-  await expect(button(page, "Further")).toBeFocused();
-  await page.keyboard.press("Enter");
-  await zoomed(drawing, home, STEP);
-  await page.keyboard.press(tab);
-  await expect(button(page, "All of it")).toBeFocused();
-  await page.keyboard.press("Space");
-  await zoomed(drawing, home, 1);
-  await expect(page.getByRole("status", { name: "Forms sent" })).toHaveText(
-    "0",
-  );
-});
+    const unfocused = await look("Closer");
+    await button(page, "Fill the data").focus();
+    // The drawing's one stop comes first
+    await page.keyboard.press(tab);
+    await expect(
+      page.getByRole("application").getByRole("button"),
+    ).toBeFocused();
+    await page.keyboard.press(tab);
+    await expect(button(page, "Closer")).toBeFocused();
+    await expect.poll(() => look("Closer")).not.toBe(unfocused);
+    await page.keyboard.press("Enter");
+    await zoomed(drawing, home, STEP);
+    await page.keyboard.press("Space");
+    await zoomed(drawing, home, STEP ** 2);
+    await page.keyboard.press(tab);
+    await expect(button(page, "Further")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await zoomed(drawing, home, STEP);
+    await page.keyboard.press(tab);
+    await expect(button(page, "All of it")).toBeFocused();
+    await page.keyboard.press("Space");
+    await zoomed(drawing, home, 1);
+    await page.keyboard.press(tab);
+    await expect(page.getByText(/^Graph as text/)).toBeFocused();
+    await expect(page.getByRole("status", { name: "Forms sent" })).toHaveText(
+      "0",
+    );
+  });
 
 test("with controls false there are no buttons to zoom, and zoomIn() and zoomOut() still work", async ({
   page,
@@ -279,22 +396,25 @@ test("zoomIn() twice while the drawing is taken away is there when it comes back
   await zoomed(drawing, home, STEP ** 2);
 });
 
-test("without data the buttons are gone and a zoom does nothing, also for the data that come later", async ({
-  page,
-}) => {
-  const { drawing, errors, home } = await open(page);
-  await expect(controls(page).getByRole("button")).toHaveCount(3);
-  await press(page, "Empty the data");
-  await expect(page.getByText("No graph to show")).toBeVisible();
-  await expect(controls(page)).toHaveCount(0);
-  await press(page, "Call zoomIn()");
-  await press(page, "Fill the data");
-  await expect(controls(page).getByRole("button")).toHaveCount(3);
-  await expect.poll(async () => Object.keys(await view(drawing))).toEqual(IDS);
-  await atRest(page, () => view(drawing));
-  await zoomed(drawing, home, 1);
-  expect(errors).toEqual([]);
-});
+for (const query of ["controls", "controls-below"])
+  test(`on ?case=${query} without data the buttons are gone and a zoom does nothing, also for the data that come later`, async ({
+    page,
+  }) => {
+    const { drawing, errors, home } = await open(page, query);
+    await expect(controls(page).getByRole("button")).toHaveCount(3);
+    await press(page, "Empty the data");
+    await expect(page.getByText("No graph to show")).toBeVisible();
+    await expect(controls(page)).toHaveCount(0);
+    await press(page, "Call zoomIn()");
+    await press(page, "Fill the data");
+    await expect(controls(page).getByRole("button")).toHaveCount(3);
+    await expect
+      .poll(async () => Object.keys(await view(drawing)))
+      .toEqual(IDS);
+    await atRest(page, () => view(drawing));
+    await zoomed(drawing, home, 1);
+    expect(errors).toEqual([]);
+  });
 
 const sample = async (page: Page) => {
   await page.goto("/");

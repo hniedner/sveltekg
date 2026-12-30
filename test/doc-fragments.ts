@@ -7,20 +7,22 @@ export const KEYS = {
   parts: "docs/guide.md / All parts together / svelte 1",
   installSh: "README.md / Start / sh 1",
   stylesheet: "docs/guide.md / Size, tokens and classes / js 1",
+  pairs: "docs/guide.md / A colour for light and one for dark / svelte 1",
   words: "docs/guide.md / Types in words / svelte 1",
+  look: "docs/guide.md / Saving a look / svelte 1",
+  rules: "docs/guide.md / By the columns of your data / svelte 1",
   properties: "docs/guide.md / By the properties of nodes and edges / svelte 1",
   ownLayout: "docs/guide.md / A layout of your own / svelte 1",
   open: "docs/guide.md / Opening nodes and other data / svelte 1",
   menu: "docs/guide.md / Parts / svelte 1",
+  hiding: "docs/guide.md / Hiding types / svelte 1",
   edges: "docs/guide.md / A search for edges / svelte 1",
   table: "docs/guide.md / Beside a table / svelte 1",
   pointed: "docs/guide.md / Beside a table / svelte 2",
   around: "docs/guide.md / Methods / js 1",
   picture: "docs/guide.md / Methods / js 2",
-  late: "docs/guide.md / Methods / ts 1",
   paneCss: "docs/guide.md / Size, tokens and classes / css 1",
   pane: "docs/guide.md / Size, tokens and classes / svelte 1",
-  paneAtRest: "docs/guide.md / Size, tokens and classes / svelte 2",
   policy: "docs/guide.md / Content-security policy and server render / js 1",
 } as const;
 
@@ -55,11 +57,4 @@ ${codeOf(KEYS.around)}};
 export const pictureExample = (): string => `${METHODS}
 export default async (graph: GraphView): Promise<void> => {
 ${codeOf(KEYS.picture)}};
-`;
-
-/** Answers with the picture */
-export const lateExample = (): string => `${METHODS}
-export default async (graph: GraphView): Promise<Blob> => {
-${codeOf(KEYS.late)}return picture;
-};
 `;

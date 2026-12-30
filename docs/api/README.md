@@ -14,7 +14,7 @@ Chooses the layout. Its props are [GraphLayoutChooserProps](#graphlayoutchooserp
 
 > `const` **GraphLegend**: `Component`
 
-What the types of nodes and edges look like. Its props are [GraphLegendProps](#graphlegendprops).
+What the types of nodes and edges look like, and what the rules by column say. Its props are [GraphLegendProps](#graphlegendprops).
 
 ***
 
@@ -82,17 +82,67 @@ readonly `Node`[]
 
 [`FoundNodes`](#foundnodes)\<`Node`\>
 
+***
+
+### readLook()
+
+> **readLook**(`text`): `object`
+
+Reads the text of a look, from `writeLook` or from anywhere: pass it on to `GraphView` as `{...look}`. What cannot be used is
+left out and stands in `issues`, also a field of a wrong name, which would do nothing. It throws where the rest would show
+more than was saved, or mean something else: at another version, a `hidden` that is unclear, what is no look, more than 50
+rules in a list, 1,000 styles by type or value, 100 issues or 262,144 letters
+
+#### Parameters
+
+##### text
+
+`string`
+
+#### Returns
+
+##### issues
+
+> **issues**: [`LookIssue`](#lookissue)[]
+
+What could not
+
+##### look
+
+> **look**: [`GraphLook`](#graphlook)
+
+What could be used, for `GraphView`
+
+***
+
+### writeLook()
+
+> **writeLook**(`look`): `string`
+
+A look as text, for `readLook`. It throws where something of it would not come back the same: a layout function, the ids in
+`center`, a `Set`, a field that no look has. What is `undefined` is not written
+
+#### Parameters
+
+##### look
+
+[`GraphLook`](#graphlook)
+
+#### Returns
+
+`string`
+
 ## Interfaces
 
 ### EdgeStyle
 
-How an edge is drawn. Its colour is written as a node's.
+How an edge is drawn
 
 #### Properties
 
 ##### color
 
-> `readonly` **color**: `string`
+> `readonly` **color**: [`GraphColor`](#graphcolor)
 
 The colour of its line and arrow
 
@@ -101,6 +151,12 @@ The colour of its line and arrow
 > `readonly` **curved**: `boolean`
 
 Parallel edges are always curved apart
+
+##### line
+
+> `readonly` **line**: [`LineKind`](#linekind)
+
+The head of its arrow is whole in each, and a loop is always solid
 
 ##### width
 
@@ -146,7 +202,7 @@ A directed edge between two nodes, named by their ids. `type` selects its style.
 
 > `readonly` `optional` **data?**: `unknown`
 
-The application's own; the component does not read it
+The application's own; the component reads the columns that a rule of `graphStyle` names, and no other
 
 ##### label?
 
@@ -171,6 +227,26 @@ The `id` of the node it leads to
 > `readonly` `optional` **type?**: `string`
 
 Selects its style and its legend entry, and what `hierarchy` ranks along
+
+***
+
+### GraphHiddenTypes
+
+The types that are not shown: what `hidden` of `GraphView` and of `GraphLegend` takes
+
+#### Properties
+
+##### edge?
+
+> `readonly` `optional` **edge?**: readonly `string`[]
+
+Those of edges
+
+##### node?
+
+> `readonly` `optional` **node?**: readonly `string`[]
+
+Those of nodes
 
 ***
 
@@ -289,6 +365,12 @@ The words of the legend: its name, and that of each list
 
 #### Properties
 
+##### blank
+
+> `readonly` **blank**: `string`
+
+A type, or a value of a rule, that is an empty text: of a type, what has none
+
 ##### edges
 
 > `readonly` **edges**: `string`
@@ -307,6 +389,26 @@ The accessible name of the legend
 
 The heading of the node types
 
+##### scale
+
+> `readonly` **scale**: (`from`, `to`) => `string`
+
+What a scale runs between: the two numbers of its `domain`
+
+###### Parameters
+
+###### from
+
+`number`
+
+###### to
+
+`number`
+
+###### Returns
+
+`string`
+
 ***
 
 ### GraphLegendProps
@@ -323,23 +425,15 @@ As `nodeTypes`, for edges
 
 ##### graphStyle?
 
-> `optional` **graphStyle?**: [`GraphStyle`](#graphstyle-1)
+> `optional` **graphStyle?**: [`GraphStyle`](#graphstyle-2)
 
 The same as `GraphView` has
 
 ##### hidden?
 
-> `optional` **hidden?**: `object`
+> `optional` **hidden?**: [`GraphHiddenTypes`](#graphhiddentypes)
 
-The types that are not shown. The application holds them, and hides them by `showNode` and `showEdge`
-
-###### edge?
-
-> `readonly` `optional` **edge?**: readonly `string`[]
-
-###### node?
-
-> `readonly` `optional` **node?**: readonly `string`[]
+The types that are not shown. The application holds them, and gives them to `GraphView` too
 
 ##### messages?
 
@@ -357,7 +451,7 @@ What is listed, in this order. By default the types that `graphStyle` has a styl
 
 > `optional` **ontoggle?**: (`entry`) => `void`
 
-With it each entry is a button that shows and hides its type; it changes nothing by itself
+With it each entry of a type is a button that shows and hides that type, and those of rules are none; it changes nothing by itself
 
 ###### Parameters
 
@@ -374,6 +468,69 @@ With it each entry is a button that shows and hides its type; it changes nothing
 > `optional` **typeLabels?**: [`GraphTypeLabels`](#graphtypelabels)
 
 The text of a type, which is the type itself where there is none. `GraphView` takes the same
+
+***
+
+### GraphLook
+
+The look of a graph as plain data, to be stored by `writeLook` and read by `readLook`. Its names are those of the props of
+`GraphView`. What belongs to the data, as ids and places, is not in it
+
+#### Properties
+
+##### controls?
+
+> `readonly` `optional` **controls?**: `boolean` \| `"below"`
+
+Whether the drawing has its buttons, and whether they stand below it
+
+##### draggable?
+
+> `readonly` `optional` **draggable?**: `boolean`
+
+Whether nodes can be dragged
+
+##### gestures?
+
+> `readonly` `optional` **gestures?**: `"drawing"` \| `"shared"`
+
+Whose the wheel and one finger are
+
+##### graphStyle?
+
+> `readonly` `optional` **graphStyle?**: [`GraphStyle`](#graphstyle-2)
+
+With at most 50 rules for nodes and 50 for edges
+
+##### hidden?
+
+> `readonly` `optional` **hidden?**: [`GraphHiddenTypes`](#graphhiddentypes)
+
+The types that are not shown. A text in which it is unclear is refused
+
+##### labels?
+
+> `readonly` `optional` **labels?**: `"off"` \| `"plain"` \| `"pills"`
+
+How the names of the nodes are written
+
+##### layout?
+
+> `readonly` `optional` **layout?**: [`GraphLayout`](#graphlayout)
+
+One by its name: a function of the application's own is no data
+
+##### layoutOptions?
+
+> `readonly` `optional` **layoutOptions?**: `Omit`\<[`LayoutOptions`](#layoutoptions-2), `"center"`\>
+
+Without `center`, which has ids
+
+##### typeLabels?
+
+> `readonly` `optional` **typeLabels?**: [`GraphTypeLabels`](#graphtypelabels)
+
+The words for the types
 
 ***
 
@@ -454,7 +611,7 @@ pass nodes of a type of its own that has these fields: every callback hands them
 
 > `readonly` `optional` **data?**: `unknown`
 
-The application's own; the component does not read it
+The application's own; the component reads the columns that a rule of `graphStyle` names, and no other
 
 ##### id
 
@@ -694,7 +851,7 @@ The words for the types of the edges, as `GraphView` takes them
 
 ### GraphStyle
 
-The look of a graph. A type's style goes over the one for all, field by field. Another look, for a dark page say, is
+The look of a graph. A type's style goes over the one for all, field by field, and the rules over both, a later one over an earlier. Another look, for a dark page say, is
 another object.
 
 #### Properties
@@ -704,6 +861,12 @@ another object.
 > `readonly` `optional` **edge?**: [`SomeOf`](#someof)\<[`EdgeStyle`](#edgestyle)\>
 
 For all edges
+
+##### edgeRules?
+
+> `readonly` `optional` **edgeRules?**: readonly [`EdgeRule`](#edgerule)[]
+
+By the columns of the edges
 
 ##### edgeTypes?
 
@@ -716,6 +879,12 @@ By the `type` of an edge
 > `readonly` `optional` **node?**: [`SomeOf`](#someof)\<[`NodeStyle`](#nodestyle-1)\>
 
 For all nodes
+
+##### nodeRules?
+
+> `readonly` `optional` **nodeRules?**: readonly [`NodeRule`](#noderule)[]
+
+By the columns of the nodes
 
 ##### nodeTypes?
 
@@ -938,7 +1107,7 @@ The name of `GraphMinimap`
 
 > `readonly` **refused**: `string`
 
-In place of a graph of which `showNode` or `showEdge` does not say what is to be hidden
+In place of a graph of which `hidden`, `showNode` or `showEdge` does not say what is to be hidden
 
 ##### selected
 
@@ -1019,9 +1188,10 @@ Lies over the drawing, where there can be one: `GraphMinimap`, or elements of th
 
 ##### controls?
 
-> `optional` **controls?**: `boolean`
+> `optional` **controls?**: `boolean` \| `"below"`
 
-Whether the buttons to zoom and to show the whole graph are over the drawing. True by default
+The buttons to zoom and to show the whole graph: over the drawing with `true`, the default, or in a line under it, where
+they cover nothing, with `below`. `false` takes them away
 
 ##### draggable?
 
@@ -1062,11 +1232,19 @@ all on a phone: one finger that comes down on the drawing would not get past it.
 
 ##### graphStyle?
 
-> `optional` **graphStyle?**: [`GraphStyle`](#graphstyle-1)
+> `optional` **graphStyle?**: [`GraphStyle`](#graphstyle-2)
 
 The look of the graph, for all nodes and edges and by type. As with `nodes`, another object or function is another
 look, which costs work: keep one while it says the same. This holds for the callbacks that answer for a node or
 an edge too
+
+##### hidden?
+
+> `optional` **hidden?**: [`GraphHiddenTypes`](#graphhiddentypes)
+
+Hides the nodes and the edges of these types, beside `showNode` and `showEdge`: what one of the three hides is hidden. `GraphLegend`
+takes the same object. Missing or `null`, it hides nothing. Where it is unclear, as with a field of another name, an object of a class, or anything but an
+array or a `Set` of types, nothing of the graph is shown, and `ondataissue` hears of `failed-filter`. It protects nothing: the page has all the data
 
 ##### label
 
@@ -1095,7 +1273,7 @@ the graph grows. While its first answer is awaited a notice stands in place of t
 
 ##### layoutOptions?
 
-> `optional` **layoutOptions?**: [`LayoutOptions`](#layoutoptions-1)
+> `optional` **layoutOptions?**: [`LayoutOptions`](#layoutoptions-2)
 
 What the layouts read besides the graph
 
@@ -1404,6 +1582,26 @@ For `hierarchy`, `radial` and `auto`: the types of the edges that rank. Without 
 
 ***
 
+### LookIssue
+
+What `readLook` has left out of a look
+
+#### Properties
+
+##### field
+
+> `readonly` **field**: `string`
+
+Where it stood, as `graphStyle.nodeTypes.organ.color` or `graphStyle.nodeRules[1].by`. It may hold names from the text: show it as text
+
+##### value
+
+> `readonly` **value**: `unknown`
+
+What stood there
+
+***
+
 ### MenuPoint
 
 Where a menu opens, in the window's pixels, as `clientX` and `clientY` of an event
@@ -1436,14 +1634,13 @@ With Ctrl, Cmd or Shift held, which adds to a selection
 
 ### NodeStyle
 
-How a node is drawn. A colour is `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, or `rgb()` or `rgba()` with commas: the
-drawing is no HTML, so CSS variables, names and other functions mean nothing to it.
+How a node is drawn
 
 #### Properties
 
 ##### borderColor
 
-> `readonly` **borderColor**: `string`
+> `readonly` **borderColor**: [`GraphColor`](#graphcolor)
 
 The colour of its border, seen where `borderWidth` is more than 0
 
@@ -1455,7 +1652,7 @@ In pixels from 0.01 to 200, inside the shape; 0 is no border
 
 ##### color
 
-> `readonly` **color**: `string`
+> `readonly` **color**: [`GraphColor`](#graphcolor)
 
 What fills it
 
@@ -1498,6 +1695,118 @@ On the drawing's surface, or with `false` on nothing
 > `readonly` `optional` **whole?**: `boolean`
 
 The whole graph, as `fit` would show it, instead of what is in view
+
+***
+
+### ScaleRule
+
+From the numbers of a column, or texts such as `"12"`, `"-0.5"` and `"1e5"`, to a size, a width or a colour
+
+#### Extends
+
+- `RuleBy`
+
+#### Type Parameters
+
+##### Style
+
+`Style`
+
+#### Properties
+
+##### by
+
+> `readonly` **by**: `string`
+
+The column. A text, a number, a boolean or a BigInt in it counts; anything else leaves the lower style
+
+###### Inherited from
+
+`RuleBy.by`
+
+##### domain
+
+> `readonly` **domain**: readonly \[`number`, `number`\]
+
+The two numbers between which the scale runs. A value beyond them has the look of the nearer one
+
+##### label?
+
+> `readonly` `optional` **label?**: `string`
+
+The heading of the rule in the legend, in place of the column's name
+
+###### Inherited from
+
+`RuleBy.label`
+
+##### range
+
+> `readonly` **range**: \{ readonly \[Field in string \| number \| symbol\]?: readonly \[Style\[Field\], Style\[Field\]\] \}
+
+What a field is at the one and at the other. Colours are mixed in between
+
+##### values?
+
+> `readonly` `optional` **values?**: `undefined`
+
+Not beside `domain`
+
+***
+
+### ValueRule
+
+A style for each value of a column
+
+#### Extends
+
+- `RuleBy`
+
+#### Type Parameters
+
+##### Style
+
+`Style`
+
+#### Properties
+
+##### by
+
+> `readonly` **by**: `string`
+
+The column. A text, a number, a boolean or a BigInt in it counts; anything else leaves the lower style
+
+###### Inherited from
+
+`RuleBy.by`
+
+##### domain?
+
+> `readonly` `optional` **domain?**: `undefined`
+
+Not beside `values`
+
+##### label?
+
+> `readonly` `optional` **label?**: `string`
+
+The heading of the rule in the legend, in place of the column's name
+
+###### Inherited from
+
+`RuleBy.label`
+
+##### range?
+
+> `readonly` `optional` **range?**: `undefined`
+
+Not beside `values`
+
+##### values
+
+> `readonly` **values**: `Readonly`\<`Record`\<`string`, [`SomeOf`](#someof)\<`Style`\>\>\>
+
+By the value as text: 1 and `"1"` are one, and `true` is `"true"`. A value that is not here leaves the lower style
 
 ## Type Aliases
 
@@ -1571,7 +1880,7 @@ The application's own layout threw, rejected or answered no Map: the graph is la
 
 \{ `error`: `unknown`; `kind`: `"failed-filter"`; \}
 
-`showNode` or `showEdge` threw, or answered neither true nor false: nothing of the graph is shown
+`showNode` or `showEdge` threw, or answered neither true nor false, or `hidden` is not two lists of types: nothing of the graph is shown
 
 ***
 
@@ -1607,6 +1916,8 @@ A colour that cannot be read, a size of 0, under 0.01 or over 200, a width over 
 
 > `readonly` **field**: `string`
 
+Of a rule its place in the list, from 1 on, and the part of it: `nodeRules 2: domain`. `by` is a column that no node or edge has. It may hold names from the look: show it as text
+
 ###### kind
 
 > `readonly` **kind**: `"unusable-style"`
@@ -1620,6 +1931,46 @@ The node or edge whose callback answered it; without one it is the graph's style
 ###### value
 
 > `readonly` **value**: `unknown`
+
+***
+
+### EdgeRule
+
+> **EdgeRule** = [`ValueRule`](#valuerule)\<[`EdgeStyle`](#edgestyle)\> \| [`ScaleRule`](#scalerule)\<`Pick`\<[`EdgeStyle`](#edgestyle), `"width"` \| `"color"`\>\>
+
+The same for edges
+
+***
+
+### GraphColor
+
+> **GraphColor** = `string` \| \{ `dark`: `string`; `light`: `string`; \}
+
+`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, or `rgb()` or `rgba()` with commas: the drawing is no HTML, so CSS variables,
+names and other functions mean nothing to it. Or a pair of such colours, of which the one is drawn on a light ground and
+the other on a dark one, by what the drawing stands on
+
+#### Union Members
+
+`string`
+
+***
+
+##### Type Literal
+
+\{ `dark`: `string`; `light`: `string`; \}
+
+###### dark
+
+> `readonly` **dark**: `string`
+
+On a dark one
+
+###### light
+
+> `readonly` **light**: `string`
+
+On a light ground
 
 ***
 
@@ -1644,7 +1995,7 @@ Chooses the layout. Its props are [GraphLayoutChooserProps](#graphlayoutchooserp
 
 > **GraphLegend** = `ReturnType`\<*typeof* [`GraphLegend`](#graphlegend-1)\>
 
-What the types of nodes and edges look like. Its props are [GraphLegendProps](#graphlegendprops).
+What the types of nodes and edges look like, and what the rules by column say. Its props are [GraphLegendProps](#graphlegendprops).
 
 ***
 
@@ -1731,11 +2082,27 @@ readonly `Node`[]
 
 ##### options
 
-[`LayoutOptions`](#layoutoptions-1)
+[`LayoutOptions`](#layoutoptions-2)
 
 #### Returns
 
 `ReadonlyMap`\<`string`, [`GraphPlace`](#graphplace)\> \| `PromiseLike`\<`ReadonlyMap`\<`string`, [`GraphPlace`](#graphplace)\>\>
+
+***
+
+### LineKind
+
+> **LineKind** = `"solid"` \| `"dashed"` \| `"dotted"`
+
+The kind of an edge's line
+
+***
+
+### NodeRule
+
+> **NodeRule** = [`ValueRule`](#valuerule)\<[`NodeStyle`](#nodestyle-1)\> \| [`ScaleRule`](#scalerule)\<`Pick`\<[`NodeStyle`](#nodestyle-1), `"size"` \| `"color"`\>\>
+
+How the nodes look by a column of the data: by its values, or on a scale
 
 ***
 

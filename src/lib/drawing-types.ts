@@ -77,6 +77,8 @@ export interface Drawing {
   setGestures(gestures: "drawing" | "shared", draggable: boolean): void;
   /** How the names of the nodes are written from now on. Moves neither them nor the view */
   setLabels(way: LabelWay): void;
+  /** What lies over the drawing has changed: names are chosen anew. Moves neither nodes nor the view */
+  covered(): void;
   /** The node with the keyboard's ring keeps its label, whole, and is pointed at */
   current(id: string | undefined): void;
   /** This node looks as if the pointer were over it, as soon as it is drawn. `onPoint` hears nothing of that */

@@ -20,7 +20,7 @@ function painted(color: string): number[] {
   return [red, green, blue, alpha / 255];
 }
 
-const RGB = /^rgba?\((.*)\)$/;
+const RGB = /^rgba?\((.*)\)$/is;
 const HEX = /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i;
 
 // `#rgb` is short for `#rrggbb`

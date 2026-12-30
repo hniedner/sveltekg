@@ -17,6 +17,7 @@ import { Keys, nodeOf, putNode, type DrawnGraph } from "./graph.js";
 import { drawn, listen, listenToDrags } from "./drawing-events.js";
 import type { Drawing, DrawingEvents } from "./drawing-types.ts";
 import { noWiderThanDots } from "./arrow-head.js";
+import { followSize } from "./follow-size.js";
 import { labelsLater } from "./label-programs.js";
 import { labels } from "./labels.js";
 import { CLOSEST, FURTHEST, keepSingles } from "./legible.js";
@@ -29,17 +30,18 @@ import {
   ofNode,
 } from "./state-fields.js";
 import { marking } from "./marking.js";
-import { OCTAGON } from "./octagon.js";
 import { coversOf } from "./covers.js";
+import { DASHED, lining, withDashes } from "./dashes.js";
 import { dressed } from "./dress.js";
+import { OCTAGON } from "./octagon.js";
 import { ONE, pathOne } from "./path-one.js";
 import { pictures } from "./picture.js";
 import { beginAll } from "./programs.js";
 import { mapped } from "./mapped.js";
 import { middleOf, PADDING } from "./room.js";
-import { hearRatio, hearSizes } from "./sizing.js";
 import { view } from "./view.js";
 
+// Those that every drawing begins with
 const PRIMITIVES = {
   nodes: {
     shapes: [
@@ -96,17 +98,25 @@ const stylesWith = (size: Singles["size"]) =>
       depth: edgeDepth,
       path: "one",
       ...ONE,
+      ...DASHED,
       head: "arrow",
     },
   }) as const;
+
+const primitivesFor = (isDashed: boolean): typeof PRIMITIVES => ({
+  ...PRIMITIVES,
+  edges: withDashes(PRIMITIVES.edges, isDashed),
+});
 
 export type { Drawing, DrawingEvents };
 
 // Sigma, which has the programs that it needs begun with its context. In its own order: it numbers the shapes of nodes as it
 // comes to them, and the programs of the edges have those numbers
-function begun<Made>(make: (Ahead: typeof Sigma) => Made): Made {
+function begun<Made>(
+  { nodes, edges }: typeof PRIMITIVES,
+  make: (Ahead: typeof Sigma) => Made,
+): Made {
   let end = () => {};
-  const { nodes, edges } = PRIMITIVES;
   class Ahead extends Sigma {
     override createWebGLContext(
       ...asks: Parameters<Sigma["createWebGLContext"]>
@@ -131,8 +141,10 @@ const newSigma = (
   container: HTMLElement,
   share: (ratio?: number) => number,
   size: Singles["size"],
+  primitives: typeof PRIMITIVES,
 ) =>
   begun(
+    primitives,
     (Ahead) =>
       new Ahead(graph, container, {
         settings: {
@@ -162,7 +174,7 @@ const newSigma = (
           getNodeDragPosition: () => ({ x: 0, y: 0 }),
           setNodeDragPosition: () => undefined,
         },
-        primitives: PRIMITIVES,
+        primitives,
         styles: stylesWith(size),
         customNodeState: {
           ...{ selected: false, spotlit: false },
@@ -173,12 +185,21 @@ const newSigma = (
   );
 export type Drawn = ReturnType<typeof newSigma>;
 
+const liningOf = (sigma: Drawn, isDashed: boolean) =>
+  lining(
+    sigma,
+    PRIMITIVES.edges,
+    (...how) => generateEdgeProgram(...how, true, PRIMITIVES.nodes),
+    isDashed,
+  );
+
 // The library's drawing with the view over it, by which it draws things larger and smaller
 function make(
   graph: DrawnGraph,
   container: HTMLElement,
   keys: Keys,
   written: () => Pick<ReturnType<typeof labels>, "ends" | "reach">,
+  isDashed: boolean,
 ) {
   // Sigma asks for it when it is made, before there is a view
   let share: (ratio?: number) => number = () => 1;
@@ -197,6 +218,7 @@ function make(
     container,
     (ratio) => share(ratio),
     singles.size,
+    primitivesFor(isDashed),
   );
   const seen = view(
     sigma,
@@ -206,7 +228,7 @@ function make(
   );
   share = seen.share;
   sigma.on("afterRender", () => singles.drawn());
-  return { sigma, singles, seen };
+  return { sigma, singles, seen, lined: liningOf(sigma, isDashed) };
 }
 
 // The labels over the library's drawing, written after each time it draws
@@ -235,8 +257,9 @@ function write(
 
 const named = (
   written: ReturnType<typeof labels>,
-): Pick<Drawing, "ruler" | "setLabels"> => ({
+): Pick<Drawing, "ruler" | "setLabels" | "covered"> => ({
   ruler: () => written.ruler(),
+  covered: () => written.covered(),
   setLabels: (way) => written.setLabels(way),
 });
 
@@ -257,38 +280,18 @@ const picturing = (
   };
 };
 
-// Sigma itself follows only the window. The sample tells of another font, for which there is no event. Another size empties
-// sigma's canvases and stretches the one of the labels, so all is drawn at once, before the browser shows that; first the
-// edges have the width for this size. Room for labels takes longer than a frame in a large graph, and a window has another
-// size in each
-const followSize = (
-  sigma: Drawn,
-  { resized }: Pick<ReturnType<typeof view>, "resized">,
-  { sight }: Pick<ReturnType<typeof dressed>, "sight">,
-  ...elements: Parameters<typeof hearSizes>[0]
-) => {
-  const each = () => {
-    // By itself it leaves the canvases as they are where only the pixels of the screen have changed (4.1.2)
-    sigma.resize(true);
-    sight();
-    sigma.refresh();
-  };
-  const ends = [hearSizes(elements, { each, calm: resized }), hearRatio(each)];
-  return () => ends.forEach((end) => end());
-};
-
-/** Draws into `container`, whose size it follows. */
+/** Draws into `container`, whose size it follows. `isDashed`: a line of what it shows first is dashed or dotted */
 export function createDrawing(
   container: HTMLElement,
   events: DrawingEvents,
+  isDashed: boolean,
 ): Drawing {
   const keys = new Keys();
   const dress = dressed(container, keys, () => seen.share());
-  const { graph } = dress;
   // The labels are over the view and come after it
-  const made = make(graph(), container, keys, () => written);
-  const { sigma, singles, seen } = made;
-  const nodeAt = (key: string) => nodeOf(graph(), key);
+  const made = make(dress.graph(), container, keys, () => written, isDashed);
+  const { sigma, singles, seen, lined } = made;
+  const nodeAt = (key: string) => nodeOf(dress.graph(), key);
   const { follow, leave, press, lift, pinch, measure, ...camera } = seen;
   const gestures = listen(sigma, events, nodeAt, { leave, press, lift, pinch });
   const showGraph = listenToDrags(sigma, events, nodeAt);
@@ -296,10 +299,10 @@ export function createDrawing(
   const { marks, pointed } = marking(sigma, keys, nodeAt, singles, written);
   const pictured = picturing(sigma, seen, written);
   sigma.on("afterRender", dress.sight);
-  const leaveSize = followSize(sigma, seen, dress, container, written.sample);
+  const leaveSize = followSize(sigma, seen, dress, container, written);
   return {
     show(data, styles, places, movement, runOf) {
-      const made = dress.make(data, styles, places, runOf);
+      const made = dress.make(data, lined(styles), places, runOf);
       measure(styles.size, made, movement.apart, movement.inPixels);
       written.moved(movement);
       showGraph(made);
@@ -307,7 +310,7 @@ export function createDrawing(
     },
     restyle(styles) {
       measure(styles.size);
-      written.restyled(dress.again(styles));
+      written.restyled(dress.again(lined(styles)));
     },
     ...marks,
     ...camera,
@@ -320,7 +323,7 @@ export function createDrawing(
       pointed.moved(!arrived);
       follow(places, arrived, still);
     },
-    put: (id, place) => putNode(graph(), keys.of(id), place),
+    put: (id, place) => putNode(dress.graph(), keys.of(id), place),
     setGestures: (...how) => gestures.choose(...how),
     destroy() {
       leaveSize();

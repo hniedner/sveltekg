@@ -97,6 +97,20 @@ test("the graph is a group with the name the application gives it", () => {
   expect(screen.getByRole("group", { name: "Anatomy" })).toBeTruthy();
 });
 
+// jsdom has no WebGL2, so there is no drawing
+test.each([
+  ["without WebGL2", nodes],
+  ["without nodes", []],
+])('%s, controls "below" shows no buttons', (_, given) => {
+  render(GraphView, {
+    nodes: given,
+    edges: [],
+    label: "Anatomy",
+    controls: "below",
+  });
+  expect(screen.queryByRole("button", { name: "Zoom in" })).toBeNull();
+});
+
 test.each([
   [3, 2, "Graph as text: 3 nodes, 2 edges"],
   [2, 1, "Graph as text: 2 nodes, 1 edge"],

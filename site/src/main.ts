@@ -2,10 +2,11 @@ import { hydrate, mount } from "svelte";
 import "@coding_doc/sveltekg/styles.css";
 import "./site.css";
 import App from "./App.svelte";
-import AtRest from "./AtRest.svelte";
 import Changed from "./Changed.svelte";
 import Chooser from "./Chooser.svelte";
 import Controls from "./Controls.svelte";
+import Dashes from "./Dashes.svelte";
+import DashesRanks from "./DashesRanks.svelte";
 import Focus from "./Focus.svelte";
 import Gestures from "./Gestures.svelte";
 import Gone from "./Gone.svelte";
@@ -16,6 +17,7 @@ import Labels from "./Labels.svelte";
 import Layouts from "./Layouts.svelte";
 import Legend from "./Legend.svelte";
 import LegendPale from "./LegendPale.svelte";
+import LegendRules from "./LegendRules.svelte";
 import Lines from "./Lines.svelte";
 import ManyIds from "./ManyIds.svelte";
 import Menu from "./Menu.svelte";
@@ -31,6 +33,7 @@ import Props from "./Props.svelte";
 import Legible from "./Legible.svelte";
 import RadialRoom from "./RadialRoom.svelte";
 import Readme from "./Readme.svelte";
+import Resize from "./Resize.svelte";
 import Restyle from "./Restyle.svelte";
 import Scheme from "./Scheme.svelte";
 import Search from "./Search.svelte";
@@ -45,6 +48,7 @@ import Whole from "./Whole.svelte";
 const page = new URLSearchParams(location.search).get("case") ?? "sample";
 if (page === "restyle") mount(Restyle, { target: document.body });
 else if (page === "legend") mount(Legend, { target: document.body });
+else if (page === "legend-rules") mount(LegendRules, { target: document.body });
 else if (page === "legend-pale") mount(LegendPale, { target: document.body });
 else if (page === "many-ids") mount(ManyIds, { target: document.body });
 else if (page === "menu-alone") mount(MenuAlone, { target: document.body });
@@ -84,6 +88,13 @@ else if (page.startsWith("labels-"))
   mount(Labels, { target: document.body, props: { page } });
 else if (page.startsWith("layout-"))
   mount(Layouts, { target: document.body, props: { page } });
+else if (page === "dashes-ranks") mount(DashesRanks, { target: document.body });
+else if (page === "dashes")
+  mount(Dashes, { target: document.body, props: { width: 4 } });
+else if (page === "dashes-thin")
+  mount(Dashes, { target: document.body, props: { width: 0.5 } });
+else if (page === "dashes-wide")
+  mount(Dashes, { target: document.body, props: { width: 12 } });
 else if (page.startsWith("lines-"))
   mount(Lines, { target: document.body, props: { page } });
 else if (page.startsWith("own-"))
@@ -96,7 +107,8 @@ else if (page === "two") mount(Two, { target: document.body });
 else if (page.startsWith("radial-room"))
   mount(RadialRoom, { target: document.body, props: { page } });
 else if (page === "readme") mount(Readme, { target: document.body });
-else if (page === "at-rest") mount(AtRest, { target: document.body });
+else if (page.startsWith("resize-"))
+  mount(Resize, { target: document.body, props: { page } });
 else if (page.startsWith("pane-"))
   mount(Panes, { target: document.body, props: { page } });
 else if (page.startsWith("png-"))

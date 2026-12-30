@@ -530,6 +530,14 @@ test("the end takes away what tells of another font", () => {
   expect(it.sample.isConnected).toBe(false);
 });
 
+test("after the end no picture is asked for, though the browser still tells of a colour that has changed before", () => {
+  const { it, redraw } = stage();
+  it.destroy();
+  redraw.mockClear();
+  it.sample.dispatchEvent(new Event("transitionrun"));
+  expect(redraw).not.toHaveBeenCalled();
+});
+
 test("a drawing without any room chooses nothing, and has its labels when there is room again", () => {
   const { it, texts, measured, setRoom } = stage();
   texts();

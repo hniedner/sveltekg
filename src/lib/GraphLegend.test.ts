@@ -53,6 +53,15 @@ test("the application chooses the types, their order and their texts", () => {
   expect(entries("Edges")).toEqual(["is a"]);
 });
 
+// As the codes of a column, which JavaScript hands over as they are
+test("a type that is 0 or false is listed by that, and only what has no type as empty", () => {
+  const types = [0, false, "", null, undefined] as unknown as string[];
+  render(GraphLegend, { graphStyle, nodeTypes: types, edgeTypes: types });
+  const expected = ["0", "false", "(empty)", "(empty)", "(empty)"];
+  expect(entries("Nodes")).toEqual(expected);
+  expect(entries("Edges")).toEqual(expected);
+});
+
 test.each([
   [
     "no edge types in the style",

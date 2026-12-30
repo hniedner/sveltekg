@@ -143,14 +143,11 @@ button:not([class]) {
   width: 20rem;
 }
 
-/* The guide's pane, of a fixed height that a spec may change */
-.at-rest {
-  inline-size: min(100%, 580px);
+/* A crowded graph in a box whose sides a spec changes. All in it is as wide as the drawing */
+.resize {
+  --skg-height: 359px;
+  width: 580px;
   font-size: 12px;
-}
-.at-rest .pane {
-  --skg-height: 100%;
-  height: var(--pane, 440px);
 }
 
 /* A pane whose size the user sets, and what stands below it. The names have a colour that nothing else there has */

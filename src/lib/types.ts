@@ -9,7 +9,7 @@ export interface GraphNode {
   readonly label: string;
   /** Selects its style and its legend entry. The words for it are in `typeLabels` */
   readonly type?: string | undefined;
-  /** The application's own; the component does not read it */
+  /** The application's own; the component reads the columns that a rule of `graphStyle` names, and no other */
   readonly data?: unknown;
 }
 
@@ -23,7 +23,7 @@ export interface GraphEdge {
   readonly label?: string | undefined;
   /** Selects its style and its legend entry, and what `hierarchy` ranks along */
   readonly type?: string | undefined;
-  /** The application's own; the component does not read it */
+  /** The application's own; the component reads the columns that a rule of `graphStyle` names, and no other */
   readonly data?: unknown;
 }
 
@@ -34,7 +34,7 @@ export interface GraphEdge {
 export interface GraphViewMessages {
   /** In place of a graph without nodes. This and the next six are told by a screen reader when they come */
   readonly empty: string;
-  /** In place of a graph of which `showNode` or `showEdge` does not say what is to be hidden */
+  /** In place of a graph of which `hidden`, `showNode` or `showEdge` does not say what is to be hidden */
   readonly refused: string;
   /** In place of the drawing in a browser without WebGL2 */
   readonly unsupported: string;
@@ -104,14 +104,25 @@ export type NodeShape =
   | "rectangle";
 
 /**
- * How a node is drawn. A colour is `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, or `rgb()` or `rgba()` with commas: the
- * drawing is no HTML, so CSS variables, names and other functions mean nothing to it.
+ * `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, or `rgb()` or `rgba()` with commas: the drawing is no HTML, so CSS variables,
+ * names and other functions mean nothing to it. Or a pair of such colours, of which the one is drawn on a light ground and
+ * the other on a dark one, by what the drawing stands on
  */
+export type GraphColor =
+  | string
+  | {
+      /** On a light ground */
+      readonly light: string;
+      /** On a dark one */
+      readonly dark: string;
+    };
+
+/** How a node is drawn */
 export interface NodeStyle {
   /** Its outline */
   readonly shape: NodeShape;
   /** What fills it */
-  readonly color: string;
+  readonly color: GraphColor;
   /**
    * The radius in pixels, from 0.01 to 200. Where neighbours usually stand closer than 2.5 times the graph's own node style is
    * wide, all nodes, borders and edges are drawn smaller by one factor, down to dots of 2.5 pixels; nodes that are selected,
@@ -119,19 +130,24 @@ export interface NodeStyle {
    */
   readonly size: number;
   /** The colour of its border, seen where `borderWidth` is more than 0 */
-  readonly borderColor: string;
+  readonly borderColor: GraphColor;
   /** In pixels from 0.01 to 200, inside the shape; 0 is no border */
   readonly borderWidth: number;
 }
 
-/** How an edge is drawn. Its colour is written as a node's. */
+/** The kind of an edge's line */
+export type LineKind = "solid" | "dashed" | "dotted";
+
+/** How an edge is drawn */
 export interface EdgeStyle {
   /** The colour of its line and arrow */
-  readonly color: string;
+  readonly color: GraphColor;
   /** In pixels from 0.01 to 50 or 0, where there is room, as the `size` of a node */
   readonly width: number;
   /** Parallel edges are always curved apart */
   readonly curved: boolean;
+  /** The head of its arrow is whole in each, and a loop is always solid */
+  readonly line: LineKind;
 }
 
 /** Some of a style's fields. One that is missing or undefined leaves what the next lower style says. */
@@ -139,8 +155,47 @@ export type SomeOf<Style> = {
   readonly [Field in keyof Style]?: Style[Field] | undefined;
 };
 
+/** What a rule goes by: the name of a column, which is a field of the application's object, or else of its `data` */
+interface RuleBy {
+  /** The column. A text, a number, a boolean or a BigInt in it counts; anything else leaves the lower style */
+  readonly by: string;
+  /** The heading of the rule in the legend, in place of the column's name */
+  readonly label?: string | undefined;
+}
+
+/** A style for each value of a column */
+export interface ValueRule<Style> extends RuleBy {
+  /** By the value as text: 1 and `"1"` are one, and `true` is `"true"`. A value that is not here leaves the lower style */
+  readonly values: Readonly<Record<string, SomeOf<Style>>>;
+  /** Not beside `values` */
+  readonly domain?: undefined;
+  /** Not beside `values` */
+  readonly range?: undefined;
+}
+
+/** From the numbers of a column, or texts such as `"12"`, `"-0.5"` and `"1e5"`, to a size, a width or a colour */
+export interface ScaleRule<Style> extends RuleBy {
+  /** The two numbers between which the scale runs. A value beyond them has the look of the nearer one */
+  readonly domain: readonly [number, number];
+  /** What a field is at the one and at the other. Colours are mixed in between */
+  readonly range: {
+    readonly [Field in keyof Style]?:
+      readonly [Style[Field], Style[Field]] | undefined;
+  };
+  /** Not beside `domain` */
+  readonly values?: undefined;
+}
+
+/** How the nodes look by a column of the data: by its values, or on a scale */
+export type NodeRule =
+  ValueRule<NodeStyle> | ScaleRule<Pick<NodeStyle, "size" | "color">>;
+
+/** The same for edges */
+export type EdgeRule =
+  ValueRule<EdgeStyle> | ScaleRule<Pick<EdgeStyle, "width" | "color">>;
+
 /**
- * The look of a graph. A type's style goes over the one for all, field by field. Another look, for a dark page say, is
+ * The look of a graph. A type's style goes over the one for all, field by field, and the rules over both, a later one over an earlier. Another look, for a dark page say, is
  * another object.
  */
 export interface GraphStyle {
@@ -148,10 +203,14 @@ export interface GraphStyle {
   readonly node?: SomeOf<NodeStyle> | undefined;
   /** By the `type` of a node */
   readonly nodeTypes?: Readonly<Record<string, SomeOf<NodeStyle>>> | undefined;
+  /** By the columns of the nodes */
+  readonly nodeRules?: readonly NodeRule[] | undefined;
   /** For all edges */
   readonly edge?: SomeOf<EdgeStyle> | undefined;
   /** By the `type` of an edge */
   readonly edgeTypes?: Readonly<Record<string, SomeOf<EdgeStyle>>> | undefined;
+  /** By the columns of the edges */
+  readonly edgeRules?: readonly EdgeRule[] | undefined;
   /** What a state changes, over every other style: muted, then hovered, then selected */
   readonly states?:
     | {
@@ -187,7 +246,7 @@ export type DataIssue<
   | { readonly kind: "unplaced-node"; readonly node: Node }
   /** The application's own layout threw, rejected or answered no Map: the graph is laid out by `force` */
   | { readonly kind: "failed-layout"; readonly error: unknown }
-  /** `showNode` or `showEdge` threw, or answered neither true nor false: nothing of the graph is shown */
+  /** `showNode` or `showEdge` threw, or answered neither true nor false, or `hidden` is not two lists of types: nothing of the graph is shown */
   | { readonly kind: "failed-filter"; readonly error: unknown }
   /** `nodeStyle` or `edgeStyle` threw for this node or edge, or a field of its answer did: it has the next lower style */
   | {
@@ -199,6 +258,7 @@ export type DataIssue<
   /** A colour that cannot be read, a size of 0, under 0.01 or over 200, a width over 50, an unknown shape, or a field that threw, with its error as the value: the next lower style's value is used */
   | {
       readonly kind: "unusable-style";
+      /** Of a rule its place in the list, from 1 on, and the part of it: `nodeRules 2: domain`. `by` is a column that no node or edge has. It may hold names from the look: show it as text */
       readonly field: string;
       readonly value: unknown;
       /** The node or edge whose callback answered it; without one it is the graph's style */
@@ -269,6 +329,47 @@ export interface GraphTypeLabels {
   readonly edge?: Readonly<Record<string, string>> | undefined;
 }
 
+/** The types that are not shown: what `hidden` of `GraphView` and of `GraphLegend` takes */
+export interface GraphHiddenTypes {
+  /** Those of nodes */
+  readonly node?: readonly string[] | undefined;
+  /** Those of edges */
+  readonly edge?: readonly string[] | undefined;
+}
+
+/**
+ * The look of a graph as plain data, to be stored by `writeLook` and read by `readLook`. Its names are those of the props of
+ * `GraphView`. What belongs to the data, as ids and places, is not in it
+ */
+export interface GraphLook {
+  /** One by its name: a function of the application's own is no data */
+  readonly layout?: GraphLayout | undefined;
+  /** Without `center`, which has ids */
+  readonly layoutOptions?: Omit<LayoutOptions, "center"> | undefined;
+  /** How the names of the nodes are written */
+  readonly labels?: "off" | "plain" | "pills" | undefined;
+  /** With at most 50 rules for nodes and 50 for edges */
+  readonly graphStyle?: GraphStyle | undefined;
+  /** The types that are not shown. A text in which it is unclear is refused */
+  readonly hidden?: GraphHiddenTypes | undefined;
+  /** The words for the types */
+  readonly typeLabels?: GraphTypeLabels | undefined;
+  /** Whose the wheel and one finger are */
+  readonly gestures?: "drawing" | "shared" | undefined;
+  /** Whether the drawing has its buttons, and whether they stand below it */
+  readonly controls?: boolean | "below" | undefined;
+  /** Whether nodes can be dragged */
+  readonly draggable?: boolean | undefined;
+}
+
+/** What `readLook` has left out of a look */
+export interface LookIssue {
+  /** Where it stood, as `graphStyle.nodeTypes.organ.color` or `graphStyle.nodeRules[1].by`. It may hold names from the text: show it as text */
+  readonly field: string;
+  /** What stood there */
+  readonly value: unknown;
+}
+
 /** A type in the legend */
 export interface GraphLegendEntry {
   /** Whether it is a type of nodes or of edges */
@@ -285,6 +386,10 @@ export interface GraphLegendMessages {
   readonly nodes: string;
   /** The heading of the edge types */
   readonly edges: string;
+  /** A type, or a value of a rule, that is an empty text: of a type, what has none */
+  readonly blank: string;
+  /** What a scale runs between: the two numbers of its `domain` */
+  readonly scale: (from: number, to: number) => string;
 }
 
 /** The words of the search */

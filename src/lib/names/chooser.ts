@@ -18,6 +18,7 @@ import {
   type Movement,
   type Parts,
 } from "./choice.js";
+import { readGraph } from "./graph.js";
 import { NEARLY } from "./named.js";
 import type { Standing } from "./named.ts";
 import { doPart, finished, type Work } from "./parts.js";
@@ -47,6 +48,14 @@ const isOther = (a: number, b: number) => a > b * OTHER || b > a * OTHER;
 export class Chooser {
   readonly #parts: Parts;
   readonly #textIn: () => Text;
+  // Something other than the size of the view has changed since the names were chosen: then they stay near where they stand.
+  // For another size they are chosen without regard to the last one, which may have had room for fewer: a name may then
+  // change its side, but one that a smaller view has left out is there again
+  #isKept = false;
+  // The size of the view that they were chosen for
+  #size = "";
+  // And the one that they were last asked for: in a large graph it takes a while until they are chosen
+  #asked = "";
   #choice = NOTHING;
   #isStale = true;
   #next: Next | undefined;
@@ -69,7 +78,9 @@ export class Chooser {
   /** Answers with what brings back those that are chosen now, and what is still to be done for them */
   keep(): () => void {
     const before = [this.#choice, this.#isStale, this.#next] as const;
+    const asked = [this.#isKept, this.#size, this.#asked] as const;
     return () => {
+      [this.#isKept, this.#size, this.#asked] = asked;
       [this.#choice, this.#isStale, this.#next] = before;
       this.#read = undefined;
     };
@@ -78,6 +89,12 @@ export class Chooser {
   /** Texts may be as wide as before word by word and yet be others: all is chosen anew then, whatever else is the same */
   forget(): void {
     this.#choice = { ...this.#choice, by: undefined };
+    this.changed();
+  }
+
+  /** What is drawn is another than before, and not only its size */
+  changed(): void {
+    this.#isKept = true;
     this.stale();
   }
 
@@ -86,10 +103,19 @@ export class Chooser {
     this.#next = this.#read = undefined;
   }
 
+  /** The size of the view is at rest: names that were chosen for another one are chosen anew when they are next asked for */
+  rest(): void {
+    if (this.#asked !== "" && this.#asked !== this.#sidesNow()) this.stale();
+  }
+
+  get isStale(): boolean {
+    return this.#isStale;
+  }
+
   moved(now: Movement): void {
     this.#movement = now;
     this.#naming = now.naming ?? this.#naming;
-    this.stale();
+    this.changed();
     if (now.anew) [this.#choice, this.#isUnseen] = [NOTHING, true];
     this.#isHidden ||= now.settling === true;
   }
@@ -143,7 +169,7 @@ export class Chooser {
     if (!this.#movement.arrived || this.#isHidden) return [];
     const letters = lettersAt(this.#choice.letters, ratio);
     const share = this.#parts.share(ratio) / letters;
-    const isShown = ({ from }: Standing) => from <= (zoom / letters) * NEARLY;
+    const isShown = this.#shownAt(zoom, ratio, letters);
     return keys.flatMap((key) => {
       const kept = this.placed.get(key);
       const spot = kept && shownOf(kept, isShown);
@@ -168,8 +194,17 @@ export class Chooser {
     return this.#lettersOf(this.#choice);
   }
 
-  shows({ from }: Standing, zoom: number): boolean {
-    return !this.#isHidden && from <= (zoom / this.letters) * NEARLY;
+  shows(spot: Standing, zoom: number): boolean {
+    const { ratio } = this.#parts.sigma.getCamera();
+    return !this.#isHidden && this.#shownAt(zoom, ratio, this.letters)(spot);
+  }
+
+  // While the view gets a little smaller the names stay as they were, though they may touch by then: without this half of
+  // them would be gone at the first pixel, until those for the new size are chosen
+  #shownAt(zoom: number, ratio: number, letters: number) {
+    const smaller = this.#choice.whole / (zoom * ratio);
+    const by = Math.min(OTHER, Math.max(1, smaller));
+    return ({ from }: Standing) => from <= ((by * zoom) / letters) * NEARLY;
   }
 
   // As the camera has this ratio at the zoom
@@ -196,10 +231,22 @@ export class Chooser {
     return lettersAt(letters, this.#parts.sigma.getCamera().ratio);
   }
 
-  #chosen(whole: number, frame: Frame): Work<Choice> {
-    const text = this.#textIn();
-    const before = { ...this.#choice, read: this.#read };
-    return choose(this.#parts, text, this.#naming, whole, frame, before);
+  #sidesNow(): string {
+    const { width, height } = this.#parts.sigma.getDimensions();
+    return `${width} ${height}`;
+  }
+
+  *#chosen(whole: number, frame: Frame): Work<Choice> {
+    const [text, naming, { sigma }] = [
+      this.#textIn(),
+      this.#naming,
+      this.#parts,
+    ];
+    const isKept = this.#isKept && this.#size === this.#sidesNow();
+    const stood = (isKept ? this.#choice : NOTHING).placed;
+    const read = this.#read ?? readGraph(sigma.getGraph(), naming, stood);
+    const before = { ...this.#choice, read };
+    return yield* choose(this.#parts, text, naming, whole, frame, before);
   }
 
   // It is 0 where a side is as long as the margins around the graph: no name has room, and to find that out takes long
@@ -213,6 +260,7 @@ export class Chooser {
     if (this.#isFor(whole))
       return next ?? { work: this.#closer(this.#choice), anew: 0 };
     if (next && !isOther(whole, next.anew)) return next;
+    this.#asked = this.#sidesNow();
     return { work: this.#anew(whole), anew: whole };
   }
 
@@ -222,9 +270,12 @@ export class Chooser {
 
   // Where nothing that names are chosen by has changed these are the same as before, as when the whole graph is shown again
   *#anew(whole: number): Work {
+    // It may be another one when all is done
+    const size = this.#asked;
     const choice = yield* this.#chosen(whole, frameIn(this.#parts));
     yield* this.#closer(choice);
     this.#choice = choice;
+    [this.#isKept, this.#size] = [false, size];
     this.#read = undefined;
     this.#isStale = this.#isHidden = false;
   }

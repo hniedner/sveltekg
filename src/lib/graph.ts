@@ -10,16 +10,17 @@ import {
   statesIn,
   type Sight,
 } from "./edge-look.js";
+import { sideOf, type Sided } from "./ground.js";
 import { seenIn, written } from "./label-text.js";
 import type { Run, RunOf } from "./layout/drawn.ts";
 import type { Line } from "./layout/line.ts";
 import type { Place, Places } from "./layout/place.ts";
 import type { StateStyles, Styles } from "./style.ts";
 import { textOfType } from "./type-labels.js";
-import type { GraphEdge, GraphNode, NodeStyle } from "./types.ts";
+import type { GraphEdge, GraphNode, LineKind, NodeStyle } from "./types.ts";
 
 /** What the drawing reads from a node. `node` is the application's own object, handed back in events. */
-export interface DrawnNode extends NodeStyle {
+export interface DrawnNode extends Sided<NodeStyle> {
   readonly node: GraphNode;
   readonly label: string;
   readonly x: number;
@@ -43,6 +44,8 @@ export interface DrawnEdge {
   readonly width: number;
   /** Its width where nodes have their size; `width` may be more, where all is drawn smaller */
   readonly full: number;
+  /** Whether it has gaps */
+  readonly line: LineKind;
   readonly path: "line" | "curved" | "ranks" | "round";
   readonly curvature?: number | undefined;
   /** Of an edge along the ranks of a layout (path-one.ts) */
@@ -65,7 +68,7 @@ const nodeLook = (
   styles: Styles,
   sight: Sight,
 ) => ({
-  ...styles.nodes[index],
+  ...sideOf(styles.nodes[index], sight.ground),
   label: written(node.label),
   states: statesIn(styles, sight).node,
 });

@@ -104,3 +104,18 @@ test.each([500, 2000, 5000])(
     expect(width / height / ((x[1] - x[0]) / (y[1] - y[0]))).toBeGreaterThan(3);
   },
 );
+
+test("an empty text among the types that rank stands for the edges without a type: they rank as those of a type do", () => {
+  const drawn = (rank: string, type?: string) => {
+    const data: GraphData = {
+      nodes: ["a", "b", "c", "d"].map((id) => ({ id, label: id })),
+      edges: [
+        { source: "a", target: "b", type },
+        { source: "c", target: "b", type },
+        { source: "d", target: "b", type: "near" },
+      ],
+    };
+    return [...layOut(data, "hierarchy", { hierarchyTypes: [rank] })];
+  };
+  expect(drawn("")).toEqual(drawn("is_a", "is_a"));
+});

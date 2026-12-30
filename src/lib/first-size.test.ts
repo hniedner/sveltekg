@@ -117,10 +117,38 @@ test("the last node that is flown to while the graph is hidden is where the view
   it.after(() => it.graph.flyTo("b"));
   it.after(() => it.graph.flyTo("d"));
   it.open([[300, 480]]);
-  expect(it.wait()).toEqual([...LAID_OUT, "glide to d"]);
+  // Without a glide: the view is seen there from the first frame, and does not leave it
+  expect(it.wait()).toEqual([...LAID_OUT, "jump to d"]);
   // Done, and not again with the next change
   expect(it.after(() => it.graph.zoomIn())).toEqual(["zoom 1"]);
 });
+
+const FIRST = { width: 1280, height: 720 };
+// None of the first nodes: another graph
+const others = nodes.map(({ id, label }) => ({
+  id: id === "d" ? id : `${id}2`,
+  label,
+}));
+
+const LATE = { id: "z", label: "z" };
+test.each([
+  ["a node of data that change after that", "d", others, []],
+  ["a node that comes after that", "z", [...nodes, LATE], edges],
+])(
+  "flown to while the graph is hidden, %s is where the view glides from the whole once it is seen: it was not there",
+  async (_, id, later, more) => {
+    const it = await hidden(FIRST);
+    it.open([[1280, 720]]);
+    it.wait();
+    it.open([[0, 0]]);
+    it.wait();
+    it.after(() => it.graph.flyTo(id));
+    await it.change({ nodes: later, edges: more });
+    it.since();
+    const heard = [...it.open([[1280, 720]]), ...it.wait()];
+    expect(heard.slice(-2)).toEqual(["fit", `glide to ${id}`]);
+  },
+);
 
 test.each([
   ["a panel that opens", { width: 6, height: 480 }],
@@ -134,7 +162,7 @@ test.each([
       [700, 480],
       [1280, 480],
     ]);
-    expect(it.wait()).toEqual([...LAID_OUT, "glide to d"]);
+    expect(it.wait()).toEqual([...LAID_OUT, "jump to d"]);
     expect([...it.open([[300, 480]]), ...it.wait()]).toEqual([]);
   },
 );
@@ -174,7 +202,7 @@ test("laid out anew while the view is on its way to another size, it is so again
   expect(it.after(() => it.graph.relayout())).toEqual(LAID_OUT);
   it.after(() => it.graph.flyTo("d"));
   expect(it.open([[300, 480]])).toEqual([]);
-  expect(it.wait()).toEqual([...LAID_OUT, "glide to d"]);
+  expect(it.wait()).toEqual([...LAID_OUT, "jump to d"]);
   expect(form(it)).toBe("one column");
 });
 
@@ -195,6 +223,7 @@ test("a zoom that is asked for while the graph is hidden and settles out of sigh
 // matter of the size it was drawn in, and of a layout of the application's own that has yet to answer:
 // - laid out: again, for that size, and shown whole; then what was asked for
 // - whole: as it was laid out, but shown whole again, and then what was asked for
+// Both without a glide, which would show the whole first where the view had gone already
 // - stays: also where the view is; a view that is whole is fitted into the new size by the drawing itself
 type Outcome = "laid out" | "whole" | "stays";
 const [LAID, WHOLE, STAYS] = ["laid out", "whole", "stays"] as const;
@@ -231,17 +260,18 @@ const DRAWN: Record<string, Record<"named" | "own" | "awaited", BySize>> = {
 };
 
 const ASKED = {
-  nothing: { ask: () => undefined, heard: [] },
+  nothing: { ask: () => undefined, heard: [], again: [] },
   "a flight": {
     ask: ({ graph }: Graph) => graph.flyTo("d"),
     heard: ["glide to d"],
+    again: ["jump to d"],
   },
   "a step closer": {
     ask: ({ graph }: Graph) => graph.zoomIn(),
     heard: ["zoom 1"],
+    again: ["zoom 1 at once"],
   },
 };
-const FIRST = { width: 1280, height: 720 };
 const SIZES: Record<string, [width: number, height: number]> = {
   other: [300, 480],
   // As a scrollbar comes or goes
@@ -269,12 +299,6 @@ function layoutOf(name: string) {
     answer,
   };
 }
-
-// None of the first nodes: another graph
-const others = nodes.map(({ id, label }) => ({
-  id: id === "d" ? id : `${id}2`,
-  label,
-}));
 
 const ALL = Object.entries(DRAWN).flatMap(([drawn, layouts]) =>
   Object.entries(layouts).flatMap(([layout, sizes]) =>
@@ -309,9 +333,11 @@ test.each(ALL)(
     const ids = (isOther ? others : nodes).map(({ id }) => id).join(" ");
     expect(it.after(() => how.ask(it))).toEqual(how.heard);
     const heard = [...it.open([SIZES[size]]), ...it.wait()];
+    // What stands for a layout that has yet to answer is behind a notice
+    const again = name === "awaited" ? how.heard : how.again;
     const before = {
-      [LAID]: [`show ${ids}`, "fit", ...how.heard],
-      [WHOLE]: ["fit", ...how.heard],
+      [LAID]: [`show ${ids}`, "fit", ...again],
+      [WHOLE]: ["fit", ...again],
       [STAYS]: [],
     };
     expect(heard).toEqual(before[outcome]);

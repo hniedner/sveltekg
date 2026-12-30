@@ -16,6 +16,7 @@ import {
   type Pixels,
   type Rgb,
 } from "./page.ts";
+import { SWITCHES } from "./schemes.ts";
 
 const WHITE: Rgb = [255, 255, 255];
 const BLACK: Rgb = [0, 0, 0];
@@ -237,12 +238,16 @@ test("on a dark page the hovered node and the keyboard's focus ring stand out fr
     .toBeGreaterThan(RING);
 });
 
+// In two calls: the picture never came twice, and so the trace tells which step is silent
 async function pngSurface(page: Page) {
-  const base64 = await page.evaluate(async () => {
+  const picture = await page.evaluateHandle(() => {
     const { graph } = window as unknown as {
       graph: { toPng(): Promise<Blob> };
     };
-    const bytes = new Uint8Array(await (await graph.toPng()).arrayBuffer());
+    return graph.toPng();
+  });
+  const base64 = await picture.evaluate(async (blob) => {
+    const bytes = new Uint8Array(await blob.arrayBuffer());
     let binary = "";
     for (let i = 0; i < bytes.length; i += 0x8000)
       binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -258,7 +263,8 @@ test("on a dark page the map, the legend's samples and the PNG have the drawing'
   await expect.poll(async () => isDark(surfaceOf(await bare(page)))).toBe(true);
   const ground = String(surfaceOf(await bare(page)));
   await expect.poll(() => besides(page)).toEqual([ground, ground]);
-  await expect.poll(() => pngSurface(page)).toBe(ground);
+  // A browser that does not answer takes ten seconds (picture.ts)
+  await expect.poll(() => pngSurface(page), { timeout: 20_000 }).toBe(ground);
   // Closer, so that the frame is inside the map
   await page.evaluate(() => {
     const { graph } = window as unknown as { graph: { zoomIn(): void } };
@@ -389,53 +395,6 @@ function elsewhere(one: Picture, other: Picture) {
   });
   return moved / drawn;
 }
-
-type Switch = (page: Page, to: "light" | "dark") => Promise<unknown>;
-// The page's scheme under rules of the page about transitions, by which the package hears of other colours. As long as the
-// change lasts, or for good
-const under =
-  (rules: string, isKept: boolean): Switch =>
-  (page, to) =>
-    page.evaluate(
-      ({ to, rules, isKept }) => {
-        const sheet = new CSSStyleSheet();
-        sheet.replaceSync(rules);
-        document.adoptedStyleSheets = [sheet];
-        const { documentElement: root } = document;
-        // The rules hold before the change, and the change is seen under them
-        void getComputedStyle(root).color;
-        root.style.setProperty("color-scheme", to);
-        void getComputedStyle(root).color;
-        if (!isKept) document.adoptedStyleSheets = [];
-      },
-      { to, rules, isKept },
-    );
-const SWITCHES: readonly (readonly [string, Switch])[] = [
-  [
-    "the page's color-scheme",
-    (page, to) =>
-      page.evaluate(
-        (to) => document.documentElement.style.setProperty("color-scheme", to),
-        to,
-      ),
-  ],
-  ["the system's scheme", (page, to) => page.emulateMedia({ colorScheme: to })],
-  [
-    "the page's color-scheme, by a switch that stops all transitions meanwhile,",
-    under("* { transition: none !important }", false),
-  ],
-  [
-    "the page's color-scheme, where the page cuts all transitions short,",
-    under("* { transition-duration: 0.01ms !important }", true),
-  ],
-  [
-    "the page's color-scheme, where the page has all colours take their time,",
-    under(
-      "* { transition: color 300ms, background-color 300ms !important }",
-      true,
-    ),
-  ],
-];
 
 for (const [name, change] of SWITCHES)
   test(`when ${name} changes, the drawing, its names and the map follow by themselves and the nodes stay`, async ({

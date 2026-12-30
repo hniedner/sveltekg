@@ -168,6 +168,19 @@
   gap: 0.25rem;
 }
 
+/* A line of their own, which the drawing leaves them in a graph that fills a place. As high as they are, also before they come */
+.skg-below {
+  flex: none;
+  box-sizing: border-box;
+  min-height: 2.25rem;
+  padding: 0.125rem 0.5rem;
+}
+
+.skg-below > * {
+  position: static;
+  justify-content: flex-end;
+}
+
 .skg-minimap {
   position: absolute;
   right: 0.5rem;
@@ -343,6 +356,23 @@
 .skg-sample {
   flex: none;
   forced-color-adjust: none;
+}
+
+/* Not seen: by it the legend knows the ground of its samples. In a corner, where it lengthens no page */
+.skg-ground {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Has the colours of the one around it, and transitions, by which it tells of others */
+.skg-ground-heard {
+  color: inherit;
+  background-color: inherit;
 }
 
 .skg-search {
@@ -661,6 +691,7 @@
 /* What does nothing on a page that runs no script. The graph as text is there to read */
 @media (scripting: none) {
   .skg-stage,
+  .skg-below,
   .skg-search,
   .skg-chooser {
     display: none;

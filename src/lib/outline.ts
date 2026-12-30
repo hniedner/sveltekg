@@ -52,14 +52,21 @@ const OUTLINES: Readonly<
   rectangle: [rectangle, 10, 6.67],
 };
 
-/** The paths of a node's sample: the whole shape, and its border, to be filled by the even-odd rule */
-export function outlineOf({ shape, size, borderWidth }: NodeStyle): {
+/** The paths of a node's sample, or of one that is so much smaller: the whole shape, and its border, to be filled by the even-odd rule */
+export function outlineOf(
+  {
+    shape,
+    size,
+    borderWidth,
+  }: Pick<NodeStyle, "shape" | "size" | "borderWidth">,
+  share = 1,
+): {
   whole: string;
   border: string;
 } {
   const [outline, across, up] = OUTLINES[shape];
   const border = (borderWidth * SIZE) / size;
-  const left = (side: number) => Math.max(0, 1 - border / side);
-  const whole = outline(1, 1);
+  const left = (side: number) => share * Math.max(0, 1 - border / side);
+  const whole = outline(share, share);
   return { whole, border: whole + outline(left(across), left(up)) };
 }

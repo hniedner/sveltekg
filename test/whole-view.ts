@@ -123,7 +123,9 @@ function writerOn(parts: Omit<Parameters<typeof labels>[1], "element">) {
 }
 
 export function wholeView(data: GraphData, asked: Asked) {
-  const { view: screen, covers = [], way, states = {} } = asked;
+  const { covers = [], way, states = {} } = asked;
+  // Its sides are another's once `resize` has been called
+  const screen = { ...asked.view };
   const positions = placesOf(data, asked);
   const places = new Map(positions.follow());
   const { drawn, runOf, active } = positions;
@@ -176,6 +178,7 @@ export function wholeView(data: GraphData, asked: Asked) {
     },
     () => text(screen),
   );
+  let redraws = 0;
   const writer =
     way &&
     writerOn({
@@ -183,7 +186,7 @@ export function wholeView(data: GraphData, asked: Asked) {
       share: it.share,
       middle: () => middleOf(seeing.box()),
       covers: () => covers,
-      redraw: () => undefined,
+      redraw: () => void (redraws += 1),
     });
   if (writer) wayOf(writer, way);
   const apart = drawn?.apart;
@@ -274,10 +277,37 @@ export function wholeView(data: GraphData, asked: Asked) {
       writer!.draw();
       return writer!.drawn();
     },
-    /** The names are chosen anew, as for another font: those that stood keep their places */
-    choose: () => names.stale(),
+    /** The writer is told that other parts lie over the drawing. Answers how often it asks to be drawn again for that */
+    covered: () => {
+      const before = redraws;
+      writer!.covered();
+      return redraws - before;
+    },
+    /** The names are asked for anew, though nothing has changed */
+    choose: () => names.changed(),
+    /** They are chosen anew, as for another font: those that stood keep their places if they can */
+    otherFont: () => names.forget(),
     lines,
     padding: PADDING,
+    /**
+     * The view gets another size, as src/lib/follow-size.ts has it: it is drawn in it, and once more when the size is at
+     * rest. `moved`: the user has moved the view, and the graph is not fitted into another
+     * size then. `passing`: the size does not stay
+     */
+    resize(this: void, to: Screen, how?: "moved" | "passing"): void {
+      const draw = () =>
+        writer ? writer.draw() : void names.refresh(seeing.scale(), true);
+      Object.assign(screen, to);
+      draw();
+      if (how === "passing") return;
+      const fit = () => (how === "moved" ? undefined : it.resized());
+      if (writer) writer.rest(fit);
+      else {
+        names.rest();
+        fit();
+      }
+      draw();
+    },
   };
 }
 

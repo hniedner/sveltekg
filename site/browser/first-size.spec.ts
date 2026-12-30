@@ -114,11 +114,21 @@ for (const [how, name, prepare] of [
     "while a panel slides open",
     "lines-own-opening",
     async (page: Page) => {
-      const drawing = page.getByRole("img", { name: /^Lines: / });
-      await show(page);
-      await fly(page);
+      // Both from within the page: on a busy machine the panel is open before a second click of the test's own comes
+      const height = await page.evaluate(async () => {
+        const press = (name: string) =>
+          [...document.querySelectorAll("button")]
+            .find((button) => button.textContent.trim() === name)!
+            .click();
+        press("Show the graph");
+        const drawing = document.querySelector(".skg-drawing")!;
+        while (drawing.clientHeight < 60)
+          await new Promise((next) => requestAnimationFrame(next));
+        press("Fly to the last");
+        return drawing.clientHeight;
+      });
       // On its way still
-      expect((await drawing.boundingBox())!.height).toBeLessThan(380);
+      expect(height).toBeLessThan(380);
     },
   ],
 ] as const)

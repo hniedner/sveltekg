@@ -34,6 +34,9 @@ function lengthOfLoop(): number {
   return long;
 }
 
+/** Between so many and one vertices it is drawn */
+export const SEGMENTS = 32;
+
 const vec2 = (at: typeof OUT) => `vec2(${at.x.toFixed(9)}, ${at.y.toFixed(9)})`;
 
 const BENT = `
@@ -186,7 +189,7 @@ const NUMBER = { type: "number", default: 0 } as const;
 export const pathOne = () =>
   ({
     name: "one",
-    segments: 32,
+    segments: SEGMENTS,
     minBodyLengthRatio: 0,
     // Which says that t is even near the ends: nothing that the package draws asks for more
     linearParameterization: true,

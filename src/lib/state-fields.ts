@@ -1,7 +1,11 @@
 // The fields of a drawn node or edge as its state has them. The drawing library asks for each, and again when a state
 // changes, so a state costs no style callback and no change of the graph.
 import type { DrawnEdge, DrawnNode } from "./graph.ts";
+import type { Sided } from "./ground.ts";
 import type { EdgeStyle, NodeStyle } from "./types.ts";
+
+type OfNode = Sided<NodeStyle>;
+type OfEdge = Sided<Pick<EdgeStyle, "color" | "width">>;
 
 export interface NodeState {
   /** It looks hovered, which the package itself says (pointing.ts): sigma has nodes hovered that only pass the pointer */
@@ -29,8 +33,8 @@ const NODE_STATES = [
 
 /** A field of a node: of the highest state it is in that says something of it, else its own */
 export const ofNode =
-  <Field extends keyof NodeStyle>(field: Field) =>
-  (node: DrawnNode, state: NodeState): NodeStyle[Field] => {
+  <Field extends keyof OfNode>(field: Field) =>
+  (node: DrawnNode, state: NodeState): OfNode[Field] => {
     const found = NODE_STATES.find(
       ([flag, name]) => state[flag] && node.states[name][field] !== undefined,
     );
@@ -40,10 +44,7 @@ export const ofNode =
 /** The same of an edge */
 export const ofEdge =
   <Field extends "color" | "width">(field: Field) =>
-  (
-    edge: DrawnEdge,
-    state: EdgeState,
-  ): Pick<EdgeStyle, "color" | "width">[Field] => {
+  (edge: DrawnEdge, state: EdgeState): OfEdge[Field] => {
     const found = EDGE_STATES.find(
       ([flag, name]) => state[flag] && edge.states[name][field] !== undefined,
     );

@@ -20,7 +20,7 @@ How to use the parts of `@coding_doc/sveltekg`. The [README](../README.md) has t
 
 Nodes need `id` and `label`, edges `source` and `target`; both may have a `type`, and an edge a `label`. Pass objects of your
 own types: `GraphView<Concept, Relation>` hands them back as they are. An `id` or a `type` that is a number, as from a database, is taken
-too, and stays another than the same as a text: 1 is not `"1"`, neither in an edge's `source` nor in `selected` or `hidden`. 0 and -0 are one. The types ask for texts, so in TypeScript it needs a cast.
+too, and stays another than the same as a text: 1 is not `"1"`, neither in an edge's `source` nor in `selected`. Only a [type that is hidden](#hiding-types) as a text goes for the number too. 0 and -0 are one. The types ask for texts, so in TypeScript it needs a cast.
 
 Another array is other data. Keep one array while the data stays: an inline `[]` is another on every update. The same holds
 for `graphStyle` and the functions that answer for a node or an edge.
@@ -38,16 +38,48 @@ have both.
 ## Styles
 
 `graphStyle` sets the look of nodes (`shape`, `color`, `size`, `borderColor`, `borderWidth`) and edges (`color`, `width`,
-`curved`) for all (`node`, `edge`) and by type (`nodeTypes`, `edgeTypes`). `nodeStyle` and `edgeStyle` are functions that
-answer for a single one, and `graphStyle.states` sets how muted, hovered and selected ones look. Field by field the later of these wins: for all, by type, the function's answer, then muted, hovered and selected.
+`curved`, `line`) for all (`node`, `edge`) and by type (`nodeTypes`, `edgeTypes`). `nodeStyle` and `edgeStyle` are functions that
+answer for a single one, [rules](#by-the-columns-of-your-data) make a look of a column of your data, and `graphStyle.states` sets how muted, hovered and selected ones look. Field by field the later of these wins: for all, by type, the rules from first to last, the function's answer, then muted, hovered and selected.
 
 - Shapes are `circle`, `square`, `diamond`, `triangle`, `octagon` and `rectangle`.
-- `size` is a node's radius. It and `borderWidth` are used from 0.01 to 200 pixels, the `width` of an edge to 50, and both widths also as 0.
-- Colours are hex, or `rgb()` with commas: the drawing is no HTML and knows no CSS variable.
+- `size` is a node's radius. It and `borderWidth` are used from 0.01 to 200 pixels, the `width` of an edge to 50, and both widths also as 0: a border is gone then, and an edge is as thin as a line can be drawn.
+- `line` is `solid`, `dashed` or `dotted`, which tells edges apart also where colours do not. The head of the arrow is whole, and a loop is always solid.
+  The wider the line, the longer its dashes, from a width of 1 pixel up to one of 4.
+  On a page zoomed out to 50 % on an ordinary screen a thin solid line can look broken too, so tell the types apart by colour as well.
+  What it [costs](#what-it-costs) counts only without a graphics card.
+- Colours are hex, or `rgb()` with commas: the drawing is no HTML and knows no CSS variable. A pair of them, as
+  `{ light: "#1d4ed8", dark: "#93c5fd" }`, is one [for a light and one for a dark ground](#a-colour-for-light-and-one-for-dark).
 - Sizes are pixels wherever there is room. In a crowd all things are drawn smaller together, down to dots, and grow to
   their size as the view comes closer. Hovered, selected and spotlit nodes stay large.
 - What a colour says must also be in the data as text. A style reaches neither the graph as text nor a reader who cannot
   tell the colours apart. A `type` does: see below.
+
+### A colour for light and one for dark
+
+Wherever a style takes a colour it also takes a pair: for all, by type, in a rule, at an end of a scale, in `states`, and in
+what `nodeStyle` and `edgeStyle` answer.
+
+```svelte
+<script lang="ts">
+  import { GraphLegend, GraphView } from "@coding_doc/sveltekg";
+
+  let { nodes, edges } = $props();
+  const graphStyle = {
+    nodeTypes: { organ: { color: { light: "#1d4ed8", dark: "#93c5fd" } } },
+    edge: { color: { light: "#4b5563", dark: "#d1d5db" } },
+  };
+</script>
+
+<GraphView {nodes} {edges} label="Anatomy" {graphStyle} />
+<GraphLegend {graphStyle} />
+```
+
+- Which one is drawn goes by what the drawing stands on, not by the reader's system: a white drawing on a dark page takes `light`. When
+  that changes, the drawing, the map and the legend change at once, and no node moves.
+- What stands on a drawing that lets the page through is reckoned from the colour of the names: under white names it is dark.
+- A pair with one colour alone, or with one that cannot be used, is told to `ondataissue` as `unusable-style`, and the
+  style under it stays: the package guesses no colour.
+- A legend that a server has rendered shows `light` until the page runs.
 
 ### Types in words
 
@@ -79,9 +111,68 @@ answer for a single one, and `graphStyle.states` sets how muted, hovered and sel
 - An edge with a `label` of its own keeps that.
 - `messages.node`, `messages.leaving` and `messages.arriving` are given these words, not the type itself.
 
+### By the columns of your data
+
+A rule makes a look of a column, without a function. `nodeRules` and `edgeRules` in `graphStyle` are lists of rules: `by` names the
+column, and then either `values` has a style for each value, or `domain` and `range` are a scale from numbers to `size`, `width` or `color`:
+
+```svelte
+<script lang="ts">
+  import { GraphView, type GraphStyle } from "@coding_doc/sveltekg";
+
+  const nodes = [
+    {
+      id: "heart",
+      label: "Heart (approved)",
+      type: "organ",
+      data: { status: "approved", uses: 420 },
+    },
+    {
+      id: "valve",
+      label: "Heart valve (draft)",
+      type: "part",
+      data: { status: "draft", uses: 35 },
+    },
+  ];
+  const edges = [
+    { source: "valve", target: "heart", type: "part of", data: { sources: 7 } },
+  ];
+
+  const graphStyle: GraphStyle = {
+    nodeTypes: { organ: { shape: "square" }, part: { shape: "diamond" } },
+    nodeRules: [
+      {
+        by: "status",
+        values: {
+          approved: { color: "#15803d" },
+          draft: { color: "#b45309" },
+        },
+      },
+      { by: "uses", domain: [0, 500], range: { size: [6, 18] } },
+    ],
+    edgeRules: [{ by: "sources", domain: [1, 20], range: { width: [1, 5] } }],
+  };
+</script>
+
+<GraphView {nodes} {edges} label="Anatomy" {graphStyle} />
+```
+
+Here the type gives the shape, the status the colour and the uses the size. Give each field to one of them: two rules for one field hide each other, for the later one wins.
+
+- **A column** is a field of your node or edge if that is a text, a number, a boolean or a BigInt, else the field of that name in its `data`. So an `id`, `label` or `type`
+  in `data` is not reached where the node has its own. A field that is there with `null` counts as missing, and `data` is asked. The component reads the columns that a rule names, and no other.
+- **Values** are compared as text: 1 and `"1"` are one, and `true` is `"true"`. A value without a style, a missing one, a date, an object or a list leaves the style that is there. For a node with
+  several values make a column of your own, say `several`.
+- **A scale** takes numbers and texts such as `"12"`, `"-0.5"` or `"1e5"`. Beyond its ends it holds the end. Colours are mixed in between.
+- A rule that cannot be used, or one for a column that no node or edge has, is told to `ondataissue` as `unusable-style` with its place, as `nodeRules 2: domain`. A value that fits nothing is not told.
+- For thousands of nodes with many rules hold the data in `$state.raw`: in a deep `$state` Svelte watches each column of each node on its own, and styling takes many times as long.
+- `GraphLegend` lists each rule under its `label`, or the name of its column: every value with a sample, and a scale with one of each end. Also one for a column that your data do not have. Its samples of lines are 12 pixels wide at most. Its entries hide nothing:
+  `hidden` knows types only.
+- Say what a rule shows as text too, as the labels do here: a style reaches neither the graph as text nor a reader who cannot tell the colours apart.
+
 ### By the properties of nodes and edges
 
-`nodeStyle` and `edgeStyle` read whatever your nodes and edges carry. Here a category becomes a colour and a shape, a number
+What no rule says, as a shape that follows a condition or two columns at once, `nodeStyle` and `edgeStyle` do: functions that read whatever your nodes and edges carry. Here a category becomes a colour and a shape, a number
 a size, and an edge is the wider the more it rests on:
 
 ```svelte
@@ -125,9 +216,61 @@ a size, and an edge is the wider the more it rests on:
 </ul>
 ```
 
-- The list below the graph is the application's own: `GraphLegend` explains the types of `graphStyle` only.
+- The list below the graph is the application's own: `GraphLegend` explains the types and the rules of `graphStyle`, and no function.
 - Keep one function while it says the same, as here. Another function is another look, and all is styled again.
 - Say the status and the number as text too, in the label or beside the graph: the look alone does not reach everybody.
+
+### Saving a look
+
+A look is plain data: the style, the layout, what is hidden, the words for types. `writeLook` makes a text of it for a store, and `readLook` reads such a text with all checks.
+
+```svelte
+<script lang="ts">
+  import {
+    GraphView,
+    readLook,
+    writeLook,
+    type GraphLook,
+  } from "@coding_doc/sveltekg";
+
+  let { nodes, edges } = $props();
+  let look = $state<GraphLook>({
+    layout: "hierarchy",
+    graphStyle: { edgeTypes: { excludes: { line: "dashed" } } },
+    hidden: { node: ["bone"] },
+  });
+  let notice = $state("");
+
+  function save() {
+    localStorage.setItem("look", writeLook(look));
+  }
+
+  function load() {
+    const text = localStorage.getItem("look");
+    if (text === null) return;
+    try {
+      const read = readLook(text);
+      look = read.look;
+      notice = read.issues.map(({ field }) => `Left out: ${field}`).join(", ");
+    } catch (error) {
+      notice = String(error);
+    }
+  }
+</script>
+
+<button type="button" onclick={save}>Save</button>
+<button type="button" onclick={load}>Load</button>
+<p role="status">{notice}</p>
+<GraphView {nodes} {edges} label="Anatomy" {...look} />
+```
+
+- **A look has** `layout`, `layoutOptions`, `labels`, `graphStyle`, `hidden`, `typeLabels`, `gestures`, `controls` and `draggable`, as the props of `GraphView`.
+  Ids and places are not in it, for they belong to the data: `center`, `selected`, dragged nodes. What stands after `{...look}` goes over it.
+- **`readLook` throws** where the rest would show more than was saved or mean something else: at a `hidden` that is unclear, another version, no JSON,
+  more than 50 rules in a list, 1,000 styles by type or value in all, 100 faults, or 262,144 letters. Keep the look you have then, and do not draw without `hidden`.
+- **Else it leaves out** what cannot be used, and tells it in `issues`, each with its `field` and `value`. Look at them: a field with a wrong name does nothing, so a `hiden` hides nothing.
+- **`writeLook` throws** where something would not come back the same, as a layout function, a `Set` or `center`.
+- Types and values that your data do not have are kept. What nobody may see must not be in `nodes` and `edges`: a look is no protection. It can also make nodes invisible without hiding them, by a colour that lets all through.
 
 ### Labels
 
@@ -280,13 +423,18 @@ told to `ondataissue`. The package does not test or maintain other layouts.
 
 ## State and events
 
-The application owns the state and passes it in: `selected` (ids), `spotlight` (the id of a node: all but it and its
+The application owns the state and passes it in: `selected` (ids; a node that is out of sight stays so, and `fitNodes` or `flyTo` brings it into view), `spotlight` (the id of a node: all but it and its
 neighbours is muted), `pointedNode` (the id of a node that looks as if the pointer were over it), `showNode` and `showEdge` (what they hide keeps its place; they answer true or false at once, and protect nothing, since the page has all the data). It hears of `onnodeclick`,
-`onnodedblclick` and `onbackgroundclick`. The second argument of a click on a node says whether it is `additive`, with Ctrl, Cmd or Shift: for a selection of several. On a Mac a click with Ctrl is the secondary one, which asks for a menu: there it is Cmd or Shift. A node can be dragged and stays there until the next layout, unless `draggable={false}`. `controls={false}` takes the buttons to zoom away.
+`onnodedblclick` and `onbackgroundclick`. The second argument of a click on a node says whether it is `additive`, with Ctrl, Cmd or Shift: for a selection of several. On a Mac a click with Ctrl is the secondary one, which asks for a menu: there it is Cmd or Shift. A node can be dragged and stays there until the next layout, unless `draggable={false}`. `controls={false}` takes the buttons to zoom away,
+and `controls="below"` puts them in a line under the drawing, where they cover nothing.
 
 `showNode` and `showEdge` answer `true` or `false`; `null` and nothing hide. With any other answer nothing of the graph is shown,
 as it is not known what is to be hidden, nor where one of them throws: a sentence stands in its place, on a server too, and
 `ondataissue` hears of `failed-filter`. Of a number, as `node.count`, make `Boolean(node.count)`.
+
+To hide whole types there is `hidden`, `{ node, edge }` with lists of types, the same object that `GraphLegend` takes. It works beside `showNode` and `showEdge`: what one of
+them hides is hidden. A field of another name, as `nodes`, or anything but an array or a `Set` of types is unclear, and nothing of the graph is shown then either. Missing or `null`, it hides nothing. The page has all the data here too:
+`hidden` protects nothing.
 
 Over the drawing the wheel zooms and one finger moves the view, and the page does not scroll. Where the view lies in a page
 that scrolls, above all on a phone, give it `gestures="shared"`, or a finger that comes down on the drawing never gets past
@@ -333,8 +481,8 @@ that is still loading.
   let edges = $state.raw<GraphEdge[]>([]);
   let graph = $state<GraphView>();
 
-  const keyOf = ({ source, target, type }: GraphEdge) =>
-    JSON.stringify([source, type, target]);
+  const keyOf = ({ source, target, type, label }: GraphEdge) =>
+    JSON.stringify([source, target, type, label]);
 
   async function open({ id }: GraphNode) {
     const more: { nodes: GraphNode[]; edges: GraphEdge[] } = await load(id);
@@ -386,11 +534,12 @@ passed over, and is marked again when it is back. Clear it yourself where a pane
   offer [two switches](#exact-and-case-sensitive) to find less.
   `findNodes(nodes, query, limit)` is the search for nodes alone. Both find what is in the `nodes` they are given: where `showNode` hides
   some in the graph, pass them `nodes.filter(isShown)`. A type that is no text is read as one, so in data that nobody has checked compare `String(node.type)`.
-- **`GraphLegend`** lists the types with samples from the same `graphStyle`. With `ontoggle` its entries are buttons; you hold
-  what is hidden, pass it to `hidden` and leave it out by `showNode` and `showEdge`. `typeLabels` gives the types [other words](#types-in-words), and `nodeTypes` and `edgeTypes` say which are listed.
+- **`GraphLegend`** lists the types and the [rules](#by-the-columns-of-your-data) with samples from the same `graphStyle`. With `ontoggle` the entries of types are buttons; you hold
+  what is hidden, and pass it to `hidden` of the legend and [of the graph](#hiding-types). `typeLabels` gives the types [other words](#types-in-words), and `nodeTypes` and `edgeTypes` say which are listed.
 - **`GraphLayoutChooser`** is a select of the `layouts` you offer. Pass what `onlayout` reports as `resolved`, and it names the layout that `auto` stands for.
 - **`GraphMinimap`**, between the tags of `GraphView`, is an overview in the corner of the drawing: each node is a dot, and a
-  frame shows what is in view. A press or a drag in it moves the view.
+  frame shows what is in view. A press or a drag in it moves the view: with it a view that has come closer can be moved
+  without dragging, by one click or tap.
 - **`GraphMenu`** is a menu with the keys that assistive technology expects. You hold where it is open:
 
   ```svelte
@@ -426,6 +575,62 @@ passed over, and is marked again when it is back. Clear it yourself where a pane
   menu itself has the focus, and Enter runs nothing. Items with one label cannot be told apart, so give each its own.
 
 - **What else you put between the tags** of `GraphView` lies over the drawing, positioned by your own rules.
+
+### Hiding types
+
+```svelte
+<script lang="ts">
+  import {
+    GraphLegend,
+    GraphSearch,
+    GraphView,
+    type GraphEdge,
+    type GraphHiddenTypes,
+    type GraphLegendEntry,
+    type GraphNode,
+  } from "@coding_doc/sveltekg";
+
+  let { nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] } = $props();
+  const graphStyle = {
+    nodeTypes: { organ: { shape: "square" }, region: { shape: "diamond" } },
+    edgeTypes: { part_of: { width: 3 } },
+  } as const;
+
+  let hidden = $state<GraphHiddenTypes>({});
+  let graph = $state<GraphView>();
+
+  function toggle({ kind, type }: GraphLegendEntry) {
+    const types = hidden[kind] ?? [];
+    const others = types.filter((one) => String(one) !== String(type));
+    const wasHidden = others.length < types.length;
+    hidden = { ...hidden, [kind]: wasHidden ? others : [...types, type] };
+  }
+
+  // The search finds what is in the nodes it is given. A type may be a number, which the legend has as a text
+  const isHidden = ({ type = "" }: GraphNode) =>
+    (hidden.node ?? []).some((one) => String(one) === String(type));
+  const shown = $derived(nodes.filter((node) => !isHidden(node)));
+</script>
+
+<GraphSearch nodes={shown} onchoose={({ id }) => graph?.flyTo(id)} />
+<GraphView
+  bind:this={graph}
+  {nodes}
+  {edges}
+  label="Anatomy"
+  {graphStyle}
+  {hidden}
+/>
+<GraphLegend {graphStyle} {hidden} ontoggle={toggle} />
+```
+
+- `hidden` is plain data, which your application can store. Check what comes back from a store before your own code reads it, as the search does here: the graph shows nothing where
+  it is unclear, but the legend and the search do not know that.
+- A text hides what has a style by it in `graphStyle`: `"1"` also the type 1, and an empty one what has no type. The number 1 hides only the number.
+  A type that is `null`, as databases have it, is one of its own: `null` in the list hides it, and with it what has no type.
+- An entry of the legend that comes from `graphStyle` stands for the text and the number, and is marked as hidden where the text is in the list. For types that are numbers pass them to
+  the legend as `nodeTypes` or `edgeTypes`.
+- What nobody may see must not be in `nodes` and `edges`: hiding takes it from view, not from the page.
 
 ### All parts together
 
@@ -685,11 +890,13 @@ They are reached through `bind:this`, in TypeScript with `let graph = $state<Gra
   ```
 
 - `toPng({ whole, scale, surface })` promises a `Blob`, a PNG picture of what is in view with its labels, or with `whole: true`
-  of the whole graph. `scale` is its pixels to one of the page, 2 if it is not given, and `surface: false` leaves the
-  background out. It is rejected with an `Error` that says why where there can be none: without WebGL2, without nodes, where the
+  of the whole graph. `scale` is its pixels to one of the page, before any CSS `zoom` or `transform`, 2 if it is not given, and `surface: false` leaves the
+  background out. It is rejected with an `Error` that says why where there can be none: without WebGL2, without nodes, while the graph has no size as under `display: none`, where the
   drawing could not be loaded or a filter failed, while the browser has taken the drawing away, once the graph has left the page, or in a size
   that the browser cannot make. So await it before you take the graph away. While the notice stands that the
   graph is being arranged it waits for the end of that, which for a graph that is hidden comes only once it is shown.
+  In rare cases Chromium was asked for a picture and it never came. So after ten seconds, or later for more than 24 million pixels, it is written another way,
+  for which the page stands still: about a tenth of a second for a usual picture, and up to some seconds for a very large one.
 
 ```js
 const picture = await graph.toPng({ whole: true });
@@ -698,16 +905,6 @@ link.href = URL.createObjectURL(picture);
 link.download = "graph.png";
 link.click();
 URL.revokeObjectURL(link.href);
-```
-
-In rare cases Chromium never answers when it is asked for a picture, and the promise stays open. So do not let your user wait
-without an end:
-
-```ts
-const late = new Promise<never>((_, reject) => {
-  setTimeout(() => reject(new Error("The picture took too long.")), 30_000);
-});
-const picture = await Promise.race([graph.toPng({ whole: true }), late]);
 ```
 
 The view goes with the graph while it settles, until the user presses the drawing or the overview map, or zooms, and again
@@ -742,13 +939,18 @@ With `prefers-reduced-motion` nothing glides, and a notice stands until a `force
 
 ## What it costs
 
-`GraphView` adds about 24 kB to a small page that is built with Svelte (compressed), and `GraphLegend` 2 more. The drawing and the
-layouts, about 173 kB, are loaded when a graph is shown.
+`GraphView` adds about 27 kB to a small page that is built with Svelte (compressed), and `GraphLegend` 2 more. The drawing and the
+layouts, about 174 kB, are loaded when a graph is shown.
 
 It is drawn with WebGL2 by [sigma](https://www.sigmajs.org/), for graphs of a few thousand nodes. On a fast Mac 2,000 are on the screen
 with their labels in less than half a second, 5,000 in less than one. On Windows the first graph that a browser shows takes longer,
 about 1.4 seconds without a graphics card, since the drawing's programs are made for it first. `force` then goes on settling, for
 about 3 seconds at 2,000 and 7.5 at 5,000, and the names come at its end: until then only nodes that are hovered, selected, in the spotlight or current have theirs. The view moves smoothly at both; while it zooms, up to a third of the frames come late.
+
+A graph with a dashed or dotted line costs more to draw, which counts only without a graphics card, and one without any pays nothing. Tried in December 2026 on
+Windows without a card: the first picture came 2 to 4 % later. While the view was dragged there were 16 to 19 % fewer pictures a second in
+`hierarchy`, at 500 and at 2,000 nodes, up to 22 % in single runs, and at most 10 % fewer in `force`. Where the first such line comes into a graph that is
+shown already, the page stands still for about 0.9 seconds there, once.
 
 ## Where it was tried
 
@@ -836,7 +1038,7 @@ pane's height:
 /* The divider sets the height, as one of its own, by flex or by a grid */
 .pane {
   --skg-height: 100%;
-  height: 40vh;
+  height: max(40vh, 15rem);
 }
 ```
 
@@ -856,6 +1058,9 @@ pane's height:
   pane, a line of your own above the graph has its room first.
 - Write the percentage alone. A share of an element that has no height of its own, or one in a `calc()` with a length, counts as
   not set: the drawing then has 24rem.
+- Give the pane a least height, as the 15rem above, and the divider too: a share of the window is little on a page zoomed to 400 %.
+  In a drawing lower than about 120 pixels nodes become too small to be seen, and one lower than 60 is upside down.
+- With `controls="below"` the buttons have a line of their own there, and no name is covered by them.
 - While the divider moves, the graph is drawn for each size and laid out for none. The whole stays in view until the user
   moves the view; then theirs is kept.
 - `direction` is `auto` if you leave it out of `layoutOptions`: a hierarchy is laid out for the shape the pane has at that
@@ -864,76 +1069,15 @@ pane's height:
   step. The graph is then laid out for the new shape and shown whole. That gives up where nodes were dragged to and the
   view that the user had, so do not call it for each step of a divider.
 
-**Names that stay away after a change of size.** When the drawing becomes smaller and then as large as before, some names
-can stay away, in a crowded graph up to half of them: after a window was narrow for a while, by a divider, or in a pane like
-this one when "Graph as text" is opened and closed. The nodes are all there, and the text has every name. Zooming in brings
-names back, `fit()` does not, and `relayout()` brings them back in a graph that has not grown. This has it called once the
-size has come to rest:
-
-```svelte
-<script lang="ts">
-  import {
-    GraphView,
-    type GraphEdge,
-    type GraphNode,
-  } from "@coding_doc/sveltekg";
-
-  const { nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] } = $props();
-  let graph = $state<GraphView>();
-  let waiting: ReturnType<typeof setTimeout> | undefined;
-
-  // Not for each size on the way: once none has come for a while
-  function relayoutAtRest() {
-    clearTimeout(waiting);
-    waiting = setTimeout(() => graph?.relayout(), 300);
-  }
-
-  // A menu that opens tells of it by the same event
-  function hearText({ target }: Event) {
-    if (target instanceof HTMLDetailsElement) relayoutAtRest();
-  }
-
-  function hearSize(pane: HTMLElement) {
-    let last = "";
-    const observer = new ResizeObserver(() => {
-      const size = `${pane.clientWidth} x ${pane.clientHeight}`;
-      // A pane that is hidden has no size, and mostly the same as before when it is shown again
-      if (pane.clientWidth === 0 || size === last) return;
-      if (last) relayoutAtRest();
-      last = size;
-    });
-    observer.observe(pane);
-    return () => {
-      observer.disconnect();
-      clearTimeout(waiting);
-    };
-  }
-</script>
-
-<!-- "Graph as text", opened or closed, changes the drawing's height and not the pane's -->
-<div class="pane" {@attach hearSize} ontogglecapture={hearText}>
-  <GraphView
-    bind:this={graph}
-    {nodes}
-    {edges}
-    label="Anatomy"
-    layout="radial"
-  />
-</div>
-```
-
-It gives up dragged nodes and the user's own view each time. A graph that has grown, as by opened nodes, is then laid out as
-if it were the first: its picture can be quite another one, with fewer names or with more. Where that matters, offer a
-button that calls `relayout()` in place of this.
-
 **At another scale, and in a shadow root.** The page may be zoomed, moved to another screen, or show the graph larger or smaller by
-CSS `zoom` or `transform: scale()`; a rotated one is not reckoned with. Under `zoom` hand `GraphMenu` a
+CSS `zoom` or `transform: scale()`; a rotated one is not reckoned with. Enlarged by CSS the drawing is
+a little soft; enlarged by the browser's own zoom it is sharp. Under `zoom` hand `GraphMenu` a
 point that is divided by it, as it stands at its point times the zoom of what it is in. In an open shadow root, import the stylesheet there;
 in a closed one clicks on the drawing do nothing.
 
 **A graph that is hidden, or gets another shape.** Hide it by CSS, as with `display: none`, and not by `{#if}`, which forgets where
 nodes were dragged to, the view, the node the keyboard was on and whether the text is open. When the drawing gets another shape, a graph
-that is shown whole is so again, but its nodes keep their arrangement, and some names can stay away (see above). `relayout()` makes one for the new shape, and takes
+that is shown whole is so again, but its nodes keep their arrangement, and the names are chosen anew for each size that stays: some change their side, and none stays away because the last size had less room. `relayout()` makes one for the new shape, and takes
 dragged nodes back.
 
 The graph and its parts follow the page's `color-scheme`, also when it changes while they are shown; a page that sets none is
@@ -941,17 +1085,18 @@ light, whatever the reader's system says. On a dark page the drawing, the overvi
 dark surface, `#181818`, and the labels are white. The default colours of nodes and edges are the same on both: they stand
 out from either by more than 3 to 1. What you set stays as you set it:
 
-- The colours of `graphStyle`, `nodeStyle` and `edgeStyle` are the same on both surfaces. Choose some that show on both, or
-  pass another `graphStyle` on a dark page.
+- A plain colour of `graphStyle`, `nodeStyle` or `edgeStyle` is the same on both surfaces. Choose some that show on both, or
+  give [a pair](#a-colour-for-light-and-one-for-dark).
 - `--skg-drawing: #ffffff` alone keeps the whole drawing light on a dark page: labels that you do not set are then black.
   They are black or white on a dark page, whichever is read better on your surface.
 - `--skg-label` alone has a dark page's drawing white under dark labels and dark under light ones.
 - On a light page neither token changes the other: for a dark drawing there set both.
-- `--skg-drawing: Canvas` is the page's own surface. With `transparent` the drawing cannot tell what is under it: nodes that
-  are hovered or muted, and the edges, then look as on a light one, and the labels are white on a dark page: set `--skg-label`
-  with it. So they are too in a picture of `toPng` without its surface.
+- `--skg-drawing: Canvas` is the page's own surface. With `transparent` the drawing cannot tell what is under it, and
+  goes by its labels, which are white on a dark page: nodes that are hovered or muted, the edges and the pairs then look as on a dark
+  one. Where the page is otherwise than its scheme, set `--skg-label` too. A picture of `toPng` without its surface has the colours of the drawing.
 
-In Chrome and Edge before 123 and Safari before 17.5, which lack CSS `light-dark()`, the drawing stays light.
+In Chrome and Edge before 123 and Safari before 17.5, which lack CSS `light-dark()`, the drawing stays light. There neither token goes by the other: on a dark page
+set `--skg-drawing` and `--skg-label` both, or names can have the colour of their ground, and give no token a `light-dark()` of your own.
 
 The class `skg-minimap` is for you, to put the overview map elsewhere or give it another size. Set its width and its height: with one
 of them the other goes with it, in the proportion of 20 to 13. The other `skg-*` classes are the
@@ -1007,5 +1152,6 @@ up to 5,000 nodes and edges together and up to 500,000 letters, counted as they 
 1,000 letters, and a type, the label of an edge and a name at the other end of one with their first 200. With 2,000 nodes and 3,000 edges that is about 40 kB, compressed. A larger graph has its
 summary there, so put what matters of it in a `<noscript>` of your own if it is to be read without a script. The buttons over the
 drawing come with the script, the room for it is kept from the start, and the drawing is `aria-busy` until it is there. Where
-scripts are off the drawing, the search and the choice of layouts are hidden, and the text can be opened. A legend
+scripts are off the drawing, the search and the choice of layouts are hidden, and the text can be opened. Chrome and Edge before 120 leave them there, and
+they do nothing. A legend
 stays to be read, and where it filters its buttons do nothing.

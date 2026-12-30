@@ -8,6 +8,7 @@ import type {
   GraphLayout,
   GraphLayoutChooserMessages,
   GraphLegendEntry,
+  GraphHiddenTypes,
   GraphLegendMessages,
   GraphMenuItem,
   GraphNode,
@@ -99,6 +100,12 @@ export interface GraphViewProps<
   showNode?: ((node: Node) => boolean) | undefined;
   /** Hides edges, as `showNode` does nodes */
   showEdge?: ((edge: Edge) => boolean) | undefined;
+  /**
+   * Hides the nodes and the edges of these types, beside `showNode` and `showEdge`: what one of the three hides is hidden. `GraphLegend`
+   * takes the same object. Missing or `null`, it hides nothing. Where it is unclear, as with a field of another name, an object of a class, or anything but an
+   * array or a `Set` of types, nothing of the graph is shown, and `ondataissue` hears of `failed-filter`. It protects nothing: the page has all the data
+   */
+  hidden?: GraphHiddenTypes | undefined;
   /** Whether a node can be dragged; it then stays there until the next layout. True by default */
   draggable?: boolean | undefined;
   /**
@@ -108,8 +115,11 @@ export interface GraphViewProps<
    * all on a phone: one finger that comes down on the drawing would not get past it. It may change at any time
    */
   gestures?: "drawing" | "shared" | undefined;
-  /** Whether the buttons to zoom and to show the whole graph are over the drawing. True by default */
-  controls?: boolean | undefined;
+  /**
+   * The buttons to zoom and to show the whole graph: over the drawing with `true`, the default, or in a line under it, where
+   * they cover nothing, with `below`. `false` takes them away
+   */
+  controls?: boolean | "below" | undefined;
   /** Lies over the drawing, where there can be one: `GraphMinimap`, or elements of the application's own */
   children?: Snippet | undefined;
   /**
@@ -159,14 +169,9 @@ export interface GraphLegendProps {
   edgeTypes?: readonly string[] | undefined;
   /** The text of a type, which is the type itself where there is none. `GraphView` takes the same */
   typeLabels?: GraphTypeLabels | undefined;
-  /** The types that are not shown. The application holds them, and hides them by `showNode` and `showEdge` */
-  hidden?:
-    | {
-        readonly node?: readonly string[] | undefined;
-        readonly edge?: readonly string[] | undefined;
-      }
-    | undefined;
-  /** With it each entry is a button that shows and hides its type; it changes nothing by itself */
+  /** The types that are not shown. The application holds them, and gives them to `GraphView` too */
+  hidden?: GraphHiddenTypes | undefined;
+  /** With it each entry of a type is a button that shows and hides that type, and those of rules are none; it changes nothing by itself */
   ontoggle?: ((entry: GraphLegendEntry) => void) | undefined;
   /** Replaces the component's own words, each on its own */
   messages?: SomeOf<GraphLegendMessages> | undefined;

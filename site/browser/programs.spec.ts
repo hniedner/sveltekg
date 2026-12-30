@@ -57,6 +57,40 @@ test("the browser has all programs of the drawing to make before the page waits 
   expect(errors).toEqual([]);
 });
 
+test("the programs that a drawing is given with its first dashed line are made side by side too, and one that begins with such a line makes them once", async ({
+  page,
+}) => {
+  await page.addInitScript(countPrograms);
+  const drawing = page.getByRole("img", { name: /^Dashes: / });
+  const counted = () =>
+    page.evaluate(() => (window as unknown as { counted: Counted }).counted);
+  const drawn = () =>
+    expect.poll(() => look(drawing)).toMatchObject({ anywhere: true });
+  await page.goto("/?case=dashes-ranks");
+  await drawn();
+  const dashed = await counted();
+  expect(dashed.atFirstWait).toBe(dashed.begun);
+
+  await page.goto("/?case=dashes");
+  await drawn();
+  expect((await counted()).begun).toBe(dashed.begun);
+  await page.evaluate(() =>
+    Object.assign((window as unknown as { counted: Counted }).counted, {
+      begun: 0,
+      atFirstWait: undefined,
+    }),
+  );
+  await page.getByRole("button", { name: "Dashes" }).click();
+  await expect.poll(async () => (await counted()).begun).toBeGreaterThan(1);
+  const late = await counted();
+  expect(late.atFirstWait).toBe(late.begun);
+  // What stood in for the browser's own ways of making programs has gone again
+  const left = await page.evaluate(() =>
+    Object.keys(document.querySelector("canvas")!.getContext("webgl2")!),
+  );
+  expect(left).toEqual([]);
+});
+
 // Run in the page before it opens
 function keepSources() {
   const sources: string[] = [];
