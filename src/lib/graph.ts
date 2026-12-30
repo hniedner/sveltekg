@@ -46,6 +46,8 @@ export interface DrawnEdge {
   readonly full: number;
   /** Whether it has gaps */
   readonly line: LineKind;
+  /** Whether strokes are drawn across it, as across those of its kind (struck.ts) */
+  readonly mark?: "struck" | undefined;
   readonly path: "line" | "curved" | "ranks" | "round";
   readonly curvature?: number | undefined;
   /** Of an edge along the ranks of a layout (path-one.ts) */

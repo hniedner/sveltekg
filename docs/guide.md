@@ -52,6 +52,7 @@ answer for a single one, [rules](#by-the-columns-of-your-data) make a look of a 
   The wider the line, the longer its dashes, from a width of 1 pixel up to one of 4.
   On a page zoomed out to 50 % on an ordinary screen a thin solid line can look broken too, so tell the types apart by colour as well.
   What it [costs](#what-it-costs) counts only without a graphics card.
+- A type of edge can also have a `mark`, for [a relation that does not hold](#a-relation-that-does-not-hold).
 - Colours are hex, or `rgb()` with commas: the drawing is no HTML and knows no CSS variable. A pair of them, as
   `{ light: "#1d4ed8", dark: "#93c5fd" }`, is one [for a light and one for a dark ground](#a-colour-for-light-and-one-for-dark).
 - Sizes are pixels wherever there is room. In a crowd all things are drawn smaller together, down to dots, and grow to
@@ -115,6 +116,38 @@ what `nodeStyle` and `edgeStyle` answer.
   hiding changes no name.
 - An edge with a `label` of its own keeps that.
 - `messages.node`, `messages.leaving` and `messages.arriving` are given these words, not the type itself.
+
+### A relation that does not hold
+
+The name of a relation that does not hold must itself say "not", as `typeLabels` with
+`edge: { excludes: "does not have the finding" }` does: a reader who hears the graph, or searches it, has no more than the
+name. `mark: "struck"` in `graphStyle.edgeTypes` then shows it to the eye too, for colour alone does not say it:
+
+```svelte
+<script lang="ts">
+  import { GraphLegend, GraphView } from "@coding_doc/sveltekg";
+
+  let { nodes, edges } = $props();
+  const graphStyle = {
+    edgeTypes: { excludes: { color: "#b91c1c", mark: "struck" } },
+  } as const;
+  const typeLabels = { edge: { excludes: "does not have the finding" } };
+</script>
+
+<GraphView {nodes} {edges} label="Findings" {graphStyle} {typeLabels} />
+<GraphLegend {graphStyle} {typeLabels} />
+```
+
+Wrong: `mark: "struck"` on a type that is called "has the finding". The strokes are seen only, so whoever hears the graph
+takes the relation to hold. Call it "does not have the finding".
+
+- Each line of the type has two short slanted strokes across it near its arrow head, in the colour that the line has at
+  the moment, also on a dashed or dotted line. A line that is too short for them has them in its middle. Zoomed out, or in
+  a crowd, they are smaller, as the arrow heads are.
+- They are in the pictures of [`toPng`](#methods) and in the sample of the legend, not on the overview map. A name that is
+  written on a line may cover them, and says what they say.
+- A mark is one of a type: `edge`, a rule, `states` and `edgeStyle` have none. Another value than `"struck"` is told to
+  `ondataissue` as `unusable-style` and counts as none. `writeLook` and `readLook` keep it.
 
 ### By the columns of your data
 

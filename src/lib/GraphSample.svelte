@@ -2,13 +2,14 @@
   import type { Sided } from "./ground.ts";
   import { KINDS } from "./line-kinds.js";
   import { outlineOf } from "./outline.js";
+  import { INK, reachOfStrokes, strokesAt } from "./strokes.js";
   import type { EdgeStyle, NodeStyle } from "./types.ts";
 
   interface Props {
     /** Of a node or of an edge */
     sample: {
       node?: Sided<NodeStyle>;
-      edge?: Sided<EdgeStyle>;
+      edge?: Sided<EdgeStyle> & { readonly mark?: "struck" | undefined };
       share?: number;
     };
   }
@@ -60,5 +61,15 @@
       stroke-dasharray={dashesOf(edge, width)}
     />
     <path d="M27 {-half}L38 0L27 {half}Z" fill={edge.color} />
+    {#if edge.mark}
+      <!-- About the middle of what the line has before its head -->
+      {#each strokesAt(reachOfStrokes(width)) as [from, to] (from.along)}
+        <path
+          d="M{17 + from.along} {from.across}L{17 + to.along} {to.across}"
+          stroke={edge.color}
+          stroke-width={INK}
+        />
+      {/each}
+    {/if}
   </svg>
 {/if}

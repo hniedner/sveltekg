@@ -131,6 +131,21 @@ const givenEdgeStyle = (
     report,
   );
 
+type KindStyle = NonNullable<GraphStyle["edgeTypes"]>[string];
+type Marked = Pick<KindStyle, "mark">;
+
+// Read from the style of its type alone: a mark says something of a kind, not of one edge
+const markOf = (
+  { type }: GraphEdge,
+  { graphStyle }: StyleRules,
+  report: Report,
+): Marked =>
+  usable<KindStyle>(
+    ["mark"],
+    [ofType(read(graphStyle, "edgeTypes", report), type, report)],
+    report,
+  );
+
 /** What each state changes */
 export interface StateStyles {
   readonly node: Readonly<
@@ -218,7 +233,7 @@ function statesFor(
 /** The styles of a graph's nodes and edges, each in the order of the data */
 export interface Styles {
   readonly nodes: readonly NodeStyle[];
-  readonly edges: readonly EdgeStyle[];
+  readonly edges: readonly (EdgeStyle & Marked)[];
   /** What of the edges' styles is the application's own */
   readonly given: readonly Partial<EdgeStyle>[];
   /** The radius of a node without a style by its type or of its own */
@@ -281,7 +296,11 @@ export function resolveStyles(
     nodes: nodes.map((node) =>
       resolveNodeStyle(node, rules, report, failed, ruled.node),
     ),
-    edges: given.map((own) => ({ ...EDGE, ...own })),
+    edges: given.map((own, index) => ({
+      ...EDGE,
+      ...own,
+      ...markOf(edges[index], rules, report),
+    })),
     given,
     // What cannot be used in it is told for each node already
     size: merge(NODE, [[read(rules.graphStyle, "node", unheard)]], unheard)

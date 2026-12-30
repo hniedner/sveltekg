@@ -21,13 +21,15 @@ const [OUT, BACK] = [MIDDLE - ASIDE, MIDDLE + ASIDE].map((angle) => ({
   y: FAR * Math.sin(angle),
 }));
 
+/** Where a loop is at `t`, of one whose tip is one away from the middle of its node; y grows upwards */
+export const loopAt = (t: number, axis: "x" | "y"): number =>
+  3 * t * (1 - t) * ((1 - t) * OUT[axis] + t * BACK[axis]);
+
 // Of one whose tip is one away
 function lengthOfLoop(): number {
   const pieces = 16;
-  const at = (t: number, axis: "x" | "y") =>
-    3 * t * (1 - t) * ((1 - t) * OUT[axis] + t * BACK[axis]);
   const chord = (i: number, axis: "x" | "y") =>
-    at((i + 1) / pieces, axis) - at(i / pieces, axis);
+    loopAt((i + 1) / pieces, axis) - loopAt(i / pieces, axis);
   let long = 0;
   for (let i = 0; i < pieces; i += 1)
     long += Math.hypot(chord(i, "x"), chord(i, "y"));
