@@ -90,3 +90,15 @@ export function boxOf(ring: Ring) {
     bottom: Math.max(...ys),
   };
 }
+
+/** The two ends of each stroke of an open path, which has one straight line after each `M`: another path throws */
+export function segmentsOf(path: string): [from: Point, to: Point][] {
+  return path
+    .split(/(?=M)/)
+    .filter((part) => part.trim())
+    .map((part) => {
+      const ring = ringOf(part.trim());
+      if (ring.length !== 2) throw new Error(`no such stroke: ${part}`);
+      return [ring[0], ring[1]];
+    });
+}

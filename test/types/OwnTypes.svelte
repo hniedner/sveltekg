@@ -27,6 +27,8 @@
     type GraphPlace,
     type GraphSearchMessages,
     type GraphSearchProps,
+    type GraphStyle,
+    type EdgeRule,
     type GraphTypeLabels,
     type GraphViewMessages,
     type GraphViewProps,
@@ -163,6 +165,26 @@
     Same<GraphMenuProps, ComponentProps<typeof GraphMenu>>,
     Same<GraphLayoutChooserProps, ComponentProps<typeof GraphLayoutChooser>>,
   ] = [true, true, true, true, true];
+  // A mark belongs to a kind of relation, and is refused anywhere else
+  const struck: GraphStyle = {
+    edgeTypes: {
+      excludes: { mark: "struck", line: "dashed" },
+      is_a: { mark: undefined },
+    },
+  };
+  type Kinds = NonNullable<GraphStyle["edgeTypes"]>;
+  type Mark = NonNullable<NonNullable<Kinds[string]>["mark"]>;
+  const marks: Mark extends "struck" ? true : false = true;
+  type IsMarked<Style> = "mark" extends keyof NonNullable<Style> ? true : false;
+  type OfRule = Extract<EdgeRule, { values: object }>["values"][string];
+  type OfStates = NonNullable<NonNullable<GraphStyle["states"]>["edge"]>;
+  type OfFunction = ReturnType<NonNullable<GraphViewProps["edgeStyle"]>>;
+  const elsewhere: [
+    IsMarked<GraphStyle["edge"]>,
+    IsMarked<OfRule>,
+    IsMarked<OfStates["muted"]>,
+    IsMarked<OfFunction>,
+  ] = [false, false, false, false];
   // A word that a translation may not have yet leaves the component its own
   const maybe = undefined as string | undefined;
   const maybeCount = undefined as ((count: number) => string) | undefined;
@@ -177,6 +199,8 @@
 </script>
 
 <p>{chosen?.data.synonyms.join()} {codes.join()} {changeable} {same}</p>
+<p>{marks} {elsewhere}</p>
+<GraphLegend graphStyle={struck} />
 <GraphMenu {...menuProps} at={point} />
 <GraphView {...viewProps} />
 <GraphView {...plainProps} />

@@ -71,6 +71,11 @@ button:not([class]) {
 .map-beside .skg-minimap {
   inset: 0 auto auto 100%;
 }
+/* Lines of their full size, with room around them: Marks.svelte */
+.marks {
+  --skg-height: 560px;
+  width: 900px;
+}
 /* Over the drawing, in a corner that the package leaves free */
 .own-child {
   position: absolute;
