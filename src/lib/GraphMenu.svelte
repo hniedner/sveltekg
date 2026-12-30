@@ -3,7 +3,7 @@
 A menu for a node, an edge or the background. Its props are {@link GraphMenuProps}.
 -->
 <script lang="ts">
-  import { flushSync } from "svelte";
+  import { flushSync, untrack } from "svelte";
   import { isShort, listOf, textIn } from "./data.js";
   import { isFocusLost, lend } from "./focus.js";
   import { kept } from "./label-text.js";
@@ -70,6 +70,8 @@ A menu for a node, an edge or the background. Its props are {@link GraphMenuProp
     const view = opener?.closest<HTMLElement>(".skg");
     // In the browser's top layer nothing around it can cut it off
     element.showPopover();
+    // Also where that is done already: until now it had no size
+    untrack(() => place(element, point));
     enter();
     const { scrollX, scrollY } = window;
     const isOutside = (event: Event) => !event.composedPath().includes(element);

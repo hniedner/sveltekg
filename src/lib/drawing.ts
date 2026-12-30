@@ -38,7 +38,7 @@ import { ONE, pathOne } from "./path-one.js";
 import { pictures } from "./picture.js";
 import { beginAll } from "./programs.js";
 import { mapped } from "./mapped.js";
-import { middleOf, PADDING } from "./room.js";
+import { PADDING } from "./room.js";
 import { view } from "./view.js";
 
 // Those that every drawing begins with
@@ -235,13 +235,13 @@ function make(
 function write(
   sigma: Drawn,
   container: HTMLElement,
-  { share }: Pick<ReturnType<typeof view>, "share">,
+  { share, middle }: Pick<ReturnType<typeof view>, "share" | "middle">,
 ): ReturnType<typeof labels> {
   const written = labels(sigma.createCanvas("labels"), {
     element: container,
     sigma,
     share,
-    middle: () => middleOf(sigma.getCustomBBox()),
+    middle,
     covers: () => coversOf(container),
     redraw: () => sigma.scheduleRender(),
   });

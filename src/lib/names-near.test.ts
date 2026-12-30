@@ -65,3 +65,16 @@ test("in a narrow view, where all names stand in one column, they wait for their
   expect(names).toHaveLength(150);
   expect(names.filter(({ side }) => !side.startsWith("right"))).toEqual([]);
 });
+
+test("names that a part over the whole view keeps out have come as soon as the view is a little closer", () => {
+  const near = Array.from({ length: 6 }, (_, i) => `Neighbour ${i}`);
+  const star = {
+    nodes: ["Middle", ...near].map((label) => ({ id: label, label })),
+    edges: near.map((source) => ({ source, target: "Middle" })),
+  };
+  const view = { width: 800, height: 400 };
+  const covers = [{ x: 420, y: 0, width: 380, height: 400 }];
+  const it = wholeView(star, { layout: "radial", view, covers });
+  expect(it.names(1).length).toBeLessThan(7);
+  expect(it.names(1.02)).toHaveLength(7);
+});

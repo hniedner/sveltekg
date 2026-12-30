@@ -52,7 +52,10 @@ export interface Parts {
   readonly share: (ratio?: number) => number;
   /** The share of their size that letters have where the whole graph is seen */
   readonly letters: () => number;
-  /** The middle of the view that shows the whole graph, in the graph */
+  /**
+   * The middle of the view that shows the whole graph, in the graph. Without it no name is left out for want of room at the
+   * edges of that view
+   */
   readonly middle: () => Place | undefined;
   /** Whether names stand on pills */
   readonly isPills?: () => boolean;

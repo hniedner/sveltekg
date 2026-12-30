@@ -24,6 +24,8 @@ import type { Spot, Text } from "./spots.ts";
 
 // From one zoom that is looked at to the next, closer than whole: one comes just before twice and four times as close
 const STEP = 1.185;
+// The first of them: a name that had no room at the edge of the whole graph may have it as soon as the view is elsewhere
+const NEXT = 1.01;
 // So much closer a name that has found no place where its layout has left room takes another one over few lines at most:
 // where lines run through that room, views from here on would else have next to no names
 const SOON = 2;
@@ -104,7 +106,7 @@ export class Placing {
     // A name that comes to stand in full may be narrower than it was cut, which leaves more free for the others
     for (let i = 0; (yield* this.#board.inFull(whole)) && i < MORE; i += 1)
       yield* this.#atWhole();
-    this.#next = whole * STEP;
+    this.#next = whole * NEXT;
     if (this.#frame.isOpen) return;
     yield* this.#onGrounds(whole);
     const { names } = this.#graph;

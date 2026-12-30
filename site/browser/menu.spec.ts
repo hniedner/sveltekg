@@ -96,6 +96,18 @@ test("with room, it begins at the point where it is opened, also on a page that 
     .toBeLessThanOrEqual(8);
 });
 
+test("whose words change in the step that opens it, as with a node's name in them, it is all inside the window", async ({
+  page,
+}) => {
+  const at = { x: width - 5, y: height - 5 };
+  const { items } = await open(page, `&x=${at.x}&y=${at.y}&named`);
+  await expect(items.first()).toHaveText("Expand what is under Heart");
+  await expect.poll(async () => (await standing(page, at))?.out).toBe(0);
+  await expect
+    .poll(async () => (await standing(page, at))?.away)
+    .toBeLessThanOrEqual(8);
+});
+
 test("opened at a point outside the window, as below a button that is partly in view, it is inside", async ({
   page,
 }) => {

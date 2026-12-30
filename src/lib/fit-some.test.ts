@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import { fitter } from "./fit-some.ts";
 import { boxOf, type Place, type Places } from "./layout/place.ts";
 import { WHOLE } from "./measure.ts";
+import { middleOf } from "./room.ts";
 import {
   endAt,
   inLine,
@@ -174,6 +175,73 @@ test("in a graph that has changed the view waits for the nodes to arrive, and go
   seen.arrive(wide);
   expect(seen.glides).toHaveLength(before + 1);
   expect(margin(seen, SOME)).toBeGreaterThan(0);
+});
+
+test("the edges of the whole view count for names until the view is sent elsewhere in a graph that has changed, and again once that is shown whole", () => {
+  const { data, places } = rows(20);
+  const wide = spread(places, 3);
+  const asked: unknown[] = [];
+  const seen = staged(data, places, 10, {
+    reach: () => {
+      asked.push(seen.it.middle());
+      return [];
+    },
+  });
+  const middle = middleOf(boxOf(places));
+  seen.it.fitTo(SOME, true);
+  expect(asked).toContainEqual(middle);
+  seen.it.fit(places);
+  seen.show(data, places);
+  // The view is still that of the whole graph
+  expect(seen.it.middle()).toEqual(middle);
+  asked.length = 0;
+  seen.it.fitTo(SOME, true);
+  seen.arrive(wide, true);
+  expect(asked.length).toBeGreaterThan(1);
+  expect(asked.filter(Boolean)).toEqual([]);
+  expect(seen.it.middle()).toBeUndefined();
+  seen.it.fit(wide);
+  expect(seen.it.middle()).toEqual(middleOf(boxOf(wide)));
+});
+
+test("a user who moves the view after a change leaves the edges of the whole view as they are for names, wherever it was", () => {
+  const { data, places } = rows(20);
+  const seen = staged(data, places, 10);
+  const middle = middleOf(boxOf(places));
+  seen.show(data, places);
+  seen.it.press();
+  seen.it.leave();
+  expect(seen.it.middle()).toEqual(middle);
+  seen.it.fitTo(SOME, true);
+  seen.it.leave();
+  expect(seen.it.middle()).toBeUndefined();
+});
+
+test("nodes that need the whole view leave it its edges for names, also once the graph has changed", () => {
+  const { data, places } = rows(20);
+  const seen = staged(data, places, 10);
+  const middle = middleOf(boxOf(places));
+  seen.it.fitTo([...places.keys()].slice(1), true);
+  expect(seen.now()).toEqual(WHOLE);
+  seen.show(data, places);
+  expect(seen.it.middle()).toEqual(middle);
+  // As from where it was sent before
+  seen.it.fitTo(SOME, true);
+  expect(seen.it.middle()).toBeUndefined();
+  seen.it.fitTo([...places.keys()], true);
+  expect(seen.it.middle()).toEqual(middle);
+});
+
+test("a glimpse of the whole graph has edges for names, also while the view is elsewhere in a graph that has changed", () => {
+  const { data, places } = rows(20);
+  const seen = staged(data, places, 10);
+  seen.show(data, places);
+  seen.it.fitTo(SOME, true);
+  const wide = spread(places, 3);
+  const back = seen.it.glimpse(wide);
+  expect(seen.it.middle()).toEqual(middleOf(boxOf(wide)));
+  back();
+  expect(seen.it.middle()).toBeUndefined();
 });
 
 test("in a view of another size the nodes are fitted again, but not in one of the same, nor once the user has moved it", () => {
