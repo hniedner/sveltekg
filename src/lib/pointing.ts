@@ -341,8 +341,10 @@ class Lines implements Things<GraphEdge> {
   // It looks hovered by the library's own state
   look = (): void => undefined;
 
+  // Of one that the pointer has left nothing changes
   #hover(key: string | undefined, isHovered: boolean): void {
-    if (key !== undefined && this.#sigma.getGraph().hasEdge(key))
+    if (!this.#isUnder || key === undefined) return;
+    if (this.#sigma.getGraph().hasEdge(key))
       this.#sigma.setEdgeState(key, { isHovered });
   }
 
@@ -355,7 +357,6 @@ class Lines implements Things<GraphEdge> {
     const key = found && this.#keyFor(found.name);
     if (!found || key === found.key) return;
     this.#found = key === undefined ? undefined : { ...found, key };
-    if (!this.#isUnder) return;
     this.#hover(found.key, false);
     this.#hover(key, true);
   }
