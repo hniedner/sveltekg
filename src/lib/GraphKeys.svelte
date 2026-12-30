@@ -1,7 +1,6 @@
 <script lang="ts">
   import { tick, untrack, type Snippet } from "svelte";
   import type { Drawing } from "./drawing.ts";
-  import { isWithin } from "./in-view.js";
   import { meant, type Meant } from "./keys.js";
   import { nearest, nextNode, ON_SCREEN } from "./layout/direction.js";
   import type { Direction } from "./layout/direction.ts";
@@ -269,7 +268,7 @@
 
   // About the middle of the view, by which the current node may leave it. Where the user has left it behind, it stays there
   async function zoom({ id }: GraphNode, steps: number): Promise<void> {
-    const isKept = isWithin(drawing?.spot(id), box!);
+    const isKept = drawing?.isSeen(id);
     onzoom(steps);
     await tick();
     if (isKept && !arranging) drawing?.reveal(id, isStill());

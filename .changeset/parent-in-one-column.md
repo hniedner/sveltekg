@@ -12,7 +12,7 @@
 **The whole graph and lines that bend**
 
 - Before: Where a line bends further out than all nodes, as with several edges between two nodes at the edge of the graph or with `curved`, `fit()` and a picture of the whole graph cut it off.
-- Now: There is room for it, so such a graph is shown a little smaller. Only lines that bend very far, as the outer ones of ten or more between two nodes, are still cut off.
+- Now: There is room for it, so such a graph is shown a little smaller. Only lines that bend very far, as the outer ones of seven or more between two nodes at opposite ends of the graph, are still cut off.
 - Who notices: Pages with such lines.
 - What to do: Nothing.
 

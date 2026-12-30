@@ -45,6 +45,8 @@ export interface Drawing {
   pan(x: number, y: number, still: boolean): void;
   /** Brings a node that is drawn into view, away from its edges. Moves nothing where it already is */
   reveal(id: string, still: boolean): void;
+  /** Whether a node is in view, or will be at the end of a glide that is on its way */
+  isSeen(id: string): boolean;
   /** Where a node is drawn, in pixels from the top left corner; undefined when it is not */
   spot(id: string): Place | undefined;
   /** As `spot`, of all nodes that are drawn */

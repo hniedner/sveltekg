@@ -21,6 +21,7 @@ export interface View extends Pick<
   | "pan"
   | "center"
   | "reveal"
+  | "isSeen"
   | "stay"
   | "spot"
   | "spots"

@@ -16,12 +16,6 @@ export const isIn = (
   h = 0,
 ): boolean => isNear(x, w / 2, width) && isNear(y, h / 2, height);
 
-/** Whether a place, if there is one, is in view in an element */
-export const isWithin = (
-  at: Place | undefined,
-  { clientWidth: width, clientHeight: height }: Element,
-): boolean => at !== undefined && isIn(at, { width, height });
-
 const within = (at: number, long: number, view: number): number => {
   const half = FREE + long / 2;
   return 2 * half > view ? at : Math.min(view - half, Math.max(half, at));
