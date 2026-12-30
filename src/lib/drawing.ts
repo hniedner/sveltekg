@@ -17,6 +17,7 @@ import { Keys, nodeOf, putNode, type DrawnGraph } from "./graph.js";
 import { drawn, listen, listenToDrags } from "./drawing-events.js";
 import type { Drawing, DrawingEvents } from "./drawing-types.ts";
 import { noWiderThanDots } from "./arrow-head.js";
+import { middleOfWhole } from "./fit-some.js";
 import { followSize } from "./follow-size.js";
 import { labelsLater } from "./label-programs.js";
 import { labels } from "./labels.js";
@@ -38,7 +39,7 @@ import { ONE, pathOne } from "./path-one.js";
 import { pictures } from "./picture.js";
 import { beginAll } from "./programs.js";
 import { mapped } from "./mapped.js";
-import { middleOf, PADDING } from "./room.js";
+import { PADDING } from "./room.js";
 import { view } from "./view.js";
 
 // Those that every drawing begins with
@@ -241,7 +242,7 @@ function write(
     element: container,
     sigma,
     share,
-    middle: () => middleOf(sigma.getCustomBBox()),
+    middle: () => middleOfWhole(sigma),
     covers: () => coversOf(container),
     redraw: () => sigma.scheduleRender(),
   });

@@ -68,6 +68,17 @@ test("it stands at its point, before it where there is no room after it, and goe
   expect(standing()).toEqual({ left: "330px", top: "250px" });
 });
 
+test("it stands in the window too where its words change in the step that opens it, and with no size until it is open", async () => {
+  const sizes = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get");
+  sizes.mockImplementation(function (this: HTMLElement) {
+    return this.style.display === "block" ? 20 * this.children.length : 0;
+  });
+  const { rerender } = opened({ at: undefined });
+  const items = itemsOf("Expand Heart", "Copy Heart");
+  await rerender({ at: { x: 390, y: 290 }, items });
+  expect(standing().top).toBe("250px");
+});
+
 type Item = { -readonly [Part in keyof GraphMenuItem]: GraphMenuItem[Part] };
 
 // Its application changes them in place

@@ -22,6 +22,7 @@ import Lines from "./Lines.svelte";
 import ManyIds from "./ManyIds.svelte";
 import Menu from "./Menu.svelte";
 import MenuAlone from "./MenuAlone.svelte";
+import Opened from "./Opened.svelte";
 import OverviewMap from "./OverviewMap.svelte";
 import OwnLayout from "./OwnLayout.svelte";
 import Placed from "./Placed.svelte";
@@ -103,6 +104,7 @@ else if (page.startsWith("map"))
   mount(OverviewMap, { target: document.body, props: { page } });
 else if (page === "props")
   mount(Props, { target: document.body, props: { page } });
+else if (page === "opened") mount(Opened, { target: document.body });
 else if (page === "two") mount(Two, { target: document.body });
 else if (page.startsWith("radial-room"))
   mount(RadialRoom, { target: document.body, props: { page } });

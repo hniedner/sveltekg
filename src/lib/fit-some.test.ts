@@ -1,7 +1,7 @@
 // The view that has some of the nodes in it. The library is a fake that scales and limits as it does; what is seen then is
 // for the browser specs.
 import { expect, test } from "vitest";
-import { fitter } from "./fit-some.ts";
+import { fitter, middleOfWhole } from "./fit-some.ts";
 import { boxOf, type Place, type Places } from "./layout/place.ts";
 import { WHOLE } from "./measure.ts";
 import {
@@ -296,3 +296,28 @@ test.each([
     expect(cameraFor(one, other).ratio).toBeGreaterThan(1);
   },
 );
+
+test("the whole graph has its middle in the middle of the view, and none once a node stands beyond its edges", () => {
+  const nodes = new Map([
+    ["a", { x: 0, y: 0 }],
+    ["b", { x: 1, y: 0 }],
+  ]);
+  const { width, height } = SCREEN;
+  // One unit of the library's is as wide as the view, whose middle is at half of it
+  const sigma = {
+    getGraph: () => ({
+      nodes: () => [...nodes.keys()],
+      getNodeAttributes: (key: string) => nodes.get(key)!,
+    }),
+    getCustomBBox: () => ({ x: [0, 1], y: [-0.5, 0.5] }),
+    getDimensions: () => SCREEN,
+    graphToFramedGraph: (place: Place) => place,
+    framedGraphToViewport: ({ x, y }: Place) => ({
+      x: x * width,
+      y: height / 2 - y * width,
+    }),
+  } as unknown as Parameters<typeof middleOfWhole>[0];
+  expect(middleOfWhole(sigma)).toEqual({ x: 0.5, y: 0 });
+  nodes.set("c", { x: 0.5, y: 0.4 });
+  expect(middleOfWhole(sigma)).toBeUndefined();
+});
