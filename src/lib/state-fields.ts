@@ -18,10 +18,15 @@ export interface NodeState {
 export interface EdgeState {
   readonly isHovered: boolean;
   readonly muted: boolean;
+  /** It looks hovered from outside */
+  readonly pointed?: boolean;
+  readonly selected?: boolean;
 }
 
 // From the highest to the lowest
 const EDGE_STATES = [
+  ["selected", "selected"],
+  ["pointed", "hovered"],
   ["isHovered", "hovered"],
   ["muted", "muted"],
 ] as const;
@@ -67,6 +72,8 @@ export const borderShare = doubled(
 export const depth = (_: DrawnNode, { pointed, selected }: NodeState) =>
   pointed || selected ? "topNodes" : "nodes";
 
-/** So is the edge under the pointer, from node to node */
-export const edgeDepth = (_: DrawnEdge, { isHovered }: EdgeState) =>
-  isHovered ? "topEdges" : "edges";
+/** So is the edge under the pointer or pointed at, from node to node, and the chosen one */
+export const edgeDepth = (
+  _: DrawnEdge,
+  { isHovered, pointed, selected }: EdgeState,
+) => (isHovered || pointed || selected ? "topEdges" : "edges");

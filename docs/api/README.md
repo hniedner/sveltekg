@@ -204,6 +204,13 @@ A directed edge between two nodes, named by their ids. `type` selects its style.
 
 The application's own; the component reads the columns that a rule of `graphStyle` names, and no other
 
+##### id?
+
+> `readonly` `optional` **id?**: `string`
+
+Names the line, as for `selectedEdges` and `pointedEdge`: two edges that differ in their id alone are two lines. A
+text of less than 16,384 letters
+
 ##### label?
 
 > `readonly` `optional` **label?**: `string`
@@ -900,7 +907,7 @@ What a state changes, over every other style: muted, then hovered, then selected
 
 ###### edge?
 
-> `readonly` `optional` **edge?**: [`SomeOf`](#someof)\<`Record`\<`"hovered"` \| `"muted"`, [`SomeOf`](#someof)\<`Pick`\<[`EdgeStyle`](#edgestyle), `"color"` \| `"width"`\>\>\>\>
+> `readonly` `optional` **edge?**: [`SomeOf`](#someof)\<`Record`\<`"selected"` \| `"hovered"` \| `"muted"`, [`SomeOf`](#someof)\<`Pick`\<[`EdgeStyle`](#edgestyle), `"color"` \| `"width"`\>\>\>\>
 
 ###### node?
 
@@ -1023,6 +1030,31 @@ The accessible name of the drawing; `label` is the graph's own
 
 `string`
 
+##### edge
+
+> `readonly` **edge**: (`source`, `relation`, `target`) => `string`
+
+In the text, the name of the button for an edge, which `onedgeclick` adds: the whole statement. `relation` is its
+label, or its type as `typeLabels` has it, if it has one
+
+###### Parameters
+
+###### source
+
+`string`
+
+###### relation
+
+`string` \| `undefined`
+
+###### target
+
+`string`
+
+###### Returns
+
+`string`
+
 ##### empty
 
 > `readonly` **empty**: `string`
@@ -1113,7 +1145,8 @@ In place of a graph of which `hidden`, `showNode` or `showEdge` does not say wha
 
 > `readonly` **selected**: (`label`) => `string`
 
-In the text, the name of a node that is selected, where it is no button, which says so itself
+In the text, the name of a node that is selected, where it is no button, which says so itself; and that of the node
+that a chosen edge leads to, where the edge has no button
 
 ###### Parameters
 
@@ -1368,6 +1401,27 @@ warn in the console.
 
 `void`
 
+##### onedgeclick?
+
+> `optional` **onedgeclick?**: (`edge`, `click`) => `void`
+
+Called with the application's own edge object when its line in the drawing is clicked, for both clicks of a double
+click too, or its button in the graph as text, which this adds. A double click on a line zooms
+
+###### Parameters
+
+###### edge
+
+`Edge`
+
+###### click
+
+[`NodeClick`](#nodeclick)
+
+###### Returns
+
+`void`
+
 ##### onedgecontextmenu?
 
 > `optional` **onedgecontextmenu?**: (`edge`, `at`) => `void`
@@ -1383,6 +1437,24 @@ As `onnodecontextmenu`, of an edge: by the pointer alone
 ###### at
 
 [`MenuPoint`](#menupoint)
+
+###### Returns
+
+`void`
+
+##### onedgepoint?
+
+> `optional` **onedgepoint?**: (`edge`) => `void`
+
+Hears which edge's line the mouse or a pen is on, or undefined for none, once for each change, as `onnodepoint`
+does for nodes: a finger and the keyboard do not count. A node over a line wins. It ends with undefined when the line
+is gone or hidden
+
+###### Parameters
+
+###### edge
+
+`Edge` \| `undefined`
 
 ###### Returns
 
@@ -1487,6 +1559,13 @@ none when the node goes. So do not move the view from it
 
 `void`
 
+##### pointedEdge?
+
+> `optional` **pointedEdge?**: `string`
+
+The `id` of an edge whose line looks as if the pointer were over it, with its name. It moves no view and is not told
+to `onedgepoint`. An id that is unknown or hidden shows nothing
+
 ##### pointedNode?
 
 > `optional` **pointedNode?**: `string`
@@ -1499,6 +1578,14 @@ nothing, moves no view and is not told to `onnodepoint`. An id that is unknown o
 > `optional` **selected?**: readonly `string`[]
 
 The ids of the nodes drawn as selected. The application owns the selection: a click changes nothing by itself
+
+##### selectedEdges?
+
+> `optional` **selectedEdges?**: readonly `string`[]
+
+The `id`s of the edges drawn as chosen, over the other lines and with their names, in this order where not all
+names have room. The application owns the choice: a click changes nothing by itself. An id that is unknown or
+hidden does nothing
 
 ##### showEdge?
 
@@ -1812,7 +1899,7 @@ By the value as text: 1 and `"1"` are one, and `true` is `"true"`. A value that 
 
 ### DataIssue
 
-> **DataIssue**\<`Node`, `Edge`\> = \{ `kind`: `"unusable-node"`; `node`: `unknown`; \} \| \{ `edge`: `unknown`; `kind`: `"unusable-edge"`; \} \| \{ `kind`: `"duplicate-node"`; `node`: `Node`; \} \| \{ `edge`: `Edge`; `kind`: `"dangling-edge"`; \} \| \{ `kind`: `"unplaced-node"`; `node`: `Node`; \} \| \{ `error`: `unknown`; `kind`: `"failed-layout"`; \} \| \{ `error`: `unknown`; `kind`: `"failed-filter"`; \} \| \{ `error`: `unknown`; `kind`: `"failed-style"`; `of`: `Node` \| `Edge`; \} \| \{ `field`: `string`; `kind`: `"unusable-style"`; `of?`: `Node` \| `Edge`; `value`: `unknown`; \}
+> **DataIssue**\<`Node`, `Edge`\> = \{ `kind`: `"unusable-node"`; `node`: `unknown`; \} \| \{ `edge`: `unknown`; `kind`: `"unusable-edge"`; \} \| \{ `kind`: `"duplicate-node"`; `node`: `Node`; \} \| \{ `edge`: `Edge`; `kind`: `"unusable-edge-id"`; \} \| \{ `edge`: `Edge`; `kind`: `"duplicate-edge-id"`; \} \| \{ `edge`: `Edge`; `kind`: `"dangling-edge"`; \} \| \{ `kind`: `"unplaced-node"`; `node`: `Node`; \} \| \{ `error`: `unknown`; `kind`: `"failed-layout"`; \} \| \{ `error`: `unknown`; `kind`: `"failed-filter"`; \} \| \{ `error`: `unknown`; `kind`: `"failed-style"`; `of`: `Node` \| `Edge`; \} \| \{ `field`: `string`; `kind`: `"unusable-style"`; `of?`: `Node` \| `Edge`; `value`: `unknown`; \}
 
 Something in the application's data or styles that is not drawn as given
 
@@ -1849,6 +1936,22 @@ No object, or one of its fields cannot be read or written as text, or its type o
 \{ `kind`: `"duplicate-node"`; `node`: `Node`; \}
 
 Its id is taken: the first node with an id is drawn
+
+***
+
+##### Type Literal
+
+\{ `edge`: `Edge`; `kind`: `"unusable-edge-id"`; \}
+
+Its `id` is no text or number, or has 16,384 letters or more: it is drawn as an edge without one
+
+***
+
+##### Type Literal
+
+\{ `edge`: `Edge`; `kind`: `"duplicate-edge-id"`; \}
+
+Another edge, not the same once more, had its `id`: both are drawn
 
 ***
 

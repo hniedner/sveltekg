@@ -14,6 +14,7 @@
   import type { Positions } from "./layout/positions.ts";
   import { teller } from "./issues.js";
   import { labelWayOf } from "./label-way.js";
+  import { followProps } from "./follow-props.svelte.js";
   import { follow } from "./layout/settle.js";
   import { menuOf, type Menus } from "./menu-press.js";
   import { prefersStill } from "./motion.js";
@@ -23,7 +24,6 @@
   import { handlersOf, Pointer } from "./pointer.js";
   import { isOne, laidBy, present, type Shown, type Wish } from "./present.js";
   import { optionsOf, start, untracked, type Stage } from "./stage.js";
-  import { marksOf } from "./states.js";
   import { hasDashes, resolveStyles } from "./style.js";
   import { areTyped, typeLabelsOf, viewWords } from "./type-labels.js";
   import type { GraphViewProps } from "./props.ts";
@@ -47,13 +47,9 @@
     edgeStyle,
     ondataissue,
     selected,
-    spotlight,
-    pointedNode,
     showNode,
     showEdge,
     hidden,
-    draggable,
-    gestures,
     controls,
     onnodeclick,
     onnodedblclick,
@@ -62,9 +58,11 @@
     onedgecontextmenu,
     onbackgroundcontextmenu,
     oncurrent,
-    onnodepoint,
+    onedgeclick,
     messages,
     children,
+    // As they are: what is read here is told to the drawing alone (follow-props.svelte.ts)
+    ...ofDrawing
   }: GraphViewProps<Node, Edge> = $props();
 
   // Each on its own first: props that are spread all count as changed when one of them is, and only a derived value
@@ -94,6 +92,7 @@
     }),
   );
   const chosen = $derived(keysIn(selected));
+  const chosenEdges = $derived(keysIn(ofDrawing.selectedEdges));
   const sameOptions = $derived(layoutOptions);
   const options = $derived(optionsOf(sameOptions));
   const givenLayout = $derived(layout ?? "auto");
@@ -191,6 +190,7 @@
     onnodeclick: forOwn(onnodeclick),
     onnodedblclick: forOwn(onnodedblclick),
     onbackgroundclick,
+    onedgeclick: forOwn(onedgeclick),
   }));
   const pointer = new Pointer(clicks);
 
@@ -277,21 +277,17 @@
     });
   });
 
-  // After the effect above: it marks what that has drawn
-  $effect(() => {
-    if (stage && !lost)
-      stage.drawing.mark(...marksOf(visible, { selected: chosen, spotlight }));
-  });
-  $effect(() => stage?.drawing.point(knownAs(pointedNode)));
-  $effect(() =>
-    stage?.drawing.setGestures(gestures ?? "drawing", draggable ?? true),
-  );
-
   const toBeSeen = $derived(arranging || lost ? undefined : stage?.drawing);
+  followProps(() => ofDrawing, {
+    drawing: () => stage?.drawing,
+    seen: () => toBeSeen,
+    kept: () => (lost ? undefined : stage?.drawing),
+    visible: () => visible,
+    selected: () => chosen,
+    selectedEdges: () => chosenEdges,
+    isClickable: () => !!onedgeclick,
+  });
   const unseen = () => !toBeSeen;
-  // The drawing itself, whichever callback it is
-  const heard = $derived(onnodepoint && toBeSeen);
-  $effect(() => heard?.onPoint((node) => onnodepoint?.(own(node))));
   setOver({ drawing: () => stage?.drawing, unseen, words: () => words });
 
   const pictures = new PicturesAsked(() => ({
@@ -360,6 +356,8 @@
       edgeLabels={typeLabelsOf(sameTypeLabels).edge}
       typed={areTyped(data)}
       selected={chosen}
+      selectedEdges={chosenEdges}
+      onedgeclick={onedgeclick && clicks.edge}
       onclick={onnodeclick && clicks.click}
       onmenu={menus.node}
       asked={textAsked}

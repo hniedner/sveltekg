@@ -1,6 +1,6 @@
 import type { Under } from "./drawing-types.ts";
 import type { Place } from "./layout/place.ts";
-import type { GraphNode } from "./types.ts";
+import type { GraphEdge, GraphNode } from "./types.ts";
 
 /** How a node was clicked */
 export interface NodeClick {
@@ -16,6 +16,7 @@ export interface Handlers {
   /** Answers whether anyone listens */
   readonly dblclick: (node: GraphNode, click: NodeClick) => boolean;
   readonly background: () => void;
+  readonly edge?: ((edge: GraphEdge, click: NodeClick) => void) | undefined;
 }
 
 interface Listens {
@@ -23,6 +24,7 @@ interface Listens {
   readonly onnodedblclick:
     ((node: GraphNode, click: NodeClick) => void) | undefined;
   readonly onbackgroundclick: (() => void) | undefined;
+  readonly onedgeclick: Handlers["edge"] | undefined;
 }
 
 /** What the application listens to by the time of a click */
@@ -34,13 +36,14 @@ export const handlersOf = (now: () => Listens): Handlers => ({
     return onnodedblclick !== undefined;
   },
   background: () => now().onbackgroundclick?.(),
+  edge: (edge, click) => now().onedgeclick?.(edge, click),
 });
 
 // In pixels, as far as the library lets a finger roll in a tap: a hand does not hold a pointer quite still
 export const STILL = 10;
 
 export const isAdditive = ({ ctrlKey, metaKey, shiftKey }: Click) =>
-  ctrlKey || metaKey || shiftKey;
+  Boolean(ctrlKey || metaKey || shiftKey);
 
 // No id is taken for an edge or the background
 function nameOf({ node, edge }: Under): string {
@@ -98,8 +101,10 @@ export class Pointer {
     const on = this.pressed;
     if (!on) return;
     this.#clicked = nameOf(on);
-    if (on.node) this.#handlers.click(on.node, { additive: isAdditive(event) });
-    else if (!on.edge) this.#handlers.background();
+    const how = { additive: isAdditive(event) };
+    if (on.node) this.#handlers.click(on.node, how);
+    else if (on.edge) this.#handlers.edge?.(on.edge, how);
+    else this.#handlers.background();
   }
 
   /** The same for the second time. `keep` stops the zoom */

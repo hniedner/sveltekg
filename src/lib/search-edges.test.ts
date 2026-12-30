@@ -472,7 +472,7 @@ test("a letter typed reads each field of the data once at most, and the arrows r
   await fireEvent.input(field(), { target: { value: "art" } });
   expect(options()).toHaveLength(4);
   // id, label and type of a node; the ends, label and type of an edge
-  expect(reads).toBeLessThanOrEqual(3 * nodes.length + 4 * edges.length);
+  expect(reads).toBeLessThanOrEqual(3 * nodes.length + 5 * edges.length);
   reads = 0;
   for (const key of ["ArrowDown", "ArrowDown", "ArrowDown", "ArrowUp"])
     await press(key);

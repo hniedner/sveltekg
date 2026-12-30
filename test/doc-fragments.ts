@@ -19,6 +19,7 @@ export const KEYS = {
   edges: "docs/guide.md / A search for edges / svelte 1",
   table: "docs/guide.md / Beside a table / svelte 1",
   pointed: "docs/guide.md / Beside a table / svelte 2",
+  lines: "docs/guide.md / Beside a table / svelte 3",
   around: "docs/guide.md / Methods / js 1",
   picture: "docs/guide.md / Methods / js 2",
   paneCss: "docs/guide.md / Size, tokens and classes / css 1",

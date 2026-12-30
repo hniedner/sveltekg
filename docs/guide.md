@@ -18,7 +18,7 @@ How to use the parts of `@coding_doc/sveltekg`. The [README](../README.md) has t
 
 ## Data
 
-Nodes need `id` and `label`, edges `source` and `target`; both may have a `type`, and an edge a `label`. Pass objects of your
+Nodes need `id` and `label`, edges `source` and `target`; both may have a `type`, and an edge a `label` and an `id`. Pass objects of your
 own types: `GraphView<Concept, Relation>` hands them back as they are. An `id` or a `type` that is a number, as from a database, is taken
 too, and stays another than the same as a text: 1 is not `"1"`, neither in an edge's `source` nor in `selected`. Only a [type that is hidden](#hiding-types) as a text goes for the number too. 0 and -0 are one. The types ask for texts, so in TypeScript it needs a cast.
 
@@ -26,7 +26,7 @@ Another array is other data. Keep one array while the data stays: an inline `[]`
 for `graphStyle` and the functions that answer for a node or an edge.
 
 `ondataissue` hears of what is not drawn as given: a record without an id that is a text or a number, or with a field of which no text can be made, one whose `id`, `type` or, of an edge, `label` has 16,384 letters or more, a
-repeated id, an edge without both its nodes, a style value that cannot be used, a style function or a layout that failed. Without it a development build warns in the console.
+repeated id of a node or of an edge, the `id` of an edge that cannot be used, an edge without both its nodes, a style value that cannot be used, a style function or a layout that failed. Without it a development build warns in the console.
 
 Where others decide how much data there is, limit the nodes and edges before you hand them over. The package draws all it is
 given, and the page stands still while it does: with 4,000 nodes and 79,000 edges one to two seconds on a fast Mac, in
@@ -35,11 +35,16 @@ given, and the page stands still while it does: with 4,000 nodes and 79,000 edge
 Two edges with the same ends, `type` and `label` are drawn as one line, in the style of the first, also where the one type is 1 and the other `"1"`; the text and the counts
 have both.
 
+An edge's `id` is a text or a number; it names the line, as for [`selectedEdges`](#state-and-events). Two edges that differ in
+their `id` alone are two lines, side by side, and a search finds both. Edges with the same `id`, ends, `type` and `label` are
+one line. An `id` of another kind, or with 16,384 letters or more, counts as none. An `id` that another edge had is told too,
+and both edges are drawn. An `id` changes nothing about where the nodes stand.
+
 ## Styles
 
 `graphStyle` sets the look of nodes (`shape`, `color`, `size`, `borderColor`, `borderWidth`) and edges (`color`, `width`,
 `curved`, `line`) for all (`node`, `edge`) and by type (`nodeTypes`, `edgeTypes`). `nodeStyle` and `edgeStyle` are functions that
-answer for a single one, [rules](#by-the-columns-of-your-data) make a look of a column of your data, and `graphStyle.states` sets how muted, hovered and selected ones look. Field by field the later of these wins: for all, by type, the rules from first to last, the function's answer, then muted, hovered and selected.
+answer for a single one, [rules](#by-the-columns-of-your-data) make a look of a column of your data, and `graphStyle.states` sets how muted, hovered and selected ones look. Field by field the later of these wins: for all, by type, the rules from first to last, the function's answer, then muted, hovered and selected. A chosen line (`states.edge.selected`, its `color` and `width`) is amber and 4 pixels wide unless you say otherwise.
 
 - Shapes are `circle`, `square`, `diamond`, `triangle`, `octagon` and `rectangle`.
 - `size` is a node's radius. It and `borderWidth` are used from 0.01 to 200 pixels, the `width` of an edge to 50, and both widths also as 0: a border is gone then, and an edge is as thin as a line can be drawn.
@@ -308,6 +313,9 @@ are written:
   name of a node has. Where many edges share a line, as in a large hierarchy, the pointer often meets another one than you
   meant; the one it met is drawn over the others from node to node. Closer up they can be told apart. The keyboard does not
   reach edges; the graph as text tells every relation.
+- A chosen edge and the one of `pointedEdge` show their names in the same way, whatever `labels` says. Where several are
+  chosen, no name lies over another one: that of the line under the pointer is written first, then that of `pointedEdge`,
+  then the others in the order of `selectedEdges`, and one without room is left out.
 - When a token changes its colour, the labels take it by themselves.
 
 ## Layouts
@@ -427,6 +435,14 @@ The application owns the state and passes it in: `selected` (ids; a node that is
 neighbours is muted), `pointedNode` (the id of a node that looks as if the pointer were over it), `showNode` and `showEdge` (what they hide keeps its place; they answer true or false at once, and protect nothing, since the page has all the data). It hears of `onnodeclick`,
 `onnodedblclick` and `onbackgroundclick`. The second argument of a click on a node says whether it is `additive`, with Ctrl, Cmd or Shift: for a selection of several. On a Mac a click with Ctrl is the secondary one, which asks for a menu: there it is Cmd or Shift. A node can be dragged and stays there until the next layout, unless `draggable={false}`. `controls={false}` takes the buttons to zoom away,
 and `controls="below"` puts them in a line under the drawing, where they cover nothing.
+
+Lines are chosen and pointed at as nodes are. `selectedEdges` takes the `id`s of the chosen edges, and `pointedEdge` the `id`
+of one whose line looks as if the pointer were over it. Both lines are drawn over the others, with their names. Neither
+moves anything, and an `id` that is unknown or hidden does nothing. `onedgeclick` hears of a click or a tap on a line, with your
+edge and `additive` as for a node. A click on a line is no click on the background, and a double click on it zooms. With
+`onedgeclick` the lines have the pointer cursor. `onedgepoint` hears of the line that the mouse or a pen is on, and of
+`undefined` when none is. A node over a line wins. A finger does not count, and the keyboard does not reach lines: it has the
+buttons in the [graph as text](#keyboard-and-text).
 
 `showNode` and `showEdge` answer `true` or `false`; `null` and nothing hide. With any other answer nothing of the graph is shown,
 as it is not known what is to be hidden, nor where one of them throws: a sentence stands in its place, on a server too, and
@@ -866,6 +882,71 @@ with both at once, keep one variable for what each side has told, and give each 
 SvelteDT's guide [Link the table with a second view](https://github.com/hniedner/sveltedt/blob/main/docs/guides/linked-views.md)
 goes on from here, with a server's rows and a search that both follow.
 
+**Lines and their rows.** A table may list relations instead. Give each edge an `id`, hold the chosen ones and the one that
+is pointed at once, and both sides show them:
+
+```svelte
+<script lang="ts">
+  import { GraphView, type GraphNode } from "@coding_doc/sveltekg";
+  import "@coding_doc/sveltekg/styles.css";
+
+  const nodes: GraphNode[] = [
+    { id: "heart", label: "Heart" },
+    { id: "valve", label: "Heart valve" },
+    { id: "chest", label: "Chest" },
+  ];
+  const edges = [
+    { id: "r1", source: "valve", target: "heart", label: "part of" },
+    { id: "r2", source: "heart", target: "chest", label: "located in" },
+  ];
+  const names = new Map(nodes.map(({ id, label }) => [id, label]));
+
+  let chosen = $state<string[]>([]);
+  let pointed = $state<string>();
+
+  function toggle(id: string) {
+    chosen = chosen.includes(id)
+      ? chosen.filter((one) => one !== id)
+      : [...chosen, id];
+  }
+</script>
+
+<table>
+  <caption>Relations</caption>
+  <tbody>
+    {#each edges as { id, source, target, label } (id)}
+      <tr
+        aria-current={pointed === id}
+        onpointerenter={() => (pointed = id)}
+        onpointerleave={() => (pointed = undefined)}
+      >
+        <td>
+          <button
+            type="button"
+            aria-pressed={chosen.includes(id)}
+            onclick={() => toggle(id)}
+          >
+            {names.get(source)}, {label}, {names.get(target)}
+          </button>
+        </td>
+      </tr>
+    {/each}
+  </tbody>
+</table>
+<GraphView
+  {nodes}
+  {edges}
+  label="Anatomy"
+  selectedEdges={chosen}
+  pointedEdge={pointed}
+  onedgeclick={({ id }) => toggle(id)}
+  onedgepoint={(edge) => (pointed = edge?.id)}
+/>
+```
+
+A button in the table chooses its line, and a click on a line presses the button of its row. The row and the line that are
+pointed at are marked on both sides.
+
 ## Methods
 
 They are reached through `bind:this`, in TypeScript with `let graph = $state<GraphView<Concept, Relation>>()`.
@@ -928,7 +1009,10 @@ of these buttons is a Tab stop, so a text with more than 20 has one before it th
 leads back to the summary, which opens and closes the text. Where the entry that has the focus goes, the entry in its place
 has it, and no button there: Enter and Space do nothing until the user goes on with Tab. A type, the label of an edge and a name at the other end of one are
 written with their first 200 letters, a name in its own entry with its first 1,000. With `onnodeclick` a node's name is a button too; without it the entry of a
-node that is `selected` says so in words. A double click has no
+node that is `selected` says so in words. With `onedgeclick` each edge has a button after the name of its target, in the
+entry of its source. The button is called by the whole statement, as "Heart, part of, Chest", which the message `edge`
+words, and with `selectedEdges` it says whether the edge is chosen. Without `onedgeclick` a chosen edge says so in words,
+by the message `selected` with the name of its target. A double click has no
 counterpart there, so offer what it does in another way as well, as in the menu.
 
 The open text is as long as it takes, so that the page's own search and scrolling work as in any text; it is closed at first where

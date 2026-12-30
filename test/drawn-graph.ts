@@ -6,7 +6,7 @@ import { vi } from "vitest";
 import type { Drawing, DrawingEvents } from "../src/lib/drawing-types.ts";
 import type { Place } from "../src/lib/layout/place.ts";
 import { UNSEEN, type Seen } from "../src/lib/layout/seen.ts";
-import type { GraphNode, GraphViewProps } from "../src/lib/index.ts";
+import type { GraphEdge, GraphNode, GraphViewProps } from "../src/lib/index.ts";
 import MapHost from "./MapHost.svelte";
 
 export const nodes = [
@@ -134,6 +134,8 @@ function noting(heard: string[]) {
   let given: string | undefined;
   let hearing: Parameters<Drawing["onPoint"]>[0] | undefined;
   let told: GraphNode | undefined;
+  let lines: Parameters<Drawing["markLines"]> | undefined;
+  let hearingLines: Parameters<Drawing["onPointLine"]>[0] | undefined;
   const spotOf = (id: string) =>
     ids.includes(id) ? places.get(id) : undefined;
   const note =
@@ -193,6 +195,12 @@ function noting(heard: string[]) {
     // Of the names alone, which this drawing has none of
     covered: () => void (covers += 1),
     current: () => undefined,
+    markLines: (...now) => (lines = now),
+    onPointLine(listener) {
+      hearingLines = listener;
+      return () => (hearingLines = undefined);
+    },
+    setClickableLines: () => undefined,
     point: (id) => (given = id),
     onPoint(listener) {
       hearing = listener;
@@ -229,6 +237,10 @@ function noting(heard: string[]) {
       hearing?.(node);
       return hearing !== undefined;
     },
+    /** The ids of the chosen lines and of the pointed one, as the drawing was told them last */
+    lines: () => lines,
+    /** The user points at the line of an edge of the data, or at none */
+    pointLine: (edge?: GraphEdge) => hearingLines?.(edge),
     /** The way of labels that the drawing was told last */
     way: () => way,
     /** The ids of the nodes that are marked so, and the numbers of the edges that are muted */
@@ -290,6 +302,8 @@ export async function drawings(on?: Browser) {
     covers: () => now().covers(),
     point: (node?: GraphNode) => now().point(node),
     way: () => now().way(),
+    lines: () => now().lines(),
+    pointLine: (edge?: GraphEdge) => now().pointLine(edge),
     loaded: async (count = 1): Promise<void> => {
       await waitFor(() => {
         if (made.length < count) throw new Error("no drawing yet");

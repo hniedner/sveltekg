@@ -152,6 +152,7 @@ test("a state that says a line changes nothing of the edge's, and nothing is tol
   expect(told).toEqual([]);
   expect(styled.states.edge).toEqual({
     hovered: { color: "#222222" },
+    selected: { color: "#d97706", width: 4 },
     muted: { color: "#222222" },
   });
   expect(kindsOf(styled)).toEqual(["dashed", "dashed", "dashed"]);

@@ -251,8 +251,15 @@ export class FakeSigma {
   setNodeState(key: string, state: object): void {
     this.states.set(key, { ...this.states.get(key), ...state });
   }
-  getEdgeState = () => ({ isHovered: false, muted: false });
-  setEdgeState = () => undefined;
+  // As of a node: a state that was set stays, and is what a line is drawn by
+  getEdgeState = (key?: string): { isHovered: boolean; muted: boolean } => ({
+    ...{ isHovered: false, muted: false },
+    ...this.states.get(`edge ${key}`),
+  });
+  setEdgeState = (key: string, state: object): void => {
+    const of = `edge ${key}`;
+    this.states.set(of, { ...this.states.get(of), ...state });
+  };
   kill(): void {
     this.isKilled = true;
     this.events.emit("kill");

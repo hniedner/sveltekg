@@ -1,12 +1,14 @@
 import { knownAs, type GraphData } from "./data.js";
 import { seenIn } from "./label-text.js";
 import { nameOfType } from "./type-labels.js";
-import type { GraphNode } from "./types.ts";
+import type { GraphEdge, GraphNode } from "./types.ts";
 
 /** The nodes at the other ends of the edges with one relation; parallel edges count each time */
 export interface TextGroup {
   readonly relation: string | undefined;
   readonly nodes: readonly GraphNode[];
+  /** The edge to each of them, where those are asked for */
+  readonly edges?: readonly GraphEdge[] | undefined;
 }
 
 export interface TextEntry {
@@ -15,29 +17,58 @@ export interface TextEntry {
   readonly arriving: readonly TextGroup[];
 }
 
-type Group = { relation: string | undefined; nodes: GraphNode[] };
+type Group = {
+  relation: string | undefined;
+  nodes: GraphNode[];
+  edges?: GraphEdge[];
+};
 type Groups = Map<string | undefined, Group>;
 
 function put(
   groups: Groups,
   relation: string | undefined,
   node: GraphNode,
+  edge?: GraphEdge,
 ): void {
   const key = knownAs(relation);
   const group = groups.get(key) ?? { relation, nodes: [] };
   groups.set(key, group);
   group.nodes.push(node);
+  if (edge) (group.edges ??= []).push(edge);
 }
 
 const listed = (groups: Groups): TextGroup[] => [...groups.values()];
 
+type Items = ReadonlyMap<
+  string,
+  { node: GraphNode; leaving: Groups; arriving: Groups }
+>;
+
+// An edge is read at both its ends
+function enter(
+  items: Items,
+  edge: GraphEdge,
+  edgeLabels: Readonly<Record<string, string>> | undefined,
+  withEdges: boolean,
+): void {
+  const from = items.get(edge.source)!;
+  const to = items.get(edge.target)!;
+  const relation =
+    (seenIn(edge.label) && edge.label) ||
+    nameOfType(edgeLabels, edge.type) ||
+    undefined;
+  put(from.leaving, relation, to.node, withEdges ? edge : undefined);
+  put(to.arriving, relation, from.node);
+}
+
 /**
  * The graph as text: each node with its edges, grouped by relation, all in the order of the data. `edgeLabels` are the
- * words for the types of the edges
+ * words for the types of the edges. `withEdges`: what leaves a node has the edge to each node beside it
  */
 export function graphAsText(
   { nodes, edges }: GraphData,
   edgeLabels?: Readonly<Record<string, string>>,
+  withEdges = false,
 ): TextEntry[] {
   const items = new Map(
     nodes.map((node) => [
@@ -45,16 +76,7 @@ export function graphAsText(
       { node, leaving: new Map() as Groups, arriving: new Map() as Groups },
     ]),
   );
-  for (const edge of edges) {
-    const from = items.get(edge.source)!;
-    const to = items.get(edge.target)!;
-    const relation =
-      (seenIn(edge.label) && edge.label) ||
-      nameOfType(edgeLabels, edge.type) ||
-      undefined;
-    put(from.leaving, relation, to.node);
-    put(to.arriving, relation, from.node);
-  }
+  for (const edge of edges) enter(items, edge, edgeLabels, withEdges);
   return [...items.values()].map(({ node, leaving, arriving }) => ({
     node,
     leaving: listed(leaving),

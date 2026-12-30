@@ -28,6 +28,15 @@ export interface Drawing {
     nodes: ReturnType<typeof nodeStates>,
     edgeMuted: readonly boolean[],
   ): void;
+  /** Marks the chosen lines and the one that looks hovered from outside, by the ids of the edges */
+  markLines(
+    chosen: readonly string[] | undefined,
+    pointed: string | undefined,
+  ): void;
+  /** As `onPoint`, of the line under the mouse or a pen */
+  onPointLine(listener: (edge: GraphEdge | undefined) => void): () => void;
+  /** Lines have the cursor of what can be clicked */
+  setClickableLines(are: boolean): void;
   /** Shows the whole of these places, at once */
   fit(places: Places): void;
   /** Moves the view to a node that is drawn, at once or in a glide */

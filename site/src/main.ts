@@ -4,6 +4,7 @@ import "./site.css";
 import App from "./App.svelte";
 import Changed from "./Changed.svelte";
 import Chooser from "./Chooser.svelte";
+import Chosen from "./Chosen.svelte";
 import Controls from "./Controls.svelte";
 import Dashes from "./Dashes.svelte";
 import DashesRanks from "./DashesRanks.svelte";
@@ -65,6 +66,7 @@ else if (page.startsWith("changed-"))
 else if (page.startsWith("placed"))
   mount(Placed, { target: document.body, props: { page } });
 else if (page === "chooser") mount(Chooser, { target: document.body });
+else if (page === "chosen") mount(Chosen, { target: document.body });
 else if (page.startsWith("focus"))
   mount(Focus, { target: document.body, props: { page } });
 else if (page.startsWith("search-edges"))

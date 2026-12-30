@@ -1,6 +1,6 @@
 // The labels of the drawing, on a canvas of the package's own: the drawing library writes each character by itself, which
 // is wrong in many scripts, and lets labels lie over each other.
-import { writeEdge } from "./edge-label.js";
+import { writeEdges } from "./edge-label.js";
 import type { DrawnGraph } from "./graph.ts";
 import { Pen, TOKENS, type Ruler } from "./label-pen.js";
 import { WIDEST } from "./label-text.js";
@@ -127,6 +127,38 @@ function namesIn(parts: Parts, pen: Pen, way: () => LabelWay) {
   return { choice, names };
 }
 
+// What the keys and the application single out, whose names are written in any case
+function singledOut(redraw: () => void) {
+  let current: string | undefined;
+  let lines: readonly string[] = [];
+  return {
+    now: () => ({ current, lines }),
+    offered: {
+      /** The node the keyboard is on, by its key */
+      current(key?: string): void {
+        current = key;
+        redraw();
+      },
+      /** The lines whose names are written beside that of a hovered one, by their keys, those first that matter most */
+      lines(keys: readonly string[]): void {
+        lines = keys;
+        redraw();
+      },
+    },
+  };
+}
+
+/** What the drawing offers of the names, and `more` beside it */
+export const named = <More extends object>(
+  written: ReturnType<typeof labels>,
+  more: More,
+) => ({
+  ruler: () => written.ruler(),
+  covered: () => written.covered(),
+  setLabels: (way: LabelWay) => written.setLabels(way),
+  ...more,
+});
+
 // What becomes of the graph while it is drawn
 const changesOf = (choice: Chooser, pen: Pen, redraw: () => void) => ({
   /**
@@ -174,7 +206,7 @@ export function labels(canvas: HTMLCanvasElement, parts: Parts) {
   const pen = new Pen(canvas, element);
   let way: LabelWay = "plain";
   const { choice, names } = namesIn(parts, pen, () => way);
-  let current: string | undefined;
+  const singled = singledOut(redraw);
   const loaded = () => {
     pen.forget();
     choice.forget();
@@ -192,8 +224,9 @@ export function labels(canvas: HTMLCanvasElement, parts: Parts) {
       if (pen.begin(sigma.getDimensions())) choice.changed();
       const zoom = zoomOf(sigma);
       parted.refresh(zoom);
+      const { current, lines } = singled.now();
       names.write((spot) => choice.shows(spot, zoom), current);
-      writeEdge(sigma, pen, share());
+      writeEdges(sigma, pen, share(), lines);
     },
     /** Where those end that show, once the whole graph is seen at this zoom */
     ends: (whole: number, isAgain?: boolean) => choice.ends(whole, isAgain),
@@ -213,11 +246,7 @@ export function labels(canvas: HTMLCanvasElement, parts: Parts) {
       choice.changed();
       redraw();
     },
-    /** The node the keyboard is on, by its key */
-    current(key?: string): void {
-      current = key;
-      redraw();
-    },
+    ...singled.offered,
     destroy(): void {
       leaveFonts();
       parted.stop();

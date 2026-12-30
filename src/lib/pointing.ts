@@ -1,8 +1,11 @@
 // Which node is pointed at: the one under the mouse or a pen, or the one with the keyboard's ring, whichever came last,
-// and the other one once that ends. The node under the pointer that is told is also the one that looks hovered.
+// and the other one once that ends. The node under the pointer that is told is also the one that looks hovered. The same
+// of which line is under the pointer, which has no ring.
+import { edgeKeys } from "./data.js";
 import type { Drawn } from "./drawing.ts";
+import type { DrawnGraph } from "./graph.ts";
 import type { Place } from "./layout/place.ts";
-import type { GraphNode } from "./types.ts";
+import type { GraphEdge, GraphNode } from "./types.ts";
 
 // The picture is at rest once nothing in it has moved for so long, in milliseconds: until then the drawing library may
 // still look at one before
@@ -21,11 +24,22 @@ type Seen = Pick<
   | "getTouchCaptor"
   | "setNodeState"
 >;
-type Listener = (node: GraphNode | undefined) => void;
+type SeenOfLines = Omit<Seen, "setNodeState"> & Pick<Drawn, "setEdgeState">;
+type Listener<Thing> = (thing: Thing | undefined) => void;
 
-export class Pointing {
-  readonly #sigma: Seen;
-  readonly #nodeAt: (key: string) => GraphNode | undefined;
+/** Nodes or lines, by names that are theirs for as long as they are drawn */
+interface Things<Thing> {
+  readonly isDrawn: (name: string) => boolean;
+  readonly at: (name: string) => Thing | undefined;
+  /** The library is to have it under the pointer no more, and to look anew */
+  readonly unhover: (name: string) => void;
+  /** Looks as the one that is pointed at, or no longer so */
+  readonly look: (name: string, pointed: boolean) => void;
+}
+
+export class Pointing<Thing = GraphNode> {
+  readonly #camera: Pick<Drawn, "getCamera">;
+  readonly #things: Things<Thing>;
   readonly #looked: (keys: string[]) => void;
   // What the library has found under the pointer or a finger, by its key
   #under: string | undefined;
@@ -48,17 +62,17 @@ export class Pointing {
   #isRunning = false;
   #resting: ReturnType<typeof setTimeout> | undefined;
   #isDue = false;
-  #listener: Listener | undefined;
+  #listener: Listener<Thing> | undefined;
   #told: string | undefined;
   #looks: string[] = [];
 
   constructor(
-    sigma: Seen,
-    nodeAt: (key: string) => GraphNode | undefined,
+    camera: Pick<Drawn, "getCamera">,
+    things: Things<Thing>,
     looked: (keys: string[]) => void,
   ) {
-    this.#sigma = sigma;
-    this.#nodeAt = nodeAt;
+    this.#camera = camera;
+    this.#things = things;
     this.#looked = looked;
   }
 
@@ -119,7 +133,7 @@ export class Pointing {
    * Hears which node is pointed at, or that none is, once for each change, until what it returns is called: then none is,
    * for it. What is there already it hears once the picture is at rest
    */
-  hear(listener: Listener): () => void {
+  hear(listener: Listener<Thing>): () => void {
     this.#listener = listener;
     this.moved();
     return () => {
@@ -165,8 +179,7 @@ export class Pointing {
   // What was hovered by a finger, by a pointer that has left or by passing under one: the library is to look anew where
   // it is now, and tells then of the same node too
   #forget(): void {
-    if (this.#isDrawn(this.#under))
-      this.#sigma.setNodeState(this.#under, { isHovered: false });
+    if (this.#isDrawn(this.#under)) this.#things.unhover(this.#under);
     this.leave();
   }
 
@@ -181,7 +194,7 @@ export class Pointing {
 
   // A picture may take longer than that
   #rest(): void {
-    if (this.#isRunning || this.#sigma.getCamera().isAnimating())
+    if (this.#isRunning || this.#camera.getCamera().isAnimating())
       return this.moved();
     this.#resting = undefined;
     if (this.#pointer !== "outside") this.#at = this.#under;
@@ -202,7 +215,7 @@ export class Pointing {
   }
 
   #isDrawn(key: string | undefined): key is string {
-    return key !== undefined && this.#sigma.getGraph().hasNode(key);
+    return key !== undefined && this.#things.isDrawn(key);
   }
 
   #now(): string | undefined {
@@ -220,8 +233,8 @@ export class Pointing {
     const past = this.#looks.filter(
       (key) => !looks.includes(key) && this.#isDrawn(key),
     );
-    past.forEach((key) => this.#sigma.setNodeState(key, { pointed: false }));
-    looks.forEach((key) => this.#sigma.setNodeState(key, { pointed: true }));
+    past.forEach((key) => this.#things.look(key, false));
+    looks.forEach((key) => this.#things.look(key, true));
     this.#looks = looks;
     this.#looked(looks);
   }
@@ -229,25 +242,126 @@ export class Pointing {
   #say(now: string | undefined): void {
     if (!this.#listener || now === this.#told) return;
     this.#told = now;
-    this.#listener(now === undefined ? undefined : this.#nodeAt(now));
+    this.#listener(now === undefined ? undefined : this.#things.at(now));
   }
 }
 
-/** `looked` hears which nodes look hovered */
-export function pointing(
-  ...parts: ConstructorParameters<typeof Pointing>
-): Pointing {
-  const [sigma] = parts;
-  const it = new Pointing(...parts);
-  sigma.on("enterNode", ({ node, event }) => it.enter(node, event));
-  sigma.on("leaveNode", () => it.leave());
+// The pointer, as the library tells of it beside what it finds under it
+function listenToPointer<Thing>(
+  it: Pointing<Thing>,
+  sigma: Omit<Seen, "setNodeState">,
+): void {
   sigma.on("afterRender", () => it.drawn());
   sigma.on("leaveStage", () => it.pointer("outside"));
-  sigma.on("nodeDragEnd", () => it.drop());
   sigma.on("kill", () => it.end());
   sigma.getMouseCaptor().on("mousemove", (event) => it.move(event));
   sigma.getTouchCaptor().on("touchdown", () => it.touch());
   sigma.getContainer().addEventListener("pointercancel", () => it.cancel());
   sigma.getCamera().on("updated", () => it.moved());
+}
+
+const nodesIn = (
+  sigma: Seen,
+  nodeAt: (key: string) => GraphNode | undefined,
+): Things<GraphNode> => ({
+  isDrawn: (key) => sigma.getGraph().hasNode(key),
+  at: nodeAt,
+  unhover: (key) => sigma.setNodeState(key, { isHovered: false }),
+  look: (key, pointed) => sigma.setNodeState(key, { pointed }),
+});
+
+/** `looked` hears which nodes look hovered */
+export function pointing(
+  sigma: Seen,
+  nodeAt: (key: string) => GraphNode | undefined,
+  looked: (keys: string[]) => void,
+): Pointing {
+  const it = new Pointing(sigma, nodesIn(sigma, nodeAt), looked);
+  sigma.on("enterNode", ({ node, event }) => it.enter(node, event));
+  sigma.on("leaveNode", () => it.leave());
+  sigma.on("nodeDragEnd", () => it.drop());
+  listenToPointer(it, sigma);
   return it;
+}
+
+/**
+ * The lines, by all that tells one from another: a key of the drawing is a place in the data, where another line may
+ * stand by now. `key` is the one the library has a line by
+ */
+class Lines implements Things<GraphEdge> {
+  readonly #sigma: SeenOfLines;
+  readonly #keyOf = edgeKeys();
+  // Where the line under the pointer was found
+  #found: { readonly name: string; readonly key: string } | undefined;
+
+  constructor(sigma: SeenOfLines) {
+    this.#sigma = sigma;
+  }
+
+  #nameOf(graph: DrawnGraph, key: string): string {
+    const { edge } = graph.getEdgeAttributes(key);
+    return this.#keyOf(edge, edge.type, edge.label, edge.id);
+  }
+
+  #isAt(name: string, key: string): boolean {
+    const graph = this.#sigma.getGraph();
+    return graph.hasEdge(key) && this.#nameOf(graph, key) === name;
+  }
+
+  #keyFor(name: string): string | undefined {
+    const found = this.#found;
+    if (found?.name === name && this.#isAt(name, found.key)) return found.key;
+    return this.#sigma.getGraph().findEdge((key) => this.#isAt(name, key));
+  }
+
+  enter(key: string): string {
+    const name = this.#nameOf(this.#sigma.getGraph(), key);
+    this.#found = { name, key };
+    return name;
+  }
+
+  isDrawn = (name: string): boolean => this.#keyFor(name) !== undefined;
+
+  at = (name: string): GraphEdge | undefined => {
+    const key = this.#keyFor(name);
+    return key === undefined
+      ? undefined
+      : this.#sigma.getGraph().getEdgeAttribute(key, "edge");
+  };
+
+  unhover = (name: string): void => {
+    this.#sigma.setEdgeState(this.#keyFor(name)!, { isHovered: false });
+  };
+
+  // It looks hovered by the library's own state
+  look = (): void => undefined;
+
+  /** Another graph is drawn: where the library had a line under the pointer, there may be another one now */
+  shown(): void {
+    const found = this.#found;
+    if (!found || this.#isAt(found.name, found.key)) return;
+    this.#found = undefined;
+    if (this.#sigma.getGraph().hasEdge(found.key))
+      this.#sigma.setEdgeState(found.key, { isHovered: false });
+  }
+}
+
+/** Which line is pointed at: made once somebody listens, so that nothing is done for it on a page where nobody does */
+export function linePointing(sigma: SeenOfLines, isRunning: boolean) {
+  const lines = new Lines(sigma);
+  const it = new Pointing(sigma, lines, () => undefined);
+  sigma.on("enterEdge", ({ edge, event }) =>
+    it.enter(lines.enter(edge), event),
+  );
+  sigma.on("leaveEdge", () => it.leave());
+  listenToPointer(it, sigma);
+  it.moved(isRunning);
+  return {
+    hear: (listener: Listener<GraphEdge>) => it.hear(listener),
+    moved: (running: boolean) => it.moved(running),
+    shown(running: boolean): void {
+      lines.shown();
+      it.shown(running);
+    },
+  };
 }

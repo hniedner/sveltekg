@@ -116,16 +116,26 @@ export class Numbers {
   }
 }
 
-/** Tells edges from others: by their ends with a type, which is a key, and a label, which is the text itself */
+/**
+ * Tells edges from others: by their ends with a type, which is a key, and a label, which is the text itself. An id tells
+ * lines apart, and finds in a search, and nothing for a layout
+ */
 export function edgeKeys(): (
   edge: GraphEdge,
   type?: string,
   label?: string,
+  id?: string,
 ) => string {
   const numbers = new Numbers();
-  return ({ source, target }, type, label) =>
+  return ({ source, target }, type, label, id) =>
     // Of the types 1 and "1" the words are the same, and so is the line; null is no type
-    [source, target, isNothing(type) ? undefined : `${givenOf(type)}`, label]
+    [
+      source,
+      target,
+      isNothing(type) ? undefined : `${givenOf(type)}`,
+      label,
+      id,
+    ]
       .map((text) => numbers.of(text))
       .join(" ");
 }
@@ -135,10 +145,22 @@ export function repeats(): (edge: GraphEdge) => boolean {
   const seen = new Set<string>();
   const keyOf = edgeKeys();
   return (edge) => {
-    const key = keyOf(edge, edge.type, edge.label);
+    const key = keyOf(edge, edge.type, edge.label, edge.id);
     const isSeen = seen.has(key);
     seen.add(key);
     return isSeen;
+  };
+}
+
+// Those whose id another line had: the same edge once more is that line, and no other
+function idTaken(): (edge: GraphEdge) => boolean {
+  const isRepeated = repeats();
+  const ids = new Set<string>();
+  return (edge) => {
+    if (edge.id === undefined || isRepeated(edge)) return false;
+    const isTaken = ids.has(edge.id);
+    ids.add(edge.id);
+    return isTaken;
   };
 }
 
@@ -195,22 +217,30 @@ const nodeOf = (
       }
     : undefined;
 
+// Of an edge; what cannot be one counts as none
+const edgeIdOf = (id: unknown): string | undefined =>
+  isId(id) ? keyOf(id) : undefined;
+
 // What is no id is that of no node
 function edgeOf(
-  { source, target, label, type }: Fields,
+  { source, target, label, type, id }: Fields,
   textOf: TextOf,
+  unusableId: (edge: GraphEdge) => void,
 ): GraphEdge {
   textOf(source);
   textOf(target);
   // `false` is none, as of its type
   const text = labelOf(label === false ? undefined : label, textOf);
-  return {
+  const edge = {
     source: knownAs(source as string),
     target: knownAs(target as string),
     // Whole: it tells an edge from others
     label: isShort(text) ? text : there(undefined),
     type: typeOf(type, textOf),
+    id: edgeIdOf(id),
   };
+  if (edge.id === undefined && !isNothing(id)) unusableId(edge);
+  return edge;
 }
 
 /**
@@ -250,8 +280,13 @@ export function usableData(
   ))
     if (byId.has(node.id)) issues.push({ kind: "duplicate-node", node });
     else byId.set(node.id, node);
-  const all = recordsOf(edges, edgeOf, (one) =>
-    issues.push({ kind: "unusable-edge", edge: one }),
+  const all = recordsOf(
+    edges,
+    (fields, textOf) =>
+      edgeOf(fields, textOf, (edge) =>
+        issues.push({ kind: "unusable-edge-id", edge }),
+      ),
+    (one) => issues.push({ kind: "unusable-edge", edge: one }),
   );
   const isThere = (id: string) => isShort(id) && byId.has(id);
   const usable = all.filter((edge) => {
@@ -259,5 +294,7 @@ export function usableData(
     issues.push({ kind: "dangling-edge", edge });
     return false;
   });
+  for (const edge of usable.filter(idTaken()))
+    issues.push({ kind: "duplicate-edge-id", edge });
   return { nodes: [...byId.values()], edges: usable, issues };
 }

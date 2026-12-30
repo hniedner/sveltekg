@@ -38,6 +38,8 @@ export const DEFAULT_MESSAGES: GraphViewMessages = {
   overview: "Overview of the graph",
   actions: (label) => `Actions for ${label}`,
   selected: (label) => `${label}, selected`,
+  edge: (source, relation, target) =>
+    [source, relation, target].filter(Boolean).join(", "),
   asText: (nodeCount, edgeCount) =>
     `Graph as text: ${counts(nodeCount, edgeCount)}`,
   toEnd: "To the end of the text",

@@ -15,6 +15,11 @@ export interface GraphNode {
 
 /** A directed edge between two nodes, named by their ids. `type` selects its style. */
 export interface GraphEdge {
+  /**
+   * Names the line, as for `selectedEdges` and `pointedEdge`: two edges that differ in their id alone are two lines. A
+   * text of less than 16,384 letters
+   */
+  readonly id?: string | undefined;
   /** The `id` of the node it comes from */
   readonly source: string;
   /** The `id` of the node it leads to */
@@ -76,8 +81,20 @@ export interface GraphViewMessages {
   readonly overview: string;
   /** In the text, the name of the button for a node's menu, which `onnodecontextmenu` opens */
   readonly actions: (label: string) => string;
-  /** In the text, the name of a node that is selected, where it is no button, which says so itself */
+  /**
+   * In the text, the name of a node that is selected, where it is no button, which says so itself; and that of the node
+   * that a chosen edge leads to, where the edge has no button
+   */
   readonly selected: (label: string) => string;
+  /**
+   * In the text, the name of the button for an edge, which `onedgeclick` adds: the whole statement. `relation` is its
+   * label, or its type as `typeLabels` has it, if it has one
+   */
+  readonly edge: (
+    source: string,
+    relation: string | undefined,
+    target: string,
+  ) => string;
   /** The summary of the graph as text */
   readonly asText: (nodeCount: number, edgeCount: number) => string;
   /** The button before a long text, which leads past all of its buttons */
@@ -220,7 +237,7 @@ export interface GraphStyle {
         readonly edge?:
           | SomeOf<
               Record<
-                "hovered" | "muted",
+                "hovered" | "selected" | "muted",
                 SomeOf<Pick<EdgeStyle, "color" | "width">>
               >
             >
@@ -240,6 +257,10 @@ export type DataIssue<
   | { readonly kind: "unusable-edge"; readonly edge: unknown }
   /** Its id is taken: the first node with an id is drawn */
   | { readonly kind: "duplicate-node"; readonly node: Node }
+  /** Its `id` is no text or number, or has 16,384 letters or more: it is drawn as an edge without one */
+  | { readonly kind: "unusable-edge-id"; readonly edge: Edge }
+  /** Another edge, not the same once more, had its `id`: both are drawn */
+  | { readonly kind: "duplicate-edge-id"; readonly edge: Edge }
   /** One of its nodes is not in the data, as in a part of a larger graph */
   | { readonly kind: "dangling-edge"; readonly edge: Edge }
   /** The application's own layout gave it no usable place: it stands near its neighbours */

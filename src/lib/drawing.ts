@@ -19,7 +19,7 @@ import type { Drawing, DrawingEvents } from "./drawing-types.ts";
 import { noWiderThanDots } from "./arrow-head.js";
 import { followSize } from "./follow-size.js";
 import { labelsLater } from "./label-programs.js";
-import { labels } from "./labels.js";
+import { labels, named } from "./labels.js";
 import { CLOSEST, FURTHEST, keepSingles } from "./legible.js";
 import {
   borderShare,
@@ -29,7 +29,7 @@ import {
   ofEdge,
   ofNode,
 } from "./state-fields.js";
-import { marking } from "./marking.js";
+import { clickable, marking } from "./marking.js";
 import { coversOf } from "./covers.js";
 import { DASHED, lining, withDashes } from "./dashes.js";
 import { dressed } from "./dress.js";
@@ -79,7 +79,7 @@ const PRIMITIVES = {
 
 type Singles = ReturnType<typeof keepSingles>;
 
-const stylesWith = (size: Singles["size"]) =>
+const stylesWith = (size: Singles["size"], cursor: () => string) =>
   ({
     nodes: {
       x: { attribute: "x" },
@@ -100,6 +100,7 @@ const stylesWith = (size: Singles["size"]) =>
       ...ONE,
       ...DASHED,
       head: "arrow",
+      cursor,
     },
   }) as const;
 
@@ -141,6 +142,7 @@ const newSigma = (
   container: HTMLElement,
   share: (ratio?: number) => number,
   size: Singles["size"],
+  cursor: () => string,
   primitives: typeof PRIMITIVES,
 ) =>
   begun(
@@ -175,12 +177,12 @@ const newSigma = (
           setNodeDragPosition: () => undefined,
         },
         primitives,
-        styles: stylesWith(size),
+        styles: stylesWith(size, cursor),
         customNodeState: {
           ...{ selected: false, spotlit: false },
           ...{ muted: false, pointed: false },
         },
-        customEdgeState: { muted: false },
+        customEdgeState: { muted: false, selected: false, pointed: false },
       }),
   );
 export type Drawn = ReturnType<typeof newSigma>;
@@ -213,11 +215,13 @@ function make(
         schedule: true,
       }),
   );
+  const lines = clickable(() => sigma.refresh());
   const sigma = newSigma(
     graph,
     container,
     (ratio) => share(ratio),
     singles.size,
+    lines.cursor,
     primitivesFor(isDashed),
   );
   const seen = view(
@@ -228,7 +232,7 @@ function make(
   );
   share = seen.share;
   sigma.on("afterRender", () => singles.drawn());
-  return { sigma, singles, seen, lined: liningOf(sigma, isDashed) };
+  return { sigma, singles, seen, lines, lined: liningOf(sigma, isDashed) };
 }
 
 // The labels over the library's drawing, written after each time it draws
@@ -254,14 +258,6 @@ function write(
   });
   return written;
 }
-
-const named = (
-  written: ReturnType<typeof labels>,
-): Pick<Drawing, "ruler" | "setLabels" | "covered"> => ({
-  ruler: () => written.ruler(),
-  covered: () => written.covered(),
-  setLabels: (way) => written.setLabels(way),
-});
 
 // Its pictures, for which the view and the labels are put back as they were
 const picturing = (
@@ -290,7 +286,7 @@ export function createDrawing(
   const dress = dressed(container, keys, () => seen.share());
   // The labels are over the view and come after it
   const made = make(dress.graph(), container, keys, () => written, isDashed);
-  const { sigma, singles, seen, lined } = made;
+  const { sigma, singles, seen, lines, lined } = made;
   const nodeAt = (key: string) => nodeOf(dress.graph(), key);
   const { follow, leave, press, lift, pinch, measure, ...camera } = seen;
   const gestures = listen(sigma, events, nodeAt, { leave, press, lift, pinch });
@@ -316,7 +312,7 @@ export function createDrawing(
     ...camera,
     ...mapped(sigma, keys, seen),
     ...pictured,
-    ...named(written),
+    ...named(written, lines.offered),
     place(places, arrived, still, runOf) {
       dress.place(places, runOf);
       written.arrive(arrived);

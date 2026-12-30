@@ -171,7 +171,9 @@ const LOOK: Readonly<Record<keyof GraphLook, Reads>> = {
     edgeRules: listed(ruleOf(EDGE_FIELDS)),
     states: fields({
       node: each(["hovered", "selected", "muted"], () => styleOf(NODE_FIELDS)),
-      edge: each(["hovered", "muted"], () => styleOf(["color", "width"])),
+      edge: each(["hovered", "selected", "muted"], () =>
+        styleOf(["color", "width"]),
+      ),
     }),
   }),
   // Checked before all else, and refused where it is unclear

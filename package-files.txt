@@ -60,6 +60,8 @@ package/dist/fit-some.d.ts
 package/dist/fit-some.js
 package/dist/focus.d.ts
 package/dist/focus.js
+package/dist/follow-props.svelte.d.ts
+package/dist/follow-props.svelte.js
 package/dist/follow-size.d.ts
 package/dist/follow-size.js
 package/dist/gestures.d.ts
