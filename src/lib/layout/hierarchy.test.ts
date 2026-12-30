@@ -105,17 +105,17 @@ test.each([500, 2000, 5000])(
   },
 );
 
-test("an empty text among the types that rank stands for the edges without a type", () => {
-  const data: GraphData = {
-    nodes: ["a", "b", "c"].map((id) => ({ id, label: id })),
-    edges: [
-      { source: "a", target: "b" },
-      { source: "c", target: "b", type: "near" },
-    ],
+test("an empty text among the types that rank stands for the edges without a type: they rank as those of a type do", () => {
+  const drawn = (rank: string, type?: string) => {
+    const data: GraphData = {
+      nodes: ["a", "b", "c", "d"].map((id) => ({ id, label: id })),
+      edges: [
+        { source: "a", target: "b", type },
+        { source: "c", target: "b", type },
+        { source: "d", target: "b", type: "near" },
+      ],
+    };
+    return [...layOut(data, "hierarchy", { hierarchyTypes: [rank] })];
   };
-  const places = layOut(data, "hierarchy", {
-    ...{ direction: "up", hierarchyTypes: [""] },
-  });
-  const rankOf = (id: string) => places.get(id)!.y;
-  expect(rankOf("a")).not.toBeCloseTo(rankOf("b"));
+  expect(drawn("")).toEqual(drawn("is_a", "is_a"));
 });
