@@ -34,6 +34,7 @@ function gliding(to: { x: number; ratio: number }) {
     sigma as unknown as Parameters<typeof panner>[0],
     keys,
     mover as unknown as Parameters<typeof panner>[2],
+    () => 1,
     () => undefined,
   );
 }

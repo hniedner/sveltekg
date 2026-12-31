@@ -154,12 +154,24 @@ export class Box implements DrawnBox {
     return { x: wider(x, at.x, this.w), y: wider(y, at.y, this.h) };
   }
 
-  reach(across: number, down: number): number {
-    const long = Math.hypot(across, down) || 1;
-    return Math.min(
-      (this.w / 2) * (long / Math.max(1e-6, Math.abs(across))),
-      (this.h / 2) * (long / Math.max(1e-6, Math.abs(down))),
-    );
+  covered(way: readonly Place[], share: number): number {
+    const [middle] = way;
+    const sides = { x: (this.w / 2) * share, y: (this.h / 2) * share };
+    // The part of a piece of the way up to where it leaves the box at these sides
+    const partOf = (from: Place, to: Place, side: "x" | "y"): number => {
+      const [a, b] = [from, to].map((at) => at[side] - middle[side]);
+      return Math.abs(b) > sides[side]
+        ? (Math.sign(b) * sides[side] - a) / (b - a)
+        : 1;
+    };
+    let long = 0;
+    for (let i = 1; i < way.length; i += 1) {
+      const [from, to] = [way[i - 1], way[i]];
+      const part = Math.min(partOf(from, to, "x"), partOf(from, to, "y"));
+      long += part * Math.hypot(to.x - from.x, to.y - from.y);
+      if (part < 1) break;
+    }
+    return long;
   }
 
   discs(x: number, y: number) {

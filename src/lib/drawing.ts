@@ -133,13 +133,13 @@ const showing = (
   show(data, styles, places, movement, runOf) {
     const made = dress.make(data, lined(styles), places, runOf);
     const { apart, inPixels } = movement;
-    measure(styles.size, made, apart, inPixels, !!styles.sized);
+    measure(styles.size, made, apart, inPixels, styles.sized);
     written.moved(movement);
     showGraph(made);
     pointed.shown(!movement.arrived);
   },
   restyle(styles) {
-    measure(styles.size, undefined, undefined, undefined, !!styles.sized);
+    measure(styles.size, undefined, undefined, undefined, styles.sized);
     written.restyled(dress.again(lined(styles)));
   },
 });

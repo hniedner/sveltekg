@@ -191,19 +191,19 @@ and `color`, `borderColor` and `borderWidth` hold as for any node:
 <GraphView {nodes} {edges} label="Terms" {graphStyle} layout={rows} />
 ```
 
-| Field of `box` | What it does                                                                                         |
-| -------------- | ---------------------------------------------------------------------------------------------------- |
-| `maxWidth`     | The widest a box is, in pixels at 1:1 with its padding: 40 to 400, 180 by default                    |
-| `noteBy`       | A column whose text or number stands on a line of its own under the name, never cut                  |
-| `textColor`    | The colour of the text, also a pair; by default black or white, whichever stands out more on `color` |
+| Field of `box` | What it does                                                                                             |
+| -------------- | -------------------------------------------------------------------------------------------------------- |
+| `maxWidth`     | The widest a box is, in pixels at 1:1 with its padding: 40 to 400, 180 by default                        |
+| `noteBy`       | A column whose text or number stands on a line of its own under the name, not cut up to 1,000 characters |
+| `textColor`    | The colour of the text, also a pair; by default black or white, whichever stands out more on `color`     |
 
 - The name is broken at white space onto at most 3 lines, and what is over is cut with "…", also a single word that is
-  too wide. The whole of a cut name is shown off the box while its node is hovered, selected or current. The graph as text
+  too wide. The whole of a cut name, up to 1,000 characters, is shown off the box while its node is hovered, selected or current. The graph as text
   and the button of the keyboard say the whole name, with the note after it; the search goes by the name.
 - A box is as large as its text: `shape` and `size` do nothing for it. A box belongs to a type: `node`, a rule, `states`
   and `nodeStyle` have none. States change its colours and border, never its size.
 - **A graph whose data have a node with a box, hidden ones too, is drawn to scale as a whole**: boxes, their letters,
-  dots, lines and arrow heads grow and shrink with the distances, from at most 1:1 where the whole graph is seen to 4:1
+  dots, selected ones too, lines and arrow heads grow and shrink with the distances, from at most 1:1 where the whole graph is seen to 4:1
   closest up. What does not overlap at 1:1 overlaps at no zoom. Letters under 5 pixels are left out. Names beside dots
   and names of lines keep their size. A graph without a box is drawn as ever, so the first box that comes into a graph
   changes how all of it is drawn.

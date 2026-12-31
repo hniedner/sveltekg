@@ -48,8 +48,8 @@ export interface DrawnBox {
     line: number,
     seen: BoxSeen,
   ) => void;
-  /** How far its edge is from its middle towards there, at 1:1 */
-  readonly reach: (across: number, down: number) => number;
+  /** How much of a way on the screen lies in it, from its middle to where that leaves it, at this share of its size */
+  readonly covered: (way: readonly Place[], share: number) => number;
   /** Discs that cover it, for names to keep off, around its middle */
   readonly discs: (x: number, y: number) => readonly Disc[];
   /** Where its whole name is written off it: over it, or under it where there is no room over it */

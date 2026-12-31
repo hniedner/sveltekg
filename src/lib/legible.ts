@@ -78,8 +78,8 @@ export const radiusOf = (
   state: NodeState,
   share: number,
 ): number =>
-  // A box is never larger for being singled out
-  radiusAt(size(node, state), share, !node.box && isSingle(state));
+  // Drawn to scale, what is beside each other at 1:1 is so at every zoom
+  radiusAt(size(node, state), share, !node.isScaled && isSingle(state));
 
 /** The same of a node that is drawn, by its key */
 export const radiusIn = (
@@ -111,7 +111,7 @@ export function keepSingles(
   let told = new Set([share()]);
   return {
     size(this: void, node: DrawnNode, state: NodeState): number {
-      if (node.box || !isSingle(state)) return size(node, state);
+      if (node.isScaled || !isSingle(state)) return size(node, state);
       const now = share();
       told.add(now);
       return radiusOf(node, state, now) / now;

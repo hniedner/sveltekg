@@ -38,6 +38,8 @@ export interface Update {
   readonly shown?: Shown;
   /** What is asked for is on its way */
   readonly isHeld: boolean;
+  /** There is no picture, nor will there be one: what it needs could not be loaded */
+  readonly isFailed?: boolean;
 }
 
 const valuesOf = ({ hierarchyTypes, direction, center }: LayoutOptions) =>
@@ -139,12 +141,15 @@ export class Turns {
     isHeld: boolean,
     isStill: () => boolean,
   ): Update {
-    if (!isHeld && shown) {
+    if (isHeld) return { isHeld };
+    // What stands for a layout that has yet to answer is no picture: nobody has seen it
+    const isFailed = !shown || stage.positions.awaited === "anew";
+    if (!isFailed) {
       const wish = { ...this.#wishes.take(), still: isStill() };
       moveOn(stage.drawing, shown, wish);
       if (this.#wishes.did(stage, wish, shown)) this.#waiting.came();
     }
-    return { isHeld };
+    return { isHeld, isFailed };
   }
 
   // The boxes in the font of now, and what the application's layout is told

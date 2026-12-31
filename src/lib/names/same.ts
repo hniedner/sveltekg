@@ -72,7 +72,12 @@ function* areAsWide(
   return true;
 }
 
-const listsOf = ({ names, ways, marks }: Graph) => [names, ways, marks];
+const listsOf = ({ names, ways, marks, covers = [] }: Graph) => [
+  names,
+  ways,
+  marks,
+  covers,
+];
 
 /** One by one, up to the first that is another: what is quickly told first, and the widths last */
 export function* isSame(

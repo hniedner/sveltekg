@@ -9,12 +9,25 @@ import type { Seen, View } from "./view.ts";
 const MARGIN = 24;
 
 // How far the view must go along one side for a node to be well inside: then a quarter of the side from the edge, to
-// show what lies beyond it too
-function toInside(at: number, side: number): number {
+// show what lies beyond it too. Of a box, `half` of whose side is that long, all is to be inside where it has room
+function toInside(at: number, side: number, half: number): number {
   const quarter = side / 4;
-  const margin = Math.min(MARGIN, quarter);
+  const own = 2 * (half + MARGIN) <= side ? half : 0;
+  const margin = Math.min(MARGIN, quarter) + own;
   if (at >= margin && at <= side - margin) return 0;
-  return at < quarter ? at - quarter : at - side + quarter;
+  const goal = Math.max(quarter, margin);
+  return at < side / 2 ? at - goal : at - side + goal;
+}
+
+// The same along both sides, with the box of the node if it is one, at this share of its size
+function wayTo(sigma: Seen, key: string, at: Place, share: number): Place {
+  const { width, height } = sigma.getDimensions();
+  const box = sigma.getGraph().getNodeAttribute(key, "box");
+  const { w, h } = box ?? { w: 0, h: 0 };
+  return {
+    x: toInside(at.x, width, (w * share) / 2),
+    y: toInside(at.y, height, (h * share) / 2),
+  };
 }
 
 /** Moves the view over the graph, from where its own glide goes and at that zoom */
@@ -22,6 +35,7 @@ export function panner(
   sigma: Seen,
   keys: Keys,
   { aim, state, jump, glide }: Mover,
+  share: View["share"],
   leave: () => void,
 ): Pick<View, "pan" | "center" | "reveal" | "isSeen"> {
   const goal = () => ({ cameraState: state() });
@@ -58,8 +72,7 @@ export function panner(
     reveal(id, still) {
       const at = spotOf(id);
       if (!at) return;
-      const { width, height } = sigma.getDimensions();
-      const [x, y] = [toInside(at.x, width), toInside(at.y, height)];
+      const { x, y } = wayTo(sigma, keys.of(id), at, share(aim().ratio));
       if (x !== 0 || y !== 0) by(x, y, still);
     },
     isSeen(id) {

@@ -113,6 +113,20 @@ test("edges that are all hidden are still given to the layout of a graph with bo
   expect(showing()[0].edges).toEqual([]);
 });
 
+test("the box of the empty type is that of the nodes without a type, and of none whose type is null", async () => {
+  const { size } = await shown(
+    styleWith({ node: { size: SIZE }, nodeTypes: { "": { box: {} } } }),
+    {
+      nodes: [
+        { id: "box", label: NAME },
+        { id: "dot", label: NAME, type: null as unknown as string },
+      ],
+    },
+  );
+  expect(size().width).toBeGreaterThan(100);
+  expect(size("dot")).toEqual({ width: 2 * SIZE, height: 2 * SIZE });
+});
+
 const boxedAt40 = styleOf({ maxWidth: 40 });
 
 const unusable = (field: string, value: unknown) => ({

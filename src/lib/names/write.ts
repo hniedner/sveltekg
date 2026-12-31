@@ -9,7 +9,7 @@ import { shownOf, type Shows, type Sides } from "./choice.js";
 import type { Kept } from "./graph.ts";
 import type { Standing } from "./named.ts";
 import { isIn, inside } from "../in-view.js";
-import { WIDEST } from "../label-text.js";
+import { kept as asRead, WIDEST } from "../label-text.js";
 import { radiusIn } from "../legible.js";
 import { Stands, type Stand } from "./stands.js";
 import {
@@ -196,17 +196,19 @@ export class Writer {
     );
   }
 
-  // The whole name of a box, off it
+  // The whole name of a box, off it, and in view as long as some of the box is
   #offBox(key: string, box: DrawnBox): Written {
     const sigma = this.#sigma;
     const node = sigma.getGraph().getNodeAttributes(key);
-    const found = box.stand(node.label, this.#now.text(), {
-      at: sigma.graphToViewport(node),
-      share: this.#now.share(),
-    });
+    const [at, share] = [sigma.graphToViewport(node), this.#now.share()];
+    // Not as it is drawn elsewhere, which may be less of it
+    const name = asRead(String(node.node.label ?? ""));
+    const found = box.stand(name, this.#now.text(), { at, share });
     const { spot } = found;
+    const view = sigma.getDimensions();
+    const isSeen = isIn(at, view, share * box.w, share * box.h);
     return {
-      ...inside(found, sigma.getDimensions(), spot.w, spot.h),
+      ...(isSeen ? inside(found, view, spot.w, spot.h) : found),
       spot,
       ...{ letters: 1, color: node.color },
       under: this.#now.way() === "pills" ? "strong pill" : "plate",

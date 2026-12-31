@@ -64,8 +64,11 @@ export const fitter =
     const whole = unitOf(sigma, { cameraState: WHOLE });
     const ends = (zoom: number) =>
       keys.length > 1 ? reach(keys, zoom, whole / zoom) : [];
-    const places = boxOf(placesOf(sigma, keys));
-    const plain = withSides(withBoxes(sigma.getGraph(), places, keys));
+    const boxes = keys.map((key) => {
+      const node = sigma.getGraph().getNodeAttributes(key);
+      return [node.box, node] as const;
+    });
+    const plain = withSides(withBoxes(boxOf(placesOf(sigma, keys)), boxes));
     const box = withRoom(plain, view, ends, whole / near());
     const zoom = zoomOf(box, view);
     // A view may have no room at all

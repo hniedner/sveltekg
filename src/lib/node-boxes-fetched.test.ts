@@ -106,3 +106,48 @@ test("once it is refused, what is asked of the view is done on the graph that st
   expect(graph.since()).toEqual(["zoom 1", "fit", "glide to b", "fit a"]);
   expect(page.requests("boxes")).toBe(1);
 });
+
+test("while what boxes need is on its way, and where it cannot be loaded, the spotlight is on the graph that stands", async () => {
+  const page = await coldPage();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const nodes = ["a", "b", "c"].map((id) => ({ id, label: id }));
+  const edges = [
+    { source: "a", target: "b" },
+    { source: "b", target: "c" },
+  ];
+  const graph = await page.drawnGraph({
+    ...{ nodes, edges, spotlight: "a", graphStyle: styleWith({}) },
+  });
+  expect(graph.marked().mutedEdges).toEqual([1]);
+  page.hold("boxes");
+  page.fail("boxes", 1);
+  await graph.change({
+    nodes: [...props.nodes.map((node) => ({ ...node, id: "new" })), ...nodes],
+    edges: [...edges].reverse(),
+    graphStyle: props.graphStyle,
+  });
+  const marked = { selected: [], muted: ["c"], mutedEdges: [1] };
+  expect(graph.marked()).toEqual(marked);
+  // What the application says meanwhile counts for it too
+  await graph.change({ selected: ["b", "new"] });
+  expect(graph.marked()).toEqual({ ...marked, selected: ["b"] });
+  await page.arrive("boxes");
+  expect(graph.marked()).toEqual({ ...marked, selected: ["b"] });
+});
+
+test("where it cannot be loaded for a graph that nobody has seen, as its layout has yet to answer, the graph says so and no picture waits for ever", async () => {
+  const page = await coldPage();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  type Places = Map<string, { x: number; y: number }>;
+  const answers: ((places: Places) => void)[] = [];
+  const layout = () => new Promise<Places>((done) => void answers.push(done));
+  const graph = await page.drawnGraph({ ...unboxed, layout });
+  page.fail("boxes", 1);
+  await graph.change({ graphStyle: props.graphStyle });
+  await ticks();
+  answers[0](new Map([["a", { x: 0, y: 0 }]]));
+  await ticks();
+  page.flushSync();
+  expect(screen.getByText("The graph could not be drawn.")).toBeTruthy();
+  await expect(graph.graph.toPng()).rejects.toThrow("could not be loaded");
+});
