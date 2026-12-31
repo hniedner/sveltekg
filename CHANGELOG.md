@@ -85,7 +85,7 @@ Nodes can be boxes with their names inside, lines can be chosen and clicked, and
 
 ### Known limits
 
-Those of 0.4.0, further down, hold for this release too, but for two that are repaired: the names after a node is opened, and the menu whose words change. The order of child nodes at the far left under `radial`, which 0.4.0 promised for this version, is not repaired yet. Besides them:
+Those of 0.4.0, further down, hold for this release too, but for two that are repaired: the names after a node is opened, and the menu whose words change. One promise is withdrawn: under `radial`, the order of child nodes at the far left can still change when a node that is added becomes the parent of nodes shown there. 0.4.0 said that this version would repair it. It is rare and loses no node and no edge, so it stays a known limit, without a version named for its repair. Besides them:
 
 - The name of a chosen line can cover the line, its arrow head and part of the nodes at its ends where these stand close together. Clear the choice, or zoom in, to see them. The next version is to improve it.
 - A finger must meet a line almost exactly to choose it; the graph as text has a button for each edge. The next version is to give it more room.
