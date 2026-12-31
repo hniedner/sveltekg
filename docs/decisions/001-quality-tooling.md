@@ -95,10 +95,11 @@ MIT, have no install script (`npm view`), and are the versions already in use in
 ## Mutation testing
 
 - **Need:** a release does not rest on tests that let a fault through.
-- **Rule:** a full run on main's head comes before the release's pull request is opened. Every mutant that survives or is
-  not covered is killed by a test in a pull request merged before the release, or named equivalent with its reason in the
-  release's pull request, which also names the run. The run is repeated, also after library code merges, until one of
-  main's head leaves no such mutant but those named equivalent.
+- **Rule:** a run on main's head comes before the release's pull request is opened: over the code that is new or changed
+  since the last release, and over all of the library before 1.0 and before each later major version. Every
+  mutant that survives or is not covered is killed by a test in a pull request merged before the release, or named
+  equivalent with its reason in the release's pull request, which also names the run. The run is repeated, also after
+  library code merges, until one of main's head leaves no such mutant but those named equivalent.
 - The tool is StrykerJS (003-mutation-testing.md).
 
 ## Not taken yet
