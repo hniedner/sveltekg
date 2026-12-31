@@ -13,6 +13,7 @@ export class Missing {
   #tries = $state.raw({});
   /** There was none at some time: the text that a user reads instead stays open when there is one again */
   was = $state(false);
+  #unsaid: (() => void) | undefined;
   readonly #of: () => readonly unknown[];
   readonly #now = $derived.by(() => [...this.#of(), this.#tries]);
 
@@ -31,14 +32,29 @@ export class Missing {
     this.was = true;
   }
 
-  /** Until the graph is another one */
-  isForNow(): void {
+  /** Until the graph is another one. `say`: tells the application why */
+  isForNow(say?: () => void): void {
     this.#refused = this.#now;
+    this.#unsaid = say;
     this.was = true;
   }
 
   again(): void {
     this.#tries = {};
+  }
+
+  /**
+   * Tells why once the drawing is gone: an application may answer at once with another graph, which so begins anew. To be
+   * called in a component
+   */
+  follow(stage: () => Stage | undefined): void {
+    $effect(() => {
+      const say = this.#unsaid;
+      if (stage() || !say) return;
+      this.#unsaid = undefined;
+      // Unless the graph has become another one meanwhile, which has a failure of its own
+      if (this.why) say();
+    });
   }
 }
 

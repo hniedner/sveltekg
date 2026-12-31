@@ -122,10 +122,10 @@ export class Turns {
     return { isHeld };
   }
 
-  /** There is no picture, for what it needs could not be loaded. The next graph asks for that again */
-  fail(): void {
-    this.#refused = undefined;
-    this.#missing.isForNow();
+  /** There is no picture, for what it needs could not be loaded. The next graph asks for that again, and begins anew */
+  fail(say?: () => void): void {
+    this.#refused = this.#drawn = undefined;
+    this.#missing.isForNow(say);
   }
 
   // The boxes in the font of now, and what the application's layout is told

@@ -260,7 +260,7 @@ async function answeredAtOnce(answer: (graph: Graph) => unknown) {
     await settled(page);
     await settled(page);
   };
-  return { graph, state, run };
+  return { page, graph, state, run };
 }
 
 const TWO = [...props.nodes, LUNG];
@@ -296,6 +296,46 @@ test.each(ANSWERS)(
     await expect(made.graph.graph.toPng()).resolves.toBeInstanceOf(Blob);
   },
 );
+
+test("an answer at once with a layout that is yet to be loaded has its graph once that is there, and nothing of before until then", async () => {
+  const made = await answeredAtOnce((graph) => graph.set({ layout: "radial" }));
+  made.page.hold("radial");
+  await made.run();
+  expect(made.state.told).toBe(1);
+  expect(screen.queryByText(FAILED)).toBeNull();
+  made.graph.since();
+  await made.page.arrive("radial");
+  expect(made.graph.since()).toContain("show a b");
+  expect(screen.queryByText(FAILED)).toBeNull();
+});
+
+test("a layout that is yet to be loaded, given some time after the failure, has its graph too", async () => {
+  const { graph, run, state, page } = await answeredAtOnce(() => {});
+  await run();
+  expect(screen.getByText(FAILED)).toBeTruthy();
+  graph.set({ layout: "hierarchy" });
+  await settled(page);
+  await settled(page);
+  expect(screen.queryByText(FAILED)).toBeNull();
+  expect(state.told).toBe(1);
+  await expect(graph.graph.toPng()).resolves.toBeInstanceOf(Blob);
+});
+
+test("an answer at once with the first box shows nothing of before while what boxes need is on its way", async () => {
+  const boxed = {
+    ...{ ...MORE, layout: "grid" as const, graphStyle: props.graphStyle },
+  };
+  const made = await answeredAtOnce((graph) => graph.set(boxed));
+  made.page.hold("boxes");
+  await made.run();
+  expect(made.state.told).toBe(1);
+  // The drawing of before is gone, and the one of now has been given nothing yet
+  const { length } = made.graph.since().filter((what) => what === "destroy");
+  expect([length, made.graph.made()]).toEqual([1, 2]);
+  await made.page.arrive("boxes");
+  expect(made.graph.since().join()).toContain("show a b c");
+  expect(screen.queryByText(FAILED)).toBeNull();
+});
 
 test("an answer at once that fails as well shows no picture of nodes that no layout has placed", async () => {
   const made = await answeredAtOnce((graph) => graph.set(MORE));

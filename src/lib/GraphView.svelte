@@ -239,14 +239,14 @@
   // Before the effect below: the first picture has them that way
   $effect(() => stage?.drawing.setLabels(labelWayOf(labels)));
 
+  missing.follow(() => stage);
+
   // Nothing of what stands for a layout that has yet to answer or to be loaded
   function report(positions: Stage["positions"], isHeld: boolean): void {
-    if (positions.awaited) return;
-    // With no picture to be seen it is as when the drawing cannot be loaded. Said before the application hears of it,
-    // which may answer with another graph at once
-    if (positions.isBare) turns.fail();
+    // With no picture to be seen it is as when the drawing cannot be loaded
+    if (positions.isBare) return turns.fail(() => tell(data, positions.issues));
     tell(data, positions.issues);
-    if (!positions.isBare && !isHeld) resolved = laidBy(positions);
+    if (!isHeld) resolved = laidBy(positions);
   }
 
   // Brings the drawing to the data of now, by the layout that there is for them
@@ -256,7 +256,7 @@
     const next = turns.draw(now, turn, view, shown, isStill);
     if (next.shown) {
       [shown, drawn, drawnData] = [next.shown, now.drawing, next.shown.data];
-      report(now.positions, next.isHeld);
+      if (!now.positions.awaited) report(now.positions, next.isHeld);
     }
   }
 
