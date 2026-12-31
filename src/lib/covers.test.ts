@@ -110,3 +110,11 @@ test("an open menu covers nothing: it is gone at the next press", async () => {
   expect(host).toBe(menu);
   expect(coversOf(drawing)).toEqual([]);
 });
+
+test("a drawing without buttons of its own has nothing of theirs over it", () => {
+  const stage = document.body.appendChild(document.createElement("div"));
+  stage.className = "skg-stage";
+  const drawing = stage.appendChild(document.createElement("div"));
+  expect(buttonsOver(drawing)).toBeUndefined();
+  stage.remove();
+});

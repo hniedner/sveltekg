@@ -254,3 +254,36 @@ test("the drawing library is told that only places have changed, and that restyl
   restyle(graph, resolveStyles(data, {}));
   expect(told.at(-1)).toEqual({ attributes: ["zIndex"] });
 });
+
+// A look with boxes, each as wide as `width` says by then
+const boxed = (data: GraphData, width: () => number) => ({
+  ...resolveStyles(data, {}),
+  sized: {
+    dress: () => ({ box: { said: `a box of ${width()}` } }),
+  } as unknown as NonNullable<ReturnType<typeof resolveStyles>["sized"]>,
+});
+
+test("in a graph with boxes all is drawn to scale, and a box that becomes another one has the names chosen anew", () => {
+  const data = { nodes: [node("a")], edges: [] };
+  let width = 100;
+  const graph = toGraph(
+    data,
+    boxed(data, () => width),
+    layOut(data, "grid", {}),
+  );
+  expect(graph.mapNodes((_, { isScaled }) => isScaled)).toEqual([true]);
+  expect(
+    restyle(
+      graph,
+      boxed(data, () => width),
+    ),
+  ).toBe(false);
+  width = 200;
+  expect(
+    restyle(
+      graph,
+      boxed(data, () => width),
+    ),
+  ).toBe(true);
+  expect(restyle(graph, resolveStyles(data, {}))).toBe(true);
+});
