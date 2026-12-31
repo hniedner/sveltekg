@@ -7,8 +7,8 @@ Measured 2026-12-31, on the code that is to become 0.5.0.
 - **Decision:** one repair. While the view moved or zoomed, the look of every node and line was worked out again although
   none had changed; now it is not (`src/lib/begin-sigma.ts`). Nothing else was worth a change.
 - **Guard:** `site/browser/moved-view.spec.ts` counts the frames in which data of nodes or lines go to the graphics card:
-  none while the view moves, at most one in a
-  turn of the wheel that follows another. It measures no time, so a busy machine cannot fail it.
+  none while the view moves, at most one in a turn of the wheel that follows another. It measures no time, so a busy
+  machine cannot fail it.
 - **Reopens when:** a graph of a size below is noticeably slower than here, or a new version of sigma is taken.
 
 ## How it was measured
@@ -51,8 +51,7 @@ What the repair saves, at 5,000 nodes. Script is the time that JavaScript runs:
 | Moving, time per picture                            | phone            | 33 ms (17–33)    | 17 ms (17–17)    |
 
 The turns of the wheel, six in and six out, are medians of five pages, three where the machine was slowed. Quick ones come
-0.1 seconds apart, slow ones 0.5. Zooming in every frame around one
-place is the best case for the repair.
+0.1 seconds apart, slow ones 0.5. Zooming in every frame around one place is the best case for the repair.
 
 A picture counts as late when it comes more than 25 ms after the last one. With turns of the wheel, and the 0.7 seconds after
 them, the desktop had 4 % late pictures before and 3 to 4 % after. Slowed six times it was 50 % before and 56 % after with
@@ -82,7 +81,7 @@ the Mac was busier, and are parts of the time in which the browser was busy. The
 
 | Use                           | Function                                                | Share                             | Calls                                         | Verdict                                                                                                                                       |
 | ----------------------------- | ------------------------------------------------------- | --------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Zoom, 5,000                   | sigma's `refreshState`: the look of all nodes and lines | 60 %                              | 420,000 nodes and 742,896 lines in 120 frames | **Outlier.** Not needed, as nothing had changed. Since the repair: none                                                                       |
+| Zoom, 5,000                   | sigma's `refreshState`: the look of all nodes and lines | 60 %                              | 420,000 nodes and 742,896 lines in 120 frames | **Outlier.** Not needed, as nothing had changed. Since the repair only at a few steps of a zoom, so that lines keep a width that can be seen  |
 | Move, 5,000                   | the same                                                | once per movement, on the desktop | 5,000 nodes and 8,844 lines                   | Not needed. Since the repair: none                                                                                                            |
 | Zoom, 5,000, after the repair | finding room for the names that come closer             | about 40 %                        | in parts of about 12 ms                       | Justified: this is what a zoom is for, and the parts let pictures through                                                                     |
 | First picture, 5,000          | choosing the names that have room (`#chosen`)           | 40 %                              | 2                                             | Justified: once for the whole graph, to know how much room it needs, and once for the view it then gets                                       |
