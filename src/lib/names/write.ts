@@ -201,7 +201,8 @@ export class Writer {
     const sigma = this.#sigma;
     const node = sigma.getGraph().getNodeAttributes(key);
     const found = box.stand(node.label, this.#now.text(), {
-      ...{ at: sigma.graphToViewport(node), share: this.#now.share() },
+      at: sigma.graphToViewport(node),
+      share: this.#now.share(),
     });
     const { spot } = found;
     return {
