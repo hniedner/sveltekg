@@ -10,6 +10,7 @@ import { resolveStyles } from "./style.ts";
 function gliding(
   to: { x: number; ratio: number },
   moves: { x: number }[] = [],
+  share = 1,
 ) {
   const data = graph("near far");
   const keys = new Keys();
@@ -43,7 +44,7 @@ function gliding(
     sigma as unknown as Parameters<typeof panner>[0],
     keys,
     mover as unknown as Parameters<typeof panner>[2],
-    () => 1,
+    () => share,
     () => undefined,
   );
   return { it, drawn };
@@ -77,4 +78,18 @@ test("a box that leaves less room beside it than a dot has is still brought into
   // From the middle of the view, which is 400 wide
   const off = 1000 - moves[0].x;
   expect(Math.abs(off)).toBeLessThanOrEqual(10);
+});
+
+// Where the far node is on the screen, how large its box is as written, and at what share of that it is drawn
+test.each([
+  ["is inside at the size it is drawn in", 100, 60, 180, 60, 0.5],
+  ["is wider than the view", 100, 150, 500, 60, 1],
+])("a node whose box %s is left where it is", (_, x, y, w, h, share) => {
+  const moves: { x: number }[] = [];
+  const { it, drawn } = gliding({ x: 0, ratio: 1 }, moves, share);
+  const [, far] = drawn.nodes();
+  const box = { w, h } as DrawnBox;
+  drawn.mergeNodeAttributes(far, { box, x: x - 200, y: 150 - y });
+  it.reveal("far", true);
+  expect(moves).toEqual([]);
 });

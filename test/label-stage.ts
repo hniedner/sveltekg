@@ -398,6 +398,9 @@ export function stage(data = COLUMN, places: Places = PLACES, full = 0) {
     setRoom: (now: number) => {
       room = now;
     },
+    /** A node as a style has it */
+    setNode: (id: string, look: object) =>
+      graph.mergeNodeAttributes(keys.of(id), look),
     /** The line of an edge, by its place in the data, as a layout or a style has it */
     setLine: (index: number, line: Drawn) =>
       graph.mergeEdgeAttributes(String(index), line),

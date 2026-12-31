@@ -171,3 +171,18 @@ test("another point opens it anew, at its first item", async () => {
   await rerender({ at: { x: 30, y: 40 } });
   expect(focused()).toBe("Expand");
 });
+
+test("the menu is measured where it has all the room, not where it stands, squeezed by the window's edge", () => {
+  // As a browser does: no wider than what is left of the window from where it stands
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(
+    function (this: HTMLElement) {
+      const all = [...this.children].map(
+        (one) => one.textContent.trim().length,
+      );
+      return Math.min(10 * Math.max(...all), 400 - parseFloat(this.style.left));
+    },
+  );
+  const change = changing("Copy", "Cut");
+  change((items) => (items[1].label = "Cut it out"));
+  expect(standing().left).toBe("250px");
+});
