@@ -1,5 +1,6 @@
 // The labels of the drawing, on a canvas of the package's own: the drawing library writes each character by itself, which
 // is wrong in many scripts, and lets labels lie over each other.
+import { buttonsOver } from "./covers.js";
 import { writeEdges } from "./edge-label.js";
 import type { DrawnGraph } from "./graph.ts";
 import { Pen, TOKENS, type Ruler } from "./label-pen.js";
@@ -275,6 +276,8 @@ export function labels(canvas: HTMLCanvasElement, parts: Parts) {
     },
     /** Where those end that show, once the whole graph is seen at this zoom */
     ends: (whole: number, isAgain?: boolean) => choice.ends(whole, isAgain),
+    /** The buttons over the drawing, once the nodes are at their places: until then the view would jump for them */
+    buttons: () => (choice.areThere ? buttonsOver(element) : undefined),
     /** The same of these nodes alone, by their keys, at a zoom that the camera has at this ratio */
     reach: (keys: readonly string[], zoom: number, ratio: number) =>
       choice.reach(keys, zoom, ratio),

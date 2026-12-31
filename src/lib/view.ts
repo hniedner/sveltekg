@@ -2,9 +2,10 @@ import type { CameraState } from "sigma/types";
 import type { Drawing } from "./drawing.ts";
 import type { Reach } from "./fit-some.ts";
 import type { DrawnGraph, Keys } from "./graph.ts";
+import type { Cover } from "./names/choice.ts";
 import { bulgeOf } from "./edge-line.js";
 import { boxOf, type Place, type Places } from "./layout/place.js";
-import { withBoxes } from "./box/bounds.js";
+import { underButtons, withBoxes } from "./box/bounds.js";
 import { measurer, WHOLE, type Ends, type Measured } from "./measure.js";
 import { mover, type Camera } from "./mover.js";
 import { middleOf, withSides } from "./room.js";
@@ -139,14 +140,27 @@ function withBulges(graph: DrawnGraph, { x, y }: Box): Box {
 
 // Sigma scales the graph to its box. The box is held in between, so a node that is added beyond it, or hidden, moves no
 // other on the screen
-function scaler(sigma: Seen, measured: Measured, ends: Ends) {
+function scaler(
+  sigma: Seen,
+  measured: Measured,
+  ends: Ends,
+  buttons: () => Cover | undefined,
+) {
   /** From when the graph is drawn again */
   const prepare = (places: Places, isWhole: boolean) => {
     const graph = sigma.getGraph();
     const box = withSides(withBoxes(graph, withBulges(graph, boxOf(places))));
     // Before it is measured, which sigma does by its box
     sigma.setCustomBBox(box);
-    const roomy = measured.scale(box, isWhole ? ends : () => []);
+    const over = buttons();
+    const all: Ends = (zoom, again) => {
+      const middle = again ?? middleOf(box)!;
+      return [
+        ...ends(zoom, again),
+        ...underButtons(graph, over, middle, sigma.getDimensions(), zoom),
+      ];
+    };
+    const roomy = measured.scale(box, isWhole ? all : () => []);
     if (roomy !== box) sigma.setCustomBBox(roomy);
     return roomy;
   };
@@ -210,9 +224,10 @@ export function view(
   keys: Keys,
   ends: Ends = () => [],
   reach: Reach = () => [],
+  buttons: () => Cover | undefined = () => undefined,
 ): View {
   const camera = sigma.getCamera();
-  const measured = scaler(sigma, measurer(sigma), ends);
+  const measured = scaler(sigma, measurer(sigma), ends, buttons);
   const { measure, share, limit, closest, isScaled } = measured;
   const moves = mover(camera, closest);
   const { stop, press, middle, ...sent } = sender(

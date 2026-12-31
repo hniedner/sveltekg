@@ -7,6 +7,8 @@ export const PADDING = 30;
 const FREE = 8;
 // How much smaller a graph is drawn for its names, at most
 const SHARE = 1 / 2;
+// The same for what is firm
+const FIRM = 1 / 5;
 const TRIES = 16;
 
 // Of the other side, for one of no length
@@ -23,6 +25,8 @@ export interface End {
   readonly up: number;
   readonly down: number;
   readonly from: number;
+  /** The graph is drawn somewhat smaller for it, if need be */
+  readonly isFirm?: boolean;
 }
 
 interface Sides {
@@ -156,7 +160,7 @@ function boxFor(
   shown: readonly End[],
   { zoom, least }: { readonly zoom: number; readonly least: number },
 ) {
-  const corners = cornersOf(box);
+  const corners = [...cornersOf(box), ...shown.filter(isFirm)];
   const all = [...corners, ...shown];
   const now = largest(all, view, least, zoom);
   // Where the graph is not to get smaller, the middle goes to the side of the names
@@ -166,6 +170,25 @@ function boxFor(
       : middleFor(corners, view, now);
   const at = middleFor(all, view, now) ?? without();
   return at ? boxAt(at, innerOf(view), now) : box;
+}
+
+const isFirm = (end: End) => end.isFirm === true;
+
+// The zoom, or a smaller one at which all that is firm is in view too. In a view that is too low for it, as one that is
+// little higher than a row of boxes, the graph is seen as if nothing were
+function firmly(
+  box: Box,
+  view: Sides,
+  shown: readonly End[],
+  zoom: number,
+): { readonly zoom: number; readonly shown: readonly End[] } {
+  const firm = shown.filter(isFirm);
+  if (firm.length === 0) return { zoom, shown };
+  const all = [...cornersOf(box), ...firm];
+  const least = zoom * (1 - FIRM);
+  return middleFor(all, view, least)
+    ? { zoom: largest(all, view, least, zoom), shown }
+    : { zoom, shown: shown.filter((end) => !isFirm(end)) };
 }
 
 // Whether the library is left to fit the box, as there is nothing to make room for
@@ -197,8 +220,9 @@ export function withRoom(
     width: view.width - 2 * PADDING,
     height: view.height - 2 * PADDING,
   });
-  const zoom = Math.min(most, fill);
-  const shown = ends(zoom).filter(({ from }) => from <= zoom);
+  const wished = Math.min(most, fill);
+  const all = ends(wished).filter(({ from }) => from <= wished);
+  const { zoom, shown } = firmly(box, view, all, wished);
   // The library alone shows the box a little smaller than `fill`, which letters to scale would tell
   return isLeft(shown, zoom === fill, isScaled)
     ? box

@@ -1,6 +1,6 @@
 // A look of a graph as text, to be stored, and read again with all that GraphView would check. What is unclear in what is to be
 // hidden is refused: a look without it would show more than was saved.
-import { BOX_FIELDS } from "./box/check.js";
+import { boxFields } from "./box/check.js";
 import { isShort, textIn } from "./data.js";
 import { labelWayOf } from "./label-way.js";
 import { written } from "./label-text.js";
@@ -118,7 +118,7 @@ const boxField = ([name, keep]: [string, (value: unknown) => unknown]) =>
     name === "textColor" ? field("color") : only((value) => !!keep(value)),
   ] as const;
 const box = fields(
-  Object.fromEntries(Object.entries(BOX_FIELDS).map(boxField)),
+  Object.fromEntries(Object.entries(boxFields({ kept })).map(boxField)),
 );
 
 // Its ends one by one, for a pair may have more than its two sides

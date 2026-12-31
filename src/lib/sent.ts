@@ -54,7 +54,8 @@ function follower(sigma: Seen, { jump, glide }: Mover, measured: Scaled) {
     glideWhole(this: void, places: Places) {
       const plain = measured.prepare(places, false);
       whole(places);
-      const isSame = sigma.getCustomBBox()!.x[1] === plain.x[1];
+      const { x, y } = sigma.getCustomBBox()!;
+      const isSame = x[1] === plain.x[1] && y[1] === plain.y[1];
       if (isSame || frames <= SHORT) return;
       const zoom = zoomOf(plain, sigma.getDimensions());
       glideFrom({ middle: middleOf(plain)!, zoom });

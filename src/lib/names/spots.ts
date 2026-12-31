@@ -39,7 +39,7 @@ export interface Text {
   readonly most: number;
 }
 
-interface Block {
+export interface Block {
   readonly lines: readonly string[];
   readonly w: number;
   readonly h: number;

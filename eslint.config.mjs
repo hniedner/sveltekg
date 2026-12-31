@@ -66,6 +66,21 @@ const shared = {
   "no-restricted-syntax": ["error", ...scriptBans],
 };
 
+const onlyBrowsers = [
+  {
+    name: "esm-env",
+    importNames: ["BROWSER"],
+    message:
+      "it is true also on a server whose bundler takes the modules for browsers, as for a worker: ask typeof document",
+  },
+];
+const noSigma = {
+  regex: "^sigma(/|$)|^@sigma/|/sigma-parts\\.[jt]s$",
+  allowTypeImports: true,
+  message:
+    "the drawing library outside sigma-parts.ts: it breaks a server render; load ./sigma-parts.js by a dynamic import",
+};
+
 export default [
   {
     ignores: [
@@ -144,29 +159,40 @@ export default [
       "@typescript-eslint/no-unsafe-member-access": "off",
     },
   },
-  // Sigma cannot be imported outside a browser: drawing.ts alone imports it, and GraphView loads that module by a
+  // Sigma cannot be imported outside a browser: sigma-parts.ts alone imports it, and GraphView loads that module by a
   // dynamic import, which this rule does not read. A type import is erased.
   {
     files: ["src/**/*.ts", "src/**/*.svelte"],
-    ignores: ["src/lib/drawing.ts"],
+    ignores: ["src/lib/sigma-parts.ts"],
     rules: {
       "@typescript-eslint/no-restricted-imports": [
         "error",
         {
-          paths: [
-            {
-              name: "esm-env",
-              importNames: ["BROWSER"],
-              message:
-                "it is true also on a server whose bundler takes the modules for browsers, as for a worker: ask typeof document",
-            },
-          ],
+          paths: onlyBrowsers,
+          patterns: [noSigma],
+        },
+      ],
+    },
+  },
+  // What only boxes need is a file of its own. A module that it took from the rest would become one more, on every page
+  // (src/lib/box/tools.ts)
+  {
+    files: ["box", "check", "lines", "sizer", "warnings"].map(
+      (name) => `src/lib/box/${name}.ts`,
+    ),
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          // Of the same rule the last block that has it holds
+          paths: onlyBrowsers,
           patterns: [
+            noSigma,
             {
-              regex: "^sigma(/|$)|^@sigma/|/drawing\\.[jt]s$",
+              regex: "^\\.\\./|/tools\\.js$",
               allowTypeImports: true,
               message:
-                "the drawing library outside drawing.ts: it breaks a server render; load ./drawing.js by a dynamic import",
+                "loaded for boxes alone: take it from the tools that it is handed (box/tools.ts)",
             },
           ],
         },
@@ -176,7 +202,11 @@ export default [
   // drawing.ts and what it hears make no decision: the unit tests cannot measure them (vitest.config.ts, coverage.exclude), so a branch
   // belongs in a module they do.
   {
-    files: ["src/lib/drawing.ts", "src/lib/drawing-events.ts"],
+    files: [
+      "src/lib/drawing.ts",
+      "src/lib/begin-sigma.ts",
+      "src/lib/drawing-events.ts",
+    ],
     rules: { complexity: ["error", 1] },
   },
   // Browser APIs above the support floor, in what runs in a browser: the library and the test site's page. The rule

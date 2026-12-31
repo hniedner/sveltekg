@@ -28,6 +28,8 @@ package/dist/GraphView.svelte
 package/dist/GraphView.svelte.d.ts
 package/dist/arrow-head.d.ts
 package/dist/arrow-head.js
+package/dist/begin-sigma.d.ts
+package/dist/begin-sigma.js
 package/dist/box/bounds.d.ts
 package/dist/box/bounds.js
 package/dist/box/box.d.ts
@@ -48,6 +50,8 @@ package/dist/box/sizer.d.ts
 package/dist/box/sizer.js
 package/dist/box/styles.d.ts
 package/dist/box/styles.js
+package/dist/box/tools.d.ts
+package/dist/box/tools.js
 package/dist/box/warnings.d.ts
 package/dist/box/warnings.js
 package/dist/colours.d.ts
@@ -236,6 +240,8 @@ package/dist/legend-rules.d.ts
 package/dist/legend-rules.js
 package/dist/legible.d.ts
 package/dist/legible.js
+package/dist/library.d.ts
+package/dist/library.js
 package/dist/line-kinds.d.ts
 package/dist/line-kinds.js
 package/dist/look.d.ts
@@ -348,6 +354,8 @@ package/dist/scaled.d.ts
 package/dist/scaled.js
 package/dist/sent.d.ts
 package/dist/sent.js
+package/dist/sigma-parts.d.ts
+package/dist/sigma-parts.js
 package/dist/sizing.d.ts
 package/dist/sizing.js
 package/dist/stage.d.ts

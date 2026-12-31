@@ -61,11 +61,6 @@ const seenIn =
     return { width: pen.width, line: pen.height, view, letters };
   };
 
-// The layouts apart from the library that draws: together they are nearly as large as Vite lets one part be without a
-// warning
-const load = () =>
-  Promise.all([import("./drawing.js"), import("./layout/positions.js")]);
-
 type Presses = Omit<DrawingEvents, "onLost" | "onRestored">;
 
 // What a press is when it is let go
@@ -164,8 +159,8 @@ export function start(
   let own: Drawing | undefined;
   let leaveSize: (() => void) | undefined;
   const press = new MenuPress();
-  load()
-    .then(([{ createDrawing }, { Positions }]) => {
+  Promise.all([import("./sigma-parts.js"), import("./library.js")])
+    .then(([sigma, { createDrawing, Positions }]) => {
       if (ended) return;
       const positions = new Positions(() =>
         positions.awaited === "anew" ? hears.seen(true) : hears.answered(),
@@ -188,6 +183,7 @@ export function start(
           onLetters: () => positions.requests.hasBoxes && hears.answered(),
         },
         hears.dashed(),
+        sigma,
       );
       const drew = () => size.drew() && positions.awaited !== "anew";
       const clock = framesOf(element);

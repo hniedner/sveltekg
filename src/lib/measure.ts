@@ -3,7 +3,7 @@ import type { DrawnGraph } from "./graph.ts";
 import { boxOf, type Place, type Places } from "./layout/place.js";
 import { usualDistance } from "./layout/place-new.js";
 import { closestAt, dottedAt, FURTHEST, mostAt, shareAt } from "./legible.js";
-import { withRoom, zoomOf, type End } from "./room.js";
+import { middleOf, withRoom, zoomOf, type End } from "./room.js";
 
 /** Sigma's own state for the whole of its box */
 export const WHOLE: CameraState = { x: 0.5, y: 0.5, angle: 0, ratio: 1 };
@@ -18,8 +18,11 @@ const SAME = 1e-6;
 const LIMITS = { minCameraRatio: 0, maxCameraRatio: FURTHEST };
 
 type Box = ReturnType<typeof boxOf>;
-/** Where the labels end that show once the whole graph is seen at a zoom */
-export type Ends = (whole: number, isAgain?: boolean) => readonly End[];
+/**
+ * Where the labels end that show once the whole graph is seen at a zoom. It is asked again with the place that is in the
+ * middle of the view by then
+ */
+export type Ends = (whole: number, again?: Place) => readonly End[];
 
 interface Seen {
   getGraph(): DrawnGraph;
@@ -142,7 +145,7 @@ function roomyFor(
   const roomy = room((at) => (shown = ends(at)));
   if (roomy === box) return box;
   measure(roomy);
-  const moved = ends(zoomOf(roomy, view), true);
+  const moved = ends(zoomOf(roomy, view), middleOf(roomy));
   if (moved.length === 0) return roomy;
   const both = room(() => [...shown, ...moved]);
   measure(both);

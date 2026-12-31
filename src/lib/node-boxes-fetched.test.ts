@@ -45,6 +45,7 @@ test.each<[string, (graph: Graph) => unknown]>([
       graph.change({ nodes: [...props.nodes, { id: "b", label: "Lung" }] }),
   ],
   ["relayout()", (graph) => graph.graph.relayout()],
+  ["layout", (graph) => graph.change({ layout: "concentric" })],
 ])(
   "where it cannot be loaded for a graph that stands, that stays, and the next %s asks again",
   async (_, next) => {

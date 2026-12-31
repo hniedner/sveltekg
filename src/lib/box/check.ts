@@ -1,15 +1,15 @@
 // Whether what a look says of boxes can be used. What cannot is left out and told, and the default is used.
-import { givenOf, quiet, type GraphData } from "../data.js";
-import { written } from "../label-text.js";
-import { own } from "../own.js";
-import { hasColumn } from "../rules.js";
-import { isNamed, kept, keptOr, read, type Fields } from "../style-fields.js";
+import type { GraphData } from "../data.ts";
+import type { Fields } from "../style-fields.ts";
 import type { DataIssue, GraphNode, GraphStyle, NodeBox } from "../types.ts";
+import type { Checks } from "./tools.ts";
 
 /** Whether a field of a box can take a value */
-export const BOX_FIELDS: Readonly<
+export const boxFields = ({
+  kept,
+}: Pick<Checks, "kept">): Readonly<
   Record<keyof NodeBox, (value: unknown) => unknown>
-> = {
+> => ({
   maxWidth: (value) =>
     typeof value === "number" && value >= 40 && value <= 400
       ? value
@@ -17,16 +17,21 @@ export const BOX_FIELDS: Readonly<
   noteBy: (value) =>
     typeof value === "string" && value !== "" ? value : undefined,
   textColor: (value) => kept("color", value),
-};
+});
 
 type Tell = (field: string, value: unknown) => void;
 
 // Each field once
-function checked(box: unknown, tell: Tell): NodeBox | undefined {
+function checked(
+  checks: Checks,
+  box: unknown,
+  tell: Tell,
+): NodeBox | undefined {
+  const { isNamed, keptOr, read } = checks;
   if (box === undefined) return undefined;
   if (!isNamed(box)) return void tell("box", box);
   const found: Record<string, unknown> = {};
-  for (const [name, keep] of Object.entries(BOX_FIELDS)) {
+  for (const [name, keep] of Object.entries(boxFields(checks))) {
     const value = read(box, name, (_, error) => tell(`box.${name}`, error));
     if (value === undefined) continue;
     found[name] = keptOr(value, keep, (it) => tell(`box.${name}`, it));
@@ -36,6 +41,7 @@ function checked(box: unknown, tell: Tell): NodeBox | undefined {
 
 // A column that no node of the type has is a mistake
 function withColumn(
+  { hasColumn, own }: Checks,
   box: NodeBox,
   nodes: readonly GraphNode[],
   tell: Tell,
@@ -62,9 +68,11 @@ const byType = (nodes: readonly GraphNode[]) => {
 
 /** The boxes of the types that the nodes have, as far as they can be used, and what of them cannot */
 export function checkedBoxes(
+  checks: Checks,
   graphStyle: GraphStyle | undefined,
   { nodes }: GraphData,
 ) {
+  const { givenOf, quiet, read, writeText } = checks;
   const found = new Map<string, NodeBox>();
   const issues: DataIssue[] = [];
   const styles = quiet(() => graphStyle?.nodeTypes);
@@ -74,7 +82,7 @@ export function checkedBoxes(
     const tell: Tell = (field, value) =>
       issues.push({
         kind: "unusable-style",
-        field: `nodeTypes.${written(type)}.${field}`,
+        field: `nodeTypes.${writeText(type)}.${field}`,
         value,
         of: undefined,
       });
@@ -82,10 +90,11 @@ export function checkedBoxes(
       Object.hasOwn(styles!, type) ? styles![type] : undefined,
     );
     const box = checked(
+      checks,
       read(style, "box", (_, error) => tell("box", error)),
       tell,
     );
-    if (box) found.set(key, withColumn(box, all, tell));
+    if (box) found.set(key, withColumn(checks, box, all, tell));
   }
   const of = ({ type }: Pick<GraphNode, "type">) =>
     type === undefined ? undefined : found.get(type);
