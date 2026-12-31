@@ -1,9 +1,17 @@
 // What a press is on, and what that is later on, when the data may be others.
 import type { Under } from "./drawing-types.ts";
-import { nodeOf, type DrawnGraph } from "./graph.js";
-import type { GraphEdge } from "./types.ts";
+// Its types alone: the page itself loads this file, and graph.ts would bring graphology with it
+import type { DrawnGraph } from "./graph.ts";
+import type { GraphEdge, GraphNode } from "./types.ts";
 
 type Now = () => DrawnGraph;
+
+/** The application's node with a key; undefined for one that is gone, as from under a pressed pointer */
+export const nodeOf = (
+  graph: DrawnGraph,
+  key: string,
+): GraphNode | undefined =>
+  graph.hasNode(key) ? graph.getNodeAttribute(key, "node") : undefined;
 
 /** The node with this key, which it keeps through changes of the data */
 export function nodeUnder(graph: Now, key: string): Under {

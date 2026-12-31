@@ -194,13 +194,6 @@ export function toGraph(
   return graph;
 }
 
-/** The application's node with a key; undefined for one that is gone, as from under a pressed pointer */
-export const nodeOf = (
-  graph: DrawnGraph,
-  key: string,
-): GraphNode | undefined =>
-  graph.hasNode(key) ? graph.getNodeAttribute(key, "node") : undefined;
-
 /** Puts a node elsewhere; one that is hidden meanwhile is not in the graph */
 export function putNodes(graph: DrawnGraph, places: Places): void {
   graph.updateEachNodeAttributes(

@@ -1,5 +1,5 @@
 // What is drawn by the drawing library, which is handed over (sigma-parts.ts).
-import { Keys, nodeOf, putNode, type DrawnGraph } from "./graph.js";
+import { Keys, putNode, type DrawnGraph } from "./graph.js";
 import { drawn, listen, listenToDrags } from "./drawing-events.js";
 import type { Drawing, DrawingEvents } from "./drawing-types.ts";
 import {
@@ -19,6 +19,7 @@ import { dressed } from "./dress.js";
 import { striking } from "./struck.js";
 import { pictures } from "./picture.js";
 import { mapped } from "./mapped.js";
+import { nodeOf } from "./pressed.js";
 import { view } from "./view.js";
 
 export type { Drawing, DrawingEvents, Drawn };
