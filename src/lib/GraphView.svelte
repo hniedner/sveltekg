@@ -244,7 +244,7 @@
     if (positions.awaited) return;
     tell(data, positions.issues);
     // With no picture to be seen it is as when the drawing cannot be loaded
-    if (positions.isBare) missing.is("failed");
+    if (positions.isBare) turns.fail();
     else if (!isHeld) resolved = laidBy(positions);
   }
 
@@ -366,7 +366,7 @@
       onclick={onnodeclick && clicks.click}
       onmenu={menus.node}
       asked={textAsked}
-      alone={missing.why !== undefined}
+      alone={missing.was}
       onask={(now: boolean) => (textAsked = now)}
     />
   {/if}

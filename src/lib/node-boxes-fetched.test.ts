@@ -87,30 +87,23 @@ test.each(
     [name, unboxed, next] as const,
     [`${name}, with no picture before`, undefined, next] as const,
   ]),
-)("after a failure the graph is back with %s", async (name, before, next) => {
+)("after a failure the graph is back with %s", async (_, before, next) => {
   const page = await coldPage();
   vi.spyOn(console, "error").mockImplementation(() => {});
-  page.fail("boxes", 2);
+  page.fail("boxes", 1);
   const graph = await page.drawnGraph(before ?? props);
   await graph.change(props);
   await settled(page);
   expect(screen.getByText(FAILED)).toBeTruthy();
-  const isUnboxed = name.startsWith("no box");
-  if (!isUnboxed) {
-    // In vain once more, and said again
-    await graph.change({ nodes: [LUNG] });
-    await settled(page);
-    expect(screen.getByText(FAILED)).toBeTruthy();
-    expect(page.requests("boxes")).toBe(2);
-    await graph.change({ nodes: props.nodes });
-    await settled(page);
-  }
   graph.since();
   await next(graph);
   page.flushSync();
   await settled(page);
   expect(screen.queryByText(FAILED)).toBeNull();
-  expect((await graph.graph.toPng()).size).toBeGreaterThanOrEqual(0);
+  // Who reads the text is not disturbed
+  expect(document.querySelector("details")!.open).toBe(true);
+  expect(graph.since().join()).toContain("show ");
+  await expect(graph.graph.toPng()).resolves.toBeInstanceOf(Blob);
 });
 
 test("a graph that is gone while what boxes need is on its way draws nothing and says nothing", async () => {
@@ -201,4 +194,42 @@ test("where neither boxes nor `force` can be loaded, a layout that fails as anot
   await settled(page);
   expect(page.requests("boxes")).toBeLessThanOrEqual(2);
   expect(page.requests("force")).toBeLessThanOrEqual(2);
+});
+
+test("a text that is read where there is no picture stays open, with the focus, while another try is on its way and when it fails", async () => {
+  const page = await coldPage();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  page.fail("boxes", 2);
+  const graph = await page.drawnGraph({ ...props, onnodeclick: () => {} });
+  await settled(page);
+  const text = document.querySelector("details")!;
+  const entry = screen.getByRole("button", { name: /Heart/ });
+  entry.focus();
+  page.hold("boxes");
+  await graph.change({ nodes: [...props.nodes, LUNG] });
+  const stands = () => [text.open, document.activeElement === entry];
+  expect(stands()).toEqual([true, true]);
+  await page.arrive("boxes");
+  await settled(page);
+  expect(screen.getByText(FAILED)).toBeTruthy();
+  expect(stands()).toEqual([true, true]);
+});
+
+test("where neither a layout of the application's own nor `force` is to be had, the next try draws once one is", async () => {
+  const page = await coldPage();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  let isBroken = true;
+  const layout = ({ nodes }: { nodes: readonly { id: string }[] }) => {
+    if (isBroken) throw new Error("no layout");
+    return new Map(nodes.map(({ id }, x) => [id, { x, y: 0 }]));
+  };
+  page.fail("force", 50);
+  const graph = await page.drawnGraph({ ...unboxed, layout });
+  await settled(page);
+  expect(screen.getByText(FAILED)).toBeTruthy();
+  expect(page.requests("force")).toBe(1);
+  isBroken = false;
+  await graph.change({ nodes: [...props.nodes, LUNG] });
+  await settled(page);
+  expect(screen.queryByText(FAILED)).toBeNull();
 });

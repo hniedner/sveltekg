@@ -1141,13 +1141,15 @@ about 154 kB, is loaded when a graph is shown, and with it the layout that the g
 [boxes](#boxes-with-their-names-inside) need, about 2 kB, is loaded the same way when a graph's data first have one, and
 a first picture waits for it.
 Unlike a layout's, this request is waited for by everything, new data, filters and styles too: until the answer the
-picture of before stands, marked as busy. Where it fails, the graph says that it could not be drawn, since that picture may
+picture of before stands, marked as busy, and a click on it hands over what it shows. Where other data are those of another
+user, put a `{#key}` around the graph. Where it fails, the graph says that it could not be drawn, since that picture may
 show what is gone or hidden by now. The graph as text has the new data, `toPng()` is rejected, and a development build tells
-of the failure in the console. The next change of the data, their boxes or the layout, or `relayout()`, asks again.
+of the failure in the console. The next change of the data, the styles or the layout, or `relayout()`, asks again. The text, which is open by then, stays open.
 
 In Safari there is one failure that no later request mends. Your bundler may put a module that two of these files share
 into a third file. If that third one fails to load once, as in a moment without a connection, Safari does not fetch it
-again until the page is loaded anew, while Chrome and Firefox do. The graph that is shown stays. The same holds for two
+again until the page is loaded anew, while Chrome and Firefox do. With a layout, the graph that is shown stays; with boxes,
+it says that it could not be drawn. The same holds for two
 components of your own that both load `GraphView` later, by `import()`: put them into one file, or have your message
 offer to load the page anew.
 
@@ -1161,7 +1163,7 @@ Where a layout cannot be loaded, as offline or on an old page after a new deploy
 build tells once in the console, the graph goes on in the layout that stood in, and what was asked of the view is done on
 it. The layout is asked for again when you give another layout or other options, or call `relayout()`; not by data,
 filters, styles or a resize. A layout of your own that fails where `force` cannot be loaded leaves the last picture, and
-`ondataissue` hears of `failed-layout`. Without any picture the graph says that it could not be drawn, and the next change of the data or the layout, or `relayout()`, asks again; in Safari perhaps only a page loaded anew. So that pages that
+`ondataissue` hears of `failed-layout`. Without any picture the graph says that it could not be drawn, and the next change of the data, the styles or the layout, or `relayout()`, asks again; in Safari perhaps only a page loaded anew. So that pages that
 are open can still load a layout, keep the files of the last deployment for a while.
 
 It is drawn with WebGL2 by [sigma](https://www.sigmajs.org/), for graphs of a few thousand nodes. On a fast Mac 2,000 are on the screen

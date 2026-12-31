@@ -7,9 +7,12 @@ import type { Stage } from "./stage.ts";
 /** Why there is no drawing */
 export class Missing {
   #why = $state<"unsupported" | "failed">();
-  // The graph for which its first layout, or what its boxes need, could not be loaded. Each change of it is another, and so is one more try
+  // The graph for which its first layout, or what its boxes need, could not be loaded. Each change of it is another, and
+  // so is one more try
   #refused = $state.raw<unknown>();
   #tries = $state.raw({});
+  /** There was none at some time: the text that a user reads instead stays open when there is one again */
+  was = $state(false);
   readonly #of: () => readonly unknown[];
   readonly #now = $derived.by(() => [...this.#of(), this.#tries]);
 
@@ -25,11 +28,13 @@ export class Missing {
   /** For good */
   is(why: "unsupported" | "failed"): void {
     this.#why = why;
+    this.was = true;
   }
 
   /** Until the graph is another one */
   isForNow(): void {
     this.#refused = this.#now;
+    this.was = true;
   }
 
   again(): void {

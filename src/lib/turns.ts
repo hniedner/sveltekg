@@ -117,13 +117,15 @@ export class Turns {
     return { draws: undefined, isHeld: this.#wait(part, turn) };
   }
 
-  // Where what the picture needs could not be loaded, the next graph asks for it again
   #none(isHeld: boolean): Update {
-    if (!isHeld) {
-      this.#refused = undefined;
-      this.#missing.isForNow();
-    }
+    if (!isHeld) this.fail();
     return { isHeld };
+  }
+
+  /** There is no picture, for what it needs could not be loaded. The next graph asks for that again */
+  fail(): void {
+    this.#refused = undefined;
+    this.#missing.isForNow();
   }
 
   // The boxes in the font of now, and what the application's layout is told
