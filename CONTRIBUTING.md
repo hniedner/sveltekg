@@ -9,9 +9,10 @@
   Svelte of the peer range, outside of the repository, builds it, checks its types and opens it in the browsers. CI runs
   it for each engine.
 - `pnpm run mutation` runs StrykerJS on the library's code. It gates nothing. Before a release it is run on the
-  code that is new or changed since the last one (`pnpm run mutation --mutate <files>`), and once on all of the library
-  before 1.0 and before each later major version. Each mutant that survives is killed by a test or named equivalent, with
-  its reason, in the release's pull request.
+  code that is new or changed since the last one (`pnpm run mutation --mutate <file>,<file>`, without tests and the
+  two drawing modules that `stryker.config.mjs` leaves out), and once on all of the library before 1.0 and before each
+  later major version. Each mutant that survives is killed by a test or named equivalent, with its reason, in the
+  release's pull request.
 - CI also scans a pull request's commits and their messages for secrets with gitleaks, pinned in
   `scripts/gitleaks.version`. It does the same for the commits pushed to `main`.
 - ESLint holds a function in `src/lib` to a cyclomatic complexity of 5 (20 elsewhere), refuses tests that cannot

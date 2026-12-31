@@ -1,5 +1,6 @@
-// StrykerJS for the mutation run before a release, by hand on main's head: every mutant of the library's code, in
-// Stryker's own sandbox copy. It gates nothing; whoever runs it reads the report, and the release waits.
+// StrykerJS for the mutation run before a release, by hand on main's head, in Stryker's own sandbox copy. Without
+// `--mutate` it takes every mutant of the library's code (CONTRIBUTING.md says when).
+// It gates nothing; whoever runs it reads the report, and the release waits.
 export default {
   testRunner: "vitest",
   plugins: ["@stryker-mutator/vitest-runner"],
