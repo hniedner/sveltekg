@@ -8,8 +8,10 @@
 - `pnpm run consumer` installs the packed package into a copy of `consumer/`, a SvelteKit application on the oldest
   Svelte of the peer range, outside of the repository, builds it, checks its types and opens it in the browsers. CI runs
   it for each engine.
-- `pnpm run mutation` runs StrykerJS on the library's code. It gates nothing. Before a release it is run on main's head,
-  and each mutant that survives is killed by a test or named equivalent, with its reason, in the release's pull request.
+- `pnpm run mutation` runs StrykerJS on the library's code. It gates nothing. Before a release it is run on the
+  code that is new or changed since the last one (`pnpm run mutation --mutate <files>`), and once on all of the library
+  before 1.0 and before each later major version. Each mutant that survives is killed by a test or named equivalent, with
+  its reason, in the release's pull request.
 - CI also scans a pull request's commits and their messages for secrets with gitleaks, pinned in
   `scripts/gitleaks.version`. It does the same for the commits pushed to `main`.
 - ESLint holds a function in `src/lib` to a cyclomatic complexity of 5 (20 elsewhere), refuses tests that cannot
@@ -63,6 +65,9 @@ branch in such a clone.
   check is a standard tool called from a `package.json` script or a CI step.
 - A new dependency gets a one-page evaluation in `docs/decisions/` first: need, candidates, licence, maintenance,
   size, security history, fit, the cost of building it ourselves and the cost of leaving it.
+- A new version of a dependency is at least five days old before it is installed, by pnpm and by Dependabot alike.
+  Where one pull request of Dependabot's updates several packages, its review reads each version change in
+  `pnpm-lock.yaml`, not the title alone.
 - A change to the public types or their descriptions changes the API reference: run `pnpm run api` and commit `docs/api/`.
 - A new file in `src/lib` changes the tarball: run `pnpm run package` and commit `package-files.txt`.
 

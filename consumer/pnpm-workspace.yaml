@@ -4,4 +4,4 @@ packages:
   - "."
 allowBuilds: {}
 strictDepBuilds: true
-minimumReleaseAge: 4320
+minimumReleaseAge: 7200
