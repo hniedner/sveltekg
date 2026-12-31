@@ -143,8 +143,8 @@ takes the relation to hold. Call it "does not have the finding".
 
 - Each line of the type has two short slanted strokes across it, in the colour that the line has at the moment, also on a
   dashed or dotted line. They are near its arrow head. Where other lines join it there, as in a hierarchy, they are at its
-  beginning, and where it is joined at both ends, between them, where the others are furthest. In a crowd that can still be
-  close to another line: point at a line to read its name. A line that is too short for the strokes has them in its middle. Zoomed out, or in a crowd, they
+  beginning, and where it is joined at both ends, between them, where the others are furthest (in a graph of many hundred
+  lines, half way). In a crowd that can still be close to another line: point at a line to read its name. A line that is too short for the strokes has them in its middle. Zoomed out, or in a crowd, they
   are smaller, as the arrow heads are.
 - They are in the pictures of [`toPng`](#methods) and in the sample of the legend, not on the overview map. The names of
   nodes keep off them; the name of a line that is chosen or pointed at may cover strokes, also those of

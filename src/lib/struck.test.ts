@@ -4,7 +4,7 @@ import { afterEach, beforeAll, expect, test, vi } from "vitest";
 import { graph } from "../../test/graphs.ts";
 import type { GraphData } from "./data.ts";
 import { middleOf } from "./edge-line.ts";
-import { Keys, toGraph, type DrawnGraph } from "./graph.ts";
+import { Keys, putNode, restyle, toGraph, type DrawnGraph } from "./graph.ts";
 import { runsOf } from "./layout/drawn.ts";
 import { arrange } from "./layout/layout.ts";
 import { fetched } from "./layout/loaded.ts";
@@ -135,7 +135,7 @@ test.each<[string, string, string, string, number]>([
     "a b c",
     "a>b a>b c>b",
     "a>b",
-    HALF_WAY,
+    REACH,
   ],
 ])(
   "in a hierarchy the strokes of a line that is %s are on that line and on no other",
@@ -155,6 +155,63 @@ test.each<[string, string, string, string, number]>([
     }
   },
 );
+
+// Between a and b, which have other lines too, one that does not hold
+const JOINED = "a>b a>c d>b";
+const at = (x: number, y: number) => ({ x, y });
+const PLACES = {
+  ...{ a: at(-200, 0), b: at(200, 0), c: at(-300, 80), d: at(300, 80) },
+  // A line between other nodes that crosses it half way
+  ...{ x: at(0, 100), y: at(0, -100) },
+};
+
+test("in a graph of many lines strokes keep off a line that crosses theirs, whose nodes are others", () => {
+  const far = Array.from({ length: 130 }, (_, i) => `f${i}`);
+  const data = dataOf(
+    `a b c d x y hub ${far.join(" ")}`,
+    `${JOINED} x>y ${far.map((id) => `${id}>hub`).join(" ")}`,
+    "a>b",
+  );
+  const places = new Map([
+    ...Object.entries(PLACES),
+    ["hub", at(0, 280)],
+    ...far.map((id, i) => [id, at(3 * i - 200, 290)] as const),
+  ]);
+  const shown = graphOf(data, places);
+  const { own, others } = away(shown, middle(drawn(shown, data).ends));
+  expect(own).toBeLessThan(1);
+  expect(others).toBeGreaterThan(REACH);
+});
+
+test("of two lines between the same nodes that both go round the strokes are on the one that does not hold", () => {
+  const data = dataOf("a b", "a>b a>b", "a>b");
+  const places = new Map([
+    ["a", at(0, 100)],
+    ["b", at(0, -100)],
+  ]);
+  const round = () => ({ line: { round: 0.5 } });
+  const shown = graphOf(data, places, graphStyle, round);
+  const { own, others } = away(shown, middle(drawn(shown, data).ends));
+  expect(own).toBeLessThan(1);
+  expect(others).toBeGreaterThan(REACH);
+});
+
+test("a mark that is given to lines that are drawn has the names of nodes chosen anew, to keep off its strokes", () => {
+  const data = dataOf("a b c d", JOINED, "a>b");
+  const shown = graphOf(data, new Map(Object.entries(PLACES)), {});
+  const marked = resolveStyles(data, { graphStyle });
+  expect(restyle(shown, marked)).toBe(true);
+  expect(restyle(shown, marked)).toBe(false);
+});
+
+test("a node that is moved without another place for the strokes leaves the lines alone", () => {
+  const data = dataOf("a b c d", JOINED, "a>b");
+  const shown = graphOf(data, new Map(Object.entries(PLACES)));
+  const heard = vi.fn();
+  shown.on("eachEdgeAttributesUpdated", heard);
+  putNode(shown, new Keys().of("a"), at(-201, 0));
+  expect(heard).not.toHaveBeenCalled();
+});
 
 test.each([
   ["circle", 2],

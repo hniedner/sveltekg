@@ -50,13 +50,15 @@ export interface DrawnEdge {
   /** Whether strokes are drawn across it, as across those of its kind (struck.ts) */
   readonly mark?: "struck" | undefined;
   /** Where on it they stand, as long as it has any (struck-place.ts) */
-  readonly struckAt?: StruckAt;
+  readonly struckAt?: StruckAt | undefined;
   readonly path: "line" | "curved" | "ranks" | "round";
   readonly curvature?: number | undefined;
   /** Of an edge along the ranks of a layout (path-one.ts) */
   readonly ranks?: Ranks | undefined;
   /** Of an edge that goes round others: how far to the left, in its heights (path-one.ts) */
   readonly round?: number | undefined;
+  /** How much further out it goes than the first one with the same ends, in units of the layout */
+  readonly further?: number | undefined;
   /** What the layout says of it */
   readonly run: Run;
   /** Of a loop, in radii of its node. The drawing library takes it for the diameter */
@@ -221,7 +223,7 @@ export function restyle(
   graph.updateEachEdgeAttributes((key, drawn) => {
     const run = runOf(drawn.edge, drawn.run);
     const look = lookOf(Number(key), run, styles, sight);
-    isOther ||= look.full !== drawn.full;
+    isOther ||= look.full !== drawn.full || look.mark !== drawn.mark;
     return { ...drawn, label: labelOf(drawn.edge, styles), ...look };
   }, AGAIN);
   sizeLoops(graph);

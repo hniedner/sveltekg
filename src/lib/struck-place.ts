@@ -15,16 +15,14 @@ const SHARES = [6, 5, 7, 4, 8, 3, 9, 2, 10].map((twelfth) => twelfth / 12);
 /** Of the way: so near a node lines along the ranks come to it from beside the others (path-one.ts) */
 export const CLOSE = 0.08;
 
-// With more lines only those are looked at that join one, and no more of them than this
-const MOST = 100;
-// With so many lines no place is free, and to look for one would hold up nodes that move
-const CROWD = 1000;
+// So many pairs of a line whose strokes look for a place and another one are looked at. With more there is no room left to
+// be found, and to look for it would hold up nodes that move
+const MOST = 100_000;
 
 const partOf = ({ from, to }: Ranks, share: number) =>
   from + (to - from) * share;
 
 type Points = readonly number[];
-type PointsAt = (key: string) => Points;
 
 // The lines that run together near a node: those along the ranks that leave it to the same side, or all others
 const sideOf = (
@@ -38,7 +36,7 @@ const sideOf = (
     : key;
 
 // Answers whether a line runs by itself near a node. Between the same two nodes lines are bent apart, but along the ranks
-// they come to them together
+// and where they go round they come to them together
 function aloneIn(graph: DrawnGraph) {
   const others = new Map<string, string | undefined>();
   const meet = (side: string, other: string) =>
@@ -47,7 +45,7 @@ function aloneIn(graph: DrawnGraph) {
       !others.has(side) || others.get(side) === other ? other : undefined,
     );
   graph.forEachEdge((key, edge, source, target, from, to) => {
-    const isApart = edge.path !== "ranks";
+    const isApart = edge.path === "line" || edge.path === "curved";
     meet(sideOf(source, edge, from, to), isApart ? target : key);
     meet(sideOf(target, edge, to, from), isApart ? source : key);
   });
@@ -81,18 +79,48 @@ function awayFrom([x, y]: Points, line: Points): number {
   return least;
 }
 
-// Along ranks in the bent part, but not so near a node that lines beside each other come together there
-const shareIn = ({ path, ranks }: DrawnEdge, share: number): number => {
-  if (path !== "ranks") return share;
-  return Math.min(1 - CLOSE, Math.max(CLOSE, partOf(ranks!, share)));
-};
+// Along ranks in the bent part and half way of what is straight on each side of it, but not so near a node that lines
+// beside each other come together there
+function placesOn({ path, ranks }: DrawnEdge): number[] {
+  if (path !== "ranks") return SHARES;
+  const { from, to } = ranks!;
+  const within = (share: number) => Math.min(1 - CLOSE, Math.max(CLOSE, share));
+  return [
+    ...SHARES.map((share) => partOf(ranks!, share)),
+    ...[(CLOSE + from) / 2, (to + 1 - CLOSE) / 2],
+  ].map(within);
+}
 
-const nearTo = (graph: DrawnGraph, key: string): string[] =>
-  graph.size <= MOST
-    ? graph.edges()
-    : graph
-        .extremities(key)
-        .flatMap((node) => graph.edges(node).slice(0, MOST));
+/** A line in straight pieces, and the box around it */
+interface Lined {
+  readonly points: Points;
+  readonly low: Points;
+  readonly high: Points;
+}
+
+function boxed(points: Points): Lined {
+  const [xs, ys] = [0, 1].map((odd) => points.filter((_, i) => i % 2 === odd));
+  return {
+    points,
+    low: [Math.min(...xs), Math.min(...ys)],
+    high: [Math.max(...xs), Math.max(...ys)],
+  };
+}
+
+// To the box around a line, squared: the line is no nearer
+function awayFromBox(place: Points, { low, high }: Lined): number {
+  const [x, y] = place.map((at, i) => Math.max(low[i] - at, 0, at - high[i]));
+  return x * x + y * y;
+}
+
+const nearest = (place: Points, others: readonly Lined[]): number =>
+  others.reduce(
+    (least, other) =>
+      awayFromBox(place, other) < least
+        ? Math.min(least, awayFrom(place, other.points))
+        : least,
+    Infinity,
+  );
 
 // The ends of an edge as the graph has them by now
 const endsOf = (graph: DrawnGraph, key: string) =>
@@ -100,48 +128,63 @@ const endsOf = (graph: DrawnGraph, key: string) =>
     .extremities(key)
     .map((node) => ({ key: node, at: graph.getNodeAttributes(node) }));
 
-function freest(graph: DrawnGraph, key: string, pointsAt: PointsAt): number {
-  const edge = graph.getEdgeAttributes(key);
-  const [from, to] = endsOf(graph, key).map(({ at }) => at);
-  if (graph.size > CROWD) return shareIn(edge, SHARES[0]);
-  const others = nearTo(graph, key)
-    .filter((other) => other !== key)
-    .map(pointsAt);
-  const all = SHARES.map((part) => {
-    const share = shareIn(edge, part);
-    const { x, y } = placeOn(edge, from, to, share);
-    const away = others.map((line) => awayFrom([x, y], line));
-    return { share, away: Math.min(...away) };
+type Choice = readonly [key: string, at: StruckAt | undefined];
+
+// Undefined where others join it at both ends
+function byItself(graph: DrawnGraph, struck: readonly string[]): Choice[] {
+  const isAlone = aloneIn(graph);
+  return struck.map((key) => {
+    const edge = graph.getEdgeAttributes(key);
+    const [from, to] = endsOf(graph, key);
+    if (isAlone(sideOf(to.key, edge, to.at, from.at))) return [key, "target"];
+    if (isAlone(sideOf(from.key, edge, from.at, to.at))) return [key, "source"];
+    return [key, undefined];
   });
-  return all.reduce((best, one) => (one.away > best.away ? one : best)).share;
 }
 
-function choosing(graph: DrawnGraph): (key: string) => StruckAt {
-  const isAlone = aloneIn(graph);
-  const lines = new Map<string, Points>();
-  const pointsAt = (key: string): Points => {
-    const [from, to] = endsOf(graph, key);
-    const line =
-      lines.get(key) ?? linedOf(graph.getEdgeAttributes(key), from.at, to.at);
-    lines.set(key, line);
-    return line;
-  };
+// The share of the way of a line at which the others are furthest
+function finding(graph: DrawnGraph): (key: string) => number {
+  const lines = new Map(
+    graph.mapEdges((key, edge, _source, _target, from, to) => [
+      key,
+      boxed(linedOf(edge, from, to)),
+    ]),
+  );
   return (key) => {
     const edge = graph.getEdgeAttributes(key);
     const [from, to] = endsOf(graph, key);
-    if (isAlone(sideOf(to.key, edge, to.at, from.at))) return "target";
-    if (isAlone(sideOf(from.key, edge, from.at, to.at))) return "source";
-    return freest(graph, key, pointsAt);
+    const others = [...lines].flatMap(([other, line]) =>
+      other === key ? [] : [line],
+    );
+    const all = placesOn(edge).map((share) => {
+      const { x, y } = placeOn(edge, from.at, to.at, share);
+      return { share, away: nearest([x, y], others) };
+    });
+    return all.reduce((best, one) => (one.away > best.away ? one : best)).share;
   };
+}
+
+function chosenIn(graph: DrawnGraph): Map<string, StruckAt> {
+  const struck = graph.filterEdges((_, { mark }) => mark !== undefined);
+  const all = byItself(graph, struck);
+  const joined = all.filter(([, at]) => at === undefined).length;
+  const halfWay = (key: string) => placesOn(graph.getEdgeAttributes(key))[0];
+  const find =
+    joined === 0 || joined * graph.size > MOST ? halfWay : finding(graph);
+  return new Map(all.map(([key, at]) => [key, at ?? find(key)]));
 }
 
 /** To be called when the lines of a graph are others, or its nodes stand elsewhere */
 export function placeStrokes(graph: DrawnGraph): void {
-  const isStruck = ({ mark }: DrawnEdge) => mark !== undefined;
-  if (!graph.someEdge((_, edge) => isStruck(edge))) return;
-  const at = choosing(graph);
+  if (!graph.someEdge((_, { mark }) => mark !== undefined)) return;
+  const chosen = chosenIn(graph);
+  const isOther = (key: string, { struckAt }: DrawnEdge) =>
+    chosen.has(key) && chosen.get(key) !== struckAt;
+  // The drawing library takes up all lines anew when it is told of others
+  if (!graph.someEdge(isOther)) return;
   graph.updateEachEdgeAttributes(
-    (key, edge) => (isStruck(edge) ? { ...edge, struckAt: at(key) } : edge),
+    (key, edge) =>
+      isOther(key, edge) ? { ...edge, struckAt: chosen.get(key) } : edge,
     AGAIN,
   );
 }

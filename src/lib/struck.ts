@@ -39,14 +39,15 @@ const eased = (share: number) => {
   return t * t * (3 - 2 * t);
 };
 
-const sharesOf = ({ from, to }: Ranks): number[] =>
+const sharesOf = ({ from, to }: Ranks, at: StruckAt | undefined): number[] =>
   [
-    ...PIECES.map((at) => from + (to - from) * at),
-    ...NEAR.flatMap((at) => [at, 1 - at]),
+    ...PIECES.map((part) => from + (to - from) * part),
+    ...NEAR.flatMap((share) => [share, 1 - share]),
+    ...(typeof at === "number" ? [at] : []),
   ].sort((a, b) => a - b);
 
 const alongRanks = (from: Place, to: Place, edge: DrawnEdge): Place[] =>
-  sharesOf(edge.ranks!).map((share) => {
+  sharesOf(edge.ranks!, edge.struckAt).map((share) => {
     const ranks = edge.ranks!;
     const aside = ranks.aside * eased(share) * eased(1 - share);
     return middleOf(from, to, { ...edge, ranks: { ...ranks, aside } }, share);
@@ -75,7 +76,7 @@ const longOf = (way: readonly Place[]) =>
       0,
     );
 
-// From the end of a way back to the share that is chosen for the strokes, which along ranks is one between two pieces
+// From the end of a way back to the share that is chosen for the strokes, which along ranks is between two pieces
 function farAt(
   { path, ranks, struckAt }: DrawnEdge,
   way: readonly Place[],
@@ -83,7 +84,7 @@ function farAt(
 ): number {
   const share = Number(struckAt);
   if (path !== "ranks") return (1 - share) * long;
-  return longOf(way.slice(sharesOf(ranks!).findIndex((at) => at >= share)));
+  return longOf(way.slice(sharesOf(ranks!, struckAt).indexOf(share)));
 }
 
 // The place so far back from the end of the way; its beginning where it is not so long
