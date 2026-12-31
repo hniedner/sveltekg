@@ -658,33 +658,38 @@ test("a picture has the boxes as they are on the screen, with their text", async
   const { drawing } = await open(page, "pair");
   await box(drawing, "red");
   const told = (await toldSizes(page)).red;
+  // Chromium now and then never hands over the bytes of a picture, more often where a test records what is written; the
+  // package then writes it another way after 10 seconds (src/lib/picture.ts)
   await expect
-    .poll(async () => {
-      const png = await page
-        .evaluate(async () => {
-          const { graph } = window as unknown as InPage;
-          const blob = await graph.toPng({ whole: true, scale: 1 });
-          const bytes = new Uint8Array(await blob.arrayBuffer());
-          let binary = "";
-          for (let i = 0; i < bytes.length; i += 0x8000)
-            binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-          return btoa(binary);
-        })
-        .catch(() => "");
-      if (!png) return "no picture";
-      const shown = search(await decode(page, png));
-      const red = shown.find(like(FILL.red));
-      const { left, top, width, height } = red;
-      let inked = 0;
-      for (let y = top + 4; y < top + height - 4; y += 1)
-        for (let x = left + 4; x < left + width - 4; x += 1)
-          if (contrast(shown.at(x, y), FILL.red) > 2) inked += 1;
-      return (
-        Math.abs(width - told.width) <= 2 &&
-        Math.abs(height - told.height) <= 2 &&
-        inked > 40
-      );
-    })
+    .poll(
+      async () => {
+        const png = await page
+          .evaluate(async () => {
+            const { graph } = window as unknown as InPage;
+            const blob = await graph.toPng({ whole: true, scale: 1 });
+            const bytes = new Uint8Array(await blob.arrayBuffer());
+            let binary = "";
+            for (let i = 0; i < bytes.length; i += 0x8000)
+              binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+            return btoa(binary);
+          })
+          .catch(() => "");
+        if (!png) return "no picture";
+        const shown = search(await decode(page, png));
+        const red = shown.find(like(FILL.red));
+        const { left, top, width, height } = red;
+        let inked = 0;
+        for (let y = top + 4; y < top + height - 4; y += 1)
+          for (let x = left + 4; x < left + width - 4; x += 1)
+            if (contrast(shown.at(x, y), FILL.red) > 2) inked += 1;
+        return (
+          Math.abs(width - told.width) <= 2 &&
+          Math.abs(height - told.height) <= 2 &&
+          inked > 40
+        );
+      },
+      { timeout: 20_000 },
+    )
     .toBe(true);
 });
 
