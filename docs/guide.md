@@ -1163,7 +1163,7 @@ Where a layout cannot be loaded, as offline or on an old page after a new deploy
 build tells once in the console, the graph goes on in the layout that stood in, and what was asked of the view is done on
 it. The layout is asked for again when you give another layout or other options, or call `relayout()`; not by data,
 filters, styles or a resize. A layout of your own that fails where `force` cannot be loaded leaves the last picture, and
-`ondataissue` hears of `failed-layout`. Without any picture the graph says that it could not be drawn, and the next change of the data, the styles or the layout, or `relayout()`, asks again; in Safari perhaps only a page loaded anew. So that pages that
+`ondataissue` hears of `failed-layout`. Without any picture the graph says that it could not be drawn, and the next change of the data, the styles or the layout, or `relayout()`, asks again, also from within that handler. Limit how often a handler calls `relayout()`: offline, each call fails anew. In Safari perhaps only a page loaded anew helps. So that pages that
 are open can still load a layout, keep the files of the last deployment for a while.
 
 It is drawn with WebGL2 by [sigma](https://www.sigmajs.org/), for graphs of a few thousand nodes. On a fast Mac 2,000 are on the screen

@@ -291,9 +291,9 @@ export class Aside {
   /** There is nothing to show: no layout has placed the nodes, and none is to */
   isBare = false;
 
-  /** Not what stands for an answer that nobody has seen */
+  /** Not what stands for an answer that nobody has seen, nor for one that never came */
   keep(state: State | undefined, awaited: "anew" | "change" | undefined): void {
-    if (awaited !== "anew") this.#state = state ?? this.#state;
+    if (awaited !== "anew" && !this.isBare) this.#state = state ?? this.#state;
   }
 
   /** The picture there was, for these data, where no other one is to be had */

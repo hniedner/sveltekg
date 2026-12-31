@@ -90,9 +90,9 @@ export class Positions {
     return needed(last, data, layout, options, this.#isComputed);
   }
 
-  // What is to be kept of
+  // What is to be kept of: not what stands where there is no picture
   get #last(): State | undefined {
-    return this.#isStale ? undefined : this.#state;
+    return this.#isStale || this.isBare ? undefined : this.#state;
   }
 
   /** There is nothing to show: no layout has placed the nodes, and none is to */
@@ -352,8 +352,7 @@ export class Positions {
     const center = middle(active, data, options.center, last.center);
     const next = { ...last, data, center };
     if (RANKED.has(active)) {
-      const dragged = this.#dragged;
-      const drawn = rankedAgain(next, active, options, seen, dragged);
+      const drawn = rankedAgain(next, active, options, seen, this.#dragged);
       return this.#glideFrom(next, last.data, drawn);
     }
     const { state, run } = movedOn(last, next, seen, this.#dragged);
@@ -382,6 +381,7 @@ export class Positions {
   ): void {
     this.#layout += 1;
     this.#run = this.#glide = undefined;
+    this.#aside.isBare = false;
     this.#again = this.#begun = this.#arrived = this.#isStale = false;
     this.#dragged.clear();
     this.unusable.clear();

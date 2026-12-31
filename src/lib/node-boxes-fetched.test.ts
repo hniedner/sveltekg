@@ -233,3 +233,84 @@ test("where neither a layout of the application's own nor `force` is to be had, 
   await settled(page);
   expect(screen.queryByText(FAILED)).toBeNull();
 });
+
+const inARow = ({ nodes }: { nodes: readonly { id: string }[] }) =>
+  new Map(nodes.map(({ id }, x) => [id, { x, y: 0 }]));
+
+/** A graph with no picture, whose handler answers the failure of its layout at once, and only the first time */
+async function answeredAtOnce(answer: (graph: Graph) => unknown) {
+  const page = await coldPage();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  page.fail("force", 50);
+  page.hold("force");
+  const state = { isBroken: true, isSlow: false, told: 0 };
+  const layout = (asked: Parameters<typeof inARow>[0]) => {
+    if (state.isBroken) throw new Error("no layout");
+    return state.isSlow ? new Promise<never>(() => {}) : inARow(asked);
+  };
+  const graph: Graph = await page.drawnGraph({
+    ...{ ...unboxed, nodes: TWO, layout },
+    ondataissue: () => {
+      state.told += 1;
+      if (state.told === 1) answer(graph);
+    },
+  });
+  const run = async () => {
+    await page.arrive("force");
+    await settled(page);
+    await settled(page);
+  };
+  return { graph, state, run };
+}
+
+const TWO = [...props.nodes, LUNG];
+// So many of before are left that a picture of them would stay
+const MORE = { nodes: [...TWO, { id: "c", label: "Liver", type: "organ" }] };
+type State = Awaited<ReturnType<typeof answeredAtOnce>>["state"];
+const ANSWERS: [string, (graph: Graph, state: State) => unknown][] = [
+  ["a layout by its name", (graph) => graph.set({ layout: "grid" })],
+  ["another function", (graph) => graph.set({ layout: inARow })],
+  [
+    "relayout(), once its own layout works",
+    (graph, state) => {
+      state.isBroken = false;
+      graph.graph.relayout();
+    },
+  ],
+  [
+    "other data, for which its own layout works",
+    (graph, state) => {
+      state.isBroken = false;
+      return graph.set(MORE);
+    },
+  ],
+];
+
+test.each(ANSWERS)(
+  "an application that answers the failure of its layout at once with %s has its graph",
+  async (_, answer) => {
+    const made = await answeredAtOnce((graph) => answer(graph, made.state));
+    await made.run();
+    expect(made.state.told).toBeGreaterThan(0);
+    expect(screen.queryByText(FAILED)).toBeNull();
+    await expect(made.graph.graph.toPng()).resolves.toBeInstanceOf(Blob);
+  },
+);
+
+test("an answer at once that fails as well shows no picture of nodes that no layout has placed", async () => {
+  const made = await answeredAtOnce((graph) => graph.set(MORE));
+  await made.run();
+  expect(made.state.told).toBeGreaterThan(0);
+  expect(screen.getByText(FAILED)).toBeTruthy();
+  await expect(made.graph.graph.toPng()).rejects.toThrow();
+});
+
+test("while an answer at once takes its time, the graph says so and shows no nodes that no layout has placed", async () => {
+  const made = await answeredAtOnce((graph) => {
+    Object.assign(made.state, { isBroken: false, isSlow: true });
+    graph.set(MORE);
+  });
+  await made.run();
+  expect(made.state.told).toBe(1);
+  expect(screen.getByText(ARRANGED)).toBeTruthy();
+});
