@@ -1,14 +1,7 @@
 import { expect, test } from "vitest";
 import type { GraphData } from "./data.ts";
-import {
-  Keys,
-  keyOf,
-  nodeOf,
-  putNode,
-  putNodes,
-  restyle,
-  toGraph,
-} from "./graph.ts";
+import { Keys, keyOf, putNode, putNodes, restyle, toGraph } from "./graph.ts";
+import { nodeOf } from "./pressed.ts";
 import { layOut } from "./layout/layout.ts";
 import { resolveStyles } from "./style.ts";
 
