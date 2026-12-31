@@ -76,7 +76,8 @@ function middles(
     least = Math.max(least, at + (after + FREE - half) / zoom);
     most = Math.min(most, at + (half - before - FREE) / zoom);
   }
-  return [least, most];
+  // Where all just fits they may cross by what is lost to rounding
+  return [least, (least - most) * zoom < 1e-6 ? Math.max(least, most) : most];
 }
 
 function bothSides(
