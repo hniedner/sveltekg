@@ -50,6 +50,7 @@ package/dist/box/sizer.d.ts
 package/dist/box/sizer.js
 package/dist/box/styles.d.ts
 package/dist/box/styles.js
+package/dist/box/tools.d.ts
 package/dist/box/tools.js
 package/dist/box/warnings.d.ts
 package/dist/box/warnings.js

@@ -66,6 +66,21 @@ const shared = {
   "no-restricted-syntax": ["error", ...scriptBans],
 };
 
+const onlyBrowsers = [
+  {
+    name: "esm-env",
+    importNames: ["BROWSER"],
+    message:
+      "it is true also on a server whose bundler takes the modules for browsers, as for a worker: ask typeof document",
+  },
+];
+const noSigma = {
+  regex: "^sigma(/|$)|^@sigma/|/sigma-parts\\.[jt]s$",
+  allowTypeImports: true,
+  message:
+    "the drawing library outside sigma-parts.ts: it breaks a server render; load ./sigma-parts.js by a dynamic import",
+};
+
 export default [
   {
     ignores: [
@@ -153,22 +168,8 @@ export default [
       "@typescript-eslint/no-restricted-imports": [
         "error",
         {
-          paths: [
-            {
-              name: "esm-env",
-              importNames: ["BROWSER"],
-              message:
-                "it is true also on a server whose bundler takes the modules for browsers, as for a worker: ask typeof document",
-            },
-          ],
-          patterns: [
-            {
-              regex: "^sigma(/|$)|^@sigma/|/sigma-parts\\.[jt]s$",
-              allowTypeImports: true,
-              message:
-                "the drawing library outside sigma-parts.ts: it breaks a server render; load ./sigma-parts.js by a dynamic import",
-            },
-          ],
+          paths: onlyBrowsers,
+          patterns: [noSigma],
         },
       ],
     },
@@ -183,9 +184,12 @@ export default [
       "@typescript-eslint/no-restricted-imports": [
         "error",
         {
+          // Of the same rule the last block that has it holds
+          paths: onlyBrowsers,
           patterns: [
+            noSigma,
             {
-              regex: "^\\.\\./|/tools\\.js$|^sigma(/|$)",
+              regex: "^\\.\\./|/tools\\.js$",
               allowTypeImports: true,
               message:
                 "loaded for boxes alone: take it from the tools that it is handed (box/tools.ts)",
