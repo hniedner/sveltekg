@@ -1137,6 +1137,9 @@ about 154 kB, is loaded when a graph is shown, and with it the layout that the g
 `grid` and `concentric` come with the drawing. A layout is loaded once for all graphs of the page. What
 [boxes](#boxes-with-their-names-inside) need, about 2 kB, is loaded the same way when a graph's data first have one, and
 a first picture waits for it.
+Unlike a layout's, this request is waited for by everything, new data, filters and styles too. Where it fails, a graph
+that is shown stays as it is, and the next change or `relayout()` asks again; without any picture the graph says that it
+could not be drawn.
 
 A change to a layout that the page has not loaded yet takes a request. Only the arrangement waits for it: new data,
 filters and styles are drawn at once, by the layout and options that drew last, or where those would need another one too,
