@@ -224,25 +224,32 @@ test("a line from a node to itself has its strokes on the loop", () => {
   expect([centre.x > from.x, centre.y < from.y]).toEqual([true, true]);
 });
 
-test.each<[string, Place, number]>([
-  ["its side", at(500, 0), 44],
-  ["its top", at(0, 500), 21],
+// The head goes by the longer half of the box, 44 px, from whichever side the line comes; what the strokes need beside it
+// or beside the box is 10.15 px on a thin line
+test.each<
+  [string, Place, number, { width: number; head: number; room: number }]
+>([
+  ["its side", at(500, 0), 44, { width: 1, head: 5, room: 10.15 }],
+  ["its top", at(0, 500), 21, { width: 1, head: 5, room: 10.15 }],
+  ["its side, wide", at(500, 0), 44, { width: 10, head: 50, room: 11.15 }],
+  ["its top, wide", at(0, 500), 21, { width: 10, head: 50, room: 11.15 }],
 ])(
-  "at a box that is reached from %s the strokes are clear of it",
-  (_, to, half) => {
+  "the strokes of a line that comes to a box from %s are clear of it and of the head of the arrow",
+  (_, to, half, { width, head, room }) => {
     const lines = { lines: ["abcdef", "gh"], isCut: false };
-    const width = (text: string) => 10 * text.length;
-    const box = new Box(TOOLS, lines, undefined, width, 12);
-    const { shown, draw, painted, from, end } = stage({ to });
-    shown.forEachNode((key) => shown.setNodeAttribute(key, "box", box));
+    const long = (text: string) => 10 * text.length;
+    const box = new Box(TOOLS, lines, undefined, long, 12);
+    const { shown, draw, painted, from, end } = stage({ to, width });
+    shown.forEachNode((key) =>
+      shown.mergeNodeAttributes(key, { box, size: 44 }),
+    );
     draw();
-    // The head of the arrow is 5 px, as before a node that is far wider than its line
-    expect(apart(middle(painted()), end)).toBeCloseTo(half + 15.15, 6);
+    expect(apart(middle(painted()), end)).toBeCloseTo(half + head + room, 6);
     shown.forEachEdge((key) =>
       shown.mergeEdgeAttributes(key, { struckAt: "source" }),
     );
     draw();
-    expect(apart(middle(painted()), from)).toBeCloseTo(half + 10.15, 6);
+    expect(apart(middle(painted()), from)).toBeCloseTo(half + room, 6);
   },
 );
 

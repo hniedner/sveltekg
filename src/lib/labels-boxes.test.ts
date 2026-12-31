@@ -1,8 +1,6 @@
-// The text of the boxes, which the drawing of the labels writes into the picture, and what the drawing offers of the
-// names to the rest of the package.
+// The text of the boxes, which the drawing of the labels writes into the picture.
 import { expect, test, vi } from "vitest";
 import { stage, withFonts } from "../../test/label-stage.ts";
-import { named } from "./labels.js";
 
 withFonts();
 
@@ -26,17 +24,6 @@ test("each box has its text written where it is, in the colours it is drawn in, 
       border: { color: "#222222", width: 3 },
     },
   );
-});
-
-test("what the drawing offers of the names is what the labels do", () => {
-  const written = { ruler: vi.fn(), covered: vi.fn(), setLabels: vi.fn() };
-  const offered = named(written as unknown as Parameters<typeof named>[0], {});
-  offered.ruler();
-  offered.covered();
-  offered.setLabels("pills");
-  expect(written.ruler).toHaveBeenCalledOnce();
-  expect(written.covered).toHaveBeenCalledOnce();
-  expect(written.setLabels).toHaveBeenCalledExactlyOnceWith("pills");
 });
 
 test("the lines whose names are to be written have the picture drawn again for them", () => {

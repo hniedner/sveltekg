@@ -73,6 +73,33 @@ test("the strokes across a bent line stand before the box, not under it", async 
   await expect.poll(highest).toBeGreaterThanOrEqual(4);
 });
 
+test("the strokes across a wide line that comes to a low box from below are seen before the head of its arrow", async ({
+  page,
+}) => {
+  const { drawing, red } = await open(page, "below");
+  await expect.poll(async () => (await red()).width).toBeGreaterThan(40);
+  const { left, top, width, height } = await red();
+  const middle = Math.round(left + width / 2);
+  // How far the line, its strokes and its head go across, for each pixel of the way down from the box
+  const across = async () => {
+    const shown = await picture(drawing);
+    const isLine = like(LINE);
+    const columns = Array.from({ length: 61 }, (_, i) => middle - 30 + i);
+    return Array.from(
+      { length: 120 },
+      (_, i) =>
+        columns.filter((x) => isLine(shown.at(x, top + height + i))).length,
+    );
+  };
+  // The line is 10 px wide, the head has its widest end last, and the slanted strokes reach 9 px to each side
+  const strokes = async () => {
+    const all = await across();
+    const base = all.lastIndexOf(Math.max(...all));
+    return all.slice(base + 2).filter((wide) => wide >= 12).length;
+  };
+  await expect.poll(strokes).toBeGreaterThanOrEqual(4);
+});
+
 test("a box that gets wider has the name beside it give way", async ({
   page,
 }) => {

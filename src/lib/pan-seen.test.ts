@@ -82,7 +82,7 @@ test("a box that leaves less room beside it than a dot has is still brought into
 
 // Where the far node is on the screen, how large its box is as written, and at what share of that it is drawn
 test.each([
-  ["is inside at the size it is drawn in", 100, 60, 120, 60, 0.5],
+  ["is inside at the size it is drawn in", 100, 60, 180, 60, 0.5],
   ["is wider than the view", 100, 150, 500, 60, 1],
 ])("a node whose box %s is left where it is", (_, x, y, w, h, share) => {
   const moves: { x: number }[] = [];

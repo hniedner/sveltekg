@@ -116,7 +116,8 @@ test("a line that is taken away and given again does not look hovered before the
   sigma.over("0");
   draw([]);
   sigma.hovered.clear();
-  draw([edge("b")]);
+  // In another place than before
+  draw([edge("c"), edge("b")]);
   expect([...sigma.hovered]).toEqual([]);
 });
 

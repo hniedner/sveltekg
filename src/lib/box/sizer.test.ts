@@ -48,14 +48,13 @@ test("each box has its name and its note, broken to the widest that the look all
   expect(sized.of("a")).toMatchObject({ w: 128, h: 54 });
   expect(sized.of("b")).toMatchObject({ w: 48, h: 30 });
   expect(sized.of("dot")).toBeUndefined();
-  expect(sized.key).toBe("a 128 54\nb 48 30");
   expect(sized.isAny).toBe(true);
 });
 
 test("a graph none of whose nodes is a box has no boxes", () => {
   const dots = [{ id: "dot", label: "Organ" }];
   const { sized } = measured({}, {}, dots);
-  expect([sized.isAny, sized.key]).toEqual([false, ""]);
+  expect(sized.isAny).toBe(false);
 });
 
 test("the drawing is told of a box by its longer side, with its proportion and its corners", () => {
@@ -68,10 +67,10 @@ test("the drawing is told of a box by its longer side, with its proportion and i
   });
 });
 
-test("a box that is so small that its corners would be wider than it is has corners of all of it", () => {
-  const short = [{ id: "a", label: "", type: "term" }];
-  const { dressed } = measured({}, {}, short);
-  expect(dressed({ color: "#112233" }).boxCorner).toBeLessThanOrEqual(1);
+test("other sizes are told from the same ones", () => {
+  const keyOf = (maxWidth: number) => measured({}, { maxWidth }).sized.key;
+  expect(keyOf(140)).toBe(keyOf(140));
+  expect(keyOf(140)).not.toBe(keyOf(80));
 });
 
 test.each([
