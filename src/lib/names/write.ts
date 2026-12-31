@@ -45,6 +45,8 @@ const FREE = 4;
 const PILLS = 8;
 // No name reaches further from its node, in pixels
 const REACH = 1.5 * WIDEST;
+// A word that is longer than all that is drawn of the name of a dot
+const UNBROKEN = /[^\s/]{200}/;
 
 // The states of a node whose name shows in any case, from the lowest to the highest, which is written last; -1 for none
 const rankOf = (
@@ -181,7 +183,7 @@ export class Writer {
       }))
       .filter(({ rank, label }) => rank >= 0 && label.trim() !== "")
       // Of a box only the name that does not stand whole in it
-      .filter(({ box }) => box?.isCut !== false)
+      .filter(({ key, box }) => !box || (box.isCut && this.#isSeen(key, box)))
       .sort((a, b) => a.rank - b.rank);
     const { placed, way } = this.#now;
     const keys = new Set(ranks.map(({ key }) => this.#called(key)));
@@ -196,19 +198,25 @@ export class Writer {
     );
   }
 
-  // The whole name of a box, off it, and in view as long as some of the box is
+  #isSeen(key: string, { w, h }: DrawnBox): boolean {
+    const [sigma, share] = [this.#sigma, this.#now.share()];
+    const at = sigma.graphToViewport(sigma.getGraph().getNodeAttributes(key));
+    return isIn(at, sigma.getDimensions(), share * w, share * h);
+  }
+
+  // The whole name of a box that is in view, off it and in view too
   #offBox(key: string, box: DrawnBox): Written {
     const sigma = this.#sigma;
     const node = sigma.getGraph().getNodeAttributes(key);
     const [at, share] = [sigma.graphToViewport(node), this.#now.share()];
-    // Not as it is drawn elsewhere, which may be less of it
-    const name = asRead(String(node.node.label ?? ""));
+    const whole = asRead(String(node.node.label ?? ""));
+    // Elsewhere less of it is drawn: here only where it could not be broken into lines
+    const name = UNBROKEN.test(whole) ? node.label : whole;
     const found = box.stand(name, this.#now.text(), { at, share });
     const { spot } = found;
     const view = sigma.getDimensions();
-    const isSeen = isIn(at, view, share * box.w, share * box.h);
     return {
-      ...(isSeen ? inside(found, view, spot.w, spot.h) : found),
+      ...inside(found, view, spot.w, spot.h),
       spot,
       ...{ letters: 1, color: node.color },
       under: this.#now.way() === "pills" ? "strong pill" : "plate",

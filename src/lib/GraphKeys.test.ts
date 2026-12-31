@@ -25,6 +25,15 @@ test("each key does what it means, on the current node", async () => {
   ]);
 });
 
+test("the focus does not arrive at a selected node that the drawing does not have yet", () => {
+  const { heard, button } = shown({
+    nodes: [...NODES, { id: "late", label: "Late" }],
+    ...{ selected: ["late", "b"], at: Object.fromEntries(SPOTS) },
+  });
+  button().focus();
+  expect(heard).toEqual(["current b"]);
+});
+
 test("Enter tells of the double click as of a click without a key that adds", async () => {
   const { doubled, button } = shown();
   button().focus();

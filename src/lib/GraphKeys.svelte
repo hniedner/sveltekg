@@ -102,7 +102,8 @@
 
   function arrival(): GraphNode | undefined {
     const now = byId;
-    const chosen = selected?.find((id) => now.has(id));
+    // Not at one that has come while the drawing still waits, as for what boxes need
+    const chosen = selected?.find((id) => now.has(id) && drawing?.spot(id));
     if (chosen !== undefined) return now.get(chosen);
     const { clientWidth, clientHeight } = box!;
     return nearestTo({ x: clientWidth / 2, y: clientHeight / 2 });

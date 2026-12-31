@@ -135,25 +135,8 @@ test("while what boxes need is on its way, and where it cannot be loaded, the sp
   expect(graph.marked()).toEqual({ ...marked, selected: ["b"] });
 });
 
-test("where it cannot be loaded for a graph that nobody has seen, as its layout has yet to answer, the graph says so and no picture waits for ever", async () => {
-  const page = await coldPage();
-  vi.spyOn(console, "error").mockImplementation(() => {});
-  type Places = Map<string, { x: number; y: number }>;
-  const answers: ((places: Places) => void)[] = [];
-  const layout = () => new Promise<Places>((done) => void answers.push(done));
-  const graph = await page.drawnGraph({ ...unboxed, layout });
-  page.fail("boxes", 1);
-  await graph.change({ graphStyle: props.graphStyle });
-  await ticks();
-  answers[0](new Map([["a", { x: 0, y: 0 }]]));
-  await ticks();
-  page.flushSync();
-  expect(screen.getByText("The graph could not be drawn.")).toBeTruthy();
-  await expect(graph.graph.toPng()).rejects.toThrow("could not be loaded");
-  graph.leave();
-});
-
-test("where it cannot be loaded while a graph that was seen is laid out anew, the graph comes back with the next change", async () => {
+// The answers of a layout that takes its time, given by hand
+async function answering() {
   const page = await coldPage();
   vi.spyOn(console, "error").mockImplementation(() => {});
   type Places = Map<string, { x: number; y: number }>;
@@ -165,16 +148,38 @@ test("where it cannot be loaded while a graph that was seen is laid out anew, th
     page.flushSync();
   };
   const graph = await page.drawnGraph({ ...unboxed, layout });
+  const refuse = async () => {
+    page.fail("boxes", 1);
+    await graph.change({ graphStyle: props.graphStyle });
+    await ticks();
+    page.flushSync();
+  };
+  return { page, graph, answer, refuse };
+}
+const ARRANGED = "The graph is being arranged.";
+
+test("where it cannot be loaded for a graph whose first layout has yet to answer, the graph comes as it was before, and another layout is drawn too", async () => {
+  const { page, graph, answer, refuse } = await answering();
+  await refuse();
+  expect(screen.getByText(ARRANGED)).toBeTruthy();
+  await answer();
+  expect(screen.queryByText(ARRANGED)).toBeNull();
+  expect(screen.queryByText("The graph could not be drawn.")).toBeNull();
+  graph.since();
+  await graph.change({ graphStyle: unboxed.graphStyle, layout: "grid" });
+  await ticks();
+  page.flushSync();
+  expect(graph.since().join()).toMatch(/show |place /);
+});
+
+test("where it cannot be loaded while a graph is laid out anew, the graph comes back with the answer", async () => {
+  const { page, graph, answer, refuse } = await answering();
   await answer();
   graph.graph.relayout();
   page.flushSync();
-  page.fail("boxes", 1);
-  await graph.change({ graphStyle: props.graphStyle });
-  await ticks();
-  page.flushSync();
-  expect(screen.queryByText("The graph could not be drawn.")).toBeNull();
-  await graph.change({ graphStyle: unboxed.graphStyle });
-  graph.since();
+  await refuse();
+  expect(screen.getByText(ARRANGED)).toBeTruthy();
   await answer();
-  expect(graph.since()).toContain("show a");
+  expect(screen.queryByText(ARRANGED)).toBeNull();
+  expect(screen.queryByText("The graph could not be drawn.")).toBeNull();
 });

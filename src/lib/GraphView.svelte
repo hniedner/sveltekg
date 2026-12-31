@@ -221,7 +221,7 @@
       end();
       turns.end();
       waiting.end();
-      stage = shown = drawn = undefined;
+      stage = shown = drawn = drawnData = undefined;
       lost = false;
     };
   }

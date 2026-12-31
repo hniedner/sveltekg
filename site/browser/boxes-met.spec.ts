@@ -82,7 +82,7 @@ test("a box that gets wider has the name beside it give way", async ({
     .poll(async () => (await red()).width)
     .toBeGreaterThan(before.width + 40);
   const box = await red();
-  // It is wide enough now to lie where the name was, and as high as before
+  // It lies where the name was, but not on the dot, and is as high as before
   expect(box.height).toBe(before.height);
   await expect
     .poll(async () => (await named(page, /^Skin$/)).map((it) => meets(it, box)))
@@ -97,6 +97,34 @@ test("the whole name of a selected box goes out of view with the box", async ({
   await expect.poll(words).toBeGreaterThan(0);
   await page.evaluate(() => (window as unknown as InPage).graph.flyTo("far"));
   await expect.poll(words).toBe(0);
+});
+
+test("just outside the view nothing is left of a selected box, its whole name neither", async ({
+  page,
+}) => {
+  const { drawing, red } = await open(page, "out");
+  const words = async () => (await named(page, /urinary|bladder/)).length;
+  await expect.poll(words).toBeGreaterThan(0);
+  const view = (await drawing.boundingBox())!;
+  const { top } = await red();
+  // With the button held down all the time: a view that is let go glides on
+  const to = async (y: number) => {
+    await page.mouse.move(view.x + 60, view.y + 20 + y);
+    await settle(page);
+  };
+  await to(0);
+  await page.mouse.down();
+  await to(1);
+  await to(view.height - top - 20);
+  expect((await red()).width).toBeGreaterThan(0);
+  // In steps that are less than the height of the name, which stands over the box and would still be in view
+  let y = view.height - top - 20;
+  while ((await red()).width > 0 && y < view.height) await to((y += 4));
+  // Past the last of its pixels, too pale to be found
+  await to(y + 2);
+  expect((await red()).width).toBe(0);
+  await expect.poll(words).toBe(0);
+  await page.mouse.up();
 });
 
 test("in a graph with a box a selected dot shrinks with the distances, so that it overlaps nothing further out", async ({
@@ -135,6 +163,25 @@ test("the whole name of a cut box is shown to its end, however long it is", asyn
 }) => {
   await open(page, "long");
   await expect.poll(async () => (await named(page, /LEFT/)).length).toBe(1);
+});
+
+test("a name that is cut for its length alone is shown whole too", async ({
+  page,
+}) => {
+  await open(page, "wide");
+  await expect.poll(async () => (await named(page, /LEFT/)).length).toBe(1);
+});
+
+test("of a word that no line has room for the beginning is shown", async ({
+  page,
+}) => {
+  const { drawing } = await open(page, "unbroken");
+  const { width } = (await drawing.boundingBox())!;
+  await expect
+    .poll(async () =>
+      (await named(page, /^START.{100}/)).map(({ x }) => x > 0 && x < width),
+    )
+    .toEqual([true]);
 });
 
 test("the name of a line keeps off a box where it has room beside it", async ({

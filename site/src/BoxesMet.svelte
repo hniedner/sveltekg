@@ -59,24 +59,30 @@
         edges: [{ source: "from", target: "red", type: "struck" }],
       },
     ],
-    widened: () => {
-      const nodes = (note: string) => [
-        ...ENDS,
-        dot("named", [0, 0], "Skin"),
-        box("Ox", [130, 0], note),
-      ];
-      const graphStyle = styleOf(180, "code");
-      return [
-        { nodes: nodes("a note here"), graphStyle },
-        { nodes: nodes("a note that is as much wider as it can be") },
-      ];
-    },
+    // A name of one long word is as wide as it may be, in every font
+    widened: () => [
+      {
+        nodes: [
+          ...ENDS,
+          dot("named", [0, 0], "Skin"),
+          box("x".repeat(100), [150, 0]),
+        ],
+        graphStyle: styleOf(120),
+      },
+      { graphStyle: styleOf(260) },
+    ],
     left: () => [
       {
         nodes: [
           box("Carcinoma of the urinary bladder", [0, 0]),
           dot("far", [3000, 0]),
         ],
+        ...{ selected: ["red"], graphStyle: styleOf(60) },
+      },
+    ],
+    out: () => [
+      {
+        nodes: [box("Carcinoma of the urinary bladder", [0, 0]), ...ENDS],
         ...{ selected: ["red"], graphStyle: styleOf(60) },
       },
     ],
@@ -101,6 +107,19 @@
     long: () => [
       {
         nodes: [box("term ".repeat(42) + "LEFT", [0, 0])],
+        ...{ selected: ["red"], graphStyle: styleOf(80) },
+      },
+    ],
+    // Letters so narrow that 200 of them, which is all that is read of the name of a dot, have room in the box
+    wide: () => [
+      {
+        nodes: [box("ill ".repeat(60) + "LEFT", [0, 0])],
+        ...{ selected: ["red"], graphStyle: styleOf(400) },
+      },
+    ],
+    unbroken: () => [
+      {
+        nodes: [box("START" + "i".repeat(400), [0, 0])],
         ...{ selected: ["red"], graphStyle: styleOf(80) },
       },
     ],

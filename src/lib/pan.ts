@@ -12,8 +12,8 @@ const MARGIN = 24;
 // show what lies beyond it too. Of a box, `half` of whose side is that long, all is to be inside where it has room
 function toInside(at: number, side: number, half: number): number {
   const quarter = side / 4;
-  const own = 2 * (half + MARGIN) <= side ? half : 0;
-  const margin = Math.min(MARGIN, quarter) + own;
+  const own = 2 * half < side ? half : 0;
+  const margin = own + Math.min(MARGIN, (side / 2 - own) / 2);
   if (at >= margin && at <= side - margin) return 0;
   const goal = Math.max(quarter, margin);
   return at < side / 2 ? at - goal : at - side + goal;
