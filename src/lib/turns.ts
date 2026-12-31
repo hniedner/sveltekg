@@ -6,6 +6,7 @@ import type { Sized } from "./box/drawn.ts";
 import { roomOf } from "./box/room.js";
 import type { Sizer } from "./box/sizer.ts";
 import type { BoxStyles } from "./box/styles.ts";
+import { TOOLS } from "./box/tools.js";
 import type { GraphData } from "./data.ts";
 import { resolve } from "./layout/auto.js";
 import { fetched, lacking, loaded, type Part } from "./layout/loaded.js";
@@ -63,8 +64,8 @@ export class Turns {
   #drawn: Turn | undefined;
   #stood: ResolvedLayout | undefined;
   #sizer: Sizer | undefined;
-  // Of which the file of the boxes was asked for in vain
-  #without: BoxStyles | undefined;
+  // For which the file of the boxes was asked for in vain
+  #without: { readonly boxes: BoxStyles; readonly turn: Turn } | undefined;
 
   constructor(waiting: Waiting, wishes: Wishes) {
     this.#waiting = waiting;
@@ -115,13 +116,18 @@ export class Turns {
     return { draws: undefined, isHeld: this.#askForBoxes(part, boxes, turn) };
   }
 
-  // Once for the same graph, unless it is to be laid out anew: a wish of the view does not ask again
+  #wasInVain(boxes: BoxStyles, turn: Turn): boolean {
+    const last = this.#without;
+    return last?.boxes === boxes && isSame(last.turn, turn);
+  }
+
+  // Once for the same graph and layout, unless it is to be laid out anew: a wish of the view does not ask again
   #askForBoxes(part: Part, boxes: BoxStyles, turn: Turn): boolean {
-    const isAsked = boxes !== this.#without || this.#wishes.isAnew;
+    const isAsked = this.#wishes.isAnew || !this.#wasInVain(boxes, turn);
     const isHeld = isAsked && this.#wait(part, turn);
     if (!isHeld) {
       this.#refused?.parts.delete(part);
-      this.#without = boxes;
+      this.#without = { boxes, turn };
     }
     return isHeld;
   }
@@ -159,7 +165,7 @@ export class Turns {
     boxes: BoxStyles,
   ): Sized | undefined {
     if (!boxes.isAny) return undefined;
-    this.#sizer ??= new (loaded("boxes").Sizer)();
+    this.#sizer ??= new (loaded("boxes").Sizer)(TOOLS);
     return this.#sizer.measure(data, boxes, drawing.ruler());
   }
 

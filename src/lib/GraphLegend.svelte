@@ -21,6 +21,7 @@ What the types of nodes and edges look like, and what the rules by column say. I
   } from "./data.js";
   import { rulesListed, type Sample } from "./legend-rules.js";
   import { checkedBoxes } from "./box/check.js";
+  import { CHECKS } from "./box/tools.js";
   import { resolveStyles } from "./style.js";
   import { listKeys, textOfType, typeLabelsOf } from "./type-labels.js";
   import type { GraphLegendProps } from "./props.ts";
@@ -67,7 +68,7 @@ What the types of nodes and edges look like, and what the rules by column say. I
   );
 
   const boxes = $derived(
-    checkedBoxes(graphStyle, {
+    checkedBoxes(CHECKS, graphStyle, {
       nodes: nodes.map((type) => ({ id: type, label: "", type })),
       edges: [],
     }),

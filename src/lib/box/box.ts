@@ -1,9 +1,8 @@
 // One box as it is measured: its lines, its size, and what the drawing asks of it.
-import { BLACK, channelsOf, readOn, WHITE, written } from "../colours.js";
-import { rgbOf } from "../ground.js";
 import type { Place } from "../layout/place.ts";
-import { offOf, spotAt, wholeOf, type Text } from "../names/spots.js";
+import type { Text } from "../names/spots.ts";
 import type { Bounds, BoxSeen, DrawnBox, Standpoint } from "./drawn.ts";
+import type { Tools } from "./tools.ts";
 
 // Between the text and the sides of a box, and above and below it, in pixels at 1:1
 export const ACROSS = 14;
@@ -29,9 +28,11 @@ const apart = (text: string) =>
 
 const inks = new Map<string, string>();
 /** Black or white, whichever stands out more on a fill that covers */
-export function inkOn(fill: string): string {
+export function inkOn(tools: Tools, fill: string): string {
+  const { BLACK, WHITE, channelsOf, readOn, rgbOf, writeColor } = tools;
   const found =
-    inks.get(fill) ?? written(readOn(rgbOf(channelsOf(fill)), [BLACK, WHITE]));
+    inks.get(fill) ??
+    writeColor(readOn(rgbOf(channelsOf(fill)), [BLACK, WHITE]));
   inks.set(fill, found);
   return found;
 }
@@ -42,13 +43,16 @@ export class Box implements DrawnBox {
   readonly isCut: boolean;
   readonly said: string;
   readonly #rows: readonly string[];
+  readonly #tools: Tools;
 
   constructor(
+    tools: Tools,
     { lines, isCut }: { lines: readonly string[]; isCut: boolean },
     note: string | undefined,
     width: (text: string) => number,
     line: number,
   ) {
+    this.#tools = tools;
     this.#rows = note === undefined ? lines : [...lines, note];
     this.w = Math.ceil(Math.max(0, ...this.#rows.map(width))) + 2 * ACROSS;
     this.h = Math.ceil(this.#rows.length * line) + 2 * UP;
@@ -106,7 +110,7 @@ export class Box implements DrawnBox {
     const ratio = window.devicePixelRatio;
     const scale = share * ratio;
     context.setTransform(scale, 0, 0, scale, x * ratio, y * ratio);
-    context.fillStyle = ink ?? inkOn(fill);
+    context.fillStyle = ink ?? inkOn(this.#tools, fill);
     context.globalAlpha = muted ? FADED : 1;
     context.direction = "ltr";
     this.#rows.forEach((row, i) => {
@@ -116,6 +120,7 @@ export class Box implements DrawnBox {
   }
 
   stand(name: string, text: Text, { at, share }: Standpoint) {
+    const { offOf, spotAt, wholeOf } = this.#tools;
     const block = wholeOf(name, text);
     const half = (this.h / 2) * share;
     const [over, under] = (["above", "below"] as const).map((side) => {

@@ -1,11 +1,11 @@
 // What a developer is told of boxes that will not be read well. In a development build only, and once each.
 import { DEV } from "esm-env";
-import { channelsOf, contrast, type Rgb } from "../colours.js";
-import { rgbOf } from "../ground.js";
+import type { Rgb } from "../colours.ts";
 import type { GraphData } from "../data.ts";
 import type { GraphColor } from "../types.ts";
 import type { DrawnBox } from "./drawn.ts";
 import type { BoxStyles } from "./styles.ts";
+import type { Tools } from "./tools.ts";
 
 // As WCAG asks of letters of this size
 const READABLE = 4.5;
@@ -14,15 +14,19 @@ const sides = (color: GraphColor) =>
   typeof color === "string" ? [color, color] : [color.light, color.dark];
 
 // Of a fill that covers: through any other one sees the ground, which nobody knows here
-const covering = (color: string): Rgb | undefined => {
+const covering = (
+  { channelsOf, rgbOf }: Tools,
+  color: string,
+): Rgb | undefined => {
   const channels = channelsOf(color);
   return (channels[3] ?? 1) === 1 ? rgbOf(channels) : undefined;
 };
 
-function isPale(fill: GraphColor, text: GraphColor): boolean {
+function isPale(tools: Tools, fill: GraphColor, text: GraphColor): boolean {
+  const { channelsOf, contrast, rgbOf } = tools;
   const texts = sides(text);
   return sides(fill).some((side, i) => {
-    const under = covering(side);
+    const under = covering(tools, side);
     return !!under && contrast(rgbOf(channelsOf(texts[i])), under) < READABLE;
   });
 }
@@ -53,14 +57,19 @@ function overlapping(all: readonly Placed[]): number {
 }
 
 export class Warnings {
+  readonly #tools: Tools;
   #isPale = false;
   #isClose = false;
+
+  constructor(tools: Tools) {
+    this.#tools = tools;
+  }
 
   colors({ nodes }: GraphData, boxes: Pick<BoxStyles, "of" | "styleOf">): void {
     if (!DEV || this.#isPale) return;
     this.#isPale = nodes.some((node) => {
       const text = boxes.of(node)?.textColor;
-      return !!text && isPale(boxes.styleOf(node).color, text);
+      return !!text && isPale(this.#tools, boxes.styleOf(node).color, text);
     });
     if (this.#isPale)
       console.warn(

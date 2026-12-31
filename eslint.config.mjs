@@ -173,6 +173,28 @@ export default [
       ],
     },
   },
+  // What only boxes need is a file of its own. A module that it took from the rest would become one more, on every page
+  // (src/lib/box/tools.ts)
+  {
+    files: ["box", "check", "lines", "sizer", "warnings"].map(
+      (name) => `src/lib/box/${name}.ts`,
+    ),
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^\\.\\./|/tools\\.js$|^sigma(/|$)",
+              allowTypeImports: true,
+              message:
+                "loaded for boxes alone: take it from the tools that it is handed (box/tools.ts)",
+            },
+          ],
+        },
+      ],
+    },
+  },
   // drawing.ts and what it hears make no decision: the unit tests cannot measure them (vitest.config.ts, coverage.exclude), so a branch
   // belongs in a module they do.
   {
