@@ -17,15 +17,15 @@ Nodes can be boxes with their names inside, lines can be chosen and clicked, and
 
 - Before: Edges that were alike in their ends, type and label were one line, whatever their `id`.
 - Now: The `id` of an edge, a text or a number, belongs to the edge. Two edges that differ in it alone are two lines.
-- Who notices: Pages whose edges already have a field `id`. More lines and more finds in the search can appear, and a repeated or unusable `id` is told to `ondataissue` (in a development build without it, as a warning in the console).
+- Who notices: Pages whose edges already have a field `id`. More lines and more finds in the search can appear; finds that differ in their `id` alone look the same there. An `id` that cannot be used, or that stands at two different edges, is told to `ondataissue` (in a development build without it, as a warning in the console).
 - What to do: If the field means something else, hand over edges without it, or give it another name.
 
 **Types**
 
 - Before: An edge could have an `id` of any type, a `LayoutFunction` took two arguments, and `DataIssue` had two kinds fewer.
-- Now: The `id` of an edge is a text or a number. A `LayoutFunction` is called with a third argument, `room`. `DataIssue` also has `unusable-edge-id` and `duplicate-edge-id`, and `messages` has a new word, `edge`.
-- Who notices: In TypeScript, whose edges have an `id` of another type; code that itself calls a value of the type `LayoutFunction`, as a layout that builds on another one does; and a `switch` over every kind of `DataIssue`. A layout with one or two parameters stays valid.
-- What to do: Pass the third argument on: `(data, options, room) => other(data, options, room)`. Add the two kinds to the `switch`.
+- Now: The type of an edge's `id` is a text. A number works too, but needs a cast in TypeScript, as the `id` of a node does. A `LayoutFunction` is called with a third argument, `room`. `DataIssue` also has `unusable-edge-id` and `duplicate-edge-id`, and `messages` has a new word, `edge`.
+- Who notices: In TypeScript, whose edges have an `id` that is a number or of another type; code that itself calls a value of the type `LayoutFunction`, as a layout that builds on another one does; and a `switch` over every kind of `DataIssue`. A layout with one or two parameters stays valid.
+- What to do: For ids that are numbers cast the edges, or make texts of them. Pass the third argument on: `(data, options, room) => other(data, options, room)`. Add the two kinds to the `switch`.
 
 **Names after a node is opened**
 
@@ -87,12 +87,14 @@ Nodes can be boxes with their names inside, lines can be chosen and clicked, and
 
 Those of 0.4.0, further down, hold for this release too, but for two that are repaired: the names after a node is opened, and the menu whose words change. The order of child nodes at the far left under `radial`, which 0.4.0 promised for this version, is not repaired yet. Besides them:
 
+- The name of a chosen line can cover the line, its arrow head and part of the nodes at its ends where these stand close together. Clear the choice, or zoom in, to see them. The next version is to improve it.
+- A finger must meet a line almost exactly to choose it; the graph as text has a button for each edge. The next version is to give it more room.
 - The built-in layouts do not know the size of boxes, which can lie on each other there.
 - In Safari, a layout whose file could not be loaded because a small file that it shares with another one failed is not loaded again until the page is. The graph goes on in the layout it has.
 - Lines that bend very far, as the outer ones of seven or more between two nodes at opposite ends of the graph, are still cut off in a picture of the whole graph.
-- A very wide line that bends closely over the edge of a wide box can lose its two strokes. Lines up to 3 pixels wide did not in our trials.
+- The two strokes of `mark: "struck"` can be hidden on a very wide line: where it bends closely over the edge of a wide box, or where it is short. Lines up to 3 pixels wide did not lose them in our trials.
 - A name of more than 200 characters in a box is cut, and one without a space or slash also while its box is selected.
-- While the code for boxes is being loaded, or where it cannot be loaded, a screen reader is told the number of nodes in the new data, not of those that are drawn.
+- The code for boxes is loaded when the data first have one. If a graph is shown by then, its picture stays as it was until that code is there, marked as busy: also new data and what is to be hidden wait for it. A screen reader is told the number of nodes in the new data meanwhile. Where the code cannot be loaded, the graph says that it could not be drawn, and the next change of the data or `relayout()` tries again.
 - A hidden box that is shown later can lie under the graph's buttons if the view showed the whole graph before. `fit()` brings it out.
 - Smaller findings are listed in [#122](https://github.com/hniedner/sveltekg/issues/122).
 - It was not tried with a screen reader on this version, nor by hand on a phone.
