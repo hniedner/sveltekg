@@ -3,6 +3,7 @@ import type { DrawnNode } from "../graph.ts";
 import type { GraphData } from "../data.ts";
 import type { Sight } from "../edge-look.ts";
 import type { boxOf, Place } from "../layout/place.ts";
+import type { Cover } from "../names/choice.ts";
 import type { Spot, Text } from "../names/spots.ts";
 import type { Disc } from "../names/through.ts";
 import type { DataIssue, GraphNode, LayoutRoom } from "../types.ts";
@@ -57,6 +58,11 @@ export interface DrawnBox {
     text: Text,
     standpoint: Standpoint,
   ) => Place & { readonly spot: Spot };
+  /**
+   * How far over its middle must be in view, in pixels at this zoom, for it not to lie under what covers the view there;
+   * undefined where it does not. `at`: of its middle on the screen
+   */
+  readonly under: (at: Place, zoom: number, cover: Cover) => number | undefined;
   /** These bounds with the box of a node at this place in the graph */
   readonly widen: (bounds: Bounds, at: Place) => Bounds;
 }

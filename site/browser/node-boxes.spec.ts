@@ -243,6 +243,45 @@ for (const side of ["width", "height"] as const)
       .toBeLessThanOrEqual(1);
   });
 
+test("on the first view and after fit no box lies under the graph's buttons, and all are in view", async ({
+  page,
+}) => {
+  const { drawing } = await open(page, "corners-under");
+  const seen = async () => {
+    const [red, blue] = [
+      await boxOf(drawing, "red"),
+      await boxOf(drawing, "blue"),
+    ];
+    const around = (await drawing.boundingBox())!;
+    const buttons = page.getByRole("group", { name: "View" });
+    const { y, height } = (await buttons.boundingBox())!;
+    return {
+      isThere: red.width > 20 && blue.width > 20,
+      isFree: red.top >= y + height - around.y,
+      isIn: blue.top + blue.height <= around.height - 20,
+    };
+  };
+  const all = { isThere: true, isFree: true, isIn: true };
+  await expect.poll(seen).toEqual(all);
+  await act(page, "zoomIn", 2);
+  await act(page, "fit");
+  await expect.poll(seen).toEqual(all);
+});
+
+test("where no box lies under the buttons a graph that fills the view stays at 1:1", async ({
+  page,
+}) => {
+  const { drawing } = await open(page, "corners-beside");
+  await box(drawing, "red");
+  await expect
+    .poll(async () => {
+      const { top, width } = await boxOf(drawing, "red");
+      const told = (await toldSizes(page)).red;
+      return Math.max(Math.abs(width - told.width), Math.abs(top - 30));
+    })
+    .toBeLessThanOrEqual(1);
+});
+
 test("under a built-in layout, boxes that come into a graph that is shown are all in view", async ({
   page,
 }) => {

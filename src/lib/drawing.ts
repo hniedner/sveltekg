@@ -23,7 +23,7 @@ import { labelsLater } from "./label-programs.js";
 import { labels, named } from "./labels.js";
 import { CLOSEST, FURTHEST, keepSingles } from "./legible.js";
 import { clickable, marking } from "./marking.js";
-import { coversOf } from "./covers.js";
+import { buttonsOver, coversOf } from "./covers.js";
 import { lining, withDashes } from "./dashes.js";
 import { dressed } from "./dress.js";
 import { stylesWith, type Singles } from "./drawn-styles.js";
@@ -199,6 +199,7 @@ function make(
     keys,
     (...asked) => written().ends(...asked),
     (...asked) => written().reach(...asked),
+    () => buttonsOver(container),
   );
   share = seen.share;
   sigma.on("afterRender", () => singles.drawn());

@@ -1,5 +1,6 @@
 // One box as it is measured: its lines, its size, and what the drawing asks of it.
 import type { Place } from "../layout/place.ts";
+import type { Cover } from "../names/choice.ts";
 import type { Text } from "../names/spots.ts";
 import type { Bounds, BoxSeen, DrawnBox, Standpoint } from "./drawn.ts";
 import type { Tools } from "./tools.ts";
@@ -130,6 +131,15 @@ export class Box implements DrawnBox {
     });
     const found = over.y - block.h / 2 >= 0 ? over : under;
     return found;
+  }
+
+  under({ x, y }: Place, zoom: number, cover: Cover): number | undefined {
+    const [half, high] = [(this.w / 2) * zoom, (this.h / 2) * zoom];
+    const [wide, deep] = [cover.width / 2, cover.height / 2];
+    const isUnder =
+      Math.abs(x - cover.x - wide) < half + wide &&
+      Math.abs(y - cover.y - deep) < high + deep;
+    return isUnder ? high + cover.y + cover.height : undefined;
   }
 
   widen({ x, y }: Bounds, at: Place): Bounds {

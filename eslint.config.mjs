@@ -144,11 +144,11 @@ export default [
       "@typescript-eslint/no-unsafe-member-access": "off",
     },
   },
-  // Sigma cannot be imported outside a browser: drawing.ts alone imports it, and GraphView loads that module by a
-  // dynamic import, which this rule does not read. A type import is erased.
+  // Sigma cannot be imported outside a browser: drawing.ts alone imports it, and GraphView loads that module with
+  // library.ts, by a dynamic import, which this rule does not read. A type import is erased.
   {
     files: ["src/**/*.ts", "src/**/*.svelte"],
-    ignores: ["src/lib/drawing.ts"],
+    ignores: ["src/lib/drawing.ts", "src/lib/library.ts"],
     rules: {
       "@typescript-eslint/no-restricted-imports": [
         "error",
@@ -163,10 +163,10 @@ export default [
           ],
           patterns: [
             {
-              regex: "^sigma(/|$)|^@sigma/|/drawing\\.[jt]s$",
+              regex: "^sigma(/|$)|^@sigma/|/(drawing|library)\\.[jt]s$",
               allowTypeImports: true,
               message:
-                "the drawing library outside drawing.ts: it breaks a server render; load ./drawing.js by a dynamic import",
+                "the drawing library outside drawing.ts: it breaks a server render; load ./library.js by a dynamic import",
             },
           ],
         },

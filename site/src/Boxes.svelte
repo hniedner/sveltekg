@@ -119,6 +119,14 @@
     "fill-height": () => ({
       nodes: [node("red", [0, 1], SHORT), node("blue", [0, -1], SHORT)],
     }),
+    // Two boxes in the corners of the view that the layout is told of, with the graph's own buttons: one box under them,
+    // or none
+    "corners-under": () => ({
+      nodes: [node("red", [1, 1], SHORT), node("blue", [-1, -1], SHORT)],
+    }),
+    "corners-beside": () => ({
+      nodes: [node("red", [-1, 1], SHORT), node("blue", [1, -1], SHORT)],
+    }),
     // A built-in layout, and boxes that come with a button
     "grow-builtin": () => ({
       nodes: Array.from({ length: 49 }, (_, i) => ({
@@ -219,14 +227,16 @@
     queueMicrotask(() => {
       calls = [...calls, [...sizes, `view ${view?.width} ${view?.height}`]];
     });
-    if (scene.startsWith("fill-")) {
-      const isWide = scene === "fill-width";
+    if (/^fill-|^corners-/.test(scene)) {
       return new Map(
         nodes.map(({ id, at }) => {
           const { width, height } = room!.sizeOf(id);
           const x = (at[0] * (room!.view.width - width)) / 2;
           const y = (at[1] * (room!.view.height - height)) / 2;
-          return [id, isWide ? { x, y: 0 } : { x: 0, y }];
+          return [
+            id,
+            { x: scene === "fill-height" ? 0 : x, y: isLevel ? 0 : y },
+          ];
         }),
       );
     }
@@ -240,6 +250,7 @@
     );
   };
 
+  const isLevel = scene === "fill-width";
   const builtin = scene === "builtin" || scene === "grow-builtin";
   const nodes = $derived(
     made.nodes.map((one) =>
@@ -294,7 +305,7 @@
     {nodes}
     edges={made.edges ?? []}
     label="Boxes"
-    controls={false}
+    controls={scene.startsWith("corners-")}
     draggable
     layout={builtin ? "grid" : layout}
     {graphStyle}
