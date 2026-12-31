@@ -56,7 +56,7 @@ export class Warnings {
   #isPale = false;
   #isClose = false;
 
-  colors({ nodes }: GraphData, boxes: BoxStyles): void {
+  colors({ nodes }: GraphData, boxes: Pick<BoxStyles, "of" | "styleOf">): void {
     if (!DEV || this.#isPale) return;
     this.#isPale = nodes.some((node) => {
       const text = boxes.of(node)?.textColor;

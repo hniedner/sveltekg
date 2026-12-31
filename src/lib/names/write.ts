@@ -196,21 +196,18 @@ export class Writer {
     );
   }
 
-  // The whole name of a box: over it, or under it where there is no room over it
+  // The whole name of a box, off it
   #offBox(key: string, box: DrawnBox): Written {
     const sigma = this.#sigma;
     const node = sigma.getGraph().getNodeAttributes(key);
-    const block = wholeOf(node.label, this.#now.text());
-    const view = sigma.getDimensions();
-    const half = (box.h / 2) * this.#now.share();
-    const [over, under] = (["above", "below"] as const).map((side) => {
-      const spot = spotAt(side, block, half);
-      return { spot, ...placeOf(sigma, node, spot, 1) };
+    const found = box.stand(node.label, this.#now.text(), {
+      ...{ at: sigma.graphToViewport(node), share: this.#now.share() },
     });
-    const found = over.y - block.h / 2 >= 0 ? over : under;
+    const { spot } = found;
     return {
-      ...inside(found, view, block.w, block.h),
-      ...{ spot: found.spot, letters: 1, color: node.color },
+      ...inside(found, sigma.getDimensions(), spot.w, spot.h),
+      spot,
+      ...{ letters: 1, color: node.color },
       under: this.#now.way() === "pills" ? "strong pill" : "plate",
     };
   }

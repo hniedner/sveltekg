@@ -185,6 +185,8 @@ export class Requests {
 export class Unusable {
   #unplaced: ReadonlySet<string> = new Set();
   #failed: readonly DataIssue[] = [];
+  /** What of the look was found unusable as the boxes were measured */
+  ofLook: readonly DataIssue[] = [];
 
   clear(): void {
     this.#unplaced = new Set();
@@ -207,6 +209,7 @@ export class Unusable {
     const unplaced = nodes.filter(({ id }) => this.#unplaced.has(id));
     return [
       ...this.#failed,
+      ...this.ofLook,
       ...unplaced.map((node) => ({ kind: "unplaced-node", node }) as const),
     ];
   }

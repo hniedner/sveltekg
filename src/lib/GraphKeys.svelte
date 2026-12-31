@@ -36,7 +36,7 @@
     words,
     drawing,
     nodes,
-    calledAs = ({ label, type }: GraphNode) => [String(label ?? ""), type],
+    calledAs,
     selected,
     arranging,
     isStill,
@@ -355,7 +355,11 @@
       <button
         type="button"
         class={["skg-current", ring && "skg-ring"]}
-        aria-label={named ? words.node(...calledAs(named)) : label}
+        aria-label={named
+          ? words.node(
+              ...(calledAs?.(named) ?? [String(named.label ?? ""), named.type]),
+            )
+          : label}
         aria-pressed={named && selected?.includes(named.id)}
         bind:this={button}
         {onfocus}

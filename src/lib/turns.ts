@@ -119,7 +119,9 @@ export class Turns {
     { drawing, positions, sides }: Stage,
     { data, styles, boxes }: Seeing,
   ): View["styles"] {
-    const sized = this.#sized(drawing, data, boxes);
+    const measured = this.#sized(drawing, data, boxes);
+    positions.unusable.ofLook = measured?.issues ?? [];
+    const sized = measured?.isAny ? measured : undefined;
     positions.requests.room = roomOf(data, boxes, sides(), sized);
     return { ...styles, sized };
   }
@@ -244,6 +246,7 @@ export class Turns {
     // Under the same turn, as `auto`, other data may have needed another one
     const parts = this.#refused?.parts ?? [];
     this.#refused = { turn, parts: new Set([...parts, part]) };
-    if (DEV) console.error("SvelteKG: a layout could not be loaded.", error);
+    const what = part === "boxes" ? "what boxes need" : "a layout";
+    if (DEV) console.error(`SvelteKG: ${what} could not be loaded.`, error);
   }
 }

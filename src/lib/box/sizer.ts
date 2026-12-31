@@ -7,6 +7,7 @@ import { over, rgbOf } from "../ground.js";
 import type { Ruler } from "../label-pen.ts";
 import { shorten, written as drawn } from "../label-text.js";
 import { Box, ACROSS, inkOn } from "./box.js";
+import { checkedBoxes } from "./check.js";
 import type { Sized } from "./drawn.ts";
 import { broken } from "./lines.js";
 import type { BoxStyles } from "./styles.ts";
@@ -17,19 +18,23 @@ const WIDTH = 180;
 // The corners, in pixels at 1:1
 const ROUND = 6;
 
+type Checked = ReturnType<typeof checkedBoxes>;
+
 function measured(
   { nodes }: GraphData,
-  boxes: BoxStyles,
+  boxes: Pick<BoxStyles, "note">,
+  checked: Checked,
   { width, height }: Ruler,
 ): Map<string, Box> {
   const cut = (text: string, most: number) => shorten(text, width, most);
   const found = new Map<string, Box>();
   for (const node of nodes) {
-    const style = boxes.of(node);
+    const style = checked.of(node);
     if (!style) continue;
     const most = (style.maxWidth ?? WIDTH) - 2 * ACROSS;
     const name = broken(drawn(node.label), width, cut, most);
-    found.set(node.id, new Box(name, boxes.note(node), width, height));
+    const note = style.noteBy === undefined ? undefined : boxes.note(node);
+    found.set(node.id, new Box(name, note, width, height));
   }
   return found;
 }
@@ -63,7 +68,7 @@ const stated = (states: States, surface: Surface): States => {
 const sideIn = (color: GraphColor | undefined, ground: Sight["ground"]) =>
   typeof color === "object" ? color[ground] : color;
 
-function dressOf(of: Sized["of"], boxes: BoxStyles): Dress {
+function dressOf(of: Sized["of"], boxes: Checked): Dress {
   return (node, look, { ground, surface }) => {
     const box = of(node.id);
     if (!box) return {};
@@ -89,13 +94,16 @@ export class Sizer {
   readonly #warnings = new Warnings();
 
   measure(data: GraphData, boxes: BoxStyles, ruler: Ruler): Sized {
-    const found = measured(data, boxes, ruler);
+    const checked = checkedBoxes(boxes.given, data);
+    const found = measured(data, boxes, checked, ruler);
     const of: Sized["of"] = (id) => found.get(id);
-    this.#warnings.colors(data, boxes);
+    this.#warnings.colors(data, { ...boxes, of: checked.of });
     return {
+      isAny: found.size > 0,
+      issues: checked.issues,
       data,
       of,
-      dress: dressOf(of, boxes),
+      dress: dressOf(of, checked),
       key: [...found].map(([id, { w, h }]) => `${id} ${w} ${h}`).join("\n"),
       placed: (places) => this.#warnings.places(places, of),
     };

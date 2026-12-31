@@ -56,7 +56,7 @@ const merge = <Style extends object>(
 ): Style => ({ ...lowest, ...given(fieldsOf(lowest), layers, report) });
 
 // Only an entry of the application's own: a type may be named as something every object has
-const ofType = <Style>(
+export const ofType = <Style>(
   styles: Readonly<Record<string, Style>> | null | undefined,
   type = "",
   report: Report,

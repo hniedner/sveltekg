@@ -83,7 +83,7 @@
   const words = $derived(viewWords(messages, sameTypeLabels));
   const sameNodeStyle = $derived(nodeStyle);
   const sameEdgeStyle = $derived(edgeStyle);
-  const [styles, boxes] = $derived(
+  const looks = $derived(
     looksOf(visible, {
       ...{ graphStyle: sameGraphStyle, typeLabels: sameTypeLabels },
       ...{ nodeStyle: forOwn(sameNodeStyle), edgeStyle: forOwn(sameEdgeStyle) },
@@ -207,7 +207,7 @@
     const end = start(element, pointer, {
       press: (node) => keys?.press(node),
       menu: (under) => menuOf(under, menus),
-      dashed: () => hasDashes(styles),
+      dashed: () => hasDashes(looks.styles),
       lost: (now) => (lost = now),
       answered: wake,
       seen: (isOther) => wishes.seen(isOther) && wake(),
@@ -248,7 +248,7 @@
 
   // Brings the drawing to the data of now, by the layout that there is for them
   function draw(now: Stage): void {
-    const view = { data, visible, styles, boxes };
+    const view = { data, visible, ...looks };
     const turn = { layout: sameLayout, options };
     const update = turns.draw(now, turn, view, shown, isStill);
     if (update.shown) {
@@ -304,7 +304,7 @@
     if (now) untrack(() => onlayout?.(now === "own" ? undefined : now));
   });
 
-  $effect(() => tell(data, issuesOf(visible, data, styles, boxes)));
+  $effect(() => tell(data, issuesOf(visible, data, looks.styles)));
 
   // With the last node, or with the drawing, goes what may hold the focus: of other data the text itself passes it on
   const isBare = $derived(none || visible.nodes.length === 0);
@@ -331,7 +331,7 @@
           {words}
           drawing={stage?.drawing}
           nodes={visible.nodes}
-          calledAs={calledBy(boxes, areTyped(data))}
+          calledAs={calledBy(looks.boxes, areTyped(data))}
           selected={chosen}
           {arranging}
           {isStill}
@@ -356,7 +356,7 @@
       bind:this={text}
       data={visible}
       {words}
-      noteOf={boxes.note}
+      noteOf={looks.boxes.note}
       edgeLabels={typeLabelsOf(sameTypeLabels).edge}
       typed={areTyped(data)}
       selected={chosen}

@@ -74,7 +74,7 @@ const dataOf = ({ data }: Fields): Fields | undefined =>
   isObject(data) ? data : undefined;
 
 // Of the application's own object: its reactive fields are heard, and what throws is no value
-function valueOf(given: Fields, column: string): Value | undefined {
+export function valueOf(given: Fields, column: string): Value | undefined {
   const first = quiet(() => given[column]);
   if (isValue(first)) return first;
   const second = quiet(() => dataOf(given)?.[column]);

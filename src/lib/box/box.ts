@@ -1,7 +1,9 @@
 // One box as it is measured: its lines, its size, and what the drawing asks of it.
 import { BLACK, channelsOf, readOn, WHITE, written } from "../colours.js";
 import { rgbOf } from "../ground.js";
-import type { BoxSeen, DrawnBox } from "./drawn.ts";
+import type { Place } from "../layout/place.ts";
+import { offOf, spotAt, wholeOf, type Text } from "../names/spots.js";
+import type { Bounds, BoxSeen, DrawnBox, Standpoint } from "./drawn.ts";
 
 // Between the text and the sides of a box, and above and below it, in pixels at 1:1
 export const ACROSS = 14;
@@ -80,6 +82,30 @@ export class Box implements DrawnBox {
       const down = (i - (this.#rows.length - 1) / 2) * line;
       context.fillText(apart(row), ACROSS - this.w / 2, down);
     });
+  }
+
+  stand(name: string, text: Text, { at, share }: Standpoint) {
+    const block = wholeOf(name, text);
+    const half = (this.h / 2) * share;
+    const [over, under] = (["above", "below"] as const).map((side) => {
+      const spot = spotAt(side, block, half);
+      const { dx, dy } = offOf(spot, 1);
+      return { spot, x: at.x + dx, y: at.y - dy };
+    });
+    const found = over.y - block.h / 2 >= 0 ? over : under;
+    return found;
+  }
+
+  widen({ x, y }: Bounds, at: Place): Bounds {
+    const wider = (
+      [low, high]: [number, number],
+      middle: number,
+      side: number,
+    ): [number, number] => [
+      Math.min(low, middle - side / 2),
+      Math.max(high, middle + side / 2),
+    ];
+    return { x: wider(x, at.x, this.w), y: wider(y, at.y, this.h) };
   }
 
   reach(across: number, down: number): number {

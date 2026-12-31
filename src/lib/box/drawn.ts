@@ -2,8 +2,10 @@
 import type { DrawnNode } from "../graph.ts";
 import type { GraphData } from "../data.ts";
 import type { Sight } from "../edge-look.ts";
+import type { boxOf, Place } from "../layout/place.ts";
+import type { Spot, Text } from "../names/spots.ts";
 import type { Disc } from "../names/through.ts";
-import type { GraphNode, LayoutRoom } from "../types.ts";
+import type { DataIssue, GraphNode, LayoutRoom } from "../types.ts";
 
 /** How a box is seen at the moment */
 export interface BoxSeen {
@@ -16,6 +18,14 @@ export interface BoxSeen {
   /** The `textColor` on this ground, if it has one */
   readonly ink: string | undefined;
   readonly muted: boolean;
+}
+
+/** Where a box is on the screen */
+export interface Standpoint {
+  /** Of its middle */
+  readonly at: Place;
+  /** Of its size at 1:1 */
+  readonly share: number;
 }
 
 export interface DrawnBox {
@@ -36,7 +46,17 @@ export interface DrawnBox {
   readonly reach: (across: number, down: number) => number;
   /** Discs that cover it, for names to keep off, around its middle */
   readonly discs: (x: number, y: number) => readonly Disc[];
+  /** Where its whole name is written off it: over it, or under it where there is no room over it */
+  readonly stand: (
+    name: string,
+    text: Text,
+    standpoint: Standpoint,
+  ) => Place & { readonly spot: Spot };
+  /** These bounds with the box of a node at this place in the graph */
+  readonly widen: (bounds: Bounds, at: Place) => Bounds;
 }
+
+export type Bounds = ReturnType<typeof boxOf>;
 
 /** A layout's room, with what tells when it is another one */
 export interface Room extends LayoutRoom {
@@ -49,6 +69,10 @@ export interface Room extends LayoutRoom {
 
 /** The boxes of a graph, measured */
 export interface Sized {
+  /** Whether any node is a box: a look may say what no box can be made of */
+  readonly isAny: boolean;
+  /** What of the look cannot be used */
+  readonly issues: readonly DataIssue[];
   /** What tells one set of sizes from another */
   readonly key: string;
   readonly placed: Room["placed"];

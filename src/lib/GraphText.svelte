@@ -47,7 +47,7 @@
   const {
     data,
     words,
-    noteOf = () => undefined,
+    noteOf,
     edgeLabels,
     typed,
     selected,
@@ -102,7 +102,8 @@
     seenIn(label) && String(label).trim();
   const nameOf = (node: GraphNode) =>
     labelOf(node) || words.node("", node.type);
-  const withNote = (name: string, node: GraphNode) => noted(name, noteOf(node));
+  const withNote = (name: string, node: GraphNode) =>
+    noted(name, noteOf?.(node));
 
   // At the other end of an edge: as much as a drawing writes, and made once, for a node can be in the entries of thousands
   const links = $derived(

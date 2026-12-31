@@ -1,6 +1,6 @@
 // A look of a graph as text, to be stored, and read again with all that GraphView would check. What is unclear in what is to be
 // hidden is refused: a look without it would show more than was saved.
-import { BOX_FIELDS } from "./box/styles.js";
+import { BOX_FIELDS } from "./box/check.js";
 import { isShort, textIn } from "./data.js";
 import { labelWayOf } from "./label-way.js";
 import { written } from "./label-text.js";
