@@ -68,18 +68,40 @@ export class Box implements DrawnBox {
     );
   }
 
-  write(
+  write(context: CanvasRenderingContext2D, line: number, seen: BoxSeen): void {
+    if (this.#isOut(context.canvas, seen)) return;
+    this.#rim(context, seen);
+    // `line` is 1.2 times the size of the letters
+    if ((line / 1.2) * seen.share >= LEAST) this.#text(context, line, seen);
+  }
+
+  // A border that is thin on the screen: of one of its pixels at least
+  #rim(
     context: CanvasRenderingContext2D,
-    line: number,
-    { x, y, share, fill, ink, muted, border }: BoxSeen,
+    { x, y, share, border }: BoxSeen,
   ): void {
     const ratio = window.devicePixelRatio;
-    if (this.#isOut(context.canvas, { x, y, share })) return;
     const scale = share * ratio;
-    if (border.width > 0 && border.width * scale < THIN)
-      this.#rim(context, border.color, [x * ratio, y * ratio, scale]);
-    // `line` is 1.2 times the size of the letters
-    if ((line / 1.2) * share < LEAST) return;
+    const thick = border.width * scale;
+    if (thick === 0 || thick >= THIN) return;
+    const wide = Math.max(1, thick);
+    const [w, h] = [this.w * scale - wide, this.h * scale - wide];
+    context.setTransform(1, 0, 0, 1, x * ratio, y * ratio);
+    context.globalAlpha = 1;
+    context.strokeStyle = border.color;
+    context.lineWidth = wide;
+    context.beginPath();
+    context.roundRect(-w / 2, -h / 2, w, h, ROUND * scale);
+    context.stroke();
+  }
+
+  #text(
+    context: CanvasRenderingContext2D,
+    line: number,
+    { x, y, share, fill, ink, muted }: BoxSeen,
+  ): void {
+    const ratio = window.devicePixelRatio;
+    const scale = share * ratio;
     context.setTransform(scale, 0, 0, scale, x * ratio, y * ratio);
     context.fillStyle = ink ?? inkOn(fill);
     context.globalAlpha = muted ? FADED : 1;
@@ -88,23 +110,6 @@ export class Box implements DrawnBox {
       const down = (i - (this.#rows.length - 1) / 2) * line;
       context.fillText(apart(row), ACROSS - this.w / 2, down);
     });
-  }
-
-  // A border of one pixel of the screen, on whole pixels
-  #rim(
-    context: CanvasRenderingContext2D,
-    color: string,
-    [x, y, scale]: readonly [number, number, number],
-  ): void {
-    const [w, h] = [this.w * scale, this.h * scale].map(Math.round);
-    const [left, top] = [x - w / 2, y - h / 2].map(Math.round);
-    context.setTransform(1, 0, 0, 1, 0, 0);
-    context.globalAlpha = 1;
-    context.strokeStyle = color;
-    context.lineWidth = 1;
-    context.beginPath();
-    context.roundRect(left + 0.5, top + 0.5, w - 1, h - 1, ROUND * scale);
-    context.stroke();
   }
 
   stand(name: string, text: Text, { at, share }: Standpoint) {
