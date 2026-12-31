@@ -150,4 +150,31 @@ test("where it cannot be loaded for a graph that nobody has seen, as its layout 
   page.flushSync();
   expect(screen.getByText("The graph could not be drawn.")).toBeTruthy();
   await expect(graph.graph.toPng()).rejects.toThrow("could not be loaded");
+  graph.leave();
+});
+
+test("where it cannot be loaded while a graph that was seen is laid out anew, the graph comes back with the next change", async () => {
+  const page = await coldPage();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  type Places = Map<string, { x: number; y: number }>;
+  const answers: ((places: Places) => void)[] = [];
+  const layout = () => new Promise<Places>((done) => void answers.push(done));
+  const answer = async () => {
+    answers.at(-1)!(new Map([["a", { x: 0, y: 0 }]]));
+    await ticks();
+    page.flushSync();
+  };
+  const graph = await page.drawnGraph({ ...unboxed, layout });
+  await answer();
+  graph.graph.relayout();
+  page.flushSync();
+  page.fail("boxes", 1);
+  await graph.change({ graphStyle: props.graphStyle });
+  await ticks();
+  page.flushSync();
+  expect(screen.queryByText("The graph could not be drawn.")).toBeNull();
+  await graph.change({ graphStyle: unboxed.graphStyle });
+  graph.since();
+  await answer();
+  expect(graph.since()).toContain("show a");
 });

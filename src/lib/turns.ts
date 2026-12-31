@@ -66,6 +66,8 @@ export class Turns {
   #drawn: Turn | undefined;
   #stood: ResolvedLayout | undefined;
   #sizer: Sizer | undefined;
+  // The drawing has shown more than what stands for a layout that has yet to answer, which nobody sees
+  #isSeen = false;
   // For which the file of the boxes was asked for in vain
   #without: { readonly boxes: BoxStyles; readonly turn: Turn } | undefined;
 
@@ -142,8 +144,7 @@ export class Turns {
     isStill: () => boolean,
   ): Update {
     if (isHeld) return { isHeld };
-    // What stands for a layout that has yet to answer is no picture: nobody has seen it
-    const isFailed = !shown || stage.positions.awaited === "anew";
+    const isFailed = !shown || !this.#isSeen;
     if (!isFailed) {
       const wish = { ...this.#wishes.take(), still: isStill() };
       moveOn(stage.drawing, shown, wish);
@@ -176,6 +177,7 @@ export class Turns {
 
   #took(positions: Positions): void {
     this.#waiting.take(positions);
+    this.#isSeen ||= positions.awaited !== "anew";
     this.#stood = positions.active ?? this.#stood;
   }
 
@@ -259,6 +261,7 @@ export class Turns {
 
   /** The drawing is gone: what arrives now does nothing */
   end(): void {
+    this.#isSeen = false;
     this.#want(undefined);
   }
 

@@ -213,8 +213,7 @@ export interface NodeBox {
   readonly maxWidth?: number | undefined;
   /**
    * A column whose text or number stands on a line of its own under the name, a field of the application's node or else
-   * of its `data`. It is not cut, up to 1,000 characters: the box grows beyond `maxWidth` for
-   * it
+   * of its `data`. Up to 1,000 characters of it are never cut: the box grows beyond `maxWidth`
    */
   readonly noteBy?: string | undefined;
   /** By default black or white, whichever stands out more on the fill */
