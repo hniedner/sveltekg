@@ -167,7 +167,8 @@ const LOOK: Readonly<Record<keyof GraphLook, Reads>> = {
     nodeTypes: stylesOf(NODE_FIELDS),
     nodeRules: listed(ruleOf(NODE_FIELDS)),
     edge: styleOf(EDGE_FIELDS),
-    edgeTypes: stylesOf(EDGE_FIELDS),
+    // A mark belongs to a kind alone
+    edgeTypes: stylesOf([...EDGE_FIELDS, "mark"]),
     edgeRules: listed(ruleOf(EDGE_FIELDS)),
     states: fields({
       node: each(["hovered", "selected", "muted"], () => styleOf(NODE_FIELDS)),

@@ -68,7 +68,10 @@ export const AGAIN = { attributes: ["zIndex" as never] };
 // How far beside the straight line the application's own curves have their control point, in lengths of the edge
 const CURVED = 0.25;
 
-type Way = Pick<DrawnEdge, "path" | "curvature" | "ranks" | "round">;
+type Way = Pick<
+  DrawnEdge,
+  "path" | "curvature" | "ranks" | "round" | "further"
+>;
 
 const STRAIGHT: Way = { path: "line" };
 const BENT: Way = { path: "curved", curvature: CURVED };
@@ -117,11 +120,13 @@ export function lookOf(
     color,
     width,
     line: edges[index].line,
+    mark: edges[index].mark,
     full: lookAt(FULL).width,
     // What it was before another style goes
     curvature: undefined,
     ranks: undefined,
     round: undefined,
+    further: undefined,
     ...way,
     states: statesIn(styles, sight).edge,
   };
@@ -130,6 +135,8 @@ export function lookOf(
 // Between two edges of the same nodes: in lengths of the edge, and of two along ranks in units of the layout
 const SPREAD = 0.25;
 const BESIDE = 5;
+// Where one of them is struck, as far as its strokes reach and a little more
+const BESIDE_STRUCK = 16;
 
 // A line that goes round comes to its target from the left, in units of the layout: no nearer than the radius of a node,
 // where the target is dragged to it, and from there on further away, as beyond the dot its arrow is seen
@@ -141,9 +148,15 @@ function besideIn(ranks: Ranks, source: Place, target: Place): Ranks {
   return { ...ranks, aside: long === 0 ? 0 : ranks.apart / long };
 }
 
-function roundIn(round: number, source: Place, target: Place): number {
+function roundIn(
+  usual: number,
+  further: number,
+  source: Place,
+  target: Place,
+): number {
   const high = Math.abs(target.y - source.y);
-  if (high === 0) return round;
+  if (high === 0) return usual;
+  const round = usual + further / high;
   const beside = source.x - target.x;
   const left = round * high - beside;
   if (left >= NEAREST) return round;
@@ -153,13 +166,13 @@ function roundIn(round: number, source: Place, target: Place): number {
 
 // What a line is told is a share of its length along an axis, which is another one where its nodes stand elsewhere
 function shares(
-  { ranks, run: { line } }: DrawnEdge,
+  { ranks, further = 0, run: { line } }: DrawnEdge,
   source: Place,
   target: Place,
 ): Partial<Way> {
   if (ranks) return { ranks: besideIn(ranks, source, target) };
   return line && "round" in line
-    ? { round: roundIn(line.round, source, target) }
+    ? { round: roundIn(line.round, further, source, target) }
     : {};
 }
 
@@ -179,17 +192,24 @@ export function keepLines(graph: DrawnGraph): void {
   );
 }
 
+/** How far an edge is from the others with its ends, in units of the layout: from the middle of all, or from the first */
+interface Apart {
+  readonly beside: number;
+  readonly further: number;
+}
+
 // Beside the others, by so many steps
 function aside(
   graph: DrawnGraph,
   key: string,
   steps: number,
   isBack: boolean,
+  { beside, further }: Apart,
 ): Way {
   const { path, ranks, round, curvature = 0 } = graph.getEdgeAttributes(key);
-  // Already beside all else: one line for all of them
-  if (round !== undefined) return { path };
-  if (ranks) return { path, ranks: { ...ranks, apart: steps * BESIDE } };
+  // Already beside all else: one line for all of them, unless its strokes would be taken for those of each
+  if (round !== undefined) return { path, further };
+  if (ranks) return { path, ranks: { ...ranks, apart: beside } };
   // Each to the left of its own way
   const more = (isBack ? -steps : steps) * SPREAD;
   return { path: "curved", curvature: curvature + more };
@@ -219,9 +239,15 @@ export function spreadEdges(graph: DrawnGraph): void {
       return isBack(key) ? -curvature : curvature;
     };
     keys.sort((a, b) => bent(a) - bent(b));
+    const isStruck = keys.some((key) => graph.getEdgeAttribute(key, "mark"));
     keys.forEach((key, index) => {
       const steps = index - (keys.length - 1) / 2;
-      graph.mergeEdgeAttributes(key, aside(graph, key, steps, isBack(key)));
+      const apart = {
+        beside: steps * (isStruck ? BESIDE_STRUCK : BESIDE),
+        further: isStruck ? index * BESIDE_STRUCK : 0,
+      };
+      const way = aside(graph, key, steps, isBack(key), apart);
+      graph.mergeEdgeAttributes(key, way);
     });
   }
   keepLines(graph);

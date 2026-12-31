@@ -877,9 +877,10 @@ By the columns of the edges
 
 ##### edgeTypes?
 
-> `readonly` `optional` **edgeTypes?**: `Readonly`\<`Record`\<`string`, [`SomeOf`](#someof)\<[`EdgeStyle`](#edgestyle)\>\>\>
+> `readonly` `optional` **edgeTypes?**: `Readonly`\<`Record`\<`string`, [`SomeOf`](#someof)\<[`EdgeStyle`](#edgestyle)\> & `object`\>\>
 
-By the `type` of an edge
+By the `type` of an edge. A type alone can also have `mark: "struck"`, for a relation that does not hold, whose name
+must itself say "not": two strokes then cross its lines
 
 ##### node?
 

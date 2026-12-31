@@ -22,6 +22,8 @@ import LegendPale from "./LegendPale.svelte";
 import LegendRules from "./LegendRules.svelte";
 import Lines from "./Lines.svelte";
 import ManyIds from "./ManyIds.svelte";
+import Marks from "./Marks.svelte";
+import MarksJoined from "./MarksJoined.svelte";
 import Menu from "./Menu.svelte";
 import MenuAlone from "./MenuAlone.svelte";
 import Opened from "./Opened.svelte";
@@ -54,6 +56,8 @@ else if (page === "legend") mount(Legend, { target: document.body });
 else if (page === "legend-rules") mount(LegendRules, { target: document.body });
 else if (page === "legend-pale") mount(LegendPale, { target: document.body });
 else if (page === "many-ids") mount(ManyIds, { target: document.body });
+else if (page === "marks") mount(Marks, { target: document.body });
+else if (page === "marks-joined") mount(MarksJoined, { target: document.body });
 else if (page === "menu-alone") mount(MenuAlone, { target: document.body });
 else if (page.startsWith("menu"))
   mount(Menu, { target: document.body, props: { page } });

@@ -19,7 +19,12 @@ const ranksOf = ({ path, ranks }: Drawn): Ranks | undefined =>
   path === "ranks" ? ranks : undefined;
 
 /** The place on the line at a share of its way, in the graph */
-function placeOn(drawn: Drawn, from: Place, to: Place, share: number): Place {
+export function placeOn(
+  drawn: Drawn,
+  from: Place,
+  to: Place,
+  share: number,
+): Place {
   const ranks = ranksOf(drawn);
   const { x, y } = pointOn(ranks ?? bendOf(drawn), from, to, share);
   if (!ranks) return { x, y };

@@ -33,6 +33,7 @@ import { clickable, marking } from "./marking.js";
 import { coversOf } from "./covers.js";
 import { DASHED, lining, withDashes } from "./dashes.js";
 import { dressed } from "./dress.js";
+import { striking } from "./struck.js";
 import { OCTAGON } from "./octagon.js";
 import { ONE, pathOne } from "./path-one.js";
 import { pictures } from "./picture.js";
@@ -232,7 +233,9 @@ function make(
   );
   share = seen.share;
   sigma.on("afterRender", () => singles.drawn());
-  return { sigma, singles, seen, lines, lined: liningOf(sigma, isDashed) };
+  // Told of the styles before they are drawn: what they need of the drawing is there then
+  const lined = striking(sigma, seen.share, liningOf(sigma, isDashed));
+  return { sigma, singles, seen, lines, lined };
 }
 
 // The labels over the library's drawing, written after each time it draws

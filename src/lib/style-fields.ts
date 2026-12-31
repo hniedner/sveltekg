@@ -80,6 +80,8 @@ const USABLE: Readonly<Record<string, (value: unknown) => boolean>> = {
   width: isUpTo(WIDEST),
   curved: (value) => typeof value === "boolean",
   line: (value) => isShort(value) && LINES.has(value),
+  // Of a kind of edge alone, and so in no style with all its fields
+  mark: (value) => value === "struck",
 };
 
 export type Fields = Readonly<Record<string, unknown>>;

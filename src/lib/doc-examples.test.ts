@@ -182,6 +182,23 @@ const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
       expect(chest).toMatch(/Chest, Body region.*part of.*Heart/);
     },
   ],
+  [KEYS.notHolding]: [
+    "the relation reads with its not in the legend and in the graph as text, and its lines are struck",
+    async (key) => {
+      const nodes = [
+        { id: "plague", label: "Plague" },
+        { id: "rash", label: "Rash" },
+      ];
+      const edges = [{ source: "plague", target: "rash", type: "excludes" }];
+      const stage = await mounted(codeOf(key), { nodes, edges });
+      const legend = within(screen.getByRole("group", { name: "Legend" }));
+      const [entry] = legend.getAllByRole("listitem");
+      expect(entry.textContent.trim()).toBe("does not have the finding");
+      const [plague] = await asText();
+      expect(plague).toMatch(/Plague.*does not have the finding.*Rash/);
+      expect(stage.styled().edges[0].mark).toBe("struck");
+    },
+  ],
   [KEYS.rules]: [
     "the type gives the shape, the status the colour, the uses the size, and the sources a line's width",
     async (key) => {

@@ -224,8 +224,26 @@ export interface GraphStyle {
   readonly nodeRules?: readonly NodeRule[] | undefined;
   /** For all edges */
   readonly edge?: SomeOf<EdgeStyle> | undefined;
-  /** By the `type` of an edge */
-  readonly edgeTypes?: Readonly<Record<string, SomeOf<EdgeStyle>>> | undefined;
+  /**
+   * By the `type` of an edge. A type alone can also have `mark: "struck"`, for a relation that does not hold, whose name
+   * must itself say "not": two strokes then cross its lines
+   */
+  readonly edgeTypes?:
+    | Readonly<
+        Record<
+          string,
+          SomeOf<EdgeStyle> & {
+            /**
+             * The name of a relation that does not hold must itself say "not", as `typeLabels` with
+             * `edge: { excludes: "does not have the finding" }`: whoever hears the graph has no more than the name.
+             * `"struck"` then shows it to the eye too, by two short slanted strokes across each line of this type,
+             * in the drawing, its pictures and the legend. Of a type alone: no rule, state or `edgeStyle` has it
+             */
+            readonly mark?: "struck" | undefined;
+          }
+        >
+      >
+    | undefined;
   /** By the columns of the edges */
   readonly edgeRules?: readonly EdgeRule[] | undefined;
   /** What a state changes, over every other style: muted, then hovered, then selected */

@@ -1,6 +1,6 @@
 // What the names are told of a drawn graph: its arrows, a node that much of it is joined to, and who makes way.
 import { expect, test } from "vitest";
-import { Keys, toGraph } from "../graph.ts";
+import { Keys, toGraph, type DrawnEdge } from "../graph.ts";
 import type { Naming } from "../layout/naming.ts";
 import { resolveStyles } from "../style.ts";
 import { readGraph } from "./graph.ts";
@@ -13,7 +13,11 @@ function read(
   edges: string,
   widths: number[] = [],
   ranks: Naming["ranks"] = new Map(),
-  { parents = new Map<string, string>(), sizes = [] as number[] } = {},
+  {
+    parents = new Map<string, string>(),
+    sizes = [] as number[],
+    struckAt = undefined as DrawnEdge["struckAt"],
+  } = {},
 ) {
   const data = graph(ids, edges);
   const places = new Map(
@@ -25,6 +29,8 @@ function read(
   });
   drawn.edges().forEach((key, i) => {
     drawn.setEdgeAttribute(key, "full", widths[i] ?? 1);
+    if (struckAt !== undefined)
+      drawn.mergeEdgeAttributes(key, { mark: "struck", struckAt });
   });
   drawn.nodes().forEach((key, i) => {
     if (sizes[i]) drawn.setNodeAttribute(key, "size", sizes[i]);
@@ -44,6 +50,32 @@ test("what is kept free for the head of an arrow lies before its node, towards w
   expect(ox * dy - oy * dx).toBeCloseTo(0);
   expect(ox * dx + oy * dy).toBeGreaterThan(0);
   expect(Math.hypot(ox, oy) - r).toBeGreaterThanOrEqual(name("b").size - 0.001);
+});
+
+test.each([
+  ["target", -1],
+  ["source", 1],
+] as const)(
+  "of a line that is struck near its %s the place of the strokes is kept free too",
+  (struckAt, way) => {
+    expect(read("a b", "a>b").marks).toHaveLength(1);
+    const { name, marks } = read("a b", "a>b", [], undefined, { struckAt });
+    expect(marks).toHaveLength(2);
+    const [head, { x, y, ox, oy, r }] = marks;
+    const at = name(struckAt === "target" ? "b" : "a");
+    expect([x, y]).toEqual([at.x, at.y]);
+    // From the node towards the other one, beyond the head of the arrow
+    const far = (way * (ox * 100 + oy * 40)) / Math.hypot(100, 40);
+    const before = struckAt === "target" ? 2 * head.r : 0;
+    expect(far - r).toBeCloseTo(at.size + before);
+  },
+);
+
+test("of a line that is struck half way the place there is kept free", () => {
+  const { name, marks } = read("a b", "a>b", [], undefined, { struckAt: 0.5 });
+  const [, { x, y, ox, oy }] = marks;
+  const [a, b] = [name("a"), name("b")];
+  expect([x + ox, y + oy]).toEqual([(a.x + b.x) / 2, (a.y + b.y) / 2]);
 });
 
 test("a wider line has a larger head, and its node is as far from it as that is long", () => {

@@ -1,8 +1,9 @@
 // The graph as its names need it: read from what is drawn, and what the layout tells of the nodes.
-import { pointsOf } from "../edge-line.js";
-import type { DrawnGraph, DrawnNode } from "../graph.ts";
+import { placeOn, pointsOf } from "../edge-line.js";
+import type { DrawnEdge, DrawnGraph, DrawnNode } from "../graph.ts";
 import type { Naming } from "../layout/naming.ts";
 import type { Place } from "../layout/place.ts";
+import { halfOfStrokes, reachOfStrokes } from "../strokes.js";
 import type { Graph, Name, Standing } from "./named.ts";
 import type { Disc } from "./through.ts";
 import { Things, type Mark, type Way } from "./under.js";
@@ -17,17 +18,40 @@ const FAMILY = 3;
 
 type Ends = [string, string];
 
-// The disc over the head of an arrow, and the last bit of its line, at the end of a way
-function headOf(points: readonly number[], size: number, width: number): Disc {
+// The disc over so much of a line, so far from the middle of the node at the end of its way
+function discAt(points: readonly number[], half: number, off: number): Disc {
   const [px, py, x, y] = points.slice(-4);
   const long = Math.hypot(x - px, y - py) || 1;
-  const half = (HEAD * width) / 2;
-  const off = size + half;
   return {
     ...{ x, y, r: half, free: FREE },
     ox: (off * (x - px)) / -long,
     oy: (off * (y - py)) / -long,
   };
+}
+
+// Over the head of an arrow, and the last bit of its line
+const headOf = (points: readonly number[], size: number, width: number) =>
+  discAt(points, (HEAD * width) / 2, size + (HEAD * width) / 2);
+
+const turned = (points: readonly number[]): number[] =>
+  points.flatMap((_, i) =>
+    i % 2 ? [] : points.slice(-i - 2, -i || undefined),
+  );
+
+// Over the strokes of a line that does not hold, where they stand (struck-place.ts): nobody is to miss them for a name
+function strokesOf(
+  points: readonly number[],
+  [from, to]: readonly DrawnNode[],
+  edge: DrawnEdge,
+): Disc {
+  const width = edge.full;
+  const half = halfOfStrokes(reachOfStrokes(width));
+  if (edge.struckAt === "source")
+    return discAt(turned(points), half, from.size + half);
+  if (edge.struckAt === "target")
+    return discAt(points, half, to.size + HEAD * width + half);
+  const { x, y } = placeOn(edge, from, to, edge.struckAt!);
+  return { x, y, r: half, free: FREE, ox: 0, oy: 0 };
 }
 
 // A loop is up and to the right of its node, as far as its attribute says in half radii
@@ -95,6 +119,11 @@ function readWays(graph: DrawnGraph, index: ReadonlyMap<string, number>) {
       ...headOf(points, to.size, edge.full),
       at: index.get(target)!,
     });
+    if (edge.mark)
+      marks.push({
+        ...strokesOf(points, [from, to], edge),
+        at: index.get(edge.struckAt === "source" ? source : target)!,
+      });
     const reach = HEAD * edge.full;
     heads.set(target, Math.max(heads.get(target) ?? 0, reach));
   });
