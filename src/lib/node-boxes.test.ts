@@ -113,6 +113,8 @@ test("edges that are all hidden are still given to the layout of a graph with bo
   expect(showing()[0].edges).toEqual([]);
 });
 
+const boxedAt40 = styleOf({ maxWidth: 40 });
+
 const unusable = (field: string, value: unknown) => ({
   ...{ kind: "unusable-style", field: `nodeTypes.term.${field}`, value },
 });
@@ -154,8 +156,12 @@ test.each<[unknown]>([[true], ["yes"], [5], [[]]])(
 test.each([40, 400])(
   "a maxWidth of %i is used, and nothing is told",
   async (maxWidth) => {
-    const { told, size } = await shown(styleOf({ maxWidth }));
+    // A name that is wider than the usual widest box, on one line where it may
+    const long = [{ ...nodes[0], label: "Carcinoma ".repeat(8) }, nodes[1]];
+    const { told, size } = await shown(styleOf({ maxWidth }), { nodes: long });
     expect(size().width).toBeLessThanOrEqual(maxWidth);
+    // Narrower than the usual one, or wider than it
+    expect(size().width > 180).toBe(maxWidth > 180);
     expect(told()).toEqual([]);
   },
 );
@@ -288,4 +294,85 @@ test("a textColor that stands out enough is not warned of", async () => {
   const { size } = await shown(clear);
   expect(size().width).toBeGreaterThan(100);
   expect(warned).not.toHaveBeenCalled();
+});
+
+test("other letters have a graph with boxes measured anew, also under a built-in layout", async () => {
+  const { events, restyled } = await shown(styleOf({}), { layout: "grid" });
+  const before = restyled();
+  events().onLetters!();
+  flushSync();
+  expect(restyled()).toBeGreaterThan(before);
+});
+
+const SIZES: [string, object][] = [
+  ["a first box comes into it", styleOf({})],
+  ["its box gets wider", styleOf({ maxWidth: 400 })],
+];
+
+test.each(SIZES)(
+  "under a built-in layout the drawing is told that its nodes are where they belong when %s",
+  async (name, after) => {
+    const before = name.startsWith("a first") ? styleOf(undefined) : boxedAt40;
+    const { change, since } = await shown(before, { layout: "grid" });
+    since();
+    await change({ graphStyle: after });
+    await loaded();
+    // By which a view that nobody has moved shows the graph whole again (sent.ts)
+    expect(since()).toContain("place arrived");
+  },
+);
+
+test.each(["grid", undefined])(
+  "the last box leaves a graph that is shown, under %s",
+  async (layout) => {
+    const its = measuring();
+    const given = { layout: layout ?? its.layout } as Partial<GraphViewProps>;
+    const { change, since, styled } = await shown(styleOf({}), given);
+    expect(styled()).toBeDefined();
+    since();
+    await change({ graphStyle: styleOf(undefined) });
+    await loaded();
+    const asked = since();
+    expect(asked.join()).toMatch(/place arrived|show /);
+    if (!layout) expect(its.room().sizeOf("box").width).toBe(2 * SIZE);
+  },
+);
+
+test("another width while an earlier answer is awaited is asked for, and the last answer counts", async () => {
+  const answers: (() => void)[] = [];
+  const widths: number[] = [];
+  const layout: LayoutFunction = (data, _options, room) => {
+    widths.push(room.view.width);
+    const x = room.view.width;
+    return new Promise((done) =>
+      answers.push(() =>
+        done(new Map(data.nodes.map(({ id }) => [id, { x, y: 0 }]))),
+      ),
+    );
+  };
+  const view = { width: 800, height: 600 };
+  const drawn = await drawnGraph(
+    { nodes, edges: [], layout, graphStyle: styleOf({}) },
+    { view },
+  );
+  await loaded();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const to = (width: number) =>
+    drawn.after(() => {
+      drawn.resize(width, 600);
+      vi.advanceTimersByTime(1000);
+      drawn.frame();
+      drawn.frame();
+    });
+  to(800);
+  to(500);
+  expect(widths).toEqual([740, 440]);
+  vi.useRealTimers();
+  answers[1]();
+  await new Promise((done) => setTimeout(done, 0));
+  flushSync();
+  answers[0]();
+  await new Promise((done) => setTimeout(done, 0));
+  flushSync();
+  expect(drawn.spot("box")).toEqual({ x: 440, y: 0 });
 });

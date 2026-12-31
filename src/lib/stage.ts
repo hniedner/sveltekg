@@ -185,7 +185,7 @@ export function start(
           ),
           ...losing(hears),
           // Boxes are measured in the letters
-          onLetters: () => positions.requests.isBoxed && hears.answered(),
+          onLetters: () => positions.requests.hasBoxes && hears.answered(),
         },
         hears.dashed(),
       );

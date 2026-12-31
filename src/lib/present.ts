@@ -17,6 +17,8 @@ import type {
 export interface Shown {
   readonly data: GraphData;
   readonly positions: Places;
+  /** What tells one set of boxes and their sizes from another */
+  readonly sizes?: string | undefined;
 }
 
 /** What it is to show */
@@ -149,16 +151,25 @@ function draw(
     );
 }
 
+// Also where only the boxes are others: a view that shows the graph whole is then to do so again
+const isToPlace = (
+  shown: Shown | undefined,
+  { positions, sizes }: Shown,
+  areThere: boolean,
+): boolean =>
+  positions === shown?.positions ? sizes !== shown.sizes : areThere;
+
 // Where the nodes move the view goes with them later, as it does here where they are at their places at once
 function show(
   drawing: Pick<Drawing, "fit" | "place">,
   shown: Shown | undefined,
-  { positions }: Shown,
+  now: Shown,
   { whole, still }: Wish,
   areThere: boolean,
 ): void {
+  const { positions } = now;
   if (whole) drawing.fit(positions);
-  else if (areThere && positions !== shown?.positions)
+  else if (isToPlace(shown, now, areThere))
     drawing.place(positions, true, still);
 }
 
@@ -198,7 +209,7 @@ export function present(
   if (wish.anew) places.forget();
   const { positions, fit } = places.update(data, layout, layoutOptions);
   const areThere = begin(drawing, places, wish.still);
-  const now = { data: visible, positions };
+  const now = { data: visible, positions, sizes: view.styles.sized?.key };
   draw(drawing, shown, now, view, places, fit);
   show(drawing, shown, now, { ...wish, whole: fit || wish.whole }, areThere);
   move(drawing, view, positions, wish);

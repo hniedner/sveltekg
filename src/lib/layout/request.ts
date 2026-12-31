@@ -107,6 +107,11 @@ export class Requests {
     return this.#latest;
   }
 
+  /** Whether the graph has boxes, under whichever layout: they are what the room's key is made of */
+  get hasBoxes(): boolean {
+    return this.room.key !== "";
+  }
+
   /** Whether it was told of a box */
   get isBoxed(): boolean {
     return this.#latest !== undefined && this.#told.key !== "";

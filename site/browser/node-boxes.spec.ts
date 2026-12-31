@@ -229,6 +229,42 @@ test("seen whole, a small graph with boxes is at 1:1, and the layout is told eac
     .toBeLessThanOrEqual(2);
 });
 
+for (const side of ["width", "height"] as const)
+  test(`a graph that fills the ${side} of the view it is told of is seen at 1:1`, async ({
+    page,
+  }) => {
+    const { drawing } = await open(page, `fill-${side}`);
+    await box(drawing, "red");
+    await expect
+      .poll(async () => {
+        const told = (await toldSizes(page)).red;
+        return Math.abs((await widthOf(drawing, "red")) - told.width);
+      })
+      .toBeLessThanOrEqual(1);
+  });
+
+test("under a built-in layout, boxes that come into a graph that is shown are all in view", async ({
+  page,
+}) => {
+  const { drawing } = await open(page, "grow-builtin");
+  await press(page, "Box");
+  // Text in white is that of a box. How many of its lines are partly out of the drawing
+  const cut = async () => {
+    const { width } = (await drawing.boundingBox())!;
+    const lines = (await written(page)).filter(
+      ({ fill }) => fill === "#ffffff",
+    );
+    return lines.length === 0
+      ? Infinity
+      : lines.filter((line) => line.x < 0 || line.x + line.width > width)
+          .length;
+  };
+  await expect.poll(cut).toBeLessThan(Infinity);
+  // Until then it may still be on the way from the picture before
+  await settle(page);
+  await expect.poll(cut).toBe(0);
+});
+
 test("zoomed out, boxes, their letters and dots shrink with the distances", async ({
   page,
 }) => {

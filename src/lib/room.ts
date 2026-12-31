@@ -167,6 +167,10 @@ function boxFor(
   return at ? boxAt(at, innerOf(view), now) : box;
 }
 
+// Whether the library is left to fit the box, as there is nothing to make room for
+const isLeft = (shown: readonly End[], isFilled: boolean, isScaled?: boolean) =>
+  !isScaled && isFilled && shown.length === 0;
+
 const leastOf = (zoom: number, fill: number, isScaled?: boolean) =>
   isScaled && fill >= 1 ? zoom : Math.min(1, zoom * (1 - SHARE));
 
@@ -194,7 +198,8 @@ export function withRoom(
   });
   const zoom = Math.min(most, fill);
   const shown = ends(zoom).filter(({ from }) => from <= zoom);
-  return shown.length === 0 && zoom === fill
+  // The library alone shows the box a little smaller than `fill`, which letters to scale would tell
+  return isLeft(shown, zoom === fill, isScaled)
     ? box
     : boxFor(box, view, shown, { zoom, least: leastOf(zoom, fill, isScaled) });
 }

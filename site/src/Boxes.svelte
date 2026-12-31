@@ -112,6 +112,27 @@
         },
       },
     }),
+    // Two boxes that the layout sets as far apart as the view it is told of is wide, or high
+    "fill-width": () => ({
+      nodes: [node("red", [-1, 0], SHORT), node("blue", [1, 0], SHORT)],
+    }),
+    "fill-height": () => ({
+      nodes: [node("red", [0, 1], SHORT), node("blue", [0, -1], SHORT)],
+    }),
+    // A built-in layout, and boxes that come with a button
+    "grow-builtin": () => ({
+      nodes: Array.from({ length: 49 }, (_, i) => ({
+        ...{ id: `n${i}`, label: CUT, at: [0, 0] as At, type: "red" },
+        code: CUT,
+      })),
+      // With a note that no view is wide enough for at 1:1
+      types: {
+        red: {
+          ...{ color: FILL.red, borderWidth: 0 },
+          ...(isBoxed && { box: { noteBy: "code" } }),
+        },
+      },
+    }),
     dots: () => ({
       // Two dots, and a box that is hidden, which counts all the same
       nodes: [
@@ -172,7 +193,6 @@
       })),
     }),
   };
-  const made = (SCENES[scene] ?? SCENES.pair)();
 
   let isWide = $state(true);
   let isLarger = $state(false);
@@ -182,6 +202,7 @@
   let isBoxed = $state(false);
   let events = $state<string[]>([]);
   let calls = $state.raw<string[][]>([]);
+  const made = $derived((SCENES[scene] ?? SCENES.pair)());
   const hear = (what: string) => (events = [...events, what]);
 
   // The room that it is told of, as a list; a graph of which it is told none says so
@@ -198,6 +219,17 @@
     queueMicrotask(() => {
       calls = [...calls, [...sizes, `view ${view?.width} ${view?.height}`]];
     });
+    if (scene.startsWith("fill-")) {
+      const isWide = scene === "fill-width";
+      return new Map(
+        nodes.map(({ id, at }) => {
+          const { width, height } = room!.sizeOf(id);
+          const x = (at[0] * (room!.view.width - width)) / 2;
+          const y = (at[1] * (room!.view.height - height)) / 2;
+          return [id, isWide ? { x, y: 0 } : { x: 0, y }];
+        }),
+      );
+    }
     // The far nodes of `grow` stand at the edges of the view it is told of
     const across = scene === "grow" ? (view?.width ?? 900) - 350 : 0;
     return new Map(
@@ -208,7 +240,7 @@
     );
   };
 
-  const builtin = scene === "builtin";
+  const builtin = scene === "builtin" || scene === "grow-builtin";
   const nodes = $derived(
     made.nodes.map((one) =>
       isRenamed && one.id === "red" ? { ...one, label: CUT } : one,
