@@ -5,6 +5,8 @@ import { coldPage, ticks } from "../../test/held-layouts.ts";
 import { styleWith } from "../../test/rules-stage.ts";
 
 afterEach(() => {
+  // Of a cold page no other hand takes the graph away
+  document.body.replaceChildren();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -23,9 +25,7 @@ const props = {
   graphStyle: styleWith({ nodeTypes: { organ: { box: {} } } }),
 };
 
-type Graph = Awaited<
-  ReturnType<Awaited<ReturnType<typeof coldPage>>["drawnGraph"]>
->;
+const FAILED = "The graph could not be drawn.";
 
 test("where it cannot be loaded the graph says that it could not be drawn, draws nothing, and the next graph asks again", async () => {
   const page = await coldPage();
@@ -33,7 +33,7 @@ test("where it cannot be loaded the graph says that it could not be drawn, draws
   page.fail("boxes", 1);
   const first = await page.drawnGraph(props);
   await settled(page);
-  expect(screen.getByText("The graph could not be drawn.")).toBeTruthy();
+  expect(screen.getByText(FAILED)).toBeTruthy();
   expect(first.since()).not.toContain("show a");
   expect(logged).toHaveBeenCalledTimes(1);
   first.leave();
@@ -42,35 +42,76 @@ test("where it cannot be loaded the graph says that it could not be drawn, draws
   expect(next.since()).toContain("show a");
 });
 
+const LUNG = { id: "b", label: "Lung", type: "organ" };
 const unboxed = { ...props, graphStyle: styleWith({}) };
 
-test.each<[string, (graph: Graph) => unknown]>([
-  [
-    "change",
-    (graph) =>
-      graph.change({ nodes: [...props.nodes, { id: "b", label: "Lung" }] }),
-  ],
+test("where it cannot be loaded for a graph that stands, that goes, since its picture is not of the data of now", async () => {
+  const page = await coldPage();
+  const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+  const old = { id: "old", label: "Of before" };
+  const graph = await page.drawnGraph({
+    ...{ ...unboxed, nodes: [old], onnodeclick: () => {} },
+  });
+  page.fail("boxes", 1);
+  graph.since();
+  await graph.change(props);
+  await settled(page);
+  expect(screen.getByText(FAILED)).toBeTruthy();
+  expect(graph.since()).toEqual(["destroy"]);
+  await expect(graph.graph.toPng()).rejects.toThrow();
+  // The graph as text has what is there now
+  expect(screen.getByRole("button", { name: /Heart/ })).toBeTruthy();
+  expect(screen.queryByText(/Of before/)).toBeNull();
+  expect(logged).toHaveBeenCalledTimes(1);
+  // What is no other graph does not ask again
+  await graph.change({ selected: ["a"] });
+  graph.graph.zoomIn();
+  await settled(page);
+  expect(screen.getByText(FAILED)).toBeTruthy();
+  expect(page.requests("boxes")).toBe(1);
+});
+
+type Graph = Awaited<
+  ReturnType<Awaited<ReturnType<typeof coldPage>>["drawnGraph"]>
+>;
+
+const AGAIN: [string, (graph: Graph) => unknown][] = [
+  ["other data", (graph) => graph.change({ nodes: [...props.nodes, LUNG] })],
   ["relayout()", (graph) => graph.graph.relayout()],
-  ["layout", (graph) => graph.change({ layout: "concentric" })],
-])(
-  "where it cannot be loaded for a graph that stands, that stays, and the next %s asks again",
-  async (_, next) => {
-    const page = await coldPage();
-    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-    const graph = await page.drawnGraph(unboxed);
-    page.fail("boxes", 1);
-    graph.since();
-    await graph.change({ graphStyle: props.graphStyle });
+  ["another layout", (graph) => graph.change({ layout: "concentric" })],
+  ["no box any more", (graph) => graph.change(unboxed)],
+];
+
+test.each(
+  AGAIN.flatMap(([name, next]) => [
+    [name, unboxed, next] as const,
+    [`${name}, with no picture before`, undefined, next] as const,
+  ]),
+)("after a failure the graph is back with %s", async (name, before, next) => {
+  const page = await coldPage();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  page.fail("boxes", 2);
+  const graph = await page.drawnGraph(before ?? props);
+  await graph.change(props);
+  await settled(page);
+  expect(screen.getByText(FAILED)).toBeTruthy();
+  const isUnboxed = name.startsWith("no box");
+  if (!isUnboxed) {
+    // In vain once more, and said again
+    await graph.change({ nodes: [LUNG] });
     await settled(page);
-    expect(screen.queryByText("The graph could not be drawn.")).toBeNull();
-    expect(graph.since()).toEqual([]);
-    expect(logged).toHaveBeenCalledTimes(1);
-    await next(graph);
-    await settled(page);
+    expect(screen.getByText(FAILED)).toBeTruthy();
     expect(page.requests("boxes")).toBe(2);
-    expect(graph.since().join()).toMatch(/show |place /);
-  },
-);
+    await graph.change({ nodes: props.nodes });
+    await settled(page);
+  }
+  graph.since();
+  await next(graph);
+  page.flushSync();
+  await settled(page);
+  expect(screen.queryByText(FAILED)).toBeNull();
+  expect((await graph.graph.toPng()).size).toBeGreaterThanOrEqual(0);
+});
 
 test("a graph that is gone while what boxes need is on its way draws nothing and says nothing", async () => {
   const page = await coldPage();
@@ -84,34 +125,8 @@ test("a graph that is gone while what boxes need is on its way draws nothing and
   expect(logged).not.toHaveBeenCalled();
 });
 
-test("once it is refused, what is asked of the view is done on the graph that stands, and the file is not asked for again", async () => {
+test("while what boxes need is on its way, the spotlight is on the graph that stands", async () => {
   const page = await coldPage();
-  vi.spyOn(console, "error").mockImplementation(() => {});
-  const nodes = [...props.nodes, { id: "b", label: "Lung" }];
-  const graph = await page.drawnGraph({ ...unboxed, nodes });
-  page.fail("boxes", 1);
-  await graph.change({ graphStyle: props.graphStyle });
-  await settled(page);
-  graph.since();
-  const { graph: view } = graph;
-  const asks = [
-    () => view.zoomIn(),
-    () => view.fit(),
-    () => view.flyTo("b"),
-    () => view.fitNodes(["a"]),
-  ];
-  for (const ask of asks) {
-    ask();
-    page.flushSync();
-    await settled(page);
-  }
-  expect(graph.since()).toEqual(["zoom 1", "fit", "glide to b", "fit a"]);
-  expect(page.requests("boxes")).toBe(1);
-});
-
-test("while what boxes need is on its way, and where it cannot be loaded, the spotlight is on the graph that stands", async () => {
-  const page = await coldPage();
-  vi.spyOn(console, "error").mockImplementation(() => {});
   const nodes = ["a", "b", "c"].map((id) => ({ id, label: id }));
   const edges = [
     { source: "a", target: "b" },
@@ -122,7 +137,6 @@ test("while what boxes need is on its way, and where it cannot be loaded, the sp
   });
   expect(graph.marked().mutedEdges).toEqual([1]);
   page.hold("boxes");
-  page.fail("boxes", 1);
   await graph.change({
     nodes: [...props.nodes.map((node) => ({ ...node, id: "new" })), ...nodes],
     edges: [...edges].reverse(),
@@ -132,8 +146,6 @@ test("while what boxes need is on its way, and where it cannot be loaded, the sp
   expect(graph.marked()).toEqual(marked);
   // What the application says meanwhile counts for it too
   await graph.change({ selected: ["b", "new"] });
-  expect(graph.marked()).toEqual({ ...marked, selected: ["b"] });
-  await page.arrive("boxes");
   expect(graph.marked()).toEqual({ ...marked, selected: ["b"] });
 });
 
@@ -158,29 +170,15 @@ async function answering() {
 }
 const ARRANGED = "The graph is being arranged.";
 
-test("where it cannot be loaded for a graph whose first layout has yet to answer, the graph comes as it was before, and another layout is drawn too", async () => {
-  const { page, graph, answer, refuse } = await answering();
+test("where it cannot be loaded for a graph whose first layout has yet to answer, there is no graph, and the answer brings none", async () => {
+  const { graph, answer, refuse } = await answering();
   await refuse();
-  expect(screen.getByText(ARRANGED)).toBeTruthy();
-  await answer();
+  expect(screen.getByText(FAILED)).toBeTruthy();
   expect(screen.queryByText(ARRANGED)).toBeNull();
-  expect(screen.queryByText("The graph could not be drawn.")).toBeNull();
   graph.since();
-  await graph.change({ graphStyle: unboxed.graphStyle, layout: "grid" });
-  await settled(page);
-  expect(graph.since().join()).toMatch(/show |place /);
-});
-
-test("where it cannot be loaded while a graph is laid out anew, the graph comes back with the answer", async () => {
-  const { page, graph, answer, refuse } = await answering();
   await answer();
-  graph.graph.relayout();
-  page.flushSync();
-  await refuse();
-  expect(screen.getByText(ARRANGED)).toBeTruthy();
-  await answer();
-  expect(screen.queryByText(ARRANGED)).toBeNull();
-  expect(screen.queryByText("The graph could not be drawn.")).toBeNull();
+  expect(graph.since()).toEqual([]);
+  expect(screen.getByText(FAILED)).toBeTruthy();
 });
 
 test("where neither boxes nor `force` can be loaded, a layout that fails as another is asked for has nothing asked for again and again", async () => {

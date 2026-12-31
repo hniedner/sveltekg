@@ -4,6 +4,39 @@ import type { Positions } from "./layout/positions.ts";
 import { follow } from "./layout/settle.js";
 import type { Stage } from "./stage.ts";
 
+/** Why there is no drawing */
+export class Missing {
+  #why = $state<"unsupported" | "failed">();
+  // The graph for which its first layout, or what its boxes need, could not be loaded. Each change of it is another, and so is one more try
+  #refused = $state.raw<unknown>();
+  #tries = $state.raw({});
+  readonly #of: () => readonly unknown[];
+  readonly #now = $derived.by(() => [...this.#of(), this.#tries]);
+
+  /** `of`: what makes the graph another one */
+  constructor(of: () => readonly unknown[]) {
+    this.#of = of;
+  }
+
+  get why(): "unsupported" | "failed" | undefined {
+    return this.#why ?? (this.#refused === this.#now ? "failed" : undefined);
+  }
+
+  /** For good */
+  is(why: "unsupported" | "failed"): void {
+    this.#why = why;
+  }
+
+  /** Until the graph is another one */
+  isForNow(): void {
+    this.#refused = this.#now;
+  }
+
+  again(): void {
+    this.#tries = {};
+  }
+}
+
 interface Hears {
   /** Unless the browser has taken the drawing away */
   stage(): Stage | undefined;
