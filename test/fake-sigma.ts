@@ -53,7 +53,11 @@ export class FakeSigma {
   /** By which it works out what it draws of each node and edge */
   readonly styles: unknown;
   /** As the library keeps the parts that its programs are made of, by which it makes them again */
-  readonly internals: { primitives: unknown };
+  readonly internals: {
+    primitives: unknown;
+    nodeStyleAnalysis: { dependency: string };
+  };
+  readonly edgeStyleAnalysis = { dependency: "graph-state" };
   /** Whether it has been ended */
   isKilled = false;
   /** Each program for its edges that it was given in place of another, and whether one of them was ended */
@@ -93,7 +97,10 @@ export class FakeSigma {
     container.append(this.mouse.container);
     this.settings = { ...options.settings };
     this.styles = options.styles;
-    this.internals = { primitives: options.primitives };
+    this.internals = {
+      primitives: options.primitives,
+      nodeStyleAnalysis: { dependency: "graph-state" },
+    };
   }
 
   get edgeProgram() {
