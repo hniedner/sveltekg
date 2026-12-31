@@ -109,9 +109,11 @@ export class Turns {
     turn: Turn,
   ) {
     const part = boxes.isAny ? lacking("boxes") : undefined;
-    return part
-      ? { draws: undefined, isHeld: this.#wait(part, turn) }
-      : this.#plan(positions, data, turn);
+    if (!part) return this.#plan(positions, data, turn);
+    const isHeld = this.#wait(part, turn);
+    // Refused this once: the next change asks again
+    if (!isHeld) this.#refused?.parts.delete(part);
+    return { draws: undefined, isHeld };
   }
 
   // The boxes in the font of now, and what the application's layout is told

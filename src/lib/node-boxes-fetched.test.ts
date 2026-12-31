@@ -15,6 +15,10 @@ const props = {
   graphStyle: styleWith({ nodeTypes: { organ: { box: {} } } }),
 };
 
+type Graph = Awaited<
+  ReturnType<Awaited<ReturnType<typeof coldPage>>["drawnGraph"]>
+>;
+
 test("where it cannot be loaded the graph says that it could not be drawn, draws nothing, and the next graph asks again", async () => {
   const page = await coldPage();
   const logged = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -30,4 +34,47 @@ test("where it cannot be loaded the graph says that it could not be drawn, draws
   await ticks();
   page.flushSync();
   expect(next.since()).toContain("show a");
+});
+
+const unboxed = { ...props, graphStyle: styleWith({}) };
+
+test.each<[string, (graph: Graph) => unknown]>([
+  [
+    "change",
+    (graph) =>
+      graph.change({ nodes: [...props.nodes, { id: "b", label: "Lung" }] }),
+  ],
+  ["relayout()", (graph) => graph.graph.relayout()],
+])(
+  "where it cannot be loaded for a graph that stands, that stays, and the next %s asks again",
+  async (_, next) => {
+    const page = await coldPage();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const graph = await page.drawnGraph(unboxed);
+    page.fail("boxes", 1);
+    graph.since();
+    await graph.change({ graphStyle: props.graphStyle });
+    await ticks();
+    page.flushSync();
+    expect(screen.queryByText("The graph could not be drawn.")).toBeNull();
+    expect(graph.since()).toEqual([]);
+    expect(logged).toHaveBeenCalledTimes(1);
+    await next(graph);
+    await ticks();
+    page.flushSync();
+    expect(page.requests("boxes")).toBe(2);
+    expect(graph.since().join()).toMatch(/show |place /);
+  },
+);
+
+test("a graph that is gone while what boxes need is on its way draws nothing and says nothing", async () => {
+  const page = await coldPage();
+  const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+  page.hold("boxes");
+  const graph = await page.drawnGraph(props);
+  graph.since();
+  graph.leave();
+  await page.arrive("boxes");
+  expect(graph.since()).toEqual(["destroy"]);
+  expect(logged).not.toHaveBeenCalled();
 });

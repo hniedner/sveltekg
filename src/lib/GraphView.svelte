@@ -255,7 +255,8 @@
       shown = update.shown;
       drawn = now.drawing;
       report(now.positions, update.isHeld);
-    } else if (!update.isHeld) without = "failed";
+      // A picture that stands stays
+    } else if (!update.isHeld && !shown) without = "failed";
   }
 
   $effect(() => {
