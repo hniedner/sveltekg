@@ -4,7 +4,7 @@
 
 **Moving and zooming the view of a large graph**
 
-- Before: At each turn of the wheel, and when the view was moved or a node hovered, the look of every node and line was worked out again, although none had changed. In a graph of thousands that took longer than a frame, so the picture jerked, most of all on a phone.
-- Now: Only what looks different is worked out. Zooming a graph of 5,000 nodes takes the processor about a third of the time it took.
+- Before: Whenever the view began or ended to move or zoom, and when a node was hovered, the look of every node and line was worked out again, although none had changed. In a graph of thousands that took longer than a frame, so the picture could jerk.
+- Now: That is left out. Turning the wheel in a graph of 5,000 nodes takes up to a third less work, and moving the view hands no node or line to the graphics card again. As before, a zoom styles the graph anew at a few steps on its way, since lines keep a width that can be seen.
 - Who notices: Everybody who moves about in a graph of a thousand nodes or more.
 - What to do: Nothing.

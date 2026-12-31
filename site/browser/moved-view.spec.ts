@@ -1,5 +1,6 @@
 // While the view moves, all nodes and lines look as before: nothing of them is worked out again and handed to the
-// graphics card anew. In a graph of thousands that takes longer than a frame may.
+// graphics card anew. While it zooms that is done at a few steps alone (edge-look.ts). In a graph of thousands it takes
+// longer than a frame may.
 import { expect, test, type Page } from "@playwright/test";
 import { drag } from "./page.ts";
 import { drawingOf, namesAtRest, openProps } from "./props.ts";
@@ -29,7 +30,7 @@ async function framesOf(page: Page, act: () => Promise<void>) {
   return page.evaluate(() => (window as unknown as Counting).handed.size);
 }
 
-test("a view that is moved or zoomed has no node and no line worked out again", async ({
+test("a view that is moved has no node and no line worked out again, and one that is zoomed only at a step", async ({
   page,
 }) => {
   await page.addInitScript(noteHanded);
@@ -43,9 +44,9 @@ test("a view that is moved or zoomed has no node and no line worked out again", 
   const move = () => drag(page, drawingOf(page), { x: 60, y: 40 });
   expect(await framesOf(page, move)).toBe(0);
   const zoom = () => page.mouse.wheel(0, -200);
-  // The first one may bring the view to its limits, which are told once
+  // From the whole graph the first one goes over more than one step
   await framesOf(page, zoom);
-  // At the end of a zoom the lines are bent for it
+  // This one goes over one, on the way
   expect(await framesOf(page, zoom)).toBeLessThanOrEqual(1);
   expect(errors).toEqual([]);
 });
