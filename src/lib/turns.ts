@@ -128,8 +128,7 @@ export class Turns {
 
   // Once for the same graph and layout, unless it is to be laid out anew: a wish of the view does not ask again
   #askForBoxes(part: Part, boxes: BoxStyles, turn: Turn): boolean {
-    const isAsked = this.#wishes.isAnew || !this.#wasInVain(boxes, turn);
-    const isHeld = isAsked && this.#wait(part, turn);
+    const isHeld = !this.#wasInVain(boxes, turn) && this.#wait(part, turn);
     if (!isHeld) {
       this.#refused?.parts.delete(part);
       this.#without = { boxes, turn };
@@ -261,7 +260,7 @@ export class Turns {
 
   /** What could not be loaded is asked for again */
   forgive(): void {
-    this.#refused = undefined;
+    this.#refused = this.#without = undefined;
   }
 
   /** The drawing is gone: what arrives now does nothing */
