@@ -105,7 +105,8 @@ function back(way: readonly Place[], far: number): Place {
   return way[0];
 }
 
-// As arrow-head.ts draws it: five widths of its line long, and shorter where the dot is small
+// As arrow-head.ts draws it: five widths of its line long, and shorter where the node is small. `radius`: of the node as
+// the library knows it, which of a box is its longer half, also where the line comes to the other side
 const headOf = (radius: number, width: number) =>
   1.25 * Math.min(4, Math.max(2.5, (2 * radius) / width - 1)) * width;
 
@@ -213,7 +214,7 @@ function paint(painting: Painting, key: string, edge: DrawnEdge): void {
       source: isLoop ? radius : radiusOf(sigma, source, share, () => way),
       target: radius,
       half: halfOfStrokes(reach, size),
-      head: headOf(radius, width),
+      head: headOf(radiusIn(sigma, target, share), width),
       far: farAt(edge, way, long),
     },
     GAP * size,

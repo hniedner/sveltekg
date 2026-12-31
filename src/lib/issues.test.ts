@@ -148,3 +148,20 @@ test("a filter that fails is told with what it says, once for the same data", ()
     expect.stringMatching(/nothing of the graph is shown: it threw no error/),
   ]);
 });
+
+test.each<[string, DataIssue, string]>([
+  [
+    "is no id",
+    { kind: "unusable-edge-id", edge: { source: "a", target: "b" } },
+    "an edge's id is no text or number",
+  ],
+  [
+    "another edge has",
+    { kind: "duplicate-edge-id", edge: { source: "a", target: "b", id: "e1" } },
+    'the edge id "e1" is taken',
+  ],
+])("the warning of an edge whose id %s says so", (_, one, words) => {
+  const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  warn(one);
+  expect(warned.mock.calls[0][0]).toContain(words);
+});

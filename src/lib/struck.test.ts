@@ -4,7 +4,14 @@ import { afterEach, beforeAll, expect, test, vi } from "vitest";
 import { graph } from "../../test/graphs.ts";
 import type { GraphData } from "./data.ts";
 import { middleOf } from "./edge-line.ts";
-import { Keys, putNode, restyle, toGraph, type DrawnGraph } from "./graph.ts";
+import {
+  Keys,
+  putNode,
+  putNodes,
+  restyle,
+  toGraph,
+  type DrawnGraph,
+} from "./graph.ts";
 import { runsOf } from "./layout/drawn.ts";
 import { arrange } from "./layout/layout.ts";
 import { fetched } from "./layout/loaded.ts";
@@ -240,6 +247,48 @@ test("a node that is moved without another place for the strokes leaves the line
   shown.on("eachEdgeAttributesUpdated", heard);
   putNode(shown, new Keys().of("a"), at(-201, 0));
   expect(heard).not.toHaveBeenCalled();
+});
+
+// A line between other nodes, out of the way
+const ASIDE = { ...PLACES, x: at(600, 100), y: at(600, -100) };
+const KEYS = () => {
+  const keys = new Keys();
+  "a b c d x y".split(" ").forEach((id) => keys.of(id));
+  return keys;
+};
+
+test.each<[string, (data: GraphData) => DrawnGraph]>([
+  [
+    "one of its nodes is put across it",
+    (data) => {
+      const shown = graphOf(data, new Map(Object.entries(ASIDE)));
+      putNode(shown, KEYS().of("x"), PLACES.x);
+      putNode(shown, KEYS().of("y"), PLACES.y);
+      return shown;
+    },
+  ],
+  [
+    "the nodes move",
+    (data) => {
+      const shown = graphOf(data, new Map(Object.entries(ASIDE)));
+      putNodes(shown, new Map(Object.entries(PLACES)));
+      return shown;
+    },
+  ],
+  [
+    "the mark is given to it once it is drawn",
+    (data) => {
+      const shown = graphOf(data, new Map(Object.entries(PLACES)), {});
+      restyle(shown, resolveStyles(data, { graphStyle }));
+      return shown;
+    },
+  ],
+])("strokes keep off a line that crosses theirs when %s", (_, shownAs) => {
+  const data = dataOf("a b c d x y", `${JOINED} x>y`, "a>b");
+  const shown = shownAs(data);
+  const { own, others } = away(shown, middle(drawn(shown, data).ends));
+  expect(own).toBeLessThan(1);
+  expect(others).toBeGreaterThan(REACH);
 });
 
 test.each([

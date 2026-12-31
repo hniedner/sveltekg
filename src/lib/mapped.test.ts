@@ -76,3 +76,13 @@ test("the map has a box without a fill in the colour of its text, and one whose 
   expect(colors()).toEqual(["#000000", "#000000"]);
   expect(colors("b")).toEqual(["#000000", "#445566"]);
 });
+
+test("the sides of a box are those on the screen by now; a dot and a node that is not drawn have none", () => {
+  const box = { w: 80, h: 30 } as DrawnNode["box"];
+  expect(drawing(undefined, 0.5, { box }).sides!("a")).toEqual({
+    width: 40,
+    height: 15,
+  });
+  expect(drawing().sides!("a")).toBeUndefined();
+  expect(drawing().sides!("gone")).toBeUndefined();
+});

@@ -42,7 +42,10 @@
       blue: { color: "#0000d0" },
     },
     edge: { color: LINE, width: 1 },
-    edgeTypes: { struck: { mark: "struck", curved: true } },
+    edgeTypes: {
+      struck: { mark: "struck", curved: true },
+      wide: { mark: "struck", width: 10 },
+    },
     states: { node: { selected: { borderWidth: 0 } } },
   });
   const WIDE = "a note that makes this box some 300 px wide";
@@ -57,6 +60,13 @@
           dot("from", [-400, -200]),
         ],
         edges: [{ source: "from", target: "red", type: "struck" }],
+      },
+    ],
+    // A wide line that comes to the longer side of a low box
+    below: () => [
+      {
+        nodes: [box("Carcinoma", [0, 0]), dot("from", [0, -300])],
+        edges: [{ source: "from", target: "red", type: "wide" }],
       },
     ],
     // A name of one long word is as wide as it may be, in every font

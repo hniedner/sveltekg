@@ -198,7 +198,7 @@ and `color`, `borderColor` and `borderWidth` hold as for any node:
 | `textColor`    | The colour of the text, also a pair; by default black or white, whichever stands out more on `color`     |
 
 - The name is broken at white space onto at most 3 lines, and what is over is cut with "…", also a single word that is
-  too wide. The whole of a cut name, up to 1,000 characters, is shown off the box while its node is hovered, selected or current. The graph as text
+  too wide. The whole of a cut name, up to 1,000 characters, is shown off the box while its node is hovered, selected or current. Where 200 characters follow each other without a space or a slash, only the beginning is shown there too. The graph as text
   and the button of the keyboard say the whole name, with the note after it; the search goes by the name.
 - A box is as large as its text: `shape` and `size` do nothing for it. A box belongs to a type: `node`, a rule, `states`
   and `nodeStyle` have none. States change its colours and border, never its size.

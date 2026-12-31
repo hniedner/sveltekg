@@ -127,6 +127,7 @@ function noting(heard: string[]) {
   let styled: Parameters<Drawing["show"]>[1] | undefined;
   let gestures: Parameters<Drawing["setGestures"]> | undefined;
   let covers = 0;
+  let clickable = false;
   let restyled = 0;
   // As a drawing is before it is told anything
   let way: unknown = "plain";
@@ -201,7 +202,7 @@ function noting(heard: string[]) {
       hearingLines = listener;
       return () => (hearingLines = undefined);
     },
-    setClickableLines: () => undefined,
+    setClickableLines: (are) => void (clickable = are),
     point: (id) => (given = id),
     onPoint(listener) {
       hearing = listener;
@@ -232,6 +233,8 @@ function noting(heard: string[]) {
     given: () => given,
     /** How often it was told that something else lies over it */
     covers: () => covers,
+    /** Whether it was told that lines can be clicked */
+    clickable: () => clickable,
     /** The user points at a node of the data, or at none; answers whether anybody hears of it */
     point: (node?: GraphNode) => {
       told = hearing && node;
@@ -303,6 +306,7 @@ export async function drawings(on?: Browser) {
     marked: () => now().marked(),
     given: () => now().given(),
     covers: () => now().covers(),
+    clickable: () => now().clickable(),
     point: (node?: GraphNode) => now().point(node),
     way: () => now().way(),
     lines: () => now().lines(),
