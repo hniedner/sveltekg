@@ -196,6 +196,35 @@ test("of two lines between the same nodes that both go round the strokes are on 
   expect(others).toBeGreaterThan(REACH);
 });
 
+test.each([50, 60, 80, 100])(
+  "on a line of %i pixels that others cross and join the strokes are clear of both nodes, or in the middle",
+  (long) => {
+    const data = dataOf(
+      "a b c d x1 y1 x2 y2 x3 y3",
+      `${JOINED} x1>y1 x2>y2 x3>y3`,
+      "a>b",
+    );
+    const crossing = [0.4, 0.6, 0.8].flatMap((share, i) => [
+      [`x${i + 1}`, at(share * long, 60)] as const,
+      [`y${i + 1}`, at(share * long, -60)] as const,
+    ]);
+    const places = new Map([
+      ...crossing,
+      ["a", at(0, 0)],
+      ["b", at(long, 0)],
+      ["c", at(-60, 90)],
+      ["d", at(long + 60, 90)],
+    ]);
+    const { ends } = drawn(graphOf(data, places), data);
+    const { x } = middle(ends);
+    const [first, last] = [x - WIDTH / 2, WIDTH / 2 + long - x];
+    // A radius of 10, and the strokes about 8 to each side
+    if (Math.abs(first - last) > 0.01)
+      expect(Math.min(first, last)).toBeGreaterThan(18);
+    else expect(first).toBeCloseTo(long / 2);
+  },
+);
+
 test("a mark that is given to lines that are drawn has the names of nodes chosen anew, to keep off its strokes", () => {
   const data = dataOf("a b c d", JOINED, "a>b");
   const shown = graphOf(data, new Map(Object.entries(PLACES)), {});

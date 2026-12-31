@@ -128,8 +128,9 @@ function farIn(room: Room, gap: number, at: StruckAt): number {
   const { long, source, target, half, head } = room;
   const usual = target + head + gap + half;
   if (usual + half + gap > long - source) return (long + target - source) / 2;
+  const first = long - source - gap - half;
   if (at === "target") return usual;
-  return at === "source" ? long - source - gap - half : room.far;
+  return at === "source" ? first : Math.min(first, Math.max(usual, room.far));
 }
 
 // Of a square the corners are further out

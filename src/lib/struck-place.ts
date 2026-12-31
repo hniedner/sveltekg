@@ -66,14 +66,17 @@ const linedOf = (edge: DrawnEdge, from: Place, to: Place): Points =>
     : pointsOf(from, to, edge);
 
 // From a place to the nearest one of a line in straight pieces, squared
-function awayFrom([x, y]: Points, line: Points): number {
+function awayFrom({ x, y }: Place, line: Points): number {
   let least = Infinity;
   for (let i = 2; i < line.length; i += 2) {
-    const [ax, ay] = [line[i - 2], line[i - 1]];
-    const [dx, dy] = [line[i] - ax, line[i + 1] - ay];
+    const ax = line[i - 2];
+    const ay = line[i - 1];
+    const dx = line[i] - ax;
+    const dy = line[i + 1] - ay;
     const share = ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1);
     const part = Math.min(1, Math.max(0, share));
-    const [px, py] = [ax + part * dx - x, ay + part * dy - y];
+    const px = ax + part * dx - x;
+    const py = ay + part * dy - y;
     least = Math.min(least, px * px + py * py);
   }
   return least;
@@ -94,33 +97,36 @@ function placesOn({ path, ranks }: DrawnEdge): number[] {
 /** A line in straight pieces, and the box around it */
 interface Lined {
   readonly points: Points;
-  readonly low: Points;
-  readonly high: Points;
+  readonly left: number;
+  readonly right: number;
+  readonly low: number;
+  readonly high: number;
 }
 
 function boxed(points: Points): Lined {
   const [xs, ys] = [0, 1].map((odd) => points.filter((_, i) => i % 2 === odd));
   return {
     points,
-    low: [Math.min(...xs), Math.min(...ys)],
-    high: [Math.max(...xs), Math.max(...ys)],
+    ...{ left: Math.min(...xs), right: Math.max(...xs) },
+    ...{ low: Math.min(...ys), high: Math.max(...ys) },
   };
 }
 
 // To the box around a line, squared: the line is no nearer
-function awayFromBox(place: Points, { low, high }: Lined): number {
-  const [x, y] = place.map((at, i) => Math.max(low[i] - at, 0, at - high[i]));
-  return x * x + y * y;
+function awayFromBox({ x, y }: Place, box: Lined): number {
+  const aside = Math.max(box.left - x, 0, x - box.right);
+  const above = Math.max(box.low - y, 0, y - box.high);
+  return aside * aside + above * above;
 }
 
-const nearest = (place: Points, others: readonly Lined[]): number =>
-  others.reduce(
-    (least, other) =>
-      awayFromBox(place, other) < least
-        ? Math.min(least, awayFrom(place, other.points))
-        : least,
-    Infinity,
-  );
+// From a place to the nearest of the lines but its own. It is asked for so many of them that it makes no lists
+function nearest(place: Place, lines: ReadonlyMap<string, Lined>, own: string) {
+  let least = Infinity;
+  for (const [key, line] of lines)
+    if (key !== own && awayFromBox(place, line) < least)
+      least = Math.min(least, awayFrom(place, line.points));
+  return least;
+}
 
 // The ends of an edge as the graph has them by now
 const endsOf = (graph: DrawnGraph, key: string) =>
@@ -153,12 +159,9 @@ function finding(graph: DrawnGraph): (key: string) => number {
   return (key) => {
     const edge = graph.getEdgeAttributes(key);
     const [from, to] = endsOf(graph, key);
-    const others = [...lines].flatMap(([other, line]) =>
-      other === key ? [] : [line],
-    );
     const all = placesOn(edge).map((share) => {
-      const { x, y } = placeOn(edge, from.at, to.at, share);
-      return { share, away: nearest([x, y], others) };
+      const place = placeOn(edge, from.at, to.at, share);
+      return { share, away: nearest(place, lines, key) };
     });
     return all.reduce((best, one) => (one.away > best.away ? one : best)).share;
   };
