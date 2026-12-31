@@ -1,6 +1,6 @@
 // What is seen of the graph, for the overview map and the ring of the keyboard.
 import type { Drawing } from "./drawing-types.ts";
-import type { DrawnGraph, Keys } from "./graph.ts";
+import type { DrawnGraph, DrawnNode, Keys } from "./graph.ts";
 import type { Place } from "./layout/place.ts";
 import { radiusIn } from "./legible.js";
 import { ofNode, type NodeState } from "./state-fields.js";
@@ -15,18 +15,29 @@ interface Seen {
 
 const colorOf = ofNode("color");
 
+// A box is as large on the map as beside its distances, and one without a fill has the colour of its text
+const seenAs = ({ box, mapColor }: DrawnNode, color: string) =>
+  box ? { color: mapColor ?? color, w: box.w, h: box.h } : { color };
+
 export const mapped = (
   sigma: Seen,
   keys: Keys,
   { share }: { readonly share: () => number },
-): Pick<Drawing, "dots" | "corners" | "radius"> => ({
+): Pick<Drawing, "dots" | "corners" | "radius" | "sides"> => ({
   radius: (id) => radiusIn(sigma, keys.of(id), share()),
+  sides(id) {
+    const graph = sigma.getGraph();
+    const key = keys.of(id);
+    const box = graph.hasNode(key)
+      ? graph.getNodeAttribute(key, "box")
+      : undefined;
+    return box && { width: box.w * share(), height: box.h * share() };
+  },
   dots: () =>
-    sigma.getGraph().mapNodes((key, node) => ({
-      x: node.x,
-      y: node.y,
-      color: colorOf(node, sigma.getNodeState(key)),
-    })),
+    sigma.getGraph().mapNodes((key, node) => {
+      const color = colorOf(node, sigma.getNodeState(key));
+      return { x: node.x, y: node.y, ...seenAs(node, color) };
+    }),
   corners() {
     const { width: x, height: y } = sigma.getDimensions();
     return [

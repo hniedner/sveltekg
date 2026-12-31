@@ -16,6 +16,18 @@ export type Side =
   | "below right"
   | "below left";
 
+// The sides of a node where a name may stand, the best first
+export const SIDES: readonly Side[] = [
+  "right",
+  "left",
+  "below",
+  "above",
+  "right down",
+  "right up",
+  "left down",
+  "left up",
+];
+
 /** Measures a text in pixels */
 export interface Text {
   readonly width: (text: string) => number;
@@ -242,14 +254,27 @@ export const isCut = (label: string, lines: readonly string[]): boolean =>
   (lines.length === 0 || lines[lines.length - 1].endsWith("…")) &&
   bare(lines.join("")) !== bare(label);
 
-/** The ways to write a name, the best first: on one line, on two, or cut where it is too long for both */
-export function blocksOf(label: string, text: Text): Block[] {
-  const wide = text.width(label);
+// Wider than a line may be by so much, a name is still read as one
+const LONG_LINE = 2;
+
+// On one line, on two, or cut where it is too long for both
+function fitting(label: string, wide: number, text: Text): Block[] {
   const two = onTwo(label, wide, text);
   const all = [...(wide <= text.most ? [blockOf([label], text)] : [])];
   if (two) all.push(two);
   if (all.length > 0) return all;
   return [blockOf(cutLines(wordsOf(label), text, 2), text)];
+}
+
+/**
+ * The ways to write a name, the best first. `onOne`: a name that is too long for one line and is offered on two is, after
+ * that, offered on one all the same, for where it has no room on several
+ */
+export function blocksOf(label: string, text: Text, onOne?: boolean): Block[] {
+  const wide = text.width(label);
+  const all = fitting(label, wide, text);
+  const isLong = wide > text.most && wide <= LONG_LINE * text.most;
+  return onOne && isLong ? [...all, blockOf([label], text)] : all;
 }
 
 // From the middle of a node with this radius to that of the name: right and up are positive

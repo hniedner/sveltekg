@@ -51,18 +51,31 @@ export function groundOf({ drawing: [red, green, blue] }: Page): Ground {
   return brightness < BRIGHT ? "dark" : "light";
 }
 
-/** Answers with the ground of an element's surface each time it is asked. Its colours are read again once they are others */
-export function groundIn(element: Element): () => Ground {
+/**
+ * Answers with an element's surface and its ground each time it is asked. Its colours are read again once they are others
+ */
+export function pageIn(
+  element: Element,
+): () => { readonly ground: Ground; readonly surface: Rgb } {
   const style = getComputedStyle(element);
   let last: string | undefined;
-  let ground: Ground = "light";
+  let found: ReturnType<ReturnType<typeof pageIn>> | undefined;
   return () => {
     const { color: label, backgroundColor: drawing } = style;
     const now = `${label} ${drawing}`;
-    if (now !== last) ground = groundOf(pageOf({ label, drawing }));
+    if (now !== last) {
+      const page = pageOf({ label, drawing });
+      found = { ground: groundOf(page), surface: page.drawing };
+    }
     last = now;
-    return ground;
+    return found!;
   };
+}
+
+/** The ground alone */
+export function groundIn(element: Element): () => Ground {
+  const page = pageIn(element);
+  return () => page().ground;
 }
 
 /** A style with one colour in place of each pair */
@@ -72,8 +85,10 @@ export type Sided<Style> = {
     : Style[Field];
 };
 
-type Colored = Partial<Record<"color" | "borderColor", GraphColor>>;
-const COLOURS = ["color", "borderColor"] as const;
+type Colored = Partial<
+  Record<"color" | "borderColor" | "textColor", GraphColor>
+>;
+const COLOURS = ["color", "borderColor", "textColor"] as const;
 
 /** The style as it is on this ground: itself where it has no pair */
 export function sideOf<Style extends object>(

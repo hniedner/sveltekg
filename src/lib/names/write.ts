@@ -1,4 +1,5 @@
 // Writes the names of the nodes that are in view.
+import type { DrawnBox } from "../box/drawn.ts";
 import type { DrawnGraph, DrawnNode } from "../graph.ts";
 import type { Pen, Under } from "../label-pen.ts";
 import type { LabelWay } from "../label-way.ts";
@@ -172,19 +173,46 @@ export class Writer {
   #singled(shows: Shows, current?: string): Map<string, Written> {
     const ranks = this.#sigma
       .getGraph()
-      .mapNodes((key, { label }) => ({
+      .mapNodes((key, { label, box }) => ({
         key,
         label,
+        box,
         rank: rankOf(this.#sigma.getNodeState(key), key === current),
       }))
       .filter(({ rank, label }) => rank >= 0 && label.trim() !== "")
+      // Of a box only the name that does not stand whole in it
+      .filter(({ box }) => box?.isCut !== false)
       .sort((a, b) => a.rank - b.rank);
     const { placed, way } = this.#now;
     const keys = new Set(ranks.map(({ key }) => this.#called(key)));
     this.#stands.begin([placed(), way()], keys);
     return new Map(
-      ranks.map(({ key }) => [key, this.#single(key, key === current, shows)]),
+      ranks.map(({ key, box }) => [
+        key,
+        box
+          ? this.#offBox(key, box)
+          : this.#single(key, key === current, shows),
+      ]),
     );
+  }
+
+  // The whole name of a box: over it, or under it where there is no room over it
+  #offBox(key: string, box: DrawnBox): Written {
+    const sigma = this.#sigma;
+    const node = sigma.getGraph().getNodeAttributes(key);
+    const block = wholeOf(node.label, this.#now.text());
+    const view = sigma.getDimensions();
+    const half = (box.h / 2) * this.#now.share();
+    const [over, under] = (["above", "below"] as const).map((side) => {
+      const spot = spotAt(side, block, half);
+      return { spot, ...placeOf(sigma, node, spot, 1) };
+    });
+    const found = over.y - block.h / 2 >= 0 ? over : under;
+    return {
+      ...inside(found, view, block.w, block.h),
+      ...{ spot: found.spot, letters: 1, color: node.color },
+      under: this.#now.way() === "pills" ? "strong pill" : "plate",
+    };
   }
 
   // On a ground, and in view as long as its node is

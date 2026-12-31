@@ -20,6 +20,7 @@ What the types of nodes and edges look like, and what the rules by column say. I
     textsOnce,
   } from "./data.js";
   import { rulesListed, type Sample } from "./legend-rules.js";
+  import { boxStyles } from "./box/styles.js";
   import { resolveStyles } from "./style.js";
   import { listKeys, textOfType, typeLabelsOf } from "./type-labels.js";
   import type { GraphLegendProps } from "./props.ts";
@@ -65,6 +66,16 @@ What the types of nodes and edges look like, and what the rules by column say. I
     ),
   );
 
+  const boxes = $derived(
+    boxStyles(
+      { graphStyle, typesOnly: true },
+      {
+        nodes: nodes.map((type) => ({ id: type, label: "", type })),
+        edges: [],
+      },
+    ),
+  );
+
   // What the samples stand on. On a server nobody knows
   let ground = $state<Ground>("light");
   const rules = $derived(rulesListed(graphStyle));
@@ -76,6 +87,7 @@ What the types of nodes and edges look like, and what the rules by column say. I
         .flatMap(({ entries }) => entries)
         .flatMap(({ samples }) => samples)
         .map((sample) => ("node" in sample ? sample.node : sample.edge)),
+      ...nodes.flatMap((type) => boxes.of({ type }) ?? []),
     ].some(hasPair),
   );
   const keysOf = listKeys();
@@ -86,7 +98,11 @@ What the types of nodes and edges look like, and what the rules by column say. I
 
   const seen = (sample: Sample) =>
     "node" in sample
-      ? { ...sample, node: sideOf(sample.node, ground) }
+      ? {
+          ...sample,
+          node: sideOf(sample.node, ground),
+          box: sample.box && sideOf(sample.box, ground),
+        }
       : { edge: sideOf(sample.edge, ground) };
   const textOf = (of: string | readonly [number, number]) =>
     typeof of === "string" ? written(of) || words.blank : words.scale(...of);
@@ -104,7 +120,7 @@ What the types of nodes and edges look like, and what the rules by column say. I
         toggled: { kind: "node" as const, type },
         text: named(labels.node, type),
         off: hides(hiddenNodes, type),
-        samples: [seen({ node: styles.nodes[index] })],
+        samples: [seen({ node: styles.nodes[index], box: boxes.of({ type }) })],
       })),
     },
     {

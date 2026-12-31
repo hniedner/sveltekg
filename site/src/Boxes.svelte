@@ -79,6 +79,10 @@
   const SCENES: Record<string, () => Scene> = {
     texts: () => TEXTS,
     one: () => ({ nodes: [node("red", [0, 0], SHORT)] }),
+    // Built-in layouts give boxes no room: one alone, so that no other lies over it
+    builtin: () => ({
+      nodes: [node("red", [0, 0], "Carcinoma of the urinary bladder"), DOT],
+    }),
     pair: () => ({
       nodes: [
         node("red", [-150, 0], "Carcinoma of the urinary bladder"),
@@ -252,7 +256,7 @@
     onnodeclick={({ id }) => hear(`click ${id}`)}
     onnodedblclick={({ id }) => hear(`double ${id}`)}
     onnodecontextmenu={({ id }) => hear(`menu ${id}`)}
-    onnodepoint={(one) => one && hear(`point ${one.id}`)}
+    onnodepoint={(one?: GraphNode) => one && hear(`point ${one.id}`)}
     onbackgroundclick={() => hear("background")}
   >
     <GraphMinimap />

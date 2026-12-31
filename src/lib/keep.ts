@@ -93,4 +93,7 @@ export const keeper =
   (sigma: Seen, measured: Scaled, state: () => CameraState) =>
   (places: Places, isMidway: boolean): boolean =>
     hasRoom(sigma) &&
-    (isMidway || isLost(sigma, measured, places, lookOf(sigma, state())));
+    // Drawn to scale it is seen whole at another size of the view, though nothing of it is out of sight
+    (isMidway ||
+      measured.isScaled() ||
+      isLost(sigma, measured, places, lookOf(sigma, state())));

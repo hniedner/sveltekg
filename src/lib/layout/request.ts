@@ -1,4 +1,5 @@
 // What the application's own layout function is asked, and what it answers.
+import type { Room } from "../box/drawn.ts";
 import { givenOf, type GraphData } from "../data.js";
 import { own } from "../own.js";
 import type {
@@ -9,6 +10,7 @@ import type {
   LayoutOptions,
 } from "../types.ts";
 import type { Place } from "./place.ts";
+import { UNSEEN } from "./seen.js";
 import { sameShape } from "./wanted.js";
 
 export type Answer =
@@ -32,6 +34,14 @@ function placeOf(place: unknown): Place | undefined {
   return isUsable(x) && isUsable(y) ? { x, y } : undefined;
 }
 
+// Until there is a drawing to measure by
+const NO_ROOM: Room = {
+  sizeOf: () => ({ width: 0, height: 0 }),
+  view: UNSEEN.view,
+  key: "",
+  placed: () => undefined,
+};
+
 // A copy, since the application may change its own later, and of the nodes in the graph only
 function checked(answer: unknown, nodes: readonly GraphNode[]): Answer {
   if (!(answer instanceof Map))
@@ -50,6 +60,7 @@ const isPromise = (answer: unknown): answer is PromiseLike<unknown> =>
 function ask(
   layout: LayoutFunction,
   { data: { nodes, edges }, options }: Request,
+  room: Room,
   later: (answer: Answer) => void,
 ): Answer | undefined {
   try {
@@ -58,7 +69,11 @@ function ask(
       nodes: nodes.map((node) => own<GraphNode>(node)),
       edges: edges.map((edge) => own<GraphEdge>(edge)),
     };
-    const answer: unknown = layout(theirs, own<LayoutOptions>(options));
+    const { sizeOf, view } = room;
+    const answer: unknown = layout(theirs, own<LayoutOptions>(options), {
+      sizeOf,
+      view,
+    });
     if (!isPromise(answer)) return checked(answer, nodes);
     void Promise.resolve(answer)
       .then((places) => checked(places, nodes))
@@ -78,6 +93,10 @@ export class Requests {
   #latest: Request | undefined;
   #answer: Answer | undefined;
   #taken = true;
+  /** What the function is told of sizes and room, as they are by now */
+  room = NO_ROOM;
+  // And as it was told last
+  #told = NO_ROOM;
 
   /** `answered` hears that an answer has come that was awaited */
   constructor(answered: () => void) {
@@ -86,6 +105,17 @@ export class Requests {
 
   get latest(): Request | undefined {
     return this.#latest;
+  }
+
+  /** Whether it was told of a box */
+  get isBoxed(): boolean {
+    return this.#latest !== undefined && this.#told.key !== "";
+  }
+
+  /** Whether it was told of another width of the element */
+  isOtherWidth(width: number): boolean {
+    const [told] = this.#told.key.split(" ", 1);
+    return this.isBoxed && width > 0 && Number(told) !== width;
   }
 
   /** Its answer is not there, or not taken */
@@ -107,15 +137,19 @@ export class Requests {
   ask(layout: LayoutFunction, request: Request): void {
     this.#latest = request;
     this.#taken = false;
-    this.#answer = ask(layout, request, (answer) => {
+    this.#told = this.room;
+    this.#answer = ask(layout, request, this.room, (answer) => {
       if (this.#latest !== request) return;
       this.#answer = answer;
       this.#answered();
     });
   }
 
-  /** Whether these data, or the graph they are of, were asked about last: `now` is what stands for it */
+  /**
+   * Whether these data, or the graph they are of, were asked about last, with these sizes: `now` is what stands for it
+   */
   isFor(data: GraphData, now: GraphData): boolean {
+    if (this.room.key !== this.#told.key) return false;
     return now === data || sameShape(this.#latest!.data, data, true);
   }
 
@@ -124,12 +158,18 @@ export class Requests {
     return this.#answer !== undefined && "error" in this.#answer;
   }
 
+  // Where the layout has put them, by the sizes that it was told
+  #heed(answer: Answer | undefined): void {
+    if (answer && "places" in answer) this.#told.placed(answer.places);
+  }
+
   /** The answer, once; undefined while there is none, and while a failure is held back */
   take(isFailureHeld: boolean): Answer | undefined {
     if (isFailureHeld && this.isFailed) return undefined;
     const answer = this.#answer;
     this.#answer = undefined;
     this.#taken ||= answer !== undefined;
+    this.#heed(answer);
     return answer;
   }
 

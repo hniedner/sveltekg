@@ -78,10 +78,15 @@ function hear() {
 
 export const hearTexts = (page: Page) => page.addInitScript(hear);
 
-export const written = (page: Page) =>
-  page.evaluate(() =>
-    (window as unknown as { written(): Written[] }).written(),
-  );
+// The names beside nodes are written apart from what is around them, by signs that nobody sees
+const ISOLATES = /[\u2068\u2069]/g;
+
+export const written = async (page: Page) =>
+  (
+    await page.evaluate(() =>
+      (window as unknown as { written(): Written[] }).written(),
+    )
+  ).map((one) => ({ ...one, text: one.text.replace(ISOLATES, "") }));
 
 /** What is written from within this rectangle, from the top down */
 export const textsIn = async (page: Page, { left, top, ...size }: Rect) =>

@@ -84,8 +84,9 @@
     });
     return new Map(nodes.map((node) => [node.id, placeOf(node)]));
   };
-  const later: LayoutFunction<TermNode, Relation> = (data, options) =>
-    Promise.resolve(byCode(data, options));
+  // One that builds on another passes on what it is told
+  const later: LayoutFunction<TermNode, Relation> = (data, options, room) =>
+    Promise.resolve(byCode(data, options, room));
   // One that knows the package's types only fits any graph
   const general: LayoutFunction = ({ nodes }) =>
     new Map(nodes.map(({ id }, x) => [id, { x, y: 0 }]));
@@ -305,7 +306,8 @@
   {nodes}
   {edges}
   label="A function that is written in place"
-  layout={({ nodes, edges }) => byCode({ nodes, edges }, {})}
+  layout={({ nodes, edges }, _options, room: LayoutRoom) =>
+    byCode({ nodes, edges }, {}, room)}
   onlayout={(now) => {
     // Undefined is among what it hears
     const heard: undefined extends typeof now ? typeof now : never = now;

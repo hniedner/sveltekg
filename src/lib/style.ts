@@ -1,3 +1,4 @@
+import type { Sized } from "./box/drawn.ts";
 import { givenOf, quiet, type GraphData } from "./data.js";
 import { sideOf, type Ground, type Sided } from "./ground.js";
 import { rulesIn, type Ruled } from "./rules.js";
@@ -244,6 +245,8 @@ export interface Styles {
   /** The words for the types of the edges */
   readonly edgeLabels?: Readonly<Record<string, string>> | undefined;
   readonly issues: readonly DataIssue[];
+  /** The boxes measured, for the drawing */
+  readonly sized?: Sized | undefined;
 }
 
 /** Whether a line among them is dashed or dotted */
@@ -275,6 +278,16 @@ function ruledBy(
   return {
     node: rulesIn("nodeRules", ofNodes, fieldsOf(NODE), all.nodes, tell),
     edge: rulesIn("edgeRules", ofEdges, fieldsOf(EDGE), all.edges, tell),
+  };
+}
+
+/** The style of any node, also of a hidden one, whose faults nobody is told of */
+export function nodeStyler(rules: StyleRules): (node: GraphNode) => NodeStyle {
+  let ruled: Ruled<NodeStyle> | undefined;
+  return (node) => {
+    const all = rules.all ?? { nodes: [], edges: [] };
+    ruled ??= ruledBy(rules, all, unheard).node;
+    return resolveNodeStyle(node, rules, unheard, () => {}, ruled);
   };
 }
 

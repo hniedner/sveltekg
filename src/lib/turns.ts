@@ -2,9 +2,13 @@
 // shows the data of now. That a layout is on its way, or was asked for in vain, is plain state: nothing wakes by it.
 import { DEV } from "esm-env";
 import { untrack } from "svelte";
+import type { Sized } from "./box/drawn.ts";
+import { roomOf } from "./box/room.js";
+import type { Sizer } from "./box/sizer.ts";
+import type { BoxStyles } from "./box/styles.ts";
 import type { GraphData } from "./data.ts";
 import { resolve } from "./layout/auto.js";
-import { fetched, lacking, type Part } from "./layout/loaded.js";
+import { fetched, lacking, loaded, type Part } from "./layout/loaded.js";
 import type { Positions } from "./layout/positions.ts";
 import { NO_WISH, present, type Shown, type View } from "./present.js";
 import type { Stage } from "./stage.ts";
@@ -42,6 +46,11 @@ const isSame = (one: Turn, other: Turn) =>
   one.layout === other.layout &&
   valuesOf(one.options) === valuesOf(other.options);
 
+// What is to be seen, and which of its nodes are boxes
+type Seeing = Pick<View, "data" | "visible" | "styles"> & {
+  readonly boxes: BoxStyles;
+};
+
 export class Turns {
   readonly #waiting: Waiting;
   readonly #wishes: Wishes;
@@ -53,6 +62,7 @@ export class Turns {
   // drawing that is gone with its data for a moment
   #drawn: Turn | undefined;
   #stood: ResolvedLayout | undefined;
+  #sizer: Sizer | undefined;
 
   constructor(waiting: Waiting, wishes: Wishes) {
     this.#waiting = waiting;
@@ -70,25 +80,58 @@ export class Turns {
   draw(
     stage: Stage,
     turn: Turn,
-    view: Pick<View, "data" | "visible" | "styles">,
+    view: Seeing,
     shown: Shown | undefined,
     isStill: () => boolean,
   ): Update {
     const { drawing, positions } = stage;
-    const { draws, isHeld } = this.#plan(positions, view.data, turn);
+    const { draws, isHeld } = this.#planned(positions, view, turn);
     if (!draws) return { isHeld };
     this.#waiting.still = isStill();
     // Taken before: what is drawn may have the application ask for more, which is for the next time
     const wish = isHeld ? NO_WISH : this.#wishes.take();
     const done = { ...wish, still: untrack(() => this.#waiting.still) };
     const { layout, options: layoutOptions } = draws;
-    const all = { ...view, layout, layoutOptions };
+    const styles = this.#measured(stage, view);
+    const all = { ...view, styles, layout, layoutOptions };
     const next = present(drawing, positions, shown, all, { ...done, zoom: 0 });
     this.#took(positions);
     if (typeof turn.layout === "function")
       this.#owe(positions.missing, turn, isHeld);
     if (this.#wishes.did(stage, done, next)) this.#waiting.came();
     return { shown: next, isHeld };
+  }
+
+  // No picture without its boxes: what they need is waited for first
+  #planned(
+    positions: Positions,
+    { data, boxes }: Pick<Seeing, "data" | "boxes">,
+    turn: Turn,
+  ) {
+    const part = boxes.isAny ? lacking("boxes") : undefined;
+    return part
+      ? { draws: undefined, isHeld: this.#wait(part, turn) }
+      : this.#plan(positions, data, turn);
+  }
+
+  // The boxes in the font of now, and what the application's layout is told
+  #measured(
+    { drawing, positions, sides }: Stage,
+    { data, styles, boxes }: Seeing,
+  ): View["styles"] {
+    const sized = this.#sized(drawing, data, boxes);
+    positions.requests.room = roomOf(data, boxes, sides(), sized);
+    return { ...styles, sized };
+  }
+
+  #sized(
+    drawing: Stage["drawing"],
+    data: GraphData,
+    boxes: BoxStyles,
+  ): Sized | undefined {
+    if (!boxes.isAny) return undefined;
+    this.#sizer ??= new (loaded("boxes").Sizer)();
+    return this.#sizer.measure(data, boxes, drawing.ruler());
   }
 
   #took(positions: Positions): void {

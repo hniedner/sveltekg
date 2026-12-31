@@ -5,13 +5,13 @@ import { dragging } from "./drag.js";
 import type { Drawing, DrawingEvents, Under } from "./drawing-types.ts";
 import type { Positions } from "./layout/positions.ts";
 import type { Ruler } from "./label-pen.ts";
-import type { Seen } from "./layout/seen.ts";
+import { sidesOf, type Seen } from "./layout/seen.js";
 import type { Clock } from "./layout/settle.ts";
 import { lettersOf } from "./legible.js";
 import { MenuPress, pointOf, type Tell } from "./menu-press.js";
 import { ownedBy } from "./own.js";
 import type { Pointer } from "./pointer.ts";
-import { framesOf, sizing } from "./sizing.js";
+import { framesOf, sizing, type Rested } from "./sizing.js";
 import type {
   GraphLayout,
   GraphNode,
@@ -27,6 +27,8 @@ export interface Stage {
   readonly drew: () => boolean;
   /** For what moves there: it rests while the element is hidden */
   readonly clock: Clock;
+  /** The element's sides, or the usual ones while it has none */
+  readonly sides: () => Seen["view"];
 }
 
 interface Hears {
@@ -136,6 +138,22 @@ const losing = (hears: Hears): Omit<DrawingEvents, keyof Presses> => ({
   onRestored: () => hears.lost(false),
 });
 
+const sidesIn = (element: HTMLElement) => () =>
+  sidesOf({
+    view: { width: element.clientWidth, height: element.clientHeight },
+  });
+
+// A size has come to rest
+const rested =
+  (element: HTMLElement, positions: Positions, hears: Hears) =>
+  ({ isLayout, isDrawing }: Rested): void => {
+    // The application's own layout knows of no size, and is not asked again for one
+    if (isLayout && positions.active) positions.outdate();
+    hears.seen(isLayout || isDrawing);
+    // With a box the application's layout is told of another width
+    if (positions.requests.isOtherWidth(element.clientWidth)) hears.answered();
+  };
+
 /** Loads the drawing library and draws into the element; returns what ends both */
 export function start(
   element: HTMLElement,
@@ -153,11 +171,7 @@ export function start(
         positions.awaited === "anew" ? hears.seen(true) : hears.answered(),
       );
       // Before the drawing, which so has the new places when it fits them into the size
-      const size = sizing(element, ({ isLayout, isDrawing }) => {
-        // The application's own layout knows of no size, and is not asked again for one
-        if (isLayout && positions.active) positions.outdate();
-        hears.seen(isLayout || isDrawing);
-      });
+      const size = sizing(element, rested(element, positions, hears));
       leaveSize = size.end;
       positions.seen = seenIn(() => own!.ruler(), size);
       own = createDrawing(
@@ -170,12 +184,15 @@ export function start(
             dragging(positions, (id, place) => own?.put(id, place)),
           ),
           ...losing(hears),
+          // Boxes are measured in the letters
+          onLetters: () => positions.requests.isBoxed && hears.answered(),
         },
         hears.dashed(),
       );
       const drew = () => size.drew() && positions.awaited !== "anew";
       const clock = framesOf(element);
-      hears.ready({ drawing: own, positions, drew, clock });
+      const sides = sidesIn(element);
+      hears.ready({ drawing: own, positions, drew, clock, sides });
     })
     .catch((error: unknown) => {
       if (ended) return;

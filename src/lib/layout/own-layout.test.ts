@@ -124,7 +124,11 @@ test("the function is given the usable data with the application's own objects a
     fit: true,
   });
   expect(layout.mock.calls).toEqual([
-    [{ nodes: [nodes[0], nodes[2]], edges: [links[1]] }, options],
+    [
+      { nodes: [nodes[0], nodes[2]], edges: [links[1]] },
+      options,
+      expect.anything(),
+    ],
   ]);
   const [given] = layout.mock.calls[0] as unknown as [GraphData];
   expect(given.nodes[0]).toBe(nodes[0]);
@@ -148,7 +152,7 @@ test.each<[string, LayoutOptions]>([
     fit: true,
   });
   expect(layout).toHaveBeenCalledTimes(2);
-  expect(layout).toHaveBeenLastCalledWith(data, options);
+  expect(layout).toHaveBeenLastCalledWith(data, options, expect.anything());
 });
 
 test("another function is another layout, as is one of the names, and the function after it", () => {

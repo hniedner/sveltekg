@@ -18,24 +18,18 @@ import { drawn, listen, listenToDrags } from "./drawing-events.js";
 import type { Drawing, DrawingEvents } from "./drawing-types.ts";
 import { noWiderThanDots } from "./arrow-head.js";
 import { followSize } from "./follow-size.js";
+import { BOX } from "./box/shape.js";
 import { labelsLater } from "./label-programs.js";
 import { labels, named } from "./labels.js";
 import { CLOSEST, FURTHEST, keepSingles } from "./legible.js";
-import {
-  borderShare,
-  depth,
-  doubled,
-  edgeDepth,
-  ofEdge,
-  ofNode,
-} from "./state-fields.js";
 import { clickable, marking } from "./marking.js";
 import { coversOf } from "./covers.js";
-import { DASHED, lining, withDashes } from "./dashes.js";
+import { lining, withDashes } from "./dashes.js";
 import { dressed } from "./dress.js";
+import { stylesWith, type Singles } from "./drawn-styles.js";
 import { striking } from "./struck.js";
 import { OCTAGON } from "./octagon.js";
-import { ONE, pathOne } from "./path-one.js";
+import { pathOne } from "./path-one.js";
 import { pictures } from "./picture.js";
 import { beginAll } from "./programs.js";
 import { mapped } from "./mapped.js";
@@ -52,10 +46,12 @@ const PRIMITIVES = {
       sdfTriangle(),
       sdfRectangle({ aspectRatio: 1.5, cornerRadius: 0.2 }),
       OCTAGON,
+      BOX,
     ],
     variables: {
       borderColor: { type: "color", default: "#000000" },
       borderWidth: { type: "number", default: 0 },
+      ...BOX.variables,
     },
     // The fill apart from the border: a border of no width would leave nothing drawn
     layers: [
@@ -77,33 +73,6 @@ const PRIMITIVES = {
     extremities: [noWiderThanDots(extremityArrow())],
   },
 } as const;
-
-type Singles = ReturnType<typeof keepSingles>;
-
-const stylesWith = (size: Singles["size"], cursor: () => string) =>
-  ({
-    nodes: {
-      x: { attribute: "x" },
-      y: { attribute: "y" },
-      shape: ofNode("shape"),
-      color: ofNode("color"),
-      size,
-      borderColor: ofNode("borderColor"),
-      borderWidth: borderShare,
-      depth,
-      cursor: "pointer",
-    },
-    edges: {
-      color: ofEdge("color"),
-      size: doubled(ofEdge("width")),
-      depth: edgeDepth,
-      path: "one",
-      ...ONE,
-      ...DASHED,
-      head: "arrow",
-      cursor,
-    },
-  }) as const;
 
 const primitivesFor = (isDashed: boolean): typeof PRIMITIVES => ({
   ...PRIMITIVES,
@@ -242,15 +211,22 @@ function make(
 function write(
   sigma: Drawn,
   container: HTMLElement,
-  { share, middle }: Pick<ReturnType<typeof view>, "share" | "middle">,
+  {
+    share,
+    middle,
+    isScaled,
+  }: Pick<ReturnType<typeof view>, "share" | "middle" | "isScaled">,
+  events: Pick<DrawingEvents, "onLetters">,
 ): ReturnType<typeof labels> {
   const written = labels(sigma.createCanvas("labels"), {
     element: container,
     sigma,
     share,
     middle,
+    isScaled,
     covers: () => coversOf(container),
     redraw: () => sigma.scheduleRender(),
+    remeasure: events.onLetters,
   });
   sigma.on("afterRender", () => written.draw());
   sigma.on("webglContextLost", () => written.clear());
@@ -294,27 +270,27 @@ export function createDrawing(
   const { follow, leave, press, lift, pinch, measure, ...camera } = seen;
   const gestures = listen(sigma, events, nodeAt, { leave, press, lift, pinch });
   const showGraph = listenToDrags(sigma, events, nodeAt);
-  const written = write(sigma, container, seen);
+  const written = write(sigma, container, seen, events);
   const { marks, pointed } = marking(sigma, keys, nodeAt, singles, written);
-  const pictured = picturing(sigma, seen, written);
   sigma.on("afterRender", dress.sight);
   const leaveSize = followSize(sigma, seen, dress, container, written);
   return {
     show(data, styles, places, movement, runOf) {
       const made = dress.make(data, lined(styles), places, runOf);
-      measure(styles.size, made, movement.apart, movement.inPixels);
+      const { apart, inPixels } = movement;
+      measure(styles.size, made, apart, inPixels, !!styles.sized);
       written.moved(movement);
       showGraph(made);
       pointed.shown(!movement.arrived);
     },
     restyle(styles) {
-      measure(styles.size);
+      measure(styles.size, undefined, undefined, undefined, !!styles.sized);
       written.restyled(dress.again(lined(styles)));
     },
     ...marks,
     ...camera,
     ...mapped(sigma, keys, seen),
-    ...pictured,
+    ...picturing(sigma, seen, written),
     ...named(written, lines.offered),
     place(places, arrived, still, runOf) {
       dress.place(places, runOf);

@@ -4,7 +4,21 @@ import type { Place } from "./layout/place.ts";
 /** A node on the map, at its place in the graph */
 export interface Dot extends Place {
   readonly color: string;
+  /** Of a box, its sides in units of the graph */
+  readonly w?: number;
+  readonly h?: number;
 }
+
+/** What of the graph the map has to have room for: each dot, and the corners of each box */
+export const reachOf = (dots: readonly Dot[]): Place[] =>
+  dots.flatMap(({ x, y, w = 0, h = 0 }) =>
+    w
+      ? [
+          { x: x - w / 2, y: y - h / 2 },
+          { x: x + w / 2, y: y + h / 2 },
+        ]
+      : [{ x, y }],
+  );
 export interface Sides {
   readonly width: number;
   readonly height: number;
@@ -63,8 +77,26 @@ export const isSame = (a: readonly Dot[], b: readonly Dot[]): boolean =>
   a.length === b.length &&
   a.every(({ x, y, color }, i) => {
     const other = b[i];
-    return x === other.x && y === other.y && color === other.color;
+    const isThere = x === other.x && y === other.y && color === other.color;
+    return isThere && a[i].w === other.w && a[i].h === other.h;
   });
+
+// A box to scale, as a rectangle
+function paintBox(
+  context: CanvasRenderingContext2D,
+  { x, y, w, h }: Dot,
+  to: Way["to"],
+): void {
+  const from = to({ x: x - w! / 2, y: y + h! / 2 });
+  const end = to({ x: x + w! / 2, y: y - h! / 2 });
+  context.fillRect(from.x, from.y, end.x - from.x, end.y - from.y);
+}
+
+function paintDot(context: CanvasRenderingContext2D, { x, y }: Place): void {
+  context.beginPath();
+  context.arc(x, y, RADIUS, 0, 2 * Math.PI);
+  context.fill();
+}
 
 /** Draws the dots on a canvas of this size. Each by itself: one path for all of a colour takes longer (measured) */
 export function paint(
@@ -79,10 +111,8 @@ export function paint(
   const context = canvas.getContext("2d")!;
   context.scale(ratio, ratio);
   for (const dot of dots) {
-    const { x, y } = to(dot);
     context.fillStyle = dot.color;
-    context.beginPath();
-    context.arc(x, y, RADIUS, 0, 2 * Math.PI);
-    context.fill();
+    if (dot.w) paintBox(context, dot, to);
+    else paintDot(context, to(dot));
   }
 }

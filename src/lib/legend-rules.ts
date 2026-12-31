@@ -4,11 +4,16 @@ import { seenIn, written } from "./label-text.js";
 import { rulesSaid, type Said } from "./rules.js";
 import { looksOf } from "./style.js";
 import { EDGE, fieldsOf, NODE } from "./style-fields.js";
-import type { EdgeStyle, GraphStyle, NodeStyle } from "./types.ts";
+import type { EdgeStyle, GraphStyle, NodeBox, NodeStyle } from "./types.ts";
 
 /** Of a node or of an edge. `share`: how large the node is beside the largest one of its rule */
 export type Sample =
-  | { readonly node: NodeStyle; readonly share?: number }
+  | {
+      readonly node: NodeStyle;
+      readonly share?: number;
+      /** Of a type whose nodes are boxes */
+      readonly box?: NodeBox | undefined;
+    }
   | { readonly edge: EdgeStyle };
 
 interface Listed {

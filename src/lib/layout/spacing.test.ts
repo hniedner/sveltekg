@@ -96,9 +96,9 @@ test.each([
 
 test("own layout: an edge that gets another type has the function asked again", () => {
   const asked: (string | undefined)[] = [];
-  const layout: LayoutFunction = (of, options) => {
+  const layout: LayoutFunction = (of, options, room) => {
     asked.push(of.edges[0].type);
-    return diagonal(of, options);
+    return diagonal(of, options, room);
   };
   const positions = new Positions();
   for (const type of ["is_a", "is_a", "part_of"])

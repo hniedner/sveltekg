@@ -53,7 +53,8 @@ export class Positions {
   #begun = false;
   // It has the places it leads to
   #arrived = false;
-  readonly #requests: Requests;
+  /** What is asked of the application's own layout, which has the room that it is told of */
+  readonly requests: Requests;
   readonly #unusable = new Unusable();
   // The places are for another size: they stay until there are others
   #isStale = false;
@@ -65,12 +66,12 @@ export class Positions {
 
   /** `answered` hears that a layout of the application's own has answered later: the next update takes it up */
   constructor(answered: () => void = () => undefined) {
-    this.#requests = new Requests(answered);
+    this.requests = new Requests(answered);
   }
 
   /** The application's own layout has yet to answer: with nothing to show until then, or for a graph that has changed */
   get awaited(): "anew" | "change" | undefined {
-    return this.#requests.awaited;
+    return this.requests.awaited;
   }
 
   /**
@@ -105,7 +106,7 @@ export class Positions {
 
   /** What is to be loaded before the failure of the application's own layout can be taken up: `force` takes over */
   get missing(): Part | undefined {
-    return this.#requests.isFailed ? lacking("force") : undefined;
+    return this.requests.isFailed ? lacking("force") : undefined;
   }
 
   /** What in the last answer of the application's own layout could not be used */
@@ -226,7 +227,7 @@ export class Positions {
   ): Arrangement {
     if (typeof layout === "function")
       return this.#updateOwn(data, layout, options);
-    this.#requests.forget();
+    this.requests.forget();
     this.#unusable.clear();
     return this.#updateNamed(data, layout, options);
   }
@@ -256,14 +257,14 @@ export class Positions {
     layout: LayoutFunction,
     options: LayoutOptions,
   ): Arrangement {
-    const wanted = this.#requests.keyOf(layout, options);
+    const wanted = this.requests.keyOf(layout, options);
     const last = this.#last;
     const isKept = last && stays(last, data, wanted, this.#isComputed);
-    if (isKept && this.#requests.isFor(data, last.data))
+    if (isKept && this.requests.isFor(data, last.data))
       this.#state = { ...last, data };
     else {
       const before = this.#prepare(isKept ? last : undefined, data, wanted);
-      this.#requests.ask(layout, { data, before, options });
+      this.requests.ask(layout, { data, before, options });
     }
     const fit = this.#take(data, wanted);
     return { positions: this.#state!.positions, fit };
@@ -288,14 +289,14 @@ export class Positions {
   #giveUp(data: GraphData, wanted: string): boolean {
     if (!this.missing || !this.isForceRefused) return false;
     const isAnew = this.awaited === "anew";
-    this.#unusable.found(this.#requests.take(false)!, []);
+    this.#unusable.found(this.requests.take(false)!, []);
     if (isAnew) this.#state = this.#aside.back(data, wanted) ?? this.#state;
     return isAnew;
   }
 
   // The picture stays, with new nodes near their neighbours
   #makeRoom(last: State, data: GraphData): GraphData | undefined {
-    const { awaited, latest } = this.#requests;
+    const { awaited, latest } = this.requests;
     dropGone(this.#dragged, data);
     this.#run = this.#glide = undefined;
     this.#unusable.clear();
@@ -308,7 +309,7 @@ export class Positions {
   #take(data: GraphData, wanted: string): boolean {
     if (this.#giveUp(data, wanted)) return true;
     // A failure stays untaken while what takes over is missing
-    const answer = this.#requests.take(lacking("force") !== undefined);
+    const answer = this.requests.take(lacking("force") !== undefined);
     if (!answer) return false;
     if ("error" in answer) {
       this.#layOut(data, "force", {});
@@ -317,7 +318,7 @@ export class Positions {
       return true;
     }
     const drawn = { places: placeNew(data, answer.places) };
-    const { before } = this.#requests.latest!;
+    const { before } = this.requests.latest!;
     if (before)
       this.#glideFrom({ ...this.#state!, active: undefined }, before, drawn);
     else this.#layAnew(data, undefined, wanted, new Map(drawn.places));

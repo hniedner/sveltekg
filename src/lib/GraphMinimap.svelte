@@ -11,6 +11,7 @@ The overview map: the whole graph and the part in view. A child of {@link GraphV
     isSame,
     isSameWay,
     paint,
+    reachOf,
     wayOf,
     type Dot,
     type Way,
@@ -32,7 +33,7 @@ The overview map: the whole graph and the part in view. A child of {@link GraphV
   // The graph and what is in view are both whole in the map
   function repaint(now: readonly Dot[], drawn: Drawing, isOther: boolean) {
     const { clientWidth: width, clientHeight: height } = map!;
-    const all = [...now, ...drawn.corners()];
+    const all = [...reachOf(now), ...drawn.corners()];
     const next = held ?? wayOf(all, { width, height });
     if (!isOther && isSameWay(way, next) && isSame(now, dots)) return;
     [dots, way, ratio] = [now, next, window.devicePixelRatio];

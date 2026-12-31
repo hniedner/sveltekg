@@ -62,7 +62,11 @@ export interface Measured {
     apart?: number | null,
     /** One unit of its places is a pixel, as in the package's own layouts: the whole view enlarges it no further */
     inPixels?: boolean,
+    /** A node is a box: all is drawn to scale, a unit of its places being a pixel at 1:1 */
+    isScaled?: boolean,
   ) => void;
+  /** Whether it is drawn so */
+  readonly isScaled: (this: void) => boolean;
   /** The view may from now on come as close as the graph allows, or as it is already; or it is to have this ratio */
   readonly limit: (this: void, ratio?: number) => void;
   /** Answers with what brings back what is measured now */
@@ -94,6 +98,8 @@ function ruler(sigma: Seen) {
       // Measured anew when it is next asked for
       sides = "";
     },
+    // Pixels to a unit of the graph where the whole graph is seen
+    unit: (): number => onScreen(sigma, 1 / (longest ?? 1)),
     room(this: void) {
       const { width, height } = sigma.getDimensions();
       const now = `${width} ${height}`;
@@ -118,22 +124,27 @@ function ruler(sigma: Seen) {
 const mostFor = (inPixels: boolean | undefined, before: number) =>
   inPixels === undefined ? before : inPixels ? 1 : Infinity;
 
+// Of a graph that is drawn to scale: the closest view, in pixels to a unit
+const CLOSEST_SCALE = 4;
+
 // `measure`: how large things are drawn in a box. In the one with room for the names they may have other sizes than in
 // the one without, and so some may need other places
 function roomyFor(
   box: Box,
   view: Parameters<typeof withRoom>[1],
   ends: Ends,
-  most: number,
+  { most, isScaled }: { readonly most: number; readonly isScaled: boolean },
   measure: (box: Box) => void,
 ): Box {
   let shown: readonly End[] = [];
-  const roomy = withRoom(box, view, (at) => (shown = ends(at)), most);
+  const room = (all: (zoom: number) => readonly End[]) =>
+    withRoom(box, view, all, most, isScaled);
+  const roomy = room((at) => (shown = ends(at)));
   if (roomy === box) return box;
   measure(roomy);
   const moved = ends(zoomOf(roomy, view), true);
   if (moved.length === 0) return roomy;
-  const both = withRoom(box, view, () => [...shown, ...moved], most);
+  const both = room(() => [...shown, ...moved]);
   measure(both);
   return both;
 }
@@ -151,36 +162,58 @@ function limiter(sigma: Pick<Seen, "setSetting">) {
   };
 }
 
+// How large things are drawn, and how close the view comes, by how the graph is drawn
+function sizing(sigma: Seen, { room, unit }: ReturnType<typeof ruler>) {
+  const camera = sigma.getCamera();
+  let size = 1;
+  let isScaled = false;
+  const share = (ratio = camera.ratio) => {
+    if (isScaled) return unit() / ratio;
+    const even = mostAt(sigma.getGraph().order, sigma.getDimensions(), ratio);
+    return dottedAt(Math.min(even, shareAt(room() / ratio, size)), size);
+  };
+  // The camera's ratio of the closest view. 0 where the view has no room
+  const closest = () =>
+    isScaled ? unit() / CLOSEST_SCALE : closestAt(room(), size);
+  return {
+    share,
+    closest,
+    isScaled: () => isScaled,
+    set(now = size, scaled = isScaled): void {
+      [size, isScaled] = [now, scaled];
+    },
+    // Not by the share they are drawn at, which has dots a little larger than their distance gives them
+    near: () => (isScaled ? unit() : Math.min(NEAR, shareAt(room(), size))),
+  };
+}
+
 /** How much room there is between the nodes, by which things are drawn smaller and the view comes closer */
 export function measurer(sigma: Seen): Measured {
   const camera = sigma.getCamera();
-  const { measure, room, keep, grant } = ruler(sigma);
-  let size = 1;
+  const rules = ruler(sigma);
+  const { measure, keep, grant } = rules;
+  const how = sizing(sigma, rules);
   let most = Infinity;
   const { limited, limitTo } = limiter(sigma);
   // A view that is closer already stays, until the user has left it
-  const closest = (ratio = camera.ratio) =>
-    Math.min(closestAt(room(), size), ratio);
+  const closest = (ratio = camera.ratio) => Math.min(how.closest(), ratio);
   const limit = (ratio = camera.ratio) =>
     limitTo({
       minCameraRatio: closest(ratio),
       maxCameraRatio: Math.max(FURTHEST, ratio),
     });
-  const share = (ratio = camera.ratio) => {
-    const even = mostAt(sigma.getGraph().order, sigma.getDimensions(), ratio);
-    return dottedAt(Math.min(even, shareAt(room() / ratio, size)), size);
-  };
   return {
     scale(box, ends) {
       const view = sigma.getDimensions();
       measure(placesIn(sigma.getGraph()), box);
-      return roomyFor(box, view, ends, most, (now) =>
+      const rule = { most, isScaled: how.isScaled() };
+      return roomyFor(box, view, ends, rule, (now) =>
         measure(placesIn(sigma.getGraph()), now),
       );
     },
-    measure(now = size, graph = sigma.getGraph(), apart, inPixels) {
-      size = now;
-      most = mostFor(inPixels, most);
+    measure(now, graph = sigma.getGraph(), apart, inPixels, isScaled) {
+      how.set(now, isScaled);
+      most = mostFor(isScaled || inPixels, most);
       if (apart !== undefined) grant(apart);
       measure(placesIn(graph));
       limit();
@@ -194,10 +227,10 @@ export function measurer(sigma: Seen): Measured {
       };
     },
     closest,
-    share,
+    share: how.share,
+    isScaled: how.isScaled,
     near() {
-      // Not by the share they are drawn at, which has dots a little larger than their distance gives them
-      const ratio = Math.min(NEAR, shareAt(room(), size));
+      const ratio = how.near();
       if (ratio < limited().minCameraRatio) limit();
       return ratio;
     },

@@ -4,6 +4,7 @@ import type { Reach } from "./fit-some.ts";
 import type { DrawnGraph, Keys } from "./graph.ts";
 import { bulgeOf } from "./edge-line.js";
 import { boxOf, type Place, type Places } from "./layout/place.js";
+import { withBoxes } from "./box/bounds.js";
 import { measurer, WHOLE, type Ends, type Measured } from "./measure.js";
 import { mover, type Camera } from "./mover.js";
 import { middleOf, withSides } from "./room.js";
@@ -41,7 +42,10 @@ export interface View extends Pick<
     graph?: DrawnGraph,
     apart?: number | null,
     inPixels?: boolean,
+    isScaled?: boolean,
   ) => void;
+  /** Whether the graph is drawn to scale, as with a box */
+  readonly isScaled: (this: void) => boolean;
   /**
    * The middle of the view that shows the whole graph, in the graph. None once the graph has changed and the view was sent
    * to some of its nodes: that view is one of the graph from before then
@@ -138,7 +142,8 @@ function withBulges(graph: DrawnGraph, { x, y }: Box): Box {
 function scaler(sigma: Seen, measured: Measured, ends: Ends) {
   /** From when the graph is drawn again */
   const prepare = (places: Places, isWhole: boolean) => {
-    const box = withSides(withBulges(sigma.getGraph(), boxOf(places)));
+    const graph = sigma.getGraph();
+    const box = withSides(withBoxes(graph, withBulges(graph, boxOf(places))));
     // Before it is measured, which sigma does by its box
     sigma.setCustomBBox(box);
     const roomy = measured.scale(box, isWhole ? ends : () => []);
@@ -208,7 +213,7 @@ export function view(
 ): View {
   const camera = sigma.getCamera();
   const measured = scaler(sigma, measurer(sigma), ends);
-  const { measure, share, limit, closest } = measured;
+  const { measure, share, limit, closest, isScaled } = measured;
   const moves = mover(camera, closest);
   const { stop, press, middle, ...sent } = sender(
     sigma,
@@ -230,6 +235,7 @@ export function view(
     ...glimpser(sigma, measured, middle),
     measure,
     share,
+    isScaled,
     zoom(steps, still) {
       stop();
       limit();

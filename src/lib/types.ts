@@ -207,6 +207,19 @@ export interface ScaleRule<Style> extends RuleBy {
 export type NodeRule =
   ValueRule<NodeStyle> | ScaleRule<Pick<NodeStyle, "size" | "color">>;
 
+/** How the nodes of a type look as boxes with their names inside. `{}` is enough for one */
+export interface NodeBox {
+  /** In pixels at 1:1, the padding included: from 40 to 400, 180 by default */
+  readonly maxWidth?: number | undefined;
+  /**
+   * A column whose text or number stands on a line of its own under the name, a field of the application's node or else
+   * of its `data`. It is never cut: the box grows beyond `maxWidth` for it
+   */
+  readonly noteBy?: string | undefined;
+  /** By default black or white, whichever stands out more on the fill */
+  readonly textColor?: GraphColor | undefined;
+}
+
 /** The same for edges */
 export type EdgeRule =
   ValueRule<EdgeStyle> | ScaleRule<Pick<EdgeStyle, "width" | "color">>;
@@ -218,8 +231,21 @@ export type EdgeRule =
 export interface GraphStyle {
   /** For all nodes */
   readonly node?: SomeOf<NodeStyle> | undefined;
-  /** By the `type` of a node */
-  readonly nodeTypes?: Readonly<Record<string, SomeOf<NodeStyle>>> | undefined;
+  /**
+   * By the `type` of a node. A type alone can also have a `box`: its nodes are then boxes with their names inside, on
+   * which `shape` and `size` do nothing. A graph whose data have a node with a box is drawn to scale as a whole
+   */
+  readonly nodeTypes?:
+    | Readonly<
+        Record<
+          string,
+          SomeOf<NodeStyle> & {
+            /** Of a type alone: no rule, state or `nodeStyle` has it */
+            readonly box?: NodeBox | undefined;
+          }
+        >
+      >
+    | undefined;
   /** By the columns of the nodes */
   readonly nodeRules?: readonly NodeRule[] | undefined;
   /** For all edges */
@@ -335,9 +361,30 @@ export interface Place {
   readonly y: number;
 }
 
+/** How large the nodes are and what there is room for, for a layout of the application's own */
+export interface LayoutRoom {
+  /**
+   * In pixels at 1:1: a box as large as it is drawn, any other node twice its `size`; 0 by 0 for an id that no node has
+   */
+  readonly sizeOf: (id: string) => {
+    /** In pixels at 1:1 */
+    readonly width: number;
+    /** In pixels at 1:1 */
+    readonly height: number;
+  };
+  /** What the graph can fill when it is seen whole at 1:1 */
+  readonly view: {
+    /** In pixels */
+    readonly width: number;
+    /** In pixels */
+    readonly height: number;
+  };
+}
+
 /**
  * A layout of the application's own: answers, or promises, where each node stands. It is given the application's own
- * objects, hidden ones too, and `layoutOptions`. Keep one function while the layout stays: another one is another layout
+ * objects, hidden ones too, `layoutOptions`, and `room`. Keep one function while the layout stays: another one is another
+ * layout. With a box in the graph it is asked again when the size of a box or the width of the view changes
  */
 export type LayoutFunction<
   Node extends GraphNode = GraphNode,
@@ -345,6 +392,7 @@ export type LayoutFunction<
 > = (
   data: { readonly nodes: readonly Node[]; readonly edges: readonly Edge[] },
   options: LayoutOptions,
+  room: LayoutRoom,
 ) => ReadonlyMap<string, Place> | PromiseLike<ReadonlyMap<string, Place>>;
 
 /** A layout of its own, which `auto` is not */

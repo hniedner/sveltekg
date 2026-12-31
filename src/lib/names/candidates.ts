@@ -7,6 +7,7 @@ import {
   blocksOf,
   isCut,
   spotAt,
+  SIDES,
   spotsOf,
   wholeOf,
   type Side,
@@ -15,18 +16,6 @@ import {
 } from "./spots.js";
 import type { Name } from "./named.ts";
 import type { Look, Under } from "./under.ts";
-
-// The sides of a node where a name may stand, the best first
-const SIDES: readonly Side[] = [
-  "right",
-  "left",
-  "below",
-  "above",
-  "right down",
-  "right up",
-  "left down",
-  "left up",
-];
 
 export interface Named {
   readonly label: string;
@@ -42,6 +31,8 @@ export interface Named {
   readonly family?: boolean | undefined;
   /** Where the layout has left room for it */
   readonly room?: NameRoom | undefined;
+  /** In a graph with a box: a name that has no room on several lines is tried on one */
+  readonly onOne?: boolean | undefined;
 }
 
 /** A place that a name may take */
@@ -224,11 +215,13 @@ export function pillsOf(
  * cuts. None where all names stand in one column: there it would be read as that of another row
  */
 export const groundsOf = (
-  { label, room, size }: Named,
+  { label, room, size, onOne }: Named,
   text: Text,
   look = ON_GROUND,
 ): Candidate[] =>
-  room?.only ? [] : at(spotsOf(blocksOf(label, text), size, SIDES), look);
+  room?.only
+    ? []
+    : at(spotsOf(blocksOf(label, text, onOne), size, SIDES), look);
 
 /** Whether it is one of those */
 export const isOnGround = ({ look }: Candidate): boolean => look === ON_GROUND;

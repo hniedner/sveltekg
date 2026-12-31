@@ -64,31 +64,58 @@ export const middleOf = (box: Box | null): Place | undefined =>
 
 type Reach = readonly [at: number, before: number, after: number];
 
-// Where the middle of the view may be along one side, so that all is inside; nothing if that cannot be
-function middle(
+// Between which places the middle of the view may be along one side, so that all is inside; the first is the larger
+// one if that cannot be
+function middles(
   all: readonly Reach[],
   half: number,
   zoom: number,
-): number | undefined {
+): [least: number, most: number] {
   let [least, most] = [-Infinity, Infinity];
   for (const [at, before, after] of all) {
     least = Math.max(least, at + (after + FREE - half) / zoom);
     most = Math.min(most, at + (half - before - FREE) / zoom);
   }
-  return least <= most ? (least + most) / 2 : undefined;
+  return [least, most];
+}
+
+function bothSides(
+  ends: readonly End[],
+  { width, height }: Sides,
+  zoom: number,
+) {
+  const across = ends.map(({ x, left, right }) => [x, left, right] as const);
+  const down = ends.map(({ y, down, up }) => [y, down, up] as const);
+  return [
+    middles(across, width / 2, zoom),
+    middles(down, height / 2, zoom),
+  ] as const;
 }
 
 function middleFor(
   ends: readonly End[],
-  { width, height }: Sides,
+  view: Sides,
   zoom: number,
 ): Place | undefined {
-  const across = ends.map(({ x, left, right }) => [x, left, right] as const);
-  const down = ends.map(({ y, down, up }) => [y, down, up] as const);
-  const [x, y] = [
-    middle(across, width / 2, zoom),
-    middle(down, height / 2, zoom),
-  ];
+  const [x, y] = bothSides(ends, view, zoom).map(([least, most]) =>
+    least <= most ? (least + most) / 2 : undefined,
+  );
+  return x === undefined || y === undefined ? undefined : { x, y };
+}
+
+// Where the names cannot all be in view: as far towards them as leaves the graph in it
+function leaning(
+  ends: readonly End[],
+  graph: readonly End[],
+  view: Sides,
+  zoom: number,
+): Place | undefined {
+  const wished = bothSides(ends, view, zoom);
+  const [x, y] = bothSides(graph, view, zoom).map(([least, most], side) => {
+    const [from, to] = wished[side];
+    const at = Math.min(most, Math.max(least, (from + to) / 2));
+    return least <= most ? at : undefined;
+  });
   return x === undefined || y === undefined ? undefined : { x, y };
 }
 
@@ -120,25 +147,43 @@ const boxAt = (
   y: [y - height / 2 / zoom, y + height / 2 / zoom],
 });
 
-// The box for which these names are in view at a zoom or, where they need more room, somewhat further off
-function boxFor(box: Box, view: Sides, shown: readonly End[], zoom: number) {
+// The box for which these names are in view at a zoom or, where they need more room, somewhat further off: no further
+// than `least`
+function boxFor(
+  box: Box,
+  view: Sides,
+  shown: readonly End[],
+  { zoom, least }: { readonly zoom: number; readonly least: number },
+) {
   const corners = cornersOf(box);
   const all = [...corners, ...shown];
-  const now = largest(all, view, Math.min(1, zoom * (1 - SHARE)), zoom);
-  const at = middleFor(all, view, now) ?? middleFor(corners, view, now);
+  const now = largest(all, view, least, zoom);
+  // Where the graph is not to get smaller, the middle goes to the side of the names
+  const without = () =>
+    least === zoom
+      ? leaning(all, corners, view, now)
+      : middleFor(corners, view, now);
+  const at = middleFor(all, view, now) ?? without();
   return at ? boxAt(at, innerOf(view), now) : box;
 }
+
+const leastOf = (zoom: number, fill: number, isScaled?: boolean) =>
+  isScaled && fill >= 1 ? zoom : Math.min(1, zoom * (1 - SHARE));
 
 /**
  * The box with room at each side for the names that show where all of it is seen, which `ends` tells for a zoom. It is
  * no more than somewhat smaller for them: a name that does not fit then goes to another side of its node, or waits. It
- * has at most `most` pixels to a unit, so a small graph leaves the rest of the view empty
+ * has at most `most` pixels to a unit, so a small graph leaves the rest of the view empty.
+ *
+ * `isScaled`: of a graph that is drawn to scale, whose letters grow and shrink with it. One that is seen whole at 1:1
+ * stays so: a name then goes where there is room at that
  */
 export function withRoom(
   box: Box,
   view: Sides,
   ends: (whole: number) => readonly End[],
   most = Infinity,
+  isScaled?: boolean,
 ): Box {
   const inner = innerOf(view);
   if (Math.min(inner.width, inner.height) <= 0) return box;
@@ -151,5 +196,5 @@ export function withRoom(
   const shown = ends(zoom).filter(({ from }) => from <= zoom);
   return shown.length === 0 && zoom === fill
     ? box
-    : boxFor(box, view, shown, zoom);
+    : boxFor(box, view, shown, { zoom, least: leastOf(zoom, fill, isScaled) });
 }
