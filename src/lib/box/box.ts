@@ -8,6 +8,10 @@ import type { Bounds, BoxSeen, DrawnBox, Standpoint } from "./drawn.ts";
 // Between the text and the sides of a box, and above and below it, in pixels at 1:1
 export const ACROSS = 14;
 export const UP = 9;
+// The corners, in pixels at 1:1
+export const ROUND = 6;
+// The drawing library leaves out a border of fewer pixels of the screen
+const THIN = 2;
 /** Letters that are smaller on the screen are left out, in pixels */
 const LEAST = 5;
 // Of the letters of a muted box
@@ -67,13 +71,15 @@ export class Box implements DrawnBox {
   write(
     context: CanvasRenderingContext2D,
     line: number,
-    { x, y, share, fill, ink, muted }: BoxSeen,
+    { x, y, share, fill, ink, muted, border }: BoxSeen,
   ): void {
     const ratio = window.devicePixelRatio;
-    // `line` is 1.2 times the size of the letters
-    const isSmall = (line / 1.2) * share < LEAST;
-    if (isSmall || this.#isOut(context.canvas, { x, y, share })) return;
+    if (this.#isOut(context.canvas, { x, y, share })) return;
     const scale = share * ratio;
+    if (border.width > 0 && border.width * scale < THIN)
+      this.#rim(context, border.color, [x * ratio, y * ratio, scale]);
+    // `line` is 1.2 times the size of the letters
+    if ((line / 1.2) * share < LEAST) return;
     context.setTransform(scale, 0, 0, scale, x * ratio, y * ratio);
     context.fillStyle = ink ?? inkOn(fill);
     context.globalAlpha = muted ? FADED : 1;
@@ -82,6 +88,23 @@ export class Box implements DrawnBox {
       const down = (i - (this.#rows.length - 1) / 2) * line;
       context.fillText(apart(row), ACROSS - this.w / 2, down);
     });
+  }
+
+  // A border of one pixel of the screen, on whole pixels
+  #rim(
+    context: CanvasRenderingContext2D,
+    color: string,
+    [x, y, scale]: readonly [number, number, number],
+  ): void {
+    const [w, h] = [this.w * scale, this.h * scale].map(Math.round);
+    const [left, top] = [x - w / 2, y - h / 2].map(Math.round);
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.globalAlpha = 1;
+    context.strokeStyle = color;
+    context.lineWidth = 1;
+    context.beginPath();
+    context.roundRect(left + 0.5, top + 0.5, w - 1, h - 1, ROUND * scale);
+    context.stroke();
   }
 
   stand(name: string, text: Text, { at, share }: Standpoint) {

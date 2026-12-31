@@ -6,7 +6,7 @@ import { channelsOf, WHITE, written } from "../colours.js";
 import { over, rgbOf } from "../ground.js";
 import type { Ruler } from "../label-pen.ts";
 import { shorten, written as drawn } from "../label-text.js";
-import { Box, ACROSS, inkOn } from "./box.js";
+import { ACROSS, Box, inkOn, ROUND } from "./box.js";
 import { checkedBoxes } from "./check.js";
 import type { Sized } from "./drawn.ts";
 import { broken } from "./lines.js";
@@ -15,8 +15,6 @@ import { Warnings } from "./warnings.js";
 
 // The widest box where nothing is said
 const WIDTH = 180;
-// The corners, in pixels at 1:1
-const ROUND = 6;
 
 type Checked = ReturnType<typeof checkedBoxes>;
 

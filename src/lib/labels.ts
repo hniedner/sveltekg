@@ -85,6 +85,8 @@ function letters(
 }
 
 const colorOf = ofNode("color");
+const borderColorOf = ofNode("borderColor");
+const borderWidthOf = ofNode("borderWidth");
 
 // The text of the boxes, under all names
 function writeBoxes(pen: Pen, sigma: Seen, share: number): void {
@@ -96,6 +98,10 @@ function writeBoxes(pen: Pen, sigma: Seen, share: number): void {
         ...sigma.graphToViewport(node),
         ...{ share, ink: node.ink, muted: state.muted },
         fill: colorOf(node, state),
+        border: {
+          color: borderColorOf(node, state),
+          width: borderWidthOf(node, state),
+        },
       });
     }),
   );

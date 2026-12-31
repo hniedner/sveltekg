@@ -15,6 +15,11 @@ export interface BoxSeen {
   /** Of its size at 1:1 */
   readonly share: number;
   readonly fill: string;
+  readonly border: {
+    readonly color: string;
+    /** At 1:1 */
+    readonly width: number;
+  };
   /** The `textColor` on this ground, if it has one */
   readonly ink: string | undefined;
   readonly muted: boolean;

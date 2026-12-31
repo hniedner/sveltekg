@@ -96,6 +96,22 @@
         node("blue", [3000, 0], "Ulcer of the skin"),
       ],
     }),
+    // As far, with a thin border
+    rims: () => ({
+      nodes: [
+        node("red", [-3000, 0], "Carcinoma of the urinary bladder"),
+        node("blue", [3000, 0], "Ulcer of the skin"),
+      ],
+      types: {
+        ...BOXES,
+        red: {
+          color: FILL.red,
+          borderColor: "#00ff00",
+          borderWidth: 1.5,
+          box: {},
+        },
+      },
+    }),
     dots: () => ({
       // Two dots, and a box that is hidden, which counts all the same
       nodes: [

@@ -483,6 +483,23 @@ test("a muted box has the colour of the state, and its text fades with it", asyn
   await expect.poll(inked).toBeGreaterThan(1.2);
 });
 
+test("a thin border is still seen all around a box that is drawn small", async ({
+  page,
+}) => {
+  const { drawing } = await open(page, "rims");
+  await expect
+    .poll(async () => {
+      const inside = await rectOf(drawing, FILL.red);
+      const border = await rectOf(drawing, [0, 255, 0]);
+      return (
+        inside.width > 10 &&
+        border.width > inside.width &&
+        border.height > inside.height
+      );
+    })
+    .toBe(true);
+});
+
 const meets = ({ x, y, width, font }: Written, box: Rect) =>
   x < box.left + box.width &&
   x + width > box.left &&
