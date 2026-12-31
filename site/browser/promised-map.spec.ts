@@ -101,26 +101,41 @@ test("where the view goes beyond the graph the map holds both, and its frame is 
     .toEqual({ isWhole: true, isAllInFrame: true, drawn: 5 });
 });
 
-for (const [way, x, y] of [
-  ["right", 700, 0],
-  ["left", -700, 0],
-  ["down", 0, 420],
-  ["up", 0, -420],
+// The hand rests longer than the drawing library waits for another movement
+const rest = (page: Page) => () =>
+  page.evaluate(async () => {
+    const from = performance.now();
+    while (performance.now() - from < 250)
+      await new Promise((done) => requestAnimationFrame(done));
+  });
+
+// So far that no node is at the edge of the view, where it is seen in part
+for (const [way, x, y, left] of [
+  ["right", 700, 0, 1],
+  ["left", -700, 0, 1],
+  ["down", 0, 340, 2],
+  ["up", 0, -380, 3],
 ] as const)
   test(`where the graph is dragged partly out of view, to the ${way}, the map holds both and its frame is whole`, async ({
     page,
   }) => {
     await whole(page);
-    await drag(page, drawingOf(page), { x, y }, { x: 640, y: 600 });
+    await drag(
+      page,
+      drawingOf(page),
+      { x, y },
+      { x: x < 0 ? 1000 : 300, y: y < 0 ? 600 : 200 },
+      rest(page),
+    );
     await expect
       .poll(async () => {
         const { isWhole, onMap, isInFrameWhatIsSeen, drawn } = await seen(page);
-        return { isWhole, onMap, isInFrameWhatIsSeen, isPartOut: drawn < 5 };
+        return { isWhole, onMap, isInFrameWhatIsSeen, drawn };
       })
       .toEqual({
         isWhole: true,
         onMap: 5,
         isInFrameWhatIsSeen: true,
-        isPartOut: true,
+        drawn: left,
       });
   });

@@ -239,6 +239,8 @@ export async function drag(
   drawing: Locator,
   by: Spot,
   from: Spot = { x: 20, y: 20 },
+  // Before the button is let go: a view that still moves then goes on by itself, as far as the machine is fast
+  rest: () => Promise<void> = () => Promise.resolve(),
 ) {
   const box = (await drawing.boundingBox())!;
   const x = box.x + from.x;
@@ -248,6 +250,7 @@ export async function drag(
   // The drawing library starts a drag where the first movement ends, so that one is small, as a hand's is
   await page.mouse.move(x + Math.sign(by.x), y + Math.sign(by.y));
   await page.mouse.move(x + by.x, y + by.y, { steps: 10 });
+  await rest();
   await page.mouse.up();
 }
 
