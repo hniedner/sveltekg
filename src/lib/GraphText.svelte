@@ -41,7 +41,7 @@
     /** Whether it is to be open; undefined until the user or `goTo` has said */
     asked: boolean | undefined;
     onask: (open: boolean) => void;
-    /** There is no drawing beside it */
+    /** There is no drawing beside it, or was none before */
     alone: boolean;
   }
   const {

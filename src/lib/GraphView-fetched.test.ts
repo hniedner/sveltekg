@@ -277,13 +277,18 @@ test("a layout that cannot be loaded leaves the picture, tells the developer, an
   await vi.waitFor(() => expect(told).toEqual(["radial", "hierarchy"]));
 });
 
-// A guard: as when the drawing cannot be loaded
-test("a first layout that cannot be loaded is told of as a drawing that cannot be", async () => {
+// As when the drawing cannot be loaded, but that the next graph asks again
+test("a first layout that cannot be loaded is told of as a drawing that cannot be, until the next try", async () => {
   const logged = vi.spyOn(console, "error").mockImplementation(() => {});
   const page = await coldPage();
   page.fail("radial");
   const graph = await page.loadingGraph({ layout: "radial" });
   leaving.push(() => void graph.leave());
-  expect(await screen.findByText("The graph could not be drawn.")).toBeTruthy();
+  const failed = "The graph could not be drawn.";
+  expect(await screen.findByText(failed)).toBeTruthy();
   expect(logged).toHaveBeenCalledTimes(1);
+  page.mend("radial");
+  graph.graph.relayout();
+  await vi.waitFor(() => expect(graph.since().join()).toContain("show "));
+  expect(screen.queryByText(failed)).toBeNull();
 });

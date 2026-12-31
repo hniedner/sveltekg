@@ -321,9 +321,15 @@ export async function loadingGraph(props: Props = {}, on?: Browser) {
   const stage = await drawings(on);
   const all = { nodes, edges, label: "Anatomy", layout: "grid", ...props };
   const view = render(MapHost, all as { nodes: GraphNode[] });
+  const host = view.component as unknown as {
+    graph(): Methods;
+    set(more: Props): void;
+  };
   return {
     ...stage,
-    graph: (view.component as unknown as { graph(): Methods }).graph(),
+    graph: host.graph(),
+    /** The application changes its own state, which a handler may do */
+    set: (more: Props) => host.set(more),
     change: (more: Props) => view.rerender(more),
     leave: () => view.unmount(),
   };

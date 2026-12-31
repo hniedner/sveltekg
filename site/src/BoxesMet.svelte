@@ -139,6 +139,11 @@
         ...{ pointedEdge: "e", graphStyle: styleOf(200, "code") },
       },
     ],
+    // Of the first graph nothing is a box, and nothing of it is in the second one
+    late: () => [
+      { nodes: [dot("blue", [0, 0], "Of before")] },
+      { nodes: [box("Carcinoma of the bladder", [0, 0])] },
+    ],
     // The first arrow key goes to the box
     keys: () => [
       {

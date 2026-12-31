@@ -202,7 +202,7 @@ A directed edge between two nodes, named by their ids. `type` selects its style.
 
 > `readonly` `optional` **data?**: `unknown`
 
-The application's own; the component reads the columns that a rule of `graphStyle` names, and no other
+The application's own; the component reads the columns that a rule or a `box` of `graphStyle` names, and no other
 
 ##### id?
 
@@ -618,7 +618,7 @@ pass nodes of a type of its own that has these fields: every callback hands them
 
 > `readonly` `optional` **data?**: `unknown`
 
-The application's own; the component reads the columns that a rule of `graphStyle` names, and no other
+The application's own; the component reads the columns that a rule or a `box` of `graphStyle` names, and no other
 
 ##### id
 

@@ -9,7 +9,7 @@ export interface GraphNode {
   readonly label: string;
   /** Selects its style and its legend entry. The words for it are in `typeLabels` */
   readonly type?: string | undefined;
-  /** The application's own; the component reads the columns that a rule of `graphStyle` names, and no other */
+  /** The application's own; the component reads the columns that a rule or a `box` of `graphStyle` names, and no other */
   readonly data?: unknown;
 }
 
@@ -28,7 +28,7 @@ export interface GraphEdge {
   readonly label?: string | undefined;
   /** Selects its style and its legend entry, and what `hierarchy` ranks along */
   readonly type?: string | undefined;
-  /** The application's own; the component reads the columns that a rule of `graphStyle` names, and no other */
+  /** The application's own; the component reads the columns that a rule or a `box` of `graphStyle` names, and no other */
   readonly data?: unknown;
 }
 
