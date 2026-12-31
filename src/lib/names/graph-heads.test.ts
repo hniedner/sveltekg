@@ -13,7 +13,11 @@ function read(
   edges: string,
   widths: number[] = [],
   ranks: Naming["ranks"] = new Map(),
-  { parents = new Map<string, string>(), sizes = [] as number[] } = {},
+  {
+    parents = new Map<string, string>(),
+    sizes = [] as number[],
+    mark = undefined as "struck" | undefined,
+  } = {},
 ) {
   const data = graph(ids, edges);
   const places = new Map(
@@ -25,6 +29,7 @@ function read(
   });
   drawn.edges().forEach((key, i) => {
     drawn.setEdgeAttribute(key, "full", widths[i] ?? 1);
+    drawn.setEdgeAttribute(key, "mark", mark);
   });
   drawn.nodes().forEach((key, i) => {
     if (sizes[i]) drawn.setNodeAttribute(key, "size", sizes[i]);
@@ -44,6 +49,26 @@ test("what is kept free for the head of an arrow lies before its node, towards w
   expect(ox * dy - oy * dx).toBeCloseTo(0);
   expect(ox * dx + oy * dy).toBeGreaterThan(0);
   expect(Math.hypot(ox, oy) - r).toBeGreaterThanOrEqual(name("b").size - 0.001);
+});
+
+test("of a line that is struck its strokes are kept free too, at both its ends", () => {
+  const plain = read("a b", "a>b");
+  const { name, marks } = read("a b", "a>b", [], undefined, {
+    mark: "struck",
+  });
+  expect(plain.marks).toHaveLength(1);
+  expect(marks).toHaveLength(3);
+  const [head, ...strokes] = marks;
+  expect(strokes.map(({ x, y }) => [x, y])).toEqual(
+    ["a", "b"].map((id) => [name(id).x, name(id).y]),
+  );
+  const long = Math.hypot(100, 40);
+  // How far from the middle of their node, towards the other one
+  const [first, last] = strokes.map(
+    ({ ox, oy }, i) => ((ox * 100 + oy * 40) / long) * (i ? -1 : 1),
+  );
+  expect(first - strokes[0].r).toBeCloseTo(name("a").size);
+  expect(last - strokes[1].r).toBeCloseTo(name("b").size + 2 * head.r);
 });
 
 test("a wider line has a larger head, and its node is as far from it as that is long", () => {

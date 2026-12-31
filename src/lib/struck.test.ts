@@ -1,0 +1,174 @@
+// Where the strokes of a line stand that does not hold: on it and on no other one, whatever else ends at its nodes, and
+// at the size of the page on any screen. What they look like: site/browser/relation-marks.spec.ts
+import { afterEach, beforeAll, expect, test, vi } from "vitest";
+import { graph } from "../../test/graphs.ts";
+import type { GraphData } from "./data.ts";
+import { middleOf } from "./edge-line.ts";
+import { Keys, toGraph, type DrawnGraph } from "./graph.ts";
+import { runsOf } from "./layout/drawn.ts";
+import { arrange } from "./layout/layout.ts";
+import { fetched } from "./layout/loaded.ts";
+import type { Place, Places } from "./layout/place.ts";
+import { striking } from "./struck.ts";
+import { resolveStyles } from "./style.ts";
+import type { GraphStyle, LayoutOptions } from "./types.ts";
+
+beforeAll(() => fetched("hierarchy"));
+afterEach(() => void vi.unstubAllGlobals());
+
+const graphStyle: GraphStyle = { edgeTypes: { excludes: { mark: "struck" } } };
+const [WIDTH, HEIGHT] = [1000, 600];
+const onScreen = ({ x, y }: Place) => ({ x: WIDTH / 2 + x, y: HEIGHT / 2 - y });
+
+// `excluded`: the edge that does not hold, as "a>b"
+const dataOf = (ids: string, edges: string, excluded: string): GraphData => {
+  const data = graph(ids, edges);
+  const typeOf = (name: string) => (name === excluded ? "excludes" : "has");
+  return {
+    ...data,
+    edges: data.edges.map((edge) => ({
+      ...edge,
+      type: typeOf(`${edge.source}>${edge.target}`),
+    })),
+  };
+};
+
+/** Draws the strokes of a graph, and answers with the canvas and the ends of each of them */
+function drawn(shown: DrawnGraph, data: GraphData) {
+  const ends: Place[] = [];
+  const at = (x: number, y: number) => void ends.push({ x, y });
+  const context = new Proxy<Record<string, unknown>>(
+    { moveTo: at, lineTo: at },
+    { get: (of, name: string) => of[name] ?? (() => undefined) },
+  );
+  const canvas = document.createElement("canvas");
+  canvas.getContext = (() => context) as unknown as typeof canvas.getContext;
+  const listeners: (() => void)[] = [];
+  const sigma = {
+    getGraph: () => shown,
+    getDimensions: () => ({ width: WIDTH, height: HEIGHT }),
+    graphToViewport: onScreen,
+    getNodeState: () => ({}),
+    getEdgeState: () => ({}),
+    createCanvas: () => canvas,
+    on: (name: string, listener: () => void) =>
+      name === "afterRender" && listeners.push(listener),
+  };
+  const strike = striking(
+    sigma as unknown as Parameters<typeof striking>[0],
+    () => 1,
+    (styles) => styles,
+  );
+  strike(resolveStyles(data, { graphStyle }));
+  listeners.forEach((draw) => draw());
+  return { canvas, ends };
+}
+
+function graphOf(
+  data: GraphData,
+  places: Places,
+  style = graphStyle,
+  runOf = runsOf(data, {}),
+) {
+  const styles = resolveStyles(data, { graphStyle: style });
+  return toGraph(data, styles, places, new Keys(), {
+    runOf,
+    sight: { ground: "light", share: 1 },
+  });
+}
+
+const middle = (ends: readonly Place[]): Place => ({
+  x: ends.reduce((sum, { x }) => sum + x, 0) / ends.length,
+  y: ends.reduce((sum, { y }) => sum + y, 0) / ends.length,
+});
+
+// How far a place is from each line, by its ends
+function away(shown: DrawnGraph, from: Place): Record<string, number> {
+  const all = shown.mapEdges((_, edge, _s, _t, source, target) => {
+    const [a, b] = [onScreen(source), onScreen(target)];
+    const far = Array.from({ length: 401 }, (_, i) => {
+      const { x, y } = middleOf(a, b, edge, i / 400);
+      return Math.hypot(x - from.x, y - from.y);
+    });
+    return [`${edge.edge.source}>${edge.edge.target}`, Math.min(...far)];
+  });
+  return Object.fromEntries(all) as Record<string, number>;
+}
+
+// The strokes reach seven pixels to each side. Half way between two ranks lines may be nearer to each other than that
+const [REACH, HALF_WAY] = [7, 3];
+
+test.each<[string, string, string, string, number]>([
+  ["the only one at its target", "m p q r", "m>p m>q m>r", "m>p", REACH],
+  ["the only one at its source", "m p x y", "m>p x>p y>p", "m>p", REACH],
+  [
+    "the only one upwards from its source, which has others below it",
+    "m p x y c d e f",
+    "m>p x>p y>p c>m d>m e>m f>m",
+    "m>p",
+    REACH,
+  ],
+  [
+    "one of several at both ends",
+    "d1 d2 d3 f1 f2 f3 f4 f5 f6",
+    "d1>f1 d2>f1 d3>f1 d1>f2 d1>f3 d2>f4 d2>f5 d3>f6",
+    "d2>f1",
+    HALF_WAY,
+  ],
+])(
+  "in a hierarchy the strokes of a line that is %s are on that line and on no other",
+  (_, ids, edges, excluded, least) => {
+    const data = dataOf(ids, edges, excluded);
+    for (const direction of [
+      "BT",
+      "RL",
+    ] satisfies LayoutOptions["direction"][]) {
+      const laid = arrange(data, "hierarchy", { direction });
+      const shown = graphOf(data, laid.places, graphStyle, runsOf(data, laid));
+      const { ends } = drawn(shown, data);
+      expect(ends).toHaveLength(4);
+      const { [excluded]: own, ...others } = away(shown, middle(ends));
+      expect(own).toBeLessThan(1);
+      expect(Math.min(...Object.values(others))).toBeGreaterThan(least);
+    }
+  },
+);
+
+test.each([
+  ["circle", 2],
+  ["square", 2],
+  ["square", 32],
+  ["triangle", 8],
+] as const)(
+  "between two nodes with the shape %s and %i pixels between them the line has its strokes, in the middle",
+  (shape, gap) => {
+    const data = dataOf("a b", "a>b", "a>b");
+    const size = 40;
+    const places = new Map([
+      ["a", { x: 0, y: 0 }],
+      ["b", { x: 2 * size + gap, y: 0 }],
+    ]);
+    const shown = graphOf(data, places, {
+      ...graphStyle,
+      node: { shape, size },
+    });
+    const { ends } = drawn(shown, data);
+    expect(ends).toHaveLength(4);
+    expect(middle(ends).x).toBeCloseTo(WIDTH / 2 + size + gap / 2);
+  },
+);
+
+test("on a screen with more pixels than the page has, the canvas is as large as the drawing on the page", () => {
+  vi.stubGlobal("devicePixelRatio", 2);
+  const data = dataOf("a b", "a>b", "a>b");
+  const places = new Map([
+    ["a", { x: 0, y: 0 }],
+    ["b", { x: 200, y: 0 }],
+  ]);
+  const { canvas } = drawn(graphOf(data, places), data);
+  expect([canvas.width, canvas.height]).toEqual([2 * WIDTH, 2 * HEIGHT]);
+  expect([canvas.style.width, canvas.style.height]).toEqual([
+    `${WIDTH}px`,
+    `${HEIGHT}px`,
+  ]);
+});

@@ -104,20 +104,58 @@ interface Room {
   /** What the strokes and the head of the arrow take of it */
   readonly half: number;
   readonly head: number;
-  /** Fewer lines meet at its beginning than at its end */
-  readonly isFreeAtSource: boolean;
+  /** From its end to the middle of its bent part, or of all of it */
+  readonly middle: number;
 }
 
-// How far back from the end the middle of the strokes is: before the head, or where the line is too short for all, in the
-// middle between the nodes. Lines that end at one node come together before it, and nobody could tell whose strokes there
-// are: they are at the other end then
-function farIn(room: Room, gap: number): number | undefined {
+/** Where near a node a line runs by itself */
+type Alone = Partial<Record<"source" | "target", boolean>>;
+
+// How far back from the end the middle of the strokes is: before the head. Where other lines join this one there nobody
+// could tell whose strokes they are: they are at its beginning then, or if it is joined there too, half way. On a line
+// that is too short for all they are in the middle between the nodes, however little of it is seen
+function farIn(room: Room, gap: number, alone: Alone): number {
   const { long, source, target, half, head } = room;
-  const free = long - source - target;
-  if (free <= 0) return undefined;
   const usual = target + head + gap + half;
-  if (usual + half + gap > long - source) return target + free / 2;
-  return room.isFreeAtSource ? long - source - gap - half : usual;
+  if (usual + half + gap > long - source) return (long + target - source) / 2;
+  if (alone.target) return usual;
+  return alone.source ? long - source - gap - half : room.middle;
+}
+
+// The lines that run together near a node: those along the ranks that leave it to the same side, or all others
+const sideOf = (
+  key: string,
+  { ranks, path }: DrawnEdge,
+  at: Place,
+  to: Place,
+) =>
+  path === "ranks"
+    ? `${key} ${Math.sign(to[ranks!.along] - at[ranks!.along])} ${ranks!.along}`
+    : key;
+
+/** Answers near which of its nodes a line runs by itself, or beside no other than those to the same node */
+function togetherIn(graph: DrawnGraph): (key: string) => Alone {
+  const others = new Map<string, string | undefined>();
+  const meet = (side: string, other: string) =>
+    others.set(
+      side,
+      !others.has(side) || others.get(side) === other ? other : undefined,
+    );
+  graph.forEachEdge((_, edge, source, target, from, to) => {
+    meet(sideOf(source, edge, from, to), target);
+    meet(sideOf(target, edge, to, from), source);
+  });
+  return (key) => {
+    const edge = graph.getEdgeAttributes(key);
+    const [source, target] = graph.extremities(key);
+    const [from, to] = [source, target].map((node) =>
+      graph.getNodeAttributes(node),
+    );
+    return {
+      source: others.get(sideOf(source, edge, from, to)) !== undefined,
+      target: others.get(sideOf(target, edge, to, from)) !== undefined,
+    };
+  };
 }
 
 // Of a square the corners are further out
@@ -135,6 +173,7 @@ interface Painting {
   readonly share: number;
   /** Closer the strokes stay as they are, further out they shrink with the heads */
   readonly size: number;
+  readonly aloneAt: (key: string) => Alone;
   /** Of the strokes that are in the path by now */
   color?: string;
 }
@@ -187,18 +226,21 @@ function paint(painting: Painting, key: string, edge: DrawnEdge): void {
   const tip = () =>
     ((edge.loopRadius ?? 0) / 2) * radiusIn(sigma, source, share);
   const way = isLoop ? around(from, tip()) : wayOf(from, to, edge);
+  const long = longOf(way);
   const far = farIn(
     {
-      long: longOf(way),
+      long,
       source: isLoop ? radius : radiusOf(sigma, source, share),
       target: radius,
       half: halfOfStrokes(reach, size),
       head: headOf(radius, width),
-      isFreeAtSource: graph.degree(source) < graph.degree(target),
+      // The bent part is in the middle of those pieces
+      middle:
+        edge.path === "ranks" ? longOf(way.slice(way.length >> 1)) : long / 2,
     },
     GAP * size,
+    painting.aloneAt(key),
   );
-  if (far === undefined) return;
   inColour(painting, ofEdge("color")(edge, state));
   strike(painting, way, far, reach, size);
 }
@@ -214,6 +256,8 @@ function cleared(
   // Which clears it too
   canvas.width = Math.round(width * ratio);
   canvas.height = Math.round(height * ratio);
+  // The library sizes it only with the drawing, which may be long after it is made
+  Object.assign(canvas.style, { width: `${width}px`, height: `${height}px` });
   context.scale(ratio, ratio);
 }
 
@@ -234,6 +278,7 @@ function begin(sigma: Seen, share: () => number, isAny: () => boolean): void {
     const painting: Painting = {
       ...{ sigma, context, share: now },
       size: Math.min(1, now),
+      aloneAt: togetherIn(sigma.getGraph()),
     };
     context.lineWidth = Math.max(1, INK * painting.size);
     context.beginPath();

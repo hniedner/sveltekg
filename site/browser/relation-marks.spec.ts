@@ -285,6 +285,19 @@ test("on a dark ground the strokes have the line's colour for it", async ({
   expect(errors).toEqual([]);
 });
 
+test.describe("on a screen with two pixels to one of the page", () => {
+  test.use({ deviceScaleFactor: 2 });
+  test("a mark that is given later has its strokes on the lines", async ({
+    page,
+  }) => {
+    const { drawing, bare, toggle, errors } = await open(page);
+    const before = await bare();
+    await toggle();
+    await expectStrokes(drawing, before, ["thin", "usual", "wide"]);
+    expect(errors).toEqual([]);
+  });
+});
+
 // Where they come together no line can be told from another, nor whose strokes there are
 for (const layout of ["hierarchy", "radial"])
   test(`struck lines that come together before they end at one node each have strokes at their other end (${layout})`, async ({
