@@ -100,6 +100,20 @@ function begun<Made>(
   }
 }
 
+interface Inner {
+  readonly internals: { readonly nodeStyleAnalysis: { dependency: string } };
+  readonly edgeStyleAnalysis: { dependency: string };
+}
+
+// Sigma takes for granted that a style that is a function reads the state of the whole graph, and asks for all of them
+// again whenever that changes, as at each turn of the wheel and each hovered node. Ours read the item's own state alone
+function ofItems<Made>(sigma: Made): Made {
+  const inner = sigma as unknown as Inner;
+  inner.internals.nodeStyleAnalysis.dependency = "item-state";
+  inner.edgeStyleAnalysis.dependency = "item-state";
+  return sigma;
+}
+
 export const newSigma = (
   library: Library,
   graph: DrawnGraph,
@@ -109,10 +123,8 @@ export const newSigma = (
   cursor: () => string,
   primitives: Primitives,
 ) =>
-  begun(
-    library,
-    primitives,
-    (Ahead) =>
+  begun(library, primitives, (Ahead) =>
+    ofItems(
       new Ahead(graph, container, {
         settings: {
           // A container that is hidden or not laid out yet has no size; an observer follows it
@@ -149,6 +161,7 @@ export const newSigma = (
         },
         customEdgeState: { muted: false, selected: false, pointed: false },
       }),
+    ),
   );
 export type Drawn = ReturnType<typeof newSigma>;
 
