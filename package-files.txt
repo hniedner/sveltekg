@@ -32,6 +32,8 @@ package/dist/box/bounds.d.ts
 package/dist/box/bounds.js
 package/dist/box/box.d.ts
 package/dist/box/box.js
+package/dist/box/check.d.ts
+package/dist/box/check.js
 package/dist/box/drawn.d.ts
 package/dist/box/drawn.js
 package/dist/box/lines.d.ts
