@@ -274,7 +274,7 @@ column, and then either `values` has a style for each value, or `domain` and `ra
 Here the type gives the shape, the status the colour and the uses the size. Give each field to one of them: two rules for one field hide each other, for the later one wins.
 
 - **A column** is a field of your node or edge if that is a text, a number, a boolean or a BigInt, else the field of that name in its `data`. So an `id`, `label` or `type`
-  in `data` is not reached where the node has its own. A field that is there with `null` counts as missing, and `data` is asked. The component reads the columns that a rule names, and no other.
+  in `data` is not reached where the node has its own. A field that is there with `null` counts as missing, and `data` is asked. The component reads the columns that a rule or the `noteBy` of a box names, and no other.
 - **Values** are compared as text: 1 and `"1"` are one, and `true` is `"true"`. A value without a style, a missing one, a date, an object or a list leaves the style that is there. For a node with
   several values make a column of your own, say `several`.
 - **A scale** takes numbers and texts such as `"12"`, `"-0.5"` or `"1e5"`. Beyond its ends it holds the end. Colours are mixed in between.
@@ -608,8 +608,8 @@ that is still loading.
   let edges = $state.raw<GraphEdge[]>([]);
   let graph = $state<GraphView>();
 
-  const keyOf = ({ source, target, type, label }: GraphEdge) =>
-    JSON.stringify([source, target, type, label]);
+  const keyOf = ({ id, source, target, type, label }: GraphEdge) =>
+    JSON.stringify([id, source, target, type, label]);
 
   async function open({ id }: GraphNode) {
     const more: { nodes: GraphNode[]; edges: GraphEdge[] } = await load(id);
@@ -824,7 +824,7 @@ The application holds the state and passes it in: a click selects nothing by its
 
 Give `GraphSearch` the `edges` and `onchooseedge` too, and it finds both. An edge is found by its `label` and by its `type`, in
 the words of `typeLabels` where there are some, and by a query that runs on from one part of its line to the next: "part of
-hea" finds "Heart valve → part of → Heart". A node's name alone does not bring the node's edges. An edge has no id: you get
+hea" finds "Heart valve → part of → Heart". A node's name alone does not bring the node's edges. You get
 your own object.
 
 ```svelte
@@ -856,7 +856,7 @@ your own object.
 <GraphView bind:this={graph} {nodes} {edges} {selected} label="Anatomy" />
 ```
 
-Both nodes are then marked and in view. Nothing marks the line itself. Where there is no drawing `fitNodes` does nothing: the
+Both nodes are then marked and in view. To mark the line itself, give the edges an `id` and pass that as `selectedEdges`. Where there is no drawing `fitNodes` does nothing: the
 two are marked in the text, and the focus stays in the field. Where `showEdge` hides some edges, pass
 `edges.filter(isEdgeShown)`; those of a node that is not in `nodes` are left out by themselves.
 
@@ -1140,14 +1140,16 @@ about 156 kB, is loaded when a graph is shown, and with it the layout that the g
 `grid` and `concentric` come with the drawing. A layout is loaded once for all graphs of the page. What
 [boxes](#boxes-with-their-names-inside) need, about 3 kB, is loaded the same way when a graph's data first have one, and
 a first picture waits for it.
-Unlike a layout's, this request is waited for by everything, new data, filters and styles too. Where it fails, a graph
-that is shown stays as it is, and the next change or `relayout()` asks again; without any picture the graph says that it
-could not be drawn. The graph as text has the new data by then, and only a development build tells of the failure, in the
-console.
+Unlike a layout's, this request is waited for by everything, new data, filters and styles too: until the answer the
+picture of before stands, marked as busy, and a click on it hands over what it shows. Where other data are those of another
+user, put a `{#key}` around the graph. Where it fails, the graph says that it could not be drawn, since that picture may
+show what is gone or hidden by now. The graph as text has the new data, `toPng()` is rejected, and a development build tells
+of the failure in the console. The next change of the data, the styles or the layout, or `relayout()`, asks again. The text, which is open by then, stays open.
 
 In Safari there is one failure that no later request mends. Your bundler may put a module that two of these files share
 into a third file. If that third one fails to load once, as in a moment without a connection, Safari does not fetch it
-again until the page is loaded anew, while Chrome and Firefox do. The graph that is shown stays. The same holds for two
+again until the page is loaded anew, while Chrome and Firefox do. With a layout, the graph that is shown stays; with boxes,
+it says that it could not be drawn. The same holds for two
 components of your own that both load `GraphView` later, by `import()`: put them into one file, or have your message
 offer to load the page anew.
 
@@ -1161,7 +1163,7 @@ Where a layout cannot be loaded, as offline or on an old page after a new deploy
 build tells once in the console, the graph goes on in the layout that stood in, and what was asked of the view is done on
 it. The layout is asked for again when you give another layout or other options, or call `relayout()`; not by data,
 filters, styles or a resize. A layout of your own that fails where `force` cannot be loaded leaves the last picture, and
-`ondataissue` hears of `failed-layout`. Without any picture the graph says that it could not be drawn, and that is final: only a new `GraphView` tries again, in Safari perhaps only a page loaded anew. So that pages that
+`ondataissue` hears of `failed-layout`. Without any picture the graph says that it could not be drawn, and the next change of the data, the styles or the layout, or `relayout()`, asks again, also from within that handler. Limit how often a handler calls `relayout()`: offline, each call fails anew. In Safari perhaps only a page loaded anew helps. So that pages that
 are open can still load a layout, keep the files of the last deployment for a while.
 
 It is drawn with WebGL2 by [sigma](https://www.sigmajs.org/), for graphs of a few thousand nodes. On a fast Mac 2,000 are on the screen

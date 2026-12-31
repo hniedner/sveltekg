@@ -22,6 +22,8 @@ interface InPage {
     zoomOut(): void;
     fitNodes(ids: readonly string[]): void;
     flyTo(id: string): void;
+    relayout(): void;
+    toPng(): Promise<Blob>;
   };
 }
 
@@ -224,4 +226,33 @@ test("the keyboard brings all of a box into view, inside a ring with the box's o
     .boundingBox())!;
   expect(width).toBeGreaterThan(3 * height);
   await expect(button).toHaveCSS("border-top-left-radius", "8px");
+});
+
+test("where boxes cannot be loaded for a graph that is shown, its picture goes, and the graph is back with the next try", async ({
+  page,
+}) => {
+  const failed = page.getByText("The graph could not be drawn.");
+  // The layout is the page's own: all that is fetched after the first picture is for boxes
+  const { drawing, red } = await open(page, "late");
+  let refused = 0;
+  await page.route(/\.js$/, (route) => {
+    refused += 1;
+    return route.abort();
+  });
+  await change(page);
+  await expect(failed).toBeVisible();
+  expect(refused).toBeGreaterThan(0);
+  await expect(drawing).toHaveCount(0);
+  await expect(page.getByText("Of before")).toHaveCount(0);
+  const saved = page.evaluate(() =>
+    (window as unknown as InPage).graph.toPng().then(
+      () => "a picture",
+      (error: Error) => error.message,
+    ),
+  );
+  expect(await saved).toMatch(/could not be loaded/);
+  await page.unroute(/\.js$/);
+  await page.evaluate(() => (window as unknown as InPage).graph.relayout());
+  await expect(failed).toHaveCount(0);
+  await expect.poll(async () => (await red()).width).toBeGreaterThan(40);
 });

@@ -11,7 +11,7 @@ import type { GraphData } from "./data.ts";
 import { resolve } from "./layout/auto.js";
 import { fetched, lacking, loaded, type Part } from "./layout/loaded.js";
 import type { Positions } from "./layout/positions.ts";
-import { moveOn, NO_WISH, present, type Shown, type View } from "./present.js";
+import { NO_WISH, present, type Shown, type View } from "./present.js";
 import type { Stage } from "./stage.ts";
 import type {
   GraphLayout,
@@ -19,7 +19,7 @@ import type {
   LayoutOptions,
   ResolvedLayout,
 } from "./types.ts";
-import type { Waiting } from "./waiting.svelte.ts";
+import type { Missing, Waiting } from "./waiting.svelte.ts";
 import type { Wishes } from "./wishes.ts";
 
 /** A layout with its options, as an update is given them */
@@ -38,8 +38,6 @@ export interface Update {
   readonly shown?: Shown;
   /** What is asked for is on its way */
   readonly isHeld: boolean;
-  /** There is no picture, nor will there be one: what it needs could not be loaded */
-  readonly isFailed?: boolean;
 }
 
 const valuesOf = ({ hierarchyTypes, direction, center }: LayoutOptions) =>
@@ -57,6 +55,7 @@ type Seeing = Pick<View, "data" | "visible" | "styles"> & {
 export class Turns {
   readonly #waiting: Waiting;
   readonly #wishes: Wishes;
+  readonly #missing: Missing;
   // What is on its way for the latest changes, and what could not be loaded
   #wanted: Wanted | undefined;
   #refused: { readonly turn: Turn; readonly parts: Set<Part> } | undefined;
@@ -66,14 +65,11 @@ export class Turns {
   #drawn: Turn | undefined;
   #stood: ResolvedLayout | undefined;
   #sizer: Sizer | undefined;
-  // What was drawn last, which goes on where what boxes need cannot be loaded
-  #last: { readonly turn: Turn; readonly view: Seeing } | undefined;
-  // For which the file of the boxes was asked for in vain
-  #without: { readonly boxes: BoxStyles; readonly turn: Turn } | undefined;
 
-  constructor(waiting: Waiting, wishes: Wishes) {
+  constructor(waiting: Waiting, wishes: Wishes, missing: Missing) {
     this.#waiting = waiting;
     this.#wishes = wishes;
+    this.#missing = missing;
   }
 
   /** Asks for the layout of the first picture, beside the drawing */
@@ -93,8 +89,7 @@ export class Turns {
   ): Update {
     const { drawing, positions } = stage;
     const { draws, isHeld } = this.#planned(positions, view, turn);
-    if (!draws) return this.#stayed(stage, shown, isHeld, isStill);
-    this.#last = { turn: draws, view };
+    if (!draws) return this.#none(isHeld);
     this.#waiting.still = isStill();
     // Taken before: what is drawn may have the application ask for more, which is for the next time
     const wish = isHeld ? NO_WISH : this.#wishes.take();
@@ -110,7 +105,8 @@ export class Turns {
     return { shown: next, isHeld };
   }
 
-  // No picture without its boxes: what they need is waited for first
+  // No picture without its boxes: what they need is waited for first. Where it cannot be loaded there is none, and none
+  // of before either, whose nodes may be gone or hidden by now
   #planned(
     positions: Positions,
     { data, boxes }: Pick<Seeing, "data" | "boxes">,
@@ -118,44 +114,18 @@ export class Turns {
   ) {
     const part = boxes.isAny ? lacking("boxes") : undefined;
     if (!part) return this.#plan(positions, data, turn);
-    return { draws: undefined, isHeld: this.#askForBoxes(part, boxes, turn) };
+    return { draws: undefined, isHeld: this.#wait(part, turn) };
   }
 
-  #wasInVain(boxes: BoxStyles, turn: Turn): boolean {
-    const last = this.#without;
-    return last?.boxes === boxes && isSame(last.turn, turn);
-  }
-
-  // Once for the same graph and layout, unless it is to be laid out anew: a wish of the view does not ask again
-  #askForBoxes(part: Part, boxes: BoxStyles, turn: Turn): boolean {
-    const isHeld = !this.#wasInVain(boxes, turn) && this.#wait(part, turn);
-    if (!isHeld) {
-      this.#refused?.parts.delete(part);
-      this.#without = { boxes, turn };
-    }
-    return isHeld;
-  }
-
-  // Nothing new is drawn. A picture that waits for the answer of its layout still takes that, and on one that waits for
-  // nothing what is asked of the view is done all the same
-  #stayed(
-    stage: Stage,
-    shown: Shown | undefined,
-    isHeld: boolean,
-    isStill: () => boolean,
-  ): Update {
-    if (isHeld || !shown) return { isHeld, isFailed: !isHeld };
-    const last = this.#last;
-    if (last && stage.positions.awaited)
-      return this.draw(stage, last.turn, last.view, shown, isStill);
-    this.#moveOn(stage, shown, isStill());
+  #none(isHeld: boolean): Update {
+    if (!isHeld) this.fail();
     return { isHeld };
   }
 
-  #moveOn(stage: Stage, shown: Shown, still: boolean): void {
-    const wish = { ...this.#wishes.take(), still };
-    moveOn(stage.drawing, shown, wish);
-    if (this.#wishes.did(stage, wish, shown)) this.#waiting.came();
+  /** There is no picture, for what it needs could not be loaded. The next graph asks for that again, and begins anew */
+  fail(say?: () => void): void {
+    this.#refused = this.#drawn = undefined;
+    this.#missing.isForNow(say);
   }
 
   // The boxes in the font of now, and what the application's layout is told
@@ -260,12 +230,12 @@ export class Turns {
 
   /** What could not be loaded is asked for again */
   forgive(): void {
-    this.#refused = this.#without = undefined;
+    this.#refused = undefined;
+    this.#missing.again();
   }
 
   /** The drawing is gone: what arrives now does nothing */
   end(): void {
-    this.#last = undefined;
     this.#want(undefined);
   }
 

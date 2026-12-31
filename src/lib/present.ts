@@ -110,17 +110,6 @@ function move(
   if (wish.zoom !== 0) drawing.zoom(wish.zoom, still);
 }
 
-/** What is asked of the view, done on a picture that stays as it is. Zooms are the wishes' own (wishes.ts) */
-export function moveOn(
-  drawing: Moves,
-  { data, positions }: Shown,
-  wish: Wish,
-): void {
-  if (wish.whole) drawing.fit(positions);
-  const view = { data, visible: data };
-  move(drawing, view, positions, { ...wish, zoom: 0 });
-}
-
 export const isShown = (shown: Shown | undefined, now: Shown) =>
   shown?.data === now.data && shown.positions === now.positions;
 

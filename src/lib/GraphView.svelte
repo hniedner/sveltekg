@@ -29,7 +29,7 @@
   import type { GraphEdge, GraphNode, PictureOptions } from "./types.ts";
   import { hiddenTypes, issuesOf, noneOf, visibleData } from "./visible.js";
   import { Turns } from "./turns.js";
-  import { Waiting } from "./waiting.svelte.js";
+  import { Missing, Waiting } from "./waiting.svelte.js";
   import { webGL2 } from "./webgl.js";
   import { Wishes } from "./wishes.js";
 
@@ -111,7 +111,7 @@
   const wake = () => untrack(() => (asked = {}));
   const wishes = new Wishes();
   // No drawing at all, or one the browser has taken away for now
-  let without = $state<"unsupported" | "failed">();
+  const missing = new Missing(() => [data, looks.boxes, sameLayout, options]);
   // The browser draws without a graphics card: each picture takes long
   let slow = $state(false);
   const isStill = () => slow || prefersStill();
@@ -121,7 +121,7 @@
   let text = $state<{ goTo(id: string): Promise<void> }>();
   let view = $state<HTMLElement>();
   const none = $derived(noneOf(data, visible));
-  const notice = $derived(none || (without ?? (lost && "lost")));
+  const notice = $derived(none || (missing.why ?? (lost && "lost")));
   let shown: Shown | undefined;
   let resolved = $state<ReturnType<typeof laidBy>>();
   const waiting = new Waiting({
@@ -129,7 +129,7 @@
     lost: () => lost,
     came: wake,
   });
-  const turns = new Turns(waiting, wishes);
+  const turns = new Turns(waiting, wishes, missing);
 
   // Untracked: an application may call the methods from an effect of its own
   function ask(more: Partial<Wish>): void {
@@ -214,7 +214,7 @@
       answered: wake,
       seen: (isOther) => wishes.seen(isOther) && wake(),
       ready: (now) => (stage = now),
-      failed: () => (without = "failed"),
+      failed: () => missing.is("failed"),
     });
     untrack(() => turns.ahead(data, { layout: sameLayout, options }));
     return () => {
@@ -231,7 +231,7 @@
     const given = webGL2();
     slow = given === "slow";
     if (given !== "none") return begin(container);
-    without = "unsupported";
+    missing.is("unsupported");
   });
 
   const tell = teller(() => own(ondataissue));
@@ -239,13 +239,14 @@
   // Before the effect below: the first picture has them that way
   $effect(() => stage?.drawing.setLabels(labelWayOf(labels)));
 
+  missing.follow(() => stage);
+
   // Nothing of what stands for a layout that has yet to answer or to be loaded
   function report(positions: Stage["positions"], isHeld: boolean): void {
-    if (positions.awaited) return;
-    tell(data, positions.issues);
     // With no picture to be seen it is as when the drawing cannot be loaded
-    if (positions.isBare) without = "failed";
-    else if (!isHeld) resolved = laidBy(positions);
+    if (positions.isBare) return turns.fail(() => tell(data, positions.issues));
+    tell(data, positions.issues);
+    if (!isHeld) resolved = laidBy(positions);
   }
 
   // Brings the drawing to the data of now, by the layout that there is for them
@@ -255,8 +256,8 @@
     const next = turns.draw(now, turn, view, shown, isStill);
     if (next.shown) {
       [shown, drawn, drawnData] = [next.shown, now.drawing, next.shown.data];
-      report(now.positions, next.isHeld);
-    } else if (next.isFailed) without = "failed";
+      if (!now.positions.awaited) report(now.positions, next.isHeld);
+    }
   }
 
   $effect(() => {
@@ -268,7 +269,7 @@
   // Where there is no drawing the text takes what is asked for, as soon as it is there
   $effect(() => {
     void asked;
-    if (!without || !text) return;
+    if (!missing.why || !text) return;
     const { to } = wishes.take();
     if (isOne(to)) void untrack(() => text!.goTo(to));
   });
@@ -310,14 +311,14 @@
   // With the last node, or with the drawing, goes what may hold the focus: of other data the text itself passes it on
   const isBare = $derived(none || visible.nodes.length === 0);
   $effect.pre(() => {
-    if (view && (isBare || without)) passFocusOn(view);
+    if (view && (isBare || missing.why)) passFocusOn(view);
   });
 </script>
 
 <div bind:this={view} class="skg" role="group" aria-label={label}>
   <GraphNotices {words} notice={notice || (slow && "slow")} {arranging} />
   {#if !none}
-    {#if !without}
+    {#if !missing.why}
       <GraphStage
         {words}
         {controls}
@@ -366,7 +367,7 @@
       onclick={onnodeclick && clicks.click}
       onmenu={menus.node}
       asked={textAsked}
-      alone={without !== undefined}
+      alone={missing.was}
       onask={(now: boolean) => (textAsked = now)}
     />
   {/if}
