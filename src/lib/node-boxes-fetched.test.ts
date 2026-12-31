@@ -78,3 +78,30 @@ test("a graph that is gone while what boxes need is on its way draws nothing and
   expect(graph.since()).toEqual(["destroy"]);
   expect(logged).not.toHaveBeenCalled();
 });
+
+test("once it is refused, what is asked of the view is done on the graph that stands, and the file is not asked for again", async () => {
+  const page = await coldPage();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const nodes = [...props.nodes, { id: "b", label: "Lung" }];
+  const graph = await page.drawnGraph({ ...unboxed, nodes });
+  page.fail("boxes", 1);
+  await graph.change({ graphStyle: props.graphStyle });
+  await ticks();
+  page.flushSync();
+  graph.since();
+  const { graph: view } = graph;
+  const asks = [
+    () => view.zoomIn(),
+    () => view.fit(),
+    () => view.flyTo("b"),
+    () => view.fitNodes(["a"]),
+  ];
+  for (const ask of asks) {
+    ask();
+    page.flushSync();
+    await ticks();
+    page.flushSync();
+  }
+  expect(graph.since()).toEqual(["zoom 1", "fit", "glide to b", "fit a"]);
+  expect(page.requests("boxes")).toBe(1);
+});

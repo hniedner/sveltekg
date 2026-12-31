@@ -10,7 +10,7 @@ import type { GraphData } from "./data.ts";
 import { resolve } from "./layout/auto.js";
 import { fetched, lacking, loaded, type Part } from "./layout/loaded.js";
 import type { Positions } from "./layout/positions.ts";
-import { NO_WISH, present, type Shown, type View } from "./present.js";
+import { moveOn, NO_WISH, present, type Shown, type View } from "./present.js";
 import type { Stage } from "./stage.ts";
 import type {
   GraphLayout,
@@ -63,6 +63,8 @@ export class Turns {
   #drawn: Turn | undefined;
   #stood: ResolvedLayout | undefined;
   #sizer: Sizer | undefined;
+  // Of which the file of the boxes was asked for in vain
+  #without: BoxStyles | undefined;
 
   constructor(waiting: Waiting, wishes: Wishes) {
     this.#waiting = waiting;
@@ -86,7 +88,7 @@ export class Turns {
   ): Update {
     const { drawing, positions } = stage;
     const { draws, isHeld } = this.#planned(positions, view, turn);
-    if (!draws) return { isHeld };
+    if (!draws) return this.#stayed(stage, shown, isHeld, isStill);
     this.#waiting.still = isStill();
     // Taken before: what is drawn may have the application ask for more, which is for the next time
     const wish = isHeld ? NO_WISH : this.#wishes.take();
@@ -110,10 +112,33 @@ export class Turns {
   ) {
     const part = boxes.isAny ? lacking("boxes") : undefined;
     if (!part) return this.#plan(positions, data, turn);
-    const isHeld = this.#wait(part, turn);
-    // Refused this once: the next change asks again
-    if (!isHeld) this.#refused?.parts.delete(part);
-    return { draws: undefined, isHeld };
+    return { draws: undefined, isHeld: this.#askForBoxes(part, boxes, turn) };
+  }
+
+  // Once for the same graph, unless it is to be laid out anew: a wish of the view does not ask again
+  #askForBoxes(part: Part, boxes: BoxStyles, turn: Turn): boolean {
+    const isAsked = boxes !== this.#without || this.#wishes.isAnew;
+    const isHeld = isAsked && this.#wait(part, turn);
+    if (!isHeld) {
+      this.#refused?.parts.delete(part);
+      this.#without = boxes;
+    }
+    return isHeld;
+  }
+
+  // Nothing is drawn: on a picture that stands, and waits for nothing, what is asked of the view is done all the same
+  #stayed(
+    stage: Stage,
+    shown: Shown | undefined,
+    isHeld: boolean,
+    isStill: () => boolean,
+  ): Update {
+    if (!isHeld && shown) {
+      const wish = { ...this.#wishes.take(), still: isStill() };
+      moveOn(stage.drawing, shown, wish);
+      if (this.#wishes.did(stage, wish, shown)) this.#waiting.came();
+    }
+    return { isHeld };
   }
 
   // The boxes in the font of now, and what the application's layout is told

@@ -333,3 +333,32 @@ test.each([
   );
   expect(calls).toEqual(expected);
 });
+
+test.each<[string, object, string[]]>([
+  ["stand", {}, ["restyle", "arrived"]],
+  ["are on their way", { moving: {} }, ["restyle"]],
+])(
+  "boxes of other sizes in nodes that %s: the view is told only where nothing moves",
+  (_, movement, expected) => {
+    const calls: string[] = [];
+    const call = (name: string) => () => void calls.push(name);
+    const drawing = {
+      ...{ stay: call("stay"), show: call("show"), restyle: call("restyle") },
+      ...{ fit: call("fit"), fitTo: call("fit some"), zoom: call("zoom") },
+      ...{ jumpTo: call("jump"), glideTo: call("glide") },
+      place: call("arrived"),
+    };
+    const places = {
+      ...{ forget: call("forget"), update: () => stay, settle: () => false },
+      ...{ runOf: () => ({}), ...movement },
+    };
+    const styles = {
+      ...resolveStyles(data, {}),
+      sized: { key: "other" },
+    } as unknown as ReturnType<typeof resolveStyles>;
+    const view = { data, visible: data, styles, layout: "grid" as const };
+    const before = { ...shown, sizes: "one" };
+    present(drawing, places, before, { ...view, layoutOptions: {} }, no);
+    expect(calls).toEqual(expected);
+  },
+);
