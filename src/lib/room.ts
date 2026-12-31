@@ -7,6 +7,8 @@ export const PADDING = 30;
 const FREE = 8;
 // How much smaller a graph is drawn for its names, at most
 const SHARE = 1 / 2;
+// The same for what is firm
+const FIRM = 1 / 5;
 const TRIES = 16;
 
 // Of the other side, for one of no length
@@ -23,7 +25,7 @@ export interface End {
   readonly up: number;
   readonly down: number;
   readonly from: number;
-  /** The graph is drawn smaller for it, if need be */
+  /** The graph is drawn somewhat smaller for it, if need be */
   readonly isFirm?: boolean;
 }
 
@@ -172,11 +174,21 @@ function boxFor(
 
 const isFirm = (end: End) => end.isFirm === true;
 
-// At most this zoom, at which all that is firm is in view
-function firmZoom(box: Box, view: Sides, shown: readonly End[], zoom: number) {
+// The zoom, or a smaller one at which all that is firm is in view too. In a view that is too low for it, as one that is
+// little higher than a row of boxes, the graph is seen as if nothing were
+function firmly(
+  box: Box,
+  view: Sides,
+  shown: readonly End[],
+  zoom: number,
+): { readonly zoom: number; readonly shown: readonly End[] } {
   const firm = shown.filter(isFirm);
-  if (firm.length === 0) return zoom;
-  return largest([...cornersOf(box), ...firm], view, zoom * (1 - SHARE), zoom);
+  if (firm.length === 0) return { zoom, shown };
+  const all = [...cornersOf(box), ...firm];
+  const least = zoom * (1 - FIRM);
+  return middleFor(all, view, least)
+    ? { zoom: largest(all, view, least, zoom), shown }
+    : { zoom, shown: shown.filter((end) => !isFirm(end)) };
 }
 
 // Whether the library is left to fit the box, as there is nothing to make room for
@@ -209,8 +221,8 @@ export function withRoom(
     height: view.height - 2 * PADDING,
   });
   const wished = Math.min(most, fill);
-  const shown = ends(wished).filter(({ from }) => from <= wished);
-  const zoom = firmZoom(box, view, shown, wished);
+  const all = ends(wished).filter(({ from }) => from <= wished);
+  const { zoom, shown } = firmly(box, view, all, wished);
   // The library alone shows the box a little smaller than `fill`, which letters to scale would tell
   return isLeft(shown, zoom === fill, isScaled)
     ? box

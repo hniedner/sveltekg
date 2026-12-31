@@ -14,7 +14,7 @@ import { followSize } from "./follow-size.js";
 import { labels, named } from "./labels.js";
 import { keepSingles } from "./legible.js";
 import { clickable, marking } from "./marking.js";
-import { buttonsOver, coversOf } from "./covers.js";
+import { coversOf } from "./covers.js";
 import { dressed } from "./dress.js";
 import { striking } from "./struck.js";
 import { pictures } from "./picture.js";
@@ -29,7 +29,7 @@ function make(
   graph: DrawnGraph,
   container: HTMLElement,
   keys: Keys,
-  written: () => Pick<ReturnType<typeof labels>, "ends" | "reach">,
+  written: () => Pick<ReturnType<typeof labels>, "ends" | "reach" | "buttons">,
   isDashed: boolean,
 ) {
   // Sigma asks for it when it is made, before there is a view
@@ -60,7 +60,7 @@ function make(
     keys,
     (...asked) => written().ends(...asked),
     (...asked) => written().reach(...asked),
-    () => buttonsOver(container),
+    () => written().buttons(),
   );
   share = seen.share;
   sigma.on("afterRender", () => singles.drawn());

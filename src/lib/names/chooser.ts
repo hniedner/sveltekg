@@ -116,6 +116,11 @@ export class Chooser {
     return this.#isStale;
   }
 
+  /** Whether the nodes are at their places */
+  get areThere(): boolean {
+    return this.#movement.arrived;
+  }
+
   moved(now: Movement): void {
     this.#movement = now;
     this.#naming = now.naming ?? this.#naming;

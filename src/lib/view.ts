@@ -152,11 +152,14 @@ function scaler(
     const box = withSides(withBoxes(graph, withBulges(graph, boxOf(places))));
     // Before it is measured, which sigma does by its box
     sigma.setCustomBBox(box);
-    const [over, middle] = [buttons(), middleOf(box)!];
-    const all: Ends = (zoom, isAgain) => [
-      ...ends(zoom, isAgain),
-      ...underButtons(graph, over, middle, sigma.getDimensions(), zoom),
-    ];
+    const over = buttons();
+    const all: Ends = (zoom, again) => {
+      const middle = again ?? middleOf(box)!;
+      return [
+        ...ends(zoom, again),
+        ...underButtons(graph, over, middle, sigma.getDimensions(), zoom),
+      ];
+    };
     const roomy = measured.scale(box, isWhole ? all : () => []);
     if (roomy !== box) sigma.setCustomBBox(roomy);
     return roomy;

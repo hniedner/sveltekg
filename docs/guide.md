@@ -216,7 +216,7 @@ and `color`, `borderColor` and `borderWidth` hold as for any node:
   width, not another height, so that you may set the height by what you answered. The view then shows the whole graph
   again, unless the user has moved it.
 - On the first view and after `fit`, a box that would lie under the graph's own buttons keeps clear of them, if need be
-  with the graph drawn a little smaller. Once the user zooms or moves the view, boxes can pass under them;
+  with the graph drawn smaller, by a fifth at most: in a view that is too low for that the box stays under them. Once the user zooms or moves the view, boxes can pass under them;
   `controls="below"` puts the buttons under the drawing, where they never cover anything.
 - The overview map has each box as a rectangle to scale, the legend's sample is a rounded rectangle, and pictures of
   [`toPng`](#methods) have the boxes with their text.
