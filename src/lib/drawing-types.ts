@@ -68,6 +68,8 @@ export interface Drawing {
   center(place: Place): void;
   /** How large a node is drawn: its radius in pixels */
   radius(id: string): number;
+  /** How large a node that is a box is drawn, in pixels */
+  sides?(id: string): { width: number; height: number } | undefined;
   /** Calls `listener` after each time the graph is drawn, until what it returns is called */
   onDrawn(listener: () => void): () => void;
   /**
@@ -114,6 +116,8 @@ export interface Under {
 }
 
 export interface DrawingEvents {
+  /** The letters are others from now on */
+  onLetters?(): void;
   /** `waits`: it may yet be the page's */
   onPress(under: Under, event: MouseEvent | TouchEvent, waits: boolean): void;
   /** The press that was told last is told once more, by what else the browser sends of it */

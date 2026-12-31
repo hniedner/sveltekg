@@ -226,3 +226,31 @@ test.each([
     expect(ends).not.toHaveBeenCalled();
   },
 );
+
+test("a row of boxes that fills the width of the view is seen at 1:1, however the gaps between them add up", () => {
+  const view = { width: 1000, height: 400 };
+  const across = view.width - 2 * PADDING;
+  const off: string[] = [];
+  for (let count = 2; count <= 20; count += 1)
+    for (let width = 1; count * width < across; width += 3) {
+      const gap = (across - count * width) / (count - 1);
+      let [from, to, left] = [Infinity, -Infinity, -across / 2];
+      // As a layout puts one box after the other, and as far as they reach
+      for (let i = 0; i < count; i += 1) {
+        const x = left + width / 2;
+        from = Math.min(from, x - width / 2);
+        to = Math.max(to, x + width / 2);
+        left += width + gap;
+      }
+      const room = withRoom(
+        { x: [from, to], y: [-20, 20] },
+        view,
+        () => [],
+        1,
+        true,
+      );
+      if (Math.abs(zoomOf(room, view) - 1) > 1e-6)
+        off.push(`${count} of ${width}`);
+    }
+  expect(off).toEqual([]);
+});

@@ -1,4 +1,5 @@
 // Writes the names of the nodes that are in view.
+import type { DrawnBox } from "../box/drawn.ts";
 import type { DrawnGraph, DrawnNode } from "../graph.ts";
 import type { Pen, Under } from "../label-pen.ts";
 import type { LabelWay } from "../label-way.ts";
@@ -172,19 +173,44 @@ export class Writer {
   #singled(shows: Shows, current?: string): Map<string, Written> {
     const ranks = this.#sigma
       .getGraph()
-      .mapNodes((key, { label }) => ({
+      .mapNodes((key, { label, box }) => ({
         key,
         label,
+        box,
         rank: rankOf(this.#sigma.getNodeState(key), key === current),
       }))
       .filter(({ rank, label }) => rank >= 0 && label.trim() !== "")
+      // Of a box only the name that does not stand whole in it
+      .filter(({ box }) => box?.isCut !== false)
       .sort((a, b) => a.rank - b.rank);
     const { placed, way } = this.#now;
     const keys = new Set(ranks.map(({ key }) => this.#called(key)));
     this.#stands.begin([placed(), way()], keys);
     return new Map(
-      ranks.map(({ key }) => [key, this.#single(key, key === current, shows)]),
+      ranks.map(({ key, box }) => [
+        key,
+        box
+          ? this.#offBox(key, box)
+          : this.#single(key, key === current, shows),
+      ]),
     );
+  }
+
+  // The whole name of a box, off it
+  #offBox(key: string, box: DrawnBox): Written {
+    const sigma = this.#sigma;
+    const node = sigma.getGraph().getNodeAttributes(key);
+    const found = box.stand(node.label, this.#now.text(), {
+      at: sigma.graphToViewport(node),
+      share: this.#now.share(),
+    });
+    const { spot } = found;
+    return {
+      ...inside(found, sigma.getDimensions(), spot.w, spot.h),
+      spot,
+      ...{ letters: 1, color: node.color },
+      under: this.#now.way() === "pills" ? "strong pill" : "plate",
+    };
   }
 
   // On a ground, and in view as long as its node is

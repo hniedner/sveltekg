@@ -17,6 +17,8 @@ import type {
 export interface Shown {
   readonly data: GraphData;
   readonly positions: Places;
+  /** What tells one set of boxes and their sizes from another */
+  readonly sizes?: string | undefined;
 }
 
 /** What it is to show */
@@ -95,12 +97,28 @@ function fitTo(
   else drawing.fitTo(ids, still);
 }
 
-function move(drawing: Moves, view: View, places: Places, wish: Wish): void {
+function move(
+  drawing: Moves,
+  view: Pick<View, "data" | "visible">,
+  places: Places,
+  wish: Wish,
+): void {
   const { to } = wish;
   const still = isJump(wish);
   if (isOne(to)) flyTo(drawing, view.visible, to, still);
   else if (to) fitTo(drawing, view, places, to, still);
   if (wish.zoom !== 0) drawing.zoom(wish.zoom, still);
+}
+
+/** What is asked of the view, done on a picture that stays as it is. Zooms are the wishes' own (wishes.ts) */
+export function moveOn(
+  drawing: Moves,
+  { data, positions }: Shown,
+  wish: Wish,
+): void {
+  if (wish.whole) drawing.fit(positions);
+  const view = { data, visible: data };
+  move(drawing, view, positions, { ...wish, zoom: 0 });
 }
 
 export const isShown = (shown: Shown | undefined, now: Shown) =>
@@ -149,17 +167,28 @@ function draw(
     );
 }
 
+// Also where only the boxes are others: a view that shows the graph whole is then to do so again. Not while nodes move:
+// the end of that places them
+const isToPlace = (
+  shown: Shown | undefined,
+  { positions, sizes }: Shown,
+  { areThere, isMoving }: { areThere: boolean; isMoving: boolean },
+): boolean =>
+  positions === shown?.positions
+    ? !isMoving && sizes !== shown.sizes
+    : areThere;
+
 // Where the nodes move the view goes with them later, as it does here where they are at their places at once
 function show(
   drawing: Pick<Drawing, "fit" | "place">,
   shown: Shown | undefined,
-  { positions }: Shown,
+  now: Shown,
   { whole, still }: Wish,
-  areThere: boolean,
+  there: { areThere: boolean; isMoving: boolean },
 ): void {
+  const { positions } = now;
   if (whole) drawing.fit(positions);
-  else if (areThere && positions !== shown?.positions)
-    drawing.place(positions, true, still);
+  else if (isToPlace(shown, now, there)) drawing.place(positions, true, still);
 }
 
 // Has the nodes set out, and answers whether they are to be seen at their places at once: when `still`, also at those they
@@ -198,9 +227,10 @@ export function present(
   if (wish.anew) places.forget();
   const { positions, fit } = places.update(data, layout, layoutOptions);
   const areThere = begin(drawing, places, wish.still);
-  const now = { data: visible, positions };
+  const now = { data: visible, positions, sizes: view.styles.sized?.key };
   draw(drawing, shown, now, view, places, fit);
-  show(drawing, shown, now, { ...wish, whole: fit || wish.whole }, areThere);
+  const there = { areThere, isMoving: places.moving !== undefined };
+  show(drawing, shown, now, { ...wish, whole: fit || wish.whole }, there);
   move(drawing, view, positions, wish);
   return now;
 }

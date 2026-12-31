@@ -2,6 +2,7 @@ import { hydrate, mount } from "svelte";
 import "@coding_doc/sveltekg/styles.css";
 import "./site.css";
 import App from "./App.svelte";
+import Boxes from "./Boxes.svelte";
 import Changed from "./Changed.svelte";
 import Chooser from "./Chooser.svelte";
 import Chosen from "./Chosen.svelte";
@@ -53,6 +54,8 @@ import Whole from "./Whole.svelte";
 const page = new URLSearchParams(location.search).get("case") ?? "sample";
 if (page === "restyle") mount(Restyle, { target: document.body });
 else if (page === "legend") mount(Legend, { target: document.body });
+else if (page.startsWith("boxes-"))
+  mount(Boxes, { target: document.body, props: { page } });
 else if (page === "legend-rules") mount(LegendRules, { target: document.body });
 else if (page === "legend-pale") mount(LegendPale, { target: document.body });
 else if (page === "many-ids") mount(ManyIds, { target: document.body });

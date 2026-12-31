@@ -57,6 +57,8 @@ export interface Parts {
    * edges of that view
    */
   readonly middle: () => Place | undefined;
+  /** Whether the graph is drawn to scale */
+  readonly isScaled?: () => boolean;
   /** Whether names stand on pills */
   readonly isPills?: () => boolean;
   /** What lies over the view, as its buttons do */
@@ -208,7 +210,7 @@ function inTurn(find: (zoom: number) => Work): (zoom: number) => Work {
 
 // Where letters are smaller all is as it would be with letters of full size that much closer: names are placed for that
 export function* choose(
-  { sigma, share, letters: lettersOf }: Parts,
+  { sigma, share, letters: lettersOf, isScaled }: Parts,
   text: Text,
   naming: Naming,
   seenAt: number,
@@ -222,7 +224,7 @@ export function* choose(
   const zooms = {
     far: whole / FURTHEST,
     whole,
-    phases: phasesOf(share, seenAt, graph.size),
+    phases: phasesOf(share, seenAt, graph.size, isScaled),
   };
   yield;
   const rest = [

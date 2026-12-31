@@ -77,7 +77,9 @@ export const radiusOf = (
   node: DrawnNode,
   state: NodeState,
   share: number,
-): number => radiusAt(size(node, state), share, isSingle(state));
+): number =>
+  // A box is never larger for being singled out
+  radiusAt(size(node, state), share, !node.box && isSingle(state));
 
 /** The same of a node that is drawn, by its key */
 export const radiusIn = (
@@ -109,7 +111,7 @@ export function keepSingles(
   let told = new Set([share()]);
   return {
     size(this: void, node: DrawnNode, state: NodeState): number {
-      if (!isSingle(state)) return size(node, state);
+      if (node.box || !isSingle(state)) return size(node, state);
       const now = share();
       told.add(now);
       return radiusOf(node, state, now) / now;

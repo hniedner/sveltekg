@@ -328,3 +328,16 @@ test("a filter that fails costs a server the graph and not the page, and nothing
   expect(read(markup)).toEqual(["This graph cannot be shown."]);
   expect(markup).not.toMatch(/Heart|Lung|organ/);
 });
+
+test("a server's page reads each box with its note, also one with a very long name", async () => {
+  const markup = await markupOf({
+    nodes: [
+      { id: "a", label: "Heart", type: "organ", data: { code: 5650 } },
+      { id: "b", label: "x".repeat(16_384), type: "organ" },
+    ],
+    edges: [],
+    graphStyle: { nodeTypes: { organ: { box: { noteBy: "code" } } } },
+  });
+  expect(read(markup)).toContain("Heart, 5650");
+  expect(markup).not.toContain("<canvas");
+});

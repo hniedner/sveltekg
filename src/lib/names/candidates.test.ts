@@ -44,3 +44,20 @@ test("a place that too many lines cross is not looked at again at the same zoom"
   expect(firstFree(asked, [place])).toBeUndefined();
   expect(under.looked).toBe(once);
 });
+
+// 35 letters of six pixels: wider than a line may be, so it is tried on two
+const LONG = "Carcinoma of the third duct grade 2";
+
+test.each([
+  ["a graph with a box", true, true],
+  ["a graph without one", undefined, false],
+])(
+  "in %s a long name that stands on a ground is tried on one line too: %s",
+  (_, onOne, isTried) => {
+    const tried = groundsOf({ ...NODE, label: LONG, onOne }, TEXT);
+    const counts = new Set(tried.map(({ spot }) => spot.lines.length));
+    expect(counts.has(1)).toBe(isTried);
+    // Only where no place for two lines is free
+    expect(tried[0].spot.lines).toHaveLength(2);
+  },
+);

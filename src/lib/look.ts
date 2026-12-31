@@ -1,5 +1,6 @@
 // A look of a graph as text, to be stored, and read again with all that GraphView would check. What is unclear in what is to be
 // hidden is refused: a look without it would show more than was saved.
+import { BOX_FIELDS } from "./box/check.js";
 import { isShort, textIn } from "./data.js";
 import { labelWayOf } from "./label-way.js";
 import { written } from "./label-text.js";
@@ -95,12 +96,30 @@ const NODE_FIELDS = fieldsOf(NODE);
 const EDGE_FIELDS = fieldsOf(EDGE);
 const styleOf = (all: readonly string[]) => each(all, field);
 // One without a style is a type, or a value of the column, all the same
-const stylesOf = (all: readonly string[]) =>
-  entries(
+const stylesOf = (
+  all: readonly string[],
+  more: Readonly<Record<string, Reads>> = {},
+) => {
+  const one = fields({
+    ...Object.fromEntries(all.map((name) => [name, field(name)])),
+    ...more,
+  });
+  return entries(
     () =>
-      (style, ...more) =>
-        styleOf(all)(style ?? {}, ...more),
+      (style, ...rest) =>
+        one(style ?? {}, ...rest),
   );
+};
+
+// As the drawing checks it; its colour may be a pair
+const boxField = ([name, keep]: [string, (value: unknown) => unknown]) =>
+  [
+    name,
+    name === "textColor" ? field("color") : only((value) => !!keep(value)),
+  ] as const;
+const box = fields(
+  Object.fromEntries(Object.entries(BOX_FIELDS).map(boxField)),
+);
 
 // Its ends one by one, for a pair may have more than its two sides
 const rangeOf =
@@ -164,11 +183,12 @@ const LOOK: Readonly<Record<keyof GraphLook, Reads>> = {
   labels: only((value) => labelWayOf(value) === value),
   graphStyle: fields({
     node: styleOf(NODE_FIELDS),
-    nodeTypes: stylesOf(NODE_FIELDS),
+    // A box belongs to a type alone
+    nodeTypes: stylesOf(NODE_FIELDS, { box }),
     nodeRules: listed(ruleOf(NODE_FIELDS)),
     edge: styleOf(EDGE_FIELDS),
     // A mark belongs to a kind alone
-    edgeTypes: stylesOf([...EDGE_FIELDS, "mark"]),
+    edgeTypes: stylesOf(EDGE_FIELDS, { mark: field("mark") }),
     edgeRules: listed(ruleOf(EDGE_FIELDS)),
     states: fields({
       node: each(["hovered", "selected", "muted"], () => styleOf(NODE_FIELDS)),

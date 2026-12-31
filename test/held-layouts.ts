@@ -7,6 +7,7 @@ export const LAYOUT_MODULES = {
   force: "../src/lib/layout/force-seen.ts",
   hierarchy: "../src/lib/layout/hierarchy.ts",
   radial: "../src/lib/layout/radial.ts",
+  boxes: "../src/lib/box/sizer.ts",
 } as const;
 
 export type Fetched = keyof typeof LAYOUT_MODULES;

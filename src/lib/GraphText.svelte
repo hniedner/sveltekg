@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
+  import { noted } from "./box/styles.js";
   import { givenOf, knownAs, type GraphData } from "./data.js";
   import { actOnce, pressedOnly } from "./press-list.js";
   import { lend, passFocusOn } from "./focus.js";
@@ -8,7 +9,7 @@
   import {
     graphAsText,
     writtenEntries,
-    type TextEntry,
+    inWords,
     type TextGroup,
   } from "./text.js";
   import { listKeys } from "./type-labels.js";
@@ -22,6 +23,8 @@
   interface Props {
     data: GraphData;
     words: GraphViewMessages;
+    /** The note of a node that is a box, which is read after its name */
+    noteOf?: (node: GraphNode) => string | undefined;
     /** The words for the types of the edges */
     edgeLabels: Readonly<Record<string, string>> | undefined;
     /** The types tell the nodes apart, so that each entry says its node's */
@@ -44,6 +47,7 @@
   const {
     data,
     words,
+    noteOf,
     edgeLabels,
     typed,
     selected,
@@ -98,18 +102,25 @@
     seenIn(label) && String(label).trim();
   const nameOf = (node: GraphNode) =>
     labelOf(node) || words.node("", node.type);
+  const withNote = (name: string, node: GraphNode) =>
+    noted(name, noteOf?.(node));
 
   // At the other end of an edge: as much as a drawing writes, and made once, for a node can be in the entries of thousands
   const links = $derived(
-    new Map(entries.map(({ node }) => [node, written(nameOf(node))])),
+    new Map(
+      entries.map(({ node }) => {
+        const note = noteOf?.(node);
+        return [node, noted(written(nameOf(node)), note && written(note))];
+      }),
+    ),
   );
   const linkOf = (node: GraphNode) => links.get(node)!;
 
   // In its own entry
   const titleOf = (node: GraphNode) =>
     typed && givenOf(node.type)
-      ? words.node(labelOf(node), node.type)
-      : nameOf(node);
+      ? words.node(withNote(labelOf(node) || "", node), node.type)
+      : withNote(nameOf(node), node);
 
   const sayOf = (node: GraphNode) =>
     chosen.has(node.id) ? words.selected(titleOf(node)) : titleOf(node);
@@ -118,22 +129,9 @@
   const otherEnd = (node: GraphNode, edge: GraphEdge | undefined) =>
     isChosen(edge) ? words.selected(linkOf(node)) : linkOf(node);
 
-  // An entry in words alone
-  const inWords = ({ node, leaving, arriving }: TextEntry) => {
-    const line = (heading: string, { nodes, edges }: TextGroup) => ({
-      heading,
-      names: nodes.map((other, at) => otherEnd(other, edges?.[at])),
-    });
-    return {
-      key: node.id,
-      title: sayOf(node),
-      lines: [
-        ...leaving.map((to) => line(words.leaving(to.relation), to)),
-        ...arriving.map((by) => line(words.arriving(by.relation), by)),
-      ],
-    };
-  };
-  const sent = $derived(isFew ? writtenEntries(entries, inWords) : []);
+  const sent = $derived(
+    isFew ? writtenEntries(entries, inWords(words, sayOf, otherEnd)) : [],
+  );
 
   const places = $derived(
     new Map(data.nodes.map(({ id }, index) => [id, index])),

@@ -131,10 +131,13 @@ export class Things {
   /** By the number of the node */
   readonly own: readonly Part[][];
   readonly marks: readonly Mark[][];
+  /** So many of the discs are of nodes, which no name covers, not even over the heads of arrows */
+  readonly solid: number;
   constructor(
     nodes: readonly Node[],
     ways: readonly Way[],
     marks: readonly Mark[],
+    covers: readonly Disc[] = [],
   ) {
     this.nodes = nodes;
     // A name is no nearer to another node than to its own
@@ -142,7 +145,8 @@ export class Things {
       ...{ x, y, ox: 0, oy: 0 },
       ...{ r: size, free: GAP },
     }));
-    this.discs = [...around, ...marks];
+    this.discs = [...around, ...covers, ...marks];
+    this.solid = around.length + covers.length;
     this.bare = this.discs.map((disc) => ({ ...disc, free: 0 }));
     const at: Mark[][] = nodes.map(() => []);
     for (const mark of marks) at[mark.at].push(mark);
@@ -217,7 +221,7 @@ export class Under {
     const at = this.#all.nodes[node];
     const boxes = look.near ? spots.map((it) => this.#withGround(it)) : spots;
     const search = new Search(boxes, floor, this.#phases);
-    const count = look.heads ? this.#all.discs.length : this.#all.nodes.length;
+    const count = look.heads ? this.#all.discs.length : this.#all.solid;
     const visit = (index: number) => {
       this.#looked += 1;
       if (index !== node && index < count)

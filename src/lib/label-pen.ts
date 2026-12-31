@@ -158,6 +158,13 @@ export class Pen {
     this.#context.clearRect(0, 0, this.#canvas.width, this.#canvas.height);
   }
 
+  /** For what else is written in this font, on the canvas as it is left */
+  also(write: (context: CanvasRenderingContext2D, line: number) => void): void {
+    this.#context.save();
+    write(this.#context, this.#height);
+    this.#context.restore();
+  }
+
   /** An empty canvas of this size. Answers whether the font is another one than before */
   begin(sides: Sides): boolean {
     const ratio = window.devicePixelRatio;

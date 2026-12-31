@@ -896,9 +896,10 @@ By the columns of the nodes
 
 ##### nodeTypes?
 
-> `readonly` `optional` **nodeTypes?**: `Readonly`\<`Record`\<`string`, [`SomeOf`](#someof)\<[`NodeStyle`](#nodestyle-1)\>\>\>
+> `readonly` `optional` **nodeTypes?**: `Readonly`\<`Record`\<`string`, [`SomeOf`](#someof)\<[`NodeStyle`](#nodestyle-1)\> & `object`\>\>
 
-By the `type` of a node
+By the `type` of a node. A type alone can also have a `box`: its nodes are then boxes with their names inside, on
+which `shape` and `size` do nothing. A graph whose data have a node with a box is drawn to scale as a whole
 
 ##### states?
 
@@ -1670,6 +1671,58 @@ For `hierarchy`, `radial` and `auto`: the types of the edges that rank. Without 
 
 ***
 
+### LayoutRoom
+
+How large the nodes are and what there is room for, for a layout of the application's own
+
+#### Properties
+
+##### sizeOf
+
+> `readonly` **sizeOf**: (`id`) => `object`
+
+In pixels at 1:1: a box as large as it is drawn, any other node twice its `size`; 0 by 0 for an id that no node has
+
+###### Parameters
+
+###### id
+
+`string`
+
+###### Returns
+
+###### height
+
+> `readonly` **height**: `number`
+
+In pixels at 1:1
+
+###### width
+
+> `readonly` **width**: `number`
+
+In pixels at 1:1
+
+##### view
+
+> `readonly` **view**: `object`
+
+What the graph can fill when it is seen whole at 1:1
+
+###### height
+
+> `readonly` **height**: `number`
+
+In pixels
+
+###### width
+
+> `readonly` **width**: `number`
+
+In pixels
+
+***
+
 ### LookIssue
 
 What `readLook` has left out of a look
@@ -1703,6 +1756,33 @@ Where a menu opens, in the window's pixels, as `clientX` and `clientY` of an eve
 ##### y
 
 > `readonly` **y**: `number`
+
+***
+
+### NodeBox
+
+How the nodes of a type look as boxes with their names inside. `{}` is enough for one
+
+#### Properties
+
+##### maxWidth?
+
+> `readonly` `optional` **maxWidth?**: `number`
+
+In pixels at 1:1, the padding included: from 40 to 400, 180 by default
+
+##### noteBy?
+
+> `readonly` `optional` **noteBy?**: `string`
+
+A column whose text or number stands on a line of its own under the name, a field of the application's node or else
+of its `data`. It is never cut: the box grows beyond `maxWidth` for it
+
+##### textColor?
+
+> `readonly` `optional` **textColor?**: [`GraphColor`](#graphcolor)
+
+By default black or white, whichever stands out more on the fill
 
 ***
 
@@ -2157,10 +2237,11 @@ The graph, drawn and as text. Its props are [GraphViewProps](#graphviewprops); [
 
 ### LayoutFunction
 
-> **LayoutFunction**\<`Node`, `Edge`\> = (`data`, `options`) => `ReadonlyMap`\<`string`, [`GraphPlace`](#graphplace)\> \| `PromiseLike`\<`ReadonlyMap`\<`string`, [`GraphPlace`](#graphplace)\>\>
+> **LayoutFunction**\<`Node`, `Edge`\> = (`data`, `options`, `room`) => `ReadonlyMap`\<`string`, [`GraphPlace`](#graphplace)\> \| `PromiseLike`\<`ReadonlyMap`\<`string`, [`GraphPlace`](#graphplace)\>\>
 
 A layout of the application's own: answers, or promises, where each node stands. It is given the application's own
-objects, hidden ones too, and `layoutOptions`. Keep one function while the layout stays: another one is another layout
+objects, hidden ones too, `layoutOptions`, and `room`. Keep one function while the layout stays: another one is another
+layout. With a box in the graph it is asked again when the size of a box or the width of the view changes
 
 #### Type Parameters
 
@@ -2187,6 +2268,10 @@ readonly `Node`[]
 ##### options
 
 [`LayoutOptions`](#layoutoptions-2)
+
+##### room
+
+[`LayoutRoom`](#layoutroom)
 
 #### Returns
 

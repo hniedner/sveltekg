@@ -1,4 +1,5 @@
 import { MultiDirectedGraph } from "graphology";
+import type { DrawnBox } from "./box/drawn.ts";
 import { repeats, type GraphData } from "./data.js";
 import { reachOf } from "./edge-line.js";
 import {
@@ -27,6 +28,14 @@ export interface DrawnNode extends Sided<NodeStyle> {
   readonly x: number;
   readonly y: number;
   readonly states: StateStyles["node"];
+  /** Of a node that is a box, whose `size` is half of its longer side */
+  readonly box?: DrawnBox | undefined;
+  readonly boxRatio?: number | undefined;
+  readonly boxCorner?: number | undefined;
+  /** Its `textColor` */
+  readonly ink?: string | undefined;
+  /** Of a box without a fill, the colour of its text: what the overview map has of it */
+  readonly mapColor?: string | undefined;
 }
 
 /** Straight along an axis but between two shares of the way */
@@ -74,11 +83,15 @@ const nodeLook = (
   index: number,
   styles: Styles,
   sight: Sight,
-) => ({
-  ...sideOf(styles.nodes[index], sight.ground),
-  label: written(node.label),
-  states: statesIn(styles, sight).node,
-});
+) => {
+  const look = {
+    ...sideOf(styles.nodes[index], sight.ground),
+    label: written(node.label),
+    states: statesIn(styles, sight).node,
+  };
+  // Also where it is no box, for one that is one no longer
+  return { ...look, box: undefined, ...styles.sized?.dress(node, look, sight) };
+};
 const labelOf = ({ label, type }: GraphEdge, { edgeLabels }: Styles) =>
   written(seenIn(label) ? label : textOfType(edgeLabels, type));
 
@@ -202,6 +215,14 @@ export function putNode(graph: DrawnGraph, key: string, place: Place): void {
   placeStrokes(graph);
 }
 
+type Look = ReturnType<typeof nodeLook>;
+
+// By what its name is chosen a place for
+const isOtherLook = (look: Look, drawn: DrawnNode): boolean =>
+  look.label !== drawn.label ||
+  look.size !== drawn.size ||
+  look.box?.said !== drawn.box?.said;
+
 /**
  * Gives the nodes and edges of a graph other styles, or other lines, where they are, and the labels they have now.
  * Answers whether a label, the size of a node or the head of an arrow is another one
@@ -217,7 +238,7 @@ export function restyle(
   let isOther = false;
   graph.updateEachNodeAttributes((_, drawn) => {
     const look = nodeLook(drawn.node, index++, styles, sight);
-    isOther ||= look.label !== drawn.label || look.size !== drawn.size;
+    isOther ||= isOtherLook(look, drawn);
     return { ...drawn, ...look };
   });
   graph.updateEachEdgeAttributes((key, drawn) => {

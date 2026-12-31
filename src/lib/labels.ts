@@ -11,7 +11,7 @@ import type { Movement, Parts as Chooses } from "./names/choice.ts";
 import { Chooser } from "./names/chooser.js";
 import type { Text } from "./names/spots.ts";
 import { Writer } from "./names/write.js";
-import type { EdgeState, NodeState } from "./state-fields.js";
+import { ofNode, type EdgeState, type NodeState } from "./state-fields.js";
 
 export type { Movement };
 
@@ -31,6 +31,8 @@ interface Parts extends Omit<Chooses, "sigma" | "letters" | "isPills"> {
   readonly sigma: Seen;
   /** Has the graph drawn again, after which `draw` is to be called */
   readonly redraw: () => void;
+  /** Hears that the letters are others from now on */
+  readonly remeasure?: (() => void) | undefined;
 }
 
 // Of a line, in a narrow view: a name takes at most so much of its width, but always this many pixels
@@ -58,6 +60,52 @@ function zoomOf(sigma: Seen): number {
 const TOLD = ["color", "background-color", ...Object.values(TOKENS)]
   .map((name) => `${name} 1ms`)
   .join(", ");
+
+// What is done where the letters are others, or may be
+function letters(
+  { sigma, redraw, remeasure }: Parts,
+  pen: Pen,
+  choice: Chooser,
+) {
+  return {
+    /** A font has loaded */
+    loaded: (): void => {
+      pen.forget();
+      choice.forget();
+      redraw();
+      remeasure?.();
+    },
+    /** Before each picture */
+    begin: (): void => {
+      if (!pen.begin(sigma.getDimensions())) return;
+      choice.changed();
+      remeasure?.();
+    },
+  };
+}
+
+const colorOf = ofNode("color");
+const borderColorOf = ofNode("borderColor");
+const borderWidthOf = ofNode("borderWidth");
+
+// The text of the boxes, under all names
+function writeBoxes(pen: Pen, sigma: Seen, share: number): void {
+  pen.also((context, line) =>
+    sigma.getGraph().forEachNode((key, node) => {
+      if (!node.box) return;
+      const state = sigma.getNodeState(key);
+      node.box.write(context, line, {
+        ...sigma.graphToViewport(node),
+        ...{ share, ink: node.ink, muted: state.muted },
+        fill: colorOf(node, state),
+        border: {
+          color: borderColorOf(node, state),
+          width: borderWidthOf(node, state),
+        },
+      });
+    }),
+  );
+}
 
 // Is as large as a text in the element's font
 function sampleIn(element: HTMLElement): HTMLElement {
@@ -207,11 +255,7 @@ export function labels(canvas: HTMLCanvasElement, parts: Parts) {
   let way: LabelWay = "plain";
   const { choice, names } = namesIn(parts, pen, () => way);
   const singled = singledOut(redraw);
-  const loaded = () => {
-    pen.forget();
-    choice.forget();
-    redraw();
-  };
+  const { loaded, begin } = letters(parts, pen, choice);
   const leaveFonts = hearFonts(loaded);
   // The element has another colour by now: the page's scheme or a token has changed
   sample.addEventListener("transitionrun", redraw);
@@ -221,9 +265,10 @@ export function labels(canvas: HTMLCanvasElement, parts: Parts) {
     sample,
     /** To be called after each time the graph is drawn */
     draw(): void {
-      if (pen.begin(sigma.getDimensions())) choice.changed();
+      begin();
       const zoom = zoomOf(sigma);
       parted.refresh(zoom);
+      writeBoxes(pen, sigma, share());
       const { current, lines } = singled.now();
       names.write((spot) => choice.shows(spot, zoom), current);
       writeEdges(sigma, pen, share(), lines);

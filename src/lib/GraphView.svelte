@@ -4,6 +4,7 @@
   generics="Node extends GraphNode = GraphNode, Edge extends GraphEdge = GraphEdge"
 >
   import { untrack } from "svelte";
+  import { calledBy, looksOf } from "./box/styles.js";
   import { keysIn, knownAs, textIn, usableData } from "./data.js";
   import { passFocusOn } from "./focus.js";
   import GraphDrawing from "./GraphDrawing.svelte";
@@ -22,7 +23,7 @@
   import { handlersOf, Pointer } from "./pointer.js";
   import { isOne, laidBy, type Shown, type Wish } from "./present.js";
   import { optionsOf, start, untracked, type Stage } from "./stage.js";
-  import { hasDashes, resolveStyles } from "./style.js";
+  import { hasDashes } from "./style.js";
   import { areTyped, typeLabelsOf, viewWords } from "./type-labels.js";
   import type { GraphViewProps } from "./props.ts";
   import type { GraphEdge, GraphNode, PictureOptions } from "./types.ts";
@@ -82,12 +83,10 @@
   const words = $derived(viewWords(messages, sameTypeLabels));
   const sameNodeStyle = $derived(nodeStyle);
   const sameEdgeStyle = $derived(edgeStyle);
-  const styles = $derived(
-    resolveStyles(visible, {
-      graphStyle: sameGraphStyle,
-      typeLabels: sameTypeLabels,
-      nodeStyle: forOwn(sameNodeStyle),
-      edgeStyle: forOwn(sameEdgeStyle),
+  const looks = $derived(
+    looksOf(visible, {
+      ...{ graphStyle: sameGraphStyle, typeLabels: sameTypeLabels },
+      ...{ nodeStyle: forOwn(sameNodeStyle), edgeStyle: forOwn(sameEdgeStyle) },
       all: data,
     }),
   );
@@ -208,7 +207,7 @@
     const end = start(element, pointer, {
       press: (node) => keys?.press(node),
       menu: (under) => menuOf(under, menus),
-      dashed: () => hasDashes(styles),
+      dashed: () => hasDashes(looks.styles),
       lost: (now) => (lost = now),
       answered: wake,
       seen: (isOther) => wishes.seen(isOther) && wake(),
@@ -249,14 +248,15 @@
 
   // Brings the drawing to the data of now, by the layout that there is for them
   function draw(now: Stage): void {
-    const view = { data, visible, styles };
+    const view = { data, visible, ...looks };
     const turn = { layout: sameLayout, options };
     const update = turns.draw(now, turn, view, shown, isStill);
     if (update.shown) {
       shown = update.shown;
       drawn = now.drawing;
       report(now.positions, update.isHeld);
-    } else if (!update.isHeld) without = "failed";
+      // A picture that stands stays
+    } else if (!update.isHeld && !shown) without = "failed";
   }
 
   $effect(() => {
@@ -305,7 +305,7 @@
     if (now) untrack(() => onlayout?.(now === "own" ? undefined : now));
   });
 
-  $effect(() => tell(data, issuesOf(visible, data, styles)));
+  $effect(() => tell(data, issuesOf(visible, data, looks.styles)));
 
   // With the last node, or with the drawing, goes what may hold the focus: of other data the text itself passes it on
   const isBare = $derived(none || visible.nodes.length === 0);
@@ -332,6 +332,7 @@
           {words}
           drawing={stage?.drawing}
           nodes={visible.nodes}
+          calledAs={calledBy(looks.boxes, areTyped(data))}
           selected={chosen}
           {arranging}
           {isStill}
@@ -356,6 +357,7 @@
       bind:this={text}
       data={visible}
       {words}
+      noteOf={looks.boxes.note}
       edgeLabels={typeLabelsOf(sameTypeLabels).edge}
       typed={areTyped(data)}
       selected={chosen}

@@ -133,9 +133,18 @@ function farIn(room: Room, gap: number, at: StruckAt): number {
   return at === "source" ? first : Math.min(first, Math.max(usual, room.far));
 }
 
-// Of a square the corners are further out
-function radiusOf(sigma: Seen, key: string, share: number): number {
+// Of a square the corners are further out, and of a box it goes by where the line comes from
+function radiusOf(
+  sigma: Seen,
+  key: string,
+  share: number,
+  toward: Place,
+): number {
   const node: DrawnNode = sigma.getGraph().getNodeAttributes(key);
+  if (node.box) {
+    const at = sigma.graphToViewport(node);
+    return share * node.box.reach(toward.x - at.x, toward.y - at.y);
+  }
   const shape = ofNode("shape")(node, sigma.getNodeState(key));
   const radius = radiusIn(sigma, key, share);
   return shape === "square" ? Math.SQRT2 * radius : radius;
@@ -190,7 +199,7 @@ function paint(painting: Painting, key: string, edge: DrawnEdge): void {
   const [from, to] = [source, target].map((node) =>
     sigma.graphToViewport(graph.getNodeAttributes(node)),
   );
-  const radius = radiusOf(sigma, target, share);
+  const radius = radiusOf(sigma, target, share, from);
   const state = sigma.getEdgeState(key);
   // As the library draws it, of which half a pixel is the least
   const width = Math.max(0.5, ofEdge("width")(edge, state) * share);
@@ -204,7 +213,7 @@ function paint(painting: Painting, key: string, edge: DrawnEdge): void {
   const far = farIn(
     {
       long,
-      source: isLoop ? radius : radiusOf(sigma, source, share),
+      source: isLoop ? radius : radiusOf(sigma, source, share, to),
       target: radius,
       half: halfOfStrokes(reach, size),
       head: headOf(radius, width),

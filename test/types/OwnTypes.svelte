@@ -32,6 +32,8 @@
     type GraphTypeLabels,
     type GraphViewMessages,
     type GraphViewProps,
+    type LayoutRoom,
+    type NodeBox,
     type ResolvedLayout,
   } from "../../src/lib/index.ts";
 
@@ -82,8 +84,9 @@
     });
     return new Map(nodes.map((node) => [node.id, placeOf(node)]));
   };
-  const later: LayoutFunction<TermNode, Relation> = (data, options) =>
-    Promise.resolve(byCode(data, options));
+  // One that builds on another passes on what it is told
+  const later: LayoutFunction<TermNode, Relation> = (data, options, room) =>
+    Promise.resolve(byCode(data, options, room));
   // One that knows the package's types only fits any graph
   const general: LayoutFunction = ({ nodes }) =>
     new Map(nodes.map(({ id }, x) => [id, { x, y: 0 }]));
@@ -185,6 +188,39 @@
     IsMarked<OfStates["muted"]>,
     IsMarked<OfFunction>,
   ] = [false, false, false, false];
+  // A box belongs to a type of nodes, and is refused anywhere else
+  const box: NodeBox = {
+    maxWidth: 200,
+    noteBy: "code",
+    textColor: { light: "#000000", dark: "#ffffff" },
+  };
+  const boxed: GraphStyle = {
+    nodeTypes: { organ: { box }, plain: { box: {}, color: "#00000000" } },
+  };
+  type OfType = NonNullable<GraphStyle["nodeTypes"]>[string];
+  const boxes: "box" extends keyof OfType ? true : false = true;
+  type IsBoxed<Style> = "box" extends keyof NonNullable<Style> ? true : false;
+  type OfNodeStates = NonNullable<NonNullable<GraphStyle["states"]>["node"]>;
+  const unboxed: [
+    IsBoxed<GraphStyle["node"]>,
+    IsBoxed<OfNodeStates["muted"]>,
+    IsBoxed<ReturnType<NonNullable<GraphViewProps["nodeStyle"]>>>,
+  ] = [false, false, false];
+  // A layout may be told the room: how large each node is drawn, and what the view shows
+  const roomy: LayoutFunction<TermNode, Relation> = (
+    { nodes },
+    _options,
+    room: LayoutRoom,
+  ) => {
+    const tall = room.view.height + room.view.width;
+    return new Map(
+      nodes.map(({ id }) => {
+        const { width, height } = room.sizeOf(id);
+        return [id, { x: width, y: height + tall }];
+      }),
+    );
+  };
+
   // A word that a translation may not have yet leaves the component its own
   const maybe = undefined as string | undefined;
   const maybeCount = undefined as ((count: number) => string) | undefined;
@@ -200,6 +236,9 @@
 
 <p>{chosen?.data.synonyms.join()} {codes.join()} {changeable} {same}</p>
 <p>{marks} {elsewhere}</p>
+<p>{boxes} {unboxed}</p>
+<GraphLegend graphStyle={boxed} />
+<GraphView {nodes} {edges} label="Told the room" layout={roomy} />
 <GraphLegend graphStyle={struck} />
 <GraphMenu {...menuProps} at={point} />
 <GraphView {...viewProps} />
@@ -267,7 +306,8 @@
   {nodes}
   {edges}
   label="A function that is written in place"
-  layout={({ nodes, edges }) => byCode({ nodes, edges }, {})}
+  layout={({ nodes, edges }, _options, room: LayoutRoom) =>
+    byCode({ nodes, edges }, {}, room)}
   onlayout={(now) => {
     // Undefined is among what it hears
     const heard: undefined extends typeof now ? typeof now : never = now;

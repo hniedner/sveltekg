@@ -1,5 +1,6 @@
 // The camera that has some of the nodes in view.
 import type { CameraState } from "sigma/types";
+import { withBoxes } from "./box/bounds.js";
 import { boxOf, type Places } from "./layout/place.js";
 import { WHOLE, type Measured } from "./measure.js";
 import { middleOf, withRoom, withSides, zoomOf, type End } from "./room.js";
@@ -63,7 +64,8 @@ export const fitter =
     const whole = unitOf(sigma, { cameraState: WHOLE });
     const ends = (zoom: number) =>
       keys.length > 1 ? reach(keys, zoom, whole / zoom) : [];
-    const plain = withSides(boxOf(placesOf(sigma, keys)));
+    const places = boxOf(placesOf(sigma, keys));
+    const plain = withSides(withBoxes(sigma.getGraph(), places, keys));
     const box = withRoom(plain, view, ends, whole / near());
     const zoom = zoomOf(box, view);
     // A view may have no room at all

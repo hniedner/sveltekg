@@ -1,7 +1,7 @@
 import { knownAs, type GraphData } from "./data.js";
 import { seenIn } from "./label-text.js";
 import { nameOfType } from "./type-labels.js";
-import type { GraphEdge, GraphNode } from "./types.ts";
+import type { GraphEdge, GraphNode, GraphViewMessages } from "./types.ts";
 
 /** The nodes at the other ends of the edges with one relation; parallel edges count each time */
 export interface TextGroup {
@@ -93,6 +93,28 @@ export interface WrittenEntry {
     readonly names: readonly string[];
   }[];
 }
+
+/** How an entry is written in words alone */
+export const inWords =
+  (
+    words: GraphViewMessages,
+    sayOf: (node: GraphNode) => string,
+    otherEnd: (node: GraphNode, edge: GraphEdge | undefined) => string,
+  ) =>
+  ({ node, leaving, arriving }: TextEntry): WrittenEntry => {
+    const line = (heading: string, { nodes, edges }: TextGroup) => ({
+      heading,
+      names: nodes.map((other, at) => otherEnd(other, edges?.[at])),
+    });
+    return {
+      key: node.id,
+      title: sayOf(node),
+      lines: [
+        ...leaving.map((to) => line(words.leaving(to.relation), to)),
+        ...arriving.map((by) => line(words.arriving(by.relation), by)),
+      ],
+    };
+  };
 
 // So many letters, or a server's page is larger than what it is for
 const MOST_LETTERS = 500_000;

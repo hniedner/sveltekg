@@ -6,6 +6,7 @@
   import type { Direction } from "./layout/direction.ts";
   import type { Place } from "./layout/place.ts";
   import { knowHeights } from "./own-height.js";
+  import { putButton } from "./key-button.js";
   import type { Handlers } from "./pointer.ts";
   import type { GraphViewMessages, GraphNode, MenuPoint } from "./types.ts";
 
@@ -15,6 +16,8 @@
     drawing: Drawing | undefined;
     /** Those that are drawn */
     nodes: readonly GraphNode[];
+    /** By what the button over a node is called, where that is not its label and type */
+    calledAs?: (node: GraphNode) => [label: string, type: string | undefined];
     selected: readonly string[] | undefined;
     /** The nodes are not shown while they are on their way, nor does the button go with them */
     arranging: boolean;
@@ -33,6 +36,7 @@
     words,
     drawing,
     nodes,
+    calledAs,
     selected,
     arranging,
     isStill,
@@ -43,10 +47,6 @@
     oncurrent,
     children,
   }: Props = $props();
-
-  // The least size of the button, and how far it reaches beyond its node, in pixels
-  const LEAST = 24;
-  const BEYOND = 5;
 
   const uid = $props.id();
   // Until the drawing is there no key does anything
@@ -108,24 +108,17 @@
     return nearestTo({ x: clientWidth / 2, y: clientHeight / 2 });
   }
 
-  // Its middle over the node's, or at the edge that is nearest to it
-  function place(element: HTMLElement, { x, y }: Place, radius: number): void {
-    const { clientWidth, clientHeight } = box!;
-    const size = Math.max(LEAST, 2 * (radius + BEYOND));
-    const within = (value: number, side: number) =>
-      `${Math.min(Math.max(value, 0), side) - size / 2}px`;
-    element.style.width = element.style.height = `${size}px`;
-    element.style.left = within(x, clientWidth);
-    element.style.top = within(y, clientHeight);
-    if (performance.now() < until)
-      element.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }
-
   function put(): void {
     const at = current && drawing?.spot(current.id);
     if (!at) return;
     spot = at;
-    if (button) place(button, at, drawing!.radius(current!.id));
+    if (!button) return;
+    const isScrolled = performance.now() < until;
+    putButton(button, box!, at, {
+      drawing: drawing!,
+      id: current!.id,
+      isScrolled,
+    });
   }
 
   // As the keyboard does: the page scrolls to the node too, where the drawing is only partly in the window
@@ -363,7 +356,9 @@
         type="button"
         class={["skg-current", ring && "skg-ring"]}
         aria-label={named
-          ? words.node(String(named.label ?? ""), named.type)
+          ? words.node(
+              ...(calledAs?.(named) ?? [String(named.label ?? ""), named.type]),
+            )
           : label}
         aria-pressed={named && selected?.includes(named.id)}
         bind:this={button}

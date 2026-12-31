@@ -3,7 +3,7 @@ import type { DrawnEdge, DrawnGraph, Ranks } from "./graph.ts";
 import type { Run } from "./layout/drawn.ts";
 import type { Line } from "./layout/line.ts";
 import type { Place } from "./layout/place.ts";
-import { groundIn, sideOf, type Ground, type Sided } from "./ground.js";
+import { pageIn, sideOf, type Ground, type Sided } from "./ground.js";
 import type { StateStyles, Styles } from "./style.ts";
 import type { EdgeStyle } from "./types.ts";
 
@@ -26,6 +26,8 @@ const WEIGHTS: Record<Ground, { main: Required<Look>; other: Look }> = {
 export interface Sight {
   readonly ground: Ground;
   readonly share: number;
+  /** The colour of what it is drawn on, as three channels; white where nothing is said */
+  readonly surface?: readonly number[];
 }
 export const FULL: Sight = { ground: "light", share: 1 };
 
@@ -48,14 +50,15 @@ export function followSight(
   share: () => number,
   changed: (sight: Sight) => void,
 ): () => Sight {
-  const ground = groundIn(element);
+  const page = pageIn(element);
   let last = FULL;
   return () => {
-    const now = {
-      ground: ground(),
-      share: stepOf(share()),
-    };
-    const isOther = now.ground !== last.ground || now.share !== last.share;
+    const { ground, surface } = page();
+    const now = { ground, surface, share: stepOf(share()) };
+    const isOther =
+      now.ground !== last.ground ||
+      now.share !== last.share ||
+      String(now.surface) !== String(last.surface ?? now.surface);
     last = now;
     if (isOther) changed(now);
     return now;

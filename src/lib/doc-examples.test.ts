@@ -199,6 +199,24 @@ const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
       expect(stage.styled().edges[0].mark).toBe("struck");
     },
   ],
+  [KEYS.boxes]: [
+    "the boxes read with their notes, and the layout puts them in a row by their sizes",
+    async (key) => {
+      const nodes = [
+        { id: "cyst", label: "Cyst", type: "term", data: { code: 3367 } },
+        { id: "ulcer", label: "Ulcer of the skin", type: "term" },
+      ];
+      const stage = await mounted(codeOf(key), { nodes, edges: [] });
+      await vi.dynamicImportSettled();
+      flushSync();
+      const [cyst] = await asText();
+      expect(cyst).toContain("Cyst, 3367");
+      // Side by side, their tops on one line
+      const [one, other] = [stage.spot("cyst")!, stage.spot("ulcer")!];
+      expect(other.x).toBeGreaterThan(one.x + 50);
+      expect(other.y).toBeLessThan(one.y + 30);
+    },
+  ],
   [KEYS.rules]: [
     "the type gives the shape, the status the colour, the uses the size, and the sources a line's width",
     async (key) => {

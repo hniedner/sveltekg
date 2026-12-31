@@ -23,7 +23,11 @@ export function phasesOf(
   share: (ratio: number) => number,
   whole: number,
   size: number,
+  isScaled?: () => boolean,
 ): readonly Phase[] {
+  // Drawn to scale all grows with the distances, at every zoom
+  if (isScaled?.())
+    return [{ from: 0, to: Infinity, at: 0, by: share(1) / whole }];
   const far = share(AFAR);
   if (far >= 1) return [{ from: 0, to: Infinity, ...GROWN }];
   const by = (far * AFAR) / DOTTED / whole;

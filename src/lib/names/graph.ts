@@ -139,6 +139,13 @@ export interface Kept {
   readonly spot: Standing;
 }
 
+// As a disc a box is no larger than it is high: discs cover the rest of it
+function discOf({ x, y, size, box }: DrawnNode, at: number) {
+  if (!box) return { size, discs: [] };
+  const discs = box.discs(x, y).map((disc) => ({ ...disc, at }));
+  return { size: Math.min(box.w, box.h) / 2, discs };
+}
+
 // Whether a node is the first on its place: a name beside several would be read as that of any
 function firstOnes(): (place: Place) => boolean {
   const taken = new Set<string>();
@@ -169,11 +176,16 @@ export function readGraph(
   const isOver = (id: string, few: number) => (under.get(id) ?? 0) >= few;
   const isFirst = firstOnes();
   // One without a name leaves its place to the next
+  // A box has its name in it
   const said = (node: DrawnNode) =>
-    node.label.trim() !== "" && isFirst(node) ? node.label : "";
+    !node.box && node.label.trim() !== "" && isFirst(node) ? node.label : "";
+  const covers: Mark[] = [];
+  const onOne = graph.someNode((_, { box }) => box !== undefined);
   const names = order.map((key): Name => {
     const node = graph.getNodeAttributes(key);
-    const { x, y, size } = node;
+    const { x, y } = node;
+    const { size, discs } = discOf(node, index.get(key)!);
+    covers.push(...discs);
     return {
       ...{ x, y, size },
       label: said(node),
@@ -182,10 +194,11 @@ export function readGraph(
       marked: marked.has(key),
       leads: isOver(node.node.id, 1),
       family: isOver(node.node.id, FAMILY),
+      onOne,
       rank: naming.ranks.get(node.node.id) ?? 0,
       kept: kept.get(key)?.spot,
     };
   });
-  const things = new Things(names, ways, marks);
+  const things = new Things(names, ways, marks, covers);
   return { names, ways, marks, things, keys: order, size: usualSize(graph) };
 }
