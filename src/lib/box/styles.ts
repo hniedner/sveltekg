@@ -46,7 +46,7 @@ export function boxStyles(rules: StyleRules, { nodes }: GraphData) {
     /** Whether a node has a type that says something of boxes, hidden as it may be */
     isAny: nodes.some(({ type }) => said(type) !== undefined),
     note: (node: GraphNode) => {
-      const by = of(node)?.noteBy;
+      const by = quiet(() => of(node)?.noteBy);
       return typeof by === "string" ? noteIn(node, by) : undefined;
     },
   };

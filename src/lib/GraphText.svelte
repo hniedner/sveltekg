@@ -108,7 +108,10 @@
   // At the other end of an edge: as much as a drawing writes, and made once, for a node can be in the entries of thousands
   const links = $derived(
     new Map(
-      entries.map(({ node }) => [node, withNote(written(nameOf(node)), node)]),
+      entries.map(({ node }) => {
+        const note = noteOf?.(node);
+        return [node, noted(written(nameOf(node)), note && written(note))];
+      }),
     ),
   );
   const linkOf = (node: GraphNode) => links.get(node)!;

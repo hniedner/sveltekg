@@ -85,13 +85,16 @@ export class Box implements DrawnBox {
     const thick = border.width * scale;
     if (thick === 0 || thick >= THIN) return;
     const wide = Math.max(1, thick);
-    const [w, h] = [this.w * scale - wide, this.h * scale - wide];
-    context.setTransform(1, 0, 0, 1, x * ratio, y * ratio);
+    const [w, h] = [this.w * scale, this.h * scale].map(Math.round);
+    // From a whole pixel, or a line of one is two pale ones
+    const left = Math.round(x * ratio - w / 2) + wide / 2;
+    const top = Math.round(y * ratio - h / 2) + wide / 2;
+    context.setTransform(1, 0, 0, 1, 0, 0);
     context.globalAlpha = 1;
     context.strokeStyle = border.color;
     context.lineWidth = wide;
     context.beginPath();
-    context.roundRect(-w / 2, -h / 2, w, h, ROUND * scale);
+    context.roundRect(left, top, w - wide, h - wide, ROUND * scale);
     context.stroke();
   }
 

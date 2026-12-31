@@ -77,6 +77,34 @@ test.each<[string, Partial<GraphViewProps>, string]>([
   },
 );
 
+test("at the other end of an edge a long note is cut as a long name is", () => {
+  const nodes = [term("Cyst", {}), term("Ulcer", { code: "a ".repeat(400) })];
+  const { container } = render(GraphView, {
+    ...{ nodes, edges: [{ source: "Cyst", target: "Ulcer" }] },
+    ...{ label: "Terms", graphStyle: boxed },
+  });
+  flushSync();
+  const [first] = container.querySelectorAll(".skg-item");
+  expect(first.textContent).toContain("Ulcer, a a");
+  expect(first.textContent.length).toBeLessThan(300);
+});
+
+test("a noteBy that throws leaves the names as they are", () => {
+  const box = Object.defineProperty({}, "noteBy", {
+    enumerable: true,
+    get: () => {
+      throw new Error("No column.");
+    },
+  });
+  const { container } = render(GraphView, {
+    ...{ nodes: [term("Cyst", { code: 1 })], edges: [], label: "Terms" },
+    graphStyle: styleWith({ nodeTypes: { term: { box } } }),
+  });
+  flushSync();
+  const name = container.querySelector(".skg-item > bdi");
+  expect(name?.textContent.trim()).toBe("Cyst");
+});
+
 /** The parts of the one sample of the legend, by their attributes: they have no role */
 async function sample(type: object): Promise<Record<string, string>[]> {
   const { container, unmount } = render(GraphLegend, {
