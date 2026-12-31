@@ -1161,7 +1161,7 @@ Where a layout cannot be loaded, as offline or on an old page after a new deploy
 build tells once in the console, the graph goes on in the layout that stood in, and what was asked of the view is done on
 it. The layout is asked for again when you give another layout or other options, or call `relayout()`; not by data,
 filters, styles or a resize. A layout of your own that fails where `force` cannot be loaded leaves the last picture, and
-`ondataissue` hears of `failed-layout`. Without any picture the graph says that it could not be drawn, and that is final: only a new `GraphView` tries again. So that pages that
+`ondataissue` hears of `failed-layout`. Without any picture the graph says that it could not be drawn, and that is final: only a new `GraphView` tries again, in Safari perhaps only a page loaded anew. So that pages that
 are open can still load a layout, keep the files of the last deployment for a while.
 
 It is drawn with WebGL2 by [sigma](https://www.sigmajs.org/), for graphs of a few thousand nodes. On a fast Mac 2,000 are on the screen
@@ -1220,7 +1220,8 @@ In the tests of your application Firefox on Linux gives no WebGL without a displ
 text. Start them with `xvfb-run -a`, as in `xvfb-run -a npx playwright test`.
 
 A drawing that could not be loaded, as when the network failed for a moment, is not tried again by itself. It is when the
-component is mounted anew, by a `{#key}` around it for example.
+component is mounted anew, by a `{#key}` around it for example. In Safari that may not be enough, and the page has to be
+loaded anew: see [What it costs](#what-it-costs).
 
 ## Size, tokens and classes
 
