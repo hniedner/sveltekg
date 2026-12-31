@@ -18,6 +18,7 @@ import type { Place, Places } from "./layout/place.ts";
 import type { StateStyles, Styles } from "./style.ts";
 import { textOfType } from "./type-labels.js";
 import type { GraphEdge, GraphNode, LineKind, NodeStyle } from "./types.ts";
+import { placeStrokes, type StruckAt } from "./struck-place.js";
 
 /** What the drawing reads from a node. `node` is the application's own object, handed back in events. */
 export interface DrawnNode extends Sided<NodeStyle> {
@@ -48,6 +49,8 @@ export interface DrawnEdge {
   readonly line: LineKind;
   /** Whether strokes are drawn across it, as across those of its kind (struck.ts) */
   readonly mark?: "struck" | undefined;
+  /** Where on it they stand, as long as it has any (struck-place.ts) */
+  readonly struckAt?: StruckAt;
   readonly path: "line" | "curved" | "ranks" | "round";
   readonly curvature?: number | undefined;
   /** Of an edge along the ranks of a layout (path-one.ts) */
@@ -146,6 +149,7 @@ function addEdges(
     );
   sizeLoops(graph);
   spreadEdges(graph);
+  placeStrokes(graph);
 }
 
 /**
@@ -186,12 +190,14 @@ export function putNodes(graph: DrawnGraph, places: Places): void {
     { attributes: ["x", "y"] },
   );
   keepLines(graph);
+  placeStrokes(graph);
 }
 
 export function putNode(graph: DrawnGraph, key: string, place: Place): void {
   if (!graph.hasNode(key)) return;
   graph.mergeNodeAttributes(key, place);
   keepLines(graph);
+  placeStrokes(graph);
 }
 
 /**
@@ -220,5 +226,6 @@ export function restyle(
   }, AGAIN);
   sizeLoops(graph);
   spreadEdges(graph);
+  placeStrokes(graph);
   return isOther;
 }

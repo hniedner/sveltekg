@@ -236,8 +236,8 @@ export interface GraphStyle {
             /**
              * The name of a relation that does not hold must itself say "not", as `typeLabels` with
              * `edge: { excludes: "does not have the finding" }`: whoever hears the graph has no more than the name.
-             * `"struck"` then shows it to the eye too, by two short slanted strokes across each line of this type, as a rule near its
-             * arrow head, in the drawing, its pictures and the legend. Of a type alone: no rule, state or `edgeStyle` has it
+             * `"struck"` then shows it to the eye too, by two short slanted strokes across each line of this type,
+             * in the drawing, its pictures and the legend. Of a type alone: no rule, state or `edgeStyle` has it
              */
             readonly mark?: "struck" | undefined;
           }

@@ -2,7 +2,7 @@
 // library's: so they are under the dots and the names, and follow each line as it is drawn at the moment. The canvas is
 // made with the first such kind, and a graph without one costs nothing when it is drawn.
 import { middleOf } from "./edge-line.js";
-import type { DrawnEdge, DrawnGraph, DrawnNode } from "./graph.ts";
+import type { DrawnEdge, DrawnGraph, DrawnNode, Ranks } from "./graph.ts";
 import { cornersOf } from "./layout/line.js";
 import type { Place } from "./layout/place.ts";
 import { radiusIn } from "./legible.js";
@@ -14,6 +14,7 @@ import {
   type NodeState,
 } from "./state-fields.js";
 import { halfOfStrokes, INK, reachOfStrokes, strokesAt } from "./strokes.js";
+import { CLOSE, type StruckAt } from "./struck-place.js";
 import type { Styles } from "./style.ts";
 
 /** What of the drawing library it needs */
@@ -30,25 +31,26 @@ interface Seen {
 // Between the strokes and the arrow head, in pixels
 const GAP = 2;
 // Of the way, near each end of a line along ranks, in which it comes to its node from beside the others (path-one.ts)
-const NEAR = [0, 0.02, 0.04, 0.08];
+const NEAR = [0, 0.25, 0.5, 1].map((part) => part * CLOSE);
 const PIECES = Array.from({ length: 13 }, (_, i) => i / 12);
 
 const eased = (share: number) => {
-  const t = Math.min(1, share / 0.08);
+  const t = Math.min(1, share / CLOSE);
   return t * t * (3 - 2 * t);
 };
 
-function alongRanks(from: Place, to: Place, edge: DrawnEdge): Place[] {
-  const ranks = edge.ranks!;
-  const bent = PIECES.map((at) => ranks.from + (ranks.to - ranks.from) * at);
-  const shares = [...NEAR, ...bent, ...NEAR.map((at) => 1 - at)];
-  return shares
-    .sort((a, b) => a - b)
-    .map((share) => {
-      const aside = ranks.aside * eased(share) * eased(1 - share);
-      return middleOf(from, to, { ...edge, ranks: { ...ranks, aside } }, share);
-    });
-}
+const sharesOf = ({ from, to }: Ranks): number[] =>
+  [
+    ...PIECES.map((at) => from + (to - from) * at),
+    ...NEAR.flatMap((at) => [at, 1 - at]),
+  ].sort((a, b) => a - b);
+
+const alongRanks = (from: Place, to: Place, edge: DrawnEdge): Place[] =>
+  sharesOf(edge.ranks!).map((share) => {
+    const ranks = edge.ranks!;
+    const aside = ranks.aside * eased(share) * eased(1 - share);
+    return middleOf(from, to, { ...edge, ranks: { ...ranks, aside } }, share);
+  });
 
 // A loop, whose tip is so many pixels from the middle of its node
 const around = ({ x, y }: Place, tip: number): Place[] =>
@@ -72,6 +74,17 @@ const longOf = (way: readonly Place[]) =>
       (sum, { x, y }, i) => sum + Math.hypot(x - way[i].x, y - way[i].y),
       0,
     );
+
+// From the end of a way back to the share that is chosen for the strokes, which along ranks is one between two pieces
+function farAt(
+  { path, ranks, struckAt }: DrawnEdge,
+  way: readonly Place[],
+  long: number,
+): number {
+  const share = Number(struckAt);
+  if (path !== "ranks") return (1 - share) * long;
+  return longOf(way.slice(sharesOf(ranks!).findIndex((at) => at >= share)));
+}
 
 // The place so far back from the end of the way; its beginning where it is not so long
 function back(way: readonly Place[], far: number): Place {
@@ -104,58 +117,18 @@ interface Room {
   /** What the strokes and the head of the arrow take of it */
   readonly half: number;
   readonly head: number;
-  /** From its end to the middle of its bent part, or of all of it */
-  readonly middle: number;
+  /** From its end to the share of its way that is chosen for them, if one is */
+  readonly far: number;
 }
 
-/** Where near a node a line runs by itself */
-type Alone = Partial<Record<"source" | "target", boolean>>;
-
-// How far back from the end the middle of the strokes is: before the head. Where other lines join this one there nobody
-// could tell whose strokes they are: they are at its beginning then, or if it is joined there too, half way. On a line
-// that is too short for all they are in the middle between the nodes, however little of it is seen
-function farIn(room: Room, gap: number, alone: Alone): number {
+// How far back from the end the middle of the strokes is. On a line that is too short for all they are in the middle
+// between the nodes, however little of it is seen
+function farIn(room: Room, gap: number, at: StruckAt): number {
   const { long, source, target, half, head } = room;
   const usual = target + head + gap + half;
   if (usual + half + gap > long - source) return (long + target - source) / 2;
-  if (alone.target) return usual;
-  return alone.source ? long - source - gap - half : room.middle;
-}
-
-// The lines that run together near a node: those along the ranks that leave it to the same side, or all others
-const sideOf = (
-  key: string,
-  { ranks, path }: DrawnEdge,
-  at: Place,
-  to: Place,
-) =>
-  path === "ranks"
-    ? `${key} ${Math.sign(to[ranks!.along] - at[ranks!.along])} ${ranks!.along}`
-    : key;
-
-/** Answers near which of its nodes a line runs by itself, or beside no other than those to the same node */
-function togetherIn(graph: DrawnGraph): (key: string) => Alone {
-  const others = new Map<string, string | undefined>();
-  const meet = (side: string, other: string) =>
-    others.set(
-      side,
-      !others.has(side) || others.get(side) === other ? other : undefined,
-    );
-  graph.forEachEdge((_, edge, source, target, from, to) => {
-    meet(sideOf(source, edge, from, to), target);
-    meet(sideOf(target, edge, to, from), source);
-  });
-  return (key) => {
-    const edge = graph.getEdgeAttributes(key);
-    const [source, target] = graph.extremities(key);
-    const [from, to] = [source, target].map((node) =>
-      graph.getNodeAttributes(node),
-    );
-    return {
-      source: others.get(sideOf(source, edge, from, to)) !== undefined,
-      target: others.get(sideOf(target, edge, to, from)) !== undefined,
-    };
-  };
+  if (at === "target") return usual;
+  return at === "source" ? long - source - gap - half : room.far;
 }
 
 // Of a square the corners are further out
@@ -173,7 +146,6 @@ interface Painting {
   readonly share: number;
   /** Closer the strokes stay as they are, further out they shrink with the heads */
   readonly size: number;
-  readonly aloneAt: (key: string) => Alone;
   /** Of the strokes that are in the path by now */
   color?: string;
 }
@@ -234,12 +206,10 @@ function paint(painting: Painting, key: string, edge: DrawnEdge): void {
       target: radius,
       half: halfOfStrokes(reach, size),
       head: headOf(radius, width),
-      // The bent part is in the middle of those pieces
-      middle:
-        edge.path === "ranks" ? longOf(way.slice(way.length >> 1)) : long / 2,
+      far: farAt(edge, way, long),
     },
     GAP * size,
-    painting.aloneAt(key),
+    edge.struckAt!,
   );
   inColour(painting, ofEdge("color")(edge, state));
   strike(painting, way, far, reach, size);
@@ -278,7 +248,6 @@ function begin(sigma: Seen, share: () => number, isAny: () => boolean): void {
     const painting: Painting = {
       ...{ sigma, context, share: now },
       size: Math.min(1, now),
-      aloneAt: togetherIn(sigma.getGraph()),
     };
     context.lineWidth = Math.max(1, INK * painting.size);
     context.beginPath();

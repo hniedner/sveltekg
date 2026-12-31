@@ -20,15 +20,17 @@ const graphStyle: GraphStyle = { edgeTypes: { excludes: { mark: "struck" } } };
 const [WIDTH, HEIGHT] = [1000, 600];
 const onScreen = ({ x, y }: Place) => ({ x: WIDTH / 2 + x, y: HEIGHT / 2 - y });
 
-// `excluded`: the edge that does not hold, as "a>b"
+// `excluded`: the edge that does not hold, as "a>b"; the last of those between the same nodes
 const dataOf = (ids: string, edges: string, excluded: string): GraphData => {
   const data = graph(ids, edges);
-  const typeOf = (name: string) => (name === excluded ? "excludes" : "has");
+  const last = data.edges.findLastIndex(
+    ({ source, target }) => `${source}>${target}` === excluded,
+  );
   return {
     ...data,
-    edges: data.edges.map((edge) => ({
+    edges: data.edges.map((edge, i) => ({
       ...edge,
-      type: typeOf(`${edge.source}>${edge.target}`),
+      type: i === last ? "excludes" : "has",
     })),
   };
 };
@@ -82,21 +84,27 @@ const middle = (ends: readonly Place[]): Place => ({
   y: ends.reduce((sum, { y }) => sum + y, 0) / ends.length,
 });
 
-// How far a place is from each line, by its ends
-function away(shown: DrawnGraph, from: Place): Record<string, number> {
+// How far a place is from the line that does not hold, and from the nearest of the others
+function away(shown: DrawnGraph, from: Place) {
   const all = shown.mapEdges((_, edge, _s, _t, source, target) => {
     const [a, b] = [onScreen(source), onScreen(target)];
     const far = Array.from({ length: 401 }, (_, i) => {
       const { x, y } = middleOf(a, b, edge, i / 400);
       return Math.hypot(x - from.x, y - from.y);
     });
-    return [`${edge.edge.source}>${edge.edge.target}`, Math.min(...far)];
+    return { isOwn: edge.edge.type === "excludes", far: Math.min(...far) };
   });
-  return Object.fromEntries(all) as Record<string, number>;
+  const [own, others] = [true, false].map((which) =>
+    Math.min(
+      ...all.filter(({ isOwn }) => isOwn === which).map(({ far }) => far),
+    ),
+  );
+  return { own, others };
 }
 
-// The strokes reach seven pixels to each side. Half way between two ranks lines may be nearer to each other than that
-const [REACH, HALF_WAY] = [7, 3];
+// The strokes reach seven pixels to each side. Between two ranks lines may be nearer to each other than that,
+// wherever one looks
+const [REACH, HALF_WAY] = [7, 4];
 
 test.each<[string, string, string, string, number]>([
   ["the only one at its target", "m p q r", "m>p m>q m>r", "m>p", REACH],
@@ -115,6 +123,20 @@ test.each<[string, string, string, string, number]>([
     "d2>f1",
     HALF_WAY,
   ],
+  [
+    "one of several at both ends, and crossed half way",
+    "d1 d2 d3 f1 f2 f3",
+    "d1>f1 d1>f3 d2>f1 d2>f2 d2>f3 d3>f1 d3>f3",
+    "d2>f1",
+    HALF_WAY,
+  ],
+  [
+    "beside another one between the same nodes",
+    "a b c",
+    "a>b a>b c>b",
+    "a>b",
+    HALF_WAY,
+  ],
 ])(
   "in a hierarchy the strokes of a line that is %s are on that line and on no other",
   (_, ids, edges, excluded, least) => {
@@ -127,9 +149,9 @@ test.each<[string, string, string, string, number]>([
       const shown = graphOf(data, laid.places, graphStyle, runsOf(data, laid));
       const { ends } = drawn(shown, data);
       expect(ends).toHaveLength(4);
-      const { [excluded]: own, ...others } = away(shown, middle(ends));
+      const { own, others } = away(shown, middle(ends));
       expect(own).toBeLessThan(1);
-      expect(Math.min(...Object.values(others))).toBeGreaterThan(least);
+      expect(others).toBeGreaterThan(least);
     }
   },
 );

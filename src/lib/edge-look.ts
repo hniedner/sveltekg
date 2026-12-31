@@ -131,6 +131,8 @@ export function lookOf(
 // Between two edges of the same nodes: in lengths of the edge, and of two along ranks in units of the layout
 const SPREAD = 0.25;
 const BESIDE = 5;
+// Where one of them is struck, as far as its strokes reach and a little more
+const BESIDE_STRUCK = 16;
 
 // A line that goes round comes to its target from the left, in units of the layout: no nearer than the radius of a node,
 // where the target is dragged to it, and from there on further away, as beyond the dot its arrow is seen
@@ -186,11 +188,12 @@ function aside(
   key: string,
   steps: number,
   isBack: boolean,
+  beside: number,
 ): Way {
   const { path, ranks, round, curvature = 0 } = graph.getEdgeAttributes(key);
   // Already beside all else: one line for all of them
   if (round !== undefined) return { path };
-  if (ranks) return { path, ranks: { ...ranks, apart: steps * BESIDE } };
+  if (ranks) return { path, ranks: { ...ranks, apart: steps * beside } };
   // Each to the left of its own way
   const more = (isBack ? -steps : steps) * SPREAD;
   return { path: "curved", curvature: curvature + more };
@@ -220,9 +223,14 @@ export function spreadEdges(graph: DrawnGraph): void {
       return isBack(key) ? -curvature : curvature;
     };
     keys.sort((a, b) => bent(a) - bent(b));
+    const isStruck = keys.some((key) => graph.getEdgeAttribute(key, "mark"));
+    const beside = isStruck ? BESIDE_STRUCK : BESIDE;
     keys.forEach((key, index) => {
       const steps = index - (keys.length - 1) / 2;
-      graph.mergeEdgeAttributes(key, aside(graph, key, steps, isBack(key)));
+      graph.mergeEdgeAttributes(
+        key,
+        aside(graph, key, steps, isBack(key), beside),
+      );
     });
   }
   keepLines(graph);

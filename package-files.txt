@@ -332,6 +332,8 @@ package/dist/states.d.ts
 package/dist/states.js
 package/dist/strokes.d.ts
 package/dist/strokes.js
+package/dist/struck-place.d.ts
+package/dist/struck-place.js
 package/dist/struck.d.ts
 package/dist/struck.js
 package/dist/style-fields.d.ts
