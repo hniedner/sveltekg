@@ -153,6 +153,75 @@ takes the relation to hold. Call it "does not have the finding".
 - A mark is one of a type: `edge`, a rule, `states` and `edgeStyle` have none. Another value than `"struck"` is told to
   `ondataissue` as `unusable-style` and counts as none. `writeLook` and `readLook` keep it.
 
+### Boxes with their names inside
+
+`box` in the style of a type of nodes makes its nodes boxes: rounded rectangles with their names inside. `{}` is enough,
+and `color`, `borderColor` and `borderWidth` hold as for any node:
+
+```svelte
+<script lang="ts">
+  import {
+    GraphView,
+    type GraphEdge,
+    type GraphNode,
+    type LayoutFunction,
+  } from "@coding_doc/sveltekg";
+
+  let { nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] } = $props();
+
+  const graphStyle = {
+    nodeTypes: { term: { color: "#1d4ed8", box: { noteBy: "code" } } },
+  };
+
+  // In rows as wide as the view, by the sizes of the boxes: places are pixels at 1:1, and `y` grows upwards
+  const rows: LayoutFunction = ({ nodes }, _options, room) => {
+    let [x, y, high] = [0, 0, 0];
+    const places = new Map<string, { x: number; y: number }>();
+    for (const { id } of nodes) {
+      const { width, height } = room.sizeOf(id);
+      if (x > 0 && x + width > room.view.width)
+        [x, y, high] = [0, y - high - 16, 0];
+      places.set(id, { x: x + width / 2, y: y - height / 2 });
+      [x, high] = [x + width + 16, Math.max(high, height)];
+    }
+    return places;
+  };
+</script>
+
+<GraphView {nodes} {edges} label="Terms" {graphStyle} layout={rows} />
+```
+
+| Field of `box` | What it does                                                                                         |
+| -------------- | ---------------------------------------------------------------------------------------------------- |
+| `maxWidth`     | The widest a box is, in pixels at 1:1 with its padding: 40 to 400, 180 by default                    |
+| `noteBy`       | A column whose text or number stands on a line of its own under the name, never cut                  |
+| `textColor`    | The colour of the text, also a pair; by default black or white, whichever stands out more on `color` |
+
+- The name is broken at white space onto at most 3 lines, and what is over is cut with "…", also a single word that is
+  too wide. The whole of a cut name is shown off the box while its node is hovered, selected or current. The graph as text
+  and the button of the keyboard say the whole name, with the note after it; the search goes by the name.
+- A box is as large as its text: `shape` and `size` do nothing for it. A box belongs to a type: `node`, a rule, `states`
+  and `nodeStyle` have none. States change its colours and border, never its size.
+- **A graph whose data have a node with a box, hidden ones too, is drawn to scale as a whole**: boxes, their letters,
+  dots, lines and arrow heads grow and shrink with the distances, from at most 1:1 where the whole graph is seen to 4:1
+  closest up. What does not overlap at 1:1 overlaps at no zoom. Letters under 5 pixels are left out. Names beside dots
+  and names of lines keep their size. A graph without a box is drawn as ever, so the first box that comes into a graph
+  changes how all of it is drawn.
+- `color: "#00000000"` with `borderWidth: 0` is text alone. A fill that is not opaque is drawn over the colour of the
+  drawing, so no line shows through a box. Lines, arrow heads and the strokes of a relation that does not hold end at its
+  edge.
+- **The built-in layouts draw boxes but give them no room**: they may overlap. A [layout of your own](#a-layout-of-your-own)
+  is told each size by `room.sizeOf(id)`, and `room.view`: what can be seen whole at 1:1. Its places are pixels at 1:1.
+  It is asked again when the size of a box changes, as with another name, note or font, and when the view gets another
+  width, not another height, so that you may set the height by what you answered. The view then shows the whole graph
+  again, unless the user has moved it.
+- The overview map has each box as a rectangle to scale, the legend's sample is a rounded rectangle, and pictures of
+  [`toPng`](#methods) have the boxes with their text.
+- A field that cannot be used, also a `noteBy` that no node of the type has, is told to `ondataissue` as
+  `unusable-style` with the field `nodeTypes.<type>.box.<field>`, and the default is used. `writeLook` and `readLook` keep
+  a box. A development build warns once when most boxes overlap where your layout put them, and when a `textColor` is
+  under 4.5:1 on its fill.
+
 ### By the columns of your data
 
 A rule makes a look of a column, without a function. `nodeRules` and `edgeRules` in `graphStyle` are lists of rules: `by` names the
@@ -460,7 +529,7 @@ arrives in parts in few steps. While the graph is hidden, as by `display: none`,
 <GraphView {nodes} {edges} label="Anatomy" layout={layered} />
 ```
 
-In TypeScript the function's type is `LayoutFunction`. The function is given the nodes and edges, hidden ones too, and `layoutOptions`. It answers a `Map` from node id to
+In TypeScript the function's type is `LayoutFunction`. The function is given the nodes and edges, hidden ones too, `layoutOptions`, and as a third argument the [room](#boxes-with-their-names-inside): the size of each node and of the view. It answers a `Map` from node id to
 `{ x, y }`, or a promise of one, from a worker or a server for example. It is asked again when the graph, the options or the
 function change, and by `relayout()`; so keep one function while the layout stays. The graph changes with its nodes, its edges and
 their ends and types: when only other fields of yours have changed, such as places from a server, call `relayout()`. Only the latest answer counts. While a
@@ -1062,10 +1131,12 @@ With `prefers-reduced-motion` nothing glides, and a notice stands until a `force
 
 ## What it costs
 
-`GraphView` adds about 29 kB to a small page that is built with Svelte (compressed), and `GraphLegend` 2 more. The drawing,
+`GraphView` adds about 31 kB to a small page that is built with Svelte (compressed), and `GraphLegend` 2 more. The drawing,
 about 154 kB, is loaded when a graph is shown, and with it the layout that the graph needs: about 9 kB for `radial` or
 `hierarchy` and 6 for `force`, which `auto` may stand for, and which also takes over from a layout of your own that fails.
-`grid` and `concentric` come with the drawing. A layout is loaded once for all graphs of the page.
+`grid` and `concentric` come with the drawing. A layout is loaded once for all graphs of the page. What
+[boxes](#boxes-with-their-names-inside) need, about 2 kB, is loaded the same way when a graph's data first have one, and
+a first picture waits for it.
 
 A change to a layout that the page has not loaded yet takes a request. Only the arrangement waits for it: new data,
 filters and styles are drawn at once, by the layout and options that drew last, or where those would need another one too,

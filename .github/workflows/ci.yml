@@ -77,8 +77,8 @@ jobs:
       fail-fast: false
       matrix:
         engine: [chromium, firefox, webkit]
-        # The specs in three parts: the whole of them takes an engine, which draws in software here, up to half an hour
-        part: [1, 2, 3]
+        # The specs in four parts: the whole of them takes an engine, which draws in software here, over half an hour
+        part: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     container:
@@ -104,7 +104,7 @@ jobs:
         run: |
           pnpm run site:build
           # Firefox on Linux gives no WebGL without a display, also when headless; xvfb is in the image
-          xvfb-run -a pnpm exec playwright test --project "${ENGINE}" --shard "${PART}/3"
+          xvfb-run -a pnpm exec playwright test --project "${ENGINE}" --shard "${PART}/4"
       # The packed package in an application of its own, on the oldest Svelte it supports
       - name: Install the package as an adopter and open the application
         if: ${{ matrix.part == 1 }}
