@@ -1145,6 +1145,12 @@ that is shown stays as it is, and the next change or `relayout()` asks again; wi
 could not be drawn. The graph as text has the new data by then, and only a development build tells of the failure, in the
 console.
 
+In Safari there is one failure that no later request mends. Your bundler may put a module that two of these files share
+into a third file. If that third one fails to load once, as in a moment without a connection, Safari does not fetch it
+again until the page is loaded anew, while Chrome and Firefox do. The graph that is shown stays. The same holds for two
+components of your own that both load `GraphView` later, by `import()`: put them into one file, or have your message
+offer to load the page anew.
+
 A change to a layout that the page has not loaded yet takes a request. Only the arrangement waits for it: new data,
 filters and styles are drawn at once, by the layout and options that drew last, or where those would need another one too,
 by the layout that the nodes stand in. Meanwhile the drawing has `aria-busy="true"`, `onlayout` hears nothing, and what
