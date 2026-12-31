@@ -97,7 +97,7 @@ Those of 0.4.0, further down, hold for this release too, but for two that are re
 - The code for boxes is loaded when the data first have one. If a graph is shown by then, its picture stays as it was until that code is there, marked as busy: also new data and what is to be hidden wait for it, and a click hands over what that picture shows. Give the graph a `{#key}` of its own where another user's data follow. A screen reader is told the number of nodes in the new data meanwhile. Where the code cannot be loaded, the graph says that it could not be drawn, and the next change of the data or `relayout()` tries again.
 - A hidden box that is shown later can lie under the graph's buttons if the view showed the whole graph before. `fit()` brings it out.
 - Smaller findings are listed in [#122](https://github.com/hniedner/sveltekg/issues/122).
-- It was not tried with a screen reader on this version, nor by hand on a phone.
+- This version was tried by hand on an iPhone 16 Pro Max and in Safari on macOS, each for a few minutes. It was not tried with a screen reader, nor by hand on an Android phone or on Windows.
 
 ## 0.4.0
 
