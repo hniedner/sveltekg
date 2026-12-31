@@ -159,8 +159,8 @@ export function start(
   let own: Drawing | undefined;
   let leaveSize: (() => void) | undefined;
   const press = new MenuPress();
-  import("./library.js")
-    .then(({ createDrawing, Positions }) => {
+  Promise.all([import("./sigma-parts.js"), import("./library.js")])
+    .then(([sigma, { createDrawing, Positions }]) => {
       if (ended) return;
       const positions = new Positions(() =>
         positions.awaited === "anew" ? hears.seen(true) : hears.answered(),
@@ -183,6 +183,7 @@ export function start(
           onLetters: () => positions.requests.hasBoxes && hears.answered(),
         },
         hears.dashed(),
+        sigma,
       );
       const drew = () => size.drew() && positions.awaited !== "anew";
       const clock = framesOf(element);

@@ -144,11 +144,11 @@ export default [
       "@typescript-eslint/no-unsafe-member-access": "off",
     },
   },
-  // Sigma cannot be imported outside a browser: drawing.ts alone imports it, and GraphView loads that module with
-  // library.ts, by a dynamic import, which this rule does not read. A type import is erased.
+  // Sigma cannot be imported outside a browser: sigma-parts.ts alone imports it, and GraphView loads that module by a
+  // dynamic import, which this rule does not read. A type import is erased.
   {
     files: ["src/**/*.ts", "src/**/*.svelte"],
-    ignores: ["src/lib/drawing.ts", "src/lib/library.ts"],
+    ignores: ["src/lib/sigma-parts.ts"],
     rules: {
       "@typescript-eslint/no-restricted-imports": [
         "error",
@@ -163,10 +163,10 @@ export default [
           ],
           patterns: [
             {
-              regex: "^sigma(/|$)|^@sigma/|/(drawing|library)\\.[jt]s$",
+              regex: "^sigma(/|$)|^@sigma/|/sigma-parts\\.[jt]s$",
               allowTypeImports: true,
               message:
-                "the drawing library outside drawing.ts: it breaks a server render; load ./library.js by a dynamic import",
+                "the drawing library outside sigma-parts.ts: it breaks a server render; load ./sigma-parts.js by a dynamic import",
             },
           ],
         },
@@ -198,7 +198,11 @@ export default [
   // drawing.ts and what it hears make no decision: the unit tests cannot measure them (vitest.config.ts, coverage.exclude), so a branch
   // belongs in a module they do.
   {
-    files: ["src/lib/drawing.ts", "src/lib/drawing-events.ts"],
+    files: [
+      "src/lib/drawing.ts",
+      "src/lib/begin-sigma.ts",
+      "src/lib/drawing-events.ts",
+    ],
     rules: { complexity: ["error", 1] },
   },
   // Browser APIs above the support floor, in what runs in a browser: the library and the test site's page. The rule

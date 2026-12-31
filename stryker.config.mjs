@@ -10,6 +10,7 @@ export default {
     "!src/lib/**/*.test.ts",
     // As in vitest.config.ts: they need WebGL2, decide nothing, and are proved by the browser specs
     "!src/lib/drawing.ts",
+    "!src/lib/begin-sigma.ts",
     "!src/lib/drawing-events.ts",
   ],
   vitest: { configFile: "vitest.mutation.config.ts" },

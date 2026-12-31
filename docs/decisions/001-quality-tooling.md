@@ -70,8 +70,8 @@ MIT, have no install script (`npm view`), and are the versions already in use in
 ## Coverage
 
 - **Decision:** Vitest's V8 coverage, 95 % of `src/`'s lines, a file no test imports counted at 0 %
-  (`vitest.config.ts`). The browser specs are not measured. `src/lib/drawing.ts` is left out: it needs WebGL2
-  (002-graph-stack.md).
+  (`vitest.config.ts`). The browser specs are not measured. The modules that call the drawing library are left out:
+  they need WebGL2 (002-graph-stack.md).
 
 ## Stylesheet
 

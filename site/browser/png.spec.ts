@@ -704,7 +704,7 @@ test("two pictures that are asked for at once are each as asked", async ({
 });
 
 // The drawing's module, which the page loads when it needs it
-const MODULE = "**/assets/drawing-*.js";
+const MODULE = "**/assets/sigma-parts-*.js";
 
 // The page has asked for two pictures and waits for the module, which `go` lets come, or fail
 async function loading(page: Page) {

@@ -549,7 +549,7 @@ test("the map is there only once there is a drawing, what else lies over it befo
 }) => {
   let answer = () => {};
   const held = new Promise<void>((done) => (answer = done));
-  await page.route(/\/drawing-[^/]*\.js$/, async (route) => {
+  await page.route(/\/sigma-parts-[^/]*\.js$/, async (route) => {
     await held;
     await route.continue();
   });
