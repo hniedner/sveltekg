@@ -1,10 +1,12 @@
 // What lies over the drawing, by which names keep out from under it. jsdom lays nothing out: each element of the
 // component is told its box.
 import { render, waitFor } from "@testing-library/svelte";
-import { expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { drawnGraph } from "../../test/drawn-graph.ts";
 import MenuHost from "../../test/MenuHost.svelte";
-import { coversOf } from "./covers.ts";
+import { buttonsOver, coversOf } from "./covers.ts";
+
+afterEach(() => void vi.restoreAllMocks());
 
 type Box = readonly [x: number, y: number, width: number, height: number];
 
@@ -69,6 +71,22 @@ test.each<[string, Box, number]>([
   lies(parts.map, [0, 0, 0, 0]);
   lies(parts.words, box);
   expect(coversOf(drawing)).toHaveLength(count);
+});
+
+test("on a page that shows the graph twice as large, its parts are told in the drawing's own pixels", async () => {
+  const { drawing, parts } = await stage();
+  lies(parts.map, [0, 0, 0, 0]);
+  lies(parts.words, [0, 0, 0, 0]);
+  lies(parts.buttons, [820, 60, 70, 100]);
+  // The window's pixels are those above
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
+    ...{ width: VIEW[2], height: VIEW[3] },
+  } as DOMRect);
+  vi.spyOn(drawing, "offsetWidth", "get").mockReturnValue(400);
+  vi.spyOn(drawing, "offsetHeight", "get").mockReturnValue(300);
+  const cover = { x: 360, y: 5, width: 35, height: 50 };
+  expect(coversOf(drawing)).toEqual([cover]);
+  expect(buttonsOver(drawing)).toEqual(cover);
 });
 
 test("an open menu covers nothing: it is gone at the next press", async () => {

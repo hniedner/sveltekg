@@ -28,6 +28,8 @@ export interface DrawnNode extends Sided<NodeStyle> {
   readonly x: number;
   readonly y: number;
   readonly states: StateStyles["node"];
+  /** Of any node in a graph that is drawn to scale, as with a box: it is no larger for being singled out */
+  readonly isScaled?: boolean | undefined;
   /** Of a node that is a box, whose `size` is half of its longer side */
   readonly box?: DrawnBox | undefined;
   readonly boxRatio?: number | undefined;
@@ -90,7 +92,9 @@ const nodeLook = (
     states: statesIn(styles, sight).node,
   };
   // Also where it is no box, for one that is one no longer
-  return { ...look, box: undefined, ...styles.sized?.dress(node, look, sight) };
+  const isScaled = styles.sized !== undefined;
+  const box = styles.sized?.dress(node, look, sight);
+  return { ...look, isScaled, box: undefined, ...box };
 };
 const labelOf = ({ label, type }: GraphEdge, { edgeLabels }: Styles) =>
   written(seenIn(label) ? label : textOfType(edgeLabels, type));

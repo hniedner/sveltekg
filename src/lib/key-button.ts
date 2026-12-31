@@ -12,7 +12,8 @@ function sidesOf(drawing: Drawing, id: string) {
   const across = 2 * drawing.radius(id);
   const { width, height } = around ?? { width: across, height: across };
   const least = (side: number) => Math.max(LEAST, side + 2 * BEYOND);
-  return { width: least(width), height: least(height) };
+  const isBox = around !== undefined;
+  return { width: least(width), height: least(height), isBox };
 }
 
 /** Its middle over the node's, or at the edge of `within` that is nearest to it */
@@ -31,9 +32,11 @@ export function putButton(
     readonly isScrolled: boolean;
   },
 ): void {
-  const { width, height } = sidesOf(drawing, id);
+  const { width, height, isBox } = sidesOf(drawing, id);
   const at = (value: number, side: number, own: number) =>
     `${Math.min(Math.max(value, 0), side) - own / 2}px`;
+  // The ring has corners as the box has, and is round around a dot
+  button.style.borderRadius = isBox ? "8px" : "";
   button.style.width = `${width}px`;
   button.style.height = `${height}px`;
   button.style.left = at(x, clientWidth, width);

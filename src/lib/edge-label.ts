@@ -71,6 +71,10 @@ const dotsOf = (sigma: Seen, share: number) =>
   sigma.getGraph().mapNodes((key, node) => ({
     ...sigma.graphToViewport(node),
     r: radiusIn(sigma, key, share),
+    sides: node.box && {
+      width: node.box.w * share,
+      height: node.box.h * share,
+    },
   }));
 
 // How far a place is from a box of these sides around another one
@@ -144,7 +148,11 @@ function writeEdge(
     ({ box }) => !taken.some((other) => lieOver(box, other)),
   );
   const isFree = ({ at, box }: (typeof open)[number]) =>
-    dots.every((dot) => awayFrom(at, box, dot) >= dot.r);
+    dots.every(({ x, y, r, sides }) =>
+      sides
+        ? !lieOver(box, { x, y, ...sides })
+        : awayFrom(at, box, { x, y }) >= r,
+    );
   const way = open.find(isFree) ?? open[0];
   if (!way) return;
   pen.tag(way.lines, way.at);

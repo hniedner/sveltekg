@@ -200,5 +200,13 @@ export function readGraph(
     };
   });
   const things = new Things(names, ways, marks, covers);
-  return { names, ways, marks, things, keys: order, size: usualSize(graph) };
+  return {
+    names,
+    ways,
+    marks,
+    covers,
+    things,
+    keys: order,
+    size: usualSize(graph),
+  };
 }

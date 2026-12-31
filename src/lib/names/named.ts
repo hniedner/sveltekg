@@ -29,6 +29,8 @@ export interface Graph {
   readonly names: readonly Name[];
   readonly ways: readonly Way[];
   readonly marks: readonly Mark[];
+  /** What covers the nodes that are boxes */
+  readonly covers?: readonly Mark[];
   /** The same as things that a name may lie over, if they have been put together already */
   readonly things?: Things;
 }

@@ -23,14 +23,14 @@ function measured(
   checked: Checked,
   { width, height }: Ruler,
 ): Map<string, Box> {
-  const { shorten, writeText } = tools;
+  const { shorten } = tools;
   const cut = (text: string, most: number) => shorten(text, width, most);
   const found = new Map<string, Box>();
   for (const node of nodes) {
     const style = checked.of(node);
     if (!style) continue;
     const most = (style.maxWidth ?? WIDTH) - 2 * ACROSS;
-    const name = broken(writeText(node.label), width, cut, most);
+    const name = broken(node.label, width, cut, most);
     const note = style.noteBy === undefined ? undefined : boxes.note(node);
     found.set(node.id, new Box(tools, name, note, width, height));
   }

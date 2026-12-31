@@ -2,6 +2,7 @@ import type { CameraState } from "sigma/types";
 import type { Drawing } from "./drawing.ts";
 import type { Reach } from "./fit-some.ts";
 import type { DrawnGraph, Keys } from "./graph.ts";
+import type { Sized } from "./box/drawn.ts";
 import type { Cover } from "./names/choice.ts";
 import { bulgeOf } from "./edge-line.js";
 import { boxOf, type Place, type Places } from "./layout/place.js";
@@ -43,7 +44,8 @@ export interface View extends Pick<
     graph?: DrawnGraph,
     apart?: number | null,
     inPixels?: boolean,
-    isScaled?: boolean,
+    /** The boxes of its nodes, of hidden ones too: with any it is drawn to scale */
+    sized?: Pick<Sized, "of">,
   ) => void;
   /** Whether the graph is drawn to scale, as with a box */
   readonly isScaled: (this: void) => boolean;
@@ -146,21 +148,25 @@ function scaler(
   ends: Ends,
   buttons: () => Cover | undefined,
 ) {
+  let boxOfNode: Sized["of"] = () => undefined;
   /** From when the graph is drawn again */
   const prepare = (places: Places, isWhole: boolean) => {
     const graph = sigma.getGraph();
-    const box = withSides(withBoxes(graph, withBulges(graph, boxOf(places))));
+    // Of all the places, also of nodes that are hidden: when they show again the view is right for them
+    const boxes = [...places].map(([id, at]) => [boxOfNode(id), at] as const);
+    const all = withBoxes(withBulges(graph, boxOf(places)), boxes);
+    const box = withSides(all);
     // Before it is measured, which sigma does by its box
     sigma.setCustomBBox(box);
     const over = buttons();
-    const all: Ends = (zoom, again) => {
+    const allEnds: Ends = (zoom, again) => {
       const middle = again ?? middleOf(box)!;
       return [
         ...ends(zoom, again),
         ...underButtons(graph, over, middle, sigma.getDimensions(), zoom),
       ];
     };
-    const roomy = measured.scale(box, isWhole ? all : () => []);
+    const roomy = measured.scale(box, isWhole ? allEnds : () => []);
     if (roomy !== box) sigma.setCustomBBox(roomy);
     return roomy;
   };
@@ -168,6 +174,11 @@ function scaler(
     ...measured,
     ends,
     prepare,
+    measureShown: ((size, graph, apart, inPixels, sized) => {
+      boxOfNode = sized?.of ?? (() => undefined);
+      const isScaled = sized !== undefined;
+      measured.measure(size, graph, apart, inPixels, isScaled);
+    }) satisfies View["measure"],
     /** Asks as if the whole of these places were shown, in a box for which all is measured until then */
     asWhole<Answer>(
       this: void,
@@ -228,7 +239,7 @@ export function view(
 ): View {
   const camera = sigma.getCamera();
   const measured = scaler(sigma, measurer(sigma), ends, buttons);
-  const { measure, share, limit, closest, isScaled } = measured;
+  const { measureShown, share, limit, closest, isScaled } = measured;
   const moves = mover(camera, closest);
   const { stop, press, middle, ...sent } = sender(
     sigma,
@@ -244,11 +255,11 @@ export function view(
   };
   return {
     ...spotter(sigma, keys),
-    ...panner(sigma, keys, moves, stop),
+    ...panner(sigma, keys, moves, share, stop),
     ...sent,
     pinch: pincher(sigma, closest),
     ...glimpser(sigma, measured, middle),
-    measure,
+    measure: measureShown,
     share,
     isScaled,
     zoom(steps, still) {

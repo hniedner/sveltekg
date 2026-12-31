@@ -38,6 +38,8 @@ export interface Update {
   readonly shown?: Shown;
   /** What is asked for is on its way */
   readonly isHeld: boolean;
+  /** There is no picture, nor will there be one: what it needs could not be loaded */
+  readonly isFailed?: boolean;
 }
 
 const valuesOf = ({ hierarchyTypes, direction, center }: LayoutOptions) =>
@@ -64,6 +66,8 @@ export class Turns {
   #drawn: Turn | undefined;
   #stood: ResolvedLayout | undefined;
   #sizer: Sizer | undefined;
+  // What was drawn last, which goes on where what boxes need cannot be loaded
+  #last: { readonly turn: Turn; readonly view: Seeing } | undefined;
   // For which the file of the boxes was asked for in vain
   #without: { readonly boxes: BoxStyles; readonly turn: Turn } | undefined;
 
@@ -90,6 +94,7 @@ export class Turns {
     const { drawing, positions } = stage;
     const { draws, isHeld } = this.#planned(positions, view, turn);
     if (!draws) return this.#stayed(stage, shown, isHeld, isStill);
+    this.#last = { turn: draws, view };
     this.#waiting.still = isStill();
     // Taken before: what is drawn may have the application ask for more, which is for the next time
     const wish = isHeld ? NO_WISH : this.#wishes.take();
@@ -123,8 +128,7 @@ export class Turns {
 
   // Once for the same graph and layout, unless it is to be laid out anew: a wish of the view does not ask again
   #askForBoxes(part: Part, boxes: BoxStyles, turn: Turn): boolean {
-    const isAsked = this.#wishes.isAnew || !this.#wasInVain(boxes, turn);
-    const isHeld = isAsked && this.#wait(part, turn);
+    const isHeld = !this.#wasInVain(boxes, turn) && this.#wait(part, turn);
     if (!isHeld) {
       this.#refused?.parts.delete(part);
       this.#without = { boxes, turn };
@@ -132,19 +136,26 @@ export class Turns {
     return isHeld;
   }
 
-  // Nothing is drawn: on a picture that stands, and waits for nothing, what is asked of the view is done all the same
+  // Nothing new is drawn. A picture that waits for the answer of its layout still takes that, and on one that waits for
+  // nothing what is asked of the view is done all the same
   #stayed(
     stage: Stage,
     shown: Shown | undefined,
     isHeld: boolean,
     isStill: () => boolean,
   ): Update {
-    if (!isHeld && shown) {
-      const wish = { ...this.#wishes.take(), still: isStill() };
-      moveOn(stage.drawing, shown, wish);
-      if (this.#wishes.did(stage, wish, shown)) this.#waiting.came();
-    }
+    if (isHeld || !shown) return { isHeld, isFailed: !isHeld };
+    const last = this.#last;
+    if (last && stage.positions.awaited)
+      return this.draw(stage, last.turn, last.view, shown, isStill);
+    this.#moveOn(stage, shown, isStill());
     return { isHeld };
+  }
+
+  #moveOn(stage: Stage, shown: Shown, still: boolean): void {
+    const wish = { ...this.#wishes.take(), still };
+    moveOn(stage.drawing, shown, wish);
+    if (this.#wishes.did(stage, wish, shown)) this.#waiting.came();
   }
 
   // The boxes in the font of now, and what the application's layout is told
@@ -249,11 +260,12 @@ export class Turns {
 
   /** What could not be loaded is asked for again */
   forgive(): void {
-    this.#refused = undefined;
+    this.#refused = this.#without = undefined;
   }
 
   /** The drawing is gone: what arrives now does nothing */
   end(): void {
+    this.#last = undefined;
     this.#want(undefined);
   }
 

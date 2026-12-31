@@ -101,8 +101,10 @@
   let keys = $state<{ press(node: GraphNode | undefined): void }>();
   // The drawing and where its nodes stand, once the library is loaded
   let stage = $state.raw<Stage>();
-  // The drawing once it shows a graph, which may wait for its layout: before, there is nothing to be marked
+  // The drawing once it shows a graph, which may wait for its layout: before, there is nothing to be marked. And the data
+  // that it shows, by whose order it is marked: those of before while what boxes need is on its way
   let drawn = $state.raw<Stage["drawing"]>();
+  let drawnData = $state.raw<Shown["data"]>();
   // What the methods below ask for; the effect that draws does it, with the data and options as they are by then
   // Another object each time and no count: at the end of an effect that would be read as it was before the step
   let asked = $state.raw({});
@@ -219,7 +221,7 @@
       end();
       turns.end();
       waiting.end();
-      stage = shown = drawn = undefined;
+      stage = shown = drawn = drawnData = undefined;
       lost = false;
     };
   }
@@ -250,13 +252,11 @@
   function draw(now: Stage): void {
     const view = { data, visible, ...looks };
     const turn = { layout: sameLayout, options };
-    const update = turns.draw(now, turn, view, shown, isStill);
-    if (update.shown) {
-      shown = update.shown;
-      drawn = now.drawing;
-      report(now.positions, update.isHeld);
-      // A picture that stands stays
-    } else if (!update.isHeld && !shown) without = "failed";
+    const next = turns.draw(now, turn, view, shown, isStill);
+    if (next.shown) {
+      [shown, drawn, drawnData] = [next.shown, now.drawing, next.shown.data];
+      report(now.positions, next.isHeld);
+    } else if (next.isFailed) without = "failed";
   }
 
   $effect(() => {
@@ -280,7 +280,7 @@
     drawing: () => stage?.drawing,
     seen: () => seen,
     kept: () => (lost ? undefined : drawn),
-    visible: () => visible,
+    visible: () => drawnData ?? visible,
     selected: () => chosen,
     selectedEdges: () => chosenEdges,
     isClickable: () => !!onedgeclick,

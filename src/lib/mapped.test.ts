@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { Keys, toGraph } from "./graph.ts";
+import { Keys, toGraph, type DrawnNode } from "./graph.ts";
 import type { Place } from "./layout/place.ts";
 import { mapped } from "./mapped.ts";
 import { resolveStyles } from "./style.ts";
@@ -23,7 +23,7 @@ const places = new Map([
 ]);
 
 // A view of 200 by 100 pixels, two to a unit, whose first pixel is at (10, 60) in the graph
-function drawing(selected?: string, share = 1) {
+function drawing(selected?: string, share = 1, look: Partial<DrawnNode> = {}) {
   const keys = new Keys();
   const styles = resolveStyles(data, {
     graphStyle: {
@@ -32,6 +32,7 @@ function drawing(selected?: string, share = 1) {
     },
   });
   const graph = toGraph(data, styles, places, keys);
+  graph.updateEachNodeAttributes((_, node) => ({ ...node, ...look }));
   const seen = {
     getGraph: () => graph,
     getNodeState: (key: string) => ({
@@ -63,4 +64,15 @@ test("the ring is told how large a node is drawn, which goes with the share of i
   const whole = drawing().radius("a");
   expect(whole).toBeGreaterThan(0);
   expect(drawing(undefined, 0.5).radius("a")).toBeCloseTo(whole / 2);
+});
+
+test("the map has a box without a fill in the colour of its text, and one whose state fills it in that colour", () => {
+  const box = { w: 80, h: 30 } as DrawnNode["box"];
+  const look = { box, color: "#ffffff", mapColor: "#000000" };
+  const colors = (selected?: string) =>
+    drawing(selected, 1, look)
+      .dots()
+      .map(({ color }) => color);
+  expect(colors()).toEqual(["#000000", "#000000"]);
+  expect(colors("b")).toEqual(["#000000", "#445566"]);
 });

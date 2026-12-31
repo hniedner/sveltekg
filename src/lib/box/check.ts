@@ -53,12 +53,14 @@ function withColumn(
   return { ...box, noteBy: undefined };
 }
 
+// The look of a node without a type is that of the empty one (style.ts)
+const typeOf = ({ type = "" }: Pick<GraphNode, "type">): string => type;
+
 // By the types as the records have them, which are keys (data.ts)
 const byType = (nodes: readonly GraphNode[]) => {
   const types = new Map<string, GraphNode[]>();
   for (const node of nodes) {
-    const { type } = node;
-    if (type === undefined) continue;
+    const type = typeOf(node);
     const all = types.get(type) ?? [];
     types.set(type, all);
     all.push(node);
@@ -96,7 +98,6 @@ export function checkedBoxes(
     );
     if (box) found.set(key, withColumn(checks, box, all, tell));
   }
-  const of = ({ type }: Pick<GraphNode, "type">) =>
-    type === undefined ? undefined : found.get(type);
+  const of = (node: Pick<GraphNode, "type">) => found.get(typeOf(node));
   return { of, issues };
 }

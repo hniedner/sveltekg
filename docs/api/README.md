@@ -1776,7 +1776,7 @@ In pixels at 1:1, the padding included: from 40 to 400, 180 by default
 > `readonly` `optional` **noteBy?**: `string`
 
 A column whose text or number stands on a line of its own under the name, a field of the application's node or else
-of its `data`. It is never cut: the box grows beyond `maxWidth` for it
+of its `data`. Up to 1,000 characters of it are never cut: the box grows beyond `maxWidth`
 
 ##### textColor?
 

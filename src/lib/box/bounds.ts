@@ -3,19 +3,14 @@ import type { DrawnGraph } from "../graph.ts";
 import type { Place } from "../layout/place.ts";
 import type { Cover } from "../names/choice.ts";
 import type { End } from "../room.ts";
-import type { Bounds } from "./drawn.ts";
+import type { Bounds, DrawnBox } from "./drawn.ts";
 
-/** These bounds with the boxes of all nodes, or of those with these keys */
-export function withBoxes(
-  graph: DrawnGraph,
+/** These bounds with the boxes at these places */
+export const withBoxes = (
   bounds: Bounds,
-  keys: readonly string[] = graph.nodes(),
-): Bounds {
-  return keys.reduce((found, key) => {
-    const node = graph.getNodeAttributes(key);
-    return node.box?.widen(found, node) ?? found;
-  }, bounds);
-}
+  boxes: readonly (readonly [DrawnBox | undefined, Place])[],
+): Bounds =>
+  boxes.reduce((found, [box, at]) => box?.widen(found, at) ?? found, bounds);
 
 /** What the boxes need that would lie under the buttons, were this place in the middle of the view at this zoom */
 export const underButtons = (

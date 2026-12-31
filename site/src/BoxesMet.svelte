@@ -1,0 +1,176 @@
+<script lang="ts">
+  import { onMount, untrack } from "svelte";
+  import {
+    GraphView,
+    type GraphNode,
+    type GraphStyle,
+    type GraphViewProps,
+  } from "@coding_doc/sveltekg";
+
+  // Boxes beside other things, synthetic data: ?case=met-… The red box is what the spec looks at
+  // (site/browser/boxes-met.spec.ts). The layout puts each node at its `at`, in pixels with y upwards. "Change" gives the
+  // graph the second props of the scene.
+  interface Props {
+    page: string;
+  }
+  const props: Props = $props();
+  const scene = untrack(() => props.page).slice("met-".length);
+
+  type At = readonly [number, number];
+  interface Node extends GraphNode {
+    at: At;
+    code?: string;
+  }
+  type Given = Partial<GraphViewProps<Node>>;
+  const box = (label: string, at: At, code?: string): Node => ({
+    ...{ id: "red", type: "red", label, at },
+    ...(code !== undefined && { code }),
+  });
+  const dot = (id: string, at: At, label = ""): Node => ({
+    ...{ id, label, at },
+    ...(id === "blue" && { type: "blue" }),
+  });
+  // Of the lines, by which the spec finds them
+  const LINE = "#ff00ff";
+  const styleOf = (maxWidth = 180, noteBy?: string): GraphStyle => ({
+    node: { size: 10, color: "#808080", borderWidth: 0 },
+    nodeTypes: {
+      red: {
+        ...{ color: "#d00000", borderWidth: 0 },
+        box: { maxWidth, ...(noteBy !== undefined && { noteBy }) },
+      },
+      blue: { color: "#0000d0" },
+    },
+    edge: { color: LINE, width: 1 },
+    edgeTypes: { struck: { mark: "struck", curved: true } },
+    states: { node: { selected: { borderWidth: 0 } } },
+  });
+  const WIDE = "a note that makes this box some 300 px wide";
+  const ENDS = [dot("left", [-400, 0]), dot("right", [400, 0])];
+
+  const SCENES: Record<string, () => [Given, Given?]> = {
+    // A bent line that comes to the box from its short side
+    struck: () => [
+      {
+        nodes: [
+          box("Carcinoma of the bladder", [0, 0]),
+          dot("from", [-400, -200]),
+        ],
+        edges: [{ source: "from", target: "red", type: "struck" }],
+      },
+    ],
+    // A name of one long word is as wide as it may be, in every font
+    widened: () => [
+      {
+        nodes: [
+          ...ENDS,
+          dot("named", [0, 0], "Skin"),
+          box("x".repeat(100), [150, 0]),
+        ],
+        graphStyle: styleOf(120),
+      },
+      { graphStyle: styleOf(260) },
+    ],
+    left: () => [
+      {
+        nodes: [
+          box("Carcinoma of the urinary bladder", [0, 0]),
+          dot("far", [3000, 0]),
+        ],
+        ...{ selected: ["red"], graphStyle: styleOf(60) },
+      },
+    ],
+    out: () => [
+      {
+        nodes: [box("Carcinoma of the urinary bladder", [0, 0]), ...ENDS],
+        ...{ selected: ["red"], graphStyle: styleOf(60) },
+      },
+    ],
+    // 2 px between them at 1:1
+    close: () => [
+      {
+        nodes: [
+          ...ENDS,
+          dot("blue", [12, 0]),
+          { ...box("Ulcer", [-100, 0], WIDE), id: "red" },
+        ],
+        selected: ["blue"],
+      },
+    ],
+    hidden: () => [
+      {
+        nodes: [box("Carcinoma of the bladder", [870, 0]), dot("a", [0, 0])],
+        showNode: ({ id }) => id !== "red",
+      },
+      { showNode: undefined },
+    ],
+    long: () => [
+      {
+        nodes: [box("term ".repeat(42) + "LEFT", [0, 0])],
+        ...{ selected: ["red"], graphStyle: styleOf(80) },
+      },
+    ],
+    // Letters so narrow that 200 of them, which is all that is read of the name of a dot, have room in the box
+    wide: () => [
+      {
+        nodes: [box("ill ".repeat(60) + "LEFT", [0, 0])],
+        ...{ selected: ["red"], graphStyle: styleOf(400) },
+      },
+    ],
+    unbroken: () => [
+      {
+        nodes: [box("START" + "i".repeat(400), [0, 0])],
+        ...{ selected: ["red"], graphStyle: styleOf(80) },
+      },
+    ],
+    // Room for the name of the line between the two, but not in the middle of the line
+    line: () => [
+      {
+        nodes: [
+          box(
+            "Carcinoma of the urinary bladder with spread to lymph nodes",
+            [0, 0],
+            "a note",
+          ),
+          dot("under", [0, -95]),
+          dot("over", [0, 200]),
+        ],
+        edges: [{ id: "e", source: "red", target: "under", label: "is a" }],
+        ...{ pointedEdge: "e", graphStyle: styleOf(200, "code") },
+      },
+    ],
+    // The first arrow key goes to the box
+    keys: () => [
+      {
+        nodes: [box("Ox", [0, 0], WIDE), dot("beside", [600, 0])],
+        ...{ selected: ["beside"], graphStyle: styleOf(180, "code") },
+      },
+    ],
+  };
+
+  const [first, second] = (SCENES[scene] ?? SCENES.struck)();
+  let isChanged = $state(false);
+  const given = $derived(isChanged ? { ...first, ...second } : first);
+  const layout = ({ nodes }: { nodes: readonly Node[] }) =>
+    new Map(nodes.map(({ id, at: [x, y] }) => [id, { x, y }]));
+
+  let graph = $state<object>();
+  onMount(() => void Object.assign(window, { graph }));
+</script>
+
+<div class="boxes">
+  <GraphView
+    bind:this={graph}
+    nodes={[]}
+    edges={[]}
+    graphStyle={styleOf()}
+    {...given}
+    label="Boxes met"
+    controls={false}
+    {layout}
+  />
+</div>
+<main>
+  <h1>SvelteKG test site: boxes beside other things</h1>
+  <button type="button" onclick={() => (isChanged = true)}>Change</button>
+</main>

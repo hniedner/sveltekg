@@ -15,9 +15,13 @@ interface Seen {
 
 const colorOf = ofNode("color");
 
-// A box is as large on the map as beside its distances, and one without a fill has the colour of its text
-const seenAs = ({ box, mapColor }: DrawnNode, color: string) =>
-  box ? { color: mapColor ?? color, w: box.w, h: box.h } : { color };
+// A box is as large on the map as beside its distances. One without a fill has the colour of its text, unless its state
+// fills it
+function seenAs({ box, mapColor, color: own }: DrawnNode, color: string) {
+  if (!box) return { color };
+  const seen = color === own ? (mapColor ?? color) : color;
+  return { color: seen, w: box.w, h: box.h };
+}
 
 export const mapped = (
   sigma: Seen,
