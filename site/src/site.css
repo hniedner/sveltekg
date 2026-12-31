@@ -304,3 +304,17 @@ button:not([class]) {
 .left-to-right {
   direction: ltr;
 }
+
+/* Boxes.svelte: a drawing in which a small graph of boxes is seen whole at 1:1, and one that a spec makes narrower */
+.boxes {
+  --skg-height: 600px;
+  --skg-label: #ff6600;
+  width: 1000px;
+  font-size: 14px;
+}
+.boxes-narrow {
+  width: 600px;
+}
+.boxes-larger {
+  font-size: 20px;
+}
