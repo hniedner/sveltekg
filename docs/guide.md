@@ -1168,7 +1168,7 @@ It is drawn with WebGL2 by [sigma](https://www.sigmajs.org/), for graphs of a fe
 with their labels in less than half a second, 5,000 in less than one. On Windows the first graph that a browser shows takes longer,
 about 1.4 seconds without a graphics card, since the drawing's programs are made for it first. `force` then goes on settling, for
 about 3 seconds at 2,000 and 7.5 at 5,000, and the names come at its end: until then only nodes that are hovered, selected, in the spotlight or current have theirs. The view moves smoothly at both. While the wheel zooms 5,000 nodes
-in `hierarchy` or `force`, about 4 % of the frames come late; on a machine slowed six times, tried in `hierarchy`, a quarter to somewhat more than a half.
+in `hierarchy` or `force`, about 4 % of the frames come late on that Mac; on a machine slowed six times, tried in `hierarchy`, a quarter to somewhat more than a half.
 
 A graph with a dashed or dotted line costs more to draw, which counts only without a graphics card, and one without any pays nothing. Tried in December 2026 on
 Windows without a card: the first picture came 2 to 4 % later. While the view was dragged there were 16 to 19 % fewer pictures a second in

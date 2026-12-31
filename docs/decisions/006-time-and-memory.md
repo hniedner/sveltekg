@@ -72,11 +72,13 @@ the graphics card is not in it. The last two columns are medians of three pages.
 
 In one run each of 300 changes on the desktop, 150 boxes went from 4.1 to 6.6 MB in the first 150 changes and to 6.8 MB in
 the rest. 500 nodes went from 9.2 to 11.9 MB in the first 150 and stood at 13.4 MB in the end, after a single step of 1.5 MB.
-So nothing was seen that grows with every change. 5,000 nodes were not tried for that long.
+The growth slows down: over the last 150 changes the boxes gained about 1 kB a change. 5,000 nodes were not tried for that
+long. There the desktop held about 1 MB less with the code before the repair, after 12 changes as after the removal; why was
+not looked into.
 
 ## Where the time goes
 
-Calls were counted exactly, in one run each. Shares come from one profile each of the desktop, taken on the same day while
+Calls were counted exactly, in one run each. Shares are medians of several profiles of the desktop, taken on the same day while
 the Mac was busier, and are parts of the time in which the browser was busy. The shares are from before the repair, except where it says so.
 
 | Use                           | Function                                                | Share                             | Calls                                         | Verdict                                                                                                                                       |
