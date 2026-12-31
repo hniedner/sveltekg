@@ -170,3 +170,17 @@ test.each([
     expect(of(does)[0].colour).toBe("rgb(0, 64, 128)");
   },
 );
+
+test("what else is written on the canvas has the pen's font and line height, and leaves the pen as it was", () => {
+  const { it, of } = pen();
+  it.also((context, line) => {
+    expect(line).toBe(it.height);
+    context.fillStyle = "#123456";
+    context.fillText("more", 0, 0);
+  });
+  it.also((context) => context.fillText("after", 0, 0));
+  const [more, after] = of("fill");
+  expect([more.text, more.colour]).toEqual(["more", "#123456"]);
+  expect(more.font).toContain("16px");
+  expect(after.colour).not.toBe("#123456");
+});
