@@ -58,7 +58,7 @@ function make(
   const seen = view(
     sigma,
     keys,
-    (...asked) => written().ends(...asked),
+    (whole, again) => written().ends(whole, again !== undefined),
     (...asked) => written().reach(...asked),
     () => written().buttons(),
   );

@@ -166,7 +166,9 @@ export function wholeView(data: GraphData, asked: Asked) {
       setState: (to: object) => Object.assign(seeing.state, to),
     }),
   };
-  const it = view(sigma, keys, (...asked) => (writer ?? names).ends(...asked));
+  const it = view(sigma, keys, (whole, again) =>
+    (writer ?? names).ends(whole, again !== undefined),
+  );
   const font = () => lettersOf(graph.order, screen, FONT);
   const names = new Chooser(
     {
