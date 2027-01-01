@@ -10,7 +10,7 @@ On a phone, nodes and lines can now be chosen with a finger. The name of a chose
 
 - Before: A finger had to meet a node or a line almost exactly.
 - Now: A tap up to 22 pixels from the middle of a node chooses the nearest node. With `onedgeclick`, a tap up to about 12 pixels beside a line chooses the line. A node goes before its lines, but the middle of a line is the line's, so that a short line between two nodes can be chosen too. A long press opens the menu of the node or the line in the same way, and a finger that stays on the middle of a line opens the line's menu also without `onedgeclick`. A finger that comes down beside a node and moves still moves the view.
-- Who notices: Readers on a phone or a tablet. A tap a little beside a node was a tap on the background and is now a tap on the node. So in a dense graph there is less background to tap, for example to choose nothing (`onbackgroundclick`) or for its menu, and a double tap beside a node is a double click on it where you listen to `onnodedblclick`, and no zoom. The mouse works as before.
+- Who notices: Readers on a phone or a tablet. A tap a little beside a node was a tap on the background and is now a tap on the node. So in a dense graph there is less background to tap, for example to choose nothing (`onbackgroundclick`) or to open its menu. Where you listen to `onnodedblclick`, a double tap beside a node is a double click on that node and does not zoom. The mouse works as before.
 - What to do: Nothing as a rule. Where a tap on the background is the only way to choose nothing, a button for it helps on a phone.
 
 **Names of chosen lines**
@@ -33,7 +33,7 @@ On a phone, nodes and lines can now be chosen with a finger. The name of a chose
 
 ### Known limits
 
-- Those of 0.5.0 still hold. In a crowded graph the name of a chosen line can still cover the line or the name of a node, and the overview map can cover a node that stands in its corner.
+- Those of 0.5.0 still hold, except that a finger no longer has to meet a line almost exactly. In a crowded graph the name of a chosen line can still cover the line or the name of a node, and the overview map can cover a node that stands in its corner.
 - Two nodes that are closer than about 24 pixels are hard to tell apart with a finger, and so is a line between them. Zoom in, or use the graph as text.
 - The finger's room was tried by hand on one phone (iPhone 16 Pro Max, Safari), and in emulated phones otherwise. The long press was not tried by hand.
 
