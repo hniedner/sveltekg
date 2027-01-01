@@ -124,6 +124,52 @@ test("the last node that is flown to while the graph is hidden is where the view
 });
 
 const FIRST = { width: 1280, height: 720 };
+
+// Seen at rest, then hidden. Answers with what the drawing hears once it is seen again in another size
+async function seenAgain(ask: (graph: Graph["graph"]) => void) {
+  const it = await hidden(FIRST, {
+    ...HIERARCHY,
+    layout: ({ nodes }) => rowOf(nodes),
+  });
+  for (const size of [
+    [1280, 720],
+    [0, 0],
+  ] as [number, number][]) {
+    it.open([size]);
+    it.wait();
+  }
+  it.after(() => ask(it.graph));
+  return [...it.open([[300, 480]]), ...it.wait()];
+}
+
+test.each<[string, (graph: Graph["graph"]) => void]>([
+  ["no nodes", (graph) => graph.fitNodes([])],
+  ["nodes that are not there", (graph) => graph.fitNodes(["x", "y"])],
+  ["a node that is not there", (graph) => graph.flyTo("x")],
+])(
+  "asked for %s while it is hidden, the view is where it was when it is seen again",
+  async (_, ask) => {
+    expect(await seenAgain(ask)).toEqual([]);
+  },
+);
+
+test("asked for no nodes, the view still goes where it was sent before", async () => {
+  const heard = await seenAgain((graph) => {
+    graph.flyTo("d");
+    graph.fitNodes([]);
+  });
+  expect(heard).toEqual(["fit", "jump to d"]);
+});
+
+test("a step closer that was asked for while it is hidden is over once the view is sent to some nodes", async () => {
+  const heard = await seenAgain((graph) => {
+    graph.zoomIn();
+    flushSync();
+    graph.fitNodes(["a", "b"]);
+    flushSync();
+  });
+  expect(heard).toEqual(["fit", "fit a b at once"]);
+});
 // None of the first nodes: another graph
 const others = nodes.map(({ id, label }) => ({
   id: id === "d" ? id : `${id}2`,
@@ -278,15 +324,15 @@ const SIZES: Record<string, [width: number, height: number]> = {
   alike: [1250, 720],
 };
 
-const inRow = (ids: readonly { id: string }[]) =>
+const rowOf = (ids: readonly { id: string }[]) =>
   new Map(ids.map(({ id }, x) => [id, { x: 100 * x, y: 0 }]));
 
 function layoutOf(name: string) {
   const answers: (() => void)[] = [];
   const own = vi.fn<LayoutFunction>(({ nodes }) =>
     name === "own"
-      ? inRow(nodes)
-      : new Promise((done) => answers.push(() => done(inRow(nodes)))),
+      ? rowOf(nodes)
+      : new Promise((done) => answers.push(() => done(rowOf(nodes)))),
   );
   const answer = async () => {
     answers.forEach((each) => each());

@@ -1,15 +1,28 @@
 // What the application asks of the view. Some of it is done where nobody can look at it: in a view without a size, or
 // one that is on its way to it, or on what stands for a layout that has yet to answer. That is owed, and done once more
 // when there is a picture to look at.
+import type { GraphData } from "./data.ts";
 import type { Drawing } from "./drawing-types.ts";
 import type { Positions } from "./layout/positions.ts";
-import { isJump, isShown, NO_WISH, type Shown, type Wish } from "./present.js";
+import {
+  isJump,
+  isOne,
+  isShown,
+  leadsIn,
+  NO_WISH,
+  type Shown,
+  type Wish,
+} from "./present.js";
 
 type Asked = Omit<Wish, "still">;
 
+// Some nodes, too, are shown as close as they fit, whatever steps were asked for before
+const isWhole = ({ whole, anew, to }: Asked) =>
+  whole || anew || (to !== undefined && !isOne(to));
+
 /** What is asked for by now, after `before`, which was overtaken by a graph that is yet to be shown whole */
 export function after(before: Asked, now: Asked): Asked {
-  if (now.whole || now.anew) return now;
+  if (isWhole(now)) return now;
   return { ...now, to: now.to ?? before.to, zoom: now.zoom + before.zoom };
 }
 
@@ -48,7 +61,9 @@ export class Wishes {
     return this.#now.anew;
   }
 
+  /** To go to no nodes at all is nothing */
   ask(more: Partial<Asked>): void {
+    if (more.to?.length === 0) return;
     this.#now = { ...this.#now, ...more };
   }
 
@@ -103,19 +118,19 @@ export class Wishes {
 
   /**
    * There is something to look at by now. `isOther`: than what was drawn, and then what is owed is asked for again, after
-   * the whole. Answers whether there is something to do
+   * the whole. Where it was to go to nodes that are not in the `visible` graph by then, nothing moves. Answers whether there is something to do
    */
-  seen(isOther: boolean): boolean {
+  seen(isOther: boolean, visible: () => GraphData): boolean {
     const isDue = isOther || !isNone(this.#owed);
-    if (isOther) this.#again();
+    if (isOther) this.#again(visible());
     if (!isDue) this.#forget();
     return isDue;
   }
 
   // Steps closer in a picture that had been seen before are there as they are
-  #again(): void {
+  #again(visible: GraphData): void {
     const { to, zoom } = this.#owed;
-    if (to !== undefined || (this.#isNew && zoom !== 0))
+    if (leadsIn(visible, to) || (this.#isNew && zoom !== 0))
       this.#now = {
         ...after(this.#owed, this.#now),
         whole: true,
