@@ -212,7 +212,7 @@
       dashed: () => hasDashes(looks.styles),
       lost: (now) => (lost = now),
       answered: wake,
-      seen: (isOther) => wishes.seen(isOther, () => visible) && wake(),
+      seen: (...how) => wishes.seen(() => visible, ...how) && wake(),
       ready: (now) => (stage = now),
       failed: () => missing.is("failed"),
     });

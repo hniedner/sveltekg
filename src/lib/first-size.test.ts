@@ -475,6 +475,30 @@ test.each(["named", "own"])(
   },
 );
 
+const fly = (id: string) => (graph: Graph["graph"]) => graph.flyTo(id);
+const closer = (graph: Graph["graph"]) => graph.zoomIn();
+test.each([
+  ["alone", [fly("z")], ["glide to z"]],
+  ["after one to a node that is there", [fly("d"), fly("z")], ["glide to z"]],
+  ["with a step closer", [fly("z"), closer], ["glide to z", "zoom 1"]],
+])(
+  "a flight to a node that comes only after the layout has answered out of sight is made once the graph is seen: %s",
+  async (_, asks, flight) => {
+    const { layout, answer } = layoutOf("awaited");
+    const it = await hidden(HIDDEN, { ...HIERARCHY, layout });
+    it.after(() => inTurn(...asks)(it.graph));
+    await answer();
+    await it.change({ nodes: [...nodes, LATE] });
+    await answer();
+    it.since();
+    const heard = [...it.open([[300, 480]]), ...it.wait()];
+    expect(heard.filter((what) => !what.startsWith("place"))).toEqual([
+      "fit",
+      ...flight,
+    ]);
+  },
+);
+
 test("a graph that is taken away before its size is at rest is not laid out again", async () => {
   const it = await hidden();
   it.open([[300, 480]]);

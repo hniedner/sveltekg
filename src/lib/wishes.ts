@@ -58,6 +58,12 @@ class Owed {
     this.#all = isThere ? this.#sure : after(this.#all, done);
   }
 
+  /** Whether it is for later: nobody can look yet, and the nodes that it leads to may come until then */
+  isEarly(visible: GraphData, isHidden: boolean): boolean {
+    const { to } = this.#all;
+    return isHidden && to !== undefined && !leadsIn(visible, to);
+  }
+
   /** By what is there now */
   by(visible: GraphData): Asked {
     return leadsIn(visible, this.#all.to) ? this.#all : this.#sure;
@@ -141,18 +147,19 @@ export class Wishes {
 
   /**
    * There is something to look at by now. `isOther`: than what was drawn, and then what is owed is asked for again, after
-   * the whole. Where the view was to go to nodes that are not in the `visible` graph by then, it does not. Answers whether
-   * there is something to do
+   * the whole. Where the view was to go to nodes that are not in the `visible` graph by then, it does not, unless
+   * the view `isHidden` still: then it may yet. Answers whether there is something to do
    */
-  seen(isOther: boolean, visible: () => GraphData): boolean {
+  seen(visible: () => GraphData, isOther: boolean, isHidden = false): boolean {
     const isDue = isOther || !this.#owed.isNone;
-    if (isOther) this.#again(visible());
+    if (isOther) this.#again(visible(), isHidden);
     if (!isDue) this.#forget();
     return isDue;
   }
 
   // Steps closer in a picture that had been seen before are there as they are
-  #again(visible: GraphData): void {
+  #again(visible: GraphData, isHidden: boolean): void {
+    if (this.#owed.isEarly(visible, isHidden)) return;
     const owed = this.#owed.by(visible);
     const { to, zoom } = owed;
     if (leadsIn(visible, to) || (this.#isNew && zoom !== 0))

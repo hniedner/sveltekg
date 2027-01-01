@@ -49,10 +49,10 @@ test("what was done where nobody could see it is done once more after the whole,
   wishes.ask({ to: "b" });
   done(wishes, 1);
   wishes.ask({ zoom: 1 });
-  expect(wishes.seen(true, visible)).toBe(true);
+  expect(wishes.seen(visible, true)).toBe(true);
   const again = { ...NONE, whole: true, isAgain: true, to: "b", zoom: 2 };
   expect(done(wishes, 2, true)).toEqual({ now: again, isAgain: false });
-  expect(wishes.seen(true, visible)).toBe(true);
+  expect(wishes.seen(visible, true)).toBe(true);
   expect(wishes.take()).toEqual(NO_WISH);
 });
 
@@ -60,8 +60,8 @@ test("what was done where it could be seen is not done again", () => {
   const wishes = new Wishes();
   wishes.ask({ to: "a", zoom: 1 });
   done(wishes, 1, true);
-  expect(wishes.seen(false, visible)).toBe(false);
-  wishes.seen(true, visible);
+  expect(wishes.seen(visible, false)).toBe(false);
+  wishes.seen(visible, true);
   expect(wishes.take()).toEqual(NO_WISH);
 });
 
@@ -83,9 +83,9 @@ test("the size comes to rest as it was: what is owed is settled with the next lo
   const wishes = new Wishes();
   wishes.ask({ to: "a" });
   done(wishes, 1);
-  expect(wishes.seen(false, visible)).toBe(true);
+  expect(wishes.seen(visible, false)).toBe(true);
   expect(done(wishes, 1, true)).toEqual({ now: NONE, isAgain: false });
-  expect(wishes.seen(false, visible)).toBe(false);
+  expect(wishes.seen(visible, false)).toBe(false);
 });
 
 test("for another drawing a flight is kept and zooms are not, nor what was done in the last one", () => {
@@ -95,7 +95,7 @@ test("for another drawing a flight is kept and zooms are not, nor what was done 
   wishes.ask({ to: "a", zoom: 1 });
   wishes.begin();
   expect(done(wishes, 1, true).now).toEqual({ ...NONE, to: "a" });
-  wishes.seen(true, visible);
+  wishes.seen(visible, true);
   expect(wishes.zoom).toBe(0);
 });
 
@@ -111,12 +111,12 @@ test("what is owed is asked for again once: another size after that has nothing 
   const wishes = new Wishes();
   wishes.ask({ to: "a" });
   done(wishes, 1);
-  expect(wishes.seen(true, visible)).toBe(true);
+  expect(wishes.seen(visible, true)).toBe(true);
   expect(wishes.take()).toEqual({
     ...NO_WISH,
     ...{ to: "a", whole: true, isAgain: true },
   });
-  expect(wishes.seen(false, visible)).toBe(false);
+  expect(wishes.seen(visible, false)).toBe(false);
 });
 
 test("another drawing owes nothing of what was done out of sight in the last one", () => {
@@ -124,6 +124,6 @@ test("another drawing owes nothing of what was done out of sight in the last one
   wishes.ask({ to: "a" });
   done(wishes, 1);
   wishes.begin();
-  expect(wishes.seen(false, visible)).toBe(false);
+  expect(wishes.seen(visible, false)).toBe(false);
   expect(wishes.take()).toEqual(NO_WISH);
 });
