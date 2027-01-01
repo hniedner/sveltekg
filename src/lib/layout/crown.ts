@@ -137,7 +137,7 @@ function overOf(
   const over = new Map(above.map(({ id, parent }) => [id, parent!.id]));
   for (const id of ledFrom(middle, overs)) {
     const [nearest] = overs(id);
-    if (nearest) over.set(id, nearest);
+    if (nearest !== undefined) over.set(id, nearest);
     else over.delete(id);
   }
   return over;
@@ -152,7 +152,11 @@ export function descentTo(
 ): Descent {
   const parents = overOf(above, middle, leads, crown);
   const way = new Set<string | undefined>();
-  for (let id: string | undefined = middle[0]; id; id = parents.get(id))
+  for (
+    let id: string | undefined = middle[0];
+    id !== undefined;
+    id = parents.get(id)
+  )
     way.add(id);
   const under = (parent: string | undefined) =>
     [...crown.keys(), ...middle]

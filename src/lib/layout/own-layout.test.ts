@@ -488,6 +488,16 @@ test("an answer without any place still has each node stand on a place of its ow
   );
 });
 
+test("a map of another frame or library places the nodes as one of this page does", () => {
+  const places = curve(data);
+  const foreign = {
+    get: (id: string) => places.get(id),
+  } as unknown as Places;
+  expect(component().show(data, () => foreign).positions).toEqual(
+    component().show(data, curve).positions,
+  );
+});
+
 test("a getter in the answer is read once", () => {
   let reads = 0;
   const place = {

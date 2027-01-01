@@ -21,14 +21,15 @@ const dataOf = (pairs: string): GraphData => {
 
 const BELOW = "u>m v>m w>m x>m y>m z>m";
 
+const SEEN = {
+  width: (text: string) => 7 * text.length,
+  line: 16,
+  view: VIEWS.narrow,
+};
+
 const drawn = (pairs: string) => {
-  const seen = {
-    width: (text: string) => 7 * text.length,
-    line: 16,
-    view: VIEWS.narrow,
-  };
   const data = dataOf(`${pairs} ${BELOW}`);
-  const { places, parents } = arrange(data, "radial", { center: ["m"] }, seen);
+  const { places, parents } = arrange(data, "radial", { center: ["m"] }, SEEN);
   return { at: (id: string) => places.get(id)!, parents: parents! };
 };
 
@@ -76,4 +77,27 @@ test.each([
   const [lines, dots] = [view.lines(), view.dots()];
   expect(brokenLines(lines, dots)).toEqual([]);
   expect(runThrough(lines, dots)).toEqual([]);
+});
+
+// An application's ids may be any text
+test.each([
+  ["in the middle", "m"],
+  ["above the middle", "a"],
+  ["at the top", "top"],
+])("a node %s is drawn alike with the empty text as its id", (_, id) => {
+  const data = dataOf(`m>a a>top b>top ${BELOW}`);
+  const renamed = (one: string) => (one === id ? "" : one);
+  const nodes = data.nodes.map((node) => ({ ...node, id: renamed(node.id) }));
+  const edges = data.edges.map(({ source, target, type }) => ({
+    ...{ source: renamed(source), target: renamed(target), type },
+  }));
+  const named = arrange(data, "radial", { center: ["m"] }, SEEN);
+  const center = [renamed("m")];
+  const emptied = arrange({ nodes, edges }, "radial", { center }, SEEN);
+  expect([...emptied.places]).toEqual(
+    [...named.places].map(([one, place]) => [renamed(one), place]),
+  );
+  expect([...emptied.parents!]).toEqual(
+    [...named.parents!].map(([one, over]) => [renamed(one), renamed(over)]),
+  );
 });
