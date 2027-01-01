@@ -65,8 +65,10 @@ export const isOne = (to: Wish["to"]): to is string =>
   to !== undefined && !Array.isArray(to);
 
 /** Whether the view can go there: to one that is not hidden */
-export const leadsIn = ({ nodes }: GraphData, to: Wish["to"]): boolean =>
-  nodes.some(({ id }) => (isOne(to) ? id === to : to?.includes(id)));
+export function leadsIn({ nodes }: GraphData, to: Wish["to"]): boolean {
+  const asked = new Set(isOne(to) ? [to] : to);
+  return nodes.some(({ id }) => asked.has(id));
+}
 
 /** Which layout the nodes stand in, or that it is one of the application's own */
 export const laidBy = ({

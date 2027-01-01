@@ -17,7 +17,9 @@ test("what was asked for before the graph is shown whole comes after that, unles
   expect(after(before, anew)).toEqual(anew);
 });
 
-const SHOWN = { data: { nodes: [], edges: [] }, positions: new Map() };
+const NODES = ["a", "b"].map((id) => ({ id, label: id }));
+const visible = () => ({ nodes: NODES, edges: [] });
+const SHOWN = { data: visible(), positions: new Map() };
 
 // Takes what is asked for and says that it was done in this picture, where nobody could look at it unless `isSeen`
 function done(wishes: Wishes, picture: number | undefined, isSeen = false) {
@@ -31,8 +33,6 @@ function done(wishes: Wishes, picture: number | undefined, isSeen = false) {
   return { now, isAgain: wishes.did(stage, now, SHOWN) };
 }
 const NONE = { ...NO_WISH, still: false };
-const NODES = ["a", "b"].map((id) => ({ id, label: id }));
-const visible = () => ({ nodes: NODES, edges: [] });
 
 test("what is asked for is taken once", () => {
   const wishes = new Wishes();

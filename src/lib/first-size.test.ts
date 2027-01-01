@@ -161,6 +161,68 @@ test("asked for no nodes, the view still goes where it was sent before", async (
   expect(heard).toEqual(["fit", "jump to d"]);
 });
 
+// Each in an update of its own
+const inTurn =
+  (...asks: ((graph: Graph["graph"]) => void)[]) =>
+  (graph: Graph["graph"]) =>
+    asks.forEach((ask) => {
+      ask(graph);
+      flushSync();
+    });
+
+test.each<[string, (graph: Graph["graph"]) => void]>([
+  ["a node", (graph) => graph.flyTo("x")],
+  ["nodes", (graph) => graph.fitNodes(["x"])],
+])(
+  "asked for %s that are not there, the view still goes where it was sent before, with the steps since",
+  async (_, ask) => {
+    const heard = await seenAgain(
+      inTurn(
+        (graph) => graph.flyTo("d"),
+        ask,
+        (graph) => graph.zoomIn(),
+      ),
+    );
+    expect(heard).toEqual(["fit", "jump to d", "zoom 1 at once"]);
+  },
+);
+
+test("a step closer that is asked for before the first look is done also if nodes that are not there are asked for after it", async () => {
+  const it = await hidden();
+  it.after(() =>
+    inTurn(
+      (graph) => graph.zoomIn(),
+      (graph) => graph.fitNodes(["x"]),
+    )(it.graph),
+  );
+  expect([...it.open([[300, 480]]), ...it.wait()]).toEqual([
+    ...LAID_OUT,
+    "zoom 1 at once",
+  ]);
+});
+
+test("a node that comes while the graph is hidden is where the view goes, and not where it was sent before", async () => {
+  const it = await hidden();
+  it.after(() =>
+    inTurn(
+      (graph) => graph.flyTo("d"),
+      (graph) => graph.flyTo("z"),
+    )(it.graph),
+  );
+  await it.change({ nodes: [...nodes, { id: "z", label: "z" }] });
+  it.since();
+  const heard = [...it.open([[300, 480]]), ...it.wait()];
+  expect(heard.at(-1)).toMatch(/^(jump|glide) to z$/);
+});
+
+test("the view goes to a node whose id is the empty text", async () => {
+  const it = await hidden(FIRST, {
+    ...HIERARCHY,
+    nodes: [...nodes, { id: "", label: "none" }],
+  });
+  expect(it.after(() => it.graph.flyTo(""))).toEqual(["glide to "]);
+});
+
 test("a step closer that was asked for while it is hidden is over once the view is sent to some nodes", async () => {
   const heard = await seenAgain((graph) => {
     graph.zoomIn();

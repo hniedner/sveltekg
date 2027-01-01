@@ -41,10 +41,32 @@ const isNone = ({ to, zoom }: Asked) => to === undefined && zoom === 0;
 const isOver = ({ to, whole, anew }: Asked) =>
   to !== undefined || whole || anew;
 
+/** What was done where nobody has seen it */
+class Owed {
+  #all: Asked = NO_WISH;
+  // Without the nodes that were not there. They may yet come before anybody looks
+  #sure: Asked = NO_WISH;
+
+  get isNone(): boolean {
+    return isNone(this.#all) && isNone(this.#sure);
+  }
+
+  add(done: Asked, visible: GraphData): void {
+    const isThere = leadsIn(visible, done.to);
+    const to = isThere ? done.to : undefined;
+    this.#sure = after(this.#sure, { ...done, to });
+    this.#all = isThere ? this.#sure : after(this.#all, done);
+  }
+
+  /** By what is there now */
+  by(visible: GraphData): Asked {
+    return leadsIn(visible, this.#all.to) ? this.#all : this.#sure;
+  }
+}
+
 export class Wishes {
   #now: Asked = NO_WISH;
-  // Done where nobody has seen it
-  #owed: Asked = NO_WISH;
+  #owed = new Owed();
   // The picture was shown whole there too
   #isNew = false;
   #picture: number | undefined;
@@ -63,7 +85,7 @@ export class Wishes {
 
   /** To go to no nodes at all is nothing */
   ask(more: Partial<Asked>): void {
-    if (more.to?.length === 0) return;
+    if (Array.isArray(more.to) && more.to.length === 0) return;
     this.#now = { ...this.#now, ...more };
   }
 
@@ -83,8 +105,8 @@ export class Wishes {
     const picture = numberOf(positions);
     const isNext = picture === undefined || picture !== this.#picture;
     this.#picture = picture;
-    if (drew()) return this.#settle(isNext && !isOver(done));
-    this.#owed = after(this.#owed, done);
+    if (drew()) return this.#settle(isNext && !isOver(done), shown.data);
+    this.#owed.add(done, shown.data);
     this.#there = this.#thereIn(shown, done, picture);
     this.#isNew ||= isNext;
     return false;
@@ -109,19 +131,21 @@ export class Wishes {
     return now;
   }
 
-  #settle(isAsked: boolean): boolean {
-    const isAgain = isAsked && !isNone(this.#owed);
-    if (isAgain) this.#now = after(this.#owed, this.#now);
+  #settle(isAsked: boolean, visible: GraphData): boolean {
+    const owed = this.#owed.by(visible);
+    const isAgain = isAsked && !isNone(owed);
+    if (isAgain) this.#now = after(owed, this.#now);
     this.#forget();
     return isAgain;
   }
 
   /**
    * There is something to look at by now. `isOther`: than what was drawn, and then what is owed is asked for again, after
-   * the whole. Where it was to go to nodes that are not in the `visible` graph by then, nothing moves. Answers whether there is something to do
+   * the whole. Where the view was to go to nodes that are not in the `visible` graph by then, it does not. Answers whether
+   * there is something to do
    */
   seen(isOther: boolean, visible: () => GraphData): boolean {
-    const isDue = isOther || !isNone(this.#owed);
+    const isDue = isOther || !this.#owed.isNone;
     if (isOther) this.#again(visible());
     if (!isDue) this.#forget();
     return isDue;
@@ -129,10 +153,11 @@ export class Wishes {
 
   // Steps closer in a picture that had been seen before are there as they are
   #again(visible: GraphData): void {
-    const { to, zoom } = this.#owed;
+    const owed = this.#owed.by(visible);
+    const { to, zoom } = owed;
     if (leadsIn(visible, to) || (this.#isNew && zoom !== 0))
       this.#now = {
-        ...after(this.#owed, this.#now),
+        ...after(owed, this.#now),
         whole: true,
         isAgain: this.#there !== undefined,
       };
@@ -140,7 +165,7 @@ export class Wishes {
   }
 
   #forget(): void {
-    this.#owed = NO_WISH;
+    this.#owed = new Owed();
     this.#there = undefined;
     this.#isNew = false;
   }
