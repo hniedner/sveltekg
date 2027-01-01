@@ -179,6 +179,7 @@ export class Turns {
     return { draws, isHeld };
   }
 
+  // After `#wait` for the same turn: what is refused by now is refused for this one
   #keep(positions: Positions, turn: Turn, draws: Turn | undefined): void {
     this.#drawn = draws ?? this.#drawn;
     // Nothing is loaded for a layout that stands in
@@ -211,7 +212,7 @@ export class Turns {
     );
   }
 
-  // What was refused for another turn is asked for again
+  // Forgets what was refused for another turn
   #forgiveOther(turn: Turn): void {
     if (this.#refused && !isSame(this.#refused.turn, turn))
       this.#refused = undefined;

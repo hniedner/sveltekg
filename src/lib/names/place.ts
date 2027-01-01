@@ -219,7 +219,7 @@ export class Placing {
     for (let round = 0; round < ROUNDS; round += 1) {
       const before = this.#waiting;
       const stuck = yield* this.#makeWay(before, crowd);
-      // Beside those that have made way
+      // Those that have made way for others are in it by now
       this.#waiting = [...stuck, ...this.#waiting].sort(byIndex);
       if (stuck.length === before.length) break;
       yield* this.#step(whole, crowd);
@@ -235,12 +235,12 @@ export class Placing {
       (this.#squeeze(it, crowd) || this.#oust(it, crowd));
     // Those that have to make way come back into it
     this.#waiting = [];
-    const left: Waiting[] = [];
+    const stuck: Waiting[] = [];
     for (const it of before) {
       yield;
-      if (!goes(it)) left.push(it);
+      if (!goes(it)) stuck.push(it);
     }
-    return left;
+    return stuck;
   }
 
   // First those that stood somewhere before, then those that the layout has left room for, then the others
