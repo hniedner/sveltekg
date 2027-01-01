@@ -9,7 +9,7 @@ import type {
   LayoutFunction,
   LayoutOptions,
 } from "../types.ts";
-import type { Place } from "./place.ts";
+import type { Place, Places } from "./place.ts";
 import { UNSEEN } from "./seen.js";
 import { sameShape } from "./wanted.js";
 
@@ -42,13 +42,17 @@ const NO_ROOM: Room = {
   placed: () => undefined,
 };
 
+// Also one of another frame or library, which is no instance of this page's Map
+const isMap = (answer: unknown): answer is ReadonlyMap<string, unknown> =>
+  typeof (Object(answer) as Partial<Places>).get === "function";
+
 // A copy, since the application may change its own later, and of the nodes in the graph only
 function checked(answer: unknown, nodes: readonly GraphNode[]): Answer {
-  if (!(answer instanceof Map))
+  if (!isMap(answer))
     return { error: new TypeError("The layout did not answer with a Map.") };
   const places = new Map<string, Place>();
   for (const { id } of nodes) {
-    const place = placeOf((answer as Map<string, unknown>).get(givenOf(id)));
+    const place = placeOf(answer.get(givenOf(id)));
     if (place) places.set(id, place);
   }
   return { places };
