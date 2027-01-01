@@ -24,8 +24,8 @@ Nodes can be boxes with their names inside, lines can be chosen and clicked, and
 
 - Before: An edge could have an `id` of any type, a `LayoutFunction` took two arguments, and `DataIssue` had two kinds fewer.
 - Now: The type of an edge's `id` is a text. A number works too, but needs a cast in TypeScript, as the `id` of a node does. A `LayoutFunction` is called with a third argument, `room`. `DataIssue` also has `unusable-edge-id` and `duplicate-edge-id`, and `messages` has a new word, `edge`.
-- Who notices: In TypeScript, whose edges have an `id` that is a number or of another type; code that itself calls a value of the type `LayoutFunction`, as a layout that builds on another one does; and a `switch` over every kind of `DataIssue`. A layout with one or two parameters stays valid.
-- What to do: For ids that are numbers cast the edges, or make texts of them. Pass the third argument on: `(data, options, room) => other(data, options, room)`. Add the two kinds to the `switch`.
+- Who notices: In TypeScript, whose edges have an `id` that is a number or of another type; code that itself calls a value of the type `LayoutFunction`, as a layout that builds on another one does; a `switch` over every kind of `DataIssue`; and a whole `GraphViewMessages`, as for a translation. A layout with one or two parameters stays valid.
+- What to do: For ids that are numbers cast the edges, or make texts of them. Pass the third argument on: `(data, options, room) => other(data, options, room)`. Add the two kinds to the `switch`, and `edge: (source, relation, target) => …` to a whole `GraphViewMessages`, where `relation` can be undefined.
 
 **Names after a node is opened**
 
@@ -73,7 +73,7 @@ Nodes can be boxes with their names inside, lines can be chosen and clicked, and
 
 - **Nodes as boxes with their names inside.** `graphStyle.nodeTypes[type].box` makes the nodes of a type boxes, with `maxWidth`, `textColor` and, by `noteBy`, a second text under the name. A graph with a box is drawn to scale: all of it grows and shrinks as you zoom, and it is shown whole at 1:1 at most. A layout of your own gets a third argument, `room`, with the size of each node and of the view. `readLook` and `writeLook` keep a box. The built-in layouts draw boxes but give them no room, so boxes are meant for a layout of your own.
 - **Lines that are chosen, pointed at and clicked.** `selectedEdges` draws the chosen lines over the others with their names, `pointedEdge` makes one look hovered, `onedgeclick` hears of a click or tap on a line and `onedgepoint` of the line under the mouse or a pen. With `onedgeclick` each edge has a button in the graph as text. `graphStyle.states.edge.selected` is the look of a chosen line.
-- **Relations that do not hold can look so.** `graphStyle.edgeTypes[type].mark: "struck"` draws two short slanted strokes across each line of that type, in the drawing, its pictures by `toPng` and the legend. The package adds no words: the name of the relation must itself say "not". Name it so with `typeLabels`, and then add the mark.
+- **Relations that do not hold can look so.** `graphStyle.edgeTypes[type].mark: "struck"` draws two short slanted strokes across each line of that type, in the drawing, its pictures by `toPng` and the legend. The package adds no words: the name of the relation must itself say "not". Name it so with `typeLabels`, and then add the mark. `readLook` and `writeLook` keep it.
 
 ### Repaired
 
@@ -93,7 +93,7 @@ Those of 0.4.0, further down, hold for this release too, but for two that are re
 - In Safari, a layout whose file could not be loaded because a small file that it shares with another one failed is not loaded again until the page is. The graph goes on in the layout it has.
 - Lines that bend very far, as the outer ones of seven or more between two nodes at opposite ends of the graph, are still cut off in a picture of the whole graph.
 - The two strokes of `mark: "struck"` can be hidden on a very wide line: where it bends closely over the edge of a wide box, or where it is short. Lines up to 3 pixels wide did not lose them in our trials.
-- A name of more than 200 characters in a box is cut, and one without a space or slash also while its box is selected.
+- A name in a box has at most three lines of the box's `maxWidth`. What is over is cut with "…", also a single word that is too wide. The whole name, up to 1,000 characters, is shown while its node is hovered, selected or has the keyboard's focus. Where 200 characters follow each other without a space or a slash, only the beginning is shown there too.
 - The code for boxes is loaded when the data first have one. If a graph is shown by then, its picture stays as it was until that code is there, marked as busy: also new data and what is to be hidden wait for it, and a click hands over what that picture shows. Give the graph a `{#key}` of its own where another user's data follow. A screen reader is told the number of nodes in the new data meanwhile. Where the code cannot be loaded, the graph says that it could not be drawn, and the next change of the data or `relayout()` tries again.
 - A hidden box that is shown later can lie under the graph's buttons if the view showed the whole graph before. `fit()` brings it out.
 - Edges that are alike in their ends, type and label and have no `id` share one line. If one of them goes and another comes in the same update while the pointer rests on that line, `onedgepoint` does not tell the new one until the pointer leaves it; a click hands over the right one. Give each edge an `id` to avoid it.
