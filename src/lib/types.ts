@@ -311,7 +311,7 @@ export type DataIssue<
   | { readonly kind: "unplaced-node"; readonly node: Node }
   /** The application's own layout threw, rejected or answered no Map: the graph is laid out by `force`, or keeps its last picture where that cannot be loaded */
   | { readonly kind: "failed-layout"; readonly error: unknown }
-  /** `showNode` or `showEdge` threw, or answered neither true nor false, or `hidden` is not two lists of types: nothing of the graph is shown */
+  /** `showNode` or `showEdge` threw, or answered anything but true, false or nothing, or `hidden` is not two lists of types: nothing of the graph is shown */
   | { readonly kind: "failed-filter"; readonly error: unknown }
   /** `nodeStyle` or `edgeStyle` threw for this node or edge, or a field of its answer did: it has the next lower style */
   | {

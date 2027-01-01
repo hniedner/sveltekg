@@ -84,7 +84,7 @@ class Lines implements Things<GraphEdge> {
   // A line stands for the first of several edges that are alike, and for another one once that is hidden or there again:
   // then they are fewer or more. An application may also make its edges anew or put them in another order, and do so for
   // what it hears: if that were told, neither would ever rest
-  isOther = (edge: GraphEdge | undefined): boolean => {
+  noteOther = (edge: GraphEdge | undefined): boolean => {
     const last = this.#told;
     this.#told = undefined;
     if (!edge) return false;

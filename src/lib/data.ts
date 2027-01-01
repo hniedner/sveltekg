@@ -220,6 +220,7 @@ function edgeOf(
   textOf: TextOf,
   unusableId: (edge: GraphEdge) => void,
 ): GraphEdge {
+  // It throws where no text can be made of an end: then the record is no edge at all
   textOf(source);
   textOf(target);
   // `false` is none, as of its type

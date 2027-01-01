@@ -2064,7 +2064,7 @@ The application's own layout threw, rejected or answered no Map: the graph is la
 
 \{ `error`: `unknown`; `kind`: `"failed-filter"`; \}
 
-`showNode` or `showEdge` threw, or answered neither true nor false, or `hidden` is not two lists of types: nothing of the graph is shown
+`showNode` or `showEdge` threw, or answered anything but true, false or nothing, or `hidden` is not two lists of types: nothing of the graph is shown
 
 ***
 

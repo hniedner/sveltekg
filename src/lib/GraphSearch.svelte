@@ -129,7 +129,7 @@ A field that finds nodes by their label or id, and edges by their label or type.
   // What Enter takes where none is marked
   function sole(): Entry | undefined {
     if (active !== undefined || total !== 1) return undefined;
-    return entries.find(({ key }) => key === (only ?? key));
+    return entries.find(({ key }) => only === undefined || key === only);
   }
 
   const optionAt = (index: number) =>

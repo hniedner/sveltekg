@@ -34,6 +34,8 @@ export interface Look {
   readonly beyond: number;
   /** So many lines at most: it is on a ground then, which cuts them */
   readonly most: number;
+  /** No more than that in close views either */
+  readonly isFixed?: boolean;
   /** Those of the node itself are not counted */
   readonly others?: boolean;
 }

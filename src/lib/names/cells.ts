@@ -219,8 +219,8 @@ class Sizes {
   }
 
   /**
-   * Visits what is around a place from near to far, but only in a box: as long as `reach` answers with more than the
-   * distance so far, or until a visit answers that it is enough
+   * Visits what is around a place: the long lines first, wherever they are, then the rest from near to far, but only in a
+   * box: as long as `reach` answers with more than the distance so far, or until a visit answers that it is enough
    */
   around(place: Place, within: Box, reach: () => number, visit: Visit): void {
     const long = Math.max(spread(within.x), spread(within.y));

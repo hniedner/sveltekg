@@ -103,16 +103,18 @@ export function unheard(
   now: readonly DataIssue[],
 ): DataIssue[] {
   const heard = new Map<object, Set<string>>();
-  const isNew = (issue: DataIssue) => {
+  const isAdded = (issue: DataIssue) => {
     const [about, fault] = parts(issue);
     // An object may be listed several times
     const of = own<object>(about);
     const faults = heard.get(of) ?? new Set();
     heard.set(of, faults);
-    return faults.size < faults.add(fault).size;
+    if (faults.has(fault)) return false;
+    faults.add(fault);
+    return true;
   };
-  before.forEach(isNew);
-  return now.filter(isNew);
+  before.forEach(isAdded);
+  return now.filter(isAdded);
 }
 
 // With the application's own node or edge

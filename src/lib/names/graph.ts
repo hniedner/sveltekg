@@ -146,7 +146,7 @@ function discOf({ x, y, size, box }: DrawnNode, at: number) {
   return { size: Math.min(box.w, box.h) / 2, discs };
 }
 
-// Whether a node is the first on its place: a name beside several would be read as that of any
+// Takes the place of a node, and answers whether it is the first there: a name beside several would be read as that of any
 function firstOnes(): (place: Place) => boolean {
   const taken = new Set<string>();
   return ({ x, y }) => {
@@ -174,11 +174,11 @@ export function readGraph(
   for (const parent of naming.parents.values())
     under.set(parent, (under.get(parent) ?? 0) + 1);
   const isOver = (id: string, few: number) => (under.get(id) ?? 0) >= few;
-  const isFirst = firstOnes();
+  const takesPlace = firstOnes();
   // One without a name leaves its place to the next
   // A box has its name in it
   const said = (node: DrawnNode) =>
-    !node.box && node.label.trim() !== "" && isFirst(node) ? node.label : "";
+    !node.box && node.label.trim() !== "" && takesPlace(node) ? node.label : "";
   const covers: Mark[] = [];
   const onOne = graph.someNode((_, { box }) => box !== undefined);
   const names = order.map((key): Name => {

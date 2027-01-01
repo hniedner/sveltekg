@@ -76,7 +76,7 @@ const ON_PILL: Look = { heads: true, beyond: 0, most: PILL, others: true };
 const OVER_LINES: Look = { heads: true, beyond: 0, most: FEW };
 const ON_GROUND: Look = { heads: true, beyond: 0, most: FEW_IN_ALL };
 /** The same, and no more in close views either */
-export const NEAR_GROUND: Look = { ...ON_GROUND };
+export const NEAR_GROUND: Look = { ...ON_GROUND, isFixed: true };
 const OVER_HEADS: Look = { heads: false, beyond: 0, most: Infinity };
 
 // Where lines run beside a node, a name over or under it may be free of them somewhat to a side
@@ -311,9 +311,7 @@ function leastCut(
   free: readonly Candidate[],
 ): Candidate | undefined {
   const mostOf = ({ look }: Candidate) =>
-    look.most > 0 && look !== NEAR_GROUND
-      ? Math.max(look.most, close)
-      : look.most;
+    look.most > 0 && !look.isFixed ? Math.max(look.most, close) : look.most;
   let [best, least]: [Candidate | undefined, number] = [undefined, Infinity];
   for (const one of free) {
     const enough = Math.min(least, mostOf(one) + 1);
