@@ -33,7 +33,7 @@ const SHARES = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8];
 const LONG = 160;
 // So many of the chosen ones are tried in each picture: more have no room beside each other, and a table may choose all
 const MOST = 200;
-// Among more edges than these a name beside its line may stand on another: to look for one at each frame takes too long
+// Among more edges than these all names stand on their lines: to look at each frame for others beside them takes too long
 const CROWD = 5000;
 // The names of relations often have their words joined like this
 const WORDS = /[^\s_]*[\s_]+|[^\s_]+$/g;
@@ -149,13 +149,14 @@ function waysOf(
 }
 
 // The ways to write it beside its line, and whether a name leaves enough of that to be seen. Undefined where its name has
-// its place in any case: on a loop, which is seen around it, and on a line of which the view has only a part
+// its place in any case: on a loop, which is seen around it, on a line of which the view has only a part, and among very many
 function besideOf(around: Around, key: string, label: string) {
   const { sigma, share } = around;
   const graph = sigma.getGraph();
   const ends = graph.extremities(key).map((one) => dotOf(sigma, share, one));
   const view = sigma.getDimensions();
-  if (graph.isSelfLoop(key) || !ends.every((end) => isIn(end, view))) return;
+  const hasItsPlace = graph.size > CROWD || graph.isSelfLoop(key);
+  if (hasItsPlace || !ends.every((end) => isIn(end, view))) return;
   const edge = graph.getEdgeAttributes(key);
   const line = lineOf(ends[0], ends[1], edge);
   // The library draws lines twice as wide as it reckons
@@ -207,7 +208,8 @@ function boundsOf(ways: readonly Way[]): Box {
   return { x, y, width, height };
 }
 
-// On its edge in view or beside it, over no other name. The best covers no dot and leaves its line to be seen
+// On its edge in view or beside it, over no other name. The best covers no dot and leaves its line to be seen. Where it
+// would be read as the name of another line beside its own, it rather covers that
 function wayOf(
   around: Around,
   key: string,
@@ -229,7 +231,7 @@ function wayOf(
       const isReadAs = readAsOf(box, onLine);
       return !around.courses().some((one) => one.key !== key && isReadAs(one));
     };
-    return free.find(isItsOwn) ?? free[0];
+    return free.find(isItsOwn);
   };
   const open = waysOf(around, label, () => places).filter(hasRoom);
   const beside = besideOf(around, key, label);
@@ -272,7 +274,6 @@ export function writeEdges(
   const dots = graph.mapNodes((key) => dotOf(sigma, share, key));
   let made: Course[] | undefined;
   const coursesNow = () => {
-    if (graph.size > CROWD) return [];
     const at = new Map(dots.map((dot) => [dot.key, dot]));
     return coursesOf(sigma, (node) => at.get(node)!);
   };

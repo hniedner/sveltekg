@@ -1,7 +1,7 @@
 // Where a name leaves its line to be seen, and the places beside the line for one that does not.
 import { middleOf, pointsOf } from "./edge-line.js";
 import type { DrawnEdge, DrawnGraph } from "./graph.ts";
-import { boxAt, crosses, passes, type Box as Bounds } from "./layout/boxes.js";
+import { boxAt, passes, sideOf, type Box as Bounds } from "./layout/boxes.js";
 import type { Place } from "./layout/place.ts";
 import type { Sides } from "./names/choice.ts";
 
@@ -167,6 +167,12 @@ export function coursesOf(
 const isApart = (a: Bounds, b: Bounds): boolean =>
   a.right < b.left || b.right < a.left || a.high < b.low || b.high < a.low;
 
+// Whether the way from a to b is cut by this piece of a line, also where just the end of the piece is on it: the next one
+// begins there, and would else not count either
+const isCut = (a: Place, b: Place, from: Place, to: Place): boolean =>
+  sideOf(a, b, from.x, from.y) > 0 !== sideOf(a, b, to.x, to.y) > 0 &&
+  sideOf(from, to, a.x, a.y) * sideOf(from, to, b.x, b.y) < 0;
+
 /**
  * Answers whether a name in this box would be read as that of another line, which runs through the middle of the name or
  * between it and the place on its own line
@@ -181,7 +187,7 @@ export function readAsOf(box: Box, onLine: Place): (other: Course) => boolean {
     high: Math.max(inner.high, onLine.y),
   };
   const isOn = (from: Place, to: Place) =>
-    passes(from, to, inner) || crosses(box, onLine, from, to);
+    passes(from, to, inner) || isCut(box, onLine, from, to);
   return ({ bounds, points }) =>
     !isApart(bounds, all) &&
     points().some((at, i, line) => i > 0 && isOn(line[i - 1], at));
