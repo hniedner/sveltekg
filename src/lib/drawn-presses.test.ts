@@ -385,3 +385,13 @@ test("a finger that came down beside a dot drags the view and not the dot, and i
   vi.advanceTimersByTime(LONG);
   expect(other.on.onbackgroundcontextmenu).toHaveBeenCalledTimes(1);
 });
+
+test("a tablet's pen that comes down beside a dot drags the view too: its first event was on nothing, and the finger's that follows is beside the dot", async () => {
+  const { press, drag, events } = await pressed();
+  const cancel = vi.fn();
+  press(mouse(), {});
+  events.onAgain();
+  press(finger(), { ...HEART, isBeside: true });
+  expect(drag(cancel)).toEqual([]);
+  expect(cancel).toHaveBeenCalledTimes(1);
+});
