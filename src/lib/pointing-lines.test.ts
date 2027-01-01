@@ -3,7 +3,7 @@
 import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { LONG } from "../../test/pointing-stage.ts";
-import { linePointing } from "./pointing.js";
+import { linePointing } from "./pointing-lines.js";
 import type { GraphEdge } from "./types.ts";
 
 beforeEach(() => {
@@ -58,6 +58,7 @@ function stage(edges: GraphEdge[], isRunning = false) {
   const lines = linePointing(
     sigma as unknown as Parameters<typeof linePointing>[0],
     isRunning,
+    edges,
   );
   const heard: (string | undefined)[] = [];
   lines.hear((line) => void heard.push(line?.target));
@@ -72,7 +73,7 @@ function stage(edges: GraphEdge[], isRunning = false) {
     },
     draw: (next: GraphEdge[]) => {
       sigma.draw(next);
-      lines.shown(false);
+      lines.shown(false, next);
     },
   };
 }
@@ -131,3 +132,91 @@ test("a finger that touches the drawing ends the look of the line, also where th
   draw([edge("c"), edge("b")]);
   expect([...sigma.hovered]).toEqual([]);
 });
+
+type Coloured = GraphEdge & { readonly colour: string; readonly seen?: number };
+
+const coloured = (colour: string): Coloured => ({ ...edge("b"), colour });
+
+// What the application hears of a line that stands for the first of some edges that are alike
+function shared(edges: Coloured[]) {
+  const { sigma, lines, told, draw } = stage(edges);
+  const heard: string[] = [];
+  const hear = (answer: (line: Coloured) => void = () => undefined) =>
+    lines.hear((line) => {
+      heard.push((line as Coloured | undefined)?.colour ?? "none");
+      // One that answers itself for ever would end no test
+      if (line && heard.length < 20) answer(line as Coloured);
+    });
+  const point = async () => {
+    sigma.over("0");
+    await told(LONG);
+  };
+  const given = async (now: Coloured[]) => {
+    draw(now);
+    await told(LONG);
+  };
+  return { heard, hear, point, given, draw };
+}
+
+test("where a line stands for another edge than before, as its first one is hidden or there again, that is told without a move of the pointer", async () => {
+  const [red, blue] = [coloured("red"), coloured("blue")];
+  const { heard, hear, point, given } = shared([red, blue]);
+  hear();
+  await point();
+  await given([blue]);
+  expect(heard).toEqual(["red", "blue"]);
+  await given([red, blue]);
+  expect(heard).toEqual(["red", "blue", "red"]);
+});
+
+test("that is told too where the data had come anew in between", async () => {
+  const both = () => [coloured("red"), coloured("blue")];
+  const { heard, hear, point, given } = shared(both());
+  hear();
+  await point();
+  const [red, blue] = both();
+  await given([red, blue]);
+  expect(heard).toEqual(["red"]);
+  await given([blue]);
+  expect(heard).toEqual(["red", "blue"]);
+});
+
+test("that is told too where the edges were put in another order in between", async () => {
+  const [red, blue] = [coloured("red"), coloured("blue")];
+  const { heard, hear, point, given } = shared([red, blue]);
+  hear();
+  await point();
+  await given([blue, red]);
+  await given([blue]);
+  expect(heard).toEqual(["red", "blue"]);
+});
+
+const ANSWERS: [string, (line: Coloured, all: Coloured[]) => Coloured[]][] = [
+  [
+    "a field of the edge",
+    (line, all) =>
+      all.map((one) =>
+        one === line ? { ...one, seen: (one.seen ?? 0) + 1 } : one,
+      ),
+  ],
+  ["all edges, as other objects", (_, all) => all.map((one) => ({ ...one }))],
+  [
+    "the order of the edges",
+    (line, all) => [...all.filter((one) => one !== line), line],
+  ],
+  [
+    "a field of the edge and its place in the order",
+    (line, all) => [...all.filter((one) => one !== line), { ...line, seen: 1 }],
+  ],
+];
+
+test.each(ANSWERS)(
+  "an application that changes %s for what it hears is told once, and comes to rest",
+  async (_, answer) => {
+    let all = [coloured("red"), coloured("blue")];
+    const { heard, hear, point, draw } = shared(all);
+    hear((line) => draw((all = answer(line, all))));
+    await point();
+    expect(heard).toEqual(["red"]);
+  },
+);

@@ -552,7 +552,8 @@ of one whose line looks as if the pointer were over it. Both lines are drawn ove
 moves anything, and an `id` that is unknown or hidden does nothing. `onedgeclick` hears of a click or a tap on a line, with your
 edge and `additive` as for a node. A click on a line is no click on the background, and a double click on it zooms. With
 `onedgeclick` the lines have the pointer cursor. `onedgepoint` hears of the line that the mouse or a pen is on, and of
-`undefined` when none is. A node over a line wins. A finger does not count, and the keyboard does not reach lines: it has the
+`undefined` when none is. Where a line stands for several edges that are alike, it hears of the first, and of the next one
+once that is hidden. A node over a line wins. A finger does not count, and the keyboard does not reach lines: it has the
 buttons in the [graph as text](#keyboard-and-text).
 
 `showNode` and `showEdge` answer `true` or `false`; `null` and nothing hide. With any other answer nothing of the graph is shown,

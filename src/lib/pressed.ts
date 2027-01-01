@@ -26,6 +26,7 @@ export function nodeUnder(graph: Now, key: string): Under {
 const SAME = ["source", "target", "type", "label", "id"] as const;
 export const isSameEdge = (a: GraphEdge, b: GraphEdge): boolean =>
   SAME.every((field) => a[field] === b[field]);
+
 const edgeLike = (graph: DrawnGraph, edge: GraphEdge): GraphEdge | undefined =>
   graph.mapEdges((_, drawn) => drawn.edge).find((one) => isSameEdge(one, edge));
 

@@ -1450,7 +1450,7 @@ As `onnodecontextmenu`, of an edge: by the pointer alone
 
 Hears which edge's line the mouse or a pen is on, or undefined for none, once for each change, as `onnodepoint`
 does for nodes: a finger and the keyboard do not count. A node over a line wins. It ends with undefined when the line
-is gone or hidden
+is gone or hidden. A line that stands for several edges which are alike is told anew once its first one is hidden
 
 ###### Parameters
 

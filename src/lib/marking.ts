@@ -5,9 +5,10 @@ import type { Drawing } from "./drawing-types.ts";
 import { keyOf, type DrawnGraph, type Keys } from "./graph.js";
 import type { labels } from "./labels.ts";
 import type { keepSingles } from "./legible.ts";
-import { linePointing, pointing } from "./pointing.js";
+import { linePointing } from "./pointing-lines.js";
+import { pointing } from "./pointing.js";
 import { singlesOf } from "./states.js";
-import type { GraphNode } from "./types.ts";
+import type { GraphEdge, GraphNode } from "./types.ts";
 
 type OfLines = Pick<Drawing, "markLines" | "onPointLine">;
 
@@ -82,16 +83,17 @@ function pointers(
 ) {
   let lines: ReturnType<typeof linePointing> | undefined;
   let isRunning = false;
+  let drawn: readonly GraphEdge[] = [];
   const onPointLine: Drawing["onPointLine"] = (listener) =>
-    (lines ??= linePointing(sigma, isRunning)).hear(listener);
+    (lines ??= linePointing(sigma, isRunning, drawn)).hear(listener);
   return {
     onPointLine,
-    /** Another graph is drawn, whose nodes are on their way or not */
-    shown(running: boolean): void {
+    /** Another graph is drawn, with these edges, whose nodes are on their way or not */
+    shown(running: boolean, edges: readonly GraphEdge[]): void {
       mark();
-      isRunning = running;
+      [isRunning, drawn] = [running, edges];
       nodes.shown(running);
-      lines?.shown(running);
+      lines?.shown(running, edges);
     },
     moved(running: boolean): void {
       isRunning = running;

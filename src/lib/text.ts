@@ -1,6 +1,7 @@
-import { knownAs, type GraphData } from "./data.js";
+import { knownAs, Numbers, type GraphData } from "./data.js";
 import { seenIn } from "./label-text.js";
-import { nameOfType } from "./type-labels.js";
+import { own } from "./own.js";
+import { listKeys, nameOfType, timesIn } from "./type-labels.js";
 import type { GraphEdge, GraphNode, GraphViewMessages } from "./types.ts";
 
 /** The nodes at the other ends of the edges with one relation; parallel edges count each time */
@@ -82,6 +83,58 @@ export function graphAsText(
     leaving: listed(leaving),
     arriving: listed(arriving),
   }));
+}
+
+// The keys of edges that have a name: what each of them says. Of several that say the same each has its own, by the
+// application's object, and keeps it whether the others go or come. One that was there alone has the name itself, until
+// another one has been there alone: then that one has it on the page
+function edgeNames(): (
+  names: readonly string[],
+  edges: readonly GraphEdge[],
+) => string[] {
+  const known = new WeakMap<object, string>();
+  const numbers = new WeakMap<object, number>();
+  const holders = new Map<string, number>();
+  let count = 0;
+  const keyOf = (name: string, isAlone: boolean, edge: object): string => {
+    const number = numbers.get(edge) ?? (count += 1);
+    numbers.set(edge, number);
+    const before = known.get(edge) ?? "";
+    const anew = isAlone ? name : `${name} of ${number}`;
+    const key = holders.get(before) === number ? before : anew;
+    known.set(edge, key);
+    holders.set(key, number);
+    return key;
+  };
+  return (names, edges) => {
+    const times = timesIn(names);
+    return names.map((name, at) =>
+      keyOf(name, times[at] === 1, own<object>(edges[at])),
+    );
+  };
+}
+
+/**
+ * What tells the names in a group apart. With edges, which have a button each, by those: once an edge is gone its button
+ * goes, and the key that follows presses that of no other. An edge without an id is known by what it says, so that it
+ * keeps its button where the data come anew, and where several say the same, by the application's own object. One function
+ * for a list, which knows them again
+ */
+export function rowKeys(): (
+  nodes: readonly GraphNode[],
+  edges: readonly GraphEdge[] | undefined,
+) => string[] {
+  const keysOf = listKeys();
+  const numbers = new Numbers();
+  const namesOf = edgeNames();
+  const nameOf = ({ id, source, target, type, label }: GraphEdge) =>
+    id === undefined
+      ? [source, target, type, label].map((one) => numbers.of(one)).join(" ")
+      : `id ${numbers.of(id)}`;
+  return (nodes, edges) =>
+    keysOf(
+      edges ? namesOf(edges.map(nameOf), edges) : nodes.map(({ id }) => id),
+    );
 }
 
 /** An entry as it is written in a server's page: its node, and each of its relations with the names of its nodes */
