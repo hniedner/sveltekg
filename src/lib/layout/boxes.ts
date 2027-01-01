@@ -27,8 +27,8 @@ export const overlap = (a: Box, b: Box): number =>
     ),
   );
 
-// On which side of the line from a to b a place lies
-const sideOf = (a: Place, b: Place, x: number, y: number): number =>
+/** On which side of the line from a to b a place lies, and 0 on it */
+export const sideOf = (a: Place, b: Place, x: number, y: number): number =>
   (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x);
 
 const isBeside = (a: number, b: number, low: number, high: number): boolean =>

@@ -8,6 +8,7 @@ import { ofNode, type NodeState } from "../state-fields.js";
 import { shownOf, type Shows, type Sides } from "./choice.js";
 import type { Kept } from "./graph.ts";
 import type { Standing } from "./named.ts";
+import type { Box } from "../beside-line.ts";
 import { isIn, inside } from "../in-view.js";
 import { kept as asRead, WIDEST } from "../label-text.js";
 import { radiusIn } from "../legible.js";
@@ -123,6 +124,7 @@ export class Writer {
   readonly #pen: Pen;
   readonly #now: Now;
   readonly #stands = new Stands();
+  #boxes: Box[] = [];
 
   constructor(sigma: Seen, pen: Pen, now: Now) {
     this.#sigma = sigma;
@@ -130,7 +132,9 @@ export class Writer {
     this.#now = now;
   }
 
-  write(shows: Shows, current: string | undefined): void {
+  /** Answers with where they stand */
+  write(shows: Shows, current: string | undefined): readonly Box[] {
+    this.#boxes = [];
     const first = this.#singled(shows, current);
     const over = [...first.values()];
     if (this.#now.way() !== "off")
@@ -140,12 +144,15 @@ export class Writer {
         if (it && !over.some((other) => lieOver(it, other))) this.#put(it);
       });
     over.forEach((it) => this.#put(it));
+    return this.#boxes;
   }
 
   #put(it: Written): void {
     const { spot, under, letters: share, color } = it;
-    if (isIn(it, this.#sigma.getDimensions(), spot.w, spot.h))
-      this.#pen.block(spot, it, under, { share, color });
+    if (!isIn(it, this.#sigma.getDimensions(), spot.w, spot.h)) return;
+    this.#pen.block(spot, it, under, { share, color });
+    const [width, height] = [share * spot.w, share * spot.h];
+    this.#boxes.push({ x: it.x, y: it.y, width, height });
   }
 
   // The place of its name: a node may be hidden since the names were chosen, or be called otherwise
