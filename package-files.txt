@@ -346,6 +346,8 @@ package/dist/programs.d.ts
 package/dist/programs.js
 package/dist/props.d.ts
 package/dist/props.js
+package/dist/reach.d.ts
+package/dist/reach.js
 package/dist/room.d.ts
 package/dist/room.js
 package/dist/rule-scales.d.ts
