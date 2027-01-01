@@ -1,5 +1,41 @@
 # @coding_doc/sveltekg
 
+## 0.6.0
+
+On a phone, nodes and lines can now be chosen with a finger. The name of a chosen short line no longer hides the line, and with one line in the build an application loads about 13 kB less than with 0.5.0. Update from 0.5.0 as usual; no change of your code is needed.
+
+### What changes for you
+
+**A finger has room**
+
+- Before: A finger had to meet a node or a line almost exactly.
+- Now: A tap up to 22 pixels from the middle of a node chooses the nearest node. With `onedgeclick`, a tap up to about 12 pixels beside a line chooses the line. A node goes before its lines, but the middle of a line is the line's, so that a short line between two nodes can be chosen too. A long press opens the menu of the node or the line in the same way, and a finger that stays on the middle of a line opens the line's menu also without `onedgeclick`. A finger that comes down beside a node and moves still moves the view.
+- Who notices: Readers on a phone or a tablet. A tap a little beside a node was a tap on the background and is now a tap on the node. So in a dense graph there is less background to tap, for example to choose nothing (`onbackgroundclick`) or for its menu, and a double tap beside a node is a double click on it where you listen to `onnodedblclick`, and no zoom. The mouse works as before.
+- What to do: Nothing as a rule. Where a tap on the background is the only way to choose nothing, a button for it helps on a phone.
+
+**Names of chosen lines**
+
+- Before: The name of a chosen line, or of the one that the pointer is over, always stood on the line. It could hide a short one.
+- Now: Where the name would leave less than 16 pixels of the line to be seen at either end, it stands close beside the line, if there is room there that no node and no other line takes. Otherwise it stands on its line as before. So do names on longer lines, and all names in a graph of more than 5,000 lines.
+- Who notices: Readers of a graph whose chosen lines are short.
+- What to do: Nothing.
+
+### New
+
+- **`shortShaders()`** from `@coding_doc/sveltekg/vite` is a plugin for the Vite config of an application. It takes the comments and indents out of the programs that the graphics card runs. The drawing then takes about 15 kB less, compressed, and the graph looks the same. Without the plugin a page with a graph loads about 1.5 kB more than with 0.5.0.
+
+### Repaired
+
+- A graph that is hidden for a while, as on a tab that is not open, keeps its view if `fitNodes` is called without any node, or `fitNodes` or `flyTo` with ids that are not there. Before, such a call showed the whole graph once the graph was seen again.
+- `fitNodes` after `zoomIn` or `zoomOut` on a hidden graph shows the nodes as close as they fit. Before, the steps that were asked for earlier were added.
+- A layout function of your own may answer with any map that can be read, also one of another frame or of another library, as `ReadonlyMap` promises. Before, only a `Map` of the same page was taken, and the graph was laid out by `force` instead.
+- A node with the empty text as its id is drawn like any other in a radial graph that is folded into one column.
+
+### Known limits
+
+- Two nodes that are closer than about 24 pixels are hard to tell apart with a finger, and so is a line between them. Zoom in, or use the graph as text.
+- The finger's room was tried by hand on one phone (iPhone 16 Pro Max, Safari), and in emulated phones otherwise. The long press was not tried by hand.
+
 ## 0.5.0
 
 Nodes can be boxes with their names inside, lines can be chosen and clicked, and a page loads only the layouts it uses. Update from 0.4.0 as usual; what follows says first what looks or behaves otherwise without a change of yours.
