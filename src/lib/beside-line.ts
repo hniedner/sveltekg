@@ -58,7 +58,7 @@ const isAbove = ({ x, y }: Place): boolean =>
   Math.abs(y) < 0.01 ? x > 0 : y < 0;
 
 /** A place beside a line, and the one on the line that it is beside */
-export type Beside = Place & { readonly of: Place };
+export type Beside = Place & { readonly onLine: Place };
 
 /**
  * The places for a name of this size beside a line of this width, above it first and where it bends outside first. Where
@@ -90,7 +90,7 @@ export function besides(
         const half =
           (Math.abs(aside.x) * width + Math.abs(aside.y) * height) / 2;
         const by = side * way * (half + away + GAP);
-        return { x: at.x + aside.x * by, y: at.y + aside.y * by, of: at };
+        return { x: at.x + aside.x * by, y: at.y + aside.y * by, onLine: at };
       }),
     );
   const distances = radius > head ? [head, radius] : [head];
@@ -111,14 +111,25 @@ export interface Course {
   readonly points: () => readonly Place[];
 }
 
-// A bent line gets no further aside than its ends are from each other
-function boundsOf(a: Place, b: Place, isBent: boolean): Bounds {
-  const more = isBent ? far(a, b) : 0;
+// How far a line gets out of the box around its ends
+const outOf = (
+  a: Place,
+  b: Place,
+  { curvature = 0, round = 0, ranks }: DrawnEdge,
+): number =>
+  Math.max(
+    (Math.abs(curvature) / 2) * far(a, b),
+    Math.abs(round * (a.y - b.y)),
+    Math.abs(ranks?.aside ?? 0) * far(a, b),
+  );
+
+function boundsOf(a: Place, b: Place, edge: DrawnEdge): Bounds {
+  const out = outOf(a, b, edge);
   return {
-    left: Math.min(a.x, b.x) - more,
-    right: Math.max(a.x, b.x) + more,
-    low: Math.min(a.y, b.y) - more,
-    high: Math.max(a.y, b.y) + more,
+    left: Math.min(a.x, b.x) - out,
+    right: Math.max(a.x, b.x) + out,
+    low: Math.min(a.y, b.y) - out,
+    high: Math.max(a.y, b.y) + out,
   };
 }
 
@@ -146,7 +157,7 @@ export function coursesOf(
     };
     return {
       key,
-      bounds: boundsOf(placeOf(source), placeOf(target), edge.path !== "line"),
+      bounds: boundsOf(placeOf(source), placeOf(target), edge),
       points: () => (made ??= pointsNow()),
     };
   };
@@ -156,22 +167,22 @@ export function coursesOf(
 const isApart = (a: Bounds, b: Bounds): boolean =>
   a.right < b.left || b.right < a.left || a.high < b.low || b.high < a.low;
 
-const isAny = (
-  { points }: Course,
-  test: (from: Place, to: Place) => boolean,
-): boolean => points().some((at, i, all) => i > 0 && test(all[i - 1], at));
-
-/** Answers whether a line runs through the middle of a box, or through as much of it as is told: 1 is the whole */
-export function runsIn(box: Box, part = 0.5): (course: Course) => boolean {
-  const [w, h] = [(part * box.width) / 2, (part * box.height) / 2];
+/**
+ * Answers whether a name in this box would be read as that of another line, which runs through the middle of the name or
+ * between it and the place on its own line
+ */
+export function readAsOf(box: Box, onLine: Place): (other: Course) => boolean {
+  const [w, h] = [box.width / 4, box.height / 4];
   const inner = boxAt(box.x, box.y, [w, w, h, h]);
-  return (course) =>
-    !isApart(course.bounds, inner) &&
-    isAny(course, (from, to) => passes(from, to, inner));
+  const all = {
+    left: Math.min(inner.left, onLine.x),
+    right: Math.max(inner.right, onLine.x),
+    low: Math.min(inner.low, onLine.y),
+    high: Math.max(inner.high, onLine.y),
+  };
+  const isOn = (from: Place, to: Place) =>
+    passes(from, to, inner) || crosses(box, onLine, from, to);
+  return ({ bounds, points }) =>
+    !isApart(bounds, all) &&
+    points().some((at, i, line) => i > 0 && isOn(line[i - 1], at));
 }
-
-/** Answers whether a line runs between two places */
-export const runsBetween =
-  (a: Place, b: Place): ((course: Course) => boolean) =>
-  (course) =>
-    isAny(course, (from, to) => crosses(a, b, from, to));

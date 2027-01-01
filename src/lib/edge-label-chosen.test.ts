@@ -270,6 +270,19 @@ test("the lines of thousands of edges are not worked out for the label of one", 
   expect(asked.mock.calls.length).toBeLessThan(2500);
 });
 
+test("among very many edges a label is written without a look at the others, which would take too long", () => {
+  const spots: Spots = {
+    ...{ a: [150, 180], b: [450, 180] },
+    ...{ c: [275, 200], d: [325, 200], far: [700, 500], off: [760, 500] },
+  };
+  const more = Array.from({ length: 4999 }, (_, i) => `, far>off:${i}`);
+  const placeOf = (edges: string) =>
+    grounds(spots, edges, { chosen: ["1"] })[0].from([300, 180]);
+  const edges = "a>b:, c>d:part of";
+  expect(placeOf(edges + more.slice(1).join(""))).toBeGreaterThan(0);
+  expect(placeOf(edges + more.join(""))).toBe(0);
+});
+
 test("200 chosen lines among 5,000 nodes are read a few times each, not once for each place on them", () => {
   const spots: Spots = Object.fromEntries(
     Array.from({ length: 5000 }, (_, i) => [
