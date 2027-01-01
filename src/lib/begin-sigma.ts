@@ -11,6 +11,7 @@ import { CLOSEST, FURTHEST } from "./legible.js";
 import { OCTAGON } from "./octagon.js";
 import { pathOne } from "./path-one.js";
 import { beginAll } from "./programs.js";
+import { giveReach } from "./reach.js";
 import { PADDING } from "./room.js";
 
 export type Library = typeof import("./sigma-parts.js");
@@ -122,8 +123,8 @@ export const newSigma = (
   size: Singles["size"],
   cursor: () => string,
   primitives: Primitives,
-) =>
-  begun(library, primitives, (Ahead) =>
+) => {
+  const sigma = begun(library, primitives, (Ahead) =>
     ofItems(
       new Ahead(graph, container, {
         settings: {
@@ -163,6 +164,10 @@ export const newSigma = (
       }),
     ),
   );
+  // Where lines are pressed they have that cursor
+  giveReach(sigma, () => cursor() === "pointer");
+  return sigma;
+};
 export type Drawn = ReturnType<typeof newSigma>;
 
 export const liningOf = (

@@ -12,6 +12,7 @@ import {
   type Rgb,
   type Spot,
 } from "./page.ts";
+import { finger } from "./touch.ts";
 
 const COLOURS = {
   a: [208, 0, 0],
@@ -141,6 +142,35 @@ test("a click on a line hands out its row, and a click beside the lines does not
   await click(empty);
   await expect(list(page, "Clicks")).toHaveText(["binds", "background"]);
   expect(errors).toEqual([]);
+});
+
+test.describe("with a finger", () => {
+  test.use({ hasTouch: true });
+
+  test("a tap a little beside a line chooses it, and one further away is on the background, as is the mouse's click there", async ({
+    page,
+  }) => {
+    const { drawing, errors, click, binds } = await open(page);
+    const tap = async (far: number) => {
+      const spot = { x: binds.x, y: binds.y + far };
+      await finger(drawing, "start", [spot]);
+      await finger(drawing, "end", [], spot);
+    };
+    const all: string[] = [];
+    for (const [far, on] of [
+      [0, "binds"],
+      [10, "binds"],
+      [-10, "binds"],
+      [25, "background"],
+    ] as const) {
+      await tap(far);
+      all.push(on);
+      await expect(list(page, "Clicks")).toHaveText(all);
+    }
+    await click({ x: binds.x, y: binds.y + 10 });
+    await expect(list(page, "Clicks")).toHaveText([...all, "background"]);
+    expect(errors).toEqual([]);
+  });
 });
 
 test("quick clicks on two lines are one on each, and the view stays", async ({
