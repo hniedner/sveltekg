@@ -2,7 +2,7 @@
 
 ## 0.6.0
 
-On a phone, nodes and lines can now be chosen with a finger. The name of a chosen short line no longer hides the line, and with one line in the build an application loads about 13 kB less than with 0.5.0. Update from 0.5.0 as usual; no change of your code is needed.
+On a phone, nodes and lines can now be chosen with a finger. The name of a chosen short line no longer hides the line, and with one line in the build an application loads about 12 kB less than with 0.5.0. Update from 0.5.0 as usual; no change of your code is needed.
 
 ### What changes for you
 
@@ -22,7 +22,7 @@ On a phone, nodes and lines can now be chosen with a finger. The name of a chose
 
 ### New
 
-- **`shortShaders()`** from `@coding_doc/sveltekg/vite` is a plugin for the Vite config of an application. It takes the comments and indents out of the programs that the graphics card runs. The drawing then takes about 15 kB less, compressed, and the graph looks the same. Without the plugin a page with a graph loads about 1.5 kB more than with 0.5.0.
+- **`shortShaders()`** from `@coding_doc/sveltekg/vite` is a plugin for the Vite config of an application. It takes the comments and indents out of the programs that the graphics card runs. The drawing then takes about 15 kB less, compressed, and the graph looks the same. Without the plugin a page with a graph loads about 2.5 kB more than with 0.5.0.
 
 ### Repaired
 
