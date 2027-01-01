@@ -88,10 +88,6 @@ function clicking(
   };
 }
 
-// A pen's press is told as its own event found it, and sigma goes by the finger's that follows, which has more room
-const isHeld = (pressed: Under | undefined, node: GraphNode | undefined) =>
-  !pressed?.isBeside && pressed?.node?.id === node?.id;
-
 // Clicks, drags and what asks for a menu: a press is one of them
 function pressing(
   pointer: Pointer,
@@ -100,8 +96,11 @@ function pressing(
   drags: Pick<Presses, "onDragStart" | "onDrag">,
 ): Presses {
   const menu = (): Tell => pointer.pressed && hears.menu(pointer.pressed);
+  // Of the last event, by which the library drags: that of a pen's finger, which the pointer takes for the pen's own again
+  let isBeside = false;
   return {
     onPress(under, event, waits) {
+      isBeside = under.isBeside === true;
       pointer.press(pointOf(event), under);
       press.down(event, menu() && ((at) => menu()?.(at)));
       press.tell(() => hears.press(pointer.pressed?.node), waits);
@@ -125,8 +124,8 @@ function pressing(
     },
     onDragStart(node, at, cancel) {
       // A finger that came down beside a dot moves the view
-      const isOn = isHeld(pointer.pressed, node) && !press.isOther;
-      drags.onDragStart(isOn ? node : undefined, at, cancel);
+      const isNone = press.isOther || isBeside;
+      drags.onDragStart(isNone ? undefined : node, at, cancel);
     },
     onDrag(...what) {
       if (!press.isStill) drags.onDrag(...what);
