@@ -395,3 +395,17 @@ test("a tablet's pen that comes down beside a dot drags the view too: its first 
   expect(drag(cancel)).toEqual([]);
   expect(cancel).toHaveBeenCalledTimes(1);
 });
+
+test("a dot beside which a finger came down is the current one once it is tapped, and not where the finger moves the view", async () => {
+  const { press, events, on } = await pressed();
+  press(finger(), { ...HEART, isBeside: true });
+  events.onFingers(
+    finger(60),
+    () => {},
+    () => {},
+  );
+  expect(on.oncurrent).not.toHaveBeenCalled();
+  press(finger(), { ...HEART, isBeside: true });
+  events.onClick(finger());
+  expect(on.oncurrent).toHaveBeenCalledWith(heart);
+});

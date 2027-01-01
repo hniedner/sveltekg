@@ -2,10 +2,15 @@
 import type { Place } from "./layout/place.ts";
 
 /**
- * So many pixels from a line, or from the middle of a dot, a finger still meets it: together with the other side that is the least size of a target in
+ * So many pixels from a line a finger still meets it: together with the other side that is the least size of a target in
  * WCAG 2.2 (2.5.8). Cytoscape.js has 24 pixels there, React Flow 10 on each side
  */
 export const REACH = 12;
+/** The same from the middle of a dot: half of the 44 that Apple asks for, and WCAG 2.2 for its highest level (2.5.5) */
+export const DOT = 22;
+// A dot goes before a line unless the finger is so many times nearer to the middle of that. Of lines 33 to 51 pixels long 95
+// of 100 taps then meet what was meant, be it the line or the dot (simulated: up to 15 pixels off a dot, 10 off a middle)
+const NEARER = 1.6;
 
 interface Hit {
   readonly kind: string;
@@ -16,7 +21,11 @@ interface Hit {
 export interface Meets {
   /** What the library has drawn at a place. It leaves the picture that it reads this from bound */
   getHitAtPosition: (at: Place) => Hit | null | undefined;
-  getGraph: () => { getNodeAttributes: (key: string) => Place };
+  getGraph: () => {
+    getNodeAttributes: (key: string) => Place;
+    forEachNode: (tell: (key: string, node: Place) => void) => void;
+    extremities: (key: string) => [string, string];
+  };
   graphToViewport: (place: Place) => Place;
   readonly webGLContext: WebGL2RenderingContext;
   readonly internals: {
@@ -50,8 +59,8 @@ export const isBeside = (event: object): boolean => aside.has(event);
 const isFinger = (at: object): boolean =>
   "original" in at && "touches" in (at.original as Event);
 
-/** A place on each thing that is drawn within reach, the nearest first */
-function around(inner: Meets, at: Place): Place[] {
+/** The nearest of what is drawn within reach of a line, as a place on it */
+function around(inner: Meets, at: Place): Place | undefined {
   const { webGLContext: gl, internals } = inner;
   const down = internals.settings.pickingDownSizingRatio;
   const scale = internals.pixelRatio / down;
@@ -66,46 +75,70 @@ function around(inner: Meets, at: Place): Place[] {
     ...([gl.RGBA, gl.UNSIGNED_BYTE] as const),
     new Uint8Array(pixels.buffer),
   );
+  const [near] = nearest(pixels, across);
   // In the middle of that pixel, or the library could round to the next
-  return nearest(pixels, across).map((near) => ({
-    x: (x + near.x + 0.5) / scale,
-    y: (high - y - near.y - 0.5) / scale,
-  }));
+  return (
+    near && {
+      x: (x + near.x + 0.5) / scale,
+      y: (high - y - near.y - 0.5) / scale,
+    }
+  );
 }
 
-// The dot whose middle is the nearest within reach
-function dotIn(inner: Meets, at: Place, hits: readonly Hit[]): Hit | undefined {
-  const farOf = ({ key }: Hit): number => {
-    const place = inner.getGraph().getNodeAttributes(key);
-    const { x, y } = inner.graphToViewport(place);
-    return Math.hypot(x - at.x, y - at.y);
-  };
-  return hits
-    .filter(({ kind }) => kind === "node")
-    .map((hit) => ({ hit, far: farOf(hit) }))
-    .filter(({ far }) => far <= REACH)
-    .sort((a, b) => a.far - b.far)[0]?.hit;
+const farOf = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.y - b.y);
+
+interface Near {
+  readonly key: string;
+  readonly far: number;
+}
+
+// The dot whose middle is the nearest
+function dotBy(inner: Meets, at: Place): Near | undefined {
+  let near: Near | undefined;
+  inner.getGraph().forEachNode((key, node) => {
+    const far = farOf(at, inner.graphToViewport(node));
+    if (far <= (near?.far ?? DOT)) near = { key, far };
+  });
+  return near;
+}
+
+// Whether the finger is for the dot and not for this line, if there is one. One from a node to itself has its middle elsewhere
+function isFor(inner: Meets, at: Place, { far }: Near, line?: Hit): boolean {
+  if (!line) return true;
+  const graph = inner.getGraph();
+  const [from, to] = graph
+    .extremities(line.key)
+    .map((key) => inner.graphToViewport(graph.getNodeAttributes(key)));
+  if (farOf(from, to) === 0) return far <= REACH;
+  const middle = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+  return far <= NEARER * farOf(at, middle);
 }
 
 /**
- * Has a finger, while `isOn`, meet what is within its reach: first a dot whose middle is, also where a line is under the
- * finger, and then the nearest line. Where a larger node is nearer than any line it is on the ground, as ever
+ * Has a finger meet what is within its reach: the dot whose middle is the nearest, and where none is near enough the
+ * nearest line, while `isOn`. Where a larger node is nearer than any line it is on the ground, as ever
  */
 export function giveReach(sigma: object, isOn: () => boolean): void {
   const inner = sigma as Meets;
   const given = inner.getHitAtPosition;
   const exact = (at: Place) => given.call(inner, at);
-  // `line`: what is under the finger. The nearest of all is that line then
-  const beside = (at: Place, line?: Hit | null): Hit | undefined => {
-    const hits = around(inner, at).flatMap((place) => exact(place) ?? []);
-    const near = hits.slice(0, 1).find(({ kind }) => kind === "edge");
-    const hit = dotIn(inner, at, hits) ?? near;
-    if (hit?.kind !== line?.kind) aside.add(at);
+  const lineBy = (at: Place): Hit | undefined => {
+    const near = isOn() && around(inner, at);
+    const hit = near ? exact(near) : undefined;
+    return hit?.kind === "edge" ? hit : undefined;
+  };
+  // `on`: the line under the finger
+  const beside = (at: Place, on?: Hit | null): Hit | undefined => {
+    const line = on ?? lineBy(at);
+    const dot = dotBy(inner, at);
+    const isDot = dot && isFor(inner, at, dot, line);
+    const hit = isDot ? { kind: "node", key: dot.key } : line;
+    if (hit !== on) aside.add(at);
     return hit;
   };
   inner.getHitAtPosition = (at) => {
     const on = exact(at);
     if (on && on.kind !== "edge") return on;
-    return isOn() && isFinger(at) ? beside(at, on) : on;
+    return isFinger(at) ? beside(at, on) : on;
   };
 }

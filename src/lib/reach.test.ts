@@ -10,15 +10,24 @@ const KINDS: Record<number, string> = { 1: "node", 2: "edge", 3: "edge" };
 
 /**
  * A drawing of 100 by 80 pixels, of which `thingAt` says what is drawn there; the picture is read at half the size.
- * `middle`: that of its node
+ * `dots`: the middles of its nodes, by their place in the list. `ends`: those of each line
  */
 function drawing(
   thingAt: (x: number, y: number) => number,
   {
     isOn = true,
     pixelRatio = 2,
-    middle = { x: NaN, y: NaN },
-  }: { isOn?: boolean; pixelRatio?: number; middle?: Place } = {},
+    dots = [],
+    ends = [
+      { x: -900, y: 0 },
+      { x: 900, y: 0 },
+    ],
+  }: {
+    isOn?: boolean;
+    pixelRatio?: number;
+    dots?: readonly Place[];
+    ends?: readonly [Place, Place];
+  } = {},
 ) {
   const scale = pixelRatio / 2;
   const at = (x: number, y: number) => {
@@ -55,7 +64,12 @@ function drawing(
       },
     },
     internals: { pixelRatio, settings: { pickingDownSizingRatio: 2 } },
-    getGraph: () => ({ getNodeAttributes: () => middle }),
+    getGraph: () => ({
+      extremities: () => ["from", "to"],
+      getNodeAttributes: (end: string) => ends[end === "to" ? 1 : 0],
+      forEachNode: (tell: (key: string, node: Place) => void) =>
+        dots.forEach((dot, i) => tell(`dot ${i}`, dot)),
+    }),
     graphToViewport: (place: Place) => place,
   };
   giveReach(sigma, () => isOn);
@@ -103,22 +117,47 @@ test("of two lines it meets the nearer one, and one that it is on before any oth
   expect([44, 48, 51].map((y) => meets(50, y))).toEqual(["2", "3", "3"]);
 });
 
-const DOT = { x: 50, y: 41 };
-// Its radius is 3, and a line runs through it
-const withDot = (x: number, y: number) =>
-  Math.hypot(x - DOT.x, y - DOT.y) < 3 ? 1 : row(40, 42, 2)(x, y);
+const MIDDLE = { x: 50, y: 41 };
+const LINE = row(40, 42, 2);
 
-test("near a small dot the dot goes before its lines, also where the finger is on one of them", () => {
-  const meets = drawing(withDot, { middle: DOT });
-  const at = (x: number, y = 41) => meets(DOT.x + x, y);
-  expect([0, 5, 11, -11].map((x) => at(x))).toEqual(["1", "1", "1", "1"]);
-  expect([at(8, 33), at(0, 52)]).toEqual(["1", "1"]);
-  expect([at(14), at(-14), at(10, 50)]).toEqual(["2", "2", "2"]);
+test("a finger up to 22 pixels from the middle of a dot meets the dot, also where it is on one of its lines", () => {
+  const meets = drawing(LINE, { dots: [MIDDLE] });
+  const at = (x: number, y = 41) => meets(MIDDLE.x + x, y);
+  expect([0, 21, -21].map((x) => at(x))).toEqual(["dot 0", "dot 0", "dot 0"]);
+  expect([at(15, 27), at(0, 60)]).toEqual(["dot 0", "dot 0"]);
+  expect([at(24), at(-24), at(22, 48)]).toEqual(["2", "2", "2"]);
+  expect(at(0, 65)).toBeUndefined();
 });
 
-test("the mouse meets the line beside a dot as ever", () => {
-  const meets = drawing(withDot, { middle: DOT });
-  expect(meets(DOT.x + 5, 41, {})).toBe("2");
+test("of two dots it meets the nearer one", () => {
+  const meets = drawing(() => 0, { dots: [MIDDLE, { x: 60, y: 41 }] });
+  expect([54, 56].map((x) => meets(x, 50))).toEqual(["dot 0", "dot 1"]);
+});
+
+test("the middle of a short line is the line's, and a finger that is nearer to a dot than to that meets the dot", () => {
+  const ends = [MIDDLE, { x: 80, y: 41 }] as const;
+  const meets = drawing(LINE, { dots: ends, ends });
+  expect([58, 60, 65, 70, 72].map((x) => meets(x, 41))).toEqual([
+    ...["dot 0", "2", "2", "2", "dot 1"],
+  ]);
+  expect([meets(65, 51), meets(55, 51), meets(50, 60)]).toEqual([
+    ...["2", "dot 0", "dot 0"],
+  ]);
+});
+
+test("a dot has 12 pixels where the line near it is its own loop", () => {
+  const meets = drawing(LINE, {
+    dots: [MIDDLE],
+    ends: [MIDDLE, MIDDLE],
+  });
+  expect([61, 63].map((x) => meets(x, 41))).toEqual(["dot 0", "2"]);
+});
+
+test("a dot has its room too where nobody listens to lines, but not for the mouse", () => {
+  const meets = drawing(LINE, { dots: [MIDDLE], isOn: false });
+  expect(meets(50, 55)).toBe("dot 0");
+  expect(meets(50, 55, {})).toBeUndefined();
+  expect(drawing(LINE, { dots: [MIDDLE] })(55, 41, {})).toBe("2");
 });
 
 test("where a large node is nearer than the line it is on the ground", () => {

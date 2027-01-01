@@ -103,7 +103,9 @@ function pressing(
       isBeside = under.isBeside === true;
       pointer.press(pointOf(event), under);
       press.down(event, menu() && ((at) => menu()?.(at)));
-      press.tell(() => hears.press(pointer.pressed?.node), waits);
+      // Beside a dot it may yet move the view, which is no press of the dot
+      const mayMove = waits || (isBeside && under.node !== undefined);
+      press.tell(() => hears.press(pointer.pressed?.node), mayMove);
     },
     onAgain: () => pointer.again(),
     onFingers(event, keep, stay) {

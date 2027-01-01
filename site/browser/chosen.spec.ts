@@ -186,8 +186,8 @@ test.describe("with a finger on small nodes", () => {
     const { a, b } = home;
     const all: string[] = [];
     for (const [by, on] of [
-      [9, "a"],
-      [20, "binds"],
+      [18, "a"],
+      [30, "binds"],
     ] as const) {
       const spot = { x: a.x + by, y: a.y };
       await finger(drawing, "start", [spot]);
@@ -195,7 +195,7 @@ test.describe("with a finger on small nodes", () => {
       all.push(on);
       await expect(list(page, "Clicks")).toHaveText(all);
     }
-    const along = (x: number) => ({ x: a.x + 9 + x, y: a.y });
+    const along = (x: number) => ({ x: a.x + 18 + x, y: a.y });
     await finger(drawing, "start", [along(0)]);
     for (const x of [20, 40, 60]) await finger(drawing, "move", [along(x)]);
     await finger(drawing, "end", [], along(60));
