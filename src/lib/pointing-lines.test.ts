@@ -181,6 +181,16 @@ test("that is told too where the data had come anew in between", async () => {
   expect(heard).toEqual(["red", "blue"]);
 });
 
+test("that is told too where the edges were put in another order in between", async () => {
+  const [red, blue] = [coloured("red"), coloured("blue")];
+  const { heard, hear, point, given } = shared([red, blue]);
+  hear();
+  await point();
+  await given([blue, red]);
+  await given([blue]);
+  expect(heard).toEqual(["red", "blue"]);
+});
+
 const ANSWERS: [string, (line: Coloured, all: Coloured[]) => Coloured[]][] = [
   [
     "a field of the edge",
@@ -193,6 +203,10 @@ const ANSWERS: [string, (line: Coloured, all: Coloured[]) => Coloured[]][] = [
   [
     "the order of the edges",
     (line, all) => [...all.filter((one) => one !== line), line],
+  ],
+  [
+    "a field of the edge and its place in the order",
+    (line, all) => [...all.filter((one) => one !== line), { ...line, seen: 1 }],
   ],
 ];
 

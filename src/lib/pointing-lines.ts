@@ -13,8 +13,13 @@ import type { GraphEdge } from "./types.ts";
 
 type SeenOfLines = Omit<Seen, "setNodeState"> & Pick<Drawn, "setEdgeState">;
 
-const isIn = (edges: readonly GraphEdge[], edge: GraphEdge): boolean =>
-  edges.some((one) => own(one) === own(edge));
+interface Told {
+  readonly edge: GraphEdge;
+  readonly alike: number;
+}
+
+const isSame = (before: Told, { edge, alike }: Told): boolean =>
+  before.alike === alike || own(before.edge) === own(edge);
 
 /**
  * The lines, by a number for each that the pointer comes to: a key of the drawing is a place in the data, where another line
@@ -31,10 +36,8 @@ class Lines implements Things<GraphEdge> {
   #isUnder = false;
   // All that are drawn, also those that share a line
   #edges: readonly GraphEdge[];
-  // What was there to tell the last time, and all there were then
-  #last:
-    | { readonly edge: GraphEdge; readonly edges: readonly GraphEdge[] }
-    | undefined;
+  // The one that was told last, and how many were alike by then
+  #told: Told | undefined;
 
   constructor(sigma: SeenOfLines, edges: readonly GraphEdge[]) {
     this.#sigma = sigma;
@@ -78,14 +81,20 @@ class Lines implements Things<GraphEdge> {
     this.#sigma.setEdgeState(this.#keyFor(name)!, { isHovered: false });
   };
 
-  // A line stands for the first of several edges that are alike. That one may be hidden by now, or there again. Where the
-  // application makes its edges anew or puts them in another order it is the same one: it may do so for what it hears
+  // A line stands for the first of several edges that are alike, and for another one once that is hidden or there again:
+  // then they are fewer or more. An application may also make its edges anew or put them in another order, and do so for
+  // what it hears: if that were told, neither would ever rest
   isOther = (edge: GraphEdge | undefined): boolean => {
-    const last = this.#last;
-    const edges = this.#edges;
-    this.#last = edge && { edge, edges };
-    if (!last || !edge || own(last.edge) === own(edge)) return false;
-    return isIn(edges, last.edge) !== isIn(last.edges, edge);
+    const last = this.#told;
+    this.#told = undefined;
+    if (!edge) return false;
+    const alike = this.#edges.filter((one) => isSameEdge(one, edge)).length;
+    const now = { edge, alike };
+    this.#told = now;
+    if (!last || !isSameEdge(last.edge, edge)) return false;
+    if (!isSame(last, now)) return true;
+    this.#told = { ...last, alike };
+    return false;
   };
 
   // It looks hovered by the library's own state

@@ -92,6 +92,20 @@ test("edges that are alike and have each been there alone have buttons of their 
   expect(clicked()).toEqual([]);
 });
 
+test("of edges that are alike and have each been there alone, the one that is there keeps its button when the other comes", async () => {
+  const [one, other] = [edge("1"), edge("2")];
+  const { buttons, clicked, rerender } = await open([one]);
+  await rerender({ edges: [other] });
+  await tick();
+  const [button] = buttons() as HTMLElement[];
+  button.focus();
+  await rerender({ edges: [one, other] });
+  await tick();
+  expect(document.activeElement).toBe(button);
+  await fireEvent.click(button);
+  expect(clicked()).toEqual(["2"]);
+});
+
 test("one object that is given twice has its buttons, and no error", async () => {
   const one = edge("1");
   const { clicked } = await open([one, one]);

@@ -86,26 +86,31 @@ export function graphAsText(
 }
 
 // The keys of edges that have a name: what each of them says. Of several that say the same each has its own, by the
-// application's object, and keeps it whether the others go or come
+// application's object, and keeps it whether the others go or come. One that was there alone has the name itself, until
+// another one has been there alone: then that one has it on the page
 function edgeNames(): (
   names: readonly string[],
   edges: readonly GraphEdge[],
 ) => string[] {
   const known = new WeakMap<object, string>();
+  const numbers = new WeakMap<object, number>();
+  const holders = new Map<string, number>();
   let count = 0;
+  const keyOf = (name: string, isAlone: boolean, edge: object): string => {
+    const number = numbers.get(edge) ?? (count += 1);
+    numbers.set(edge, number);
+    const before = known.get(edge) ?? "";
+    const anew = isAlone ? name : `${name} of ${number}`;
+    const key = holders.get(before) === number ? before : anew;
+    known.set(edge, key);
+    holders.set(key, number);
+    return key;
+  };
   return (names, edges) => {
     const times = timesIn(names);
-    const holders = new Map<string, object>();
-    return names.map((name, at) => {
-      const edge = own<object>(edges[at]);
-      const isFree = (key: string) => (holders.get(key) ?? edge) === edge;
-      const made = () => (times[at] === 1 ? name : `${name} of ${++count}`);
-      const before = known.get(edge);
-      const key = before !== undefined && isFree(before) ? before : made();
-      known.set(edge, key);
-      holders.set(key, edge);
-      return key;
-    });
+    return names.map((name, at) =>
+      keyOf(name, times[at] === 1, own<object>(edges[at])),
+    );
   };
 }
 
