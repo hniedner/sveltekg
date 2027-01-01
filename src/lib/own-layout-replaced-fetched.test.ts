@@ -15,7 +15,7 @@ import type { LayoutFunction } from "./index.ts";
 
 afterEach(leaveAll);
 
-const inARow: LayoutFunction = ({ nodes }) =>
+const inARow = ({ nodes }: Pick<Parameters<LayoutFunction>[0], "nodes">) =>
   new Map(nodes.map(({ id }, x) => [id, { x, y: 0 }]));
 
 const FAILED = "The graph could not be drawn.";
@@ -57,4 +57,28 @@ test("a layout of the application's own hears nothing of the next graph, which c
   await arrive("hierarchy");
   expect(layout).not.toHaveBeenCalled();
   expect(moves(graph)).toContain("show p q");
+});
+
+test("where the layout that it gives next cannot be loaded, one of the application's own that has drawn the graph stands in, also while it was asked again", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  let answer = (): void => undefined;
+  const layout = vi.fn<LayoutFunction>(inARow);
+  const { page, graph, change } = await cold({ layout });
+  layout.mockImplementation(
+    (asked) =>
+      new Promise((done) => {
+        answer = () => done(inARow(asked));
+      }),
+  );
+  graph.graph.relayout();
+  page.flushSync();
+  page.fail("radial");
+  await change({ layout: "radial" });
+  await ticks();
+  page.flushSync();
+  answer();
+  await ticks();
+  page.flushSync();
+  expect(screen.queryByText(FAILED)).toBeNull();
+  await expect(graph.graph.toPng()).resolves.toBeInstanceOf(Blob);
 });

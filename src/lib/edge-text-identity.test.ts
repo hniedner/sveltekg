@@ -1,5 +1,5 @@
 // The button of an edge in the graph as text is that edge's alone: once the edge is hidden its button goes, and the key or
-// the click that follows never acts on another edge. That with an id for each edge: edge-text.test.ts
+// the click that follows does not act on another edge that was there beside it. That with an id for each edge: edge-text.test.ts
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { tick } from "svelte";
 import { expect, test, vi } from "vitest";
@@ -61,6 +61,35 @@ test("the button of an edge keeps the focus where the data come anew, with other
   await rerender({ edges: given() });
   await tick();
   expect(document.activeElement).toBe(second);
+});
+
+test("the button of an edge keeps the focus while one that is alike goes and comes", async () => {
+  const [one, other] = [edge("1"), edge("2")];
+  const { buttons, clicked, rerender } = await open([one, other]);
+  const [first] = buttons() as HTMLElement[];
+  first.focus();
+  for (const edges of [[one], [one, other], [other, one]]) {
+    await rerender({ edges });
+    await tick();
+    expect(document.activeElement).toBe(first);
+  }
+  await fireEvent.click(first);
+  expect(clicked()).toEqual(["1"]);
+});
+
+test("edges that are alike and have each been there alone have buttons of their own once both are there", async () => {
+  const [one, other] = [edge("1"), edge("2")];
+  const { buttons, clicked, rerender } = await open([one]);
+  await rerender({ edges: [other] });
+  await rerender({ edges: [one, other] });
+  await tick();
+  const [first] = buttons() as HTMLElement[];
+  first.focus();
+  await rerender({ edges: [other] });
+  await tick();
+  expect(first.isConnected).toBe(false);
+  await fireEvent.click(first);
+  expect(clicked()).toEqual([]);
 });
 
 test("one object that is given twice has its buttons, and no error", async () => {

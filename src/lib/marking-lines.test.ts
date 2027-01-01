@@ -81,7 +81,7 @@ function stage(isTold = true) {
     show: (now: GraphData) => {
       states.clear();
       graph = drawnOf(now);
-      pointed.shown(false);
+      pointed.shown(false, now.edges);
     },
   };
 }
@@ -156,7 +156,7 @@ test.each([
     const { hearNodes, pointed, over, told } = stage();
     hearNodes();
     await told();
-    pointed[way](true);
+    pointed[way](true, []);
     over("enterNode", "b");
     expect(await told()).toEqual([]);
     pointed.moved(false);

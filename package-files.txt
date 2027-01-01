@@ -332,6 +332,8 @@ package/dist/pinch.d.ts
 package/dist/pinch.js
 package/dist/pointer.d.ts
 package/dist/pointer.js
+package/dist/pointing-lines.d.ts
+package/dist/pointing-lines.js
 package/dist/pointing.d.ts
 package/dist/pointing.js
 package/dist/present.d.ts

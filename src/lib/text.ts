@@ -85,6 +85,30 @@ export function graphAsText(
   }));
 }
 
+// The keys of edges that have a name: what each of them says. Of several that say the same each has its own, by the
+// application's object, and keeps it whether the others go or come
+function edgeNames(): (
+  names: readonly string[],
+  edges: readonly GraphEdge[],
+) => string[] {
+  const known = new WeakMap<object, string>();
+  let count = 0;
+  return (names, edges) => {
+    const times = timesIn(names);
+    const holders = new Map<string, object>();
+    return names.map((name, at) => {
+      const edge = own<object>(edges[at]);
+      const isFree = (key: string) => (holders.get(key) ?? edge) === edge;
+      const made = () => (times[at] === 1 ? name : `${name} of ${++count}`);
+      const before = known.get(edge);
+      const key = before !== undefined && isFree(before) ? before : made();
+      known.set(edge, key);
+      holders.set(key, edge);
+      return key;
+    });
+  };
+}
+
 /**
  * What tells the names in a group apart. With edges, which have a button each, by those: once an edge is gone its button
  * goes, and the key that follows presses that of no other. An edge without an id is known by what it says, so that it
@@ -97,27 +121,15 @@ export function rowKeys(): (
 ) => string[] {
   const keysOf = listKeys();
   const numbers = new Numbers();
-  const objects = new WeakMap<object, number>();
-  let count = 0;
-  const numberOf = (edge: object) => {
-    const number = objects.get(edge) ?? (count += 1);
-    objects.set(edge, number);
-    return number;
-  };
-  const nameOf = ({ id, target, type, label }: GraphEdge) =>
+  const namesOf = edgeNames();
+  const nameOf = ({ id, source, target, type, label }: GraphEdge) =>
     id === undefined
-      ? [target, type, label].map((one) => numbers.of(one)).join(" ")
+      ? [source, target, type, label].map((one) => numbers.of(one)).join(" ")
       : `id ${numbers.of(id)}`;
-  return (nodes, edges) => {
-    if (!edges) return keysOf(nodes.map(({ id }) => id));
-    const names = edges.map(nameOf);
-    const times = timesIn(names);
-    return keysOf(
-      names.map((name, at) =>
-        times[at] === 1 ? name : `${name} of ${numberOf(own(edges[at]))}`,
-      ),
+  return (nodes, edges) =>
+    keysOf(
+      edges ? namesOf(edges.map(nameOf), edges) : nodes.map(({ id }) => id),
     );
-  };
 }
 
 /** An entry as it is written in a server's page: its node, and each of its relations with the names of its nodes */
