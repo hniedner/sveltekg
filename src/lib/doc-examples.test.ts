@@ -32,6 +32,7 @@ import dagre from "../../test/doc-stand-ins/dagre.ts";
 import { ANNOUNCER_STYLE } from "../../test/doc-stand-ins/kit-vite.ts";
 import { drawings } from "../../test/drawn-graph.ts";
 import type { GraphEdge, GraphNode } from "./index.ts";
+import type { shortShaders } from "./vite.ts";
 
 const dir = folder("doc-examples");
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -551,6 +552,18 @@ const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
       // From child to parent: the parent is on top or at the left, in line with its only child
       expect(parent.y > child.y || parent.x < child.x).toBe(true);
       expect(parent.y === child.y || parent.x === child.x).toBe(true);
+    },
+  ],
+  [KEYS.shortShaders]: [
+    "the plugin stands beside Svelte's own, and takes a comment out of a program",
+    async (key) => {
+      type Plugin = ReturnType<typeof shortShaders>;
+      const { plugins } = await load<{ plugins: Plugin[] }>(codeOf(key), "js");
+      expect(plugins).toHaveLength(2);
+      const file = "/app/node_modules/sigma/dist/sigma.esm.js";
+      const program = String.raw`"a;\n  // why\n  b;\n"`;
+      const short = plugins[0].transform.handler(program, file);
+      expect(short?.code).toBe(String.raw`"a;\nb;\n"`);
     },
   ],
   [KEYS.policy]: [

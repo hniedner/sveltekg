@@ -52,3 +52,20 @@ test("the application draws the graph, and its parts work together", async ({
   );
   expect(refused).toEqual([]);
 });
+
+test("the programs for the graphics card come without their comments and indents", async ({
+  page,
+}) => {
+  const files: Promise<string>[] = [];
+  page.on("response", (response) => {
+    if (/\.js$/.test(response.url())) files.push(response.text());
+  });
+  await page.goto("/");
+  await expect(page.locator("canvas").first()).toBeAttached();
+  const programs = (await Promise.all(files)).filter((code) =>
+    code.includes("#version 300 es"),
+  );
+  expect(programs).not.toEqual([]);
+  const isIndented = (code: string) => /(\\n|\n) +gl_Position/.test(code);
+  expect(programs.some(isIndented)).toBe(false);
+});

@@ -395,6 +395,8 @@ package/dist/view.d.ts
 package/dist/view.js
 package/dist/visible.d.ts
 package/dist/visible.js
+package/dist/vite.d.ts
+package/dist/vite.js
 package/dist/waiting.svelte.d.ts
 package/dist/waiting.svelte.js
 package/dist/webgl.d.ts

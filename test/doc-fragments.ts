@@ -26,6 +26,7 @@ export const KEYS = {
   picture: "docs/guide.md / Methods / js 2",
   paneCss: "docs/guide.md / Size, tokens and classes / css 1",
   pane: "docs/guide.md / Size, tokens and classes / svelte 1",
+  shortShaders: "docs/guide.md / What it costs / js 1",
   policy: "docs/guide.md / Content-security policy and server render / js 1",
 } as const;
 
