@@ -26,6 +26,7 @@ export const RANKED = new Set<LayoutName>(["hierarchy", "radial"]);
 /** Whether both have the same nodes and edges, in whatever order they came. The types count where a layout reads them */
 export function sameShape(a: GraphData, b: GraphData, typed: boolean): boolean {
   if (a === b) return true;
+  // One for both: it numbers the nodes as they come
   const keyOf = edgeKeys(true);
   const shape = ({ nodes, edges }: GraphData) =>
     JSON.stringify([

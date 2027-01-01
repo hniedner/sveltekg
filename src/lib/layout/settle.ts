@@ -74,9 +74,11 @@ export function follow(
 ): () => void {
   const { run } = positions;
   return run
-    ? settle(run, clock, (done) =>
-        onframe(positions.follow()!, done, done ? positions.runOf : undefined),
-      )
+    ? settle(run, clock, (done) => {
+        // First: with the last places come the ways of the edges
+        const places = positions.follow()!;
+        onframe(places, done, done ? positions.runOf : undefined);
+      })
     : glide(clock, (share) => onframe(positions.glide(share)!, share === 1));
 }
 

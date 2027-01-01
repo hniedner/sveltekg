@@ -150,9 +150,9 @@ const ruleOf = (all: readonly string[]): Reads => {
       return !fault;
     };
     if (!isUsable(value)) return undefined;
-    const read = parts(value, at, told);
+    const cleaned = parts(value, at, told);
     // Of a scale nothing may be left
-    return isUsable(read) ? read : undefined;
+    return isUsable(cleaned) ? cleaned : undefined;
   };
 };
 

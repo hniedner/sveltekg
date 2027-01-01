@@ -39,7 +39,7 @@ function withRatio<Answer>(ratio: number, act: () => Answer): Answer {
 }
 
 // A canvas that is larger than the browser can make stays empty, or cannot be read
-function isMade(context: CanvasRenderingContext2D): boolean {
+function takesPaint(context: CanvasRenderingContext2D): boolean {
   const { width, height } = context.canvas;
   context.fillRect(width - 1, height - 1, 1, 1);
   try {
@@ -53,7 +53,7 @@ function canvasOf(width: number, height: number): CanvasRenderingContext2D {
   const canvas = document.createElement("canvas");
   Object.assign(canvas, { width, height });
   const context = canvas.getContext("2d");
-  if (!context || !isMade(context)) return refuse("large");
+  if (!context || !takesPaint(context)) return refuse("large");
   context.clearRect(0, 0, width, height);
   return context;
 }
@@ -158,6 +158,7 @@ export function pictures(sigma: Seen, glimpse: (places: Places) => () => void) {
       const back = whole ? glimpse(places) : () => undefined;
       isTaking = true;
       try {
+        // Not awaited: it is a copy, and the view is given back while that is being written
         return encoded(withRatio(scale, () => draw(gl, scale, surface)));
       } finally {
         back();

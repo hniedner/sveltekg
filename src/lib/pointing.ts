@@ -32,8 +32,8 @@ export interface Things<Thing> {
   readonly unhover: (name: string) => void;
   /** Looks as the one that is pointed at, or no longer so */
   readonly look: (name: string, pointed: boolean) => void;
-  /** Whether this is another one than the last time, though it has the same name. Asked each time there is one to tell */
-  readonly isOther: (now: Thing | undefined) => boolean;
+  /** Notes what is told now, and answers whether it is another one than the last time, though it has the same name */
+  readonly noteOther: (now: Thing | undefined) => boolean;
 }
 
 export class Pointing<Thing = GraphNode> {
@@ -241,7 +241,7 @@ export class Pointing<Thing = GraphNode> {
   #say(now: string | undefined): void {
     if (!this.#listener) return;
     const thing = now === undefined ? undefined : this.#things.at(now);
-    const isOther = this.#things.isOther(thing);
+    const isOther = this.#things.noteOther(thing);
     if (now === this.#told && !isOther) return;
     this.#told = now;
     this.#listener(thing);
@@ -271,7 +271,7 @@ const nodesIn = (
   unhover: (key) => sigma.setNodeState(key, { isHovered: false }),
   look: (key, pointed) => sigma.setNodeState(key, { pointed }),
   // An id is one node's
-  isOther: () => false,
+  noteOther: () => false,
 });
 
 /** `looked` hears which nodes look hovered */

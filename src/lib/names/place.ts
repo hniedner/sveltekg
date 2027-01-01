@@ -37,7 +37,7 @@ const OVER_HEADS = 8;
 // have others make way that are named in any case
 const ROUNDS = 3;
 const CROWD = 400;
-// How often names are placed once more after some came to stand in full
+// How often names are placed once more after some came to stand in full. What comes to do so after the last time stays
 const MORE = 3;
 // So many of those that find no free ground stand over lines instead, in a graph of any size: so nothing jumps as it grows
 const ON_GROUNDS = 12;
@@ -218,9 +218,10 @@ export class Placing {
     yield* this.#step(whole, crowd);
     for (let round = 0; round < ROUNDS; round += 1) {
       const before = this.#waiting;
-      const left = yield* this.#makeWay(before, crowd);
-      this.#waiting = [...left, ...this.#waiting].sort(byIndex);
-      if (left.length === before.length) break;
+      const stuck = yield* this.#makeWay(before, crowd);
+      // Beside those that have made way
+      this.#waiting = [...stuck, ...this.#waiting].sort(byIndex);
+      if (stuck.length === before.length) break;
       yield* this.#step(whole, crowd);
     }
     yield* this.#onPills(whole, crowd);

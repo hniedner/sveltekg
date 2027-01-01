@@ -21,7 +21,7 @@ import { textOfType } from "./type-labels.js";
 import type { GraphEdge, GraphNode, LineKind, NodeStyle } from "./types.ts";
 import { placeStrokes, type StruckAt } from "./struck-place.js";
 
-/** What the drawing reads from a node. `node` is the application's own object, handed back in events. */
+/** What the drawing reads from a node. `node` is the package's record of it; `own` gives the application's object. */
 export interface DrawnNode extends Sided<NodeStyle> {
   readonly node: GraphNode;
   readonly label: string;

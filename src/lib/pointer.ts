@@ -113,7 +113,7 @@ export class Pointer {
   /** The same for the second time. `keep` stops the zoom */
   double(event: Click, keep: () => void): void {
     this.click(event);
-    if (!this.#isSecond() || this.#listens(event)) keep();
+    if (!this.#isSecond() || this.#tellDouble(event)) keep();
   }
 
   #isSecond(): boolean {
@@ -121,7 +121,8 @@ export class Pointer {
     return !!now && !!before && areOnOne(now, before);
   }
 
-  #listens(event: Click): boolean {
+  // Answers whether the application listens
+  #tellDouble(event: Click): boolean {
     const node = this.pressed?.node;
     return (
       node !== undefined &&

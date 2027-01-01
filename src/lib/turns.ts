@@ -182,7 +182,7 @@ export class Turns {
   #keep(positions: Positions, turn: Turn, draws: Turn | undefined): void {
     this.#drawn = draws ?? this.#drawn;
     // Nothing is loaded for a layout that stands in
-    positions.isForceRefused = draws !== turn || this.#isRefused("force", turn);
+    positions.isForceRefused = draws !== turn || this.#isRefused("force");
   }
 
   #lacked(
@@ -211,17 +211,20 @@ export class Turns {
     );
   }
 
-  // What was refused for another turn is forgotten
-  #isRefused(part: Part | undefined, turn: Turn): boolean {
+  // What was refused for another turn is asked for again
+  #forgiveOther(turn: Turn): void {
     if (this.#refused && !isSame(this.#refused.turn, turn))
       this.#refused = undefined;
-    return !!part && !!this.#refused?.parts.has(part);
+  }
+
+  #isRefused(part: Part): boolean {
+    return !!this.#refused?.parts.has(part);
   }
 
   // Asks for `part`, unless that was in vain for the same. Answers whether it is on its way
   #wait(part: Part | undefined, turn: Turn): boolean {
-    const isRefused = this.#isRefused(part, turn);
-    const wanted = part && !isRefused ? { part, turn } : undefined;
+    this.#forgiveOther(turn);
+    const wanted = part && !this.#isRefused(part) ? { part, turn } : undefined;
     this.#want(wanted);
     if (wanted) this.#ask(wanted.part);
     return wanted !== undefined;

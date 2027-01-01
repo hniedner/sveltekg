@@ -101,7 +101,7 @@ export class Polish {
     this.#own = scene.at.map((_, node) =>
       scene.edges.filter((edge) => edge.includes(node)),
     );
-    scene.at.forEach((_, node) => this.#name(node));
+    scene.at.forEach((_, node) => this.#writeName(node));
   }
 
   #core(x: number, y: number): Box {
@@ -145,7 +145,7 @@ export class Polish {
   }
 
   // Writes the name the best way; answers with what it costs then
-  #name(node: number): number {
+  #writeName(node: number): number {
     const { x, y } = this.#scene.at[node];
     let least = Infinity;
     for (const { reach, cost } of this.#ways[node]) {
@@ -192,7 +192,7 @@ export class Polish {
       if (sum >= most) return sum;
       sum += this.#edge(edge);
     }
-    return sum >= most ? sum : sum + this.#name(node);
+    return sum >= most ? sum : sum + this.#writeName(node);
   }
 
   /** Puts a node there, wherever that is */
@@ -219,6 +219,6 @@ export class Polish {
       if (cost < least) [least, best] = [cost, place];
     }
     this.put(node, best);
-    this.#name(node);
+    this.#writeName(node);
   }
 }

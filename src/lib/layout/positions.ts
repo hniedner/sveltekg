@@ -243,11 +243,10 @@ export class Positions {
       return this.#layOut(data, name, options);
     const next = asBefore(last, data);
     const active = last.active!;
-    if (!sameShape(last.data, next, readsTypes(active)))
-      return {
-        positions: this.#layOutAgain(last, active, next, options),
-        fit: isOtherForm(last, this.#state!),
-      };
+    if (!sameShape(last.data, next, readsTypes(active))) {
+      const positions = this.#layOutAgain(last, active, next, options);
+      return { positions, fit: isOtherForm(last, this.#state!) };
+    }
     // Other objects for the same graph move nothing, nor end what moves
     this.#state = { ...last, data: next };
     return { positions: last.positions, fit: false };

@@ -46,7 +46,7 @@ export function edgeMuted(data: GraphData, spotlight?: string): boolean[] {
   return data.edges.map(isMuted);
 }
 
-/** Both, as the drawing is told them */
+/** Both, as the drawing is told them. `selected` holds keys by now, the spotlight is as the application has given it */
 export function marksOf(
   data: GraphData,
   { selected, spotlight: given }: Marks,
