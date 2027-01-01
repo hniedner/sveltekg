@@ -1,6 +1,6 @@
 // Which of the chosen edges have their labels written, and where each stands among the nodes: at the writer, on a canvas
 // that records (test/label-stage.ts). A box is an obstacle of its own sides.
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { recorder, withFonts } from "../../test/label-stage.ts";
 import { writeEdges } from "./edge-label.ts";
 import { Keys, toGraph } from "./graph.ts";
@@ -186,4 +186,30 @@ test("a short line with no room around it has its label all the same", () => {
     ...Object.fromEntries(ring),
   } as Spots;
   expect(texts(spots, "a>b:part of")).toEqual(["part of"]);
+});
+
+test.each<[string, [number, number], [number, number], [number, number]]>([
+  ["the left", [30, 300], [-370, 700], [37, 316]],
+  ["the bottom", [400, 570], [700, 1500], [406, 584]],
+])(
+  "the label of a line that leaves the view at %s stays at the part that is seen",
+  (_, a, b, [x, y]) => {
+    const [label] = written({ a, b }, "a>b:part of");
+    expect(Math.hypot(label.x - x, label.y - y)).toBeLessThan(12);
+  },
+);
+
+test("200 chosen lines among 5,000 nodes are read a few times each, not once for each place on them", () => {
+  const spots: Spots = Object.fromEntries(
+    Array.from({ length: 5000 }, (_, i) => [
+      `n${i}`,
+      [8 * (i % 100), 12 * Math.floor(i / 100)],
+    ]),
+  );
+  const edges = Array.from({ length: 200 }, (_, i) => `n${i}>n${i + 300}:x`);
+  const spy = vi.spyOn(Math, "hypot");
+  written(spots, edges.join(", "));
+  // Once for each node and line, and a few more for those near by
+  expect(spy.mock.calls.length).toBeLessThan(3 * 200 * 5000);
+  spy.mockRestore();
 });
