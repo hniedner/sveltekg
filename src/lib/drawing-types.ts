@@ -113,6 +113,10 @@ export interface Under {
   readonly edge?: GraphEdge | undefined;
   /** It is beside the finger, in its reach (reach.ts) */
   readonly isBeside?: boolean;
+  /** With a node that is beside the finger, the line that is under it */
+  readonly line?: GraphEdge | undefined;
+  /** The finger is nearer to the middle of that line than to the node (reach.ts) */
+  readonly isMiddle?: boolean | undefined;
   /** The same as it is later on, if it is still drawn */
   readonly now?: () => Under | undefined;
 }

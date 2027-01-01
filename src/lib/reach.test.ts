@@ -1,6 +1,7 @@
 // What a finger that comes down beside a line meets, on a made picture of what lies where. With a real one:
 // site/browser/chosen.spec.ts
 import { expect, test } from "vitest";
+import type { Drawn } from "./edge-line.ts";
 import type { Place } from "./layout/place.ts";
 import { giveReach, nearest } from "./reach.ts";
 
@@ -10,7 +11,7 @@ const KINDS: Record<number, string> = { 1: "node", 2: "edge", 3: "edge" };
 
 /**
  * A drawing of 100 by 80 pixels, of which `thingAt` says what is drawn there; the picture is read at half the size.
- * `dots`: the middles of its nodes, by their place in the list. `ends`: those of each line
+ * `dots`: the middles of its nodes, by their place in the list. `ends`: those of each line, and `way` how it runs
  */
 function drawing(
   thingAt: (x: number, y: number) => number,
@@ -22,11 +23,13 @@ function drawing(
       { x: -900, y: 0 },
       { x: 900, y: 0 },
     ],
+    way = {},
   }: {
     isOn?: boolean;
     pixelRatio?: number;
     dots?: readonly Place[];
     ends?: readonly [Place, Place];
+    way?: Drawn;
   } = {},
 ) {
   const scale = pixelRatio / 2;
@@ -66,6 +69,7 @@ function drawing(
     internals: { pixelRatio, settings: { pickingDownSizingRatio: 2 } },
     getGraph: () => ({
       extremities: () => ["from", "to"],
+      getEdgeAttributes: () => way,
       getNodeAttributes: (end: string) => ends[end === "to" ? 1 : 0],
       forEachNode: (tell: (key: string, node: Place) => void) =>
         dots.forEach((dot, i) => tell(`dot ${i}`, dot)),
@@ -194,8 +198,25 @@ test("the middle of a line that bends is where it is drawn, beside a dot that st
     { x: 10, y: 41 },
     { x: 90, y: 41 },
   ] as const;
-  const meets = drawing(bent, { dots: [MIDDLE], ends });
+  const way = { path: "curved", curvature: -0.45 } as const;
+  const meets = drawing(bent, { dots: [MIDDLE], ends, way });
   expect([meets(50, 59), meets(50, 62), meets(50, 50)]).toEqual([
+    ...["2", "2", "dot 0"],
+  ]);
+});
+
+test("the middle of a line along the ranks is where it is drawn, also near the dot of another row", () => {
+  // Level up to its middle, and from there down to the other end
+  const ends = [
+    { x: 10, y: 10 },
+    { x: 90, y: 75 },
+  ] as const;
+  const ranks = { along: "x", from: 0.5, to: 1, aside: 0, apart: 0 } as const;
+  const meets = drawing((x, y) => (x < 52 ? row(9, 11, 2)(x, y) : 0), {
+    ...{ dots: [{ x: 50, y: 25 }], ends },
+    way: { path: "ranks", ranks },
+  });
+  expect([meets(50, 10), meets(50, 13), meets(50, 20)]).toEqual([
     ...["2", "2", "dot 0"],
   ]);
 });

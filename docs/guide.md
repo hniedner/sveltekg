@@ -553,7 +553,7 @@ moves anything, and an `id` that is unknown or hidden does nothing. `onedgeclick
 edge and `additive` as for a node. A click on a line is no click on the background, and a double click on it zooms. With
 `onedgeclick` the lines have the pointer cursor.
 
-A finger has room. A tap or a long press up to 22 pixels from the middle of a node is on the nearest node. With `onedgeclick`, one up to 12 pixels beside a line is else on the line, unless a larger node is nearer. The middle of a line is always the line's, so a short one between two nodes can be chosen there, or after zooming in, or by its button in the graph as text. A finger that moves from beside a node moves the view.
+A finger has room. A tap or a long press up to 22 pixels from the middle of a node is on the nearest node. With `onedgeclick`, one up to 12 pixels beside a line is else on the line, unless a larger node is nearer. The middle of a line is always the line's, so a short one between two nodes can be chosen there, or after zooming in, or by its button in the graph as text. A long press on a line near a node asks for the line's menu in the middle of the line, and elsewhere where nodes have no menu, also without `onedgeclick`. A finger that moves from beside a node moves the view.
 
 `onedgepoint` hears of the line that the mouse or a pen is on, and of
 `undefined` when none is. Where a line stands for several edges that are alike, it hears of the first, and of the next one

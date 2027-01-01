@@ -35,8 +35,17 @@ const about = <Thing>(
   thing: Thing,
 ): Tell => tell && ((at) => tell(thing, at));
 
-const ownMenuOf = ({ node, edge }: Under, menus: Menus): Tell =>
-  node ? about(menus.node, node) : edge && about(menus.edge, edge);
+const lineMenuOf = ({ edge, line }: Under, menus: Menus): Tell => {
+  const on = edge ?? line;
+  return on && about(menus.edge, on);
+};
+
+// On a line beside a dot it is the dot's, or in the middle of the line the line's, and the other's where that has none
+function ownMenuOf(under: Under, menus: Menus): Tell {
+  const ofNode = under.node && about(menus.node, under.node);
+  const ofLine = lineMenuOf(under, menus);
+  return under.isMiddle ? (ofLine ?? ofNode) : (ofNode ?? ofLine);
+}
 
 /** Beside a dot or a line that has no menu it is that of the background */
 export function menuOf(under: Under, menus: Menus): Tell {

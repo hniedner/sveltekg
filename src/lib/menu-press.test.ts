@@ -178,6 +178,29 @@ test("a node, an edge and the rest each have what the application listens to for
   ]);
 });
 
+test("on a line beside a dot a finger asks for the dot's menu, in the middle of the line for the line's, and for the other's where that has none", () => {
+  const under = {
+    node: { id: "a", label: "a" },
+    line: { source: "a", target: "b" },
+    isBeside: true,
+  };
+  const heard: string[] = [];
+  const all = {
+    node: () => void heard.push("node"),
+    edge: () => void heard.push("edge"),
+    background: () => void heard.push("background"),
+  };
+  const ask = (isMiddle: boolean, menus = {}) => {
+    menuOf({ ...under, isMiddle }, { ...all, ...menus })!(at);
+    return heard.splice(0).join();
+  };
+  expect([ask(false), ask(true)]).toEqual(["node", "edge"]);
+  expect(ask(false, { node: undefined })).toBe("edge");
+  expect(ask(true, { edge: undefined })).toBe("node");
+  const none = { node: undefined, edge: undefined };
+  expect(ask(true, none)).toBe("background");
+});
+
 test.each([
   ["after the point", 100, 50, 400, 100],
   ["after the point with just the room for it", 350, 50, 400, 350],
