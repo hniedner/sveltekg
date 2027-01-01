@@ -66,6 +66,6 @@ test("the programs for the graphics card come without their comments and indents
     code.includes("#version 300 es"),
   );
   expect(programs).not.toEqual([]);
-  for (const code of programs)
-    expect(code).not.toMatch(/(\\n|\n) +gl_Position/);
+  const isIndented = (code: string) => /(\\n|\n) +gl_Position/.test(code);
+  expect(programs.some(isIndented)).toBe(false);
 });
