@@ -1,6 +1,7 @@
 // Where a name leaves its line to be seen, and the places beside the line for one that does not.
-import { middleOf } from "./edge-line.js";
-import type { DrawnEdge } from "./graph.ts";
+import { middleOf, pointsOf } from "./edge-line.js";
+import type { DrawnEdge, DrawnGraph } from "./graph.ts";
+import { boxAt, passes } from "./layout/boxes.js";
 import type { Place } from "./layout/place.ts";
 import type { Sides } from "./names/choice.ts";
 
@@ -56,11 +57,15 @@ export function leaves(
 const isAbove = ({ x, y }: Place): boolean =>
   Math.abs(y) < 0.01 ? x > 0 : y < 0;
 
-/** The places for a name of this size beside a line of this width, above it first and where it bends outside first */
+/**
+ * The places for a name of this size beside a line of this width, above it first and where it bends outside first. Those
+ * that are also beyond dots of this radius at its ends come last, as they are further away
+ */
 export function besides(
   line: At,
   { width, height }: Sides,
   wide: number,
+  radius: number,
 ): Place[] {
   const [from, middle, to] = [0, 0.5, 1].map(line);
   const bend = {
@@ -75,14 +80,50 @@ export function besides(
     const isOut = Math.abs(turn) > 1 ? turn > 0 : isAbove(aside);
     return { at: line(share), aside, way: isOut ? 1 : -1 };
   });
-  return [1, -1].flatMap((side) =>
-    places.map(({ at, aside, way }) => {
-      const reach =
-        (Math.abs(aside.x) * width + Math.abs(aside.y) * height + HEAD * wide) /
-          2 +
-        GAP;
-      const by = side * way * reach;
-      return { x: at.x + aside.x * by, y: at.y + aside.y * by };
-    }),
-  );
+  const head = (HEAD * wide) / 2;
+  const placesAt = (away: number) =>
+    [1, -1].flatMap((side) =>
+      places.map(({ at, aside, way }) => {
+        const half =
+          (Math.abs(aside.x) * width + Math.abs(aside.y) * height) / 2;
+        const by = side * way * (half + away + GAP);
+        return { x: at.x + aside.x * by, y: at.y + aside.y * by };
+      }),
+    );
+  return [head, ...(radius > head ? [radius] : [])].flatMap(placesAt);
+}
+
+interface Draws {
+  getGraph(): DrawnGraph;
+  graphToViewport(place: Place): Place;
+}
+
+/** The line of an edge, from each of these places on the screen to the next */
+export interface Course {
+  readonly key: string;
+  readonly points: readonly Place[];
+}
+
+/** Those of all edges but loops */
+export function coursesOf(sigma: Draws): Course[] {
+  const graph = sigma.getGraph();
+  const edges = graph.filterEdges((key) => !graph.isSelfLoop(key));
+  return edges.map((key) => {
+    const [from, to] = graph
+      .extremities(key)
+      .map((node) => graph.getNodeAttributes(node));
+    const all = pointsOf(from, to, graph.getEdgeAttributes(key));
+    const points = all.flatMap((x, i) =>
+      i % 2 === 0 ? [sigma.graphToViewport({ x, y: all[i + 1] })] : [],
+    );
+    return { key, points };
+  });
+}
+
+/** Answers whether a line runs through this share of a box, around the middle of that */
+export function runIn(box: Box, share = 1): (course: Course) => boolean {
+  const [w, h] = [(share * box.width) / 2, (share * box.height) / 2];
+  const part = boxAt(box.x, box.y, [w, w, h, h]);
+  return ({ points }) =>
+    points.some((at, i) => i > 0 && passes(points[i - 1], at, part));
 }

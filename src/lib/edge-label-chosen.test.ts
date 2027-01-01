@@ -15,7 +15,12 @@ type Spots = Record<string, [number, number]>;
 function inkOf(
   spots: Spots,
   edges: string,
-  given: { hovered?: number; chosen?: string[]; box?: string } = {},
+  given: {
+    hovered?: number;
+    chosen?: string[];
+    box?: string;
+    share?: number;
+  } = {},
 ) {
   const data = {
     nodes: Object.keys(spots).map((id) => ({ id, label: "" })),
@@ -50,7 +55,7 @@ function inkOf(
     getEdgeState: (key: string) => ({ isHovered: key === `${given.hovered}` }),
   };
   const chosen = given.chosen ?? graph.edges().sort();
-  writeEdges(sigma as never, pen, 0.5, chosen);
+  writeEdges(sigma as never, pen, given.share ?? 0.5, chosen);
   return drawn();
 }
 
@@ -162,6 +167,42 @@ test.each<[string, [number, number]]>([
     expect(Math.min(...far)).toBeLessThan(12);
   },
 );
+
+test.each([0.5, 1, 1.01, 1.5, 2])(
+  "the label of a short line covers neither it nor its nodes at a zoom of %d, where these are so much larger",
+  (share) => {
+    const [a, b]: [number, number][] = [
+      [300, 300],
+      [380, 300],
+    ];
+    const [ground] = grounds({ a, b }, "a>b:part of", { share });
+    const far = Math.min(...along(a, b).map(ground.from));
+    expect(far).toBeGreaterThan(0);
+    expect(far).toBeLessThan(10 * share + 8);
+    expect(Math.min(ground.from(a), ground.from(b))).toBeGreaterThan(
+      10 * share,
+    );
+  },
+);
+
+test("the label of a short line stands at its other side where another line runs through the first", () => {
+  const spots: Spots = {
+    ...{ a: [150, 180], b: [450, 180] },
+    ...{ c: [275, 200], d: [325, 200] },
+  };
+  const [ground] = grounds(spots, "a>b:, c>d:part of");
+  expect(ground.from([300, 180])).toBeGreaterThan(0);
+  expect(ground.from([300, 200])).toBeGreaterThan(0);
+});
+
+test("the label of a short line between two others stands beside it all the same", () => {
+  const spots: Spots = {
+    ...{ a: [150, 180], b: [450, 180], c: [275, 200], d: [325, 200] },
+    ...{ e: [150, 220], f: [450, 220] },
+  };
+  const [ground] = grounds(spots, "a>b:, c>d:part of, e>f:");
+  expect(ground.from([300, 200])).toBeGreaterThan(0);
+});
 
 test("a line that is seen on both sides of its label has it in its middle, as one of a little more than its width", () => {
   const spots: Spots = { a: [300, 300], b: [430, 300] };
