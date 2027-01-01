@@ -1,16 +1,24 @@
 // What a finger that comes down beside a line meets, on a made picture of what lies where. With a real one:
 // site/browser/chosen.spec.ts
 import { expect, test } from "vitest";
+import type { Place } from "./layout/place.ts";
 import { giveReach, nearest } from "./reach.ts";
 
 const WIDE = 100;
 const HIGH = 80;
 const KINDS: Record<number, string> = { 1: "node", 2: "edge", 3: "edge" };
 
-/** A drawing of 100 by 80 pixels, of which `thingAt` says what is drawn there; the picture is read at half the size */
+/**
+ * A drawing of 100 by 80 pixels, of which `thingAt` says what is drawn there; the picture is read at half the size.
+ * `middle`: that of its node
+ */
 function drawing(
   thingAt: (x: number, y: number) => number,
-  { isOn = true, pixelRatio = 2 } = {},
+  {
+    isOn = true,
+    pixelRatio = 2,
+    middle = { x: NaN, y: NaN },
+  }: { isOn?: boolean; pixelRatio?: number; middle?: Place } = {},
 ) {
   const scale = pixelRatio / 2;
   const at = (x: number, y: number) => {
@@ -47,6 +55,8 @@ function drawing(
       },
     },
     internals: { pixelRatio, settings: { pickingDownSizingRatio: 2 } },
+    getGraph: () => ({ getNodeAttributes: () => middle }),
+    graphToViewport: (place: Place) => place,
   };
   giveReach(sigma, () => isOn);
   return (x: number, y: number, original: object = { touches: [] }) => {
@@ -93,7 +103,25 @@ test("of two lines it meets the nearer one, and one that it is on before any oth
   expect([44, 48, 51].map((y) => meets(50, y))).toEqual(["2", "3", "3"]);
 });
 
-test("where a node is nearer than the line it is on the ground", () => {
+const DOT = { x: 50, y: 41 };
+// Its radius is 3, and a line runs through it
+const withDot = (x: number, y: number) =>
+  Math.hypot(x - DOT.x, y - DOT.y) < 3 ? 1 : row(40, 42, 2)(x, y);
+
+test("near a small dot the dot goes before its lines, also where the finger is on one of them", () => {
+  const meets = drawing(withDot, { middle: DOT });
+  const at = (x: number, y = 41) => meets(DOT.x + x, y);
+  expect([0, 5, 11, -11].map((x) => at(x))).toEqual(["1", "1", "1", "1"]);
+  expect([at(8, 33), at(0, 52)]).toEqual(["1", "1"]);
+  expect([at(14), at(-14), at(10, 50)]).toEqual(["2", "2", "2"]);
+});
+
+test("the mouse meets the line beside a dot as ever", () => {
+  const meets = drawing(withDot, { middle: DOT });
+  expect(meets(DOT.x + 5, 41, {})).toBe("2");
+});
+
+test("where a large node is nearer than the line it is on the ground", () => {
   const meets = drawing((x, y) => (x < 20 ? 1 : row(40, 42, 2)(0, y)));
   expect(meets(22, 48)).toBeUndefined();
   expect(meets(40, 48)).toBe("2");

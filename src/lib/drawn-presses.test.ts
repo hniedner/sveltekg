@@ -369,3 +369,19 @@ test("a finger that has asked for a menu scrolls nothing any more", async () => 
   press(finger());
   expect(move()).toBe(false);
 });
+
+test("a finger that came down beside a dot drags the view and not the dot, and its long press is of what has a menu", async () => {
+  const beside: Under = { ...HEART, isBeside: true };
+  const { press, drag, on } = await pressed();
+  const cancel = vi.fn();
+  press(finger(), beside);
+  expect(drag(cancel)).toEqual([]);
+  expect(cancel).toHaveBeenCalledTimes(1);
+  press(finger(), beside);
+  vi.advanceTimersByTime(LONG);
+  expect(on.onnodecontextmenu).toHaveBeenCalledTimes(1);
+  const other = await pressed({ onnodecontextmenu: undefined });
+  other.press(finger(), beside);
+  vi.advanceTimersByTime(LONG);
+  expect(other.on.onbackgroundcontextmenu).toHaveBeenCalledTimes(1);
+});

@@ -111,7 +111,7 @@ export interface Drawing {
 export interface Under {
   readonly node?: GraphNode | undefined;
   readonly edge?: GraphEdge | undefined;
-  /** Of an edge: it is beside the finger, in its reach (reach.ts) */
+  /** It is beside the finger, in its reach (reach.ts) */
   readonly isBeside?: boolean;
   /** The same as it is later on, if it is still drawn */
   readonly now?: () => Under | undefined;

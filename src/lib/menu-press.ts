@@ -35,11 +35,13 @@ const about = <Thing>(
   thing: Thing,
 ): Tell => tell && ((at) => tell(thing, at));
 
-/** Beside a line that has no menu it is that of the background */
-export function menuOf({ node, edge, isBeside }: Under, menus: Menus): Tell {
-  if (node) return about(menus.node, node);
-  const isGround = !edge || (isBeside && !menus.edge);
-  return isGround ? menus.background : about(menus.edge, edge);
+const ownMenuOf = ({ node, edge }: Under, menus: Menus): Tell =>
+  node ? about(menus.node, node) : edge && about(menus.edge, edge);
+
+/** Beside a dot or a line that has no menu it is that of the background */
+export function menuOf(under: Under, menus: Menus): Tell {
+  const isOn = !under.isBeside && (under.node ?? under.edge);
+  return ownMenuOf(under, menus) ?? (isOn ? undefined : menus.background);
 }
 
 /** A press on the drawing that asks for a menu: with the secondary button, as the browser says, or with a finger that stays */

@@ -120,7 +120,9 @@ function pressing(
       press.menu(event, isElsewhere ? hears.menu(there) : menu());
     },
     onDragStart(node, at, cancel) {
-      drags.onDragStart(press.isOther ? undefined : node, at, cancel);
+      // A finger that came down beside a dot moves the view
+      const isNone = press.isOther || pointer.pressed?.isBeside;
+      drags.onDragStart(isNone ? undefined : node, at, cancel);
     },
     onDrag(...what) {
       if (!press.isStill) drags.onDrag(...what);
