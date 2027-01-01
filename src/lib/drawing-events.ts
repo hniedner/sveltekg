@@ -4,7 +4,7 @@ import { Held } from "./drag.js";
 import { Gestures } from "./gestures.js";
 import { Hand } from "./hand.js";
 import { PenTouches } from "./pen-touches.js";
-import { isBeside } from "./reach.js";
+import { isBeside, lineUnder } from "./reach.js";
 import { mendPlaces } from "./scaled.js";
 import type { SigmaEventPayload } from "sigma/types";
 import type { Drawn } from "./drawing.ts";
@@ -97,9 +97,10 @@ function listenToPresses(
   const menu = ({ event }: SigmaEventPayload, there: Under) =>
     events.onMenu(there, event.original);
   const graph = () => sigma.getGraph();
-  sigma.on("downNode", (on) =>
-    press(on, nodeUnder(graph, on.node, isBeside(on.event))),
-  );
+  sigma.on("downNode", (on) => {
+    const line = lineUnder(on.event);
+    press(on, nodeUnder(graph, on.node, isBeside(on.event), line));
+  });
   sigma.on("downEdge", (on) =>
     press(on, edgeUnder(graph, on.edge, isBeside(on.event))),
   );

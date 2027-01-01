@@ -1,4 +1,5 @@
 // What on the drawing asks for a menu. With a real pointer: site/browser/context-menu.spec.ts
+import type { Under } from "./drawing-types.ts";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { MenuPress, menuOf, pointOf } from "./menu-press.ts";
 import { placeIn } from "./menu-place.ts";
@@ -176,6 +177,34 @@ test("a node, an edge and the rest each have what the application listens to for
     undefined,
     undefined,
   ]);
+});
+
+test("on a line beside a dot a finger asks for the dot's menu, in the middle of the line for the line's, and for the other's where that has none, but for none once the line has gone", () => {
+  const under = {
+    node: { id: "a", label: "a" },
+    isBeside: true,
+  };
+  const edge = { source: "a", target: "b" };
+  const heard: string[] = [];
+  const all = {
+    node: () => void heard.push("node"),
+    edge: () => void heard.push("edge"),
+    background: () => void heard.push("background"),
+  };
+  const ask = (isMiddle: boolean, menus = {}) => {
+    const tell = (line: NonNullable<Under["line"]>) =>
+      menuOf({ ...under, line }, { ...all, ...menus })?.(at);
+    tell({ edge, isMiddle });
+    heard.push("gone:");
+    // The line goes before the finger has stayed long enough
+    tell({ edge: undefined, isMiddle });
+    return heard.splice(0).join(" ").trim();
+  };
+  expect([ask(false), ask(true)]).toEqual(["node gone: node", "edge gone:"]);
+  expect(ask(false, { node: undefined })).toBe("edge gone:");
+  expect(ask(true, { edge: undefined })).toBe("node gone: node");
+  const none = { node: undefined, edge: undefined };
+  expect(ask(true, none)).toBe("background gone: background");
 });
 
 test.each([
