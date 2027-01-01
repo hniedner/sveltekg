@@ -271,8 +271,8 @@ export function labels(canvas: HTMLCanvasElement, parts: Parts) {
       parted.refresh(zoom);
       writeBoxes(pen, sigma, share());
       const { current, lines } = singled.now();
-      names.write((spot) => choice.shows(spot, zoom), current);
-      writeEdges(sigma, pen, share(), lines);
+      const there = names.write((spot) => choice.shows(spot, zoom), current);
+      writeEdges(sigma, pen, share(), lines, there);
     },
     /** Where those end that show, once the whole graph is seen at this zoom */
     ends: (whole: number, isAgain?: boolean) => choice.ends(whole, isAgain),

@@ -16,7 +16,7 @@ On a phone, nodes and lines can now be chosen with a finger. The name of a chose
 **Names of chosen lines**
 
 - Before: The name of a chosen line, or of the one that the pointer is over, always stood on the line. It could hide a short one.
-- Now: Where the name would leave less than 16 pixels of the line to be seen at either end, it stands close beside the line, if there is room there that no node and no other line takes. Otherwise it stands on its line as before. So do names on longer lines, and all names in a graph of more than 5,000 lines.
+- Now: Where the name would leave less than 16 pixels of the line to be seen at either end, it stands close beside the line, if there is room there that no node and no other line takes, and on the side without the name of a node where there is a choice. Otherwise it stands on its line as before. So do names on longer lines, and all names in a graph of more than 5,000 lines.
 - Who notices: Readers of a graph whose chosen lines are short.
 - What to do: Nothing.
 
@@ -33,6 +33,7 @@ On a phone, nodes and lines can now be chosen with a finger. The name of a chose
 
 ### Known limits
 
+- Those of 0.5.0 still hold. In a crowded graph the name of a chosen line can still cover the line or the name of a node, and the overview map can cover a node that stands in its corner.
 - Two nodes that are closer than about 24 pixels are hard to tell apart with a finger, and so is a line between them. Zoom in, or use the graph as text.
 - The finger's room was tried by hand on one phone (iPhone 16 Pro Max, Safari), and in emulated phones otherwise. The long press was not tried by hand.
 

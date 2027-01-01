@@ -121,6 +121,8 @@ interface Around {
   readonly dots: readonly Dot[];
   /** Made once it is asked for */
   readonly courses: () => readonly Course[];
+  /** Where the names of nodes stand */
+  readonly names: readonly Box[];
 }
 
 interface Way {
@@ -208,8 +210,9 @@ function boundsOf(ways: readonly Way[]): Box {
   return { x, y, width, height };
 }
 
-// On its edge in view or beside it, over no other name. The best covers no dot and leaves its line to be seen. Where it
-// would be read as the name of another line beside its own, it rather covers that
+// On its edge in view or beside it, over no other edge's name. The best covers no dot and leaves its line to be seen, and
+// beside it no name of a node either, if there is such a place. Where it would be read there as the name of another line,
+// it rather covers its own
 function wayOf(
   around: Around,
   key: string,
@@ -231,7 +234,10 @@ function wayOf(
       const isReadAs = readAsOf(box, onLine);
       return !around.courses().some((one) => one.key !== key && isReadAs(one));
     };
-    return free.find(isItsOwn);
+    const own = free.filter(isItsOwn);
+    const isOffNames = ({ box }: Way) =>
+      !around.names.some((name) => lieOver(box, name));
+    return own.find(isOffNames) ?? own[0];
   };
   const open = waysOf(around, label, () => places).filter(hasRoom);
   const beside = besideOf(around, key, label);
@@ -258,13 +264,14 @@ function writeEdge(
 
 /**
  * Writes the name of the hovered edge and then those of these, by their keys, in their order: one that has no room
- * beside those before it is not written
+ * beside those before it is not written. `names`: where those of nodes stand, which it covers only if it has to
  */
 export function writeEdges(
   sigma: Seen,
   pen: Pen,
   share: number,
   chosen: readonly string[],
+  names: readonly Box[] = [],
 ): void {
   const graph = sigma.getGraph();
   const hovered = graph.findEdge((edge) => sigma.getEdgeState(edge).isHovered);
@@ -278,7 +285,7 @@ export function writeEdges(
     return coursesOf(sigma, (node) => at.get(node)!);
   };
   const courses = () => (made ??= coursesNow());
-  const around = { sigma, pen, share, dots, courses };
+  const around = { sigma, pen, share, dots, courses, names };
   const taken: Box[] = [];
   keys.forEach((key) => writeEdge(around, key, taken, key === hovered));
 }
