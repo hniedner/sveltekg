@@ -124,6 +124,114 @@ test("the last node that is flown to while the graph is hidden is where the view
 });
 
 const FIRST = { width: 1280, height: 720 };
+
+// Seen at rest, then hidden. Answers with what the drawing hears once it is seen again in another size
+async function seenAgain(ask: (graph: Graph["graph"]) => void) {
+  const it = await hidden(FIRST, {
+    ...HIERARCHY,
+    layout: ({ nodes }) => rowOf(nodes),
+  });
+  for (const size of [
+    [1280, 720],
+    [0, 0],
+  ] as [number, number][]) {
+    it.open([size]);
+    it.wait();
+  }
+  it.after(() => ask(it.graph));
+  return [...it.open([[300, 480]]), ...it.wait()];
+}
+
+test.each<[string, (graph: Graph["graph"]) => void]>([
+  ["no nodes", (graph) => graph.fitNodes([])],
+  ["nodes that are not there", (graph) => graph.fitNodes(["x", "y"])],
+  ["a node that is not there", (graph) => graph.flyTo("x")],
+])(
+  "asked for %s while it is hidden, the view is where it was when it is seen again",
+  async (_, ask) => {
+    expect(await seenAgain(ask)).toEqual([]);
+  },
+);
+
+test("asked for no nodes, the view still goes where it was sent before", async () => {
+  const heard = await seenAgain((graph) => {
+    graph.flyTo("d");
+    graph.fitNodes([]);
+  });
+  expect(heard).toEqual(["fit", "jump to d"]);
+});
+
+// Each in an update of its own
+const inTurn =
+  (...asks: ((graph: Graph["graph"]) => void)[]) =>
+  (graph: Graph["graph"]) =>
+    asks.forEach((ask) => {
+      ask(graph);
+      flushSync();
+    });
+
+test.each<[string, (graph: Graph["graph"]) => void]>([
+  ["a node", (graph) => graph.flyTo("x")],
+  ["nodes", (graph) => graph.fitNodes(["x"])],
+])(
+  "asked for %s that are not there, the view still goes where it was sent before, with the steps since",
+  async (_, ask) => {
+    const heard = await seenAgain(
+      inTurn(
+        (graph) => graph.flyTo("d"),
+        ask,
+        (graph) => graph.zoomIn(),
+      ),
+    );
+    expect(heard).toEqual(["fit", "jump to d", "zoom 1 at once"]);
+  },
+);
+
+test("a step closer that is asked for before the first look is done also if nodes that are not there are asked for after it", async () => {
+  const it = await hidden();
+  it.after(() =>
+    inTurn(
+      (graph) => graph.zoomIn(),
+      (graph) => graph.fitNodes(["x"]),
+    )(it.graph),
+  );
+  expect([...it.open([[300, 480]]), ...it.wait()]).toEqual([
+    ...LAID_OUT,
+    "zoom 1 at once",
+  ]);
+});
+
+test("a node that comes while the graph is hidden is where the view goes, and not where it was sent before", async () => {
+  const it = await hidden();
+  it.after(() =>
+    inTurn(
+      (graph) => graph.flyTo("d"),
+      (graph) => graph.flyTo("z"),
+    )(it.graph),
+  );
+  await it.change({ nodes: [...nodes, { id: "z", label: "z" }] });
+  it.since();
+  const heard = [...it.open([[300, 480]]), ...it.wait()];
+  expect(heard.at(-1)).toMatch(/^(jump|glide) to z$/);
+});
+
+test("the view goes to a node whose id is the empty text", async () => {
+  const it = await hidden(FIRST, {
+    ...HIERARCHY,
+    nodes: [...nodes, { id: "", label: "none" }],
+  });
+  expect(it.after(() => it.graph.flyTo(""))).toEqual(["glide to "]);
+});
+
+test("a step closer that was asked for while it is hidden is over once the view is sent to some nodes", async () => {
+  const heard = await seenAgain((graph) => {
+    graph.zoomIn();
+    flushSync();
+    graph.fitNodes(["a", "b"]);
+    flushSync();
+  });
+  expect(heard).toEqual(["fit", "fit a b at once"]);
+});
 // None of the first nodes: another graph
 const others = nodes.map(({ id, label }) => ({
   id: id === "d" ? id : `${id}2`,
@@ -278,15 +386,15 @@ const SIZES: Record<string, [width: number, height: number]> = {
   alike: [1250, 720],
 };
 
-const inRow = (ids: readonly { id: string }[]) =>
+const rowOf = (ids: readonly { id: string }[]) =>
   new Map(ids.map(({ id }, x) => [id, { x: 100 * x, y: 0 }]));
 
 function layoutOf(name: string) {
   const answers: (() => void)[] = [];
   const own = vi.fn<LayoutFunction>(({ nodes }) =>
     name === "own"
-      ? inRow(nodes)
-      : new Promise((done) => answers.push(() => done(inRow(nodes)))),
+      ? rowOf(nodes)
+      : new Promise((done) => answers.push(() => done(rowOf(nodes)))),
   );
   const answer = async () => {
     answers.forEach((each) => each());
