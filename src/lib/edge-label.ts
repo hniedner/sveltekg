@@ -1,4 +1,5 @@
 // The labels of the hovered edge, the pointed one and the chosen ones. All of them would cover the graph.
+import { besides, leaves, lineOf, type Box } from "./beside-line.js";
 import { middleOf, tipOf } from "./edge-line.js";
 import type { DrawnGraph } from "./graph.ts";
 import { inside, isIn, roomIn } from "./in-view.js";
@@ -67,15 +68,17 @@ function blocksOf(label: string, pen: Pen, view: Sides) {
   );
 }
 
-const dotsOf = (sigma: Seen, share: number) =>
-  sigma.getGraph().mapNodes((key, node) => ({
+// A node as it is drawn, by its key
+function dotOf(sigma: Seen, share: number, key: string) {
+  const node = sigma.getGraph().getNodeAttributes(key);
+  const { box } = node;
+  return {
     ...sigma.graphToViewport(node),
     r: radiusIn(sigma, key, share),
-    sides: node.box && {
-      width: node.box.w * share,
-      height: node.box.h * share,
-    },
-  }));
+    sides: box && { width: box.w * share, height: box.h * share },
+  };
+}
+type Dot = ReturnType<typeof dotOf>;
 
 // How far a place is from a box of these sides around another one
 const awayFrom = (to: Place, { width, height }: Sides, { x, y }: Place) =>
@@ -84,34 +87,74 @@ const awayFrom = (to: Place, { width, height }: Sides, { x, y }: Place) =>
     Math.max(0, Math.abs(y - to.y) - height / 2),
   );
 
-/** Where a name stands: its middle and its sides */
-type Box = Place & Sides;
-
 const lieOver = (a: Box, b: Box): boolean =>
   Math.abs(a.x - b.x) < (a.width + b.width) / 2 &&
   Math.abs(a.y - b.y) < (a.height + b.height) / 2;
+
+/** Whether a node, as it is drawn, lies under a box or a place */
+const covers = (
+  { x, y, r, sides }: Dot,
+  at: Place & Partial<Sides>,
+): boolean => {
+  const { width = 0, height = 0 } = at;
+  return sides
+    ? lieOver({ ...at, width, height }, { x, y, ...sides })
+    : awayFrom(at, { width, height }, { x, y }) < r;
+};
 
 interface Around {
   readonly sigma: Seen;
   readonly pen: Pen;
   readonly share: number;
-  readonly dots: ReturnType<typeof dotsOf>;
+  readonly dots: readonly Dot[];
 }
 
-// The ways to write a name at these places, the best first
+interface Way {
+  readonly lines: string[];
+  readonly at: Place;
+  readonly box: Box;
+}
+
+// The ways to write a name at the places that there are for one of its size, the best first
 function waysOf(
   { sigma, pen }: Around,
   label: string,
-  places: readonly Place[],
-) {
+  placesFor: (tag: Sides) => readonly Place[],
+): Way[] {
   const view = sigma.getDimensions();
   return blocksOf(label, pen, view).flatMap((lines) => {
     const tag = pen.tagOf(lines);
-    return places.map((place) => {
+    return placesFor(tag).map((place) => {
       const at = inside(place, view, tag.width, tag.height);
       return { lines, at, box: { ...at, ...tag } };
     });
   });
+}
+
+// The ways to write it beside its line, and whether a name leaves enough of that to be seen. Undefined where its name has
+// its place in any case: on a loop, which is seen around it, and on a line of which the view has only a part
+function besideOf(around: Around, key: string, label: string) {
+  const { sigma, share } = around;
+  const graph = sigma.getGraph();
+  const ends = graph.extremities(key).map((one) => dotOf(sigma, share, one));
+  const view = sigma.getDimensions();
+  if (graph.isSelfLoop(key) || !ends.every((end) => isIn(end, view))) return;
+  const edge = graph.getEdgeAttributes(key);
+  const line = lineOf(ends[0], ends[1], edge);
+  // The library draws lines twice as wide as it reckons
+  const wide = 2 * edge.width * share;
+  const isLeft = leaves(line, (at) => ends.some((end) => covers(end, at)));
+  return {
+    isSeen: ({ box }: Way) => isLeft(box),
+    // One that has to be moved into the view would stand away from the line
+    ways: () =>
+      waysOf(around, label, (tag) =>
+        besides(line, tag, wide).filter((at) => {
+          const { x, y } = inside(at, view, tag.width, tag.height);
+          return x === at.x && y === at.y;
+        }),
+      ),
+  };
 }
 
 // Of a loop its tip, of any other line its middle
@@ -132,30 +175,55 @@ function placesFor(around: Around, key: string, isHovered: boolean): Place[] {
   return seen.length > 0 || !isHovered ? seen : [middleIn(around, key)];
 }
 
-// Writes it on its edge in view, over no other name, and where it covers no dot if there is such a place
+// Around all of these
+function boundsOf(ways: readonly Way[]): Box {
+  const ends = (at: "x" | "y", long: "width" | "height") => {
+    const low = Math.min(...ways.map(({ box }) => box[at] - box[long] / 2));
+    const high = Math.max(...ways.map(({ box }) => box[at] + box[long] / 2));
+    return [(low + high) / 2, high - low];
+  };
+  const [[x, width], [y, height]] = [ends("x", "width"), ends("y", "height")];
+  return { x, y, width, height };
+}
+
+// On its edge in view or beside it, over no other name. The best covers no dot and leaves its line to be seen
+function wayOf(
+  around: Around,
+  key: string,
+  label: string,
+  places: Place[],
+  taken: readonly Box[],
+): Way | undefined {
+  const hasRoom = ({ box }: Way) => !taken.some((other) => lieOver(box, other));
+  // The first that covers no dot. Of thousands only a few are near
+  const freeOf = (ways: readonly Way[]) => {
+    if (ways.length === 0) return;
+    const all = boundsOf(ways);
+    const near = around.dots.filter((dot) => covers(dot, all));
+    return ways.find(({ box }) => !near.some((dot) => covers(dot, box)));
+  };
+  const open = waysOf(around, label, () => places).filter(hasRoom);
+  const beside = besideOf(around, key, label);
+  const best =
+    beside &&
+    (freeOf(open.filter(beside.isSeen)) ??
+      freeOf(beside.ways().filter(hasRoom).filter(beside.isSeen)));
+  return best ?? freeOf(open) ?? open[0];
+}
+
 function writeEdge(
   around: Around,
   key: string,
   taken: Box[],
   isHovered: boolean,
 ): void {
-  const { sigma, pen, dots } = around;
-  const label = sigma.getGraph().getEdgeAttribute(key, "label").trim();
+  const label = around.sigma.getGraph().getEdgeAttribute(key, "label").trim();
   if (!label) return;
   const places = placesFor(around, key, isHovered);
   if (places.length === 0) return;
-  const open = waysOf(around, label, places).filter(
-    ({ box }) => !taken.some((other) => lieOver(box, other)),
-  );
-  const isFree = ({ at, box }: (typeof open)[number]) =>
-    dots.every(({ x, y, r, sides }) =>
-      sides
-        ? !lieOver(box, { x, y, ...sides })
-        : awayFrom(at, box, { x, y }) >= r,
-    );
-  const way = open.find(isFree) ?? open[0];
+  const way = wayOf(around, key, label, places, taken);
   if (!way) return;
-  pen.tag(way.lines, way.at);
+  around.pen.tag(way.lines, way.at);
   taken.push(way.box);
 }
 
@@ -174,7 +242,8 @@ export function writeEdges(
   const all = hovered === undefined ? chosen : [hovered, ...chosen];
   const keys = new Set(all.slice(0, MOST).filter((key) => graph.hasEdge(key)));
   if (keys.size === 0) return;
-  const around = { sigma, pen, share, dots: dotsOf(sigma, share) };
+  const dots = graph.mapNodes((key) => dotOf(sigma, share, key));
+  const around = { sigma, pen, share, dots };
   const taken: Box[] = [];
   keys.forEach((key) => writeEdge(around, key, taken, key === hovered));
 }

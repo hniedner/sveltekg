@@ -1,6 +1,6 @@
 // Which of the chosen edges have their labels written, and where each stands among the nodes: at the writer, on a canvas
 // that records (test/label-stage.ts). A box is an obstacle of its own sides.
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { recorder, withFonts } from "../../test/label-stage.ts";
 import { writeEdges } from "./edge-label.ts";
 import { Keys, toGraph } from "./graph.ts";
@@ -12,7 +12,7 @@ withFonts();
 type Spots = Record<string, [number, number]>;
 
 // Places are in pixels of a view of 800 by 600. Edges are written "a>b:label"
-function written(
+function inkOf(
   spots: Spots,
   edges: string,
   given: { hovered?: number; chosen?: string[]; box?: string } = {},
@@ -51,10 +51,13 @@ function written(
   };
   const chosen = given.chosen ?? graph.edges().sort();
   writeEdges(sigma as never, pen, 0.5, chosen);
-  return drawn()
+  return drawn();
+}
+
+const written = (...given: Parameters<typeof inkOf>) =>
+  inkOf(...given)
     .filter(({ does }) => does === "fill")
     .map(({ text, x, y, width }) => ({ text, x: x + width / 2, y }));
-}
 
 const texts = (...given: Parameters<typeof written>) =>
   written(...given).map(({ text }) => text);
@@ -122,4 +125,91 @@ test("a label stays off a box, by the sides that the box has at the moment", () 
 test("a chosen line that the drawing has no longer does not stop the others", () => {
   const spots: Spots = { a: [100, 300], b: [700, 300] };
   expect(texts(spots, "a>b:still", { chosen: ["7", "0"] })).toEqual(["still"]);
+});
+
+/** The grounds of the labels, and how far each is from a place: 0 for one that lies over it */
+const grounds = (...given: Parameters<typeof inkOf>) =>
+  inkOf(...given)
+    .filter(({ does }) => does === "plate")
+    .map(({ x, y, width, height }) => ({
+      from: ([px, py]: readonly [number, number]) =>
+        Math.hypot(
+          Math.max(0, x - px, px - x - width),
+          Math.max(0, y - py, py - y - height),
+        ),
+    }));
+
+const along = ([ax, ay]: number[], [bx, by]: number[]) =>
+  Array.from(
+    { length: 101 },
+    (_, i) => [ax + ((bx - ax) * i) / 100, ay + ((by - ay) * i) / 100] as const,
+  );
+
+test.each<[string, [number, number]]>([
+  ["to the right", [370, 300]],
+  ["to the left", [230, 300]],
+  ["down", [300, 350]],
+  ["up", [300, 250]],
+  ["aslant", [350, 350]],
+])(
+  "the label of a short line that runs %s lies close beside it, and covers nothing of it or of its nodes",
+  (_, b) => {
+    const a: [number, number] = [300, 300];
+    // 66 pixels wide
+    const [ground] = grounds({ a, b }, "a>b:part of");
+    const far = along(a, b).map(ground.from);
+    expect(Math.min(...far)).toBeGreaterThan(0);
+    expect(Math.min(...far)).toBeLessThan(12);
+  },
+);
+
+test("a line that is seen on both sides of its label has it in its middle, as one of a little more than its width", () => {
+  const spots: Spots = { a: [300, 300], b: [430, 300] };
+  const [label] = written(spots, "a>b:part of");
+  expect([label.x, label.y]).toEqual([365, expect.closeTo(300, 0)]);
+});
+
+test("a label beside its line stays off a node that stands there", () => {
+  const spots: Spots = { a: [300, 300], b: [370, 300], above: [335, 280] };
+  const [ground] = grounds(spots, "a>b:part of");
+  expect(ground.from([335, 280])).toBeGreaterThan(0);
+  expect(ground.from([335, 300])).toBeGreaterThan(0);
+});
+
+test("a short line with no room around it has its label all the same", () => {
+  const ring = Array.from({ length: 24 }, (_, i) => {
+    const [row, place] = [Math.floor(i / 8), i % 8];
+    return [`n${i}`, [265 + 20 * place, 270 + 30 * row]];
+  });
+  const spots = {
+    ...{ a: [300, 300], b: [370, 300] },
+    ...Object.fromEntries(ring),
+  } as Spots;
+  expect(texts(spots, "a>b:part of")).toEqual(["part of"]);
+});
+
+test.each<[string, [number, number], [number, number], [number, number]]>([
+  ["the left", [30, 300], [-370, 700], [37, 316]],
+  ["the bottom", [400, 570], [700, 1500], [406, 584]],
+])(
+  "the label of a line that leaves the view at %s stays at the part that is seen",
+  (_, a, b, [x, y]) => {
+    const [label] = written({ a, b }, "a>b:part of");
+    expect(Math.hypot(label.x - x, label.y - y)).toBeLessThan(12);
+  },
+);
+
+test("200 chosen lines among 5,000 nodes are read a few times each, not once for each place on them", () => {
+  const spots: Spots = Object.fromEntries(
+    Array.from({ length: 5000 }, (_, i) => [
+      `n${i}`,
+      [8 * (i % 100), 12 * Math.floor(i / 100)],
+    ]),
+  );
+  const edges = Array.from({ length: 200 }, (_, i) => `n${i}>n${i + 300}:x`);
+  const spy = vi.spyOn(Math, "hypot");
+  written(spots, edges.join(", "));
+  // Once for each node and line, and a few more for those near by
+  expect(spy.mock.calls.length).toBeLessThan(3 * 200 * 5000);
+  spy.mockRestore();
 });

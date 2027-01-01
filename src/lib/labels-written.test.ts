@@ -117,22 +117,22 @@ test("a label that fits no more once the web font has loaded is cut", () => {
   expect(fill().width).toBeLessThanOrEqual(200);
 });
 
-// From a to b, 80 px to the right
+// From a to b, 160 px to the right
 test.each([
   ["a straight one", { path: "line" }, 0],
-  ["a curved one", { path: "curved", curvature: 0.5 }, 20],
+  ["a curved one", { path: "curved", curvature: 0.5 }, 40],
 ] as const)(
   "the label of the hovered edge is on its line, on a plate: %s",
   (_, line, above) => {
     const { look, spot, zoomTo, move, setLine, hoverEdge } = stage();
-    move("b", { x: 10, y: 0 });
+    move("b", { x: 20, y: 0 });
     zoomTo(NEAR);
     setLine(0, line);
     hoverEdge(0);
     const drawn = look();
     const [label] = drawn.filter(({ text }) => text === "is_a").slice(-1);
     expect(label.does).toBe("fill");
-    expect(label.x + label.width / 2).toBeCloseTo(spot("a").x + 40, 6);
+    expect(label.x + label.width / 2).toBeCloseTo(spot("a").x + 80, 6);
     expect(label.y).toBeCloseTo(spot("a").y - above, 6);
     const plates = drawn.filter(({ does }) => does === "plate");
     expect(plates).toMatchObject([{ colour: SURFACE }]);

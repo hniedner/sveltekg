@@ -30,6 +30,8 @@ package/dist/arrow-head.d.ts
 package/dist/arrow-head.js
 package/dist/begin-sigma.d.ts
 package/dist/begin-sigma.js
+package/dist/beside-line.d.ts
+package/dist/beside-line.js
 package/dist/box/bounds.d.ts
 package/dist/box/bounds.js
 package/dist/box/box.d.ts
