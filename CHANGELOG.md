@@ -66,7 +66,7 @@ Nodes can be boxes with their names inside, lines can be chosen and clicked, and
 
 - Before: About 24 kB with the page, and 172 kB more when a graph is shown (compressed, Svelte left out).
 - Now: About 31 kB with the page, and 165 kB more for a graph in `radial`, 166 in `hierarchy` and 162 in `force`. A graph with boxes needs about 3 kB on top, once.
-- Who notices: A page that has a `GraphView` but shows no graph yet loads about 7 kB more, for the parts that wait for a layout, for lines that can be chosen, and for boxes and strokes. A page that shows a graph loads as much as before, or up to 3 kB less with `force`.
+- Who notices: A page that has a `GraphView` but shows no graph yet loads about 8 kB more, for the parts that wait for a layout, for lines that can be chosen, and for boxes and strokes. A page that shows a graph loads as much as before, or up to 3 kB less with `force`.
 - What to do: Nothing. Where the page itself must stay light, load the component that has the `GraphView` by `import()`.
 
 ### New
@@ -96,6 +96,7 @@ Those of 0.4.0, further down, hold for this release too, but for two that are re
 - A name of more than 200 characters in a box is cut, and one without a space or slash also while its box is selected.
 - The code for boxes is loaded when the data first have one. If a graph is shown by then, its picture stays as it was until that code is there, marked as busy: also new data and what is to be hidden wait for it, and a click hands over what that picture shows. Give the graph a `{#key}` of its own where another user's data follow. A screen reader is told the number of nodes in the new data meanwhile. Where the code cannot be loaded, the graph says that it could not be drawn, and the next change of the data or `relayout()` tries again.
 - A hidden box that is shown later can lie under the graph's buttons if the view showed the whole graph before. `fit()` brings it out.
+- Edges that are alike in their ends, type and label and have no `id` share one line. If one of them goes and another comes in the same update while the pointer rests on that line, `onedgepoint` does not tell the new one until the pointer leaves it; a click hands over the right one. Give each edge an `id` to avoid it.
 - Smaller findings are listed in [#122](https://github.com/hniedner/sveltekg/issues/122).
 - This version was tried by hand on an iPhone 16 Pro Max and in Safari on macOS, each for a few minutes. It was not tried with a screen reader, nor by hand on an Android phone or on Windows.
 
