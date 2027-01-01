@@ -13,6 +13,7 @@
   // its own. ?case=menu opens the package's menu for a node, an edge and the background. menu-heard only lists what it
   // hears, menu-node, menu-edge and menu-background listen to one of the three, menu-none to none. The page lists what
   // it heard, and for each contextmenu event and each key that asks for a menu whether the graph kept it from the browser.
+  // With &short the nodes are small, and the line is 36 long.
   interface Props {
     page: string;
   }
@@ -33,6 +34,16 @@
     label: `Node ${id}`,
   }));
   const edges: GraphEdge[] = [{ source: "a", target: "b", type: "part_of" }];
+
+  const isShort = new URLSearchParams(location.search).has("short");
+  const shortly = () =>
+    new Map([
+      ["a", { x: 0, y: 300 }],
+      ["b", { x: 36, y: 300 }],
+      ["c", { x: 600, y: 300 }],
+      ["d", { x: 0, y: 0 }],
+      ["e", { x: 600, y: 0 }],
+    ]);
 
   let there = $state(true);
   let at = $state.raw<MenuPoint>();
@@ -99,9 +110,9 @@
       {nodes}
       {edges}
       label="Menus"
-      layout="grid"
+      layout={isShort ? shortly : "grid"}
       graphStyle={{
-        node: { size: 20 },
+        node: { size: isShort ? 6 : 20 },
         edge: { color: "#999999", width: 8 },
       }}
       nodeStyle={({ id }: GraphNode) => ({ color: COLOURS[id] })}

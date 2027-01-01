@@ -35,13 +35,25 @@ const about = <Thing>(
   thing: Thing,
 ): Tell => tell && ((at) => tell(thing, at));
 
+// On a line beside a dot it is the dot's, or in the middle of the line the line's, and the other's where that has none
+const isOfLine = ({ line }: Under, menus: Menus): boolean =>
+  line !== undefined && !!menus.edge && (line.isMiddle || !menus.node);
+
+// None once the line has gone
+const lineMenuOf = ({ line }: Under, menus: Menus): Tell =>
+  line?.edge && about(menus.edge, line.edge);
+
 const ownMenuOf = ({ node, edge }: Under, menus: Menus): Tell =>
   node ? about(menus.node, node) : edge && about(menus.edge, edge);
 
-/** Beside a dot or a line that has no menu it is that of the background */
+const isOn = ({ node, edge, isBeside }: Under): boolean =>
+  !isBeside && (node ?? edge) !== undefined;
+
+/** The menu that a press there asks for. Beside a dot or a line that has none it is that of the background */
 export function menuOf(under: Under, menus: Menus): Tell {
-  const isOn = !under.isBeside && (under.node ?? under.edge);
-  return ownMenuOf(under, menus) ?? (isOn ? undefined : menus.background);
+  if (isOfLine(under, menus)) return lineMenuOf(under, menus);
+  const own = ownMenuOf(under, menus);
+  return own ?? (isOn(under) ? undefined : menus.background);
 }
 
 /** A press on the drawing that asks for a menu: with the secondary button, as the browser says, or with a finger that stays */

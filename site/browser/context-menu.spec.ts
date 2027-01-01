@@ -357,6 +357,27 @@ for (const [when, first, then] of [
   });
 }
 
+for (const [query, end] of [
+  ["menu-heard", "node a"],
+  ["menu-edge", "edge a>b"],
+] as const)
+  test(`on ${query}, a long press on a short line asks for the line's menu, and at its end for that of the ${end}`, async ({
+    page,
+  }) => {
+    const { home, places, down, up, wait, errors } = await fingers(
+      page,
+      `${query}&short`,
+    );
+    for (const spot of [places.edge, by(home.a, 10)]) {
+      await down(spot);
+      await wait(700);
+      await up(spot);
+      await wait(1000);
+    }
+    await expect.poll(() => told(page)).toEqual(["edge a>b", end]);
+    expect(errors).toEqual([]);
+  });
+
 test("a finger that moves, one that is lifted early and two fingers are no long press; one that trembles is", async ({
   page,
 }) => {

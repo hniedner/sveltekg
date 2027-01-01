@@ -1,5 +1,8 @@
 // The room that a finger has beside a line, which is thinner than any finger, and round a dot that is smaller than one.
+import { middleOf, type Drawn } from "./edge-line.js";
+import { isIn } from "./in-view.js";
 import type { Place } from "./layout/place.ts";
+import type { Sides } from "./names/choice.ts";
 
 /**
  * So many pixels from a line a finger still meets it: together with the other side that is the least size of a target in
@@ -24,9 +27,11 @@ export interface Meets {
   getGraph: () => {
     getNodeAttributes: (key: string) => Place;
     forEachNode: (tell: (key: string, node: Place) => void) => void;
+    getEdgeAttributes: (key: string) => Drawn;
     extremities: (key: string) => [string, string];
   };
   graphToViewport: (place: Place) => Place;
+  getDimensions: () => Sides;
   readonly webGLContext: WebGL2RenderingContext;
   readonly internals: {
     readonly pixelRatio: number;
@@ -51,10 +56,19 @@ export function nearest(pixels: Uint32Array, across: number): Place[] {
   return [...first.values()].sort((a, b) => far(a) - far(b));
 }
 
-// The events that have met something beside them
-const aside = new WeakSet<object>();
+/** The line under a finger that is on a dot beside it */
+export interface LineUnder {
+  readonly key: string;
+  /** The finger is so near to the middle of the line that it would be on that if anybody listened to lines */
+  readonly isMiddle: boolean;
+}
+
+// The events that have met something beside them, and the line that each of them is on, if any
+const aside = new WeakMap<object, LineUnder | undefined>();
 /** Whether what an event of the library is on lies beside it, in reach of the finger */
 export const isBeside = (event: object): boolean => aside.has(event);
+export const lineUnder = (event: object): LineUnder | undefined =>
+  aside.get(event);
 
 const isFinger = (at: object): boolean =>
   "original" in at && "touches" in (at.original as Event);
@@ -92,31 +106,30 @@ interface Near {
   readonly far: number;
 }
 
-// The dot whose middle is the nearest
+// The dot whose middle is the nearest, and in view: of one at the rim only the part that is seen is met
 function dotBy(inner: Meets, at: Place): Near | undefined {
+  const view = inner.getDimensions();
   let near: Near | undefined;
   inner.getGraph().forEachNode((key, node) => {
-    const far = farOf(at, inner.graphToViewport(node));
-    if (far <= (near?.far ?? DOT)) near = { key, far };
+    const middle = inner.graphToViewport(node);
+    const far = farOf(at, middle);
+    if (far <= (near?.far ?? DOT) && isIn(middle, view)) near = { key, far };
   });
   return near;
 }
 
-// Whether the finger is for the dot and not for this line, if there is one. Of a line that bends the way along is that
-// between its ends. One from a node to itself has its middle elsewhere
-function isFor(inner: Meets, at: Place, { far }: Near, line?: Near): boolean {
-  if (!line) return true;
+// Whether the finger is for the dot and not for this line, if there is one
+function isFor(inner: Meets, at: Place, { far }: Near, line?: string): boolean {
+  if (line === undefined) return true;
   const graph = inner.getGraph();
   const [from, to] = graph
-    .extremities(line.key)
+    .extremities(line)
     .map((key) => inner.graphToViewport(graph.getNodeAttributes(key)));
-  const [x, y] = [to.x - from.x, to.y - from.y];
-  const long = Math.hypot(x, y);
-  if (long === 0) return far <= REACH;
-  const along =
-    ((at.x - (from.x + to.x) / 2) * x + (at.y - (from.y + to.y) / 2) * y) /
-    long;
-  return far <= NEARER * Math.hypot(along, line.far);
+  // One from a node to itself has its middle elsewhere
+  if (farOf(from, to) === 0) return far <= REACH;
+  return (
+    far <= NEARER * farOf(at, middleOf(from, to, graph.getEdgeAttributes(line)))
+  );
 }
 
 /**
@@ -127,25 +140,27 @@ export function giveReach(sigma: object, isOn: () => boolean): void {
   const inner = sigma as Meets;
   const given = inner.getHitAtPosition;
   const exact = (at: Place) => given.call(inner, at);
-  const lineBy = (at: Place): Near | undefined => {
+  const lineBy = (at: Place): string | undefined => {
+    if (!isOn()) return undefined;
     const place = around(inner, at);
     const hit = place && exact(place);
-    return hit?.kind === "edge"
-      ? { key: hit.key, far: farOf(at, place!) }
-      : undefined;
+    return hit?.kind === "edge" ? hit.key : undefined;
   };
-  const near = (at: Place, line: Near | undefined): Hit | undefined => {
-    const dot = dotBy(inner, at);
-    return dot && isFor(inner, at, dot, line)
-      ? { kind: "node", key: dot.key }
-      : line && { kind: "edge", key: line.key };
+  // In the middle of a line too, where nobody listens to lines
+  const onDot = (at: Place, dot: Near, on?: Hit | null): Hit => {
+    const line = on
+      ? { key: on.key, isMiddle: !isFor(inner, at, dot, on.key) }
+      : undefined;
+    aside.set(at, line);
+    return { kind: "node", key: dot.key };
   };
   // `on`: the line under the finger, which is then the nearest of all
   const beside = (at: Place, on?: Hit | null): Hit | null | undefined => {
-    const hit = near(at, isOn() ? lineBy(at) : undefined);
-    if (!hit || hit.kind === on?.kind) return on;
-    aside.add(at);
-    return hit;
+    const [dot, line] = [dotBy(inner, at), lineBy(at)];
+    if (dot && isFor(inner, at, dot, line)) return onDot(at, dot, on);
+    if (on || line === undefined) return on;
+    aside.set(at, undefined);
+    return { kind: "edge", key: line };
   };
   inner.getHitAtPosition = (at) => {
     const on = exact(at);

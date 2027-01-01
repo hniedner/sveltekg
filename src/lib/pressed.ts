@@ -2,6 +2,7 @@
 import type { Under } from "./drawing-types.ts";
 // Its types alone: the page itself loads this file, and graph.ts would bring graphology with it
 import type { DrawnGraph } from "./graph.ts";
+import type { LineUnder } from "./reach.ts";
 import type { GraphEdge, GraphNode } from "./types.ts";
 
 type Now = () => DrawnGraph;
@@ -13,15 +14,6 @@ export const nodeOf = (
 ): GraphNode | undefined =>
   graph.hasNode(key) ? graph.getNodeAttribute(key, "node") : undefined;
 
-/** The node with this key, which it keeps through changes of the data, and which may be beside the finger */
-export function nodeUnder(graph: Now, key: string, isBeside = false): Under {
-  const now = () => {
-    const node = nodeOf(graph(), key);
-    return node && { node, isBeside };
-  };
-  return { ...now(), now };
-}
-
 // The key of an edge is its place in the data, so it is found by its ends, type, label and id
 const SAME = ["source", "target", "type", "label", "id"] as const;
 export const isSameEdge = (a: GraphEdge, b: GraphEdge): boolean =>
@@ -29,6 +21,26 @@ export const isSameEdge = (a: GraphEdge, b: GraphEdge): boolean =>
 
 const edgeLike = (graph: DrawnGraph, edge: GraphEdge): GraphEdge | undefined =>
   graph.mapEdges((_, drawn) => drawn.edge).find((one) => isSameEdge(one, edge));
+
+/**
+ * The node with this key, which it keeps through changes of the data. It may be beside the finger, and that on a `line`
+ */
+export function nodeUnder(
+  graph: Now,
+  key: string,
+  isBeside = false,
+  line?: LineUnder,
+): Under {
+  const edgeThen = line && graph().getEdgeAttribute(line.key, "edge");
+  const now = () => {
+    const node = nodeOf(graph(), key);
+    if (!node) return undefined;
+    if (!line) return { node, isBeside };
+    const edge = edgeLike(graph(), edgeThen!);
+    return { node, isBeside, line: { edge, isMiddle: line.isMiddle } };
+  };
+  return { ...now(), now };
+}
 
 /** The edge with this key, which may be beside the finger */
 export function edgeUnder(graph: Now, key: string, isBeside = false): Under {

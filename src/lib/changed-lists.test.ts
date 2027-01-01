@@ -137,14 +137,24 @@ test("what is pressed is found again among other data: a node by its id, an edge
   let now = graph(edges);
   const pressed = edgeUnder(() => now, "1");
   const node = nodeUnder(() => now, keys.of("c"));
+  const beside = nodeUnder(() => now, keys.of("a"), true, {
+    key: "1",
+    isMiddle: true,
+  });
   expect([pressed.edge, node.node]).toEqual([second, nodes[2]]);
+  expect([pressed.isBeside, node.isBeside, beside.isBeside]).toEqual([
+    ...[false, false, true],
+  ]);
   const again = { ...second };
   now = graph([again, first]);
   expect(pressed.now!()!.edge).toBe(again);
   expect(node.now!()!.node).toBe(nodes[2]);
+  expect(beside.now!()!.line!.edge).toBe(again);
   now = graph([first], nodes.slice(0, 2));
   expect(pressed.now!()).toBeUndefined();
   expect(node.now!()).toBeUndefined();
+  // Its node is there
+  expect(beside.now!()!.line).toEqual({ edge: undefined, isMiddle: true });
 });
 
 test("where showNode fails later on the picture and the text go, and come back when it answers", async () => {
