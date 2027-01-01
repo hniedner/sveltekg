@@ -8,11 +8,11 @@
   import { isAdditive, type NodeClick } from "./pointer.js";
   import {
     graphAsText,
+    rowKeys,
     writtenEntries,
     inWords,
     type TextGroup,
   } from "./text.js";
-  import { listKeys } from "./type-labels.js";
   import type {
     GraphEdge,
     GraphViewMessages,
@@ -154,7 +154,7 @@
     if (entry) focus(entry);
   }
 
-  const keysOf = listKeys();
+  const keysOf = rowKeys();
 
   // Of the entries there were, from this one on: the first that is still there, or else the last before it
   function heir(before: readonly string[], at: number) {
@@ -220,10 +220,7 @@
   { relation, nodes, edges }: TextGroup,
   from?: GraphNode,
 )}
-  <!-- By the edges where these have buttons: with one of several to the same node its button goes, and no other gets the focus -->
-  {const keys = $derived(
-    keysOf(nodes.map(({ id }, at) => (onedgeclick && edges?.[at].id) ?? id)),
-  )}
+  {const keys = $derived(keysOf(nodes, onedgeclick && edges))}
   <li>
     <bdi>{heading}</bdi>
     <!-- Said once, when the focus comes into it, and not with each name -->

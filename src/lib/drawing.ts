@@ -137,7 +137,7 @@ const showing = (
     measure(styles.size, made, apart, inPixels, styles.sized);
     written.moved(movement);
     showGraph(made);
-    pointed.shown(!movement.arrived);
+    pointed.shown(!movement.arrived, data.edges);
   },
   restyle(styles) {
     measure(styles.size, undefined, undefined, undefined, styles.sized);

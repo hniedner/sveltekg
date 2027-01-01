@@ -174,7 +174,7 @@ export class Turns {
     const isThere = !part || typeof turn.layout === "function";
     const draws = isThere
       ? turn
-      : this.#standIn(positions, data, turn.options, isAnew && !isHeld);
+      : this.#standIn(positions, data, turn.options, { isAnew, isHeld });
     this.#keep(positions, turn, draws);
     return { draws, isHeld };
   }
@@ -199,11 +199,15 @@ export class Turns {
     positions: Positions,
     data: GraphData,
     options: LayoutOptions,
-    isAnew: boolean,
+    { isAnew, isHeld }: { isAnew: boolean; isHeld: boolean },
   ): Turn | undefined {
     const stood = this.#stood && { layout: this.#stood, options };
-    return [this.#drawn, stood].find(
-      (one) => one && !positions.needs(data, one.layout, one.options, isAnew),
+    // A layout of the application's own whose answer is not there, or has failed, is not asked again while the next one is on
+    // its way: that may well come first
+    const isOut = isHeld && positions.awaited === "anew";
+    const anew = isAnew && !isHeld;
+    return [isOut ? undefined : this.#drawn, stood].find(
+      (one) => one && !positions.needs(data, one.layout, one.options, anew),
     );
   }
 
@@ -234,8 +238,12 @@ export class Turns {
     this.#missing.again();
   }
 
-  /** The drawing is gone: what arrives now does nothing */
+  /**
+   * The drawing is gone: what arrives now does nothing. A layout of the application's own is asked no more, unless it is
+   * given for the next graph too
+   */
   end(): void {
+    if (typeof this.#drawn?.layout === "function") this.#drawn = undefined;
     this.#want(undefined);
   }
 
