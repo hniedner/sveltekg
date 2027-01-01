@@ -1,6 +1,6 @@
 // The lines of a graph as a name beside one of them looks for the others.
 import { expect, test } from "vitest";
-import { coursesOf } from "./beside-line.ts";
+import { besides, coursesOf } from "./beside-line.ts";
 import type { Drawn } from "./edge-line.ts";
 import { Keys, toGraph } from "./graph.ts";
 import type { Place } from "./layout/place.ts";
@@ -57,4 +57,29 @@ test.each<[string, Drawn]>([
       expect(y).toBeLessThanOrEqual(bounds.high + 1e-6);
     }
   }
+});
+
+// From left to right, with its middle so far below its ends on the screen
+const bent = (depth: number) => (share: number) => ({
+  x: 100 + 80 * share,
+  y: 100 + depth * 4 * share * (1 - share),
+});
+const NAME = { width: 40, height: 20 };
+
+test.each<[string, number]>([
+  ["downwards", 1],
+  ["upwards", -1],
+])("a name stands first where its line bends out, %s", (_, way) => {
+  const [first] = besides(bent(way * 20), NAME, 2, 3);
+  expect(first.x).toBeCloseTo(140);
+  expect((first.y - first.onLine.y) * way).toBeGreaterThan(10);
+});
+
+test("a name beside a wide line keeps off its arrow head", () => {
+  const width = 6;
+  // The head is four times as wide as its line
+  for (const { y, onLine } of besides(bent(0), NAME, width, 3))
+    expect(Math.abs(y - onLine.y) - NAME.height / 2).toBeGreaterThan(
+      (4 * width) / 2,
+    );
 });
