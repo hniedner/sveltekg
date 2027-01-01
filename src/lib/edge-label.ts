@@ -210,9 +210,9 @@ function boundsOf(ways: readonly Way[]): Box {
   return { x, y, width, height };
 }
 
-// On its edge in view or beside it, over no other edge's name. The best covers no dot and leaves its line to be seen, and
-// beside it no name of a node either, if there is such a place. Where it would be read there as the name of another line,
-// it rather covers its own
+// On its edge in view or beside it, over no other edge's name. The best covers no dot and leaves its line to be seen. Of
+// the places beside the line those come first that cover no name of a node, and none is taken where it would be read as the
+// name of another line: it rather covers its own
 function wayOf(
   around: Around,
   key: string,
@@ -234,10 +234,10 @@ function wayOf(
       const isReadAs = readAsOf(box, onLine);
       return !around.courses().some((one) => one.key !== key && isReadAs(one));
     };
-    const own = free.filter(isItsOwn);
     const isOffNames = ({ box }: Way) =>
       !around.names.some((name) => lieOver(box, name));
-    return own.find(isOffNames) ?? own[0];
+    const best = free.find((way) => isOffNames(way) && isItsOwn(way));
+    return best ?? free.find(isItsOwn);
   };
   const open = waysOf(around, label, () => places).filter(hasRoom);
   const beside = besideOf(around, key, label);
