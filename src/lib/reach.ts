@@ -14,7 +14,7 @@ interface Hit {
 /** The part of the drawing library that is read here, its inner ways among them (sigma 4.1.4) */
 export interface Meets {
   /** What the library has drawn at a place. It leaves the picture that it reads this from bound */
-  getHitAtPosition(at: Place): Hit | null;
+  getHitAtPosition: (at: Place) => Hit | null;
   readonly webGLContext: WebGL2RenderingContext;
   readonly internals: {
     readonly pixelRatio: number;
@@ -48,7 +48,8 @@ const isFinger = (at: object): boolean =>
  */
 export function giveReach(sigma: object, isOn: () => boolean): void {
   const inner = sigma as Meets;
-  const exact = inner.getHitAtPosition.bind(sigma);
+  const given = inner.getHitAtPosition;
+  const exact = (at: Place) => given.call(inner, at);
   const beside = (at: Place): Hit | null => {
     const { webGLContext: gl, internals } = inner;
     const scale =
