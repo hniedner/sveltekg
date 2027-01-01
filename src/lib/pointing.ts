@@ -3,7 +3,7 @@
 // of which line is under the pointer, which has no ring.
 import type { Drawn } from "./drawing.ts";
 import type { Place } from "./layout/place.ts";
-import { isSameEdge } from "./pressed.js";
+import { isOtherEdge, isSameEdge } from "./pressed.js";
 import type { GraphEdge, GraphNode } from "./types.ts";
 
 // The picture is at rest once nothing in it has moved for so long, in milliseconds: until then the drawing library may
@@ -34,6 +34,11 @@ interface Things<Thing> {
   readonly unhover: (name: string) => void;
   /** Looks as the one that is pointed at, or no longer so */
   readonly look: (name: string, pointed: boolean) => void;
+  /** Whether what has a name now is to be told, though that name was told before */
+  readonly isOther?: (
+    before: Thing | undefined,
+    now: Thing | undefined,
+  ) => boolean;
 }
 
 export class Pointing<Thing = GraphNode> {
@@ -63,6 +68,7 @@ export class Pointing<Thing = GraphNode> {
   #isDue = false;
   #listener: Listener<Thing> | undefined;
   #told: string | undefined;
+  #toldOf: Thing | undefined;
   #looks: string[] = [];
 
   constructor(
@@ -239,9 +245,12 @@ export class Pointing<Thing = GraphNode> {
   }
 
   #say(now: string | undefined): void {
-    if (!this.#listener || now === this.#told) return;
-    this.#told = now;
-    this.#listener(now === undefined ? undefined : this.#things.at(now));
+    if (!this.#listener) return;
+    const thing = now === undefined ? undefined : this.#things.at(now);
+    const isOther = () => this.#things.isOther?.(this.#toldOf, thing);
+    if (now === this.#told && !isOther()) return;
+    [this.#told, this.#toldOf] = [now, thing];
+    this.#listener(thing);
   }
 }
 
@@ -337,6 +346,9 @@ class Lines implements Things<GraphEdge> {
     this.leave();
     this.#sigma.setEdgeState(this.#keyFor(name)!, { isHovered: false });
   };
+
+  // A line stands for the first of several edges that are alike, which may be hidden by now
+  isOther = isOtherEdge;
 
   // It looks hovered by the library's own state
   look = (): void => undefined;

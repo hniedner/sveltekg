@@ -131,3 +131,36 @@ test("a finger that touches the drawing ends the look of the line, also where th
   draw([edge("c"), edge("b")]);
   expect([...sigma.hovered]).toEqual([]);
 });
+
+type Coloured = GraphEdge & { readonly colour: string; readonly more?: object };
+
+// What the application hears of a line that stands for the first of some edges that are alike
+async function shared(first: Coloured, then: Coloured) {
+  const { sigma, lines, told, draw } = stage([first]);
+  const heard: string[] = [];
+  lines.hear(
+    (line) => void heard.push((line as Coloured | undefined)?.colour ?? "none"),
+  );
+  sigma.over("0");
+  await told(LONG);
+  draw([then]);
+  await told(LONG);
+  return heard;
+}
+const coloured = (colour: string, more?: object): Coloured => ({
+  ...{ ...edge("b"), colour },
+  ...(more && { more }),
+});
+
+test("where a line stands for another edge than before, as its first one is hidden now, that is told without a move of the pointer", async () => {
+  expect(await shared(coloured("red"), coloured("blue"))).toEqual([
+    "red",
+    "blue",
+  ]);
+});
+
+test("the same edge given as another object is not told again, or an application that makes its edges anew for what it hears would never rest", async () => {
+  expect(await shared(coloured("red", {}), coloured("red", {}))).toEqual([
+    "red",
+  ]);
+});

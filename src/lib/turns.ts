@@ -202,7 +202,9 @@ export class Turns {
     isAnew: boolean,
   ): Turn | undefined {
     const stood = this.#stood && { layout: this.#stood, options };
-    return [this.#drawn, stood].find(
+    // Of a layout of the application's own whose first answer is not there, or has failed, there is no picture to go on with
+    const drawn = positions.awaited === "anew" ? undefined : this.#drawn;
+    return [drawn, stood].find(
       (one) => one && !positions.needs(data, one.layout, one.options, isAnew),
     );
   }
@@ -234,8 +236,12 @@ export class Turns {
     this.#missing.again();
   }
 
-  /** The drawing is gone: what arrives now does nothing */
+  /**
+   * The drawing is gone: what arrives now does nothing. A layout of the application's own is asked no more, unless it is
+   * given for the next graph too
+   */
   end(): void {
+    if (typeof this.#drawn?.layout === "function") this.#drawn = undefined;
     this.#want(undefined);
   }
 
