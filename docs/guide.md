@@ -1147,6 +1147,19 @@ user, put a `{#key}` around the graph. Where it fails, the graph says that it co
 show what is gone or hidden by now. The graph as text has the new data, `toPng()` is rejected, and a development build tells
 of the failure in the console. The next change of the data, the styles or the layout, or `relayout()`, asks again. The text, which is open by then, stays open.
 
+**In an application that Vite builds, 15 kB less.** The drawing library carries the programs that the graphics card runs with all
+their comments, which no minifier takes out of a text. A plugin of this package does:
+
+```js
+import { shortShaders } from "@coding_doc/sveltekg/vite";
+import { svelte } from "@sveltejs/vite-plugin-svelte";
+
+export default { plugins: [shortShaders(), svelte()] };
+```
+
+The drawing then takes about 141 kB in place of 156. It looks the same, and nothing else changes. With SvelteKit, `sveltekit()` stands there in place of `svelte()`.
+The plugin works in a build alone, not while you develop.
+
 In Safari there is one failure that no later request mends. Your bundler may put a module that two of these files share
 into a third file. If that third one fails to load once, as in a moment without a connection, Safari does not fetch it
 again until the page is loaded anew, while Chrome and Firefox do. With a layout, the graph that is shown stays; with boxes,

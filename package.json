@@ -35,7 +35,8 @@
       "types": "./src/lib/index.ts",
       "svelte": "./src/lib/index.ts"
     },
-    "./styles.css": "./src/lib/styles.css"
+    "./styles.css": "./src/lib/styles.css",
+    "./vite": "./src/lib/vite.ts"
   },
   "sideEffects": [
     "**/*.css"
@@ -50,6 +51,10 @@
       "./styles.css": {
         "style": "./dist/styles.css",
         "default": "./dist/styles.css"
+      },
+      "./vite": {
+        "types": "./dist/vite.d.ts",
+        "default": "./dist/vite.js"
       }
     }
   },
