@@ -1,5 +1,105 @@
 # @coding_doc/sveltekg
 
+## 0.5.0
+
+Nodes can be boxes with their names inside, lines can be chosen and clicked, and a page loads only the layouts it uses. Update from 0.4.0 as usual; what follows says first what looks or behaves otherwise without a change of yours.
+
+### What changes for you
+
+**Layouts are loaded when a graph first needs them**
+
+- Before: Every page with a graph loaded all layouts with the drawing.
+- Now: `force`, `hierarchy` and `radial` are loaded when a graph first needs one, in more and smaller files. The first picture asks for its layout together with the drawing.
+- Who notices: A first change to another layout takes a request. Until the answer the graph is busy: its data, filters and styles are drawn at once in the layout that drew last, what is asked of the view waits, and `onlayout` is told once the new layout is drawn. An application whose deployment removes the files of the last one: a page that is still open cannot load a layout it has not used. It goes on in the layout it has, and asks again for another layout, other options or `relayout()`.
+- What to do: Nothing as a rule. Keep the files of the last deployment for a while, as for any part of an application that is loaded late.
+
+**Edges that have a field `id`**
+
+- Before: Edges that were alike in their ends, type and label were one line, whatever their `id`.
+- Now: The `id` of an edge, a text or a number, belongs to the edge. Two edges that differ in it alone are two lines.
+- Who notices: Pages whose edges already have a field `id`. More lines and more finds in the search can appear; finds that differ in their `id` alone look the same there. An `id` that cannot be used, or that stands at two different edges, is told to `ondataissue` (in a development build without it, as a warning in the console).
+- What to do: If the field means something else, hand over edges without it, or give it another name.
+
+**Types**
+
+- Before: An edge could have an `id` of any type, a `LayoutFunction` took two arguments, and `DataIssue` had two kinds fewer.
+- Now: The type of an edge's `id` is a text. A number works too, but needs a cast in TypeScript, as the `id` of a node does. A `LayoutFunction` is called with a third argument, `room`. `DataIssue` also has `unusable-edge-id` and `duplicate-edge-id`, and `messages` has a new word, `edge`.
+- Who notices: In TypeScript, whose edges have an `id` that is a number or of another type; code that itself calls a value of the type `LayoutFunction`, as a layout that builds on another one does; a `switch` over every kind of `DataIssue`; and a whole `GraphViewMessages`, as for a translation. A layout with one or two parameters stays valid.
+- What to do: For ids that are numbers cast the edges, or make texts of them. Pass the third argument on: `(data, options, room) => other(data, options, room)`. Add the two kinds to the `switch`, and `edge: (source, relation, target) => …` to a whole `GraphViewMessages`, where `relation` can be undefined.
+
+**Names after a node is opened**
+
+- Before: After nodes were added and `fitNodes` was called for them, as when a reader opens a node, some or all of the new nodes had no name although there was room.
+- Now: They have their names wherever there is room. The same holds for names at the edge of the drawing or under its buttons: they come as soon as the view is a little closer than the whole graph.
+- Who notices: Everybody who adds nodes to a graph and sends the view to them, or to nodes at its edge.
+- What to do: Nothing. If you passed the new ids as `selected` only for their names, you can take that out.
+
+**`radial` in a narrow view**
+
+- Before: Where all stands in one column, as on a phone, a parent of the middle stood among the children of the middle, and looked like one of them, if two or more other nodes hung on it alone.
+- Now: It stands above the middle, with its other children below it and the lines that lead from one to the next.
+- Who notices: Everybody who shows `radial` on a phone or in a narrow pane with a node in the middle that has siblings.
+- What to do: Nothing.
+
+**The whole graph and lines that bend**
+
+- Before: Where a line bends further out than all nodes, as with several edges between two nodes at the edge of the graph or with `curved`, `fit()` and a picture of the whole graph cut it off.
+- Now: There is room for it, so such a graph is shown a little smaller.
+- Who notices: Pages with such lines.
+- What to do: Nothing.
+
+**Zooming by the keyboard**
+
+- Before: The keys `+` and `-` zoomed about the middle of the view, and the node that the keyboard was on could leave it. The mark of the focus stayed at the edge, over nothing.
+- Now: The view goes with that node, so one can zoom in on it. Where the user has moved the view away from it, it stays there.
+- Who notices: Everybody who works by keyboard.
+- What to do: Nothing.
+
+**Quick clicks on two lines**
+
+- Before: Two clicks in quick succession on two different lines were taken for a double click, and the view zoomed in.
+- Now: Each is a click of its own and the view stays. A double click on one line zooms as before.
+- Who notices: Users who click on several lines quickly, one after the other.
+- What to do: Nothing.
+
+**How much a page loads**
+
+- Before: About 24 kB with the page, and 172 kB more when a graph is shown (compressed, Svelte left out).
+- Now: About 31 kB with the page, and 165 kB more for a graph in `radial`, 166 in `hierarchy` and 162 in `force`. A graph with boxes needs about 3 kB on top, once.
+- Who notices: A page that has a `GraphView` but shows no graph yet loads about 8 kB more, for the parts that wait for a layout, for lines that can be chosen, and for boxes and strokes. A page that shows a graph loads as much as before, or up to 3 kB less with `force`.
+- What to do: Nothing. Where the page itself must stay light, load the component that has the `GraphView` by `import()`.
+
+### New
+
+- **Nodes as boxes with their names inside.** `graphStyle.nodeTypes[type].box` makes the nodes of a type boxes, with `maxWidth`, `textColor` and, by `noteBy`, a second text under the name. A graph with a box is drawn to scale: all of it grows and shrinks as you zoom, and it is shown whole at 1:1 at most. A layout of your own gets a third argument, `room`, with the size of each node and of the view. `readLook` and `writeLook` keep a box. The built-in layouts draw boxes but give them no room, so boxes are meant for a layout of your own.
+- **Lines that are chosen, pointed at and clicked.** `selectedEdges` draws the chosen lines over the others with their names, `pointedEdge` makes one look hovered, `onedgeclick` hears of a click or tap on a line and `onedgepoint` of the line under the mouse or a pen. With `onedgeclick` each edge has a button in the graph as text. `graphStyle.states.edge.selected` is the look of a chosen line.
+- **Relations that do not hold can look so.** `graphStyle.edgeTypes[type].mark: "struck"` draws two short slanted strokes across each line of that type, in the drawing, its pictures by `toPng` and the legend. The package adds no words: the name of the relation must itself say "not". Name it so with `typeLabels`, and then add the mark. `readLook` and `writeLook` keep it.
+
+### Repaired
+
+- Moving and zooming the view of a large graph: the look of every node and line was worked out again whenever a movement began or ended, and when a node was hovered. That is left out. Turning the wheel in a graph of 5,000 nodes takes about a quarter less work when it is turned quickly, and a seventh less when slowly.
+- `GraphMenu`: a menu whose words change in the step that opens it, as with the name of the node in them, stands inside the window also near its lower and right edge.
+- `fitNodes`: after a click on the drawing, the nodes that it had brought into view are kept there when the drawing gets another size, until the user moves the view, as the guide says.
+- On a page that shows the graph at another scale, by `transform: scale()` or `zoom`, names keep out from under the graph's buttons and parts of your own.
+- Where data had edges of the type 1 and then of the type `"1"`, or the other way round, `hierarchy` and `radial` kept the old ranks, and Enter in `GraphSearch` could choose the edge that had taken the place of the one that was found. Both tell the two types apart now.
+
+### Known limits
+
+Those of 0.4.0, further down, hold for this release too, but for two that are repaired: the names after a node is opened, and the menu whose words change. One promise is withdrawn: under `radial`, the order of child nodes at the far left can still change when a node that is added becomes the parent of nodes shown there. 0.4.0 said that this version would repair it. It is rare and loses no node and no edge, so it stays a known limit, without a version named for its repair. Besides them:
+
+- The name of a chosen line can cover the line, its arrow head and part of the nodes at its ends where these stand close together. Clear the choice, or zoom in, to see them. The next version is to improve it.
+- A finger must meet a line almost exactly to choose it; the graph as text has a button for each edge. The next version is to give it more room.
+- The built-in layouts do not know the size of boxes, which can lie on each other there.
+- In Safari, a layout whose file could not be loaded because a small file that it shares with another one failed is not loaded again until the page is. The graph goes on in the layout it has.
+- Lines that bend very far, as the outer ones of seven or more between two nodes at opposite ends of the graph, are still cut off in a picture of the whole graph.
+- The two strokes of `mark: "struck"` can be hidden on a very wide line: where it bends closely over the edge of a wide box, or where it is short. Lines up to 3 pixels wide did not lose them in our trials.
+- A name in a box has at most three lines of the box's `maxWidth`. What is over is cut with "…", also a single word that is too wide. The whole name, up to 1,000 characters, is shown while its node is hovered, selected or has the keyboard's focus. Where 200 characters follow each other without a space or a slash, only the beginning is shown there too.
+- The code for boxes is loaded when the data first have one. If a graph is shown by then, its picture stays as it was until that code is there, marked as busy: also new data and what is to be hidden wait for it, and a click hands over what that picture shows. Give the graph a `{#key}` of its own where another user's data follow. A screen reader is told the number of nodes in the new data meanwhile. Where the code cannot be loaded, the graph says that it could not be drawn, and the next change of the data or `relayout()` tries again.
+- A hidden box that is shown later can lie under the graph's buttons if the view showed the whole graph before. `fit()` brings it out.
+- Edges that are alike in their ends, type and label and have no `id` share one line. If one of them goes and another comes in the same update while the pointer rests on that line, `onedgepoint` does not tell the new one until the pointer leaves it; a click hands over the right one. Give each edge an `id` to avoid it.
+- Smaller findings are listed in [#122](https://github.com/hniedner/sveltekg/issues/122).
+- This version was tried by hand on an iPhone 16 Pro Max and in Safari on macOS, each for a few minutes. It was not tried with a screen reader, nor by hand on an Android phone or on Windows.
+
 ## 0.4.0
 
 The look of a graph can follow the columns of your data and can be saved, lines can be dashed or dotted, and no name stays away because the drawing was smaller before. Update from 0.3.0 as usual; what follows says what looks or behaves otherwise without a change of yours.

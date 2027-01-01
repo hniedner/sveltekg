@@ -1136,10 +1136,10 @@ With `prefers-reduced-motion` nothing glides, and a notice stands until a `force
 ## What it costs
 
 `GraphView` adds about 31 kB to a small page that is built with Svelte (compressed), and `GraphLegend` 2 more. The drawing,
-about 154 kB, is loaded when a graph is shown, and with it the layout that the graph needs: about 9 kB for `radial` or
+about 156 kB, is loaded when a graph is shown, and with it the layout that the graph needs: about 9 kB for `radial` or
 `hierarchy` and 6 for `force`, which `auto` may stand for, and which also takes over from a layout of your own that fails.
 `grid` and `concentric` come with the drawing. A layout is loaded once for all graphs of the page. What
-[boxes](#boxes-with-their-names-inside) need, about 2 kB, is loaded the same way when a graph's data first have one, and
+[boxes](#boxes-with-their-names-inside) need, about 3 kB, is loaded the same way when a graph's data first have one, and
 a first picture waits for it.
 Unlike a layout's, this request is waited for by everything, new data, filters and styles too: until the answer the
 picture of before stands, marked as busy, and a click on it hands over what it shows. Where other data are those of another
