@@ -1,6 +1,8 @@
 // The room that a finger has beside a line, which is thinner than any finger, and round a dot that is smaller than one.
 import { middleOf, type Drawn } from "./edge-line.js";
+import { isIn } from "./in-view.js";
 import type { Place } from "./layout/place.ts";
+import type { Sides } from "./names/choice.ts";
 
 /**
  * So many pixels from a line a finger still meets it: together with the other side that is the least size of a target in
@@ -29,6 +31,7 @@ export interface Meets {
     extremities: (key: string) => [string, string];
   };
   graphToViewport: (place: Place) => Place;
+  getDimensions: () => Sides;
   readonly webGLContext: WebGL2RenderingContext;
   readonly internals: {
     readonly pixelRatio: number;
@@ -60,7 +63,7 @@ export interface LineUnder {
   readonly isMiddle: boolean;
 }
 
-// The events that have met something beside them
+// The events that have met something beside them, and the line that each of them is on, if any
 const aside = new WeakMap<object, LineUnder | undefined>();
 /** Whether what an event of the library is on lies beside it, in reach of the finger */
 export const isBeside = (event: object): boolean => aside.has(event);
@@ -103,12 +106,14 @@ interface Near {
   readonly far: number;
 }
 
-// The dot whose middle is the nearest
+// The dot whose middle is the nearest, and in view: of one at the rim only the part that is seen is met
 function dotBy(inner: Meets, at: Place): Near | undefined {
+  const view = inner.getDimensions();
   let near: Near | undefined;
   inner.getGraph().forEachNode((key, node) => {
-    const far = farOf(at, inner.graphToViewport(node));
-    if (far <= (near?.far ?? DOT)) near = { key, far };
+    const middle = inner.graphToViewport(node);
+    const far = farOf(at, middle);
+    if (far <= (near?.far ?? DOT) && isIn(middle, view)) near = { key, far };
   });
   return near;
 }
@@ -141,6 +146,7 @@ export function giveReach(sigma: object, isOn: () => boolean): void {
     const hit = place && exact(place);
     return hit?.kind === "edge" ? hit.key : undefined;
   };
+  // In the middle of a line too, where nobody listens to lines
   const onDot = (at: Place, dot: Near, on?: Hit | null): Hit => {
     const line = on
       ? { key: on.key, isMiddle: !isFor(inner, at, dot, on.key) }

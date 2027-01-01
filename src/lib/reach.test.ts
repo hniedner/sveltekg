@@ -67,6 +67,7 @@ function drawing(
       },
     },
     internals: { pixelRatio, settings: { pickingDownSizingRatio: 2 } },
+    getDimensions: () => ({ width: WIDE, height: HIGH }),
     getGraph: () => ({
       extremities: () => ["from", "to"],
       getEdgeAttributes: () => way,
@@ -219,4 +220,15 @@ test("the middle of a line along the ranks is where it is drawn, also near the d
   expect([meets(50, 10), meets(50, 13), meets(50, 20)]).toEqual([
     ...["2", "2", "dot 0"],
   ]);
+});
+
+test("a dot that is out of view is not met from the rim, and one in view is", () => {
+  const meets = drawing(() => 0, {
+    dots: [
+      { x: -8, y: 40 },
+      { x: 20, y: 40 },
+      { x: 60, y: 84 },
+    ],
+  });
+  expect([meets(4, 40), meets(60, 78)]).toEqual(["dot 1", undefined]);
 });

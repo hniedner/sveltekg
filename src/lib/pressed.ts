@@ -31,16 +31,13 @@ export function nodeUnder(
   isBeside = false,
   line?: LineUnder,
 ): Under {
-  const pressed = line && {
-    edge: graph().getEdgeAttribute(line.key, "edge"),
-    isMiddle: line.isMiddle,
-  };
+  const edgeThen = line && graph().getEdgeAttribute(line.key, "edge");
   const now = () => {
     const node = nodeOf(graph(), key);
     if (!node) return undefined;
-    if (!pressed) return { node, isBeside };
-    const { edge, isMiddle } = pressed;
-    return { node, isBeside, line: edgeLike(graph(), edge), isMiddle };
+    if (!line) return { node, isBeside };
+    const edge = edgeLike(graph(), edgeThen!);
+    return { node, isBeside, line: { edge, isMiddle: line.isMiddle } };
   };
   return { ...now(), now };
 }
