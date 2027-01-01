@@ -1,7 +1,7 @@
 // Where a name leaves its line to be seen, and the places beside the line for one that does not.
 import { middleOf, pointsOf } from "./edge-line.js";
 import type { DrawnEdge, DrawnGraph } from "./graph.ts";
-import { boxAt, passes } from "./layout/boxes.js";
+import { boxAt, crosses, passes, type Box as Bounds } from "./layout/boxes.js";
 import type { Place } from "./layout/place.ts";
 import type { Sides } from "./names/choice.ts";
 
@@ -57,16 +57,19 @@ export function leaves(
 const isAbove = ({ x, y }: Place): boolean =>
   Math.abs(y) < 0.01 ? x > 0 : y < 0;
 
+/** A place beside a line, and the one on the line that it is beside */
+export type Beside = Place & { readonly of: Place };
+
 /**
- * The places for a name of this size beside a line of this width, above it first and where it bends outside first. Those
- * that are also beyond dots of this radius at its ends come last, as they are further away
+ * The places for a name of this size beside a line of this width, above it first and where it bends outside first. Where
+ * dots of this radius at its ends are in the way there, the same follow further away, beyond the dots
  */
 export function besides(
   line: At,
   { width, height }: Sides,
   wide: number,
   radius: number,
-): Place[] {
+): Beside[] {
   const [from, middle, to] = [0, 0.5, 1].map(line);
   const bend = {
     x: middle.x - (from.x + to.x) / 2,
@@ -87,10 +90,11 @@ export function besides(
         const half =
           (Math.abs(aside.x) * width + Math.abs(aside.y) * height) / 2;
         const by = side * way * (half + away + GAP);
-        return { x: at.x + aside.x * by, y: at.y + aside.y * by };
+        return { x: at.x + aside.x * by, y: at.y + aside.y * by, of: at };
       }),
     );
-  return [head, ...(radius > head ? [radius] : [])].flatMap(placesAt);
+  const distances = radius > head ? [head, radius] : [head];
+  return distances.flatMap(placesAt);
 }
 
 interface Draws {
@@ -98,32 +102,76 @@ interface Draws {
   graphToViewport(place: Place): Place;
 }
 
-/** The line of an edge, from each of these places on the screen to the next */
+/** The line of an edge on the screen */
 export interface Course {
   readonly key: string;
-  readonly points: readonly Place[];
+  /** All of it lies in here */
+  readonly bounds: Bounds;
+  /** From each of these to the next it is straight */
+  readonly points: () => readonly Place[];
 }
 
-/** Those of all edges but loops */
-export function coursesOf(sigma: Draws): Course[] {
+// A bent line gets no further aside than its ends are from each other
+function boundsOf(a: Place, b: Place, isBent: boolean): Bounds {
+  const more = isBent ? far(a, b) : 0;
+  return {
+    left: Math.min(a.x, b.x) - more,
+    right: Math.max(a.x, b.x) + more,
+    low: Math.min(a.y, b.y) - more,
+    high: Math.max(a.y, b.y) + more,
+  };
+}
+
+/** Those of all edges but loops. `placeOf` says where a node is on the screen */
+export function coursesOf(
+  sigma: Draws,
+  placeOf: (node: string) => Place,
+): Course[] {
   const graph = sigma.getGraph();
-  const edges = graph.filterEdges((key) => !graph.isSelfLoop(key));
-  return edges.map((key) => {
-    const [from, to] = graph
-      .extremities(key)
-      .map((node) => graph.getNodeAttributes(node));
-    const all = pointsOf(from, to, graph.getEdgeAttributes(key));
-    const points = all.flatMap((x, i) =>
-      i % 2 === 0 ? [sigma.graphToViewport({ x, y: all[i + 1] })] : [],
-    );
-    return { key, points };
-  });
+  const courseOf = (
+    key: string,
+    edge: DrawnEdge,
+    source: string,
+    target: string,
+  ): Course => {
+    let made: Place[] | undefined;
+    const pointsNow = () => {
+      const [from, to] = [source, target].map((node) =>
+        graph.getNodeAttributes(node),
+      );
+      const all = pointsOf(from, to, edge);
+      return all.flatMap((x, i) =>
+        i % 2 === 0 ? [sigma.graphToViewport({ x, y: all[i + 1] })] : [],
+      );
+    };
+    return {
+      key,
+      bounds: boundsOf(placeOf(source), placeOf(target), edge.path !== "line"),
+      points: () => (made ??= pointsNow()),
+    };
+  };
+  return graph.mapEdges(courseOf).filter(({ key }) => !graph.isSelfLoop(key));
 }
 
-/** Answers whether a line runs through this share of a box, around the middle of that */
-export function runIn(box: Box, share = 1): (course: Course) => boolean {
-  const [w, h] = [(share * box.width) / 2, (share * box.height) / 2];
-  const part = boxAt(box.x, box.y, [w, w, h, h]);
-  return ({ points }) =>
-    points.some((at, i) => i > 0 && passes(points[i - 1], at, part));
+const isApart = (a: Bounds, b: Bounds): boolean =>
+  a.right < b.left || b.right < a.left || a.high < b.low || b.high < a.low;
+
+const isAny = (
+  { points }: Course,
+  test: (from: Place, to: Place) => boolean,
+): boolean => points().some((at, i, all) => i > 0 && test(all[i - 1], at));
+
+/** Answers whether a line runs through the middle of a box, or through as much of it as is told: 1 is the whole */
+export function runsIn(box: Box, part = 0.5): (course: Course) => boolean {
+  const [w, h] = [(part * box.width) / 2, (part * box.height) / 2];
+  const inner = boxAt(box.x, box.y, [w, w, h, h]);
+  return (course) =>
+    !isApart(course.bounds, inner) &&
+    isAny(course, (from, to) => passes(from, to, inner));
 }
+
+/** Answers whether a line runs between two places */
+export const runsBetween =
+  (a: Place, b: Place): ((course: Course) => boolean) =>
+  (course) =>
+    isAny(course, (from, to) => crosses(a, b, from, to));

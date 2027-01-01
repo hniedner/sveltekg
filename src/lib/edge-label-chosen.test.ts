@@ -20,6 +20,7 @@ function inkOf(
     chosen?: string[];
     box?: string;
     share?: number;
+    asked?: () => void;
   } = {},
 ) {
   const data = {
@@ -50,7 +51,10 @@ function inkOf(
   const sigma = {
     getGraph: () => graph,
     getDimensions: () => ({ width: 800, height: 600 }),
-    graphToViewport: (place: { x: number; y: number }) => place,
+    graphToViewport(place: { x: number; y: number }) {
+      given.asked?.();
+      return place;
+    },
     getNodeState: () => ({}),
     getEdgeState: (key: string) => ({ isHovered: key === `${given.hovered}` }),
   };
@@ -195,6 +199,17 @@ test("the label of a short line stands at its other side where another line runs
   expect(ground.from([300, 200])).toBeGreaterThan(0);
 });
 
+// At this zoom the nodes are 20 pixels wide on each side, and the label stands beyond them
+test.each<[string, Spots]>([
+  ["leaves one of its nodes aslant", { x: [480, 216] }],
+  ["runs along it", { x: [480, 278], y: [200, 278] }],
+])("no other line that %s is between a short line and its label", (_, more) => {
+  const spots: Spots = { a: [300, 300], b: [380, 300], ...more };
+  const other = "y" in more ? "y>x:" : "a>x:";
+  const [ground] = grounds(spots, `a>b:part of, ${other}`, { share: 2 });
+  expect(ground.from([340, 332])).toBe(0);
+});
+
 test("the label of a short line between two others stands beside it all the same", () => {
   const spots: Spots = {
     ...{ a: [150, 180], b: [450, 180], c: [275, 200], d: [325, 200] },
@@ -239,6 +254,21 @@ test.each<[string, [number, number], [number, number], [number, number]]>([
     expect(Math.hypot(label.x - x, label.y - y)).toBeLessThan(12);
   },
 );
+
+test("the lines of thousands of edges are not worked out for the label of one", () => {
+  const spots: Spots = Object.fromEntries(
+    Array.from({ length: 2000 }, (_, i) => [
+      `n${i}`,
+      [20 * (i % 40), 12 * Math.floor(i / 40)],
+    ]),
+  );
+  const edges = Array.from({ length: 1900 }, (_, i) => `n${i}>n${i + 41}:x`);
+  const asked = vi.fn();
+  written(spots, edges.join(", "), { chosen: ["500"], asked });
+  // Each node once, and what is near
+  expect(asked.mock.calls.length).toBeGreaterThan(2000);
+  expect(asked.mock.calls.length).toBeLessThan(2500);
+});
 
 test("200 chosen lines among 5,000 nodes are read a few times each, not once for each place on them", () => {
   const spots: Spots = Object.fromEntries(
