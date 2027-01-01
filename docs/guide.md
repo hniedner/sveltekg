@@ -1140,7 +1140,7 @@ With `prefers-reduced-motion` nothing glides, and a notice stands until a `force
 ## What it costs
 
 `GraphView` adds about 31 kB to a small page that is built with Svelte (compressed), and `GraphLegend` 2 more. The drawing,
-about 156 kB, is loaded when a graph is shown, and with it the layout that the graph needs: about 9 kB for `radial` or
+about 158 kB, is loaded when a graph is shown, and with it the layout that the graph needs: about 9 kB for `radial` or
 `hierarchy` and 6 for `force`, which `auto` may stand for, and which also takes over from a layout of your own that fails.
 `grid` and `concentric` come with the drawing. A layout is loaded once for all graphs of the page. What
 [boxes](#boxes-with-their-names-inside) need, about 3 kB, is loaded the same way when a graph's data first have one, and
@@ -1161,7 +1161,7 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 export default { plugins: [shortShaders(), svelte()] };
 ```
 
-The drawing then takes about 141 kB in place of 156. It looks the same, and nothing else changes. With SvelteKit, `sveltekit()` stands there in place of `svelte()`.
+The drawing then takes about 143 kB in place of 158. It looks the same, and nothing else changes. With SvelteKit, `sveltekit()` stands there in place of `svelte()`.
 The plugin works in a build alone, not while you develop.
 
 In Safari there is one failure that no later request mends. Your bundler may put a module that two of these files share
