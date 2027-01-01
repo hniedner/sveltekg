@@ -68,11 +68,19 @@ test.each([1, 2, 3])(
   },
 );
 
-test("on a screen with 2.75 pixels to one it meets the line from each whole pixel in reach", () => {
-  const meets = drawing(row(40, 42, 2), { pixelRatio: 2.75 });
-  const all = Array.from({ length: 22 }, (_, i) => meets(50, 30 + i));
-  expect(new Set(all)).toEqual(new Set(["2"]));
-});
+test.each([2.625, 2.75, 3, 3.5])(
+  "with %f device pixels to one it meets a thin line from each whole pixel in reach, wherever that runs",
+  (pixelRatio) => {
+    const lost = Array.from({ length: 60 }, (_, i) => i + 15).flatMap((at) => {
+      const across = drawing(row(at, at + 1, 2), { pixelRatio });
+      const down = drawing((x) => row(at, at + 1, 2)(0, x), { pixelRatio });
+      return [-9, -5, 5, 9].filter(
+        (far) => !across(50, at + far) || !down(at + far, 40),
+      );
+    });
+    expect(lost).toEqual([]);
+  },
+);
 
 test("at the border of the drawing it does so too", () => {
   const meets = drawing((x) => (x < 2 ? 2 : 0));
