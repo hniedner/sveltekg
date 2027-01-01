@@ -553,7 +553,7 @@ moves anything, and an `id` that is unknown or hidden does nothing. `onedgeclick
 edge and `additive` as for a node. A click on a line is no click on the background, and a double click on it zooms. With
 `onedgeclick` the lines have the pointer cursor.
 
-A finger has room. A tap or a long press up to 22 pixels from the middle of a node is on the nearest node. With `onedgeclick`, one up to 12 pixels beside a line is else on the line, unless a larger node is nearer. The middle of a line is always the line's, so a short one between two nodes can be chosen there, or after zooming in, or by its button in the graph as text. A finger that moves from beside a node moves the view.
+A finger has room. A tap or a long press up to 22 pixels from the middle of a node is on the nearest node. With `onedgeclick`, one up to about 12 pixels beside a line is else on the line, unless a larger node is nearer. The middle of a line is always the line's, so a short one between two nodes can be chosen there, or after zooming in, or by its button in the graph as text. A long press on a line near a node asks for the line's menu in the middle of the line, and elsewhere where nodes have no menu, also without `onedgeclick`. A finger that moves from beside a node moves the view.
 
 `onedgepoint` hears of the line that the mouse or a pen is on, and of
 `undefined` when none is. Where a line stands for several edges that are alike, it hears of the first, and of the next one
@@ -1140,7 +1140,7 @@ With `prefers-reduced-motion` nothing glides, and a notice stands until a `force
 ## What it costs
 
 `GraphView` adds about 31 kB to a small page that is built with Svelte (compressed), and `GraphLegend` 2 more. The drawing,
-about 156 kB, is loaded when a graph is shown, and with it the layout that the graph needs: about 9 kB for `radial` or
+about 158 kB, is loaded when a graph is shown, and with it the layout that the graph needs: about 9 kB for `radial` or
 `hierarchy` and 6 for `force`, which `auto` may stand for, and which also takes over from a layout of your own that fails.
 `grid` and `concentric` come with the drawing. A layout is loaded once for all graphs of the page. What
 [boxes](#boxes-with-their-names-inside) need, about 3 kB, is loaded the same way when a graph's data first have one, and
@@ -1161,7 +1161,7 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 export default { plugins: [shortShaders(), svelte()] };
 ```
 
-The drawing then takes about 141 kB in place of 156. It looks the same, and nothing else changes. With SvelteKit, `sveltekit()` stands there in place of `svelte()`.
+The drawing then takes about 143 kB in place of 158. It looks the same, and nothing else changes. With SvelteKit, `sveltekit()` stands there in place of `svelte()`.
 The plugin works in a build alone, not while you develop.
 
 In Safari there is one failure that no later request mends. Your bundler may put a module that two of these files share
