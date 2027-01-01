@@ -31,10 +31,10 @@ const between = (from: Spot, to: Spot, share = 0.5): Spot => ({
   y: from.y + (to.y - from.y) * share,
 });
 
-async function open(page: Page) {
+async function open(page: Page, more = "") {
   const { errors } = watch(page);
   await page.addInitScript(hearNames);
-  await page.goto("/?case=chosen");
+  await page.goto(`/?case=chosen${more}`);
   const drawing = page.getByRole("img", { name: /^Chosen: / });
   const spots = () => spotsOf(drawing, COLOURS, ALL);
   await expect.poll(async () => Object.keys(await spots())).toEqual(ALL);
@@ -172,6 +172,44 @@ test.describe("with a finger", () => {
     await expect(list(page, "Clicks")).toHaveText([...all, "background"]);
     // No two taps on the same were a double one, which zooms
     expect(await spotsOf(drawing, COLOURS, ALL)).toEqual(home);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("with a finger on small nodes", () => {
+  test.use({ hasTouch: true });
+
+  test("a tap near a node chooses the node and not its line, and a finger that moves from there moves the view", async ({
+    page,
+  }) => {
+    const { drawing, errors, home } = await open(page, "&size=6");
+    const { a, b } = home;
+    const all: string[] = [];
+    for (const [by, on] of [
+      [18, "a"],
+      [30, "binds"],
+    ] as const) {
+      const spot = { x: a.x + by, y: a.y };
+      await finger(drawing, "start", [spot]);
+      await finger(drawing, "end", [], spot);
+      all.push(on);
+      await expect(list(page, "Clicks")).toHaveText(all);
+    }
+    const along = (x: number) => ({ x: a.x + 18 + x, y: a.y });
+    await finger(drawing, "start", [along(0)]);
+    for (const x of [20, 40, 60]) await finger(drawing, "move", [along(x)]);
+    await finger(drawing, "end", [], along(60));
+    // The one that is not under the finger goes along
+    await expect
+      .poll(async () => (await spotsOf(drawing, COLOURS, ALL)).b?.x ?? 0)
+      .toBeGreaterThan(b.x + 20);
+    const { a: left, b: right } = (await spotsOf(
+      drawing,
+      COLOURS,
+      ALL,
+    )) as Record<Id, Spot>;
+    expect(Math.abs(right.x - left.x - (b.x - a.x))).toBeLessThan(2);
+    await expect(list(page, "Clicks")).toHaveText(all);
     expect(errors).toEqual([]);
   });
 });

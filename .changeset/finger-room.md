@@ -2,4 +2,4 @@
 "@coding_doc/sveltekg": minor
 ---
 
-With `onedgeclick`, a tap with a finger up to 12 pixels beside a line chooses it. Before, the finger had to meet the line almost exactly. Of several lines the nearest counts, and where a node is nearer than any line, the tap is on the background as before. A long press opens the menu of the line in the same way, or that of the background where lines have none. The mouse works as before.
+A finger has room. A tap up to 22 pixels from the middle of a node chooses the nearest node, which makes a target of 44 pixels, and with `onedgeclick` a tap up to 12 pixels beside a line chooses the line. Before, the finger had to meet both almost exactly. A node goes before its lines, but the middle of a line is always the line's, so that a short line between two nodes can be chosen too. Where a larger node is nearer than any line, the tap is on the background as before. A long press opens the menu of the node or the line in the same way, or that of the background where they have none. A finger that comes down beside a node and moves still moves the view. The mouse works as before.

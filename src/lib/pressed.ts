@@ -13,11 +13,11 @@ export const nodeOf = (
 ): GraphNode | undefined =>
   graph.hasNode(key) ? graph.getNodeAttribute(key, "node") : undefined;
 
-/** The node with this key, which it keeps through changes of the data */
-export function nodeUnder(graph: Now, key: string): Under {
+/** The node with this key, which it keeps through changes of the data, and which may be beside the finger */
+export function nodeUnder(graph: Now, key: string, isBeside = false): Under {
   const now = () => {
     const node = nodeOf(graph(), key);
-    return node && { node };
+    return node && { node, isBeside };
   };
   return { ...now(), now };
 }

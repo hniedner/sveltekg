@@ -97,7 +97,9 @@ function listenToPresses(
   const menu = ({ event }: SigmaEventPayload, there: Under) =>
     events.onMenu(there, event.original);
   const graph = () => sigma.getGraph();
-  sigma.on("downNode", (on) => press(on, nodeUnder(graph, on.node)));
+  sigma.on("downNode", (on) =>
+    press(on, nodeUnder(graph, on.node, isBeside(on.event))),
+  );
   sigma.on("downEdge", (on) =>
     press(on, edgeUnder(graph, on.edge, isBeside(on.event))),
   );

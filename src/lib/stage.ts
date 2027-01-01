@@ -96,11 +96,16 @@ function pressing(
   drags: Pick<Presses, "onDragStart" | "onDrag">,
 ): Presses {
   const menu = (): Tell => pointer.pressed && hears.menu(pointer.pressed);
+  // Of the last event, by which the library drags: that of a pen's finger, which the pointer takes for the pen's own again
+  let isBeside = false;
   return {
     onPress(under, event, waits) {
+      isBeside = under.isBeside === true;
       pointer.press(pointOf(event), under);
       press.down(event, menu() && ((at) => menu()?.(at)));
-      press.tell(() => hears.press(pointer.pressed?.node), waits);
+      // Beside a dot it may yet move the view, which is no press of the dot
+      const mayMove = waits || (isBeside && under.node !== undefined);
+      press.tell(() => hears.press(pointer.pressed?.node), mayMove);
     },
     onAgain: () => pointer.again(),
     onFingers(event, keep, stay) {
@@ -120,7 +125,9 @@ function pressing(
       press.menu(event, isElsewhere ? hears.menu(there) : menu());
     },
     onDragStart(node, at, cancel) {
-      drags.onDragStart(press.isOther ? undefined : node, at, cancel);
+      // A finger that came down beside a dot moves the view
+      const isNone = press.isOther || isBeside;
+      drags.onDragStart(isNone ? undefined : node, at, cancel);
     },
     onDrag(...what) {
       if (!press.isStill) drags.onDrag(...what);

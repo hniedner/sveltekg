@@ -5,7 +5,7 @@
     type GraphNode,
   } from "@coding_doc/sveltekg";
 
-  // The page about lines that are chosen, pointed at and clicked, synthetic data. ?case=chosen. The nodes stand at the
+  // The page about lines that are chosen, pointed at and clicked, synthetic data. ?case=chosen, with &size= for other nodes. The nodes stand at the
   // corners of a rectangle, each in a colour of its own, so that the specs know where each line runs.
   const PLACES: Record<string, { x: number; y: number; color: string }> = {
     a: { x: 0, y: 300, color: "#d00000" },
@@ -26,7 +26,9 @@
   ];
   const layout = () => new Map(Object.entries(PLACES));
   const graphStyle = {
-    node: { size: 20 },
+    node: {
+      size: Number(new URLSearchParams(location.search).get("size") ?? 20),
+    },
     edge: { color: "#999999", width: 4 },
   };
   const nodeStyle = ({ id }: GraphNode) => ({ color: PLACES[id].color });
@@ -73,6 +75,7 @@
     {nodeStyle}
     onnodepoint={(node: GraphNode | undefined) =>
       points.push(node?.id ?? "none")}
+    onnodeclick={(node: GraphNode) => clicked.push(node.id)}
     onbackgroundclick={() => clicked.push("background")}
     onbackgroundcontextmenu={() => clicked.push("menu of the background")}
     {...ofLines}
