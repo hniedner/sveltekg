@@ -164,6 +164,12 @@ test("a node, an edge and the rest each have what the application listens to for
   expect(tells.node.mock.calls).toEqual([[node, at]]);
   expect(tells.edge.mock.calls).toEqual([[edge, at]]);
   expect(tells.background.mock.calls).toEqual([[at]]);
+  const beside = { edge, isBeside: true };
+  menuOf(beside, { ...tells, edge: undefined })!(at);
+  expect(tells.background).toHaveBeenCalledTimes(2);
+  menuOf(beside, tells)!(at);
+  expect(tells.edge).toHaveBeenCalledTimes(2);
+  expect(menuOf({ edge }, { ...tells, edge: undefined })).toBeUndefined();
   const none = { node: undefined, edge: undefined, background: undefined };
   expect([{ node }, { edge }, {}].map((on) => menuOf(on, none))).toEqual([
     undefined,

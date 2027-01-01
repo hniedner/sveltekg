@@ -74,6 +74,7 @@
     onnodepoint={(node: GraphNode | undefined) =>
       points.push(node?.id ?? "none")}
     onbackgroundclick={() => clicked.push("background")}
+    onbackgroundcontextmenu={() => clicked.push("menu of the background")}
     {...ofLines}
   />
   {#each told as [name, all] (name)}

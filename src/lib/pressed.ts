@@ -30,12 +30,12 @@ export const isSameEdge = (a: GraphEdge, b: GraphEdge): boolean =>
 const edgeLike = (graph: DrawnGraph, edge: GraphEdge): GraphEdge | undefined =>
   graph.mapEdges((_, drawn) => drawn.edge).find((one) => isSameEdge(one, edge));
 
-/** The edge with this key */
-export function edgeUnder(graph: Now, key: string): Under {
+/** The edge with this key, which may be beside the finger */
+export function edgeUnder(graph: Now, key: string, isBeside = false): Under {
   const pressed = graph().getEdgeAttribute(key, "edge");
   const now = () => {
     const edge = edgeLike(graph(), pressed);
-    return edge && { edge };
+    return edge && { edge, isBeside };
   };
-  return { edge: pressed, now };
+  return { edge: pressed, isBeside, now };
 }
