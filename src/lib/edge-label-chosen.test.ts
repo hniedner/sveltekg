@@ -225,6 +225,25 @@ test("a line that is seen on both sides of its label has it in its middle, as on
   expect([label.x, label.y]).toEqual([365, expect.closeTo(300, 0)]);
 });
 
+test.each<[string, [number, number], "x" | "y", number]>([
+  ["to the right stands above it", [370, 300], "y", -1],
+  ["to the left stands above it", [230, 300], "y", -1],
+  ["downhill stands above it", [350, 325], "y", -1],
+  ["uphill stands above it", [350, 275], "y", -1],
+  ["down stands to its right", [300, 350], "x", 1],
+  ["up stands to its right", [300, 250], "x", 1],
+])("the label of a short line that runs %s", (_, b, axis, side) => {
+  const [label] = written({ a: [300, 300], b }, "a>b:part of");
+  const middle = { x: (300 + b[0]) / 2, y: (300 + b[1]) / 2 };
+  expect(Math.sign(label[axis] - middle[axis])).toBe(side);
+});
+
+test("the label of a line with one end out of view stands on what is seen of it", () => {
+  const spots: Spots = { a: [70, 300], b: [-20, 300] };
+  const [ground] = grounds(spots, "a>b:part of");
+  expect(ground.from([37, 300])).toBe(0);
+});
+
 test("a label beside its line stays off a node that stands there", () => {
   const spots: Spots = { a: [300, 300], b: [370, 300], above: [335, 280] };
   const [ground] = grounds(spots, "a>b:part of");

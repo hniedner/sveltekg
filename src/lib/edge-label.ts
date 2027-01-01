@@ -226,8 +226,8 @@ function wayOf(
   const asideOf = ({ ways, isSeen }: NonNullable<Sideways>) => {
     const free = freeOf(ways().filter(hasRoom).filter(isSeen));
     const isItsOwn = ({ box, onLine }: Way) => {
-      const isOn = readAsOf(box, onLine);
-      return !around.courses().some((one) => one.key !== key && isOn(one));
+      const isReadAs = readAsOf(box, onLine);
+      return !around.courses().some((one) => one.key !== key && isReadAs(one));
     };
     return free.find(isItsOwn) ?? free[0];
   };
