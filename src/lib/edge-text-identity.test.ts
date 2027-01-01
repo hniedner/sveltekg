@@ -106,6 +106,18 @@ test("of edges that are alike and have each been there alone, the one that is th
   expect(clicked()).toEqual(["2"]);
 });
 
+test("the button of an edge with an id goes where one of another id takes its place in the same step", async () => {
+  const { buttons, clicked, rerender } = await open([edge("1", { id: "x" })]);
+  const [first] = buttons() as HTMLElement[];
+  first.focus();
+  await rerender({ edges: [edge("2", { id: "y" })] });
+  await tick();
+  expect(first.isConnected).toBe(false);
+  expect(document.activeElement?.matches(".skg-edge")).toBe(false);
+  await fireEvent.click(first);
+  expect(clicked()).toEqual([]);
+});
+
 test("one object that is given twice has its buttons, and no error", async () => {
   const one = edge("1");
   const { clicked } = await open([one, one]);
