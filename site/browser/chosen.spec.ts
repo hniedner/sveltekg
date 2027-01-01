@@ -150,7 +150,7 @@ test.describe("with a finger", () => {
   test("a tap a little beside a line chooses it, and one further away is on the background, as is the mouse's click there", async ({
     page,
   }) => {
-    const { drawing, errors, click, binds } = await open(page);
+    const { drawing, errors, home, click, binds } = await open(page);
     const tap = async (far: number) => {
       const spot = { x: binds.x, y: binds.y + far };
       await finger(drawing, "start", [spot]);
@@ -159,9 +159,10 @@ test.describe("with a finger", () => {
     const all: string[] = [];
     for (const [far, on] of [
       [0, "binds"],
-      [10, "binds"],
-      [-10, "binds"],
       [25, "background"],
+      [10, "binds"],
+      [25, "background"],
+      [-10, "binds"],
     ] as const) {
       await tap(far);
       all.push(on);
@@ -169,6 +170,8 @@ test.describe("with a finger", () => {
     }
     await click({ x: binds.x, y: binds.y + 10 });
     await expect(list(page, "Clicks")).toHaveText([...all, "background"]);
+    // No two taps on the same were a double one, which zooms
+    expect(await spotsOf(drawing, COLOURS, ALL)).toEqual(home);
     expect(errors).toEqual([]);
   });
 });

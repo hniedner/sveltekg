@@ -39,6 +39,11 @@ export function nearest(pixels: Uint32Array, across: number): Place[] {
   return [...first.values()].sort((a, b) => far(a) - far(b));
 }
 
+// The events that have met a line beside them
+const aside = new WeakSet<object>();
+/** Whether what an event of the library is on lies beside it, in reach of the finger */
+export const isBeside = (event: object): boolean => aside.has(event);
+
 const isFinger = (at: object): boolean =>
   "original" in at && "touches" in (at.original as Event);
 
@@ -58,22 +63,25 @@ export function giveReach(sigma: object, isOn: () => boolean): void {
     const across = 2 * reach + 1;
     const pixels = new Uint32Array(across * across);
     // As the library reckons its one pixel: from below
-    const [x, y] = [
-      Math.floor(at.x * scale),
-      Math.floor(
-        gl.drawingBufferHeight / internals.settings.pickingDownSizingRatio -
-          at.y * scale,
-      ),
-    ];
+    const high =
+      gl.drawingBufferHeight / internals.settings.pickingDownSizingRatio;
+    const [x, y] = [Math.floor(at.x * scale), Math.floor(high - at.y * scale)];
     gl.readPixels(
       ...([x - reach, y - reach, across, across] as const),
       ...([gl.RGBA, gl.UNSIGNED_BYTE] as const),
       new Uint8Array(pixels.buffer),
     );
     const [near] = nearest(pixels, across);
+    // In the middle of that pixel, or the library could round to the next
     const hit =
-      near && exact({ x: at.x + near.x / scale, y: at.y - near.y / scale });
-    return hit?.kind === "edge" ? hit : null;
+      near &&
+      exact({
+        x: (x + near.x + 0.5) / scale,
+        y: (high - y - near.y - 0.5) / scale,
+      });
+    if (hit?.kind !== "edge") return null;
+    aside.add(at);
+    return hit;
   };
   inner.getHitAtPosition = (at) =>
     exact(at) ?? (isOn() && isFinger(at) ? beside(at) : null);

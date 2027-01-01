@@ -4,6 +4,7 @@ import { Held } from "./drag.js";
 import { Gestures } from "./gestures.js";
 import { Hand } from "./hand.js";
 import { PenTouches } from "./pen-touches.js";
+import { isBeside } from "./reach.js";
 import { mendPlaces } from "./scaled.js";
 import type { SigmaEventPayload } from "sigma/types";
 import type { Drawn } from "./drawing.ts";
@@ -97,7 +98,12 @@ function listenToPresses(
     events.onMenu(there, event.original);
   const graph = () => sigma.getGraph();
   sigma.on("downNode", (on) => press(on, nodeUnder(graph, on.node)));
-  sigma.on("downEdge", (on) => press(on, edgeUnder(graph, on.edge)));
+  sigma.on("downEdge", (on) =>
+    press(on, {
+      ...edgeUnder(graph, on.edge),
+      isBeside: isBeside(on.event),
+    }),
+  );
   sigma.on("downStage", (on) => press(on, {}));
   sigma.on("rightClickNode", (on) => menu(on, { node: nodeAt(on.node) }));
   sigma.on("rightClickEdge", (on) => menu(on, { edge: edgeOf(on.edge) }));
