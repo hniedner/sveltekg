@@ -102,16 +102,21 @@ function dotBy(inner: Meets, at: Place): Near | undefined {
   return near;
 }
 
-// Whether the finger is for the dot and not for this line, if there is one. One from a node to itself has its middle elsewhere
-function isFor(inner: Meets, at: Place, { far }: Near, line?: Hit): boolean {
+// Whether the finger is for the dot and not for this line, if there is one. Of a line that bends the way along is that
+// between its ends. One from a node to itself has its middle elsewhere
+function isFor(inner: Meets, at: Place, { far }: Near, line?: Near): boolean {
   if (!line) return true;
   const graph = inner.getGraph();
   const [from, to] = graph
     .extremities(line.key)
     .map((key) => inner.graphToViewport(graph.getNodeAttributes(key)));
-  if (farOf(from, to) === 0) return far <= REACH;
-  const middle = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
-  return far <= NEARER * farOf(at, middle);
+  const [x, y] = [to.x - from.x, to.y - from.y];
+  const long = Math.hypot(x, y);
+  if (long === 0) return far <= REACH;
+  const along =
+    ((at.x - (from.x + to.x) / 2) * x + (at.y - (from.y + to.y) / 2) * y) /
+    long;
+  return far <= NEARER * Math.hypot(along, line.far);
 }
 
 /**
@@ -122,18 +127,24 @@ export function giveReach(sigma: object, isOn: () => boolean): void {
   const inner = sigma as Meets;
   const given = inner.getHitAtPosition;
   const exact = (at: Place) => given.call(inner, at);
-  const lineBy = (at: Place): Hit | undefined => {
-    const near = isOn() && around(inner, at);
-    const hit = near ? exact(near) : undefined;
-    return hit?.kind === "edge" ? hit : undefined;
+  const lineBy = (at: Place): Near | undefined => {
+    const place = around(inner, at);
+    const hit = place && exact(place);
+    return hit?.kind === "edge"
+      ? { key: hit.key, far: farOf(at, place!) }
+      : undefined;
   };
-  // `on`: the line under the finger
-  const beside = (at: Place, on?: Hit | null): Hit | undefined => {
-    const line = on ?? lineBy(at);
+  const near = (at: Place, line: Near | undefined): Hit | undefined => {
     const dot = dotBy(inner, at);
-    const isDot = dot && isFor(inner, at, dot, line);
-    const hit = isDot ? { kind: "node", key: dot.key } : line;
-    if (hit !== on) aside.add(at);
+    return dot && isFor(inner, at, dot, line)
+      ? { kind: "node", key: dot.key }
+      : line && { kind: "edge", key: line.key };
+  };
+  // `on`: the line under the finger, which is then the nearest of all
+  const beside = (at: Place, on?: Hit | null): Hit | null | undefined => {
+    const hit = near(at, isOn() ? lineBy(at) : undefined);
+    if (!hit || hit.kind === on?.kind) return on;
+    aside.add(at);
     return hit;
   };
   inner.getHitAtPosition = (at) => {

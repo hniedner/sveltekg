@@ -551,7 +551,11 @@ Lines are chosen and pointed at as nodes are. `selectedEdges` takes the `id`s of
 of one whose line looks as if the pointer were over it. Both lines are drawn over the others, with their names. Neither
 moves anything, and an `id` that is unknown or hidden does nothing. `onedgeclick` hears of a click or a tap on a line, with your
 edge and `additive` as for a node. A click on a line is no click on the background, and a double click on it zooms. With
-`onedgeclick` the lines have the pointer cursor, and a finger has room: a tap or a long press up to 22 pixels from the middle of a node is on the nearest node, and else one up to 12 pixels beside a line is on the line. The middle of a line is always the line's, so a short one between two nodes can be chosen there, or after zooming in, or by its button in the graph as text. A finger that moves from beside a node moves the view. `onedgepoint` hears of the line that the mouse or a pen is on, and of
+`onedgeclick` the lines have the pointer cursor.
+
+A finger has room. A tap or a long press up to 22 pixels from the middle of a node is on the nearest node. With `onedgeclick`, one up to 12 pixels beside a line is else on the line, unless a larger node is nearer. The middle of a line is always the line's, so a short one between two nodes can be chosen there, or after zooming in, or by its button in the graph as text. A finger that moves from beside a node moves the view.
+
+`onedgepoint` hears of the line that the mouse or a pen is on, and of
 `undefined` when none is. Where a line stands for several edges that are alike, it hears of the first, and of the next one
 once that is hidden. A node over a line wins. A finger does not count, and the keyboard does not reach lines: it has the
 buttons in the [graph as text](#keyboard-and-text).

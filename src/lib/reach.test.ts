@@ -180,3 +180,22 @@ test("the corners of the square that is read are out of reach", () => {
   pixels[2] = 7;
   expect(nearest(pixels, 5)).toEqual([{ x: 0, y: -2 }]);
 });
+
+test("on a line that nobody listens to, the dot has its room there too, and further away the line is met as ever", () => {
+  const ends = [MIDDLE, { x: 80, y: 41 }] as const;
+  const meets = drawing(LINE, { dots: ends, ends, isOn: false });
+  expect([64, 66].map((x) => meets(x, 41))).toEqual(["dot 0", "dot 1"]);
+  expect(meets(20, 41)).toBe("2");
+});
+
+test("the middle of a line that bends is where it is drawn, beside a dot that stands between its ends", () => {
+  const bent = (x: number, y: number) => row(58, 60, 2)(x, y);
+  const ends = [
+    { x: 10, y: 41 },
+    { x: 90, y: 41 },
+  ] as const;
+  const meets = drawing(bent, { dots: [MIDDLE], ends });
+  expect([meets(50, 59), meets(50, 62), meets(50, 50)]).toEqual([
+    ...["2", "2", "dot 0"],
+  ]);
+});
