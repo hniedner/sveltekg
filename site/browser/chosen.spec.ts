@@ -176,6 +176,19 @@ test.describe("with a finger", () => {
   });
 });
 
+test("a long press a little beside a line that has no menu asks for that of the background", async ({
+  page,
+}) => {
+  const { drawing, errors, binds } = await open(page);
+  const spot = { x: binds.x, y: binds.y + 10 };
+  await finger(drawing, "start", [spot]);
+  await expect(list(page, "Clicks")).toHaveText(["menu of the background"]);
+  await finger(drawing, "end", [], spot);
+  await settle(page);
+  await expect(list(page, "Clicks")).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
 test("quick clicks on two lines are one on each, and the view stays", async ({
   page,
 }) => {
