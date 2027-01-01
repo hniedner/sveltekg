@@ -1,5 +1,14 @@
 // The labels of the hovered edge, the pointed one and the chosen ones. All of them would cover the graph.
-import { besides, leaves, lineOf, type Box } from "./beside-line.js";
+import {
+  besides,
+  coursesOf,
+  leaves,
+  lineOf,
+  readAsOf,
+  type Beside,
+  type Box,
+  type Course,
+} from "./beside-line.js";
 import { middleOf, tipOf } from "./edge-line.js";
 import type { DrawnGraph } from "./graph.ts";
 import { inside, isIn, roomIn } from "./in-view.js";
@@ -24,6 +33,8 @@ const SHARES = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8];
 const LONG = 160;
 // So many of the chosen ones are tried in each picture: more have no room beside each other, and a table may choose all
 const MOST = 200;
+// Among more edges than these all names stand on their lines: to look at each frame for others beside them takes too long
+const CROWD = 5000;
 // The names of relations often have their words joined like this
 const WORDS = /[^\s_]*[\s_]+|[^\s_]+$/g;
 
@@ -73,6 +84,7 @@ function dotOf(sigma: Seen, share: number, key: string) {
   const node = sigma.getGraph().getNodeAttributes(key);
   const { box } = node;
   return {
+    key,
     ...sigma.graphToViewport(node),
     r: radiusIn(sigma, key, share),
     sides: box && { width: box.w * share, height: box.h * share },
@@ -107,55 +119,65 @@ interface Around {
   readonly pen: Pen;
   readonly share: number;
   readonly dots: readonly Dot[];
+  /** Made once it is asked for */
+  readonly courses: () => readonly Course[];
 }
 
 interface Way {
   readonly lines: string[];
   readonly at: Place;
   readonly box: Box;
+  /** The place on its line that it belongs to */
+  readonly onLine: Place;
 }
 
 // The ways to write a name at the places that there are for one of its size, the best first
 function waysOf(
   { sigma, pen }: Around,
   label: string,
-  placesFor: (tag: Sides) => readonly Place[],
+  placesFor: (tag: Sides) => readonly (Place | Beside)[],
 ): Way[] {
   const view = sigma.getDimensions();
   return blocksOf(label, pen, view).flatMap((lines) => {
     const tag = pen.tagOf(lines);
     return placesFor(tag).map((place) => {
       const at = inside(place, view, tag.width, tag.height);
-      return { lines, at, box: { ...at, ...tag } };
+      const onLine = "onLine" in place ? place.onLine : place;
+      return { lines, at, box: { ...at, ...tag }, onLine };
     });
   });
 }
 
 // The ways to write it beside its line, and whether a name leaves enough of that to be seen. Undefined where its name has
-// its place in any case: on a loop, which is seen around it, and on a line of which the view has only a part
+// its place in any case: on a loop, which is seen around it, on a line of which the view has only a part, and among very many
 function besideOf(around: Around, key: string, label: string) {
   const { sigma, share } = around;
   const graph = sigma.getGraph();
   const ends = graph.extremities(key).map((one) => dotOf(sigma, share, one));
   const view = sigma.getDimensions();
-  if (graph.isSelfLoop(key) || !ends.every((end) => isIn(end, view))) return;
+  const hasItsPlace = graph.size > CROWD || graph.isSelfLoop(key);
+  if (hasItsPlace || !ends.every((end) => isIn(end, view))) return;
   const edge = graph.getEdgeAttributes(key);
   const line = lineOf(ends[0], ends[1], edge);
   // The library draws lines twice as wide as it reckons
   const wide = 2 * edge.width * share;
+  // Beyond a box its name would stand too far away from the line
+  const radius = Math.max(...ends.map(({ r, sides }) => (sides ? 0 : r)));
   const isLeft = leaves(line, (at) => ends.some((end) => covers(end, at)));
   return {
     isSeen: ({ box }: Way) => isLeft(box),
     // One that has to be moved into the view would stand away from the line
     ways: () =>
       waysOf(around, label, (tag) =>
-        besides(line, tag, wide).filter((at) => {
+        besides(line, tag, wide, radius).filter((at) => {
           const { x, y } = inside(at, view, tag.width, tag.height);
           return x === at.x && y === at.y;
         }),
       ),
   };
 }
+
+type Sideways = ReturnType<typeof besideOf>;
 
 // Of a loop its tip, of any other line its middle
 function middleIn({ sigma, share }: Around, key: string): Place {
@@ -186,7 +208,8 @@ function boundsOf(ways: readonly Way[]): Box {
   return { x, y, width, height };
 }
 
-// On its edge in view or beside it, over no other name. The best covers no dot and leaves its line to be seen
+// On its edge in view or beside it, over no other name. The best covers no dot and leaves its line to be seen. Where it
+// would be read as the name of another line beside its own, it rather covers that
 function wayOf(
   around: Around,
   key: string,
@@ -195,20 +218,26 @@ function wayOf(
   taken: readonly Box[],
 ): Way | undefined {
   const hasRoom = ({ box }: Way) => !taken.some((other) => lieOver(box, other));
-  // The first that covers no dot. Of thousands only a few are near
+  // Those that cover no dot. Of thousands only a few are near
   const freeOf = (ways: readonly Way[]) => {
-    if (ways.length === 0) return;
+    if (ways.length === 0) return [];
     const all = boundsOf(ways);
     const near = around.dots.filter((dot) => covers(dot, all));
-    return ways.find(({ box }) => !near.some((dot) => covers(dot, box)));
+    return ways.filter(({ box }) => !near.some((dot) => covers(dot, box)));
+  };
+  const asideOf = ({ ways, isSeen }: NonNullable<Sideways>) => {
+    const free = freeOf(ways().filter(hasRoom).filter(isSeen));
+    const isItsOwn = ({ box, onLine }: Way) => {
+      const isReadAs = readAsOf(box, onLine);
+      return !around.courses().some((one) => one.key !== key && isReadAs(one));
+    };
+    return free.find(isItsOwn);
   };
   const open = waysOf(around, label, () => places).filter(hasRoom);
   const beside = besideOf(around, key, label);
   const best =
-    beside &&
-    (freeOf(open.filter(beside.isSeen)) ??
-      freeOf(beside.ways().filter(hasRoom).filter(beside.isSeen)));
-  return best ?? freeOf(open) ?? open[0];
+    beside && (freeOf(open.filter(beside.isSeen))[0] ?? asideOf(beside));
+  return best ?? freeOf(open)[0] ?? open[0];
 }
 
 function writeEdge(
@@ -243,7 +272,13 @@ export function writeEdges(
   const keys = new Set(all.slice(0, MOST).filter((key) => graph.hasEdge(key)));
   if (keys.size === 0) return;
   const dots = graph.mapNodes((key) => dotOf(sigma, share, key));
-  const around = { sigma, pen, share, dots };
+  let made: Course[] | undefined;
+  const coursesNow = () => {
+    const at = new Map(dots.map((dot) => [dot.key, dot]));
+    return coursesOf(sigma, (node) => at.get(node)!);
+  };
+  const courses = () => (made ??= coursesNow());
+  const around = { sigma, pen, share, dots, courses };
   const taken: Box[] = [];
   keys.forEach((key) => writeEdge(around, key, taken, key === hovered));
 }

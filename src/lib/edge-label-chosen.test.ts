@@ -11,11 +11,17 @@ withFonts();
 
 type Spots = Record<string, [number, number]>;
 
-// Places are in pixels of a view of 800 by 600. Edges are written "a>b:label"
+// Places are in pixels of a view of 800 by 600, in the graph with y growing upwards. Edges are written "a>b:label"
 function inkOf(
   spots: Spots,
   edges: string,
-  given: { hovered?: number; chosen?: string[]; box?: string } = {},
+  given: {
+    hovered?: number;
+    chosen?: string[];
+    box?: string;
+    share?: number;
+    asked?: () => void;
+  } = {},
 ) {
   const data = {
     nodes: Object.keys(spots).map((id) => ({ id, label: "" })),
@@ -25,7 +31,7 @@ function inkOf(
     }),
   };
   const places = new Map(
-    Object.entries(spots).map(([id, [x, y]]) => [id, { x, y }]),
+    Object.entries(spots).map(([id, [x, y]]) => [id, { x, y: -y }]),
   );
   const graph = toGraph(data, resolveStyles(data, {}), places, new Keys());
   if (given.box)
@@ -45,12 +51,15 @@ function inkOf(
   const sigma = {
     getGraph: () => graph,
     getDimensions: () => ({ width: 800, height: 600 }),
-    graphToViewport: (place: { x: number; y: number }) => place,
+    graphToViewport(place: { x: number; y: number }) {
+      given.asked?.();
+      return { x: place.x, y: -place.y };
+    },
     getNodeState: () => ({}),
     getEdgeState: (key: string) => ({ isHovered: key === `${given.hovered}` }),
   };
   const chosen = given.chosen ?? graph.edges().sort();
-  writeEdges(sigma as never, pen, 0.5, chosen);
+  writeEdges(sigma as never, pen, given.share ?? 0.5, chosen);
   return drawn();
 }
 
@@ -163,10 +172,86 @@ test.each<[string, [number, number]]>([
   },
 );
 
+test.each([0.5, 1, 1.01, 1.5, 2])(
+  "the label of a short line covers neither it nor its nodes at a zoom of %d, where these are so much larger",
+  (share) => {
+    const [a, b]: [number, number][] = [
+      [300, 300],
+      [380, 300],
+    ];
+    const [ground] = grounds({ a, b }, "a>b:part of", { share });
+    const far = Math.min(...along(a, b).map(ground.from));
+    expect(far).toBeGreaterThan(0);
+    expect(far).toBeLessThan(10 * share + 8);
+    expect(Math.min(ground.from(a), ground.from(b))).toBeGreaterThan(
+      10 * share,
+    );
+  },
+);
+
+test("the label of a short line stands at its other side where another line runs through the first", () => {
+  const spots: Spots = {
+    ...{ a: [150, 180], b: [450, 180] },
+    ...{ c: [275, 200], d: [325, 200] },
+  };
+  const [ground] = grounds(spots, "a>b:, c>d:part of");
+  expect(ground.from([300, 180])).toBeGreaterThan(0);
+  expect(ground.from([300, 200])).toBeGreaterThan(0);
+});
+
+// At this zoom the nodes are 20 pixels wide on each side, and the label stands beyond them
+test.each<[string, Spots]>([
+  ["leaves one of its nodes aslant", { x: [480, 216] }],
+  ["runs along it", { x: [480, 278], y: [200, 278] }],
+])("no other line that %s is between a short line and its label", (_, more) => {
+  const spots: Spots = { a: [300, 300], b: [380, 300], ...more };
+  const other = "y" in more ? "y>x:" : "a>x:";
+  const [ground] = grounds(spots, `a>b:part of, ${other}`, { share: 2 });
+  expect(ground.from([340, 332])).toBe(0);
+});
+
+test.each([50, 60, 80, 100])(
+  "of three lines between two nodes %d pixels apart, the one in the middle has its label on itself, not beyond another",
+  (long) => {
+    const spots: Spots = { a: [300, 300], b: [300 + long, 300] };
+    const edges = "a>b:eats, a>b:fears, b>a:hunts";
+    const [ground] = grounds(spots, edges, { chosen: ["1"], share: 0.3 });
+    expect(ground.from([300 + long / 2, 300])).toBe(0);
+  },
+);
+
+test("the label of a short line with another on each side stands on its own, as it would be read as theirs beside it", () => {
+  const spots: Spots = {
+    ...{ a: [150, 180], b: [450, 180], c: [275, 200], d: [325, 200] },
+    ...{ e: [150, 220], f: [450, 220] },
+  };
+  const [ground] = grounds(spots, "a>b:, c>d:part of, e>f:");
+  expect(ground.from([300, 200])).toBe(0);
+});
+
 test("a line that is seen on both sides of its label has it in its middle, as one of a little more than its width", () => {
   const spots: Spots = { a: [300, 300], b: [430, 300] };
   const [label] = written(spots, "a>b:part of");
   expect([label.x, label.y]).toEqual([365, expect.closeTo(300, 0)]);
+});
+
+test.each<[string, [number, number], "x" | "y", number]>([
+  ["to the right stands above it", [370, 300], "y", -1],
+  ["to the left stands above it", [230, 300], "y", -1],
+  ["downhill stands above it", [350, 325], "y", -1],
+  ["uphill stands above it", [350, 275], "y", -1],
+  ["down stands to its right", [300, 350], "x", 1],
+  ["up stands to its right", [300, 250], "x", 1],
+])("the label of a short line that runs %s", (_, b, axis, side) => {
+  const [label] = written({ a: [300, 300], b }, "a>b:part of");
+  const middle = { x: (300 + b[0]) / 2, y: (300 + b[1]) / 2 };
+  expect(Math.sign(label[axis] - middle[axis])).toBe(side);
+});
+
+test("the label of a line with one end out of view stands on what is seen of it", () => {
+  const spots: Spots = { a: [70, 300], b: [-20, 300] };
+  const [ground] = grounds(spots, "a>b:part of");
+  expect(ground.from([37, 300])).toBe(0);
 });
 
 test("a label beside its line stays off a node that stands there", () => {
@@ -198,6 +283,34 @@ test.each<[string, [number, number], [number, number], [number, number]]>([
     expect(Math.hypot(label.x - x, label.y - y)).toBeLessThan(12);
   },
 );
+
+test("the lines of thousands of edges are not worked out for the label of one", () => {
+  const spots: Spots = Object.fromEntries(
+    Array.from({ length: 2000 }, (_, i) => [
+      `n${i}`,
+      [20 * (i % 40), 12 * Math.floor(i / 40)],
+    ]),
+  );
+  const edges = Array.from({ length: 1900 }, (_, i) => `n${i}>n${i + 41}:x`);
+  const asked = vi.fn();
+  written(spots, edges.join(", "), { chosen: ["500"], asked });
+  // Each node once, and what is near
+  expect(asked.mock.calls.length).toBeGreaterThan(2000);
+  expect(asked.mock.calls.length).toBeLessThan(2500);
+});
+
+test("among very many edges the label of a short line stands on it, as a look at all others would take too long", () => {
+  const spots: Spots = {
+    ...{ a: [150, 180], b: [450, 180] },
+    ...{ c: [275, 200], d: [325, 200], far: [700, 500], off: [760, 500] },
+  };
+  const more = Array.from({ length: 4999 }, (_, i) => `, far>off:${i}`);
+  const placeOf = (edges: string) =>
+    grounds(spots, edges, { chosen: ["1"] })[0].from([300, 200]);
+  const edges = "a>b:, c>d:part of";
+  expect(placeOf(edges + more.slice(1).join(""))).toBeGreaterThan(0);
+  expect(placeOf(edges + more.join(""))).toBe(0);
+});
 
 test("200 chosen lines among 5,000 nodes are read a few times each, not once for each place on them", () => {
   const spots: Spots = Object.fromEntries(
