@@ -35,7 +35,7 @@ On a phone, nodes and lines can now be chosen with a finger. The name of a chose
 
 - Those of 0.5.0 still hold, except that a finger no longer has to meet a line almost exactly. In a crowded graph the name of a chosen line can still cover the line or the name of a node, and the overview map can cover a node that stands in its corner.
 - Two nodes that are closer than about 24 pixels are hard to tell apart with a finger, and so is a line between them. Zoom in, or use the graph as text.
-- The finger's room was tried by hand on one phone (iPhone 16 Pro Max, Safari), and in emulated phones otherwise. The long press was not tried by hand.
+- The finger's room and the long press were tried by hand on one phone only (an iPhone 16 Pro Max), and in emulated phones otherwise.
 
 ## 0.5.0
 
