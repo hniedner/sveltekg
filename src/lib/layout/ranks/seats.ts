@@ -92,6 +92,13 @@ export function apart(net: Net, nodes: readonly number[]) {
   return seated(net, [...without(nodes, groups), ...groups]);
 }
 
+/** Each node on a seat of its own, for boxes: they stay in their order, whether others are under them or not */
+export const single = (net: Net, nodes: readonly number[]) =>
+  seated(
+    net,
+    nodes.map((node) => [node]),
+  );
+
 /** All leaves that one node holds beside the line of that, for ranks that lie one below the other */
 export function hanging(net: Net, nodes: readonly number[]) {
   const { up, rank } = net;

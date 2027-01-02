@@ -4,6 +4,12 @@ import type { Lines } from "../drawn.ts";
 import { RADIUS, type Seen } from "../seen.js";
 import { BESIDE, largestOf, type Reach, type Side } from "./form.js";
 
+/** The sides of a box, in pixels at 1:1 */
+export interface BoxSides {
+  readonly w: number;
+  readonly h: number;
+}
+
 /** What names are measured by, by the number of their node */
 export interface Names {
   readonly seen: Seen;
@@ -11,6 +17,8 @@ export interface Names {
   readonly count: number;
   /** All of a name, on so many lines as even as may be */
   readonly wide: (node: number, lines: Lines) => number;
+  /** The nodes that are boxes, where there are any: the graph is drawn to scale then */
+  readonly boxes?: readonly (BoxSides | undefined)[] | undefined;
 }
 
 /** How the names of a graph are laid out */

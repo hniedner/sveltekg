@@ -55,12 +55,18 @@ interface Hears {
 
 // The names as the drawing writes them, and the size of the view
 const seenIn =
-  (ruler: () => Ruler, size: ReturnType<typeof sizing>) =>
+  (
+    ruler: () => Ruler,
+    size: ReturnType<typeof sizing>,
+    { requests }: Pick<Positions, "requests">,
+  ) =>
   ({ nodes }: GraphData, isGrown: boolean): Seen => {
     const pen = ruler();
     const view = isGrown ? size.grown() : size.anew();
     const letters = lettersOf(nodes.length, view, pen.font);
-    return { width: pen.width, line: pen.height, view, letters };
+    const { width, height: line } = pen;
+    const { boxes } = requests.room;
+    return { width, line, view, letters, boxes };
   };
 
 type Presses = Omit<DrawingEvents, "onLost" | "onRestored" | "isStill">;
@@ -182,7 +188,7 @@ export function start(
       // Before the drawing, which so has the new places when it fits them into the size
       const size = sizing(element, rested(element, positions, hears));
       leaveSize = size.end;
-      positions.seen = seenIn(() => own!.ruler(), size);
+      positions.seen = seenIn(() => own!.ruler(), size, positions);
       own = createDrawing(
         element,
         {

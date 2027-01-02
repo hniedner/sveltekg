@@ -81,6 +81,16 @@ function stoodAside(
   });
 }
 
+// The names, and the nodes that are boxes
+function measured({ nodes }: GraphData, seen: Seen) {
+  const { boxes } = seen;
+  const labels = nodes.map(({ label }) => written(label));
+  return {
+    ...namesOf(labels, seen),
+    boxes: boxes && nodes.map(({ id }) => boxes.of(id)),
+  };
+}
+
 // All islands drawn the same way: as asked, or as the largest is seen best
 function draw(
   { all, net }: Islands,
@@ -89,8 +99,7 @@ function draw(
   before: Places | undefined,
   direction: Direction | undefined,
 ) {
-  const labels = data.nodes.map(({ label }) => written(label));
-  const names = namesOf(labels, seen);
+  const names = measured(data, seen);
   let lies = direction && isLying(direction);
   const isFolded = lies !== true && isNarrow(net, names, USUAL);
   const start = startOf(net, stoodAside(data, before, isFolded, lies));
@@ -209,6 +218,7 @@ export function drawHierarchy(
     ...placed,
     apart,
     direction: wanted ?? (lies ? "RL" : "BT"),
+    boxes: seen.boxes?.key,
     lines: arched(data, { ...placed, lines, apart }, isDown(direction)),
   };
 }

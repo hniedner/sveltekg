@@ -8,6 +8,17 @@ export interface Seen {
   readonly view: { readonly width: number; readonly height: number };
   /** The share of their size that letters have where the graph is whole; closer they soon have all of it */
   readonly letters?: number;
+  /** Of a graph that has any */
+  readonly boxes?: Boxes | undefined;
+}
+
+export interface Boxes {
+  /** The sides of a node that is a box, in pixels at 1:1, by its id */
+  readonly of: (
+    id: string,
+  ) => { readonly w: number; readonly h: number } | undefined;
+  /** What tells one set of sizes from another */
+  readonly key: string;
 }
 
 /** Without a browser */

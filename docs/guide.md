@@ -216,7 +216,13 @@ and `color`, `borderColor` and `borderWidth` hold as for any node:
 - `color: "#00000000"` with `borderWidth: 0` is text alone. A fill that is not opaque is drawn over the colour of the
   drawing, so no line shows through a box. Lines, arrow heads and the strokes of a relation that does not hold end at its
   edge.
-- **The built-in layouts draw boxes but give them no room**: they may overlap. A [layout of your own](#a-layout-of-your-own)
+- **`hierarchy` gives boxes their room with `direction: "LR"` or `"RL"`**: no two overlap, every line leaves a box at the
+  middle of its side and comes to the next box there, none runs behind another box, and the nodes under the same one stand in
+  the order of your data where no lines cross for it. In a view that is too narrow for two ranks beside each other, as on a phone,
+  use `direction: "TB"`: all boxes then stand in one column, each under its parent and a step further in, with the lines beside them.
+  The drawing does not grow with the graph: one higher than the view is shown smaller, so set `--skg-height` by the number of
+  your nodes.
+- **In the other cases the built-in layouts give boxes no room**: they may overlap. A [layout of your own](#a-layout-of-your-own)
   is told each size by `room.sizeOf(id)`, and `room.view`: what can be seen whole at 1:1. Its places are pixels at 1:1.
   It is asked again when the size of a box changes, as with another name, note or font, and when the view gets another
   width, not another height, so that you may set the height by what you answered. The view then shows the whole graph

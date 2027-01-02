@@ -26,6 +26,8 @@ export interface Put {
   readonly wide: Reach;
   /** Where the edge to it goes over, along the ranks, if not between the ranks */
   readonly hook?: readonly [from: number, to: number];
+  /** How far it reaches up and down, where a graph has boxes */
+  readonly high?: Reach;
 }
 
 /** The seats and their order in each rank */

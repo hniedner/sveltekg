@@ -13,12 +13,14 @@ import {
   type Put,
   type Reach,
 } from "./form.js";
+import { ARROW } from "./boxed.js";
+import { boxedRows } from "./boxed-rows.js";
 import type { Line } from "../line.ts";
-import type { Names } from "./names.ts";
+import type { BoxSides, Names } from "./names.ts";
 import type { Net } from "./net.ts";
 import { begin, order } from "./order.js";
 import { asideOf } from "./places.js";
-import { apart, hanging } from "./seats.js";
+import { apart, hanging, single } from "./seats.js";
 import { outlineOf, pairOf, type Parents } from "./outline.js";
 import {
   draft,
@@ -90,12 +92,28 @@ type Laid = Pick<Island, "isLying" | "along" | "parents"> & {
   readonly round: ReadonlyMap<string, number>;
 };
 
-function finish(laid: Laid, { net: { rank }, seen }: Asks): Island {
+// Of a way so long, what goes straight into a box: up to its middle, where the line ends, and the head of the arrow
+const MOST_EVEN = 0.75;
+const evenInto = (box: BoxSides | undefined, long: number) =>
+  box && { even: Math.min(MOST_EVEN, (box.w / 2 + ARROW) / Math.abs(long)) };
+
+const runOf = (
+  run: { readonly from: number; readonly to: number },
+  isLying: boolean,
+  box: BoxSides | undefined,
+  long: number,
+): Line =>
+  isLying
+    ? { along: "x", ...run, ...evenInto(box, long) }
+    : { along: "y", ...run };
+
+function finish(laid: Laid, { net: { rank }, seen, boxes }: Asks): Island {
   const { isLying, ways, wider, along, parents, round } = laid;
   const puts = laid.puts.map((put) => ({ ...put, aside: wider * put.aside }));
   // Side by side a name may stand over its node
   const high = RADIUS + 2 * FREE + seen.line;
-  const reach = ({ wide }: Put): Reach => (isLying ? [high, high] : wide);
+  const reach = ({ wide, high: own = [high, high] }: Put): Reach =>
+    isLying ? own : wide;
   const [least, most] = endsOf([
     ...round.values(),
     ...puts.map((put) => put.aside - reach(put)[0]),
@@ -118,7 +136,7 @@ function finish(laid: Laid, { net: { rank }, seen }: Asks): Island {
     const [first, last] = endsOf(
       crossing.map((at) => (at - from.along) / long),
     );
-    return { along: isLying ? "x" : "y", from: first, to: last };
+    return runOf({ from: first, to: last }, isLying, boxes?.[target], long);
   };
   return { isLying, spots, parents, line, along, aside: most - least };
 }
@@ -161,18 +179,29 @@ function roomier(tried: Tried, scale: number): Float64Array {
   return at;
 }
 
-function inRanks(tried: Tried, { net }: Asks): Laid {
-  const { ranked, form, isLying } = tried;
+// So far apart that the view is filled
+function spread(tried: Tried) {
+  const { form, ways, isLying } = tried;
   const { longer, wider } = spare(tried);
-  const { along: least, end } = ranksAlong(form, tried.ways);
+  const { along: least, end } = ranksAlong(form, ways);
   const [first, last] = endsOf(least);
   const scale = Math.min(1, tried.along, tried.aside);
   const isRoomier = scale < (isLying ? 1 : HALF) && scale > TINY;
   const at = isRoomier ? roomier(tried, scale) : tried.at;
   // Side by side names have the same size at that scale, and room for it first. Else all is as much farther apart
   const rungs = isLying
-    ? ranksAlong(form, tried.ways, (longer - 1) * (last - first), 1 / scale)
-    : ranksAlong(form, tried.ways, (longer - 1) * end, longer);
+    ? ranksAlong(form, ways, (longer - 1) * (last - first), 1 / scale)
+    : ranksAlong(form, ways, (longer - 1) * end, longer);
+  return { at, rungs, wider };
+}
+
+function inRanks(tried: Tried, { net, boxes }: Asks): Laid {
+  const { ranked, form, isLying } = tried;
+  // With boxes names are to scale: farther apart nothing would be seen better
+  const { at, rungs, wider } =
+    isLying && boxes
+      ? { at: tried.at, rungs: ranksAlong(form, tried.ways), wider: 1 }
+      : spread(tried);
   const puts = putAll(ranked, form, at, rungs);
   const parents = parentsOf(net, puts);
   const { ways, end: along } = rungs;
@@ -220,6 +249,10 @@ function inRows(tried: Tried, asks: Asks): Laid {
     .map(({ nodes }, seat) => ({ nodes, at: at[seat] }))
     .sort((a, b) => a.at - b.at)
     .flatMap(({ nodes }) => nodes);
+  if (asks.boxes) {
+    const rows = boxedRows(asks, order, parents);
+    return { ...rows, isLying: false, wider: 1, parents, ways: [] };
+  }
   const outline = outlineOf(asks, order, parents);
   const { longer, wider } = spare({
     ...outline,
@@ -246,6 +279,11 @@ function inRows(tried: Tried, asks: Asks): Laid {
   return { isLying: false, puts, wider, parents, ways: [], round, along: last };
 }
 
+const seatsFor = ({ boxes }: Asks, lies: boolean) => {
+  if (!lies) return hanging;
+  return boxes ? single : apart;
+};
+
 /** Drawn side by side or one below the other, as asked or as it is seen the largest; or `folded` into one column */
 export function island(
   asks: Asks,
@@ -258,7 +296,7 @@ export function island(
   const drafts = [true, false]
     .filter((lies) => (isFolded ? lies : (isLying ?? lies) === lies))
     .flatMap((lies) => {
-      const seats = (lies ? apart : hanging)(net, nodes);
+      const seats = seatsFor(asks, lies)(net, nodes);
       return rough({ seats, order: begin(seats, start) }, asks, lies);
     });
   const best = largest(drafts, nodes.length);

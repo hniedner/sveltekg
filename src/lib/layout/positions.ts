@@ -16,6 +16,7 @@ import { UNSEEN, type Seen } from "./seen.js";
 import {
   asBefore,
   dropGone,
+  isFor,
   isOtherForm,
   glideOf,
   movedOn,
@@ -32,7 +33,7 @@ import {
   stays,
   type State,
 } from "./state.js";
-import { middle, RANKED, readsTypes, sameShape } from "./wanted.js";
+import { middle, RANKED } from "./wanted.js";
 
 export type { Arrangement } from "./state.ts";
 
@@ -243,7 +244,7 @@ export class Positions {
       return this.#layOut(data, name, options);
     const next = asBefore(last, data);
     const active = last.active!;
-    if (!sameShape(last.data, next, readsTypes(active))) {
+    if (!isFor(last, next, this.requests.room.boxes)) {
       const positions = this.#layOutAgain(last, active, next, options);
       return { positions, fit: isOtherForm(last, this.#state!) };
     }

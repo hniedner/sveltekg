@@ -79,14 +79,29 @@ function awayFrom({ x, y }: Place, line: Points): number {
   return least;
 }
 
+// Where boxes stand in one column a line has turned in to its box, and has left those that go on down beside it, so many
+// units after the corner: before the line that comes out of the box
+const TURNED = 15;
+
+function turned(round: number, from: Place, to: Place): number {
+  const high = Math.abs(to.y - from.y);
+  const out = round * high;
+  return (out + high + TURNED) / (2 * out + high + to.x - from.x);
+}
+
 // Along ranks in the bent part and half way of what is straight on each side of it, but not so near a node that lines
 // beside each other come together there
-function placesOn({ path, ranks }: DrawnEdge): number[] {
-  if (path !== "ranks") return SHARES;
-  const { from, to } = ranks!;
+function placesOn(edge: DrawnEdge, from: Place, to: Place): number[] {
+  if (edge.path === "round" && edge.run.isMain)
+    return [turned(edge.round!, from, to)];
+  return edge.path === "ranks" ? alongRanks(edge.ranks!) : SHARES;
+}
+
+function alongRanks(ranks: Ranks): number[] {
+  const { from, to } = ranks;
   const within = (share: number) => Math.min(1 - CLOSE, Math.max(CLOSE, share));
   return [
-    ...SHARES.map((share) => partOf(ranks!, share)),
+    ...SHARES.map((share) => partOf(ranks, share)),
     ...[(CLOSE + from) / 2, (to + 1 - CLOSE) / 2],
   ].map(within);
 }
@@ -156,7 +171,7 @@ function finding(graph: DrawnGraph): (key: string) => number {
   return (key) => {
     const edge = graph.getEdgeAttributes(key);
     const [from, to] = endsOf(graph, key);
-    const all = placesOn(edge).map((share) => {
+    const all = placesOn(edge, from.at, to.at).map((share) => {
       const place = placeOn(edge, from.at, to.at, share);
       return { share, away: nearest(place, lines, key) };
     });
@@ -168,7 +183,10 @@ function chosenIn(graph: DrawnGraph): Map<string, StruckAt> {
   const struck = graph.filterEdges((_, { mark }) => mark !== undefined);
   const all = byItself(graph, struck);
   const joined = all.filter(([, at]) => at === undefined).length;
-  const halfWay = (key: string) => placesOn(graph.getEdgeAttributes(key))[0];
+  const halfWay = (key: string) => {
+    const [from, to] = endsOf(graph, key);
+    return placesOn(graph.getEdgeAttributes(key), from.at, to.at)[0];
+  };
   const find =
     joined === 0 || joined * graph.size > MOST ? halfWay : finding(graph);
   return new Map(all.map(([key, at]) => [key, at ?? find(key)]));

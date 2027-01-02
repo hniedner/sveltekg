@@ -43,7 +43,8 @@ export function isNarrow(
 ): boolean {
   const wide: number[] = [];
   rank.forEach((at, node) => {
-    const width = Math.min(widest, names.wide(node, 1));
+    const width =
+      names.boxes?.[node]?.w ?? Math.min(widest, names.wide(node, 1));
     wide[at] = Math.max(wide[at] ?? 0, width);
   });
   const between = 2 * (RADIUS + BESIDE) + STRAIGHT;
@@ -52,7 +53,7 @@ export function isNarrow(
 }
 
 /** Each node after its parent, those under one in this order */
-function rowsOf(
+export function rowsOf(
   { held, down }: Net,
   order: readonly number[],
   parents: Parents,
@@ -75,7 +76,7 @@ function rowsOf(
 
 export const pairOf = (under: number, over: number) => `${under} ${over}`;
 
-function lanesOf(
+export function lanesOf(
   { up, beside }: Net,
   rows: ReturnType<typeof rowsOf>,
   parents: Parents,
