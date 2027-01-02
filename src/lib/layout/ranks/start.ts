@@ -2,19 +2,26 @@
 import type { Net } from "./net.ts";
 import { walk } from "./parts.js";
 
-// A node that did not stand anywhere goes with one it is joined with
+// A node that did not stand anywhere goes with one it is joined with: behind the one before it in the data, or else before
+// the first of those that stood there, so that what a reader opens comes in the order of the data
 function joined(
   { up, down }: Net,
   stood: readonly (number | undefined)[],
 ): number[] {
   const all = [...stood];
   const queue = [...all.keys()].filter((at) => all[at] !== undefined);
-  // Grows while it is walked
-  for (const at of queue)
-    for (const next of [...down[at], ...up[at]]) {
+  const take = (beside: readonly number[], at: number) => {
+    let last = all[beside.find((next) => all[next] !== undefined) ?? at];
+    for (const next of beside) {
       if (all[next] === undefined) queue.push(next);
-      all[next] ??= all[at];
+      last = all[next] ??= last;
     }
+  };
+  // Grows while it is walked
+  for (const at of queue) {
+    take(down[at], at);
+    take(up[at], at);
+  }
   return all.map((aside) => aside ?? Infinity);
 }
 
