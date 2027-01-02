@@ -19,6 +19,8 @@ import type { Place, Places } from "./layout/place.ts";
 import type { StateStyles, Styles } from "./style.ts";
 import { textOfType } from "./type-labels.js";
 import type { GraphEdge, GraphNode, LineKind, NodeStyle } from "./types.ts";
+import type { Rgb } from "./colours.ts";
+import { shareLines, type Shared } from "./shared-lines.js";
 import { placeStrokes, type StruckAt } from "./struck-place.js";
 
 /** What the drawing reads from a node. `node` is the package's record of it; `own` gives the application's object. */
@@ -66,6 +68,11 @@ export interface DrawnEdge {
   readonly curvature?: number | undefined;
   /** Of an edge along the ranks of a layout (path-one.ts) */
   readonly ranks?: Ranks | undefined;
+  /** What of it is in common with others that look different (shared-lines.ts) */
+  readonly shared?: Shared | undefined;
+  /** By what it is told from such; and how a plain one is seen there, among boxes */
+  readonly look: string;
+  readonly plain?: Rgb | undefined;
   /** Of an edge that goes round others: how far to the left, in its heights (path-one.ts) */
   readonly round?: number | undefined;
   /** How much further out it goes than the first one with the same ends, in units of the layout */
@@ -175,6 +182,7 @@ function addEdges(
   sizeLoops(graph);
   spreadEdges(graph);
   placeStrokes(graph);
+  shareLines(graph);
 }
 
 /**
@@ -209,6 +217,7 @@ export function putNodes(graph: DrawnGraph, places: Places): void {
   );
   keepLines(graph);
   placeStrokes(graph);
+  shareLines(graph);
 }
 
 export function putNode(graph: DrawnGraph, key: string, place: Place): void {
@@ -216,6 +225,7 @@ export function putNode(graph: DrawnGraph, key: string, place: Place): void {
   graph.mergeNodeAttributes(key, place);
   keepLines(graph);
   placeStrokes(graph);
+  shareLines(graph);
 }
 
 type Look = ReturnType<typeof nodeLook>;
@@ -253,5 +263,6 @@ export function restyle(
   sizeLoops(graph);
   spreadEdges(graph);
   placeStrokes(graph);
+  shareLines(graph);
   return isOther;
 }

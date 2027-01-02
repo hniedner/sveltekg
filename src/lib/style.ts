@@ -259,6 +259,8 @@ export interface Styles {
   readonly edges: readonly (EdgeStyle & Marked)[];
   /** What of the edges' styles is the application's own */
   readonly given: readonly Partial<EdgeStyle>[];
+  /** And of an edge without a type or a style of its own */
+  readonly plain?: Partial<EdgeStyle>;
   /** The radius of a node without a style by its type or of its own */
   readonly size: number;
   readonly states: StateStyles;
@@ -270,10 +272,6 @@ export interface Styles {
   /** The boxes measured, for the drawing */
   readonly sized?: Sized | undefined;
 }
-
-/** Whether a line among them is dashed or dotted */
-export const hasDashes = ({ edges }: Styles): boolean =>
-  edges.some(({ line }) => line !== "solid");
 
 const unheard: Report = () => undefined;
 
@@ -324,19 +322,21 @@ export function resolveStyles(
     issues.push({ kind: "failed-style", of, error });
   const states = givenStates(read(rules.graphStyle, "states", report), report);
   const ruled = ruledBy(rules, rules.all ?? { nodes, edges }, report);
-  const given = edges.map((edge) =>
+  const plain = read(rules.graphStyle, "edge", unheard);
+  const owns = edges.map((edge) =>
     givenEdgeStyle(edge, rules, report, failed, ruled.edge),
   );
   return {
     nodes: nodes.map((node) =>
       resolveNodeStyle(node, rules, report, failed, ruled.node),
     ),
-    edges: given.map((own, index) => ({
+    edges: owns.map((own, index) => ({
       ...EDGE,
       ...own,
       ...markOf(edges[index], rules, report),
     })),
-    given,
+    given: owns,
+    plain: given<EdgeStyle>(fieldsOf(EDGE), [[plain]], unheard),
     // What cannot be used in it is told for each node already
     size: merge(NODE, [[read(rules.graphStyle, "node", unheard)]], unheard)
       .size,

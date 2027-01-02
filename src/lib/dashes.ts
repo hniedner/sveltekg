@@ -1,4 +1,4 @@
-// Dashed and dotted lines. Their programs reckon for each pixel how far along its line it is, which lets a computer without
+// Dashed and dotted lines, and those of which a piece is in common with others. Their programs reckon for each pixel how far along its line it is, which lets a computer without
 // a graphics card draw fewer pictures a second. So a drawing has them from its first such line on, and none without one: it
 // begins with them, or is given them.
 //
@@ -11,18 +11,37 @@ import type { EdgePrimitives, generateEdgeProgram } from "sigma/primitives";
 import type { EdgeLayer } from "sigma/rendering";
 import type { DrawnEdge } from "./graph.ts";
 import { beginAll } from "./programs.js";
-import { hasDashes, type Styles } from "./style.js";
+import type { EdgeState } from "./state-fields.js";
+import { hasParts } from "./parts.js";
+import type { Styles } from "./style.ts";
 import { COUNTED, KINDS } from "./line-kinds.js";
 import { SEGMENTS } from "./path-one.js";
 
-type Told = Pick<DrawnEdge, "line" | "loopRadius">;
+type Told = Pick<DrawnEdge, "line" | "loopRadius" | "shared">;
 const ofLine = ({ line, loopRadius }: Told) =>
   KINDS[loopRadius === undefined ? line : "solid"];
+
+// One that is singled out is seen whole in its own look, and a muted one in that of all muted ones
+const isPlain = ({ isHovered, pointed, selected, muted }: EdgeState) =>
+  ![isHovered, pointed, selected, muted].some(Boolean);
+const sharedAt =
+  (end: "source" | "target") =>
+  ({ shared }: Told, state: EdgeState): number =>
+    shared && isPlain(state) ? shared[end] : 0;
+const sharedIn =
+  (channel: 0 | 1 | 2) =>
+  ({ shared }: Told): number =>
+    (shared?.color[channel] ?? 0) / 255;
 
 /** What the layer is told of an edge, each a number that its GLSL has by the same name after `v_` */
 export const DASHED = {
   dash: (edge: Told) => ofLine(edge).dash,
   gap: (edge: Told) => ofLine(edge).gap,
+  sharedSource: sharedAt("source"),
+  sharedTarget: sharedAt("target"),
+  sharedRed: sharedIn(0),
+  sharedGreen: sharedIn(1),
+  sharedBlue: sharedIn(2),
 };
 const NAMES = Object.keys(DASHED);
 
@@ -92,15 +111,26 @@ float dashes_even() {
   );
 }
 
+${/* Whether a place so far along, by dashes_far, is in the piece that the line has in common with others at one of its ends */ ""}
+bool dashes_shared(float far) {
+  float whole = path_one_length(v_source, v_target);
+  bool isBack = v_kind > 1.5 || (v_kind > 0.5 && 1.0 - v_rankTo > v_rankFrom + 0.0001);
+  float gone = isBack ? whole - far : far;
+  return gone < v_sharedSource * whole || whole - gone < v_sharedTarget * whole;
+}
+
 vec4 layer_dashes(EdgeContext ctx) {
   float seen = 1.0;
-  if (v_dash > 0.0 && v_zone < 1.5) {
+  bool isShared = v_sharedSource + v_sharedTarget > 0.0;
+  if ((v_dash > 0.0 || isShared) && v_zone < 1.5) {
+    float far = dashes_even();
+    if (isShared && dashes_shared(far)) return vec4(v_sharedRed, v_sharedGreen, v_sharedBlue, 1.0);
     ${/* The library smooths over half a pixel of the page, on any screen: seen in three browsers. Of a line thinner than a pixel the dots would fall between the pixels */ ""}
     float pixel = 2.0 * ctx.aaWidth;
     float width = clamp(ctx.thickness, pixel, ${COUNTED}.0 * pixel);
     float dash = v_dash * width;
-    float at = mod(dashes_even(), dash + v_gap * width);
-    seen = smoothstep(-ctx.aaWidth, ctx.aaWidth, 0.5 * dash - abs(at - 0.5 * dash));
+    float at = mod(far, dash + v_gap * width);
+    if (v_dash > 0.0) seen = smoothstep(-ctx.aaWidth, ctx.aaWidth, 0.5 * dash - abs(at - 0.5 * dash));
   }
   return vec4(v_color.rgb, v_color.a * seen);
 }
@@ -173,7 +203,7 @@ function exchange(sigma: Sigma, edges: EdgePrimitives, make: Make): void {
 }
 
 /**
- * To be told of the styles before they are drawn, which it hands back: the first dashed or dotted line among them has the
+ * To be told of the styles before they are drawn, which it hands back: the first line among them with parts of other looks has the
  * drawing's programs for its edges, which are made of these parts, exchanged for others, made by `make`. `isDashed`: it
  * was made with those
  */
@@ -184,7 +214,7 @@ export function lining(
   isDashed: boolean,
 ): (styles: Styles) => Styles {
   return (styles) => {
-    if (!isDashed && hasDashes(styles)) {
+    if (!isDashed && hasParts({ styles, boxes: { isAny: !!styles.sized } })) {
       isDashed = true;
       // The library's types tell a drawing from others by the parts that it is made of
       exchange(sigma as Sigma, withDashes(edges, true), make);

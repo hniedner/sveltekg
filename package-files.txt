@@ -328,6 +328,8 @@ package/dist/own.d.ts
 package/dist/own.js
 package/dist/pan.d.ts
 package/dist/pan.js
+package/dist/parts.d.ts
+package/dist/parts.js
 package/dist/path-one.d.ts
 package/dist/path-one.js
 package/dist/pen-touches.d.ts
@@ -368,6 +370,8 @@ package/dist/scaled.d.ts
 package/dist/scaled.js
 package/dist/sent.d.ts
 package/dist/sent.js
+package/dist/shared-lines.d.ts
+package/dist/shared-lines.js
 package/dist/sigma-parts.d.ts
 package/dist/sigma-parts.js
 package/dist/sizing.d.ts

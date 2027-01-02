@@ -3,8 +3,17 @@ import type { DrawnEdge, DrawnGraph, Ranks } from "./graph.ts";
 import type { Run } from "./layout/drawn.ts";
 import type { Line } from "./layout/line.ts";
 import type { Place } from "./layout/place.ts";
-import { pageIn, sideOf, type Ground, type Sided } from "./ground.js";
+import { WHITE, type Rgb } from "./colours.js";
+import {
+  over,
+  pageIn,
+  rgbOf,
+  sideOf,
+  type Ground,
+  type Sided,
+} from "./ground.js";
 import type { StateStyles, Styles } from "./style.ts";
+import { EDGE } from "./style-fields.js";
 import type { EdgeStyle } from "./types.ts";
 
 type Look = Sided<Pick<EdgeStyle, "color" | "width">>;
@@ -102,11 +111,26 @@ function weightOf({ isMain }: Run, { ground, share }: Sight): Partial<Look> {
     : other;
 }
 
+// The colour of an edge that nothing but the plain style speaks of, in the outline of a graph that has one
+function plainOf(
+  { isMain }: Run,
+  plain: Partial<EdgeStyle> | undefined,
+  sight: Sight,
+): Rgb {
+  const main = isMain === undefined ? {} : WEIGHTS[sight.ground].main;
+  const { color } = sideOf({ ...EDGE, ...main, ...plain }, sight.ground);
+  const { surface } = sight;
+  return over(color, surface ? rgbOf(surface) : WHITE);
+}
+
 /** What the application says of an edge goes before what the layout does */
 export function lookOf(
   index: number,
   run: Run,
-  styles: Pick<Styles, "edges" | "given" | "states" | "onDark">,
+  styles: Pick<
+    Styles,
+    "edges" | "given" | "plain" | "sized" | "states" | "onDark"
+  >,
   sight: Sight,
 ): Omit<DrawnEdge, "edge" | "label"> {
   const { edges, given } = styles;
@@ -118,11 +142,14 @@ export function lookOf(
   });
   const { color, width } = sideOf(lookAt(sight), sight.ground);
   const way = own.curved ? BENT : wayOf(run.line);
+  const { line } = edges[index];
   return {
     run,
     color,
     width,
-    line: edges[index].line,
+    line,
+    look: `${own.color === undefined ? "" : color} ${line}`,
+    plain: styles.sized && plainOf(run, styles.plain, sight),
     mark: edges[index].mark,
     full: lookAt(FULL).width,
     // What it was before another style goes
