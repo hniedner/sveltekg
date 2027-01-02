@@ -5,6 +5,7 @@ import type { Line } from "./layout/line.ts";
 import type { Place } from "./layout/place.ts";
 import { WHITE, type Rgb } from "./colours.js";
 import {
+  isColor,
   over,
   pageIn,
   rgbOf,
@@ -13,6 +14,7 @@ import {
   type Sided,
 } from "./ground.js";
 import type { StateStyles, Styles } from "./style.ts";
+import { lookIn } from "./parts.js";
 import { EDGE } from "./style-fields.js";
 import type { EdgeStyle, LinePath } from "./types.ts";
 import { facing } from "./facing.js";
@@ -133,10 +135,12 @@ function plainOf(
   { isMain }: Run,
   plain: Partial<EdgeStyle> | undefined,
   sight: Sight,
-): Rgb {
+): Rgb | undefined {
   const main = isMain === undefined ? {} : WEIGHTS[sight.ground].main;
   const { color } = sideOf({ ...EDGE, ...main, ...plain }, sight.ground);
   const { surface } = sight;
+  // With none the piece would be a gap
+  if (!isColor(color)) return undefined;
   return over(color, surface ? rgbOf(surface) : WHITE);
 }
 
@@ -165,7 +169,7 @@ export function lookOf(
     color,
     width,
     line,
-    look: `${own.color === undefined ? "" : color} ${line}`,
+    look: styles.sized ? lookIn(own.color && color, line) : "",
     plain: styles.sized && plainOf(run, styles.plain, sight),
     mark: edges[index].mark,
     full: lookAt(FULL).width,

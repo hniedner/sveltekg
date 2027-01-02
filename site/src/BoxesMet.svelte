@@ -37,7 +37,7 @@
     nodeTypes: {
       red: {
         ...{ color: "#d00000", borderWidth: 0 },
-        box: { maxWidth, ...(noteBy !== undefined && { noteBy }) },
+        box: { maxWidth, maxLines: 3, ...(noteBy !== undefined && { noteBy }) },
       },
       blue: { color: "#0000d0" },
     },
@@ -69,7 +69,7 @@
         edges: [{ source: "from", target: "red", type: "wide" }],
       },
     ],
-    // A name of one long word is as wide as it may be, in every font
+    // A name of one long word is as wide as it may be and has all three lines, in every font
     widened: () => [
       {
         nodes: [
@@ -207,7 +207,7 @@
           edge: { color: "#00a000", width: 4 },
           edgeTypes: {
             "to a": { color: "#0000d0" },
-            "to b": { color: "#00a0a0", line: "dashed" },
+            "to b": { color: "#00a0a0" },
             "to c": { color: "#d000d0" },
           },
           states: { edge: { hovered: { color: "#d000d0" } } },

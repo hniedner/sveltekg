@@ -96,7 +96,8 @@ interface Ends {
 function roundAbout(round: number, { from, to }: Ends) {
   const high = Math.abs(to.y - from.y);
   const out = round * high;
-  const whole = 2 * out + high + to.x - from.x;
+  // Nothing where both are at one place
+  const whole = 2 * out + high + to.x - from.x || 1;
   const turned = to.y < from.y ? out + high + TURNED : out - TURNED;
   return { turned: turned / whole, middle: (out + high / 2) / whole };
 }
