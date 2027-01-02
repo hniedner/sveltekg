@@ -18,7 +18,8 @@ import { clickable, marking } from "./marking.js";
 import { coversOf } from "./covers.js";
 import { dressed } from "./dress.js";
 import { striking } from "./struck.js";
-import { atFullSize } from "./picture-size.js";
+import { atFullSize, undoable } from "./picture-size.js";
+import type { Places } from "./layout/place.ts";
 import { pictures } from "./picture.js";
 import { mapped } from "./mapped.js";
 import { nodeOf } from "./pressed.js";
@@ -117,11 +118,8 @@ const picturing = (
   { keep, forPicture, ends }: ReturnType<typeof labels>,
   sight: ReturnType<typeof dressed>["sight"],
 ): Pick<Drawing, "onDrawn" | "picture"> => {
-  const show: View["glimpse"] = (places) => {
-    // The glimpse has the labels chosen
-    const back = [keep(), seen.glimpse(places)];
-    return () => back.forEach((put) => put());
-  };
+  // The glimpse has the labels chosen
+  const show = (places: Places) => undoable(keep, () => seen.glimpse(places));
   const full = atFullSize(sigma, seen, show, ends, sight);
   const taken = pictures(sigma, show, full);
   return {

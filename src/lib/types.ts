@@ -535,7 +535,7 @@ export interface PictureOptions {
   readonly whole?: boolean | undefined;
   /**
    * The picture's pixels to one of the page; 2 if it is not given. The whole of a graph with a box gets fewer where
-   * the browser or the graphics card cannot make so many
+   * the picture would have more than about 33 million, or more than the browser or the graphics card can make
    */
   readonly scale?: number | undefined;
   /** On the drawing's surface, or with `false` on nothing */

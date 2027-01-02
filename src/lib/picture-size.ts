@@ -13,23 +13,58 @@ interface Library {
   resize(force: boolean): unknown;
 }
 
-const SIDES = ["offsetWidth", "offsetHeight"] as const;
+/** Takes all of these steps, also where one of them fails */
+export function inTurn([step, ...others]: readonly (() => unknown)[]): void {
+  try {
+    step?.();
+  } finally {
+    if (others.length > 0) inTurn(others);
+  }
+}
 
-function resize(sigma: Library, { width, height }: Sides): void {
+/** Takes steps of which each answers with what undoes it, and answers so for all. Where one fails those before it are undone */
+export function undoable(...steps: readonly (() => () => unknown)[]) {
+  const undo: (() => unknown)[] = [];
+  const back = () => inTurn(undo.reverse());
+  try {
+    for (const step of steps) undo.push(step());
+  } catch (error) {
+    back();
+    throw error;
+  }
+  return back;
+}
+
+/** The library asks the window for it each time it draws */
+export function withRatio<Answer>(ratio: number, act: () => Answer): Answer {
+  const own = Object.getOwnPropertyDescriptor(window, "devicePixelRatio")!;
+  Object.defineProperty(window, "devicePixelRatio", {
+    value: ratio,
+    configurable: true,
+  });
+  try {
+    return act();
+  } finally {
+    Object.defineProperty(window, "devicePixelRatio", own);
+  }
+}
+
+const SIDES = ["offsetWidth", "offsetHeight"] as const;
+// Until it is known how many pixels can be drawn the canvas has next to none: nothing is drawn on it by then
+const HARDLY = 1 / 64;
+
+function resize(sigma: Library, { width, height }: Sides): () => void {
   const element = sigma.getContainer();
   SIDES.forEach((side, i) => {
     const value = [width, height][i];
     Object.defineProperty(element, side, { value, configurable: true });
   });
   apart.add(element);
-  sigma.resize(true);
-}
-
-function putBack(sigma: Library): void {
-  const element = sigma.getContainer();
-  SIDES.forEach((side) => Reflect.deleteProperty(element, side));
-  apart.delete(element);
-  sigma.resize(true);
+  return () => {
+    SIDES.forEach((side) => Reflect.deleteProperty(element, side));
+    apart.delete(element);
+    sigma.resize(true);
+  };
 }
 
 interface Sees {
@@ -54,32 +89,35 @@ export const atFullSize =
   (places: Places): (() => void) | undefined => {
     if (!isScaled()) return undefined;
     const box = bounds(places);
-    const undo: (() => void)[] = [];
-    const back = () => {
-      undo.reverse().forEach((put) => put());
-      sight();
-    };
-    const see = (sides: Sides) => {
-      undo.push(() => putBack(sigma));
-      resize(sigma, sides);
-      undo.push(show(places));
-    };
-    try {
-      const plain = sidesAt(box, []);
-      see(plain);
-      const names = ends(1).filter(({ from }) => from <= 1);
-      const all = sidesAt(box, names);
-      if (all.width > plain.width || all.height > plain.height) {
-        undo
-          .splice(0)
-          .reverse()
-          .forEach((put) => put());
-        see(all);
+    const plain = sidesAt(box, []);
+    const see = (sides: Sides) =>
+      undoable(
+        () => resize(sigma, sides),
+        () => {
+          withRatio(HARDLY, () => sigma.resize(true));
+          return () => undefined;
+        },
+        () => show(places),
+      );
+    // In the plain size, where the names are to be chosen
+    const withNames = () => {
+      const back = see(plain);
+      try {
+        return sidesAt(
+          box,
+          ends(1).filter(({ from }) => from <= 1),
+        );
+      } finally {
+        back();
       }
-      sight();
-      return back;
-    } catch (error) {
-      back();
-      throw error;
-    }
+    };
+    return undoable(
+      // The last to be called
+      () => sight,
+      () => see(withNames()),
+      () => {
+        sight();
+        return () => undefined;
+      },
+    );
   };

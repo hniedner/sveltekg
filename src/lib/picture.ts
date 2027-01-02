@@ -3,7 +3,8 @@
 // for the whole graph on the graphics card twice.
 import { DEV } from "esm-env";
 import type { Places } from "./layout/place.ts";
-import { lowering, type Drawn } from "./picture-scale.js";
+import { isTooLarge, lowering, type Drawn } from "./picture-scale.js";
+import { inTurn, withRatio } from "./picture-size.js";
 import type { PictureOptions } from "./types.ts";
 
 /** What of the drawing library it needs */
@@ -25,20 +26,6 @@ const refuse = (why: keyof typeof REASONS): never => {
   throw new Error(REASONS[why]);
 };
 
-// The library asks the window each time it draws
-function withRatio<Answer>(ratio: number, act: () => Answer): Answer {
-  const own = Object.getOwnPropertyDescriptor(window, "devicePixelRatio")!;
-  Object.defineProperty(window, "devicePixelRatio", {
-    value: ratio,
-    configurable: true,
-  });
-  try {
-    return act();
-  } finally {
-    Object.defineProperty(window, "devicePixelRatio", own);
-  }
-}
-
 // A canvas that is larger than the browser can make stays empty, or cannot be read
 function takesPaint(context: CanvasRenderingContext2D): boolean {
   const { width, height } = context.canvas;
@@ -49,6 +36,10 @@ function takesPaint(context: CanvasRenderingContext2D): boolean {
     return false;
   }
 }
+
+// Its memory, which the next one may need
+const free = (canvas: HTMLCanvasElement) =>
+  Object.assign(canvas, { width: 0, height: 0 });
 
 // None where it is too large
 function canvasOf(
@@ -62,19 +53,18 @@ function canvasOf(
     context.clearRect(0, 0, width, height);
     return context;
   }
-  // Its memory, which the next one may need
-  Object.assign(canvas, { width: 0, height: 0 });
+  free(canvas);
   return undefined;
 }
 
-// WebGL draws into less than it was asked for where that is too large, without a word: which share of it
-function drawnOf(gl: WebGL2RenderingContext): number {
+// WebGL draws into less than it was asked for where that is too large, without a word: then which share of it
+function shareIn(gl: WebGL2RenderingContext): number | undefined {
   const { drawingBufferWidth, drawingBufferHeight, canvas } = gl;
   const isWhole =
     drawingBufferWidth === canvas.width &&
     drawingBufferHeight === canvas.height;
   return isWhole
-    ? 1
+    ? undefined
     : Math.min(
         drawingBufferWidth / canvas.width,
         drawingBufferHeight / canvas.height,
@@ -114,7 +104,7 @@ function atOnce(canvas: HTMLCanvasElement): Blob {
 }
 
 function encoded(picture: Drawn): Promise<Blob> {
-  if (typeof picture === "number") return refuse("large");
+  if (isTooLarge(picture)) return refuse("large");
   const { canvas } = picture;
   return new Promise<Blob>((done, fail) => {
     const clock = setTimeout(() => {
@@ -145,7 +135,6 @@ function redraw(sigma: Seen): void {
   sigma.refresh();
 }
 
-// Or which share of that scale may be possible
 function draw(
   sigma: Seen,
   gl: WebGL2RenderingContext,
@@ -155,10 +144,13 @@ function draw(
   const container = sigma.getContainer();
   const [width, height] = sidesAt(container, scale);
   const picture = canvasOf(width, height);
-  if (!picture) return 1;
+  if (!picture) return { share: undefined };
   redraw(sigma);
-  const drawn = drawnOf(gl);
-  if (drawn !== 1) return drawn;
+  const share = shareIn(gl);
+  if (share !== undefined) {
+    free(picture.canvas);
+    return { share };
+  }
   if (surface) {
     picture.fillStyle = getComputedStyle(container).backgroundColor;
     picture.fillRect(0, 0, width, height);
@@ -213,9 +205,7 @@ export function pictures(
         // Not awaited: it is a copy, and the view is given back while that is being written
         return encoded(shown.drawn(gl, sigma.getContainer(), scale, at));
       } finally {
-        back?.();
-        isTaking = false;
-        redraw(sigma);
+        inTurn([() => back?.(), () => (isTaking = false), () => redraw(sigma)]);
       }
     },
   };

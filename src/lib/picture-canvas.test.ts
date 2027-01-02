@@ -58,6 +58,8 @@ interface Faults {
   card?: number;
   /** So many pixels the browser's canvas takes */
   area?: number;
+  /** The card loses its context where it is to draw more pixels than that */
+  loses?: number;
   /** The graph's own size, if it has a box */
   box?: { x: [number, number]; y: [number, number] };
   names?: () => End[];
@@ -69,6 +71,7 @@ function library({
   hasContext = true,
   card = Infinity,
   area = Infinity,
+  loses = Infinity,
   box,
   names = () => [],
 }: Faults = {}) {
@@ -104,11 +107,12 @@ function library({
       "get",
     ).mockReturnValue(value);
   const canvas = container.appendChild(document.createElement("canvas"));
+  let isLost = false;
   const gl = {
     canvas,
     ...{ MAX_RENDERBUFFER_SIZE: 1, MAX_VIEWPORT_DIMS: 2 },
     getParameter: (name: number) => (name === 1 ? card : [card, card]),
-    isContextLost: () => false,
+    isContextLost: () => isLost,
     get drawingBufferWidth() {
       return Math.min(most[0], canvas.width);
     },
@@ -122,10 +126,14 @@ function library({
   const sigma = {
     getContainer: () => container,
     getWebGLContext: () => (hasContext ? gl : null),
+    // The pixels of its canvas each time
+    sized: [] as number[],
     resize(force: boolean) {
       if (!force) return;
       canvas.width = container.offsetWidth * window.devicePixelRatio;
       canvas.height = container.offsetHeight * window.devicePixelRatio;
+      sigma.sized.push(canvas.width * canvas.height);
+      isLost ||= canvas.width * canvas.height > loses;
     },
     refresh: vi.fn(() => undefined),
   };
@@ -148,7 +156,9 @@ function library({
     canvas.height,
     buttonsOver(container),
   ];
-  return { take, quiet, glimpse, sigma, heard, now, container };
+  const held = () =>
+    [...contexts.keys()].map(({ width, height }) => width * height);
+  return { take, quiet, glimpse, sigma, heard, now, container, held };
 }
 
 test("without options a picture has twice the page's pixels, the drawing's surface and what is in view", async () => {
@@ -201,8 +211,10 @@ test("the whole of a graph of boxes is as large as at 1:1 with what stays free a
     drawn: ["520 by 6120 at 0 0 on 520 by 6120"],
   });
   expect(glimpse).not.toHaveBeenCalled();
-  // Nothing lies over it, and the lines look as they do in that size, and then as they did
+  // First to ask for its names. Nothing lies over it, and the lines look as they do in that size, and then as they did
   expect(heard).toEqual([
+    "whole in 260 by 3060 under 0",
+    "as before",
     "whole in 260 by 3060 under 0",
     "looks for 260 by 3060",
     "as before",
@@ -238,7 +250,6 @@ test.each<[string, Faults, { whole?: boolean }]>([
 
 test.each<[string, Faults, number, [number, number]]>([
   ["the card's longest side", { card: 4590 }, 2, [390, 4590]],
-  // The picture of 260 by 3060 at 2 has 3.2 million
   ["what the card draws", { most: [Infinity, 4590] }, 2, [390, 4590]],
   ["a size that no browser is known for", { area: 300_000 }, 2, [130, 1530]],
   ["a card that draws little", { card: 306 }, 2, [26, 306]],
@@ -327,3 +338,51 @@ test("where the names of the whole cannot be chosen all is put back", async () =
   expect(now()).toEqual(before);
   expect(heard.slice(-2)).toEqual(["as before", "looks for 100 by 50"]);
 });
+
+const HUGE = { x: [0, 6146], y: [0, 6044] } satisfies Faults["box"];
+
+test("a picture of boxes has some 33 million pixels at most, and the drawing none more on the way there, on any screen", async () => {
+  vi.spyOn(console, "warn").mockReturnValue();
+  const { take, sigma } = library({ box: HUGE, loses: 2 ** 25 * 1.01 });
+  vi.stubGlobal("devicePixelRatio", 3);
+  const picture = await shown(take(PLACES, { whole: true }));
+  const pixels = Number(picture.width) * Number(picture.height);
+  expect(pixels).toBeGreaterThan(0.99 * 2 ** 25);
+  expect(Math.max(...sigma.sized)).toBeLessThan(1.01 * 2 ** 25);
+});
+
+test("where the card loses its context for the size no other one is tried, and none is the picture", async () => {
+  const { take, sigma, now } = library({ box: TALL, loses: 1_000_000 });
+  const before = now();
+  await expect(take(PLACES, { whole: true })).rejects.toThrow(/too large/);
+  expect(sigma.sized.filter((pixels) => pixels > 1_000_000)).toHaveLength(1);
+  expect(now()).toEqual(before);
+});
+
+test("a picture that the card draws less of keeps none of the browser's memory", async () => {
+  vi.spyOn(console, "warn").mockReturnValue();
+  const { take, held } = library({ box: TALL, most: [Infinity, 4590] });
+  await take(PLACES, { whole: true });
+  expect(held()).toEqual([0, 390 * 4590]);
+});
+
+test.each([
+  ["the labels are", "as before"],
+  ["the look of the lines is", "looks for 100 by 50"],
+])(
+  "where %s not put back for an error, all else is, and listeners hear again",
+  async (_, step) => {
+    const { take, now, quiet, heard } = library({ box: TALL });
+    const before = now();
+    const push = heard.push.bind(heard);
+    vi.spyOn(heard, "push").mockImplementation((...what) => {
+      if (what[0] === step) throw new Error("not put back");
+      return push(...what);
+    });
+    await expect(take(PLACES, { whole: true })).rejects.toThrow("not put back");
+    expect(now()).toEqual(before);
+    const listener = vi.fn();
+    quiet(listener)();
+    expect(listener).toHaveBeenCalledOnce();
+  },
+);
