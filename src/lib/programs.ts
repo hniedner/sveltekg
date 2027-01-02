@@ -14,6 +14,20 @@ interface Part {
   readonly source: string;
 }
 
+/**
+ * Has all programs of a context read textures as exactly as they were written. Sigma keeps in them where the nodes stand,
+ * and does not say how exactly that is to be read: the language then allows the least, and where a browser takes that, as
+ * WebKit does on Linux, boxes stand some pixels beside their text in a graph that is thousands of pixels high
+ */
+export function readExactly(gl: Gl): void {
+  const own = gl.shaderSource.bind(gl);
+  gl.shaderSource = (shader, source) => {
+    // Only the version may come before it
+    const exact = "$&precision highp sampler2D;\n";
+    own(shader, source.replace(/^\s*#version 300 es\s*?\n/, exact));
+  };
+}
+
 // A context that makes nothing: it tells what programs would be made of, each as soon as that is known
 function listening(gl: Gl, told: (parts: Part[]) => void): Gl {
   let parts: Part[] = [];
@@ -113,7 +127,10 @@ export function beginAll(gl: Gl, make: (gl: Gl) => void): () => void {
       if (!given.has(program)) own.linkProgram(program);
     },
   };
+  const before = { ...gl };
   Object.assign(gl, instead);
-  return () =>
+  return () => {
     Object.keys(own).forEach((name) => Reflect.deleteProperty(gl, name));
+    Object.assign(gl, before);
+  };
 }

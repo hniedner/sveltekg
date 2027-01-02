@@ -10,7 +10,7 @@ import { labelsLater } from "./label-programs.js";
 import { CLOSEST, FURTHEST } from "./legible.js";
 import { OCTAGON } from "./octagon.js";
 import { pathOne } from "./path-one.js";
-import { beginAll } from "./programs.js";
+import { beginAll, readExactly } from "./programs.js";
 import { giveReach } from "./reach.js";
 import { PADDING } from "./room.js";
 
@@ -87,6 +87,7 @@ function begun<Made>(
       ...asks: Parameters<Sigma["createWebGLContext"]>
     ) {
       const gl = super.createWebGLContext(...asks);
+      readExactly(gl);
       end = beginAll(gl, (it) => {
         generateNodeProgram(it, null, this, nodes, true);
         generateEdgeProgram(it, null, this, edges, true, nodes);

@@ -293,7 +293,7 @@ test.describe("with motion", () => {
     const before = await at("red");
     await press(page, "Open");
     await atRest(page, () => at("blue"));
-    expect(await stays(at, before, "red")).toBe(true);
+    expect(await offs(at, before, "red")).toEqual([]);
   });
 
   test("a graph that grows has its new height once its nodes have arrived, and is whole then", async ({
@@ -323,19 +323,19 @@ for (const limit of ["none", "50%", "0px", "wide"])
     expect(await high()).toBe(MOST);
   });
 
-// Where the red box is, the last of the list that is there before the others come, or the blue one over it
-const stays = async (
+// By how many pixels a box is off at each side where it is not as it was: the red one is the last of the list that is there
+// before the others come, the blue one is over it
+const offs = async (
   at: (name: Name) => Promise<Rect>,
-  { top, left, height }: Rect,
+  before: Rect,
   name: Name,
 ) => {
   const now = await at(name);
   // By a pixel more or less at each side, as it stands between two
-  return (
-    Math.abs(now.top - top) < 2 &&
-    Math.abs(now.left - left) < 2 &&
-    Math.abs(now.height - height) < 3
-  );
+  const most = { top: 1, left: 1, width: 2, height: 2 };
+  return (["top", "left", "width", "height"] as const)
+    .map((side) => ({ side, off: now[side] - before[side] }))
+    .filter(({ side, off }) => Math.abs(off) > most[side]);
 };
 const dragBy = async (page: Page, down: number) => {
   await page.mouse.move(20, 300);
@@ -363,7 +363,7 @@ for (const [way, scene, by, name] of [
     // Another change after it is out of view
     for (const button of ["Open", "Last", "Close"]) {
       await press(page, button);
-      expect(await stays(at, before, name)).toBe(true);
+      expect(await offs(at, before, name)).toEqual([]);
     }
   });
 
@@ -382,7 +382,7 @@ for (const [way, scene, by] of [
     expect(before.height).toBeGreaterThan(34);
     for (const button of ["First", "First"]) {
       await press(page, button);
-      expect(await stays(at, before, "green")).toBe(true);
+      expect(await offs(at, before, "green")).toEqual([]);
     }
   });
 
