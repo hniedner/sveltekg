@@ -304,7 +304,7 @@ function drawFolded(
   const isHigh = sizes.row >= (2 * seen.line + 4) * sizes.scale;
   return {
     ...{ places, parents, sizes, apart: LITTLE * apartIn(sizes) },
-    lines: foldedLines(data, places, parents, sizes),
+    lines: foldedLines(data, places, parents, sizes, seen),
     names: new Map(foldedNames(ids, parents, widthIn(places, sizes), isHigh)),
   };
 }
