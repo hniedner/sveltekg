@@ -9,6 +9,7 @@ import {
   type Scene,
 } from "../../test/box-ranks.ts";
 import { pointsOf } from "./edge-line.ts";
+import { facing } from "./facing.ts";
 import { putNode } from "./graph.ts";
 import { fetched } from "./layout/loaded.ts";
 import type {
@@ -286,10 +287,19 @@ test("two lines between the same nodes stay beside each other, also where they a
 });
 
 test("a line from a node to itself stays a loop", () => {
-  const { graph } = laid(scene(PAIR, "a a", { path: "horizontal" }));
-  expect(
-    graph.getEdgeAttribute(graph.edges()[0], "loopRadius"),
-  ).toBeGreaterThan(0);
+  const loopWith = (edge: SomeOf<EdgeStyle>) => {
+    const { graph } = laid(scene(PAIR, "a a", edge));
+    return graph.getEdgeAttributes(graph.edges()[0]);
+  };
+  const usual = loopWith({});
+  expect(usual.loopRadius).toBeGreaterThan(0);
+  for (const path of ["straight", "horizontal", "vertical"] as const) {
+    const { loopRadius, path: kind, ranks } = loopWith({ path });
+    expect({ loopRadius, kind, ranks }).toEqual({
+      ...{ loopRadius: usual.loopRadius, kind: usual.path },
+      ranks: undefined,
+    });
+  }
 });
 
 test("lines of other looks share a plain piece at the box that they leave, as in ranks", () => {
@@ -319,4 +329,27 @@ test("a chosen way is found for an edge, its type, a value of a column and the f
       edgeRules: [{ by: "type", values: { one: { path: "vertical" } } }],
     }),
   ).toBe("ranks");
+});
+
+test("what a line between two dots on almost one point is told is a number", () => {
+  const ends = [0, 5e-324, 1e-320, 1e-12, 1e-9, 1e-8, 3e-8, -1e-8, 1];
+  const isNumber = (value: unknown): boolean =>
+    typeof value === "object" && value !== null
+      ? Object.values(value).every(isNumber)
+      : typeof value !== "number" || Number.isFinite(value);
+  const wrong: object[] = [];
+  for (const along of ["x", "y"] as const)
+    for (const isScaled of [false, true])
+      for (const x of ends)
+        for (const y of ends) {
+          const node = { size: 10, isScaled };
+          const told = facing(
+            along,
+            { x: 0, y: 0, ...node },
+            { x, y, ...node },
+            5,
+          );
+          if (!isNumber(told)) wrong.push({ along, isScaled, x, y });
+        }
+  expect(wrong).toEqual([]);
 });

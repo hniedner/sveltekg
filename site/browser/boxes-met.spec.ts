@@ -397,3 +397,23 @@ test("a line whose way is chosen leaves a box level at the middle of its facing 
     .poll(async () => (await seen(-1)).at)
     .toEqual([true, true, true]);
 });
+
+test("a line from a node to itself is a loop, and is clicked as one, also where the way of lines is chosen", async ({
+  page,
+}) => {
+  const { drawing } = await open(page, "loop");
+  const loop = async () => (await picture(drawing)).find(like(FILL.green));
+  await expect.poll(async () => (await loop()).count).toBeGreaterThan(100);
+  const chosen = await loop();
+  // Its tip is up and to the right: on the loop, in the row of the pixel that is furthest to the right
+  const { at } = await picture(drawing);
+  const x = chosen.left + chosen.width - 2;
+  const rows = Array.from({ length: chosen.height }, (_, i) => chosen.top + i);
+  const y = rows.find((row) => like(FILL.green)(at(x, row)))!;
+  await drawing.click({ position: { x, y } });
+  await expect(page).toHaveTitle("Clicked e");
+  await change(page);
+  await page.mouse.move(2, 2);
+  await settle(page);
+  await expect.poll(loop).toEqual(chosen);
+});

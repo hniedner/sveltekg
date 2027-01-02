@@ -234,6 +234,24 @@
         onedgeclick: ({ id }) => (document.title = `Clicked ${id}`),
       },
     ],
+    // A line from a node to itself, whose way is chosen, and then is not
+    loop: () => {
+      const looped = (path?: "horizontal"): Given => ({
+        graphStyle: {
+          nodeTypes: { blue: { color: "#0000d0", size: 20 } },
+          edge: { color: "#00a000", width: 4, path },
+        },
+      });
+      return [
+        {
+          nodes: [dot("blue", [0, 0]), ...ENDS],
+          edges: [{ id: "e", source: "blue", target: "blue" }],
+          ...looped("horizontal"),
+          onedgeclick: ({ id }) => (document.title = `Clicked ${id}`),
+        },
+        looped(),
+      ];
+    },
     // The first arrow key goes to the box
     keys: () => [
       {

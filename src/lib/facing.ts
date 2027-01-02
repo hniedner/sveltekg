@@ -19,6 +19,9 @@ const [BENT, NEAR] = [0.05, 0.1];
 // Of the way, under a wide box at its end and the head of its arrow
 const MOST_EVEN = 0.75;
 
+// By which it is divided, in units of the layout
+const LEAST_WAY = 1e-9;
+
 const within = (least: number, value: number, most: number) =>
   Math.max(least, Math.min(most, value));
 
@@ -53,13 +56,14 @@ function amongBoxes(along: Axis, source: End, target: End, run: number) {
 
 const amongDots = (run: number, over: number) => ({
   ...{ from: PART, to: 1 - PART },
-  lean: 1 - eased((run / (over || run) - UPRIGHT) / (LEVEL - UPRIGHT)),
+  lean: 1 - eased((run / (over || run || 1) - UPRIGHT) / (LEVEL - UPRIGHT)),
 });
 
 // To the side of it, as a share of its length: up from a level line that leads to the right, and square to one that leans
 function besideOf(wx: number, wy: number, apart: number, lean: number) {
   const long = Math.hypot(wx, wy);
-  if (apart === 0 || long === 0) return undefined;
+  // Two on almost one point have no way either
+  if (apart === 0 || long < LEAST_WAY) return undefined;
   const x = (-lean * wy) / long;
   const y = (1 - lean) * Math.sign(wx) + (lean * wx) / long;
   const by = apart / (long * Math.hypot(x, y));
@@ -75,11 +79,10 @@ export function facing(
 ): Ranks {
   const over = along === "x" ? "y" : "x";
   const [wx, wy] = [target[along] - source[along], target[over] - source[over]];
-  // Not nothing, by which it is divided
-  const run = Math.max(Math.abs(wx), 1e-9);
+  const run = Math.max(Math.abs(wx), LEAST_WAY);
   const way = source.isScaled
     ? amongBoxes(along, source, target, run)
-    : amongDots(run, Math.abs(wy));
+    : amongDots(Math.abs(wx), Math.abs(wy));
   return {
     ...{ along, ...way, aside: 0, apart },
     beside: besideOf(wx, wy, apart, way.lean),

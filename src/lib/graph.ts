@@ -130,15 +130,17 @@ export class Keys {
 export const keyOf = (keys: Keys, id: string | undefined) =>
   id === undefined ? undefined : keys.of(id);
 
-// Gives the loops of each node their size, the first in the data the least
+// Gives the loops of each node their size, the first in the data the least. They have no way between two sides
+const LOOP = { path: "line", ranks: undefined, facing: undefined } as const;
 function sizeLoops(graph: DrawnGraph): void {
   const before = new Map<string, number>();
-  graph.forEachEdge((key, { width }, source, target, { size }) => {
+  graph.forEachEdge((key, edge, source, target, { size }) => {
+    const { width, facing } = edge;
     if (source !== target) return;
     const index = before.get(source) ?? 0;
     before.set(source, index + 1);
     const loopRadius = 2 * reachOf(size, width, index);
-    graph.setEdgeAttribute(key, "loopRadius", loopRadius);
+    graph.mergeEdgeAttributes(key, { loopRadius, ...(facing && LOOP) });
   });
 }
 
