@@ -290,7 +290,7 @@ select:focus-visible,
 }
 
 .lines {
-  --skg-height: 15rem;
+  --skg-height: 19rem;
 
   /* By the width of the page, the four ways stand in one, two or four columns */
   width: 100%;
@@ -298,13 +298,13 @@ select:focus-visible,
 
 @media (width < 70rem) {
   .lines {
-    --skg-height: 28rem;
+    --skg-height: 35rem;
   }
 }
 
 @media (width < 38rem) {
   .lines {
-    --skg-height: 56rem;
+    --skg-height: 69rem;
   }
 }
 

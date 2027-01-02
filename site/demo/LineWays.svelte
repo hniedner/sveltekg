@@ -47,7 +47,9 @@
   };
 
   // Of one of the four, with its title
-  const [WIDE, HIGH] = [255, 220];
+  const [WIDE, HIGH] = [255, 270];
+  // So far apart that an arc to one box keeps off the one beside it
+  const ROWS = [45, 115, 185];
   const ACROSS = [34, 112, 202];
 
   const layout: LayoutFunction = (_data, _options, { sizeOf, view }) => {
@@ -63,11 +65,13 @@
       };
       put(way, 0, 0);
       if (way === "vertical") {
-        put(`${way} Mill`, 112, 45, true);
-        MADE.forEach((name, k) => put(`${way} ${name}`, ACROSS[k], 150, true));
+        put(`${way} Mill`, 112, ROWS[0], true);
+        MADE.forEach((name, k) =>
+          put(`${way} ${name}`, ACROSS[k], ROWS[2], true),
+        );
       } else {
-        put(`${way} Mill`, 0, 100);
-        MADE.forEach((name, k) => put(`${way} ${name}`, 130, 50 + 50 * k));
+        put(`${way} Mill`, 0, ROWS[1]);
+        MADE.forEach((name, k) => put(`${way} ${name}`, 130, ROWS[k]));
       }
     });
     return new Map(places);
