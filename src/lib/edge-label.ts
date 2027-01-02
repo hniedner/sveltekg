@@ -256,7 +256,12 @@ function beyondOf(around: Around, { key, label, hasRoom }: Asked): Way[] {
   const node = dotOf(sigma, share, graph.source(key));
   const { sides = { width: 2 * node.r, height: 2 * node.r } } = node;
   const tip = middleIn(around, key);
-  const placesFor = (tag: Sides) => beyondTip(tip, { ...node, ...sides }, tag);
+  const view = sigma.getDimensions();
+  const placesFor = (tag: Sides) => {
+    const { x, y } = inside(tip, view, tag.width, tag.height);
+    const isPushed = x !== tip.x || y !== tip.y;
+    return beyondTip(tip, { ...node, ...sides }, tag, isPushed);
+  };
   return waysOf(around, label, placesFor).filter(hasRoom);
 }
 

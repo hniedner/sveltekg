@@ -161,6 +161,28 @@ for (const [query, pairs, follows] of [
   });
 }
 
+test("at 390 pixels the words that say that an edge is chosen stand under a long name, and both have the whole width", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const graph = await open(page, "text-signs-chosen-long");
+  const pair = graph
+    .locator(".skg-item")
+    .first()
+    .locator(".skg-pair", { hasText: "a long name of many words" });
+  const [name, words] = [pair.locator(".skg-link"), pair.locator("bdi")];
+  await expect
+    .poll(async () => {
+      const [over, under] = [
+        (await name.boundingBox())!,
+        (await words.boundingBox())!,
+      ];
+      return under.y >= over.y + over.height - 1 && over.width > 200;
+    })
+    .toBe(true);
+  await expect.poll(() => outside(graph)).toEqual([]);
+});
+
 test("at 390 pixels long names break within themselves, nothing runs out of the pane and every button is 24 pixels high", async ({
   page,
 }) => {

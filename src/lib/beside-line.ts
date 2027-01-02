@@ -108,13 +108,14 @@ const STEPS_OUT = 4;
 
 /**
  * The places beyond the tip of a loop for a name of this size: from the tip away from the node, the nearest first, and
- * then to the right of the node and above it, for a tip at the edge of the view. None where a name on the tip is beside
- * the sides of the node or above them. Near a corner of these a round node may be clear of it too, and places follow
+ * then to the right of the node and above it, for a tip at the edge of the view. None where a name on the tip is beside the
+ * sides of the node or above them. If it `isPushed` from the tip into the view, it may not be: then these two
  */
 export function beyondTip(
   tip: Place,
   node: Box,
   { width, height }: Sides,
+  isPushed: boolean,
 ): Place[] {
   // So far from the middle of the node a name is beside it, or above it
   const beside = (node.width + width) / 2 + GAP;
@@ -122,8 +123,9 @@ export function beyondTip(
   // The tip is as far to the right of the node as it is above it
   const tipAway = tip.x - node.x;
   const missing = Math.min(beside, above) - tipAway;
-  if (missing <= 0) return [];
-  const outwards = Array.from({ length: STEPS_OUT }, (_, i) => {
+  if (missing <= 0 && !isPushed) return [];
+  const steps = missing > 0 ? STEPS_OUT : 0;
+  const outwards = Array.from({ length: steps }, (_, i) => {
     const away = tipAway + (missing * (i + 1)) / STEPS_OUT;
     return { x: node.x + away, y: node.y - away };
   });

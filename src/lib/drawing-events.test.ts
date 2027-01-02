@@ -32,7 +32,11 @@ function setup(isTaken = true) {
     } as Partial<DrawingEvents> as DrawingEvents,
     () => undefined,
   );
-  sigma.emit("nodeDragStart", { node: "0", preventSigmaDefault: vi.fn() });
+  const event = { x: 0, y: 0 };
+  sigma.emit("nodeDragStart", {
+    ...{ node: "0", event },
+    preventSigmaDefault: vi.fn(),
+  });
   // Whether the library is kept from moving the view with the pointer or the finger
   const isKept = (captor: EventEmitter, name: string) => {
     const preventSigmaDefault = vi.fn();

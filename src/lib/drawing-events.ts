@@ -26,7 +26,7 @@ export function listenToDrags(
   // Sigma would move a dragged node in the graph it was made with, not in the one it shows since (4.1.2). It is told to
   // leave the node alone (newSigma), and the node is moved by its id
   sigma.on("nodeDragStart", (payload) => {
-    held.take(payload.node);
+    held.take(payload.node, payload.event);
     events.onDragStart(
       nodeAt(payload.node),
       sigma.viewportToGraph(payload.event),
@@ -37,7 +37,9 @@ export function listenToDrags(
     );
   });
   sigma.on("nodeDrag", ({ node, event }) =>
-    events.onDrag(nodeAt(node), sigma.viewportToGraph(event)),
+    held.drag(event, () =>
+      events.onDrag(nodeAt(node), sigma.viewportToGraph(event)),
+    ),
   );
   const [mouse, fingers] = [sigma.getMouseCaptor(), sigma.getTouchCaptor()];
   mouse.on("mousedown", () => held.press());
