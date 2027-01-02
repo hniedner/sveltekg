@@ -3,7 +3,7 @@
 // others are furthest. It is a matter of the graph and not of the view, and is chosen when lines or nodes change.
 import { CLOSE, placeOn, pointsOf, sharesAlong } from "./edge-line.js";
 import { AGAIN } from "./edge-look.js";
-import type { DrawnEdge, DrawnGraph, Ranks } from "./graph.ts";
+import type { DrawnEdge, DrawnGraph, DrawnNode, Ranks } from "./graph.ts";
 import type { Place } from "./layout/place.ts";
 
 /** Near its beginning or its end, or at a share of its way */
@@ -21,16 +21,19 @@ const partOf = ({ from, to }: Ranks, share: number) =>
 
 type Points = readonly number[];
 
-// The lines that run together near a node: those along the ranks that leave it to the same side, or all others
-const sideOf = (
+// The lines that run together near a node: those along the ranks that leave it to the same side, or all others. One that
+// goes round boxes comes to them at the left, as those along the ranks do that come from there
+function sideOf(
   key: string,
   { ranks, path }: DrawnEdge,
-  at: Place,
+  at: Place & Pick<DrawnNode, "box">,
   to: Place,
-) =>
-  path === "ranks"
-    ? `${key} ${Math.sign(to[ranks!.along] - at[ranks!.along])} ${ranks!.along}`
-    : key;
+): string {
+  if (path === "round" && at.box) return `${key} -1 x`;
+  if (path !== "ranks") return key;
+  const { along } = ranks!;
+  return `${key} ${Math.sign(to[along] - at[along])} ${along}`;
+}
 
 // Answers whether a line runs by itself near a node. Between the same two nodes lines are bent apart, but along the ranks
 // and where they go round they come to them together
