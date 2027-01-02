@@ -55,6 +55,20 @@ test.each([
   },
 );
 
+test.each(["x", "y"] as const)(
+  "one of several lines along the ranks in %s begins and ends in the middle of its nodes",
+  (along) => {
+    const ranks = { along, from: 0.4, to: 0.6, aside: -0.1, apart: -20 };
+    const [from, to] = [
+      { x: 0, y: 0 },
+      { x: 200, y: 100 },
+    ];
+    const points = pointsOf(from, to, { path: "ranks", ranks });
+    expect(points.slice(0, 2)).toEqual([0, 0]);
+    expect(points.slice(-2)).toEqual([200, 100]);
+  },
+);
+
 // One of several between two nodes: aside by a share of the way along the ranks
 test.each([
   ["x", { x: 110, y: 100 }, { x: 110, y: 100 }],

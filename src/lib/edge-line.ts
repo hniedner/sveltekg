@@ -18,6 +18,15 @@ const bendOf = ({ path, round, curvature = 0 }: Drawn): Line => {
 const ranksOf = ({ path, ranks }: Drawn): Ranks | undefined =>
   path === "ranks" ? ranks : undefined;
 
+/** Of the way: so near a node lines along the ranks come to it from beside the others (path-one.ts) */
+export const CLOSE = 0.08;
+
+// From 0 at both ends of the way to 1 between them, without a corner
+function besideAt(share: number): number {
+  const at = Math.min(1, Math.max(0, Math.min(share, 1 - share) / CLOSE));
+  return at * at * (3 - 2 * at);
+}
+
 /** The place on the line at a share of its way, in the graph */
 export function placeOn(
   drawn: Drawn,
@@ -28,7 +37,8 @@ export function placeOn(
   const ranks = ranksOf(drawn);
   const { x, y } = pointOn(ranks ?? bendOf(drawn), from, to, share);
   if (!ranks) return { x, y };
-  const { along, aside } = ranks;
+  const { along } = ranks;
+  const aside = ranks.aside * besideAt(share);
   return along === "x"
     ? { x, y: y + aside * Math.abs(to.x - from.x) }
     : { x: x + aside * Math.abs(to.y - from.y), y };
@@ -72,7 +82,11 @@ const evenly = (from: number, to: number): number[] =>
 // The shares of the way between which it is as good as straight
 function sharesOf(drawn: Drawn): number[] {
   const ranks = ranksOf(drawn);
-  if (ranks) return [...new Set([0, ...evenly(ranks.from, ranks.to), 1])];
+  if (ranks) {
+    const ends = ranks.aside === 0 ? [] : [CLOSE, 1 - CLOSE];
+    const shares = [0, ...ends, ...evenly(ranks.from, ranks.to), 1];
+    return [...new Set(shares)].sort((a, b) => a - b);
+  }
   return drawn.path === "curved" && drawn.curvature ? evenly(0, 1) : [0, 1];
 }
 

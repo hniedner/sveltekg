@@ -203,9 +203,10 @@ test.each<[string, DrawnEdge["struckAt"]]>([
     const edge = { path: "ranks", ranks: RANKS, struckAt } as const;
     const { painted, from, end } = stage({ to: at(600, 100), edge });
     const line = (share: number) => {
+      const ranks = { ...RANKS, aside: 0 };
+      const { x, y } = middleOf(from, end, { path: "ranks", ranks }, share);
       const aside = RANKS.aside * eased(share) * eased(1 - share);
-      const ranks = { ...RANKS, aside };
-      return middleOf(from, end, { path: "ranks", ranks }, share);
+      return at(x, y - aside * Math.abs(end.x - from.x));
     };
     for (const off of offLine(painted(), line)) expect(off).toBeLessThan(0.6);
     if (typeof struckAt === "number")
