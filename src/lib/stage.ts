@@ -11,7 +11,13 @@ import { lettersOf } from "./legible.js";
 import { MenuPress, pointOf, type Tell } from "./menu-press.js";
 import { ownedBy } from "./own.js";
 import type { Pointer } from "./pointer.ts";
-import { framesOf, sizing, type Rested } from "./sizing.js";
+import {
+  framesOf,
+  hasOwnHeight,
+  LAID_FOR,
+  sizing,
+  type Rested,
+} from "./sizing.js";
 import type {
   GraphLayout,
   GraphNode,
@@ -27,8 +33,10 @@ export interface Stage {
   readonly drew: () => boolean;
   /** For what moves there: it rests while the element is hidden */
   readonly clock: Clock;
-  /** The element's sides, or the usual ones while it has none */
-  readonly sides: () => Seen["view"];
+  /** The element's sides for a layout of a graph with boxes or without, or the usual ones while it has none */
+  readonly sides: (hasBoxes: boolean) => Seen["view"];
+  /** `content`: the drawing is as high as a graph with boxes needs. Answers whether what is drawn is to be drawn anew */
+  readonly setHeight: (height: unknown) => boolean;
 }
 
 interface Hears {
@@ -153,10 +161,28 @@ const withoutPress = (hears: Hears): Omit<DrawingEvents, keyof Presses> => ({
   isStill: () => hears.still(),
 });
 
-const sidesIn = (element: HTMLElement) => () =>
-  sidesOf({
-    view: { width: element.clientWidth, height: element.clientHeight },
-  });
+const sidesIn =
+  (element: HTMLElement, { laidFor }: ReturnType<typeof heightOf>) =>
+  (hasBoxes: boolean) => {
+    const { clientWidth: width, clientHeight } = element;
+    const height = laidFor(hasBoxes) ?? clientHeight;
+    return sidesOf({ view: { width, height } });
+  };
+
+// Whether the height comes from the content: the layouts are then told one that does not
+function heightOf(element: HTMLElement) {
+  let isContent = false;
+  return {
+    laidFor: (hasBoxes: boolean) =>
+      isContent && hasBoxes && hasOwnHeight(element) ? LAID_FOR : undefined,
+    set(this: void, height: unknown): boolean {
+      const before = isContent;
+      isContent = height === "content";
+      return before !== isContent;
+    },
+    isContent: () => isContent,
+  };
+}
 
 // A size has come to rest
 const rested =
@@ -168,6 +194,26 @@ const rested =
     // With a box the application's layout is told of another width
     if (positions.requests.isOtherWidth(element.clientWidth)) hears.answered();
   };
+
+// The sizes of the element, and who may set its height
+function sizesOf(element: HTMLElement, positions: Positions, hears: Hears) {
+  const height = heightOf(element);
+  const size = sizing(element, rested(element, positions, hears), () =>
+    height.laidFor(positions.requests.hasBoxes),
+  );
+  // The next picture is laid out anew
+  const settingFor =
+    (drawing: Drawing): Stage["setHeight"] =>
+    (asked) => {
+      if (!height.set(asked)) return false;
+      drawing.takeContent?.(height.isContent());
+      // Without a box the height is none of the content's, nor where it is a share of the place around the graph
+      if (!positions.requests.hasBoxes || !hasOwnHeight(element)) return false;
+      positions.outdate();
+      return positions.layout > 0;
+    };
+  return { size, settingFor, sides: sidesIn(element, height) };
+}
 
 /** Loads the drawing library and draws into the element; returns what ends both */
 export function start(
@@ -186,7 +232,7 @@ export function start(
         positions.awaited === "anew" ? hears.seen(true) : hears.answered(),
       );
       // Before the drawing, which so has the new places when it fits them into the size
-      const size = sizing(element, rested(element, positions, hears));
+      const { size, settingFor, sides } = sizesOf(element, positions, hears);
       leaveSize = size.end;
       positions.seen = seenIn(() => own!.ruler(), size, positions);
       own = createDrawing(
@@ -207,8 +253,8 @@ export function start(
       );
       const drew = () => size.drew() && positions.awaited !== "anew";
       const clock = framesOf(element);
-      const sides = sidesIn(element);
-      hears.ready({ drawing: own, positions, drew, clock, sides });
+      const setHeight = settingFor(own);
+      hears.ready({ drawing: own, positions, drew, clock, sides, setHeight });
     })
     .catch((error: unknown) => {
       if (ended) return;

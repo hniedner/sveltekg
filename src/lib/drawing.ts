@@ -13,6 +13,7 @@ import {
 import { followSize } from "./follow-size.js";
 import { labels, named } from "./labels.js";
 import { keepSingles } from "./legible.js";
+import { contentHeight, type ContentHeight } from "./content-height.js";
 import { clickable, marking } from "./marking.js";
 import { coversOf } from "./covers.js";
 import { dressed } from "./dress.js";
@@ -20,7 +21,7 @@ import { striking } from "./struck.js";
 import { pictures } from "./picture.js";
 import { mapped } from "./mapped.js";
 import { nodeOf } from "./pressed.js";
-import { view } from "./view.js";
+import { view, type View } from "./view.js";
 
 export type { Drawing, DrawingEvents, Drawn };
 
@@ -56,13 +57,16 @@ function make(
     lines.cursor,
     primitivesFor(primitives, isDashed),
   );
-  const seen = view(
+  const buttons = () => written().buttons();
+  const seen: View = view(
     sigma,
     keys,
     (whole, again) => written().ends(whole, again !== undefined),
     (...asked) => written().reach(...asked),
-    () => written().buttons(),
+    buttons,
+    () => content.first(),
   );
+  const content = contentHeight(sigma, container, seen, buttons);
   share = seen.share;
   sigma.on("afterRender", () => singles.drawn());
   // Told of the styles before they are drawn: what they need of the drawing is there then
@@ -71,7 +75,7 @@ function make(
     seen.share,
     liningOf(library, sigma, primitives, isDashed),
   );
-  return { sigma, singles, seen, lines, lined };
+  return { sigma, singles, seen, content, lines, lined };
 }
 
 // The labels over the library's drawing, written after each time it draws
@@ -130,6 +134,7 @@ const showing = (
   written: ReturnType<typeof labels>,
   pointed: ReturnType<typeof marking>["pointed"],
   showGraph: ReturnType<typeof listenToDrags>,
+  content: Pick<ContentHeight, "shown">,
 ): Pick<Drawing, "show" | "restyle"> => ({
   show(data, styles, places, movement, runOf) {
     const made = dress.make(data, lined(styles), places, runOf);
@@ -137,6 +142,7 @@ const showing = (
     measure(styles.size, made, apart, inPixels, styles.sized);
     written.moved(movement);
     showGraph(made);
+    content.shown(places, movement);
     pointed.shown(!movement.arrived, data.edges);
   },
   restyle(styles) {
@@ -163,7 +169,7 @@ export function createDrawing(
     () => written,
     isDashed,
   );
-  const { sigma, singles, seen, lines, lined } = made;
+  const { sigma, singles, seen, content, lines, lined } = made;
   const nodeAt = (key: string) => nodeOf(dress.graph(), key);
   const { follow, leave, press, lift, pinch, measure, ...camera } = seen;
   const gestures = listen(sigma, events, nodeAt, { leave, press, lift, pinch });
@@ -173,7 +179,8 @@ export function createDrawing(
   sigma.on("afterRender", dress.sight);
   const leaveSize = followSize(sigma, seen, dress, container, written);
   return {
-    ...showing({ measure }, dress, lined, written, pointed, showGraph),
+    ...showing({ measure }, dress, lined, written, pointed, showGraph, content),
+    takeContent: content.ask,
     ...marks,
     ...camera,
     ...mapped(sigma, keys, seen),
@@ -183,6 +190,7 @@ export function createDrawing(
       dress.place(places, runOf);
       written.arrive(arrived);
       pointed.moved(!arrived);
+      content.place(places, arrived);
       follow(places, arrived, still);
     },
     put: (id, place) => putNode(dress.graph(), keys.of(id), place),

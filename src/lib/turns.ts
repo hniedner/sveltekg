@@ -136,7 +136,7 @@ export class Turns {
     const measured = this.#sized(drawing, data, boxes);
     positions.unusable.ofLook = measured?.issues ?? [];
     const sized = measured?.isAny ? measured : undefined;
-    positions.requests.room = roomOf(data, boxes, sides(), sized);
+    positions.requests.room = roomOf(data, boxes, sides(!!sized), sized);
     return { ...styles, sized };
   }
 

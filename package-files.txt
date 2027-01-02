@@ -60,6 +60,8 @@ package/dist/box/warnings.d.ts
 package/dist/box/warnings.js
 package/dist/colours.d.ts
 package/dist/colours.js
+package/dist/content-height.d.ts
+package/dist/content-height.js
 package/dist/covers.d.ts
 package/dist/covers.js
 package/dist/dashes.d.ts
