@@ -27,11 +27,13 @@ import {
   paneExample,
   pictureExample,
   pointedTable,
+  styleExample,
 } from "../../test/doc-fragments.ts";
 import dagre from "../../test/doc-stand-ins/dagre.ts";
 import { ANNOUNCER_STYLE } from "../../test/doc-stand-ins/kit-vite.ts";
 import { drawings } from "../../test/drawn-graph.ts";
-import type { GraphEdge, GraphNode } from "./index.ts";
+import type { GraphEdge, GraphNode, GraphStyle } from "./index.ts";
+import { resolveStyles } from "./style.ts";
 import type { shortShaders } from "./vite.ts";
 
 const dir = folder("doc-examples");
@@ -220,6 +222,21 @@ const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
       expect(stage.styled().edges).toMatchObject([
         { path: "horizontal", line: "solid" },
         { path: "curved", line: "dashed" },
+      ]);
+    },
+  ],
+  [KEYS.wayOfAll]: [
+    "`path` for all edges counts over `curved` of one type, and not over a `path` of one",
+    async () => {
+      const graphStyle = await load<GraphStyle>(styleExample(), "ts");
+      const edges = ["replaces", "follows", "other"].map((type) => ({
+        ...{ source: "a", target: "b", type },
+      }));
+      const styles = resolveStyles({ nodes: [], edges }, { graphStyle });
+      expect(styles.edges.map(({ path }) => path)).toEqual([
+        "horizontal",
+        "curved",
+        "horizontal",
       ]);
     },
   ],

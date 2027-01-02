@@ -14,6 +14,7 @@ import {
   paneExample,
   pictureExample,
   pointedTable,
+  styleExample,
 } from "../../test/doc-fragments.ts";
 
 const dir = folder("doc-types");
@@ -22,6 +23,7 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 const WHOLE: Record<string, [lang: string, code: () => string]> = {
   [KEYS.pane]: ["svelte", paneExample],
   [KEYS.pointed]: ["svelte", pointedTable],
+  [KEYS.wayOfAll]: ["ts", styleExample],
   [KEYS.around]: ["ts", aroundExample],
   [KEYS.picture]: ["ts", pictureExample],
 };

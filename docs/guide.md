@@ -237,7 +237,7 @@ column and what they make in another one, placed by the application:
       // Bent
       follows: { path: "curved" },
     },
-  };
+  } as const;
   ```
 
 ### Boxes with their names inside
