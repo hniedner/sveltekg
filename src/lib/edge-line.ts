@@ -79,14 +79,16 @@ const evenly = (from: number, to: number): number[] =>
     (_, i) => from + ((to - from) * i) / PIECES,
   );
 
+/** The shares of the way between which a line along the ranks is as good as straight, with those in its bent part */
+export function sharesAlong({ aside }: Ranks, bent: readonly number[]) {
+  const ends = aside === 0 ? [] : [CLOSE, 1 - CLOSE];
+  return [...new Set([0, ...ends, ...bent, 1])].sort((a, b) => a - b);
+}
+
 // The shares of the way between which it is as good as straight
 function sharesOf(drawn: Drawn): number[] {
   const ranks = ranksOf(drawn);
-  if (ranks) {
-    const ends = ranks.aside === 0 ? [] : [CLOSE, 1 - CLOSE];
-    const shares = [0, ...ends, ...evenly(ranks.from, ranks.to), 1];
-    return [...new Set(shares)].sort((a, b) => a - b);
-  }
+  if (ranks) return sharesAlong(ranks, evenly(ranks.from, ranks.to));
   return drawn.path === "curved" && drawn.curvature ? evenly(0, 1) : [0, 1];
 }
 
