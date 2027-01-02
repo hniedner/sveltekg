@@ -131,9 +131,9 @@ const parted = (graph: Locator) =>
       }),
     );
 
-// What reaches out of the pane of the text, which scrolls down only
+// What reaches out of the list of the text, which scrolls down only
 const outside = (graph: Locator) =>
-  graph.locator("details").evaluate((pane) => {
+  graph.locator(".skg-list").evaluate((pane) => {
     const { left, right } = pane.getBoundingClientRect();
     const out = [...pane.querySelectorAll("button, bdi")].filter((element) => {
       const box = element.getBoundingClientRect();
@@ -141,7 +141,7 @@ const outside = (graph: Locator) =>
     });
     return [
       ...out.map((element) => element.textContent.trim()),
-      ...(pane.scrollWidth > pane.clientWidth ? ["the pane scrolls"] : []),
+      ...(pane.scrollWidth > pane.clientWidth ? ["the list scrolls"] : []),
     ];
   });
 
