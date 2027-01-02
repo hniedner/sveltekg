@@ -41,13 +41,33 @@ export const SEGMENTS = 32;
 
 const vec2 = (at: typeof OUT) => `vec2(${at.x.toFixed(9)}, ${at.y.toFixed(9)})`;
 
+// The library draws the head of an arrow from the side of its target on, for which it looks in the second half of t alone:
+// where more of the line than that is in a wide box, it would draw the head under it. So what is deep in the box is
+// passed ten times as fast, and its side is at 0.55 of t (`v_covered`).
 const BENT = `
+${/* How much at its end is passed so fast, of a line that is in the box for such a share of its length */ ""}
+float one_deep(float inside) {
+  return max(0.0, inside - 0.45) / 0.9;
+}
+
+${/* Of a straight or a bent one. From the side of the box on most of what is left goes evenly, with the head, and the rest slowly */ ""}
+float one_passed(float t) {
+  float deep = one_deep(v_covered);
+  float left = 1.0 - t;
+  float free = 1.0 - v_covered;
+  float evenly = left < 0.1 * deep ? 10.0 * left : left + 0.9 * deep;
+  float turn = 0.45 + 0.8 * free;
+  float slowly = v_covered + 0.8 * free + (left - turn) * 0.2 * free / (1.0 - turn);
+  return deep > 0.0 ? 1.0 - (left < turn ? evenly : slowly) : t;
+}
+
 float one_loop() {
   return v_loopRadius * v_sourceNodeSize * u_correctionRatio / u_sizeRatio;
 }
 
 ${/* Without a bend it is straight, and with both ends at one node only the loop is left of it */ ""}
-vec2 one_bent(float t, vec2 source, vec2 way) {
+vec2 one_bent(float at, vec2 source, vec2 way) {
+  float t = one_passed(at);
   float u = 1.0 - t;
   return source + t * way + 2.0 * u * t * v_curvature * vec2(-way.y, way.x)
     + 3.0 * t * u * one_loop() * (u * ${vec2(OUT)} + t * ${vec2(BACK)});
@@ -92,6 +112,13 @@ vec3 one_ranks_parts(vec2 way) {
   return vec3(level * v_rankFrom, dot(at, vec3(0.2369269, 0.4786287, 0.2844444)), level * (1.0 - v_rankTo));
 }
 
+${/* How much of the line its even part is, and how much of that is passed fast, deep in a box */ ""}
+vec2 one_even(vec3 parts, vec2 way) {
+  float whole = parts.x + parts.y + parts.z;
+  float even = min(parts.z / whole, max(0.4, v_rankEven));
+  return vec2(even, one_deep(min(even, v_covered * one_level(way) / whole)));
+}
+
 ${/* How much of the way along x is behind */ ""}
 float one_ranks_along(float t, vec2 way) {
   float run = one_level(way);
@@ -99,13 +126,17 @@ float one_ranks_along(float t, vec2 way) {
   float whole = parts.x + parts.y + parts.z;
   float start = parts.x > 0.0 ? 0.04 : 0.0;
   float part = parts.z / whole;
-  float even = min(part, max(0.4, v_rankEven));
+  vec2 evens = one_even(parts, way);
+  float even = evens.x;
+  float deep = evens.y;
   ${/* No more of t than there is of the line: with a little of it on none at all the line would have a gap there */ ""}
-  float end = even + min(0.04, part - even);
+  float held = even - 0.9 * deep;
+  float end = held + min(0.04, part - even);
   ${/* In the first part, in the last, evenly at its end, and in the bent one */ ""}
   float first = v_rankFrom * t / max(start, 0.000001);
   float left = 1.0 - t;
-  float ahead = left < even ? left : even + (part - even) * (left - even) / max(end - even, 0.000001);
+  float evenly = left < 0.1 * deep ? 10.0 * left : left + 0.9 * deep;
+  float ahead = left < held ? evenly : even + (part - even) * (left - held) / max(end - held, 0.000001);
   float last = 1.0 - ahead * whole / run;
   float share = 1.0 - start - end;
   float bent = v_rankTo - v_rankFrom;
@@ -193,6 +224,7 @@ export const ONE = {
   rankFrom: ({ ranks }: DrawnEdge) => ranks?.from ?? 0,
   rankTo: ({ ranks }: DrawnEdge) => ranks?.to ?? 1,
   rankEven: ({ ranks }: DrawnEdge) => ranks?.even ?? 0,
+  covered: ({ covered }: DrawnEdge) => covered ?? 0,
   rankLean: ({ ranks }: DrawnEdge) => ranks?.lean ?? 0,
   besideAlong: ({ ranks }: DrawnEdge) => ranks?.beside?.along ?? 0,
   besideOver: ({ ranks }: DrawnEdge) => ranks?.beside?.over ?? 0,

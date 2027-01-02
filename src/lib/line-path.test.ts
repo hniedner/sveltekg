@@ -347,6 +347,20 @@ test.each([
   },
 );
 
+test("how much of a line is in the box at its end goes with the box as it is dragged, and a loop has nothing of it", () => {
+  const near = { a: [0, 0], b: [60, 0] } as const;
+  for (const path of ["straight", "curved", "horizontal"] as const) {
+    const { graph } = laid(scene(near, "a b, b b", { path }));
+    const covered = () =>
+      graph.mapEdges((_, edge) => edge.covered !== undefined);
+    expect(covered()).toEqual([true, false]);
+    putNode(graph, graph.nodes()[1], { x: 900, y: 0 });
+    expect(covered()).toEqual([false, false]);
+    putNode(graph, graph.nodes()[1], { x: 60, y: 0 });
+    expect(covered()).toEqual([true, false]);
+  }
+});
+
 test("a line from a node to itself stays a loop", () => {
   const loopWith = (edge: SomeOf<EdgeStyle>) => {
     const { graph } = laid(scene(PAIR, "a a", edge));

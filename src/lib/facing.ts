@@ -46,9 +46,9 @@ function amongBoxes(
   const [half, other] = [halfOf(source, along), halfOf(target, along)];
   const free = Math.max(0, run - half - other);
   const stem = Math.min(1, free / ROOM) * STEM;
-  const into = (other + Math.max(stem, HELD * head)) / run;
+  const held = Math.max(stem, HELD * head);
   const lean = 1 - eased(free / Math.max(LEAST, LEAST_HEADS * head));
-  const to = within(1 - MOST_EVEN, 1 - into, 1 - NEAR);
+  const to = within(1 - MOST_EVEN, 1 - (other + held) / run, 1 - NEAR);
   const from = within(
     0,
     Math.min((half + stem) / run, to - TURN / run),
