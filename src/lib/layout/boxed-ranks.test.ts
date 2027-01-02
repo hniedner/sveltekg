@@ -293,6 +293,50 @@ test.each([
   },
 );
 
+// A line between two of one rank comes to a box at the left, as the one from before it does
+test.each([
+  ["LR", "m a, m b, a b:no"],
+  ["LR", "m a, m b:no, a b:rel"],
+  ["RL", "m a, m b, a x, b y, a b:no"],
+  ["RL", "m a, m b, b x:no, a x, a b:rel"],
+] as const)(
+  "with %s, where lines are %s, the strokes stand on none of the others",
+  (direction, edges) => {
+    const shown = small("m a b x y", edges, direction);
+    const { lines, places } = laid({
+      ...shown,
+      options: {
+        direction,
+        hierarchyTypes: ["is", "no"].slice(0, edges.endsWith("a b:no") ? 1 : 2),
+      },
+      graphStyle: {
+        ...shown.graphStyle,
+        edgeTypes: { no: { mark: "struck" } },
+      },
+    });
+    const { edge, from, to } = lines.find(({ edge }) => edge.mark)!;
+    const { x, y } = placeOn(
+      edge,
+      places.get(from)!,
+      places.get(to)!,
+      Number(edge.struckAt),
+    );
+    for (const other of lines.filter(({ edge }) => !edge.mark))
+      other.through.slice(1).forEach((b, i) => {
+        const a = other.through[i];
+        const long = (b.x - a.x) ** 2 + (b.y - a.y) ** 2 || 1;
+        const along =
+          ((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / long;
+        const at = Math.min(1, Math.max(0, along));
+        const away = Math.hypot(
+          a.x + at * (b.x - a.x) - x,
+          a.y + at * (b.y - a.y) - y,
+        );
+        expect(away).toBeGreaterThan(5);
+      });
+  },
+);
+
 // Seen where it turns in, a line has its own colour up to there, and its strokes are on no other one
 test("of the lines that run down one column together the longest is drawn first, and strokes stand after the turn", () => {
   const shown = scene("one of 11 relations", PHONE);
