@@ -235,7 +235,7 @@
     <span role="group" aria-label={heading}>
       {#each nodes as node, index (keys[index])}
         {const edge = $derived(from && edges?.[index])}
-        <!-- What follows a name stays beside it where the line breaks -->
+        <!-- What follows a name stays with it where the line breaks -->
         <span class={["skg-pair", !onedgeclick && "skg-wraps"]}>
           <button
             type="button"

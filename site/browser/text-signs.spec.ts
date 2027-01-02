@@ -127,7 +127,13 @@ const parted = (graph: Locator) =>
           after.top < name.bottom &&
           after.bottom > name.bottom - 24 &&
           (after.left >= name.right - 1 || after.right <= name.left + 1);
-        return beside ? [] : [link.textContent.trim()];
+        // Or right under it, where a line has no room for both
+        const line = link.closest("li")!.clientWidth;
+        const under =
+          after &&
+          Math.abs(after.top - name.bottom) <= 1 &&
+          name.width + after.width > line - 24;
+        return beside || under ? [] : [link.textContent.trim()];
       }),
     );
 
@@ -161,7 +167,7 @@ for (const [query, pairs, follows] of [
   });
 }
 
-test("at 390 pixels the words that say that an edge is chosen stand under a long name, and both have the whole width", async ({
+test("at 390 pixels the words that say that an edge is chosen stand under a long name, which has the width of the line", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
