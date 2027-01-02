@@ -88,6 +88,40 @@ test.each(
   expect(gone(before, after, seen, direction)(stays)).toEqual(STAYS);
 });
 
+const LATE = ALL.slice(20);
+
+test.each(
+  (["LR", "TB"] as const).flatMap((direction) =>
+    (
+      [
+        ["come above, the parent", LATE, ALL, ["list", "p20", "p21"], "list"],
+        ["go above, the parent", ALL, LATE, ["list", "p20", "p21"], "list"],
+        [
+          "come above, without the parent, a row",
+          LATE,
+          ALL,
+          ["p20", "p21"],
+          "p21",
+        ],
+        [
+          "come between, the last before them",
+          [...rows("p", 3), ...LATE],
+          ALL,
+          ["list", "p1", "p2", "p20"],
+          "p2",
+        ],
+      ] as const
+    ).map(([what, before, after, seen, stays]) => ({
+      ...{ direction, what, before, after, seen, stays },
+    })),
+  ),
+)(
+  "$direction: where rows $what stays",
+  ({ direction, before, after, seen, stays }) => {
+    expect(gone(before, after, seen, direction)(stays)).toEqual(STAYS);
+  },
+);
+
 test("the parent comes to the rows that were in view, where none of them is left", () => {
   const way = gone(ALL, FEW, ["p50", "p51"], "LR");
   expect(way("list", "p50").y).toBe(0);

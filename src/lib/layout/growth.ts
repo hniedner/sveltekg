@@ -83,8 +83,9 @@ export function originOf(
 
 /** What a reader looks at, in a graph of boxes: rows of text, which are to stay where they are read */
 export interface Looked {
-  /** By id, the one node that a node stands under */
+  /** By id, the one node that a node stands under, and that it stood under before the change */
   readonly parents: ReadonlyMap<string, string>;
+  readonly stood: ReadonlyMap<string, string>;
   /** Whether a node was in view before the change */
   readonly isSeen: (id: string) => boolean;
 }
@@ -95,21 +96,41 @@ function toSeen(parent: Place, gone: Place): Place {
   return isBelow ? { x: parent.x, y: gone.y } : { x: gone.x, y: parent.y };
 }
 
-// The node that stays, and where, as `parent` got or lost some: the last one under it that the reader sees and that is
-// there before and after, or the parent, or else the last of the others
+// Those under a parent that stand before the first one that came or went: what comes after them moves none of them
+function firstUnder(
+  parent: string,
+  before: GraphData,
+  now: GraphData,
+  { parents, stood }: Looked,
+): readonly string[] {
+  const under = ({ nodes }: GraphData, by: ReadonlyMap<string, string>) =>
+    nodes.map(({ id }) => id).filter((id) => by.get(id) === parent);
+  const [last, next] = [under(before, stood), under(now, parents)];
+  const changed = next.findIndex((id, i) => id !== last[i]);
+  return changed < 0 ? next : next.slice(0, changed);
+}
+
+// The node that stays, and where, as `parent` got or lost some: of what the reader sees and is there before and after the
+// last one under it that stands before all that came or went, or the parent, or the last one under it, or of all
 function steadyOf(
   parent: string,
   before: Before,
-  { nodes }: GraphData,
-  { parents, isSeen }: Looked,
+  data: GraphData,
+  looked: Looked,
   dragged: Places,
 ): readonly [id: string, at: Place] {
   const { positions } = before;
+  const { parents, isSeen } = looked;
   const isOld = ({ id }: { readonly id: string }) =>
     positions.has(id) && !dragged.has(id) && isSeen(id);
-  const seen = nodes.filter(isOld).map(({ id }) => id);
-  const under = seen.filter((id) => parents.get(id) === parent);
-  const id = [...seen, ...seen.filter((id) => id === parent), ...under].at(-1);
+  const seen = data.nodes.filter(isOld).map(({ id }) => id);
+  const first = new Set(firstUnder(parent, before.data, data, looked));
+  const id = [
+    ...seen,
+    ...seen.filter((id) => parents.get(id) === parent),
+    ...seen.filter((id) => id === parent),
+    ...seen.filter((id) => first.has(id)),
+  ].at(-1);
   if (id !== undefined) return [id, positions.get(id)!];
   const at = positions.get(parent)!;
   const gone = before.data.nodes.find(isOld);

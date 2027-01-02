@@ -517,7 +517,7 @@ another of its parents may stand further down there.
 
 A graph that grows or shrinks keeps its picture, also where its nodes and edges come in another order, as long as at least two of its nodes stay: else it is another graph, which is laid out from the start. `hierarchy` and `radial` are laid out again around the node that got the most
 new neighbours, or else lost the most: it stays where it is, and the others glide to their places. In a `hierarchy` of boxes the rows in view stay instead:
-the last one under that node that was there before and still is; if none is in view, the node itself, or else another row in view. Of a list that is closed with nothing left in view its parent comes there. `force` settles from
+the last one under that node that stands before all that came or went, so that new rows follow below. If none of those is in view, as where a group comes back above the others, the node itself stays, or else another row in view. Of a list that is closed with nothing left in view its parent comes there. `force` settles from
 where the nodes are. In `radial` what ranks above the middle stays in its rows when the graph grows, however many come: where a
 parent is opened and its children crowd one row, call `relayout()`, or make that parent the `center`. Under `concentric` and `grid` the nodes stay, and new ones go near their neighbours. `relayout()` lays
 all out from the start. While `force` settles for the first time, nodes that are added start it again, so pass a graph that
@@ -1320,7 +1320,7 @@ its width allows:
   `gestures="shared"` one finger scrolls the page, also from the drawing, and two fingers move the view.
 - The height follows the graph: names that get longer, nodes that come and go. The page below moves with it, once for each change.
 - **What the reader looks at stays** as the graph changes, whether they have moved the view or not, and at the same zoom. When the rest of a long list comes, the
-  rows that were there stay where they are on the screen and the new ones follow below. A view that nobody has moved shows nothing beyond the graph, and the
+  rows that were there stay where they are on the screen and the new ones follow below. When a group comes back above the others, the node it hangs by stays, if that is in view. A view that nobody has moved shows nothing beyond the graph, and the
   whole again where there is room for it. After `fit()` it shows the whole at each change. To show new nodes call `fitNodes` or `flyTo`, and for the beginning `relayout()`.
 - A printed page shows the part of the graph that is in view: for all of it print a picture of `toPng({ whole: true })`.
 - Nodes that are hidden count for the height, since they keep their places.

@@ -325,7 +325,7 @@ for (const limit of ["none", "50%", "0px", "wide"])
 const stays = async (
   at: (name: "red" | "blue" | "green") => Promise<Rect>,
   { top, left, height }: Rect,
-  name: "red" | "blue",
+  name: "red" | "blue" | "green",
 ) => {
   const now = await at(name);
   // By a pixel more or less at each side, as it stands between two
@@ -362,6 +362,25 @@ for (const [way, scene, by, name] of [
     for (const button of ["Open", "Last", "Close"]) {
       await press(page, button);
       expect(await stays(at, before, name)).toBe(true);
+    }
+  });
+
+for (const [way, scene, by] of [
+  ["side by side", "list", 0],
+  ["side by side, moved,", "list", -40],
+  ["in one column", "list-narrow", 0],
+] as const)
+  test(`${way} the root that is in view stays as its first group goes, and as it comes again`, async ({
+    page,
+  }) => {
+    const { at, high } = await open(page, scene);
+    await expect.poll(high).toBe(MOST);
+    if (by) await dragBy(page, by);
+    const before = await atRest(page, () => at("green"));
+    expect(before.height).toBeGreaterThan(34);
+    for (const button of ["First", "First"]) {
+      await press(page, button);
+      expect(await stays(at, before, "green")).toBe(true);
     }
   });
 

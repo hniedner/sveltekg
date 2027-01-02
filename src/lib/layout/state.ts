@@ -7,7 +7,14 @@ import { bent } from "./bends.js";
 import { runsOf, type RunOf } from "./drawn.js";
 import type { SeenForce } from "./force-seen.ts";
 import { PLAIN, type Frame } from "./frame.js";
-import { around, between, fromOrigin, originOf, startsOf } from "./growth.js";
+import {
+  around,
+  between,
+  fromOrigin,
+  originOf,
+  startsOf,
+  type Looked,
+} from "./growth.js";
 import { arrange, type Arranged, type LayoutName } from "./layout.js";
 import { lacking, loaded, type Part } from "./loaded.js";
 import { placeNew, usualGap } from "./place-new.js";
@@ -195,6 +202,15 @@ export function ended(
   };
 }
 
+// Only a graph with boxes stays at what was seen of it
+function lookedAt(
+  stood: Looked["stood"] = new Map(),
+  { boxes, parents }: Arranged,
+  isSeen: Seen["isSeen"],
+): Looked | undefined {
+  return boxes && parents && isSeen ? { parents, stood, isSeen } : undefined;
+}
+
 /**
  * The way from where the nodes of `last` are to where they are drawn, around the node that was changed since `before`, or
  * of a graph with boxes around what of it was seen
@@ -208,8 +224,7 @@ export function glideOf(
 ): { readonly glide: Glide; readonly state: State } {
   const { data, positions, center } = last;
   const { places } = drawn;
-  const { boxes, parents } = drawn;
-  const looked = boxes && parents && isSeen ? { parents, isSeen } : undefined;
+  const looked = lookedAt(last.drawn?.parents, drawn, isSeen);
   const stood = { data: before, positions };
   const to = around(places, stood, data, dragged, center, looked);
   return {

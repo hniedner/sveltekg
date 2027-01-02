@@ -49,7 +49,7 @@
     };
     const below = [
       ...[
-        ...under("come first", 2),
+        ...(hasFirst ? under("come first", 2) : []),
         ...under("are in the list", isOpen ? 60 : 8, "blue"),
       ],
       ...[...(isOpen ? [] : [rest]), ...under("come last", isLonger ? 20 : 12)],
@@ -65,6 +65,7 @@
   let isLong = $state(false);
   let isOpen = $state(has("opened"));
   let isLonger = $state(false);
+  let hasFirst = $state(true);
   let isContent = $state(!has("plain"));
   let isHidden = $state(has("hidden"));
   let isNarrow = $state(has("narrow"));
@@ -107,6 +108,7 @@
     ["Few", () => (count = 4)],
     ["Open", () => (isOpen = true)],
     ["Close", () => (isOpen = false)],
+    ["First", () => (hasFirst = !hasFirst)],
     ["Last", () => (isLonger = true)],
     ["Longer", () => (isLong = true)],
     ["Other", () => ((of = "second "), (count = 50))],
