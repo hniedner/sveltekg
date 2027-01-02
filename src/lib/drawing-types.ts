@@ -126,6 +126,8 @@ export interface Under {
 }
 
 export interface DrawingEvents {
+  /** Whether nothing is to glide, by now */
+  isStill(): boolean;
   /** The letters are others from now on */
   onLetters?(): void;
   /** `waits`: it may yet be the page's */

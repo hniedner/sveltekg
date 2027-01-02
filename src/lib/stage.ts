@@ -40,6 +40,8 @@ interface Hears {
   menu(under: Under): Tell;
   /** Whether a line is dashed or dotted by now: the drawing begins with what these need */
   dashed(): boolean;
+  /** Whether nothing is to glide, by now */
+  still(): boolean;
   /** The browser has taken the drawing away, or given it back */
   lost(now: boolean): void;
   /** A layout of the application's own has answered for a graph that is seen */
@@ -61,7 +63,7 @@ const seenIn =
     return { width: pen.width, line: pen.height, view, letters };
   };
 
-type Presses = Omit<DrawingEvents, "onLost" | "onRestored">;
+type Presses = Omit<DrawingEvents, "onLost" | "onRestored" | "isStill">;
 
 // What a press is when it is let go
 function clicking(
@@ -136,9 +138,10 @@ function pressing(
   };
 }
 
-const losing = (hears: Hears): Omit<DrawingEvents, keyof Presses> => ({
+const withoutPress = (hears: Hears): Omit<DrawingEvents, keyof Presses> => ({
   onLost: () => hears.lost(true),
   onRestored: () => hears.lost(false),
+  isStill: () => hears.still(),
 });
 
 const sidesIn = (element: HTMLElement) => () =>
@@ -186,7 +189,7 @@ export function start(
             press,
             dragging(positions, (id, place) => own?.put(id, place)),
           ),
-          ...losing(hears),
+          ...withoutPress(hears),
           // Boxes are measured in the letters
           onLetters: () => positions.requests.hasBoxes && hears.answered(),
         },
