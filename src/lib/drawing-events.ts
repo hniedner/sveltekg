@@ -128,8 +128,12 @@ function listenToPens(sigma: Drawn, again: () => void): void {
 function shareGestures(
   sigma: Drawn,
   view: Pick<View, "leave" | "pinch">,
+  isStill: () => boolean,
 ): Gestures {
-  const gestures = new Gestures((settings) => sigma.setSettings(settings));
+  const gestures = new Gestures(
+    (settings) => sigma.setSettings(settings),
+    isStill,
+  );
   const [container, mouse] = [sigma.getContainer(), sigma.getMouseCaptor()];
   // Before sigma, whose canvases lie in the container
   container.addEventListener(
@@ -171,7 +175,7 @@ export function listen(
   nodeAt: NodeAt,
   view: Pick<View, "leave" | "press" | "lift" | "pinch">,
 ): Gestures {
-  const gestures = shareGestures(sigma, view);
+  const gestures = shareGestures(sigma, view, () => events.isStill());
   const hand = listenToHand(sigma, view);
   listenToPens(sigma, () => events.onAgain());
   keepFocus(sigma.getContainer());

@@ -3,8 +3,23 @@
 import type { Touches } from "./pinch.ts";
 import type { View } from "./view.ts";
 
+// What the library does by itself after a drag and a double click or tap: milliseconds, and how many times its last step
+// the view runs on
+const MOVING = {
+  inertiaRatio: 3,
+  inertiaDuration: 200,
+  doubleClickZoomingDuration: 200,
+};
+// Where nothing is to glide. In no time alone the view would jump on. Not `zoomDuration`, for the wheel: by that the
+// library also leaves out events that come too fast
+const STILL: typeof MOVING = {
+  inertiaRatio: 0,
+  inertiaDuration: 0,
+  doubleClickZoomingDuration: 0,
+};
+
 /** What the drawing library is told */
-export interface Settings {
+export interface Settings extends Readonly<typeof MOVING> {
   readonly gestureTarget: "graph" | "shared";
   readonly enableNodeDrag: boolean;
 }
@@ -17,7 +32,8 @@ interface Told {
 
 const isSame = (one: Settings, other: Settings) =>
   one.gestureTarget === other.gestureTarget &&
-  one.enableNodeDrag === other.enableNodeDrag;
+  one.enableNodeDrag === other.enableNodeDrag &&
+  one.inertiaRatio === other.inertiaRatio;
 
 const isPlainWheel = ({ type, ctrlKey, metaKey }: MouseEvent | TouchEvent) =>
   type === "wheel" && !ctrlKey && !metaKey;
@@ -30,13 +46,16 @@ const isPages = (event: MouseEvent | TouchEvent) =>
 
 export class Gestures {
   readonly #tell: (settings: Settings) => void;
+  readonly #isStill: () => boolean;
   #told: Settings | undefined;
   #isShared = false;
   #isDraggable = true;
   #isMouse = true;
 
-  constructor(tell: (settings: Settings) => void) {
+  /** `isStill`: whether the view is not to glide, by now */
+  constructor(tell: (settings: Settings) => void, isStill: () => boolean) {
     this.#tell = tell;
+    this.#isStill = isStill;
   }
 
   /** From the next gesture on */
@@ -48,7 +67,8 @@ export class Gestures {
 
   /**
    * To be called when a pointer comes down, before the library hears of it: with a node under a finger it would keep the
-   * page from scrolling, to drag that. A node under another button of the mouse it would keep for the next finger
+   * page from scrolling, to drag that. A node under another button of the mouse it would keep for the next finger. Whether
+   * the view may glide is asked here too, before each drag and double click
    */
   pointer({
     pointerType,
@@ -59,12 +79,18 @@ export class Gestures {
   }
 
   get #settings(): Settings {
+    const glide = this.#isStill() ? STILL : MOVING;
     return this.#isShared
       ? {
+          ...glide,
           gestureTarget: "shared",
           enableNodeDrag: this.#isDraggable && this.#isMouse,
         }
-      : { gestureTarget: "graph", enableNodeDrag: this.#isDraggable };
+      : {
+          ...glide,
+          gestureTarget: "graph",
+          enableNodeDrag: this.#isDraggable,
+        };
   }
 
   // Only of a change: the library goes through the whole graph for it

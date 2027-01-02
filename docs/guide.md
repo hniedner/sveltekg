@@ -1138,7 +1138,7 @@ The open text is as long as it takes, so that the page's own search and scrollin
 there is a drawing. Where that makes a page too long, `--skg-text-height`, such as `24rem`, is the largest height of its list,
 which then scrolls in itself. On paper it is whole, but in a pane that the graph fills.
 
-With `prefers-reduced-motion` layouts, buttons, keys and methods take effect at once. With the wheel, a double click or tap, and at the end of a drag, the view still glides for up to a quarter of a second. A notice stands until a `force` layout is at its end.
+With `prefers-reduced-motion` only the wheel still makes the view glide, for up to a quarter of a second. All else takes effect at once. A notice stands until a `force` layout is at its end.
 
 ## What it costs
 
@@ -1207,7 +1207,7 @@ a build of 22 December 2026, and not with NVDA or JAWS; and in Safari on a Mac a
 ## Where a browser draws slowly or not at all
 
 Without a graphics card some browsers draw WebGL2 in software. Where they tell of it, as Chrome and Edge do and Firefox does not,
-the graph is drawn without animation, but for the short glides that [reduced motion](#keyboard-and-text) leaves too, and a sentence says so.
+the graph is drawn without animation, but for the wheel's short glide, as with [reduced motion](#keyboard-and-text), and a sentence says so.
 A headless Chromium that a test tool starts may draw in software too and not tell.
 Where there is no WebGL2 there is no drawing. The text is then open from the start, up to 10,000 nodes and edges together, and
 the search and the legend work with it.

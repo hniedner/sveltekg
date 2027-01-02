@@ -209,7 +209,7 @@
     const end = start(element, pointer, {
       press: (node) => keys?.press(node),
       menu: (under) => menuOf(under, menus),
-      dashed: () => hasDashes(looks.styles),
+      ...{ dashed: () => hasDashes(looks.styles), still: isStill },
       lost: (now) => (lost = now),
       answered: wake,
       seen: (isOther) => wishes.seen(isOther, () => visible) && wake(),
