@@ -108,8 +108,8 @@ test.each(
         ["come above, the parent", LATE, ALL, ["list", "p20", "p21"], "list"],
         ["go above, the parent", ALL, LATE, ["list", "p20", "p21"], "list"],
         [
-          "come above, without the parent, a row",
-          LATE,
+          "come above and below, without the parent, a row",
+          ALL.slice(20, 30),
           ALL,
           ["p20", "p21", "z0"],
           "p21",
