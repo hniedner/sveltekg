@@ -53,6 +53,7 @@ A node with many edges that lead away from it now shows far more of its neighbou
 ### Known limits
 
 - Those of 0.6.0 still hold.
+- A page with a graph loads about 1.5 kB more than with 0.6.0, compressed.
 - Once the long row of a growing graph has gone into the columns, new nodes all join the same side. In a low view, or from about 35 neighbours on, one more node can then leave many names without room, also more than with the row. They come back when the graph is laid out anew, for example with `relayout()`, or with more height.
 - With about 30 to 40 neighbours that the middle leads to, and in a very low view with fewer, the long row can stay although the columns would show more names. Neighbours that lead to the middle do not count here. Two examples: with 40 neighbours in a view 800 by 384 pixels, 18 of 41 names are shown and not all, and with 36 on a phone, 9 of 37 and not all. `hierarchyTypes: []` in `layoutOptions` puts them into the columns all the same.
 - If a graph is hidden while you call `flyTo` or `fitNodes`, and those nodes leave it before it is shown, the view can stand at their empty place. "Show the whole graph" or `fit()` brings the others back.
