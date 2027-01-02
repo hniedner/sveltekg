@@ -5,8 +5,10 @@ import { FAR } from "../../src/lib/dashes.ts";
 import { placeOn } from "../../src/lib/edge-line.ts";
 import { facing } from "../../src/lib/facing.ts";
 import type { DrawnEdge, DrawnNode } from "../../src/lib/graph.ts";
+import { fetched } from "../../src/lib/layout/loaded.ts";
 import { cornersOf, pointOn, type Line } from "../../src/lib/layout/line.ts";
 import { ONE, pathOne } from "../../src/lib/path-one.ts";
+import { laid } from "../../test/box-ranks.ts";
 
 type Spot = readonly [x: number, y: number];
 const STEPS = 400;
@@ -139,8 +141,8 @@ const ranks = (along: "x" | "y", from: number, to: number) => ({
   line: { along, from, to } as const,
 });
 // Into a box so wide that it takes all that is straight at the end, with the head of the arrow
-const intoBox = (even: number) => {
-  const { edge, line } = ranks("x", 0.2, 1 - even);
+const intoBox = (even: number, from = 0.2) => {
+  const { edge, line } = ranks("x", from, 1 - even);
   return { edge: { ...edge, ranks: { ...edge.ranks, even } }, line };
 };
 // Gone over so far into the straight line, as a level one where its nodes leave it little room
@@ -166,6 +168,7 @@ const LINES = {
   "a line along ranks that is bent to its end": ranks("x", 0.6, 1),
   "a line along ranks that is bent all the way": ranks("y", 0, 1),
   "a line along ranks into a wide box": intoBox(0.6),
+  "a line along ranks into a box over nine tenths of it": intoBox(0.9, 0.04),
   "a level line that leans a little": leaning("x", 0.2),
   "an upright line that leans much": leaning("y", 0.9),
   "a level line that is straight by now": leaning("x", 1),
@@ -250,30 +253,40 @@ for (const [what, { edge, line }] of Object.entries(LINES))
     }
   });
 
-// Of a box 36 high that the line comes to: how long the head is that the library draws from its side on, and how far the
+// Of a box, by half its sides, that the line comes to: how long the head is that the library draws from its side on, and how far the
 // line at its base leads past its tip
 function headAt(
   { places, long }: Awaited<ReturnType<typeof drawn>>,
   [x, y]: Spot,
-  half: number,
+  [wide, high]: readonly [number, number],
   head: number,
 ) {
   const outside = ([atX, atY]: Spot) =>
-    Math.max(Math.abs(atX - x) / half, Math.abs(atY - y) / 18) - 1;
-  const last = places.findLastIndex((place) => outside(place) >= 0);
-  const [before, after] = [places[last], places[last + 1]].map(outside);
+    Math.max(Math.abs(atX - x) / wide, Math.abs(atY - y) / high) - 1;
   const at = (step: number): Spot => {
     const [a, b] = [places[Math.floor(step)], places[Math.floor(step) + 1]];
     const share = step % 1;
     return [a[0] + share * (b[0] - a[0]), a[1] + share * (b[1] - a[1])];
   };
-  const tip = last + before / (before - after);
+  // As the library looks for the side of the box: by halving the second half of t, whatever is in the box before that
+  let [less, more] = [STEPS / 2, STEPS];
+  for (let i = 0; i < 12; i += 1) {
+    const middle = (less + more) / 2;
+    if (outside(at(middle)) < 0) more = middle;
+    else less = middle;
+  }
+  const tip = (less + more) / 2;
   const base = tip - (STEPS * head) / long;
   const turned = (from: Spot, to: Spot) =>
     Math.atan2(to[1] - from[1], to[0] - from[0]);
   const off =
     turned(at(base - 0.5), at(base + 0.5)) - turned(at(base), at(tip));
-  return { length: between(at(base), at(tip)), bend: 1 - Math.cos(off) };
+  return {
+    length: between(at(base), at(tip)),
+    bend: 1 - Math.cos(off),
+    // In sizes of the box: none where the head ends at its side
+    beneath: Math.abs(outside(at(tip))),
+  };
 }
 
 const boxed = (x: number, y: number, w: number) => ({
@@ -298,13 +311,81 @@ for (const [one, other] of [
           ...([0, HEAD] as const),
         );
         const line = await drawn(page, { path: "ranks", ranks }, [[0, 0], to]);
-        const { length, bend } = headAt(line, to, other / 2, HEAD);
+        const { length, bend } = headAt(line, to, [other / 2, 18], HEAD);
         const at = `gap ${gap}, height ${high}`;
         expect.soft(length, at).toBeGreaterThan(8);
         expect.soft(length, at).toBeLessThan(12);
         // From here on the library draws the line anew, towards a straight one from node to node
         expect.soft(bend, at).toBeLessThan(0.035);
       }
+  });
+
+const WIDE = [40, 120, 200, 284, 400];
+for (const way of ["LR", "RL"] as const)
+  test(`the head of a line from a small box ends at the side of the next one, however wide that is: ${way}`, async ({
+    page,
+  }) => {
+    for (const wide of WIDE)
+      for (const gap of [20, 40, 95, 200])
+        for (const high of [0, 44]) {
+          const on = way === "LR" ? 1 : -1;
+          const to: Spot = [on * (30 + wide / 2 + gap), high];
+          const ranks = facing(
+            ...(["x", boxed(0, 0, 60), boxed(...to, wide)] as const),
+            ...([0, HEAD] as const),
+          );
+          const line = await drawn(page, { path: "ranks", ranks }, [
+            [0, 0],
+            to,
+          ]);
+          const { length, beneath } = headAt(line, to, [wide / 2, 18], HEAD);
+          const at = `${wide} wide, gap ${gap}, height ${high}`;
+          expect.soft(beneath, at).toBeLessThan(0.02);
+          expect.soft(length, at).toBeGreaterThan(8);
+          expect.soft(length, at).toBeLessThan(12);
+        }
+  });
+
+for (const direction of ["LR", "RL"] as const)
+  test(`in a hierarchy too the head of a line ends at the side of a wide box: ${direction}`, async ({
+    page,
+  }) => {
+    await fetched("hierarchy");
+    for (const letters of [4, 12, 24, 34, 50, 70]) {
+      // Which is not broken into lines, as a name is
+      const data = { note: "m".repeat(letters) };
+      const { lines, boxes } = laid({
+        data: {
+          nodes: [
+            { id: "a", label: "Mill", type: "box" },
+            { id: "b", label: "Flour", type: "box", data },
+            { id: "c", label: "Bread", type: "box", data },
+          ],
+          edges: [
+            { source: "a", target: "b" },
+            { source: "a", target: "c" },
+          ],
+        },
+        graphStyle: {
+          nodeTypes: { box: { box: { maxWidth: 600, noteBy: "note" } } },
+        },
+        options: { direction },
+        view: { width: 1140, height: 780 },
+      });
+      for (const { edge, to, through } of lines) {
+        const [from, end] = [through[0], through[through.length - 1]].map(
+          ({ x, y }): Spot => [x, y],
+        );
+        const line = await drawn(page, edge, [from, end]);
+        const { left, right, low, high } = boxes.get(to)!;
+        const halves = [(right - left) / 2, (high - low) / 2] as const;
+        const { length, beneath } = headAt(line, end, halves, HEAD);
+        const at = `${right - left} wide, ${end[0] - from[0]} away`;
+        expect.soft(beneath, at).toBeLessThan(0.02);
+        expect.soft(length, at).toBeGreaterThan(8);
+        expect.soft(length, at).toBeLessThan(12);
+      }
+    }
   });
 
 test("a level line between two nodes that stand over each other is straight, also beside another one, and as long as it is told", async ({
@@ -398,20 +479,6 @@ for (const what of [
     expect(between(from, places[STEPS]) / head).toBeGreaterThan(0.85);
     expect(between(from, places[STEPS]) / head).toBeLessThan(1.15);
   });
-
-// The head ends at the side of the box, and not at the middle, where the line does
-test("a line along ranks has its arrow head as long as it is told at the side of a wide box too", async ({
-  page,
-}) => {
-  const { edge } = LINES["a line along ranks into a wide box"];
-  const ends = ENDS["nearly straight"];
-  const { places, long } = await drawn(page, edge, ends);
-  const at = (far: number) => places[Math.round(STEPS * (1 - far / long))];
-  const [half, head] = [0.5 * (ends[1][0] - ends[0][0]), 10];
-  const length = between(at(half + head), at(half));
-  expect(length / head).toBeGreaterThan(0.8);
-  expect(length / head).toBeLessThan(1.2);
-});
 
 // A part of t in which the line does not move leaves two vertices on one place, and a gap in the line
 for (const even of [0.55, 0.60001, 0.61])

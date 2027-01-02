@@ -70,6 +70,8 @@ float one_bent_length(vec2 way) {
 // the node and the head of a short line too, or over more where a wide box is at its end (`v_rankEven`), and where it is
 // bent at once by a curve that ends as fast as that (a rational spline; Gregory, Delbourgo, 1982). The straight part at the source is passed quickly, and most of t belongs to
 // the bent part, which needs the vertices. Its length is by the same rule, within 0.2 % of the true one.
+// The library looks for the side of the target in the second half of t alone, and would draw the head under a box that
+// begins before that: so of a long even part what is deep in the box is passed ten times as fast.
 const RANKS = `
 ${/* So that it runs along x */ ""}
 vec2 one_turned(vec2 way) {
@@ -92,6 +94,11 @@ vec3 one_ranks_parts(vec2 way) {
   return vec3(level * v_rankFrom, dot(at, vec3(0.2369269, 0.4786287, 0.2844444)), level * (1.0 - v_rankTo));
 }
 
+${/* How much of t the even part has, which may be more of the line */ ""}
+float one_held(float even) {
+  return min(even, 0.47);
+}
+
 ${/* How much of the way along x is behind */ ""}
 float one_ranks_along(float t, vec2 way) {
   float run = one_level(way);
@@ -101,11 +108,15 @@ float one_ranks_along(float t, vec2 way) {
   float part = parts.z / whole;
   float even = min(part, max(0.4, v_rankEven));
   ${/* No more of t than there is of the line: with a little of it on none at all the line would have a gap there */ ""}
-  float end = even + min(0.04, part - even);
+  float held = one_held(even);
+  float end = held + min(0.04, part - even);
+  ${/* What is deep in a wide box at its end takes a tenth of its share of t, so that the side of the box is in the second half */ ""}
+  float deep = (even - held) / 0.9;
   ${/* In the first part, in the last, evenly at its end, and in the bent one */ ""}
   float first = v_rankFrom * t / max(start, 0.000001);
   float left = 1.0 - t;
-  float ahead = left < even ? left : even + (part - even) * (left - even) / max(end - even, 0.000001);
+  float evenly = left < 0.1 * deep ? 10.0 * left : left + 0.9 * deep;
+  float ahead = left < held ? evenly : even + (part - even) * (left - held) / max(end - held, 0.000001);
   float last = 1.0 - ahead * whole / run;
   float share = 1.0 - start - end;
   float bent = v_rankTo - v_rankFrom;
