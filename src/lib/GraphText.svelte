@@ -236,7 +236,7 @@
       {#each nodes as node, index (keys[index])}
         {const edge = $derived(from && edges?.[index])}
         <!-- What follows a name stays beside it where the line breaks -->
-        <span class="skg-pair">
+        <span class={["skg-pair", !onedgeclick && "skg-wraps"]}>
           <button
             type="button"
             class={["skg-link", signTo(node.id, at)]}
@@ -246,12 +246,11 @@
           </button>
           {#if edge && onedgeclick}
             {@render edgeButton(from!, relation, node, edge)}
+          {:else if isChosen(edge)}
+            <!-- Beside the link, which is called by its node alone -->
+            <bdi>{words.selected(linkOf(node))}</bdi>
           {/if}
         </span>
-        {#if !onedgeclick && isChosen(edge)}
-          <!-- After the link, which is called by its node alone -->
-          <bdi>{words.selected(linkOf(node))}</bdi>
-        {/if}
       {/each}
     </span>
   </li>

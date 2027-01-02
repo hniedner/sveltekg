@@ -45,7 +45,7 @@ export class Held {
   #isEmpty = false;
   #from: Place | undefined;
 
-  /** `at` is on the screen */
+  /** The place is on the screen */
   take(key: string, { x, y }: Place): void {
     this.#key = key;
     this.#from = { x, y };

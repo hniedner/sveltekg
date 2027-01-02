@@ -229,7 +229,7 @@ export function stays(
   if (last.wanted !== wanted) return false;
   if (isComputed) return sameShape(last.data, data, readsTypes(last.active!));
   const kept = data.nodes.filter(({ id }) => last.positions.has(id)).length;
-  // The same single node, or none
+  // The same single node, or none. One that is left of several is laid out anew, or it may be out of view
   const isAll = kept === data.nodes.length && last.positions.size <= 1;
   return kept > 1 || isAll;
 }

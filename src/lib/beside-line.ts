@@ -109,7 +109,7 @@ const STEPS_OUT = 4;
 /**
  * The places beyond the tip of a loop for a name of this size: from the tip away from the node, the nearest first, and
  * then to the right of the node and above it, for a tip at the edge of the view. None where a name on the tip is beside the
- * sides of the node or above them, but for these two if it `isPushed` from the tip into the view
+ * sides of the node or above them. If it `isPushed` from the tip into the view, it may not be: then these two
  */
 export function beyondTip(
   tip: Place,
