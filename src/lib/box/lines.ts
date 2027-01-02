@@ -11,15 +11,38 @@ type Width = (text: string) => number;
 // Of what a reader takes for one character, and not of its parts
 const characters = new Intl.Segmenter();
 
-// As much of a word as fits, up to its last slash or hyphen there if it has one. At least one character, or it had no end
-function partOf(word: string, width: Width, most: number): string {
-  let fits = "";
-  for (const { segment } of characters.segment(word)) {
-    if (fits !== "" && width(fits + segment) > most) break;
-    fits += segment;
+// Where its characters end, up to the first of them that is found to have no room, or a little further. A line has room
+// for few of the characters that a word may have
+function endsOf(word: string, width: Width, most: number): number[] {
+  const ends: number[] = [];
+  for (const { index, segment } of characters.segment(word)) {
+    ends.push(index + segment.length);
+    const isPower = (ends.length & (ends.length - 1)) === 0;
+    if (isPower && width(word.slice(0, ends.at(-1))) > most) break;
   }
-  const end = Math.max(fits.lastIndexOf("/"), fits.lastIndexOf("-")) + 1;
-  return end > 0 ? fits.slice(0, end) : fits;
+  return ends;
+}
+
+const ONLY_ENDS = /^[/-]*$/;
+
+// As much as fits of a word that is wider than a line: up to its last slash or hyphen there, if it has one after other
+// characters. It is one character at least
+function partOf(word: string, width: Width, most: number): string {
+  const ends = endsOf(word, width, most);
+  let fits = 1;
+  let wide = ends.length;
+  while (wide - fits > 1) {
+    const half = Math.floor((fits + wide) / 2);
+    if (width(word.slice(0, ends[half - 1])) <= most) fits = half;
+    else wide = half;
+  }
+  const isGood = (end: number, i: number) => {
+    const before = word.slice(0, ends[i - 1] ?? 0);
+    const last = word.slice(before.length, end);
+    return (last === "/" || last === "-") && !ONLY_ENDS.test(before);
+  };
+  const there = ends.slice(0, fits);
+  return word.slice(0, there.findLast(isGood) ?? there.at(-1));
 }
 
 // As many words as stand on one line, which has one at least
@@ -49,25 +72,26 @@ function next(
   return [words.slice(0, count).join(" "), words.slice(count)];
 }
 
-/** `cut` answers with as much of a text as fits into `most` pixels, between two characters, with an ellipsis */
+/**
+ * `cut` answers with as much of a text as fits into `most` pixels, between two characters, with an ellipsis. Without
+ * `maxLines` nothing is cut
+ */
 export function broken(
   text: string,
   width: Width,
   cut: (text: string, most: number) => string,
   most: number,
-  maxLines = Infinity,
+  maxLines: number | undefined,
 ): Broken {
-  let words = text.split(/\s+/).filter((word) => word !== "");
   const lines: string[] = [];
-  const put = (line: string, left: string[]) => {
+  let words = text.split(/\s+/).filter((word) => word !== "");
+  while (words.length > 0) {
+    const all = words.join(" ");
+    if (lines.length + 1 === maxLines && width(all) > most)
+      return { lines: [...lines, cut(all, most)], isCut: true };
+    const [line, left] = next(words, width, most);
     lines.push(line);
     words = left;
-  };
-  while (words.length > 0 && lines.length < maxLines - 1)
-    put(...next(words, width, most));
-  // On the last line that it may have
-  const last = words.join(" ");
-  const isCut = width(last) > most;
-  if (last !== "") put(isCut ? cut(last, most) : last, []);
-  return { lines, isCut };
+  }
+  return { lines, isCut: false };
 }

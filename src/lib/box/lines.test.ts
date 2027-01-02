@@ -43,6 +43,9 @@ test.each<[string, string, number, string[]]>([
     ["a/b/", "cdefg"],
   ],
   ["has its slash too far on for that", "abcdefg/h", 50, ["abcde", "fg/h"]],
+  ["keeps a sign at its start", "-1234567", 50, ["-1234", "567"]],
+  ["of slashes alone is broken between them", "///////", 50, ["/////", "//"]],
+  ["has a hyphen with a mark", "abc-\u0301defg", 50, ["abc-\u0301", "defg"]],
 ])("a word wider than a line %s", (_, name, most, lines) => {
   expect(written(name, most)).toEqual({ lines, isCut: false });
 });
@@ -65,6 +68,7 @@ test.each<[string, string, number, string[]]>([
     30,
     ["e\u0301", "e\u0301", "e\u0301"],
   ],
+  ["after a hyphen", "abc-e\u0301f", 50, ["abc-", "e\u0301f"]],
   ["of joined emoji", "x👨‍👩‍👧y", 50, ["x", "👨‍👩‍👧", "y"]],
   ["wider than a line", "abc", 5, ["a", "b", "c"]],
 ])("no character %s is broken apart", (_, name, most, lines) => {
@@ -86,4 +90,16 @@ test.each<[string, number, string[]]>([
   ["aaaaa bbbbb", 50, ["aaaaa", "bbbbb"]],
 ])("%j, which needs no more than %i lines, is not cut", (name, most, lines) => {
   expect(written(name, 50, most)).toEqual({ lines, isCut: false });
+});
+
+// Each asks the canvas for a width, and a graph may have thousands of such names
+test("a name of one very long word is broken with few measurements", () => {
+  let asked = 0;
+  const counted = (text: string) => {
+    asked += 1;
+    return width(text);
+  };
+  const { lines } = broken("a".repeat(1000), counted, cut, 220, undefined);
+  expect(lines).toHaveLength(46);
+  expect(asked).toBeLessThan(600);
 });
