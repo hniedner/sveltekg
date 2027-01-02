@@ -225,7 +225,20 @@ column and what they make in another one, placed by the application:
   way, and a chosen one does not.
 - A line from a node to itself stays a loop, and several lines between two nodes stay beside each other.
 - `curved: true` is the same as `path: "curved"`, and the older way to say it. It still works, also in saved looks, and is to go in a later major version.
-- Where both are said, `path` counts.
+- Where both are said, `path` counts, wherever each is said: `path` for all edges also goes before `curved` of one type. To keep the bend of that type, give it
+  a `path` of its own:
+
+  ```ts
+  const graphStyle = {
+    edge: { path: "horizontal" },
+    edgeTypes: {
+      // Level as all others: `path` for all edges counts
+      replaces: { curved: true },
+      // Bent
+      follows: { path: "curved" },
+    },
+  };
+  ```
 
 ### Boxes with their names inside
 
