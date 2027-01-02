@@ -1,8 +1,9 @@
 // Where nothing is to glide: the view stands where a drag has left it, and a double click or tap zooms at once. The wheel
 // still glides, since the drawing library cannot be told otherwise.
+import { isDeepStrictEqual } from "node:util";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { open, spots } from "./gestures.ts";
-import { atRest, MOTION, settle, STILL, type Spot } from "./page.ts";
+import { MOTION, type Spot } from "./page.ts";
 import { finger } from "./touch.ts";
 
 const GROUND = { x: 300, y: 220 };
@@ -32,16 +33,21 @@ const flick = (drawing: Locator) =>
     { from: GROUND, by: BY },
   );
 
-// Longer than any glide
-const glideEnds = (page: Page) =>
-  page.evaluate(() => new Promise((done) => setTimeout(done, 300)));
+// The page's time stands still from here on, so a glide goes only as far as the test lets it
+async function openPaused(page: Page) {
+  await page.clock.install();
+  const opened = await open(page, "default");
+  await page.clock.pauseAt(Date.now() + 60_000);
+  return opened;
+}
 
-// Where the nodes are right after something is done, and 300 ms later, when any glide is at its end
+// Where the nodes are three frames after something is done, and a second later. By then any glide is at its end, and a
+// press is no second click to the library
 async function after(page: Page, drawing: Locator, act: () => Promise<void>) {
   await act();
-  await settle(page);
+  await page.clock.runFor(50);
   const first = await spots(drawing);
-  await glideEnds(page);
+  await page.clock.runFor(1000);
   return { first, last: await spots(drawing) };
 }
 
@@ -55,11 +61,11 @@ for (const [why, prepare, isStill] of MOTION)
     page,
   }) => {
     await prepare(page);
-    const { drawing, home, errors } = await open(page, "default");
+    const { drawing, home, errors } = await openPaused(page);
     const { first, last } = await after(page, drawing, () => flick(drawing));
     const far = moved(last, home.e);
+    expect(isDeepStrictEqual(first, last)).toBe(isStill);
     if (isStill) {
-      expect(last).toEqual(first);
       expect(Math.abs(far.x - BY.x)).toBeLessThanOrEqual(1);
       expect(Math.abs(far.y - BY.y)).toBeLessThanOrEqual(1);
     } else {
@@ -85,13 +91,15 @@ const TWICE: readonly (readonly [
   ],
 ];
 
-for (const [why, prepare] of STILL)
+for (const [why, prepare, isStill] of MOTION)
   for (const [what, twice] of TWICE)
-    test(`${why}: a double ${what} zooms at once`, async ({ page }) => {
+    test(`${why}: a double ${what} zooms ${isStill ? "at once" : "in a glide"}`, async ({
+      page,
+    }) => {
       await prepare(page);
-      const { drawing, home, errors } = await open(page, "default");
+      const { drawing, home, errors } = await openPaused(page);
       const { first, last } = await after(page, drawing, () => twice(drawing));
-      expect(last).toEqual(first);
+      expect(isDeepStrictEqual(first, last)).toBe(isStill);
       expect(last).not.toEqual(home);
       expect(errors).toEqual([]);
     });
@@ -100,14 +108,12 @@ test("a preference that changes while the page is open holds from the next drag 
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  const { drawing, home, errors } = await open(page, "default");
-  await flick(drawing);
-  const before = await atRest(page, () => spots(drawing));
+  const { drawing, home, errors } = await openPaused(page);
+  const { last: before } = await after(page, drawing, () => flick(drawing));
   expect(moved(before, home.e).x).toBeGreaterThan(BY.x + 10);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await flick(drawing);
-  await glideEnds(page);
-  const far = moved(await spots(drawing), before.e!);
+  const { last } = await after(page, drawing, () => flick(drawing));
+  const far = moved(last, before.e!);
   expect(Math.abs(far.x - BY.x)).toBeLessThanOrEqual(1);
   expect(Math.abs(far.y - BY.y)).toBeLessThanOrEqual(1);
   expect(errors).toEqual([]);
