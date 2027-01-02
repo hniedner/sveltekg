@@ -20,6 +20,8 @@ export interface Seat {
   readonly hung: readonly (readonly number[])[];
   /** The type of the edges that hold it, where those do not rank */
   readonly held: string | undefined;
+  /** Whether it is joined with others of its rank; told of boxes alone */
+  readonly isBeside?: boolean;
 }
 
 // Leaves that hang under the same nodes by the same relation, those that do so under several nodes or by a far edge too
@@ -91,6 +93,15 @@ export function apart(net: Net, nodes: readonly number[]) {
   const groups = alike(net, nodes).filter(({ length }) => length > 1);
   return seated(net, [...without(nodes, groups), ...groups]);
 }
+
+const isBeside = ({ beside }: Net, node: number) => beside[node].length > 0;
+
+/** Each node on a seat of its own, for boxes: they stay in their order, whether others are under them or not */
+export const single = (net: Net, nodes: readonly number[]) =>
+  seated(
+    net,
+    nodes.map((node) => [node]),
+  ).map((seat) => ({ ...seat, isBeside: isBeside(net, seat.nodes[0]) }));
 
 /** All leaves that one node holds beside the line of that, for ranks that lie one below the other */
 export function hanging(net: Net, nodes: readonly number[]) {

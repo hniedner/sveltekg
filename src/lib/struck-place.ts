@@ -3,7 +3,7 @@
 // others are furthest. It is a matter of the graph and not of the view, and is chosen when lines or nodes change.
 import { CLOSE, placeOn, pointsOf, sharesAlong } from "./edge-line.js";
 import { AGAIN } from "./edge-look.js";
-import type { DrawnEdge, DrawnGraph, Ranks } from "./graph.ts";
+import type { DrawnEdge, DrawnGraph, DrawnNode, Ranks } from "./graph.ts";
 import type { Place } from "./layout/place.ts";
 
 /** Near its beginning or its end, or at a share of its way */
@@ -21,16 +21,19 @@ const partOf = ({ from, to }: Ranks, share: number) =>
 
 type Points = readonly number[];
 
-// The lines that run together near a node: those along the ranks that leave it to the same side, or all others
-const sideOf = (
+// The lines that run together near a node: those along the ranks that leave it to the same side, or all others. One that
+// goes round boxes comes to them at the left, as those along the ranks do that come from there
+function sideOf(
   key: string,
   { ranks, path }: DrawnEdge,
-  at: Place,
+  at: Place & Pick<DrawnNode, "box">,
   to: Place,
-) =>
-  path === "ranks"
-    ? `${key} ${Math.sign(to[ranks!.along] - at[ranks!.along])} ${ranks!.along}`
-    : key;
+): string {
+  if (path === "round" && at.box) return `${key} -1 x`;
+  if (path !== "ranks") return key;
+  const { along } = ranks!;
+  return `${key} ${Math.sign(to[along] - at[along])} ${along}`;
+}
 
 // Answers whether a line runs by itself near a node. Between the same two nodes lines are bent apart, but along the ranks
 // and where they go round they come to them together
@@ -79,14 +82,39 @@ function awayFrom({ x, y }: Place, line: Points): number {
   return least;
 }
 
+// Where boxes stand in one column a line has for itself what leads from the corner to the lower one of its boxes: so many
+// units from there, before the line that comes out of that box
+const TURNED = 15;
+
+interface Ends {
+  readonly from: Place;
+  readonly to: Place;
+  readonly isBox: boolean;
+}
+
+// The lengths of a line that goes round, and where it has turned to its lower end
+function roundAbout(round: number, { from, to }: Ends) {
+  const high = Math.abs(to.y - from.y);
+  const out = round * high;
+  const whole = 2 * out + high + to.x - from.x;
+  const turned = to.y < from.y ? out + high + TURNED : out - TURNED;
+  return { turned: turned / whole, middle: (out + high / 2) / whole };
+}
+
 // Along ranks in the bent part and half way of what is straight on each side of it, but not so near a node that lines
-// beside each other come together there
-function placesOn({ path, ranks }: DrawnEdge): number[] {
-  if (path !== "ranks") return SHARES;
-  const { from, to } = ranks!;
+// beside each other come together there. On one that goes round boxes there is no place under these
+function placesOn(edge: DrawnEdge, ends: Ends): number[] {
+  if (edge.path === "ranks") return alongRanks(edge.ranks!);
+  if (edge.path !== "round" || !ends.isBox) return SHARES;
+  const { turned, middle } = roundAbout(edge.round!, ends);
+  return [edge.run.isMain ? turned : middle];
+}
+
+function alongRanks(ranks: Ranks): number[] {
+  const { from, to } = ranks;
   const within = (share: number) => Math.min(1 - CLOSE, Math.max(CLOSE, share));
   return [
-    ...SHARES.map((share) => partOf(ranks!, share)),
+    ...SHARES.map((share) => partOf(ranks, share)),
     ...[(CLOSE + from) / 2, (to + 1 - CLOSE) / 2],
   ].map(within);
 }
@@ -131,6 +159,11 @@ const endsOf = (graph: DrawnGraph, key: string) =>
     .extremities(key)
     .map((node) => ({ key: node, at: graph.getNodeAttributes(node) }));
 
+function drawnEnds(graph: DrawnGraph, key: string): Ends {
+  const [from, to] = endsOf(graph, key).map(({ at }) => at);
+  return { from, to, isBox: Boolean(from.box ?? to.box) };
+}
+
 type Choice = readonly [key: string, at: StruckAt | undefined];
 
 // Undefined where others join it at both ends
@@ -155,9 +188,9 @@ function finding(graph: DrawnGraph): (key: string) => number {
   );
   return (key) => {
     const edge = graph.getEdgeAttributes(key);
-    const [from, to] = endsOf(graph, key);
-    const all = placesOn(edge).map((share) => {
-      const place = placeOn(edge, from.at, to.at, share);
+    const ends = drawnEnds(graph, key);
+    const all = placesOn(edge, ends).map((share) => {
+      const place = placeOn(edge, ends.from, ends.to, share);
       return { share, away: nearest(place, lines, key) };
     });
     return all.reduce((best, one) => (one.away > best.away ? one : best)).share;
@@ -168,7 +201,8 @@ function chosenIn(graph: DrawnGraph): Map<string, StruckAt> {
   const struck = graph.filterEdges((_, { mark }) => mark !== undefined);
   const all = byItself(graph, struck);
   const joined = all.filter(([, at]) => at === undefined).length;
-  const halfWay = (key: string) => placesOn(graph.getEdgeAttributes(key))[0];
+  const halfWay = (key: string) =>
+    placesOn(graph.getEdgeAttributes(key), drawnEnds(graph, key))[0];
   const find =
     joined === 0 || joined * graph.size > MOST ? halfWay : finding(graph);
   return new Map(all.map(([key, at]) => [key, at ?? find(key)]));

@@ -30,6 +30,7 @@ export function roomOf(
     ...{ sizeOf, view },
     // Without a box the layout is not asked again for either
     key: sized ? `${width} ${sized.key}` : "",
+    boxes: sized,
     placed: sized?.placed ?? (() => undefined),
   };
 }

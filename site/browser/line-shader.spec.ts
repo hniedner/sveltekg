@@ -136,6 +136,11 @@ const ranks = (along: "x" | "y", from: number, to: number) => ({
   } as const,
   line: { along, from, to } as const,
 });
+// Into a box so wide that it takes all that is straight at the end, with the head of the arrow
+const intoBox = (even: number) => {
+  const { edge, line } = ranks("x", 0.2, 1 - even);
+  return { edge: { ...edge, ranks: { ...edge.ranks, even } }, line };
+};
 const bent = (bend: number) => ({
   edge: { path: "curved", curvature: -2 * bend } as const,
   line: { bend } as const,
@@ -152,6 +157,7 @@ const LINES = {
   "a line along ranks one over the other": ranks("y", 0, 0.35),
   "a line along ranks that is bent to its end": ranks("x", 0.6, 1),
   "a line along ranks that is bent all the way": ranks("y", 0, 1),
+  "a line along ranks into a wide box": intoBox(0.6),
   "a line that goes round others": round(0.4),
   "a line that goes far round others": round(1.5),
 } satisfies Record<string, { edge: Partial<DrawnEdge>; line: Line }>;
@@ -261,6 +267,39 @@ for (const what of [
     const from = places[Math.round(STEPS * (1 - head / long))];
     expect(between(from, places[STEPS]) / head).toBeGreaterThan(0.85);
     expect(between(from, places[STEPS]) / head).toBeLessThan(1.15);
+  });
+
+// The head ends at the side of the box, and not at the middle, where the line does
+test("a line along ranks has its arrow head as long as it is told at the side of a wide box too", async ({
+  page,
+}) => {
+  const { edge } = LINES["a line along ranks into a wide box"];
+  const ends = ENDS["nearly straight"];
+  const { places, long } = await drawn(page, edge, ends);
+  const at = (far: number) => places[Math.round(STEPS * (1 - far / long))];
+  const [half, head] = [0.5 * (ends[1][0] - ends[0][0]), 10];
+  const length = between(at(half + head), at(half));
+  expect(length / head).toBeGreaterThan(0.8);
+  expect(length / head).toBeLessThan(1.2);
+});
+
+// A part of t in which the line does not move leaves two vertices on one place, and a gap in the line
+for (const even of [0.55, 0.60001, 0.61])
+  test(`a line along ranks whose straight end is ${even} of it moves with every step`, async ({
+    page,
+  }) => {
+    const { edge } = ranks("x", 0.2, 1 - even);
+    const line = { ...edge, ranks: { ...edge.ranks, even: 0.6 } };
+    const { places } = await drawn(page, line, [
+      [0, 0],
+      [300, 0],
+    ]);
+    // The library's pieces of a line are not much longer
+    const piece = STEPS / 50;
+    const moved = places
+      .filter((_, i) => i % piece === 0)
+      .map((place, i, all) => (i > 0 ? between(all[i - 1], place) : 1));
+    expect(Math.min(...moved)).toBeGreaterThan(0.1);
   });
 
 test("a loop leaves its node and comes back to it, and its tip is up and to the right, as far as it is told", async ({

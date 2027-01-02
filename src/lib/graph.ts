@@ -138,9 +138,15 @@ export interface Lines {
 
 const PLAIN: Lines = { runOf: () => ({}), sight: FULL };
 
+// Where boxes stand in one column the lines of one run down beside them together, the longest first: so each is seen up
+// to where it turns in
+const roundOf = ({ run: { isMain, line } }: Pick<DrawnEdge, "run">) =>
+  isMain && line && "round" in line ? line.round : 0;
+
 // Those that are lighter first, under the others
 const under = (a: Pick<DrawnEdge, "run">, b: Pick<DrawnEdge, "run">) =>
-  Number(a.run.isMain ?? false) - Number(b.run.isMain ?? false);
+  Number(a.run.isMain ?? false) - Number(b.run.isMain ?? false) ||
+  roundOf(a) - roundOf(b);
 
 function addEdges(
   graph: DrawnGraph,

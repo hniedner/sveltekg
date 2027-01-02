@@ -67,8 +67,8 @@ float one_bent_length(vec2 way) {
 
 // The library draws the head of an arrow over the last part of t, as long a part as the head is of the path's length. So
 // near its target t goes along the line evenly: over two fifths of the whole at most where that is straight, which holds
-// the node and the head of a short line too, and where it is bent at once by a curve that ends as fast as that (a
-// rational spline; Gregory, Delbourgo, 1982). The straight part at the source is passed quickly, and most of t belongs to
+// the node and the head of a short line too, or over more where a wide box is at its end (`v_rankEven`), and where it is
+// bent at once by a curve that ends as fast as that (a rational spline; Gregory, Delbourgo, 1982). The straight part at the source is passed quickly, and most of t belongs to
 // the bent part, which needs the vertices. Its length is by the same rule, within 0.2 % of the true one.
 const RANKS = `
 ${/* So that it runs along x */ ""}
@@ -91,8 +91,9 @@ vec2 one_ranks(float t, vec2 source, vec2 way) {
   float whole = parts.x + parts.y + parts.z;
   float start = parts.x > 0.0 ? 0.04 : 0.0;
   float part = parts.z / whole;
-  float even = min(part, 0.4);
-  float end = part > even ? even + 0.04 : even;
+  float even = min(part, max(0.4, v_rankEven));
+  ${/* No more of t than there is of the line: with a little of it on none at all the line would have a gap there */ ""}
+  float end = even + min(0.04, part - even);
   ${/* How much of the way along x is behind: in the first part, in the last, evenly at its end, and in the bent one */ ""}
   float first = v_rankFrom * t / max(start, 0.000001);
   float left = 1.0 - t;
@@ -178,6 +179,7 @@ export const ONE = {
   rankAxis: ({ ranks }: DrawnEdge) => (ranks?.along === "y" ? 1 : 0),
   rankFrom: ({ ranks }: DrawnEdge) => ranks?.from ?? 0,
   rankTo: ({ ranks }: DrawnEdge) => ranks?.to ?? 1,
+  rankEven: ({ ranks }: DrawnEdge) => ranks?.even ?? 0,
   rankAside: ({ ranks }: DrawnEdge) => ranks?.aside ?? 0,
   round: ({ round }: DrawnEdge) => round ?? 0,
   loopRadius: ({ loopRadius }: DrawnEdge) => loopRadius ?? 0,
