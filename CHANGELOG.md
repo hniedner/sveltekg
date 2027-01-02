@@ -1,5 +1,54 @@
 # @coding_doc/sveltekg
 
+## 0.7.0
+
+A node with many edges that lead away from it now shows far more of its neighbours' names, and the graph as text shows at a glance what each of its names does. **Some pictures change without a change of yours:** see the first two points. Update from 0.6.0 as usual; no change of your code is needed.
+
+### What changes for you
+
+**A long row above the middle goes into the columns**
+
+- Before: Without `hierarchyTypes`, the `radial` layout, which `auto` chooses for one node and its surroundings, put up to 40 nodes that the middle leads to in one long row above it. Most views have no room for the names of such a row, and many were left out.
+- Now: Where the row has no room for its names, its nodes stand in the two columns beside the middle, as they did before when their edges led to the middle. A few of them stay above the middle nearly always. Where a view has room for a single column only, as on a phone, up to eight stay above the middle, and more than eight stand below it with the others. Where the columns would be so crowded that they show fewer names, the former picture stays.
+- When a graph grows until its row is too long, the row goes into the columns once, shared between both sides. The other nodes keep their side and order, and the graph is shown whole. The nodes stay in the columns when the graph shrinks again, until it is laid out anew.
+- Who notices: Readers of a `radial` graph, also one that `auto` chose, whose middle leads to several nodes, and where the application names no `hierarchyTypes`.
+- What to do: Nothing as a rule. To keep what the middle leads to above it, name the types of those edges in `layoutOptions.hierarchyTypes`. An edge without a type has the empty text as its type.
+
+**Names of neighbours that are joined both ways**
+
+- Before: In a single column, as on a phone, the second of two lines between the same nodes ran where the names stand, and nearly all names were left out.
+- Now: Both lines run at the left, and the names are shown.
+- Who notices: Readers of a `radial` graph in a narrow view, with `hierarchyTypes` too.
+- What to do: Nothing.
+
+**The graph as text shows what chooses and what goes to another entry**
+
+- Before: The blue name of a neighbour, which goes to the neighbour's own entry in the text, could be taken for a button that chooses the node in the drawing. The arrow → that chooses an edge had no frame, and on a narrow screen it could stand on the next line, away from its name.
+- Now: What has a frame chooses in the drawing: the name of a node, and now the arrow → of an edge too. What is blue and underlined goes to another entry, and a small ↓ or ↑ after it says whether that stands further down or up. The links to the end and the start of the text have these signs too. A neighbour's name and its → stay together where a line breaks. What each button does and its name for a screen reader are as before. Safari before 17.4 does not show ↓ and ↑.
+- Who notices: Everybody who opens the graph as text. Also applications whose own CSS or tests reach into it: the blue button (`skg-link`) and what follows it now stand in a `span` of their own, and the edge's button (`skg-edge`) has a border, a background and round corners.
+- What to do: Nothing as a rule. If your own CSS styles these buttons, look at the text once; these classes are not part of the public interface. Pictures that your tests compare have to be taken anew. The colours still come from `--skg-link`, `--skg-border`, `--skg-text` and `--skg-surface`.
+
+**A fault in the style of a type is told with the type**
+
+- Before: A value that cannot be used in `graphStyle.nodeTypes` or `graphStyle.edgeTypes`, as the colour `"red"`, was told to `ondataissue` with the name of the field alone, as `color`. Nothing said which type it was, and the same value in two types was told once.
+- Now: The `field` of the issue names the place, as `nodeTypes.organ.color` or `edgeTypes.part_of.width`, as it already did for a `box`. The same value in two types is told for each of them. The warning in the console of a development build says the same. What is told of `node`, `edge` and `states`, and of what `nodeStyle` and `edgeStyle` answer, keeps the name of the field alone.
+- Who notices: An application whose `ondataissue` compares the `field` of an `unusable-style`, as with `field === "color"`, or counts the issues. The drawing does not change.
+- What to do: Nothing as a rule. Where you compare `field`, look at its end too: `field === "color" || field.endsWith(".color")`. That also finds the colours in rules. The name of a type may hold any text, so show `field` as text.
+
+### Repaired
+
+- What you ask for with `flyTo`, `fitNodes`, `zoomIn` or `zoomOut` while the graph is hidden, or while your own layout function has not answered yet, is no longer lost or done in the wrong order when another call names nodes that are not there. Once the graph can be seen, the view goes to the last nodes you asked for that have come into the graph, and then takes the zoom steps. If those nodes are gone again by then, the view does not go anywhere for them. In a graph that is seen, too, a call for nodes that are not there no longer takes back one made just before it: `flyTo("d")` and at once `flyTo("x")`, where there is no `x`, goes to `d`.
+- For users who prefer reduced motion, and where a browser says that it draws without a graphics card (Firefox does not say so), the view stands still when a drag is let go, and a double click or double tap zooms at once. Before, the view glided on for a moment. Only the wheel still makes it glide for up to a quarter of a second. For all others nothing changes.
+- The name of a chosen loop, or of the one that the pointer is over, no longer covers its node where the loop is small: it stands just beyond the tip of the loop, or else to the right of the node or above it. It covers the node only if none of these places is free within the view, or in graphs of more than 5,000 edges. The name of a line between two nodes on the same point keeps off them too.
+- With numbers as ids in the nodes, as `1`, and texts in the edges, as `"1"`, no edge is drawn, for these are two different ids. The warning of a development build now says so, and what to do: write the ids the same way in both, for example with `String(id)`. Before, it said only that the edge lacks a node.
+- The README and the description of `size` say when nodes are drawn smaller than their size, when a server's page has no text of a large graph, and how to load about 15 kB less.
+
+### Known limits
+
+- Those of 0.6.0 still hold.
+- Once the long row of a growing graph has gone into the columns, new nodes all join the same side. In a low view, or from about 35 neighbours on, one more node can then leave many names without room, also more than with the row. They come back when the graph is laid out anew, for example with `relayout()`, or with more height.
+- New nodes that come between those of a row can stand close together there, with some names left out, until the graph is laid out anew.
+
 ## 0.6.0
 
 On a phone, nodes and lines can now be chosen with a finger. The name of a chosen short line no longer hides the line, and with one line in the build an application loads about 12 kB less than with 0.5.0. Update from 0.5.0 as usual; no change of your code is needed.
