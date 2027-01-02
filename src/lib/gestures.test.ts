@@ -3,12 +3,29 @@
 import { expect, test, vi } from "vitest";
 import { Gestures } from "./gestures.ts";
 
-function setup(gestures: "drawing" | "shared", draggable = true) {
+function setup(
+  gestures: "drawing" | "shared",
+  draggable = true,
+  isStill = () => false,
+) {
   const settings = vi.fn();
-  const it = new Gestures(settings);
+  const it = new Gestures(settings, isStill);
   it.choose(gestures, draggable);
   return { it, settings };
 }
+
+// What sigma does by itself, and what it is told where nothing is to glide. Without the run-on's part of the last step the
+// view would jump on by it
+const MOVING = {
+  inertiaRatio: 3,
+  inertiaDuration: 200,
+  doubleClickZoomingDuration: 200,
+};
+const STILL = {
+  inertiaRatio: 0,
+  inertiaDuration: 0,
+  doubleClickZoomingDuration: 0,
+};
 
 const eventOf = (original: Event) => ({
   original: original as WheelEvent,
@@ -85,8 +102,8 @@ test.each([
 
 test("where they are shared a node is dragged by the mouse and not by a finger or a pen, and the library is told only of a change", () => {
   const { it, settings } = setup("shared");
-  const mouse = { gestureTarget: "shared", enableNodeDrag: true };
-  const finger = { gestureTarget: "shared", enableNodeDrag: false };
+  const mouse = { ...MOVING, gestureTarget: "shared", enableNodeDrag: true };
+  const finger = { ...MOVING, gestureTarget: "shared", enableNodeDrag: false };
   it.pointer(pointer("mouse"));
   expect(settings.mock.calls).toEqual([[mouse]]);
   it.pointer(pointer("touch"));
@@ -107,8 +124,8 @@ test("the library is told where the gestures come to be shared, or no longer are
   it.choose("shared", true);
   it.choose("drawing", true);
   expect(settings.mock.calls).toEqual([
-    [{ gestureTarget: "shared", enableNodeDrag: true }],
-    [{ gestureTarget: "graph", enableNodeDrag: true }],
+    [{ ...MOVING, gestureTarget: "shared", enableNodeDrag: true }],
+    [{ ...MOVING, gestureTarget: "graph", enableNodeDrag: true }],
   ]);
 });
 
@@ -135,7 +152,7 @@ test("where the drawing keeps the gestures a finger drags a node, and nothing do
   const { it, settings } = setup("drawing");
   it.pointer(pointer("touch"));
   it.pointer(pointer("mouse", 2));
-  const drags = { gestureTarget: "graph", enableNodeDrag: true };
+  const drags = { ...MOVING, gestureTarget: "graph", enableNodeDrag: true };
   expect(settings.mock.calls).toEqual([[drags]]);
   it.choose("drawing", false);
   expect(settings).toHaveBeenLastCalledWith({
@@ -145,7 +162,7 @@ test("where the drawing keeps the gestures a finger drags a node, and nothing do
   const { it: shared, settings: its } = setup("shared", false);
   shared.pointer(pointer("mouse"));
   expect(its.mock.calls).toEqual([
-    [{ gestureTarget: "shared", enableNodeDrag: false }],
+    [{ ...MOVING, gestureTarget: "shared", enableNodeDrag: false }],
   ]);
 });
 
@@ -167,3 +184,26 @@ test("gestures that are shared from now on hold from the next event on", () => {
   it.take(eventOf(wheel()), leave);
   expect(leave).toHaveBeenCalledTimes(1);
 });
+
+test("the values for a view that glides are the library's own", async () => {
+  const { DEFAULT_SETTINGS } = await import("sigma/settings");
+  expect(DEFAULT_SETTINGS).toMatchObject(MOVING);
+});
+
+test.each(["drawing", "shared"] as const)(
+  "%s: where nothing is to glide the library is told so from the start, and from the next press on where that changes",
+  (gestures) => {
+    let isStill = true;
+    const { it, settings } = setup(gestures, true, () => isStill);
+    expect(settings.mock.calls).toMatchObject([[STILL]]);
+    it.pointer(pointer("mouse"));
+    expect(settings).toHaveBeenCalledTimes(1);
+    isStill = false;
+    it.pointer(pointer("mouse"));
+    it.pointer(pointer("mouse"));
+    expect(settings.mock.calls.slice(1)).toMatchObject([[MOVING]]);
+    isStill = true;
+    it.pointer(pointer("mouse"));
+    expect(settings.mock.calls.slice(2)).toMatchObject([[STILL]]);
+  },
+);
