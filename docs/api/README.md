@@ -1292,7 +1292,7 @@ The accessible name of the graph
 > `optional` **labels?**: `"off"` \| `"plain"` \| `"pills"`
 
 How the names of the nodes are written over the drawing, `plain` by default. `off`: only those of the hovered node,
-the one the keyboard is on, the selected ones and the spotlit one; boxes keep the text in them. `pills`: each on a rounded ground in a tint of its node's colour,
+the one the keyboard is on, the selected ones and the spotlit ones; boxes keep the text in them. `pills`: each on a rounded ground in a tint of its node's colour,
 which may cover lines where there is no free ground
 
 ##### layout?
@@ -1630,7 +1630,8 @@ nothing: the page has all the data, and `GraphSearch` finds what is in its own `
 > `optional` **spotlight?**: `string` \| readonly `string`[]
 
 The id of a node: all but it, its neighbours and the edges among them is muted. Or a list of ids: all but these nodes
-and the edges among them is muted, as for the way from one node to another
+and the edges among them is muted, as for the way from one node to another. A list of which no node is in the graph,
+or shown, mutes nothing
 
 ##### typeLabels?
 

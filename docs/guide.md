@@ -659,7 +659,8 @@ There are exceptions, where the picture takes another form and the graph is show
 | On the way back       | the picture is as before; call `fit()` to see all of it | the graph has grown, and its picture is another one than before; `relayout()` makes it as if it were the first |
 
 To point the neighbours out and leave the rest there, `spotlight` is enough. To keep a whole way in sight, as from a node up to
-the top of a `hierarchy`, give it the ids of all nodes on that way.
+the top of a `hierarchy`, give it the ids of all nodes on that way. Each node of the list has its name and stays large, as a selected one does, so names can lie
+over each other where many stand close. An empty list, or one of which no node is shown, mutes nothing.
 
 **Another data set.** When two or more nodes are in both, as in another extract of the same terminology, the graph takes it for
 one that has grown or shrunk, and keeps its picture and the layout that `auto` has chosen. Call `relayout()` in the same step as
