@@ -23,7 +23,8 @@ Svelte components. You give it nodes and edges, and your application keeps the s
 - **Names that can be read,** written by the browser, so in any script it can write. They do not cover each other, and more of
   them appear as one zooms in. Only the name of a node that is pointed at, selected, in the spotlight or reached by keyboard may lie over others.
 - **Speed for a few thousand nodes.** On a fast Mac the first picture of 2,000 takes less than half a second.
-  [Measurements and size](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#what-it-costs).
+  With Vite, the plugin `shortShaders()` from `@coding_doc/sveltekg/vite` saves your visitors about 15 kB of loading.
+  [Measurements, size and the plugin](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#what-it-costs).
 - **A layout that fits the data:** a hierarchy, rings, one by forces, and more, or
   [your own](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#a-layout-of-your-own).
 - **More than a picture.** The drawing works [by keyboard](https://github.com/hniedner/sveltekg/blob/main/docs/guide.md#keyboard-and-text) and by touch, and below it the
@@ -31,7 +32,7 @@ Svelte components. You give it nodes and edges, and your application keeps the s
 - **The parts around it,** to place where you like: a search for nodes and edges, a legend, menus, an overview map, a PNG
   picture.
 - **A strict content-security policy can stay:** `default-src 'self'` is enough. A page rendered by a server has the graph as text, up to 5,000 nodes
-  and edges together.
+  and edges together, or fewer with long names.
 
 ## Start
 
