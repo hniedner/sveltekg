@@ -7,8 +7,10 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
+import { FILL } from "./boxes.ts";
 import {
   atRest,
+  contrast,
   decode,
   drag,
   hold,
@@ -921,3 +923,245 @@ for (const [what, name, options] of WAYS)
     expect(silent).toEqual(usual);
     expect(next).toEqual(usual);
   });
+
+// Graphs of boxes, which have a size of their own: 41 boxes in two columns, the red one at the top and the blue one at the
+// bottom of the second (site/src/Content.svelte), or those of site/src/Boxes.svelte
+async function openBoxes(page: Page, scene: string) {
+  const { errors, violations } = watch(page);
+  await page.addInitScript(telling);
+  await page.goto(`/?case=${scene}`);
+  const drawing = page.locator(".skg-drawing");
+  await expect(drawing).toHaveAttribute("aria-busy", "false");
+  await settle(page);
+  return { drawing, errors, violations };
+}
+// What stays free around a graph that is seen whole
+const FREE = 30;
+
+// How far the letters of a box reach. How many pixels they have is the font's and the smoothing's
+function lettersOf(shown: ReturnType<typeof search>, fill: Rgb) {
+  const { left, top, width, height } = shown.find(like(fill));
+  const across: number[] = [];
+  const down: number[] = [];
+  for (let y = top + 4; y < top + height - 4; y += 1)
+    for (let x = left + 4; x < left + width - 4; x += 1)
+      if (contrast(shown.at(x, y), fill) > 2) {
+        across.push(x);
+        down.push(y);
+      }
+  const long = (all: number[]) =>
+    all.reduce((most, one) => Math.max(most, one), 0) -
+    all.reduce((least, one) => Math.min(least, one), Infinity);
+  return { width: long(across), height: long(down) };
+}
+
+for (const width of [1280, 390])
+  test(`the picture of a tall graph of boxes has all of it at 1:1 with its letters, in a window ${width} pixels wide`, async ({
+    page,
+  }) => {
+    await still(page);
+    await page.setViewportSize({ width, height: 800 });
+    const narrow = width < 400 ? "-narrow" : "-high";
+    // As high as it may be, which begins at the top at 1:1
+    const { drawing, violations } = await openBoxes(page, `content${narrow}`);
+    await expect.poll(violations).toEqual([]);
+    const onPage = await picture(drawing);
+    const wanted = onPage.find(like(FILL.red));
+    const shown = await take(page, { whole: true });
+    const found = search(shown);
+    const [red, blue] = [FILL.red, FILL.blue].map((it) => found.find(like(it)));
+    expect(Math.abs(red.width - 2 * wanted.width)).toBeLessThanOrEqual(3);
+    expect(Math.abs(red.height - 2 * wanted.height)).toBeLessThanOrEqual(3);
+    const letters = lettersOf(found, FILL.red);
+    const usual = lettersOf(onPage, FILL.red);
+    expect(Math.abs(letters.width - 2 * usual.width)).toBeLessThanOrEqual(5);
+    expect(Math.abs(letters.height - 2 * usual.height)).toBeLessThanOrEqual(5);
+    // As large as the graph, and what stays free around it. Which box is the widest is the font's
+    const fills = [FILL.red, FILL.blue, [128, 128, 128] as const].map(like);
+    const all = found.find((colour) => fills.some((is) => is(colour)));
+    const beyond = [
+      shown.width - (all.left + all.width),
+      shown.height - (blue.top + blue.height),
+    ];
+    for (const free of beyond) {
+      expect(free).toBeGreaterThan(2 * FREE - 3);
+      expect(free).toBeLessThan(2 * FREE + 6);
+    }
+    expect(shown.height).toBeGreaterThan(3000);
+  });
+
+test("a picture of the whole of boxes changes nothing on the page: no frame, no size, no layout, and nothing is told", async ({
+  page,
+}) => {
+  await still(page);
+  await page.addInitScript(lookOn);
+  const { drawing, errors } = await openBoxes(page, "content-own-map");
+  const at = (await picture(drawing)).find(like(FILL.red));
+  const box = (await drawing.boundingBox())!;
+  await page.mouse.move(box.x + at.left + 9, box.y + at.top + 9);
+  await page.getByRole("application").getByRole("button").focus();
+  await settle(page);
+  // The layout's own count, and the heights that the drawing has had
+  const told = () =>
+    page.evaluate(() => {
+      const { heights, asked } = window as unknown as {
+        heights: number[];
+        asked: number;
+      };
+      return { heights: heights.length, asked, scroll: window.scrollY };
+    });
+  const before = await told();
+  const seen = () => page.evaluate(() => (window as unknown as InPage).seen);
+  const shownBefore = await pixels(drawing);
+  await page.evaluate(() => (window as unknown as { lookOn(): void }).lookOn());
+  await expect.poll(async () => (await seen()).count).toBeGreaterThan(1);
+  const { count } = await seen();
+  const shown = await take(page, { whole: true });
+  expect(shown.height).toBeGreaterThan(2 * 40 * 60);
+  await expect
+    .poll(async () => (await seen()).count)
+    .toBeGreaterThan(count + 3);
+  expect((await seen()).looks).toEqual([
+    expect.stringMatching(/^0 pixels are others, canvas/),
+  ]);
+  expect(await told()).toEqual(before);
+  expect(unlike(await pixels(drawing), shownBefore)).toBeLessThan(0.001);
+  const own = await drawing.evaluate((element) =>
+    Object.keys(Object.getOwnPropertyDescriptors(element)).filter((key) =>
+      key.startsWith("offset"),
+    ),
+  );
+  expect(own).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("a view of boxes that glides under a pointer glides on after a picture of the whole, and nobody is told of it", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const { drawing } = await openBoxes(page, "boxes-pair");
+  const red = async () => {
+    const { left, top, width } = (await picture(drawing)).find(like(FILL.red));
+    return { left, top, width };
+  };
+  const events = page.getByRole("list", { name: "Events" });
+  const zoomed = async (isTaken: boolean) => {
+    await page.evaluate(() => (window as unknown as InPage).graph.fit());
+    await page.clock.runFor(5000);
+    const { left, top } = await red();
+    const { x, y } = (await drawing.boundingBox())!;
+    await page.mouse.move(x + left + 20, y + top + 20);
+    // The graphics card answers what is there in its own time, which the page's clock does not hold
+    await expect
+      .poll(async () => {
+        await page.clock.runFor(100);
+        return events.textContent();
+      })
+      .toContain("point red");
+    await page.clock.runFor(1000);
+    await page.evaluate(() => (window as unknown as InPage).graph.zoomIn());
+    await page.clock.runFor(100);
+    const before = (await events.textContent())!;
+    const midway = await red();
+    if (isTaken) await take(page, { whole: true });
+    await page.clock.runFor(20);
+    await expect(events).toHaveText(before);
+    await page.clock.runFor(5000);
+    return { midway, end: await red(), told: before };
+  };
+  await page.clock.pauseAt(Date.now() + 60_000);
+  const plain = await zoomed(false);
+  const taken = await zoomed(true);
+  expect(taken.end).toEqual(plain.end);
+  expect(taken.end.width).toBeGreaterThan(taken.midway.width);
+  expect(taken.told).toBe(plain.told);
+});
+
+test("a picture of boxes that is larger than the graphics card can make is made smaller, with all of the graph", async ({
+  page,
+}) => {
+  await still(page);
+  await page.addInitScript(() => {
+    const { prototype } = WebGL2RenderingContext;
+    const own = Reflect.get(prototype, "getParameter") as (
+      name: number,
+    ) => unknown;
+    prototype.getParameter = function (name: number) {
+      return name === this.MAX_RENDERBUFFER_SIZE
+        ? 3000
+        : Reflect.apply(own, this, [name]);
+    };
+  });
+  await openBoxes(page, "content-high");
+  const one = await take(page, { whole: true, scale: 0.5 });
+  const shown = await take(page, { whole: true });
+  expect(shown.height).toBe(3000);
+  const scale = shown.height / (2 * one.height);
+  expect(shown.width).toBeCloseTo(2 * one.width * scale, -0.5);
+  const found = search(shown);
+  for (const fill of [FILL.red, FILL.blue])
+    expect(found.find(like(fill)).height).toBeGreaterThan(20 * scale);
+  const box = found.find(like(FILL.red));
+  const letters = lettersOf(found, FILL.red);
+  expect(letters.width).toBeGreaterThan(box.width / 2);
+  expect(letters.height).toBeGreaterThan(box.height / 3);
+});
+
+test("the names beside dots are whole in the picture of a graph with boxes, as large as on the page at 1:1", async ({
+  page,
+}) => {
+  await still(page);
+  await openBoxes(page, "boxes-dot-names");
+  const shown = await take(page, { whole: true, scale: 1 });
+  const found = search(shown);
+  const dots = found.find(like([128, 128, 128]));
+  // Five dots, 24 pixels apart, which the page shows smaller. Each has a name beside it, on either side
+  expect(dots.height).toBeGreaterThan(4 * 24 + 15);
+  // Orange on white, also where a pixel is drawn in part. Lines have more blue than green, and dots as much
+  const isInk = ([, green, blue]: Rgb) => green - blue > 25;
+  // Where the ink on one side of a dot is, in pixels from it: as far as the edge of the picture
+  const inkBeside = (y: number, way: 1 | -1) => {
+    const from = way === 1 ? dots.left + dots.width : dots.left - 1;
+    return Array.from({ length: 300 }, (_, far) => far).filter((far) => {
+      const x = from + way * far;
+      if (x < 0 || x >= shown.width) return false;
+      for (let dy = -10; dy <= 10; dy += 1)
+        if (isInk(found.at(x, y + dy))) return true;
+      return false;
+    });
+  };
+  // Each begins or ends beside its dot, and has its other end further than one word away
+  const isNamed = [0, 1, 2, 3, 4].map((row) => {
+    const y = Math.round(dots.top + 10 + 24 * row);
+    return ([1, -1] as const).some((way) => {
+      const ink = inkBeside(y, way);
+      return ink.length > 0 && ink[0] < 20 && ink.at(-1)! > 80;
+    });
+  });
+  expect(isNamed).toEqual([true, true, true, true, true]);
+  const names = found.find(isInk);
+  expect(names.left).toBeGreaterThan(5);
+  expect(shown.width - names.left - names.width).toBeGreaterThan(5);
+});
+
+test("a line whose way is chosen runs in the picture of boxes as on the page", async ({
+  page,
+}) => {
+  await still(page);
+  await openBoxes(page, "met-way");
+  const found = search(await take(page, { whole: true }));
+  const [red, blue] = [FILL.red, FILL.blue].map((it) => found.find(like(it)));
+  const from = { x: red.left + red.width + 24, y: red.top + red.height / 2 };
+  const to = { x: blue.left - 24, y: blue.top + blue.height / 2 };
+  // At a share of the way from one to the other, as the crow flies
+  const isLine = (share: number) =>
+    like(FILL.green)(
+      found.at(
+        from.x + share * (to.x - from.x),
+        from.y + share * (to.y - from.y),
+      ),
+    );
+  expect([0, 1].map(isLine)).toEqual([true, true]);
+  // It leaves and comes level, and so is no straight one
+  expect([1 / 6, 5 / 6].map(isLine)).toEqual([false, false]);
+});

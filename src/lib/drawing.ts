@@ -18,6 +18,8 @@ import { clickable, marking } from "./marking.js";
 import { coversOf } from "./covers.js";
 import { dressed } from "./dress.js";
 import { striking } from "./struck.js";
+import { atFullSize, undoable } from "./picture-size.js";
+import type { Places } from "./layout/place.ts";
 import { pictures } from "./picture.js";
 import { mapped } from "./mapped.js";
 import { nodeOf } from "./pressed.js";
@@ -112,14 +114,14 @@ function write(
 // Its pictures, for which the view and the labels are put back as they were
 const picturing = (
   sigma: Drawn,
-  { glimpse }: Pick<ReturnType<typeof view>, "glimpse">,
-  { keep, forPicture }: ReturnType<typeof labels>,
+  seen: Pick<View, "glimpse" | "isScaled" | "bounds">,
+  { keep, forPicture, ends }: ReturnType<typeof labels>,
+  sight: ReturnType<typeof dressed>["sight"],
 ): Pick<Drawing, "onDrawn" | "picture"> => {
-  const taken = pictures(sigma, (places) => {
-    // The glimpse has the labels chosen
-    const back = [keep(), glimpse(places)];
-    return () => back.forEach((put) => put());
-  });
+  // The glimpse has the labels chosen
+  const show = (places: Places) => undoable(keep, () => seen.glimpse(places));
+  const full = atFullSize(sigma, seen, show, ends, sight);
+  const taken = pictures(sigma, show, full);
   return {
     onDrawn: (listener) => drawn(sigma)(taken.quiet(listener)),
     picture: (...asked) => forPicture(() => taken.take(...asked)),
@@ -184,7 +186,7 @@ export function createDrawing(
     ...marks,
     ...camera,
     ...mapped(sigma, keys, seen),
-    ...picturing(sigma, seen, written),
+    ...picturing(sigma, seen, written, dress.sight),
     ...named(written, lines.offered),
     place(places, arrived, still, runOf) {
       dress.place(places, runOf);

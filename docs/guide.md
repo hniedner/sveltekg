@@ -1199,7 +1199,7 @@ They are reached through `bind:this`, in TypeScript with `let graph = $state<Gra
 
 - `toPng({ whole, scale, surface })` promises a `Blob`, a PNG picture of what is in view with its labels, or with `whole: true`
   of the whole graph. `scale` is its pixels to one of the page, before any CSS `zoom` or `transform`, 2 if it is not given, and `surface: false` leaves the
-  background out. It is rejected with an `Error` that says why where there can be none: without WebGL2, without nodes, while the graph has no size as under `display: none`, where the
+  background out. With `whole: true` a graph without a box is as large as `fit()` shows it in the drawing, and one with a box as large as at 1:1, as told below. It is rejected with an `Error` that says why where there can be none: without WebGL2, without nodes, while the graph has no size as under `display: none`, where the
   drawing could not be loaded or a filter failed, while the browser has taken the drawing away, once the graph has left the page, or in a size
   that the browser cannot make. So await it before you take the graph away. While the notice stands that the
   graph is being arranged it waits for the end of that, which for a graph that is hidden comes only once it is shown.
@@ -1214,6 +1214,15 @@ link.download = "graph.png";
 link.click();
 URL.revokeObjectURL(link.href);
 ```
+
+**A picture of a graph of boxes.** With `whole: true` the picture of a graph with a box shows all of it at 1:1, so that every name can be read:
+
+- Its size comes from the graph and not from the drawing on the page: a tall graph gives a tall picture, and a small one may
+  give a picture that is smaller than the drawing. 30 pixels of the page stay free around it, more where a name beside a dot
+  needs them. Nodes that are hidden keep their places, so there is room for them too.
+- It has at most about 33 million pixels, as 2,000 by 4,000 of the page at scale 2, and fewer where the browser or the graphics card
+  cannot make so many, as Safari on an iPhone, or has a limit for the longer side, often 8,192 or 16,384. Where the graph needs more at the `scale` you ask for, the picture
+  gets the largest scale that fits, and a development build says so once in the console. The names of a very large graph may then be too small to read.
 
 The view goes with the graph while it settles, until the user presses the drawing or the overview map, or zooms, and again
 after `fit()`. When it has settled, or has grown or shrunk, a view that showed all of it and in which nobody has moved anything since glides to

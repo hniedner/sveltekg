@@ -57,6 +57,18 @@ test("a glimpse of the whole graph stops no glide, and leaves the view, how it m
   ]);
 });
 
+test("a glimpse that cannot be had leaves the view as it was", () => {
+  const { it, since } = viewed(0.1);
+  const none = null as unknown as typeof later;
+  expect(() => it.glimpse(none)).toThrow(TypeError);
+  expect(since()).toEqual([
+    "jump to 0.5 at 1",
+    "box from undefined",
+    "jump to 0.4 at 0.1",
+    "jump to 0.5 at 0.1",
+  ]);
+});
+
 test("a view whose middle is put somewhere is there at once, as close as before, and stays there", () => {
   const { it, since } = viewed(0.7);
   it.fit(start);

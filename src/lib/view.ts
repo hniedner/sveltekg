@@ -10,6 +10,7 @@ import { underButtons, withBoxes } from "./box/bounds.js";
 import { measurer, WHOLE, type Ends, type Measured } from "./measure.js";
 import type { Begins } from "./keep.ts";
 import { mover, type Camera } from "./mover.js";
+import { undoable } from "./picture-size.js";
 import { middleOf, withSides } from "./room.js";
 import { sender } from "./sent.js";
 import { panner } from "./pan.js";
@@ -214,17 +215,22 @@ function glimpser(
     const states = [camera.getPreviousState(), camera.getState()];
     const before = sigma.getCustomBBox();
     const back = measured.keep();
-    camera.setState(WHOLE);
-    measured.prepare(places, true);
-    measured.limit();
-    return () => {
-      isOn = false;
-      sigma.setCustomBBox(before);
-      // Before the camera, which is held to the limit
-      back();
-      // Sigma lets a view that is let go move on by how it moved last
-      states.forEach((state) => camera.setState(state));
-    };
+    return undoable(
+      () => () => {
+        isOn = false;
+        sigma.setCustomBBox(before);
+        // Before the camera, which is held to the limit
+        back();
+        // Sigma lets a view that is let go move on by how it moved last
+        states.forEach((state) => camera.setState(state));
+      },
+      () => {
+        camera.setState(WHOLE);
+        measured.prepare(places, true);
+        measured.limit();
+        return () => undefined;
+      },
+    );
   };
   return {
     glimpse,
