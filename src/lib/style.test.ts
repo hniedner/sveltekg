@@ -1,7 +1,13 @@
 import { expect, test, vi } from "vitest";
 import { unheard } from "./issues.ts";
 import { resolveNodeStyle, resolveStyles, type StyleRules } from "./style.ts";
-import type { EdgeStyle, GraphEdge, GraphStyle, NodeStyle } from "./types.ts";
+import type {
+  EdgeStyle,
+  GraphEdge,
+  GraphNode,
+  GraphStyle,
+  NodeStyle,
+} from "./types.ts";
 
 const node = { id: "a", label: "Heart", type: "organ" };
 const edge = { source: "a", target: "b", type: "part_of" };
@@ -243,6 +249,16 @@ test("the same fault in the styles of several types is told of each type, once",
       ["edgeTypes.y.width", -1, undefined],
     ]),
   );
+});
+
+test("a fault in the style of the type null is told of null, and not of no type", () => {
+  const graphStyle = {
+    nodeTypes: { null: { color: "red" } },
+  } as unknown as GraphStyle;
+  const of = { id: "n", label: "", type: null } as unknown as GraphNode;
+  const report = vi.fn();
+  resolveNodeStyle(of, { graphStyle }, report);
+  expect(report).toHaveBeenCalledWith("nodeTypes.null.color", "red", undefined);
 });
 
 test("with no readable colour on the way down, the default is used", () => {

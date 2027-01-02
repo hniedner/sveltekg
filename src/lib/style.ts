@@ -77,14 +77,14 @@ type StylesIn<Place extends keyof Places> =
 const typeLayer = <Place extends keyof Places>(
   graphStyle: GraphStyle | undefined,
   place: Place,
-  type: string | undefined,
+  type = "",
   report: Report,
 ) =>
   [
     ofType(read(graphStyle, place, report) as StylesIn<Place>, type, report),
     undefined,
     (field: string, value: unknown) => {
-      const name = written(String(givenOf(type ?? "")));
+      const name = written(String(givenOf(type)));
       report(`${place}.${name}.${field}`, value, undefined);
     },
   ] as const;
