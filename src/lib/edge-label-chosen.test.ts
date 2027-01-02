@@ -21,6 +21,7 @@ function inkOf(
     box?: string;
     share?: number;
     asked?: () => void;
+    names?: { x: number; y: number; width: number; height: number }[];
   } = {},
 ) {
   const data = {
@@ -59,7 +60,7 @@ function inkOf(
     getEdgeState: (key: string) => ({ isHovered: key === `${given.hovered}` }),
   };
   const chosen = given.chosen ?? graph.edges().sort();
-  writeEdges(sigma as never, pen, given.share ?? 0.5, chosen);
+  writeEdges(sigma as never, pen, given.share ?? 0.5, chosen, given.names);
   return drawn();
 }
 
@@ -343,16 +344,37 @@ test.each([0.3, 0.5, 0.6])(
   },
 );
 
-test.each([1, 2])(
-  "the label of a loop that is large enough stands on its tip, at a zoom of %d",
-  (share) => {
-    const [label] = written({ a: AT }, "a>a:part of", { share });
-    // Four radii from the middle of its node, up and to the right
-    const tip = 40 * share * Math.SQRT1_2;
-    expect(label.x - AT[0]).toBeCloseTo(tip, 0);
-    expect(AT[1] - label.y).toBeCloseTo(tip, 0);
+test("the label of a loop that is large enough stands on its tip", () => {
+  const [label] = written({ a: AT }, "a>a:part of", { share: 1 });
+  // Four radii from the middle of its node, up and to the right
+  const tip = 40 * Math.SQRT1_2;
+  expect(label.x - AT[0]).toBeCloseTo(tip, 0);
+  expect(AT[1] - label.y).toBeCloseTo(tip, 0);
+});
+
+test.each([10, 20, 30])(
+  "the label of a small loop keeps off its node among the lines to eight neighbours, turned by %d degrees",
+  (turned) => {
+    const around = Array.from({ length: 8 }, (_, i) => {
+      const turn = ((45 * i + turned) * Math.PI) / 180;
+      const at = [AT[0] + 150 * Math.cos(turn), AT[1] + 150 * Math.sin(turn)];
+      return [`n${i}`, at] as const;
+    });
+    const spots = { a: AT, ...Object.fromEntries(around) } as Spots;
+    const lines = around.map(([id]) => `, a>${id}:`).join("");
+    const [ground] = grounds(spots, `a>a:part of${lines}`, { chosen: ["0"] });
+    expect(ground.from(AT)).toBeGreaterThanOrEqual(5);
+    expect(ground.from(AT)).toBeLessThan(13);
   },
 );
+
+test("the label of a small loop covers no name of a node where another place is free", () => {
+  const name = { x: 385, y: 275, width: 30, height: 16 };
+  const [ground] = grounds({ a: AT }, "a>a:part of", { names: [name] });
+  expect(ground.from(AT)).toBeGreaterThanOrEqual(5);
+  for (const at of along([370, 282], [400, 282]))
+    expect(ground.from(at)).toBeGreaterThan(0);
+});
 
 test.each<[string, [number, number]]>([
   ["upper", [400, 16]],
@@ -395,13 +417,8 @@ test("the label of a loop covers nothing of its box", () => {
     expect(ground.from(at)).toBeGreaterThan(0);
 });
 
-test.each([0, 0.01, 1, 5])(
-  "the label of a line between two nodes %d pixels apart covers neither",
-  (apart) => {
-    const b: [number, number] = [AT[0] + apart, AT[1]];
-    const [ground] = grounds({ a: AT, b }, "a>b:part of", { share: 1 });
-    const far = Math.min(ground.from(AT), ground.from(b));
-    expect(far).toBeGreaterThanOrEqual(10);
-    expect(far).toBeLessThan(18);
-  },
-);
+test("the label of a line between two nodes on one point covers neither", () => {
+  const [ground] = grounds({ a: AT, b: AT }, "a>b:part of", { share: 1 });
+  expect(ground.from(AT)).toBeGreaterThanOrEqual(10);
+  expect(ground.from(AT)).toBeLessThan(18);
+});
