@@ -1869,7 +1869,8 @@ What `toPng` is asked for
 
 > `readonly` `optional` **scale?**: `number`
 
-The picture's pixels to one of the page; 2 if it is not given
+The picture's pixels to one of the page; 2 if it is not given. The whole of a graph with a box gets fewer, but at least
+0.5, where the browser or the graphics card cannot make so many
 
 ##### surface?
 
@@ -1881,7 +1882,8 @@ On the drawing's surface, or with `false` on nothing
 
 > `readonly` `optional` **whole?**: `boolean`
 
-The whole graph, as `fit` would show it, instead of what is in view
+The whole graph instead of what is in view. A graph with a box is as large as at 1:1, whatever the size of the
+drawing, any other as `fit` would show it
 
 ***
 

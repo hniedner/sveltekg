@@ -1118,7 +1118,8 @@ They are reached through `bind:this`, in TypeScript with `let graph = $state<Gra
   of the whole graph. `scale` is its pixels to one of the page, before any CSS `zoom` or `transform`, 2 if it is not given, and `surface: false` leaves the
   background out. It is rejected with an `Error` that says why where there can be none: without WebGL2, without nodes, while the graph has no size as under `display: none`, where the
   drawing could not be loaded or a filter failed, while the browser has taken the drawing away, once the graph has left the page, or in a size
-  that the browser cannot make. So await it before you take the graph away. While the notice stands that the
+  that the browser cannot make. With `whole: true` a graph without a box is as large as `fit()` shows it in the drawing,
+  and one with a box as large as at 1:1, as told below. So await it before you take the graph away. While the notice stands that the
   graph is being arranged it waits for the end of that, which for a graph that is hidden comes only once it is shown.
   In rare cases Chromium was asked for a picture and it never came. So after ten seconds, or later for more than 24 million pixels, it is written another way,
   for which the page stands still: about a tenth of a second for a usual picture, and up to some seconds for a very large one.
@@ -1131,6 +1132,18 @@ link.download = "graph.png";
 link.click();
 URL.revokeObjectURL(link.href);
 ```
+
+**A picture of a graph of boxes.** With `whole: true` the picture of a graph with a box shows all of it at 1:1, so that every name can be read:
+
+- Its size comes from the graph and not from the drawing on the page: a tall graph gives a tall picture, and a small one may
+  give a picture that is smaller than the drawing. 30 pixels of the page stay free around it, more where a name beside a dot
+  needs them. Nodes that are hidden keep their places, so there is room for them too.
+- Browsers and graphics cards limit how large a picture can be, often to 8,192 or 16,384 pixels a side, and Safari on an
+  iPhone to about 16.7 million pixels in all. Where the graph needs more at the `scale` you ask for, the picture gets the
+  largest scale that can be made, and a development build says so once in the console.
+- Where not even a scale of 0.5 can be made the picture is refused with an `Error`: with 8,192 pixels a side that is for a graph
+  more than 16,384 pixels high or wide. Its names could not be read in a smaller picture. If you want one all the same,
+  ask for a smaller scale, as with `toPng({ whole: true, scale: 0.2 })`.
 
 The view goes with the graph while it settles, until the user presses the drawing or the overview map, or zooms, and again
 after `fit()`. When it has settled, or has grown or shrunk, a view that showed all of it and in which nobody has moved anything since glides to

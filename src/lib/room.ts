@@ -29,7 +29,7 @@ export interface End {
   readonly isFirm?: boolean;
 }
 
-interface Sides {
+export interface Sides {
   readonly width: number;
   readonly height: number;
 }
@@ -129,6 +129,15 @@ const cornersOf = ({ x, y }: Box): End[] => {
   const around = { right: free, left: free, up: free, down: free, from: 0 };
   return [0, 1].map((i) => ({ x: x[i], y: y[i], ...around }));
 };
+
+/** How large a view is that has all of the box and these names in it at 1:1, in whole pixels */
+export function sidesAt(box: Box, names: readonly End[]): Sides {
+  const ends = [...cornersOf(box), ...names];
+  const [width, height] = bothSides(ends, { width: 0, height: 0 }, 1).map(
+    ([least, most]) => Math.ceil(least - most),
+  );
+  return { width, height };
+}
 
 // The largest zoom, from one to another, at which all of it is in view
 function largest(ends: readonly End[], view: Sides, low: number, high: number) {

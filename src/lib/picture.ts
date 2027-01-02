@@ -3,6 +3,7 @@
 // for the whole graph on the graphics card twice.
 import { DEV } from "esm-env";
 import type { Places } from "./layout/place.ts";
+import { lowering, type Drawn } from "./picture-scale.js";
 import type { PictureOptions } from "./types.ts";
 
 /** What of the drawing library it needs */
@@ -49,21 +50,35 @@ function takesPaint(context: CanvasRenderingContext2D): boolean {
   }
 }
 
-function canvasOf(width: number, height: number): CanvasRenderingContext2D {
+// None where it is too large
+function canvasOf(
+  width: number,
+  height: number,
+): CanvasRenderingContext2D | undefined {
   const canvas = document.createElement("canvas");
   Object.assign(canvas, { width, height });
   const context = canvas.getContext("2d");
-  if (!context || !takesPaint(context)) return refuse("large");
-  context.clearRect(0, 0, width, height);
-  return context;
+  if (context && takesPaint(context)) {
+    context.clearRect(0, 0, width, height);
+    return context;
+  }
+  // Its memory, which the next one may need
+  Object.assign(canvas, { width: 0, height: 0 });
+  return undefined;
 }
 
-// WebGL draws into less than it was asked for where that is too large, without a word
-function isWhole(gl: WebGL2RenderingContext): boolean {
+// WebGL draws into less than it was asked for where that is too large, without a word: which share of it
+function drawnOf(gl: WebGL2RenderingContext): number {
   const { drawingBufferWidth, drawingBufferHeight, canvas } = gl;
-  return (
-    drawingBufferWidth === canvas.width && drawingBufferHeight === canvas.height
-  );
+  const isWhole =
+    drawingBufferWidth === canvas.width &&
+    drawingBufferHeight === canvas.height;
+  return isWhole
+    ? 1
+    : Math.min(
+        drawingBufferWidth / canvas.width,
+        drawingBufferHeight / canvas.height,
+      );
 }
 
 const isScale = (scale: number) => scale > 0 && scale < Infinity;
@@ -98,8 +113,10 @@ function atOnce(canvas: HTMLCanvasElement): Blob {
   return new Blob([bytes], { type: "image/png" });
 }
 
-const encoded = ({ canvas }: CanvasRenderingContext2D) =>
-  new Promise<Blob>((done, fail) => {
+function encoded(picture: Drawn): Promise<Blob> {
+  if (typeof picture === "number") return refuse("large");
+  const { canvas } = picture;
+  return new Promise<Blob>((done, fail) => {
     const clock = setTimeout(() => {
       if (DEV)
         console.warn(
@@ -113,33 +130,64 @@ const encoded = ({ canvas }: CanvasRenderingContext2D) =>
       else fail(new Error(REASONS.large));
     });
   });
+}
 
-/** `glimpse` shows the whole of the places until what it returns is called */
-export function pictures(sigma: Seen, glimpse: (places: Places) => () => void) {
+const sidesAt = (
+  { offsetWidth, offsetHeight }: HTMLElement,
+  scale: number,
+): [width: number, height: number] => [
+  Math.max(1, Math.round(offsetWidth * scale)),
+  Math.max(1, Math.round(offsetHeight * scale)),
+];
+
+function redraw(sigma: Seen): void {
+  sigma.resize(true);
+  sigma.refresh();
+}
+
+// Or which share of that scale may be possible
+function draw(
+  sigma: Seen,
+  gl: WebGL2RenderingContext,
+  scale: number,
+  surface: boolean,
+): Drawn {
+  const container = sigma.getContainer();
+  const [width, height] = sidesAt(container, scale);
+  const picture = canvasOf(width, height);
+  if (!picture) return 1;
+  redraw(sigma);
+  const drawn = drawnOf(gl);
+  if (drawn !== 1) return drawn;
+  if (surface) {
+    picture.fillStyle = getComputedStyle(container).backgroundColor;
+    picture.fillRect(0, 0, width, height);
+  }
+  for (const canvas of container.querySelectorAll("canvas"))
+    picture.drawImage(canvas, 0, 0, width, height);
+  return picture;
+}
+
+type Show = (places: Places) => () => void;
+
+/**
+ * `glimpse` shows the whole of the places until what it returns is called, and `full` does so in the size that the graph
+ * has by itself, if it has one
+ */
+export function pictures(
+  sigma: Seen,
+  glimpse: Show,
+  full: (places: Places) => ReturnType<Show> | undefined = () => undefined,
+) {
   let isTaking = false;
-  const redraw = () => {
-    sigma.resize(true);
-    sigma.refresh();
-  };
-  const draw = (
-    gl: WebGL2RenderingContext,
-    scale: number,
-    surface: boolean,
-  ): CanvasRenderingContext2D => {
-    const container = sigma.getContainer();
-    const [width, height] = [container.offsetWidth, container.offsetHeight].map(
-      (side) => Math.max(1, Math.round(side * scale)),
-    );
-    const picture = canvasOf(width, height);
-    redraw();
-    if (!isWhole(gl)) refuse("large");
-    if (surface) {
-      picture.fillStyle = getComputedStyle(container).backgroundColor;
-      picture.fillRect(0, 0, width, height);
-    }
-    for (const canvas of container.querySelectorAll("canvas"))
-      picture.drawImage(canvas, 0, 0, width, height);
-    return picture;
+  const lowered = lowering();
+  const asAsked: typeof lowered = (_gl, _element, scale, at) => at(scale);
+  const show = (places: Places, whole: boolean) => {
+    if (!whole) return { back: () => undefined, drawn: asAsked };
+    const back = full(places);
+    return back
+      ? { back, drawn: lowered }
+      : { back: glimpse(places), drawn: asAsked };
   };
   return {
     /** Hands on what is called after each time the graph is drawn, but not for a picture */
@@ -155,15 +203,19 @@ export function pictures(sigma: Seen, glimpse: (places: Places) => () => void) {
       // Has the library ask the graphics card now what is under the pointer: it asks one thing at a time, and would else
       // take what is there in the picture for what is there in the view. It also draws what has yet to be, as another font
       sigma.refresh({ partialGraph: {}, skipIndexation: true });
-      const back = whole ? glimpse(places) : () => undefined;
+      const at = (now: number) =>
+        withRatio(now, () => draw(sigma, gl, now, surface));
+      let back: (() => void) | undefined;
       isTaking = true;
       try {
+        const shown = show(places, whole);
+        back = shown.back;
         // Not awaited: it is a copy, and the view is given back while that is being written
-        return encoded(withRatio(scale, () => draw(gl, scale, surface)));
+        return encoded(shown.drawn(gl, sigma.getContainer(), scale, at));
       } finally {
-        back();
+        back?.();
         isTaking = false;
-        redraw();
+        redraw(sigma);
       }
     },
   };
