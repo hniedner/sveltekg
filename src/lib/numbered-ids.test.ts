@@ -242,6 +242,17 @@ test.each<[string, Id, number, number[]]>([
   },
 );
 
+test.each<[string, Id[], number[]]>([
+  ["a number", [1], [1, 2]],
+  ["a number and a text", [1, "1"], [2]],
+])(
+  "a spotlight on a list with %s mutes all but those nodes",
+  async (_, all, muted) => {
+    const it = await drawn({ spotlight: all as string[] });
+    expect(it.marked().muted.map(it.placeOf)).toEqual(muted);
+  },
+);
+
 test.each<[string, Id, number]>([
   ["a number", 1, 0],
   ["a text", "1", 1],

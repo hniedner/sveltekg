@@ -60,7 +60,7 @@ export interface GraphViewProps<
   onlayout?: ((resolved: ResolvedLayout | undefined) => void) | undefined;
   /**
    * How the names of the nodes are written over the drawing, `plain` by default. `off`: only those of the hovered node,
-   * the one the keyboard is on, the selected ones and the spotlit one; boxes keep the text in them. `pills`: each on a rounded ground in a tint of its node's colour,
+   * the one the keyboard is on, the selected ones and the spotlit ones; boxes keep the text in them. `pills`: each on a rounded ground in a tint of its node's colour,
    * which may cover lines where there is no free ground
    */
   labels?: "off" | "plain" | "pills" | undefined;
@@ -90,8 +90,12 @@ export interface GraphViewProps<
   ondataissue?: ((issue: DataIssue<Node, Edge>) => void) | undefined;
   /** The ids of the nodes drawn as selected. The application owns the selection: a click changes nothing by itself */
   selected?: readonly string[] | undefined;
-  /** The id of a node: all but it, its neighbours and the edges among them is muted */
-  spotlight?: string | undefined;
+  /**
+   * The id of a node: all but it, its neighbours and the edges among them is muted. Or a list of ids: all but these nodes
+   * and the edges among them is muted, as for the way from one node to another. A list of which no node is in the graph,
+   * or shown, mutes nothing
+   */
+  spotlight?: string | readonly string[] | undefined;
   /**
    * The id of a node that looks as if the pointer were over it, for one that is pointed at in another view. It mutes
    * nothing, moves no view and is not told to `onnodepoint`. An id that is unknown or hidden shows nothing
