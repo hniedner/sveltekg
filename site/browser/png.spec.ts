@@ -962,9 +962,16 @@ for (const width of [1280, 390])
     await still(page);
     await page.setViewportSize({ width, height: 800 });
     const narrow = width < 400 ? "-narrow" : "-high";
-    // As high as it may be, which begins at the top at 1:1
+    // Higher than its drawing may be: it begins at 1:1 with its root in the middle, and the red box is at its top
     const { drawing, violations } = await openBoxes(page, `content${narrow}`);
     await expect.poll(violations).toEqual([]);
+    for (const down of width < 400 ? [] : [350, 350, 350]) {
+      await page.mouse.move(20, 100);
+      await page.mouse.down();
+      await page.mouse.move(20, 100 + down, { steps: 5 });
+      await page.mouse.up();
+    }
+    await settle(page);
     const onPage = await picture(drawing);
     const wanted = onPage.find(like(FILL.red));
     const shown = await take(page, { whole: true });
