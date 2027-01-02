@@ -11,7 +11,7 @@ export interface NodeState {
   /** It looks hovered, which the package itself says (pointing.ts): sigma has nodes hovered that only pass the pointer */
   readonly pointed: boolean;
   readonly selected: boolean;
-  /** The node of the spotlight itself */
+  /** A node that the spotlight names */
   readonly spotlit: boolean;
   readonly muted: boolean;
 }
