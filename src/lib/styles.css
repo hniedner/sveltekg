@@ -571,30 +571,7 @@
   text-align: start;
   overflow-wrap: anywhere;
   color: var(--skg-text, CanvasText);
-  background-color: var(--skg-surface, Canvas);
-  border: 1px solid
-    var(
-      --skg-border,
-      color-mix(
-        in srgb,
-        var(--skg-text, CanvasText) 60%,
-        var(--skg-surface, Canvas)
-      )
-    );
-  border-radius: 0.25rem;
   cursor: pointer;
-}
-
-/* Told by its weight and border, which forced colours leave */
-.skg-name[aria-pressed="true"],
-.skg-edge[aria-pressed="true"] {
-  font-weight: bold;
-  border: 2px solid var(--skg-text, CanvasText);
-}
-
-.skg-name:focus-visible {
-  outline: 2px solid var(--skg-text, CanvasText);
-  outline-offset: -4px;
 }
 
 .skg-link:focus-visible {
@@ -604,8 +581,9 @@
 
 /* To another entry */
 .skg-link {
+  min-width: 0;
   min-height: 1.5rem;
-  margin: 0 0.25rem 0 0;
+  margin: 0;
   /* Room for the ring of the focus beside the words */
   padding: 0 0.25rem;
   font: inherit;
@@ -616,6 +594,40 @@
   background-color: transparent;
   border: 0;
   cursor: pointer;
+}
+
+/* Which way the entry is. The sign hangs in room that the link keeps for it, so that it never has a line to itself */
+.skg-down,
+.skg-up {
+  padding-inline-end: 1.1em;
+}
+
+/* A box of its own, which the underline leaves out. The empty text after the slash keeps the sign from being read aloud:
+   Safari before 17.4, which does not know it, shows none */
+.skg-down::after,
+.skg-up::after {
+  display: inline-block;
+  width: 0;
+  text-indent: 0.15em;
+  white-space: nowrap;
+  font-size: 0.85em;
+}
+
+.skg-down::after {
+  content: "\2193" / "";
+}
+
+.skg-up::after {
+  content: "\2191" / "";
+}
+
+/* A neighbour's name and what follows it: no line breaks between them, but within a long name */
+.skg-pair {
+  display: inline-flex;
+  align-items: last baseline;
+  max-width: 100%;
+  margin-inline-end: 0.5rem;
+  overflow-wrap: anywhere;
 }
 
 /* A node's menu, in the text */
@@ -631,9 +643,45 @@
   cursor: pointer;
 }
 
+/* What chooses has a frame. After `.skg-actions`, which an edge's button is too and which has none */
+.skg-name,
+.skg-edge {
+  background-color: var(--skg-surface, Canvas);
+  border: 1px solid
+    var(
+      --skg-border,
+      color-mix(
+        in srgb,
+        var(--skg-text, CanvasText) 60%,
+        var(--skg-surface, Canvas)
+      )
+    );
+  border-radius: 0.25rem;
+}
+
+/* Told by its weight and border, which forced colours leave */
+.skg-name[aria-pressed="true"],
+.skg-edge[aria-pressed="true"] {
+  font-weight: bold;
+  border: 2px solid var(--skg-text, CanvasText);
+}
+
+/* Beside the name of its target, and never narrower for a long one */
+.skg-edge {
+  flex: none;
+  margin: 0;
+}
+
 .skg-actions:focus-visible {
   outline: 2px solid var(--skg-text, CanvasText);
   outline-offset: -2px;
+}
+
+/* Within the frame, or it would look like the one of what is pressed */
+.skg-name:focus-visible,
+.skg-edge:focus-visible {
+  outline: 2px solid var(--skg-text, CanvasText);
+  outline-offset: -4px;
 }
 
 /* In the browser's top layer, where `left` and `top` count from the window's corner */

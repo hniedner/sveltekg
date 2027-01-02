@@ -49,6 +49,7 @@ import Served from "./Served.svelte";
 import Settle from "./Settle.svelte";
 import Styles from "./Styles.svelte";
 import Text from "./Text.svelte";
+import TextSigns from "./TextSigns.svelte";
 import Two from "./Two.svelte";
 import Whole from "./Whole.svelte";
 
@@ -138,6 +139,8 @@ else if (page.startsWith("settle-"))
   mount(Settle, { target: document.body, props: { page } });
 else if (page.startsWith("style-"))
   mount(Styles, { target: document.body, props: { page } });
+else if (page.startsWith("text-signs"))
+  mount(TextSigns, { target: document.body, props: { page } });
 else if (page.startsWith("text"))
   mount(Text, { target: document.body, props: { page } });
 else if (page.startsWith("whole-"))

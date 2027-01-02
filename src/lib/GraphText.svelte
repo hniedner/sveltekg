@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
+  import GraphTextWritten from "./GraphTextWritten.svelte";
   import { noted } from "./box/styles.js";
   import { givenOf, knownAs, type GraphData } from "./data.js";
   import { actOnce, pressedOnly } from "./press-list.js";
@@ -154,6 +155,12 @@
     if (entry) focus(entry);
   }
 
+  // Which way it is from an entry to a node's: the sign after the link's name. None to itself
+  function signTo(id: string, from: number) {
+    const way = places.get(id)! - from;
+    return way > 0 ? "skg-down" : way < 0 && "skg-up";
+  }
+
   const keysOf = rowKeys();
 
   // Of the entries there were, from this one on: the first that is still there, or else the last before it
@@ -214,10 +221,11 @@
   </button>
 {/snippet}
 
-<!-- `from`: of the edges that leave, whose buttons stand here -->
+<!-- `at`: the place of the entry. `from`: of the edges that leave, whose buttons stand here -->
 {#snippet group(
   heading: string,
   { relation, nodes, edges }: TextGroup,
+  at: number,
   from?: GraphNode,
 )}
   {const keys = $derived(keysOf(nodes, onedgeclick && edges))}
@@ -227,15 +235,22 @@
     <span role="group" aria-label={heading}>
       {#each nodes as node, index (keys[index])}
         {const edge = $derived(from && edges?.[index])}
-        <button type="button" class="skg-link" onclick={() => goTo(node.id)}>
-          {linkOf(node)}
-        </button>
-        {#if edge && onedgeclick}
-          {@render edgeButton(from!, relation, node, edge)}
-        {:else if isChosen(edge)}
-          <!-- Beside the link, which is called by its node alone -->
-          <bdi>{words.selected(linkOf(node))}</bdi>
-        {/if}
+        <!-- What follows a name stays beside it where the line breaks -->
+        <span class="skg-pair">
+          <button
+            type="button"
+            class={["skg-link", signTo(node.id, at)]}
+            onclick={() => goTo(node.id)}
+          >
+            {linkOf(node)}
+          </button>
+          {#if edge && onedgeclick}
+            {@render edgeButton(from!, relation, node, edge)}
+          {:else if isChosen(edge)}
+            <!-- Beside the link, which is called by its node alone -->
+            <bdi>{words.selected(linkOf(node))}</bdi>
+          {/if}
+        </span>
       {/each}
     </span>
   </li>
@@ -257,12 +272,16 @@
   </summary>
   {#if open}
     {#if isLong}
-      <button type="button" class="skg-link" onclick={() => last?.focus()}>
+      <button
+        type="button"
+        class="skg-link skg-down"
+        onclick={() => last?.focus()}
+      >
         {words.toEnd}
       </button>
     {/if}
     <ul class="skg-list" bind:this={list} {@attach pressedOnly}>
-      {#each entries as { node, leaving, arriving } (node.id)}
+      {#each entries as { node, leaving, arriving }, at (node.id)}
         <li class="skg-item" tabindex="-1">
           {#if onclick}
             <button
@@ -294,10 +313,10 @@
           {#if leaving.length + arriving.length > 0}
             <ul>
               {#each leaving as to (knownAs(to.relation))}
-                {@render group(words.leaving(to.relation), to, node)}
+                {@render group(words.leaving(to.relation), to, at, node)}
               {/each}
               {#each arriving as by (knownAs(by.relation))}
-                {@render group(words.arriving(by.relation), by)}
+                {@render group(words.arriving(by.relation), by, at)}
               {/each}
             </ul>
           {/if}
@@ -307,7 +326,7 @@
     {#if isLong}
       <button
         type="button"
-        class="skg-link"
+        class="skg-link skg-up"
         bind:this={last}
         onclick={() => summary?.focus()}
       >
@@ -317,25 +336,6 @@
   {:else if sent.length > 0}
     <!-- For who reads the page without a script, and until it is there: no button, since none would do anything. The browser
       takes the list away unseen, and makes the entries above when the text is opened -->
-    <ul class="skg-list">
-      {#each sent as { key, title, lines } (key)}
-        <li>
-          <bdi>{title}</bdi>
-          {#if lines.length > 0}
-            <ul>
-              {#each lines as { heading, names }, index (index)}
-                <li>
-                  <bdi>{heading}</bdi>
-                  <!-- Names have commas of their own -->
-                  {#each names as name, at (at)}{at > 0 ? "; " : ""}<bdi>
-                      {name}
-                    </bdi>{/each}
-                </li>
-              {/each}
-            </ul>
-          {/if}
-        </li>
-      {/each}
-    </ul>
+    <GraphTextWritten entries={sent} />
   {/if}
 </details>
