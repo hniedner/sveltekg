@@ -148,6 +148,7 @@ function grown(before: string[], after: string[]) {
     };
     const { positions: places } = positions.update(data, "radial", {
       center: ["middle"],
+      hierarchyTypes: ["is_a"],
     });
     return new Map(places);
   };
@@ -157,7 +158,7 @@ function grown(before: string[], after: string[]) {
   return ids("up", 70).filter((id) => places.get(id)!.y > middle).length;
 }
 
-test("what stood above the middle stands above it again, however many come to it, and else none goes up", () => {
+test("where their type is named, what stood above the middle stands above it again, however many come to it, and else none goes up", () => {
   expect(grown([...under(3), ...over(2)], [...under(3), ...over(70)])).toBe(70);
   // Drawn anew, so many are no longer told apart above the middle: and a graph that had none there gets none
   expect(grown(under(3), [...under(3), ...over(70)])).toBe(0);

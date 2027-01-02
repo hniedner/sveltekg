@@ -1,6 +1,7 @@
 // How large the parts of the radial layout in columns are, so that all of it is seen at full size and its names have room.
 import type { Columns, Side, Slot } from "./columns.ts";
 import type { Crown } from "./crown.ts";
+import type { Family } from "./kin.ts";
 import { viewOf, type Seen } from "./seen.js";
 
 // What is left free around the whole, in pixels, at both sides together
@@ -26,6 +27,11 @@ const [LEAST_RANK, MOST_RANK] = [28, 60];
 export const FIRST = 64;
 // Of the columns' height, how much may be above the middle
 const [HALF, UP] = [0.5, 0.9];
+// In a single column so many that the middle leads to may stand above it
+const FEW = 8;
+// A graph that has grown or shrunk keeps what it had up to so many times that, or down to such a part of it: one node more
+// or less does not turn the picture
+const KEPT = 1.5;
 
 /** Its measures: a graph that grows keeps those of the widths */
 export interface Sizes {
@@ -152,6 +158,32 @@ export function sizesOf(
     ...{ isUp: crown.size > 0, isOne: false },
     end: { "-1": endOf(-1, 1), "1": endOf(1, -1) },
   };
+}
+
+// From the first to the last node of the longest row above the middle
+function longest(crown: Crown): number {
+  const rows: number[][] = [];
+  crown.forEach(({ x, row }) => (rows[row] ??= []).push(x));
+  return most(rows.map((xs) => Math.max(...xs) - Math.min(...xs)));
+}
+
+/**
+ * Whether a row above the middle is longer than the view shows at full size, or in a single column the middle leads to
+ * more than a few. `last`: what the graph had before it changed
+ */
+export function isLong(
+  { middle, above }: Family,
+  crown: Crown,
+  isOne: boolean,
+  seen: Seen,
+  last?: Pick<Sizes, "isUp">,
+): boolean {
+  const nearest = new Set(middle.map(({ id }) => id));
+  const [size, room] = isOne
+    ? [above.filter(({ parent }) => nearest.has(parent!.id)).length, FEW]
+    : [longest(crown), viewOf(seen).width];
+  const kept = last?.isUp ? KEPT : 1 / KEPT;
+  return size > room * (last ? kept : 1);
 }
 
 /** Whether two columns cut few enough of their names, where nothing is drawn smaller for them */

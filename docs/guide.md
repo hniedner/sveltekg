@@ -453,9 +453,11 @@ One that grows or shrinks keeps the layout that `auto` chose at first, or each n
 
 `radial` is for one node and its surroundings, and at its best up to about 100 nodes. Up to 100 nodes, the middle
 among them, each neighbour has a row of its own in a column at the left or at the right, with what ranks above the middle over it, unless
-more nodes hang on those alone than there are of them, as with siblings of the middle: then these stand in the columns too. Where
-the view would cut more than seven of ten names in two columns, the same stands in one, and what ranks above the middle in
-steps that lead down to it. With more than 100 in all that can be reached from the middle, they stand on rings around it, and
+more nodes hang on those alone than there are of them, as with siblings of the middle: then these stand in the columns too. They also do where you
+name no `hierarchyTypes` and a row above the middle would be wider than the view: then nothing tells parents from other
+neighbours. Where the view would cut more than seven of ten names in two columns, the same stands in one, and what ranks above the middle in
+steps that lead down to it; without `hierarchyTypes` that is so for up to eight nodes that the middle leads to, and more of
+them stand below it with the others. A graph that grows or shrinks by one node keeps the form it has. With more than 100 in all that can be reached from the middle, they stand on rings around it, and
 the whole view is an overview. The larger a branch is, the more of the circle it has, and the rings are as large as it takes
 for no two lines of a tree to cross. There are two exceptions. Where a node has several parents, the lines to those that do
 not lead to the middle first may cross others. And where a node far out has a very large family, so that the rings would have
@@ -472,7 +474,8 @@ relation in the longer one. A drawing that is a little lower leaves out many nam
 
 `layoutOptions` has:
 
-- `hierarchyTypes`: the types of the edges that rank. Without it `hierarchy` ranks along every edge.
+- `hierarchyTypes`: the types of the edges that rank. Without it both `hierarchy` and `radial` rank along every edge, and with an
+  empty list along none.
 - `direction`: where an edge leads, from its source to its target. With edges from child to parent `BT`, bottom to top, has the
   parents on top, and `RL` has them at the left. The default, `auto`, goes by the shape of the view that the graph is laid out
   in: it is the one of these two in which the whole graph with room for its names is seen larger there, and `RL` where they

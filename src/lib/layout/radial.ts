@@ -21,6 +21,7 @@ import {
   asideOf,
   BESIDE,
   fits,
+  isLong,
   LEAST_NAME,
   sizesOf,
   type Sizes,
@@ -124,26 +125,54 @@ interface Plan {
   readonly crown: Crown;
   readonly columns: Columns;
   readonly sizes: Sizes;
+  /** What the middle leads to had a place above it, and is too much for that by now */
+  readonly isTurned: boolean;
+}
+
+/** The nodes in the middle with what stands beside it, and what stands above */
+type Around = Pick<Plan, "family" | "crown"> & Pick<Family, "middle">;
+
+// `isUp`: whether any stand above the middle, where that is known
+function aroundOf(
+  scene: Scene,
+  isOne: boolean,
+  isUp: boolean | undefined,
+): Around {
+  const { data, center, options } = scene;
+  const family = familyOf(data, center, options, isUp, isOne);
+  const crown = crownOf(family.above, leadsOf(scene), widthsOf(scene).cut);
+  const middle = family.middle.map((kin) => {
+    const children = kin.children.filter(({ id }) => !crown.has(id));
+    return { ...kin, children };
+  });
+  return { family, crown, middle };
+}
+
+function kinOf(
+  scene: Scene,
+  isOne: boolean,
+  last: Sizes | undefined,
+): Around & Pick<Plan, "isTurned"> {
+  // What stands above the middle does so again in a graph that has grown, however crowded it is there
+  const wasUp = last?.isUp || undefined;
+  const around = aroundOf(scene, isOne, wasUp);
+  const { family, crown } = around;
+  // Without the types every edge ranks, so nothing tells parents from other neighbours: a long row of them is no rank
+  const isTooLong =
+    !scene.options.hierarchyTypes &&
+    isLong(family, crown, isOne, scene.seen, last);
+  return isTooLong
+    ? { ...aroundOf(scene, isOne, false), isTurned: wasUp === true }
+    : { ...around, isTurned: false };
 }
 
 // As it was `last`, or else in two columns if a view has room for these
 function planOf(scene: Scene, last: Sizes | undefined): Plan {
-  const { data, center, options, seen, before } = scene;
-  const { cut, full } = widthsOf(scene);
-  const kinOf = (isOne: boolean) => {
-    // What stands above the middle does so again in a graph that has grown, however crowded it is there
-    const isUp = last?.isUp || undefined;
-    const family = familyOf(data, center, options, isUp, isOne);
-    const crown = crownOf(family.above, leadsOf(scene), cut);
-    const middle = family.middle.map((kin) => {
-      const children = kin.children.filter(({ id }) => !crown.has(id));
-      return { ...kin, children };
-    });
-    return { family, crown, middle };
-  };
+  const { center, seen, before } = scene;
+  const { full } = widthsOf(scene);
   const inOne = (
     columns: Columns,
-    { family, crown, middle }: ReturnType<typeof kinOf>,
+    { family, crown, middle }: Around,
   ): Sizes => {
     const names = [
       ...descentTo(center, family.above, leadsOf(scene), crown).rows,
@@ -155,13 +184,13 @@ function planOf(scene: Scene, last: Sizes | undefined): Plan {
     return foldedSizes(rows, crown.size, isLow, seen);
   };
   const as = (isOne: boolean): Plan => {
-    const kin = kinOf(isOne);
-    const { family, crown, middle } = kin;
+    const kin = kinOf(scene, isOne, last);
+    const { family, crown, middle, isTurned } = kin;
     const columns = columnsOf(middle, isOne, before?.places);
     const sizes = isOne
       ? inOne(columns, kin)
       : sizesOf(columns, crown, full, seen);
-    return { family, crown, columns, sizes };
+    return { family, crown, columns, sizes, isTurned };
   };
   if (last) {
     const { first, step, end, isOne } = last;
@@ -242,6 +271,8 @@ function drawFolded(
 
 function drawColumns(scene: Scene): Drawn {
   const plan = planOf(scene, scene.before?.sizes);
+  // Nothing of a row is of use in columns: they are laid out as if there had been none
+  if (plan.isTurned) return drawColumns({ ...scene, before: undefined });
   return plan.sizes.isOne ? drawFolded(scene, plan) : drawWide(scene, plan);
 }
 

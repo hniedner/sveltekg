@@ -1667,7 +1667,7 @@ alike. With edges from parent to child `TB` and `LR` draw the same pictures.
 
 > `readonly` `optional` **hierarchyTypes?**: readonly `string`[]
 
-For `hierarchy`, `radial` and `auto`: the types of the edges that rank. Without it `hierarchy` ranks along every edge.
+For `hierarchy`, `radial` and `auto`: the types of the edges that rank. Without it `hierarchy` and `radial` rank along every edge
 
 ***
 
