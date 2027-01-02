@@ -127,12 +127,13 @@ const parted = (graph: Locator) =>
           after.top < name.bottom &&
           after.bottom > name.bottom - 24 &&
           (after.left >= name.right - 1 || after.right <= name.left + 1);
-        // Or right under it, where a line has no room for both
+        // Words, not a button, may be right under it, where a line has no room for both
         const line = link.closest("li")!.clientWidth;
         const under =
           after &&
+          next!.matches("bdi") &&
           Math.abs(after.top - name.bottom) <= 1 &&
-          name.width + after.width > line - 24;
+          name.width + after.width > line - 1;
         return beside || under ? [] : [link.textContent.trim()];
       }),
     );
