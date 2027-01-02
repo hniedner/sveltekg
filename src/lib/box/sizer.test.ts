@@ -51,6 +51,44 @@ test("each box has its name and its note, broken to the widest that the look all
   expect(sized.isAny).toBe(true);
 });
 
+/** The lines of a box as they are painted at 1:1 */
+function rowsOf({ sized }: ReturnType<typeof measured>): string[] {
+  const rows: string[] = [];
+  const context = {
+    canvas: { width: 400, height: 300 },
+    setTransform: () => undefined,
+    fillText: (row: string) => void rows.push(row),
+  } as unknown as CanvasRenderingContext2D;
+  sized.of("a")!.write(context, ruler.height, {
+    ...{ x: 200, y: 150, share: 1, fill: "#000000", ink: "#ffffff" },
+    ...{ border: { color: "#000000", width: 0 }, muted: false },
+  });
+  return rows;
+}
+
+const FIVE = "aaaaa bbbbb ccccc ddddd eeeee";
+
+// 60 px of text: one of these words on a line
+test.each<[string, object, string[], boolean]>([
+  ["no maxLines", {}, [...FIVE.split(" "), "C9"], false],
+  ["a maxLines of 1", { maxLines: 1 }, ["aaaaa…", "C9"], true],
+  ["a maxLines of 2", { maxLines: 2 }, ["aaaaa", "bbbbb…", "C9"], true],
+  ["a maxLines of 50", { maxLines: 50 }, [...FIVE.split(" "), "C9"], false],
+])(
+  "with %s, a box has these lines of its name, and its note under them",
+  (_, limit, rows, isCut) => {
+    const nodes = [{ id: "a", label: FIVE, type: "term", code: "C9" }];
+    const box = { noteBy: "code", maxWidth: 88, ...limit };
+    const found = measured({}, box, nodes);
+    expect(rowsOf(found)).toEqual(rows);
+    expect(found.sized.of("a")).toMatchObject({
+      h: rows.length * ruler.height + 18,
+      isCut,
+    });
+    expect(found.sized.issues).toEqual([]);
+  },
+);
+
 test("a graph none of whose nodes is a box has no boxes", () => {
   const dots = [{ id: "dot", label: "Organ" }];
   const { sized } = measured({}, {}, dots);
