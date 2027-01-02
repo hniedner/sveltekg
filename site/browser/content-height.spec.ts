@@ -435,7 +435,9 @@ test("a graph that was hidden has its root in the middle at 1:1 from the first p
   // The sizes of the letters in each of the first frames
   const sizes = await page.evaluate(async () => {
     const all = new Set<number>();
-    const { written } = window as unknown as { written(): Written[] };
+    const { written } = window as unknown as {
+      written: (this: void) => Written[];
+    };
     const show = [...document.querySelectorAll("button")].find(
       ({ textContent }) => textContent === "Show",
     )!;

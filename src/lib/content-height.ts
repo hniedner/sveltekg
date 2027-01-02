@@ -51,24 +51,23 @@ function neededBy(
 const into = (at: number, least: number, most: number) =>
   Math.min(most, Math.max(least, at));
 
-// Where the camera is for a graph that is higher than the view: as large as at 1:1, or as its width has room, with all of
-// that in view. In its middle it has `held`, or is as near to that as shows nothing beyond the graph, or else `first`, or
-// the top where there is none
+// Where the camera is for the whole, or for a graph that is higher than the view: as large as at 1:1, or as its width has
+// room, with all of that in view. In its middle it has `held`, or is as near to that as shows nothing beyond the graph, or
+// else the height `first`, or the top where there is none
 function within(
   sigma: Seen,
   { box, above }: Needed,
-  first?: Place,
+  first = Infinity,
   held?: Place,
-): Partial<CameraState> | undefined {
+): Partial<CameraState> {
   const { width, height } = sigma.getDimensions();
   const zoom = Math.min(1, (width - 2 * PADDING) / lengthOf(box.x));
   const isHigher = lengthOf(box.y) * zoom + above + PADDING > height + 1;
-  if (zoom <= 0 || !isHigher) return undefined;
+  if (zoom <= 0 || !isHigher) return WHOLE;
   const half = (width / 2 - PADDING) / zoom;
   const top = box.y[1] + (above - height / 2) / zoom;
   const bottom = box.y[0] + (height / 2 - PADDING) / zoom;
-  const { x } = held ?? middleOf(box)!;
-  const { y } = held ?? first ?? { y: top };
+  const { x, y } = held ?? { x: middleOf(box)!.x, y: first };
   return {
     ...sigma.graphToFramedGraph({
       x: into(x, box.x[1] - half, box.x[0] + half),
@@ -135,14 +134,14 @@ export function contentHeight(
     else style.removeProperty(HIGH);
     if (needed ?? before) resize();
   };
+  const begins: Begins = (held) =>
+    needed ? within(sigma, needed, middle?.y, held) : WHOLE;
   const place = (places: Places, arrived: boolean) => {
     if (arrived && !isStandIn) change(places);
   };
   return {
     /** The application wishes it, or no longer */
-    ask(this: void, is: boolean) {
-      isAsked = is;
-    },
+    ask: (is: boolean) => void (isAsked = is),
     /** The nodes are at these places, if they have arrived: to be called before the view goes there */
     place,
     /** As `place`, of a graph that has just been drawn */
@@ -156,9 +155,7 @@ export function contentHeight(
       place(places, movement.arrived);
     },
     /** Where the view begins, with the root in its middle, or at the top if there are several */
-    first: ((held) =>
-      (needed && within(sigma, needed, middle, held)) ??
-      WHOLE) satisfies Begins,
+    first: begins,
   };
 }
 export type ContentHeight = ReturnType<typeof contentHeight>;
