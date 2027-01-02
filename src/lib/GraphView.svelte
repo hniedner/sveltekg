@@ -13,8 +13,7 @@
   import GraphStage from "./GraphStage.svelte";
   import GraphText from "./GraphText.svelte";
   import { teller } from "./issues.js";
-  import { labelWayOf } from "./label-way.js";
-  import { followProps } from "./follow-props.svelte.js";
+  import { followBefore, followProps } from "./follow-props.svelte.js";
   import { menuOf, type Menus } from "./menu-press.js";
   import { prefersStill } from "./motion.js";
   import { setOver } from "./over.js";
@@ -39,7 +38,6 @@
     edges,
     label: name,
     layout,
-    labels,
     layoutOptions,
     onlayout,
     graphStyle,
@@ -237,7 +235,7 @@
   const tell = teller(() => own(ondataissue));
 
   // Before the effect below: the first picture has them that way
-  $effect(() => stage?.drawing.setLabels(labelWayOf(labels)));
+  followBefore(() => [ofDrawing, stage], wake);
 
   missing.follow(() => stage);
 

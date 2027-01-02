@@ -7,6 +7,7 @@ import BoxesMet from "./BoxesMet.svelte";
 import Changed from "./Changed.svelte";
 import Chooser from "./Chooser.svelte";
 import Chosen from "./Chosen.svelte";
+import Content from "./Content.svelte";
 import Controls from "./Controls.svelte";
 import Dashes from "./Dashes.svelte";
 import DashesRanks from "./DashesRanks.svelte";
@@ -86,6 +87,8 @@ else if (page.startsWith("search-edges"))
   mount(SearchEdges, { target: document.body, props: { page } });
 else if (page.startsWith("search"))
   mount(Search, { target: document.body, props: { page } });
+else if (page.startsWith("content-"))
+  mount(Content, { target: document.body, props: { page } });
 else if (page.startsWith("controls"))
   mount(Controls, { target: document.body, props: { page } });
 else if (page.startsWith("keep-"))

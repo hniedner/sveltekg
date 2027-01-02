@@ -47,6 +47,10 @@ export interface View extends Pick<
     /** The boxes of its nodes, of hidden ones too: with any it is drawn to scale */
     sized?: Pick<Sized, "of">,
   ) => void;
+  /** All of these places, with the boxes and the lines that bend */
+  readonly bounds: (this: void, places: Places) => ReturnType<typeof boxOf>;
+  /** The view may come as close as this ratio */
+  readonly limit: (this: void, ratio?: number) => void;
   /** Whether the graph is drawn to scale, as with a box */
   readonly isScaled: (this: void) => boolean;
   /**
@@ -149,13 +153,16 @@ function scaler(
   buttons: () => Cover | undefined,
 ) {
   let boxOfNode: Sized["of"] = () => undefined;
+  // Of all the places, also of nodes that are hidden: when they show again the view is right for them
+  const bounds = (places: Places) => {
+    const boxes = [...places].map(([id, at]) => [boxOfNode(id), at] as const);
+    const all = withBulges(sigma.getGraph(), boxOf(places));
+    return withSides(withBoxes(all, boxes));
+  };
   /** From when the graph is drawn again */
   const prepare = (places: Places, isWhole: boolean) => {
     const graph = sigma.getGraph();
-    // Of all the places, also of nodes that are hidden: when they show again the view is right for them
-    const boxes = [...places].map(([id, at]) => [boxOfNode(id), at] as const);
-    const all = withBoxes(withBulges(graph, boxOf(places)), boxes);
-    const box = withSides(all);
+    const box = bounds(places);
     // Before it is measured, which sigma does by its box
     sigma.setCustomBBox(box);
     const over = buttons();
@@ -172,8 +179,7 @@ function scaler(
   };
   return {
     ...measured,
-    ends,
-    prepare,
+    ...{ ends, bounds, prepare },
     measureShown: ((size, graph, apart, inPixels, sized) => {
       boxOfNode = sized?.of ?? (() => undefined);
       const isScaled = sized !== undefined;
@@ -236,6 +242,7 @@ export function view(
   ends: Ends = () => [],
   reach: Reach = () => [],
   buttons: () => Cover | undefined = () => undefined,
+  first?: () => Partial<CameraState>,
 ): View {
   const camera = sigma.getCamera();
   const measured = scaler(sigma, measurer(sigma), ends, buttons);
@@ -247,6 +254,7 @@ export function view(
     moves,
     measured,
     reach,
+    first,
   );
   const leave = () => {
     moves.forget();
@@ -260,6 +268,8 @@ export function view(
     pinch: pincher(sigma, closest),
     ...glimpser(sigma, measured, middle),
     measure: measureShown,
+    bounds: measured.bounds,
+    limit,
     share,
     isScaled,
     zoom(steps, still) {

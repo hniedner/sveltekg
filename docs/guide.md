@@ -209,7 +209,8 @@ and `color`, `borderColor` and `borderWidth` hold as for any node:
   a number that must never be cut belongs in `noteBy`. The whole of a cut name, up to 1,000 characters, is shown off the box while its node is hovered, selected or current. Where 200 characters follow each other without a space or a slash, only the beginning is shown there too. The graph as text
   and the button of the keyboard say the whole name, with the note after it; the search goes by the name.
 - A box is as large as its text: `shape` and `size` do nothing for it. A box belongs to a type: `node`, a rule, `states`
-  and `nodeStyle` have none. States change its colours and border, never its size.
+  and `nodeStyle` have none. States change its colours and border, never its size. A muted box gets a pale fill and keeps the colour of its
+  border: for a pale one too, set `borderColor` in `graphStyle.states.node.muted`.
 - **A graph whose data have a node with a box, hidden ones too, is drawn to scale as a whole**: boxes, their letters,
   dots, selected ones too, lines and arrow heads grow and shrink with the distances, from at most 1:1 where the whole graph is seen to 4:1
   closest up. What does not overlap at 1:1 overlaps at no zoom. Letters under 5 pixels are left out. Names beside dots
@@ -226,9 +227,9 @@ and `color`, `borderColor` and `borderWidth` hold as for any node:
   between two boxes of one rank leaves and comes at their left, and runs before the rank. The nodes under the same one stand in
   the order of your data where no lines cross for it. In a view that is too narrow for two ranks beside each other, as on a phone,
   use `direction: "TB"`: all boxes then stand in one column, each under its parent and a step further in, with the lines beside them.
-  The drawing does not grow with the graph: one higher than the view is shown smaller, so set `--skg-height` by the number of
-  your nodes.
-- **In the other cases the built-in layouts give boxes no room**: they may overlap. A [layout of your own](#a-layout-of-your-own)
+  A graph that is higher than the drawing is shown smaller: with [`height="content"`](#size-tokens-and-classes) the drawing is as high as it needs.
+- **Of the built-in layouts only `hierarchy` gives boxes room**: with `LR` or `RL` in any view, and with `TB` or `BT` where the view is so narrow
+  that all stand in one column. With `TB` or `BT` in a wider view, and under every other layout, they may overlap. A [layout of your own](#a-layout-of-your-own)
   is told each size by `room.sizeOf(id)`, and `room.view`: what can be seen whole at 1:1. Its places are pixels at 1:1.
   It is asked again when the size of a box changes, as with another name, note or font, and when the view gets another
   width, not another height, so that you may set the height by what you answered. The view then shows the whole graph
@@ -589,6 +590,8 @@ as it is not known what is to be hidden, nor where one of them throws: a sentenc
 To hide whole types there is `hidden`, `{ node, edge }` with lists of types, the same object that `GraphLegend` takes. It works beside `showNode` and `showEdge`: what one of
 them hides is hidden. A field of another name, as `nodes`, or anything but an array or a `Set` of types is unclear, and nothing of the graph is shown then either. Missing or `null`, it hides nothing. The page has all the data here too:
 `hidden` protects nothing.
+
+What `hidden`, `showNode` or `showEdge` hides keeps its place, so a hole stays where it was, also after `relayout()`. To close it, hand in fewer nodes and edges.
 
 Over the drawing the wheel zooms and one finger moves the view, and the page does not scroll. Where the view lies in a page
 that scrolls, above all on a phone, give it `gestures="shared"`, or a finger that comes down on the drawing never gets past
@@ -1293,6 +1296,7 @@ surface than the drawing's they may not be seen.
 | Token                              | What it colours                                | Default                           |
 | ---------------------------------- | ---------------------------------------------- | --------------------------------- |
 | `--skg-height`                     | nothing: the height of the drawing, or a share | `24rem`                           |
+| `--skg-max-height`                 | nothing: the limit of `height="content"`       | `80vh`                            |
 | `--skg-drawing`                    | the drawing's surface                          | `#ffffff`, dark on a dark page    |
 | `--skg-label`                      | the labels, and the frame of the overview map  | `#1f2937`, white on a dark page   |
 | `--skg-pill`                       | the ground of all names with `labels="pills"`  | a tint of each node's colour      |
@@ -1303,6 +1307,23 @@ surface than the drawing's they may not be seen.
 | `--skg-hover`                      | a button or an item under the pointer          | from the text and the surface     |
 | `--skg-link`                       | the buttons in the text                        | the page's (`LinkText`)           |
 | `--skg-focus`, `--skg-focus-inner` | the two lines of the focus ring in the drawing | `#000000`, `#ffffff`              |
+
+**As high as the graph.** A graph of boxes has a size of its own, which depends on its names. With `height="content"` on `GraphView`
+the drawing has the height that all of it needs at 1:1, so you reckon nothing. A graph that is wider than the drawing is shown as large as
+its width allows:
+
+- **The limit** is `--skg-max-height`, a length as `600px` or `70vh`, and 80 % of the window by default, also where you set what is no length, as `none` or a percentage. For no limit set a large length. A graph that needs more begins
+  at its top, at 1:1 or as large as its width allows, and the user moves the view. The button that shows the whole graph, and `fit()`, show all of it smaller.
+- On a phone keep the limit well under the height of the screen, so that there is page beside the drawing to scroll by. With
+  `gestures="shared"` one finger scrolls the page, also from the drawing, and two fingers move the view.
+- The height follows the graph: names that get longer, nodes that come and go. The page below moves with it, once for each change. A view that
+  nobody has moved goes back to the whole or to the top then. One that the user has moved keeps its zoom: where nodes come or go, the node whose
+  neighbours changed stays in its place, and where the height alone changes, what is at the upper edge. To show new nodes call `fitNodes` or `flyTo`.
+- Nodes that are hidden count for the height, since they keep their places.
+- Until the graph is laid out, and on a server's page, the height is `--skg-height`. Set that near to what you expect, and the page moves less
+  when the graph comes.
+- **Only a graph with a box has such a height.** Without one the prop does nothing, nor where `--skg-height` is a percentage: there the graph fills the place around it.
+- The layouts do not hear of this height. A layout of your own is told a `room.view.height` of 660 pixels each time.
 
 **In a pane whose size the user sets**, as beside or above a table with a divider between them, give the graph all of the
 pane's height:

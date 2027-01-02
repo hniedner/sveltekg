@@ -94,6 +94,13 @@ const isFar = (one: number, other: number) =>
 const isOther = (one: Size, other: Size) =>
   isFar(one.width, other.width) || isFar(one.height, other.height);
 
+/** The height that layouts are told where the drawing takes that of its content: it depends on none of their answers */
+export const LAID_FOR = 720;
+
+/** Whether the drawing's height is its own, and no share of the place around the graph */
+export const hasOwnHeight = (drawing: HTMLElement): boolean =>
+  !getComputedStyle(drawing).getPropertyValue("--skg-own-share").includes("%");
+
 const NONE: Size = { width: 0, height: 0 };
 const orUsual = (size: Size) => (size === NONE ? UNSEEN.view : size);
 
@@ -106,9 +113,19 @@ export interface Rested {
 /**
  * The element's size. A layout from scratch is for the size of now, and if that does not stay, or there is none, for no
  * longer than until one is at rest: `rested` hears of each. A graph that has grown keeps to the size that was at rest,
- * also while the element is hidden or on its way to another one. All cases: first-size.test.ts
+ * also while the element is hidden or on its way to another one. All cases: first-size.test.ts. `laidFor`: a height that
+ * counts in place of the element's, which comes from the layout itself
  */
-export function sizing(element: HTMLElement, rested: (than: Rested) => void) {
+export function sizing(
+  element: HTMLElement,
+  rested: (than: Rested) => void,
+  laidFor: () => number | undefined = () => undefined,
+) {
+  const sizeNow = () => {
+    const size = sizeOf(element);
+    const height = laidFor();
+    return size && height !== undefined ? { ...size, height } : size;
+  };
   let rest: Size | undefined;
   // For which the graph was laid out while the element was not at rest
   let passing: Size | undefined;
@@ -119,7 +136,7 @@ export function sizing(element: HTMLElement, rested: (than: Rested) => void) {
     size !== NONE && rest !== undefined && !passing && drawn.length === 0;
   const end = hearSizes([element], {
     calm() {
-      const size = sizeOf(element);
+      const size = sizeNow();
       if (!size) return;
       const than = {
         isLayout: passing !== undefined && isOther(passing, size),
@@ -131,19 +148,19 @@ export function sizing(element: HTMLElement, rested: (than: Rested) => void) {
   });
   return {
     anew(this: void): Size {
-      const now = sizeOf(element);
+      const now = sizeNow();
       const size = now ?? rest ?? NONE;
       passing = now && isAtRest(now) ? undefined : size;
       // In the same step the application may yet give the element another size, as by an effect of its own
       queueMicrotask(() => {
-        if (isOther(sizeOf(element) ?? size, size)) passing ??= size;
+        if (isOther(sizeNow() ?? size, size)) passing ??= size;
       });
       return orUsual(size);
     },
-    grown: (): Size => orUsual(rest ?? sizeOf(element) ?? NONE),
+    grown: (): Size => orUsual(rest ?? sizeNow() ?? NONE),
     /** To be called when something was drawn. Answers whether it can be looked at in a size that stays */
     drew(this: void): boolean {
-      const size = sizeOf(element) ?? NONE;
+      const size = sizeNow() ?? NONE;
       if (isSeen(size)) return true;
       // Each once: a graph may change for long while it is hidden
       if (!drawn.some((each) => !isOther(each, size))) drawn.push(size);

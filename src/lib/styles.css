@@ -16,6 +16,13 @@
   initial-value: 384px;
 }
 
+/* None, where what is set is no length */
+@property --skg-own-most {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 .skg {
   --skg-own-share: var(--skg-height, auto);
   position: relative;
@@ -65,8 +72,15 @@
    are forced: what is drawn on it does not change with them */
 .skg-drawing {
   --skg-own-length: var(--skg-height, 24rem);
+  --skg-own-most: var(--skg-max-height);
+  /* Of what script sets for height="content": without it this is no value, and the length counts. At most the limit, or
+     80vh where that is nothing: for any length over 1px the second part is less than none */
+  --skg-own-high: min(
+    var(--skg-content),
+    max(var(--skg-own-most), min(80vh, (1px - var(--skg-own-most)) * 100000))
+  );
   position: relative;
-  height: var(--skg-own-length);
+  height: var(--skg-own-high, var(--skg-own-length));
   min-height: calc(100% + 0 * var(--skg-own-share));
   max-height: calc(100% + 0 * var(--skg-own-share));
   overflow: hidden;

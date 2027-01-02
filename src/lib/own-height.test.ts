@@ -28,7 +28,7 @@ test("in a shadow root the page is told of the properties as the stylesheet has 
       };
     },
   );
-  expect(rules).toHaveLength(2);
+  expect(rules).toHaveLength(3);
   expect(told.mock.calls.map(([one]) => one)).toEqual(rules);
 });
 
