@@ -1,6 +1,7 @@
 // How far up or down each column of the radial layout is moved for a graph that has grown to stay where it was.
 import type { Side, Slot } from "./columns.ts";
 import type { Place, Places } from "./place.ts";
+import type { Before } from "./radial.ts";
 import type { Sizes } from "./radial-size.ts";
 
 // At most so far: of half the columns' height, and in rows
@@ -50,3 +51,15 @@ export function offsOf(
   };
   return { "1": offAt(1), "-1": offAt(-1) };
 }
+
+/**
+ * What those nodes keep that stand in the columns already, as a row above the middle goes there too. A single column says
+ * nothing of sides, nor does the place of a node in that row
+ */
+export const withoutRow = (
+  { places, sizes }: Before,
+  row: { readonly has: (id: string) => boolean },
+): Before | undefined =>
+  sizes?.isOne
+    ? undefined
+    : { places: new Map([...places].filter(([id]) => !row.has(id))) };

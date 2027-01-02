@@ -4,10 +4,16 @@ import type { Place } from "./place.ts";
  * How an edge is drawn from its source to its target. An S runs straight along one axis, goes over to the other place
  * between the shares `from` and `to` of its way, and runs straight on: `from` is less than `to`, or no point is a place.
  * A bent one has its middle so many lengths aside. One that goes round leads to the left by `round` of its height first,
- * then up or down, and back to its target
+ * then up or down, and back to its target. Where several run along `y` between the same two nodes, they stand at both
+ * sides of where one would, or with `isLeft` only at the left of that
  */
 export type Line =
-  | { readonly along: "x" | "y"; readonly from: number; readonly to: number }
+  | {
+      readonly along: "x" | "y";
+      readonly from: number;
+      readonly to: number;
+      readonly isLeft?: boolean;
+    }
   | { readonly bend: number }
   | { readonly round: number };
 

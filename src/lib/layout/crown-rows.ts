@@ -102,6 +102,14 @@ function spread(
   return wished.map(({ id }, i) => [id, { x: at[i], y }]);
 }
 
+/** Whether each row has the length between the columns that its names ask for */
+export function hasLength(crown: Crown, room: Room): boolean {
+  return rowsIn(crown, room).every(({ ids, least, most }) => {
+    const xs = ids.map((id) => crown.get(id)!.x);
+    return Math.max(...xs) - Math.min(...xs) <= most - least;
+  });
+}
+
 /** Where they stand above the middle, in rows */
 export const crowned = (crown: Crown, room: Room): Map<string, Place> =>
   new Map(rowsIn(crown, room).flatMap((row) => spread(row, crown, room)));

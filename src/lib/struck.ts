@@ -1,7 +1,7 @@
 // The strokes across the lines of the kinds that do not hold (`mark: "struck"`), on a canvas of their own under the drawing
 // library's: so they are under the dots and the names, and follow each line as it is drawn at the moment. The canvas is
 // made with the first such kind, and a graph without one costs nothing when it is drawn.
-import { middleOf } from "./edge-line.js";
+import { CLOSE, middleOf } from "./edge-line.js";
 import type { DrawnEdge, DrawnGraph, DrawnNode, Ranks } from "./graph.ts";
 import { cornersOf } from "./layout/line.js";
 import type { Place } from "./layout/place.ts";
@@ -14,7 +14,7 @@ import {
   type NodeState,
 } from "./state-fields.js";
 import { halfOfStrokes, INK, reachOfStrokes, strokesAt } from "./strokes.js";
-import { CLOSE, type StruckAt } from "./struck-place.js";
+import type { StruckAt } from "./struck-place.ts";
 import type { Styles } from "./style.ts";
 
 /** What of the drawing library it needs */
@@ -34,11 +34,6 @@ const GAP = 2;
 const NEAR = [0, 0.25, 0.5, 1].map((part) => part * CLOSE);
 const PIECES = Array.from({ length: 13 }, (_, i) => i / 12);
 
-const eased = (share: number) => {
-  const t = Math.min(1, share / CLOSE);
-  return t * t * (3 - 2 * t);
-};
-
 const sharesOf = ({ from, to }: Ranks, at: StruckAt | undefined): number[] =>
   [
     ...PIECES.map((part) => from + (to - from) * part),
@@ -47,11 +42,9 @@ const sharesOf = ({ from, to }: Ranks, at: StruckAt | undefined): number[] =>
   ].sort((a, b) => a - b);
 
 const alongRanks = (from: Place, to: Place, edge: DrawnEdge): Place[] =>
-  sharesOf(edge.ranks!, edge.struckAt).map((share) => {
-    const ranks = edge.ranks!;
-    const aside = ranks.aside * eased(share) * eased(1 - share);
-    return middleOf(from, to, { ...edge, ranks: { ...ranks, aside } }, share);
-  });
+  sharesOf(edge.ranks!, edge.struckAt).map((share) =>
+    middleOf(from, to, edge, share),
+  );
 
 // A loop, whose tip is so many pixels from the middle of its node
 const around = ({ x, y }: Place, tip: number): Place[] =>

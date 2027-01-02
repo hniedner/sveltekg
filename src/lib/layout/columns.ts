@@ -45,8 +45,8 @@ interface Group {
   readonly side?: Side | undefined;
   /** How far from the top its members stood before, if they did */
   readonly stood?: number;
-  /** Of a large one that both sides share: the first half ends the left column, the other begins the right one */
-  readonly isHalf?: boolean;
+  /** The one that both sides share: its first half ends the left column, the other begins the right one */
+  readonly halfOf?: Group;
 }
 
 // Before a group, in rows: a heading has room there. A single one needs none
@@ -110,27 +110,36 @@ const total = (groups: readonly Group[], weigh: Weigh) =>
 
 type Sides = Readonly<Record<Side, Group[]>>;
 
-function halved(group: Group, weigh: Weigh): [Group, Group] {
+// So much of it goes to the left, `least` members at least
+function halved(
+  group: Group,
+  weigh: Weigh,
+  most: number,
+  least: number,
+): Group[] {
   const { members } = group;
-  const most = weigh(group) / 2;
   let sum = HEADED;
   const fits = (kin: Kin) =>
     (sum += weigh({ members: [kin] }) - HEADED) <= most;
-  const count = Math.max(1, members.filter(fits).length);
-  const whole = { ...group, isHalf: true };
+  const count = Math.max(least, members.filter(fits).length);
+  const whole = { ...group, halfOf: group };
   return [
-    { ...whole, members: members.slice(0, count), side: -1 },
-    { ...whole, members: members.slice(count), side: 1 },
-  ];
+    { ...whole, members: members.slice(0, count), side: -1 as const },
+    { ...whole, members: members.slice(count), side: 1 as const },
+  ].filter((half) => half.members.length > 0);
 }
 
 // Those below the middle at the left, if there are others; then the largest first, each to the side that is shorter by then. One that is
-// larger than all others is shared
-function shared(groups: readonly Group[], weigh: Weigh): Sides {
+// larger than all others is shared, and with `isEven` each that has no side yet, so that both sides are about as long
+function shared(
+  groups: readonly Group[],
+  weigh: Weigh,
+  isEven: boolean,
+): Sides {
   const sides: Sides = { "-1": [], "1": [] };
   const all = total(groups, weigh);
   const isShared = ({ side, members }: Group) =>
-    !side && members.length > 1 && weigh({ members }) > HALF * all;
+    !side && members.length > 1 && (isEven || weigh({ members }) > HALF * all);
   const isMixed = groups.some(({ isBelow }) => !isBelow);
   const settled = ({ side, isBelow }: Group): Side | undefined =>
     side ?? (isBelow && isMixed ? -1 : undefined);
@@ -140,17 +149,21 @@ function shared(groups: readonly Group[], weigh: Weigh): Sides {
     if (side) return side;
     return total(sides[1], weigh) > total(sides[-1], weigh) ? -1 : 1;
   };
+  const halvesOf = (group: Group) =>
+    isEven
+      ? halved(group, weigh, all / 2 - total(sides[-1], weigh), 0)
+      : halved(group, weigh, weigh(group) / 2, 1);
   for (const group of [...groups].sort((a, b) => rank(b) - rank(a)))
-    for (const part of isShared(group) ? halved(group, weigh) : [group])
+    for (const part of isShared(group) ? halvesOf(group) : [group])
       sides[sideFor(part)].push(part);
   return sides;
 }
 
 // How far down a group belongs: where it stood, or else what ranks below the middle and the first half of a large one
 // after all others, and its other half before them
-function downOf({ isBelow, side, isHalf, stood }: Group): number {
+function downOf({ isBelow, side, halfOf, stood }: Group): number {
   if (stood !== undefined) return stood;
-  if (isHalf) return side === 1 ? -Infinity : Infinity;
+  if (halfOf) return side === 1 ? -Infinity : Infinity;
   return isBelow ? 1e12 : 1e10;
 }
 
@@ -161,9 +174,9 @@ const downwards = (groups: readonly Group[], weigh: Weigh): Group[] =>
     return first === second ? weigh(b) - weigh(a) : first - second;
   });
 
-// In a single column the halves of a group are one again: only one group is ever shared
-const goesOn = (last: Group, { isHalf }: Group) =>
-  isHalf === true && last.isHalf === true;
+// In a single column the halves of a group are one again
+const goesOn = (last: Group, { halfOf }: Group) =>
+  halfOf !== undefined && last.halfOf === halfOf;
 
 // The rows of a column, one group after another
 function stand(
@@ -195,11 +208,15 @@ function stand(
   return { slots, rows: next };
 }
 
-/** `isOne`: in a single column, first the left one; `before`: where the nodes stood, from the middle */
+/**
+ * `isOne`: in a single column, first the left one; `before`: where the nodes stood, from the middle; `isEven`: those that
+ * stood nowhere are shared between both sides
+ */
 export function columnsOf(
   middle: readonly Kin[],
   isOne: boolean,
   before: Places | undefined,
+  isEven = false,
 ): Columns {
   const groups = groupsOf(middle).flatMap((group) =>
     before ? asBefore(group, before) : [group],
@@ -212,7 +229,7 @@ export function columnsOf(
   const blockOf = (kin: Kin) => blocks.get(kin)!;
   const weigh: Weigh = ({ members }) =>
     members.reduce((sum, kin) => sum + blockOf(kin).length, HEADED);
-  const sides = shared(groups, weigh);
+  const sides = shared(groups, weigh, isEven);
   const left = downwards(sides[-1], weigh);
   const right = downwards(sides[1], weigh);
   if (isOne) return stand([...left, ...right], 1, blockOf, true);

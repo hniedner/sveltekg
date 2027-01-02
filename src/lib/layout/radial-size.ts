@@ -45,6 +45,8 @@ export interface Sizes {
   readonly isUp: boolean;
   /** There is one column, below the middle and to its right */
   readonly isOne: boolean;
+  /** What the middle leads to stands in the columns, for want of room above it: there it stays as the graph changes */
+  readonly isLowered?: boolean | undefined;
   /** By side, from the middle to where names end */
   readonly end: Readonly<Record<Side, number>>;
   /** The units of the layout to a pixel where all is seen */
@@ -153,6 +155,14 @@ export function sizesOf(
     end: { "-1": endOf(-1, 1), "1": endOf(1, -1) },
   };
 }
+
+/** Whether each row is seen as high as a line */
+export const isHigh = ({ row, scale }: Sizes, { line }: Seen): boolean =>
+  row >= scale * line;
+
+/** Whether names have less room between the rows than with the `other` sizes, and too little to be written in all */
+export const isDenser = (own: Sizes, other: Sizes, seen: Seen): boolean =>
+  own.scale > other.scale && !isHigh(own, seen);
 
 /** Whether two columns cut few enough of their names, where nothing is drawn smaller for them */
 export function fits(

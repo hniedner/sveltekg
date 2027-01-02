@@ -78,7 +78,9 @@ export function drawn(
     line: LINE,
     view,
   };
-  return arrange(data, "radial", { center }, seen, before);
+  // Without the types a row above the middle that has no room would go into the columns
+  const options = { center, hierarchyTypes: ["is_a"] };
+  return arrange(data, "radial", options, seen, before);
 }
 
 export type Picture = ReturnType<typeof drawn>;

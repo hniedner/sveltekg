@@ -340,7 +340,7 @@ export type GraphLayout =
 
 /** Each option is read by the layouts it names, and a change of it moves nothing under the others. */
 export interface LayoutOptions {
-  /** For `hierarchy`, `radial` and `auto`: the types of the edges that rank. Without it `hierarchy` ranks along every edge. */
+  /** For `hierarchy`, `radial` and `auto`: the types of the edges that rank. Without it `hierarchy` and `radial` rank along every edge */
   readonly hierarchyTypes?: readonly string[] | undefined;
   /**
    * For `hierarchy`: where an edge leads, from its source to its target. With edges from child to parent `BT`, bottom to

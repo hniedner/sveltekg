@@ -64,10 +64,16 @@ const isColumn = ({ names }: Partial<Arranged>) =>
   [...(names?.values() ?? [])].some(({ only }) => only);
 
 // The radial layout has sizes for columns, two of them or one, and none for rings
-const formOf = ({ drawn }: State) =>
-  drawn?.sizes ? "columns" : isColumn(drawn ?? {}) ? "column" : "plain";
+const formOf = ({ drawn = { places: new Map() } }: State) => {
+  const { sizes } = drawn;
+  if (sizes) return `columns ${sizes.isOne} ${sizes.isLowered === true}`;
+  return isColumn(drawn) ? "column" : "plain";
+};
 
-/** Whether one column took the place of ranks, or columns that of rings, or the other way: that is another picture */
+/**
+ * Whether one column took the place of ranks, or columns that of rings, or the other way, or two columns became one,
+ * or what stood above the middle went into them: that is another picture
+ */
 export const isOtherForm = (last: State, now: State) =>
   formOf(last) !== formOf(now);
 

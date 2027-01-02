@@ -170,7 +170,7 @@ const seenIn = (asked: Asked, view: Screen) =>
   wholeView(round(asked), {
     view,
     layout: "radial",
-    options: { center: ["middle"] },
+    options: { center: ["middle"], hierarchyTypes: ["is_a"] },
   });
 
 test.each<[string, Asked, Screen]>([

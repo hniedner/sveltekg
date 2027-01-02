@@ -1,7 +1,7 @@
 // Where on its line the strokes of a relation that does not hold stand, so that nobody takes them for those of another
 // line: near a node to which it comes by itself, before the head of its arrow if it can be, else where on its way the
 // others are furthest. It is a matter of the graph and not of the view, and is chosen when lines or nodes change.
-import { placeOn, pointsOf } from "./edge-line.js";
+import { CLOSE, placeOn, pointsOf, sharesAlong } from "./edge-line.js";
 import { AGAIN } from "./edge-look.js";
 import type { DrawnEdge, DrawnGraph, Ranks } from "./graph.ts";
 import type { Place } from "./layout/place.ts";
@@ -11,9 +11,6 @@ export type StruckAt = "source" | "target" | number;
 
 /** Of the way, or of its bent part: the middle first, which stays where no other is better */
 const SHARES = [6, 5, 7, 4, 8, 3, 9, 2, 10].map((twelfth) => twelfth / 12);
-
-/** Of the way: so near a node lines along the ranks come to it from beside the others (path-one.ts) */
-export const CLOSE = 0.08;
 
 // So many pairs of a line whose strokes look for a place and another one are looked at. With more there is no room left to
 // be found, and to look for it would hold up nodes that move
@@ -55,15 +52,15 @@ function aloneIn(graph: DrawnGraph) {
 // Of the bent part of a line along the ranks: with as few as its name needs the nearest place is pixels off
 const FINE = Array.from({ length: 17 }, (_, i) => i / 16);
 
-const linedOf = (edge: DrawnEdge, from: Place, to: Place): Points =>
-  edge.path === "ranks"
-    ? [0, ...FINE.map((part) => partOf(edge.ranks!, part)), 1].flatMap(
-        (share) => {
-          const { x, y } = placeOn(edge, from, to, share);
-          return [x, y];
-        },
-      )
-    : pointsOf(from, to, edge);
+function linedOf(edge: DrawnEdge, from: Place, to: Place): Points {
+  if (edge.path !== "ranks") return pointsOf(from, to, edge);
+  const ranks = edge.ranks!;
+  const bent = FINE.map((part) => partOf(ranks, part));
+  return sharesAlong(ranks, bent).flatMap((share) => {
+    const { x, y } = placeOn(edge, from, to, share);
+    return [x, y];
+  });
+}
 
 // From a place to the nearest one of a line in straight pieces, squared
 function awayFrom({ x, y }: Place, line: Points): number {

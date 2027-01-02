@@ -245,8 +245,11 @@ export function spreadEdges(graph: DrawnGraph): void {
     const isStruck = keys.some((key) => graph.getEdgeAttribute(key, "mark"));
     keys.forEach((key, index) => {
       const steps = index - (keys.length - 1) / 2;
+      const { ranks } = graph.getEdgeAttributes(key);
       const apart = {
-        beside: steps * (isStruck ? BESIDE_STRUCK : BESIDE),
+        beside:
+          (ranks?.isLeft ? -index : steps) *
+          (isStruck ? BESIDE_STRUCK : BESIDE),
         further: isStruck ? index * BESIDE_STRUCK : 0,
       };
       const way = aside(graph, key, steps, isBack(key), apart);

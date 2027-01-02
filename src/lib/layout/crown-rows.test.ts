@@ -41,7 +41,7 @@ const drawn = (shape: Shape, view: ViewName) =>
   wholeView(dataOf(shape), {
     view: VIEWS[view],
     layout: "radial",
-    options: { center: ["m"] },
+    options: { center: ["m"], hierarchyTypes: ["is_a"] },
   });
 
 const SHAPES: [number, number, number, number, ViewName][] = [
