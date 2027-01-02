@@ -179,7 +179,7 @@ function planAs(scene: Scene, isOne: boolean, isUp?: boolean): Plan {
     middle,
     isOne,
     before?.places,
-    before && isOutgrown,
+    before && isOutgrown && !isOne,
   );
   const sizes = isOne
     ? inOne(scene, columns, around, leadsOf(scene), full)
@@ -309,18 +309,24 @@ function drawFolded(
   };
 }
 
+// In as many columns, and with what stands above the middle there in both
+const isAlike = ({ sizes }: Plan, { sizes: last }: Plan) =>
+  sizes.isOne === last.isOne && !sizes.isLowered;
+
+// The row above the middle has no room any more. Where it stays all the same, so does all else
+function planOutgrown(scene: Scene, again: Plan): readonly [Scene, Plan] {
+  const before = withoutRow(scene.before!, again.crown);
+  const anew = { ...scene, before, isOutgrown: true };
+  const next = planAnew(anew);
+  return isAlike(next, again) ? [scene, again] : [anew, next];
+}
+
 function planOf(scene: Scene): readonly [Scene, Plan] {
-  const { before } = scene;
-  if (!before?.sizes) return [scene, planAnew(scene)];
-  const again = planAgain(scene, before.sizes);
-  if (!mayLower(scene, again) || !isCramped(scene, again))
-    return [scene, again];
-  const anew = {
-    ...scene,
-    before: withoutRow(before, again.crown),
-    isOutgrown: true,
-  };
-  return [anew, planAnew(anew)];
+  if (!scene.before?.sizes) return [scene, planAnew(scene)];
+  const again = planAgain(scene, scene.before.sizes);
+  return mayLower(scene, again) && isCramped(scene, again)
+    ? planOutgrown(scene, again)
+    : [scene, again];
 }
 
 function drawColumns(asked: Scene): Drawn {

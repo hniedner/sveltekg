@@ -45,8 +45,8 @@ interface Group {
   readonly side?: Side | undefined;
   /** How far from the top its members stood before, if they did */
   readonly stood?: number;
-  /** Of a large one that both sides share: the first half ends the left column, the other begins the right one */
-  readonly isHalf?: boolean;
+  /** The one that both sides share: its first half ends the left column, the other begins the right one */
+  readonly halfOf?: Group;
 }
 
 // Before a group, in rows: a heading has room there. A single one needs none
@@ -122,7 +122,7 @@ function halved(
   const fits = (kin: Kin) =>
     (sum += weigh({ members: [kin] }) - HEADED) <= most;
   const count = Math.max(least, members.filter(fits).length);
-  const whole = { ...group, isHalf: true };
+  const whole = { ...group, halfOf: group };
   return [
     { ...whole, members: members.slice(0, count), side: -1 as const },
     { ...whole, members: members.slice(count), side: 1 as const },
@@ -161,9 +161,9 @@ function shared(
 
 // How far down a group belongs: where it stood, or else what ranks below the middle and the first half of a large one
 // after all others, and its other half before them
-function downOf({ isBelow, side, isHalf, stood }: Group): number {
+function downOf({ isBelow, side, halfOf, stood }: Group): number {
   if (stood !== undefined) return stood;
-  if (isHalf) return side === 1 ? -Infinity : Infinity;
+  if (halfOf) return side === 1 ? -Infinity : Infinity;
   return isBelow ? 1e12 : 1e10;
 }
 
@@ -174,9 +174,9 @@ const downwards = (groups: readonly Group[], weigh: Weigh): Group[] =>
     return first === second ? weigh(b) - weigh(a) : first - second;
   });
 
-// In a single column the halves of a group are one again: only one group is ever shared
-const goesOn = (last: Group, { isHalf }: Group) =>
-  isHalf === true && last.isHalf === true;
+// In a single column the halves of a group are one again
+const goesOn = (last: Group, { halfOf }: Group) =>
+  halfOf !== undefined && last.halfOf === halfOf;
 
 // The rows of a column, one group after another
 function stand(

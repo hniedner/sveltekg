@@ -276,3 +276,87 @@ test.each([
     );
   },
 );
+
+/** As `star`, with these kinds of edges away from the middle and towards it in turn, each with so many nodes */
+const mixed = (over: Counts, under: Counts): GraphData => {
+  const kinds = (counts: Counts, name: string) =>
+    Object.entries(counts).flatMap(([type, count]) =>
+      ids(`${name}-${type}`, count).map((id) => ({ id, type })),
+    );
+  const [up, down] = [kinds(over, "over"), kinds(under, "under")];
+  return {
+    nodes: [{ id: "m" }, ...up, ...down].map(({ id }) => ({
+      ...{ id, label: id.padEnd(17, "x") },
+    })),
+    edges: [
+      ...up.map(({ id, type }) => ({ source: "m", target: id, type })),
+      ...down.map(({ id, type }) => ({ source: id, target: "m", type })),
+    ],
+  };
+};
+type Counts = Readonly<Record<string, number>>;
+
+function grownFrom(all: readonly GraphData[], seen: Seen) {
+  const positions = new Positions();
+  positions.seen = () => seen;
+  return all.map((data) => {
+    const options = { center: ["m"] };
+    const { positions: places, fit } = positions.update(
+      ...([data, "radial", options] as const),
+    );
+    return { places: new Map(places), fit };
+  });
+}
+
+/** From the top of each column down: the kinds of edges, and how far each node is from the one before */
+const rowsOf = (places: Places) =>
+  [...places]
+    .filter(([id]) => id !== "m")
+    .map(([id, { x, y }]) => ({ x, y, kind: id.replace(/\d+$/, "") }))
+    .sort((a, b) => a.x - b.x || b.y - a.y)
+    .map((row, i, all) => ({
+      ...row,
+      isFirst: row.x !== all[i - 1]?.x,
+      isOther: row.kind !== all[i - 1]?.kind,
+      apart: i > 0 ? all[i - 1].y - row.y : 0,
+    }));
+
+test("kinds of edges stay apart in the columns that a graph has grown into", () => {
+  const [, { places }] = grownFrom(
+    [mixed({ a: 1, b: 1, c: 1 }, {}), mixed({ a: 6, b: 6, c: 6 }, {})],
+    seenIn(1200, 600),
+  );
+  const steps = rowsOf(places).filter((row) => row.isOther && !row.isFirst);
+  expect(steps.length).toBeGreaterThan(0);
+  const row = 36;
+  for (const { apart } of steps) expect(apart).toBeGreaterThan(1.5 * row);
+});
+
+test("on a phone each kind of edges stays together as a graph grows into one column", () => {
+  const [, { places }] = grownFrom(
+    [mixed({ a: 1, b: 1 }, {}), mixed({ a: 14, b: 6 }, {})],
+    PHONE,
+  );
+  expect(rowsOf(places).filter(({ isOther }) => isOther)).toHaveLength(2);
+});
+
+test("a graph of very many nodes on a phone keeps its order as it grows, and is not shown whole anew", () => {
+  const grown = grownFrom(
+    [15, 16, 17, 18].map((b) => mixed({ a: 12 }, { a: 16, b })),
+    PHONE,
+  );
+  const orderOf = (places: Places) =>
+    [...places].sort(([, a], [, b]) => b.y - a.y).map(([id]) => id);
+  grown.slice(1).forEach(({ places, fit }, i) => {
+    const last = grown[i].places;
+    expect(fit).toBe(false);
+    expect(orderOf(places).filter((id) => last.has(id))).toEqual(orderOf(last));
+  });
+});
+
+test("one more of a few above the middle moves none of the nodes in the columns", () => {
+  const [before, after] = changed([2, 3], seenIn(1200, 600), 20);
+  expect(after.fit).toBe(false);
+  for (const id of ids("under", 20))
+    expect(after.places.get(id)).toEqual(before.places.get(id));
+});
