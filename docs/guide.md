@@ -217,7 +217,8 @@ and `color`, `borderColor` and `borderWidth` hold as for any node:
   drawing, so no line shows through a box. Lines, arrow heads and the strokes of a relation that does not hold end at its
   edge.
 - **`hierarchy` gives boxes their room with `direction: "LR"` or `"RL"`**: no two overlap, every line leaves a box at the
-  middle of its side and comes to the next box there, none runs behind another box, and the nodes under the same one stand in
+  middle of its side and comes to the next box there, none runs behind another box. A line
+  between two boxes of one rank leaves and comes at their left, and runs before the rank. The nodes under the same one stand in
   the order of your data where no lines cross for it. In a view that is too narrow for two ranks beside each other, as on a phone,
   use `direction: "TB"`: all boxes then stand in one column, each under its parent and a step further in, with the lines beside them.
   The drawing does not grow with the graph: one higher than the view is shown smaller, so set `--skg-height` by the number of

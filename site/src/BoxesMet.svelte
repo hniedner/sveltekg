@@ -154,6 +154,39 @@
       { nodes: [dot("blue", [0, 0], "Of before")] },
       { nodes: [box("Carcinoma of the bladder", [0, 0])] },
     ],
+    // In ranks, which the layout of the package makes. The label of the blue one grows from one line to three
+    ranks: () => {
+      const inRanks = (label: string): Given => ({
+        nodes: [
+          { ...box("Organ", [0, 0]), id: "organ", type: "green" },
+          box("Carcinoma of the urinary bladder", [0, 0]),
+          { ...box(label, [0, 0]), id: "blue", type: "blue" },
+          { ...box("Ulcer", [0, 0]), id: "violet", type: "violet" },
+        ],
+        edges: ["red", "blue", "violet"].map((target) => ({
+          ...{ source: "organ", target },
+        })),
+        graphStyle: {
+          ...styleOf(),
+          nodeTypes: Object.fromEntries(
+            Object.entries({
+              green: "#00a000",
+              red: "#d00000",
+              blue: "#0000d0",
+              violet: "#d000d0",
+            }).map(([type, color]) => [
+              type,
+              { color, borderWidth: 0, box: { maxWidth: 140 } },
+            ]),
+          ),
+        },
+        ...{ layout: "hierarchy", layoutOptions: { direction: "LR" } },
+      });
+      return [
+        inRanks("Skin"),
+        inRanks("Carcinoma of the skin with spread to the nearest lymph nodes"),
+      ];
+    },
     // The first arrow key goes to the box
     keys: () => [
       {
@@ -179,10 +212,10 @@
     nodes={[]}
     edges={[]}
     graphStyle={styleOf()}
+    {layout}
     {...given}
     label="Boxes met"
     controls={false}
-    {layout}
   />
 </div>
 <main>

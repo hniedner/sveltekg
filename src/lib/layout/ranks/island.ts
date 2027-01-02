@@ -14,6 +14,7 @@ import {
   type Reach,
 } from "./form.js";
 import { ARROW } from "./boxed.js";
+import { besideRanks } from "./beside.js";
 import { boxedRows } from "./boxed-rows.js";
 import type { Line } from "../line.ts";
 import type { BoxSides, Names } from "./names.ts";
@@ -88,7 +89,7 @@ type Laid = Pick<Island, "isLying" | "along" | "parents"> & {
   readonly wider: number;
   /** Where an edge goes over that leads to no leaf beside a line, by the earlier one of its two ranks */
   readonly ways: readonly (readonly [number, number])[];
-  /** Where it goes round all, by its nodes */
+  /** Where it goes round others, by its nodes: aside, or where ranks stand side by side along them */
   readonly round: ReadonlyMap<string, number>;
 };
 
@@ -96,6 +97,16 @@ type Laid = Pick<Island, "isLying" | "along" | "parents"> & {
 const MOST_EVEN = 0.75;
 const evenInto = (box: BoxSides | undefined, long: number) =>
   box && { even: Math.min(MOST_EVEN, (box.w / 2 + ARROW) / Math.abs(long)) };
+
+type Spot = Pick<Put, "along" | "aside">;
+
+// How far out its lane is, in its lengths
+function roundOf(from: Spot, to: Spot, lane: number, isLying: boolean): Line {
+  const [out, length] = isLying
+    ? (["along", "aside"] as const)
+    : (["aside", "along"] as const);
+  return { round: (from[out] - lane) / Math.abs(to[length] - from[length]) };
+}
 
 const runOf = (
   run: { readonly from: number; readonly to: number },
@@ -115,22 +126,25 @@ function finish(laid: Laid, { net: { rank }, seen, boxes }: Asks): Island {
   const reach = ({ wide, high: own = [high, high] }: Put): Reach =>
     isLying ? own : wide;
   const [least, most] = endsOf([
-    ...round.values(),
+    ...(isLying ? [] : round.values()),
     ...puts.map((put) => put.aside - reach(put)[0]),
     ...puts.map((put) => put.aside + reach(put)[1]),
   ]);
   const spots = new Map(
     puts.map((put) => [put.node, { ...put, aside: put.aside - least }]),
   );
+  // All else begins at 0 by now
+  const moved = isLying ? 0 : least;
+  const lanes = new Map([...round].map(([pair, at]) => [pair, at - moved]));
   const line: Island["line"] = (source, target) => {
     const [over, under] = [source, target].sort(
       (a, b) => rank[a] - rank[b] || a - b,
     );
-    const lane = round.get(pairOf(under, over));
+    const lane = lanes.get(pairOf(under, over));
     const from = spots.get(source)!;
-    const long = spots.get(target)!.along - from.along;
-    if (lane !== undefined)
-      return { round: (from.aside + least - lane) / Math.abs(long) };
+    const to = spots.get(target)!;
+    const long = to.along - from.along;
+    if (lane !== undefined) return roundOf(from, to, lane, isLying);
     if (rank[over] === rank[under]) return { bend: BEND };
     const crossing = spots.get(under)!.hook ?? ways[rank[over]];
     const [first, last] = endsOf(
@@ -205,7 +219,8 @@ function inRanks(tried: Tried, { net, boxes }: Asks): Laid {
   const puts = putAll(ranked, form, at, rungs);
   const parents = parentsOf(net, puts);
   const { ways, end: along } = rungs;
-  return { isLying, puts, wider, parents, ways, round: new Map(), along };
+  const round = isLying && boxes ? besideRanks(net, puts) : new Map();
+  return { isLying, puts, wider, parents, ways, round, along };
 }
 
 // For lines beside the outermost nodes, in pixels

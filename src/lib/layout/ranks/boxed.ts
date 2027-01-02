@@ -1,6 +1,7 @@
 // Ranks side by side in a graph with boxes: each box has the room that it takes, and begins where its rank does. Lines go
 // up and down only between the ranks, and come to a box at the middle of its side.
 import { RADIUS } from "../seen.js";
+import { BEFORE } from "./beside.js";
 import {
   BESIDE,
   FREE,
@@ -74,6 +75,9 @@ export function boxed(ranked: Ranked, names: Names, choice: Choice): Form {
     const there = ownIn(ranked, rank).map((index) => cells[index]);
     return largestOf(there.map(({ wide }) => wide[0]));
   });
+  const before = order.map((_, rank) =>
+    ownIn(ranked, rank).some((index) => seats[index].isBeside) ? BEFORE : ARROW,
+  );
   const shiftOf = (index: number) => {
     const { node, wide } = cells[index];
     return names.boxes?.[node] ? wide[0] - starts[seats[index].own] : 0;
@@ -91,7 +95,7 @@ export function boxed(ranked: Ranked, names: Names, choice: Choice): Form {
       const ends = ownIn(ranked, rank).map(
         (index) => shiftOf(index) + cells[index].wide[1],
       );
-      return [starts[rank] + ARROW, largestOf(ends, BESIDE) + ARROW];
+      return [starts[rank] + before[rank], largestOf(ends, BESIDE) + ARROW];
     },
     put: (index, aside, { along }) => [
       {

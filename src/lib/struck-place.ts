@@ -79,22 +79,32 @@ function awayFrom({ x, y }: Place, line: Points): number {
   return least;
 }
 
-// Where boxes stand in one column a line has turned in to its box, and has left those that go on down beside it, so many
-// units after the corner: before the line that comes out of the box
+// Where boxes stand in one column a line has for itself what leads from the corner to the lower one of its boxes: so many
+// units from there, before the line that comes out of that box
 const TURNED = 15;
 
-function turned(round: number, from: Place, to: Place): number {
+interface Ends {
+  readonly from: Place;
+  readonly to: Place;
+  readonly isBox: boolean;
+}
+
+// The lengths of a line that goes round, and where it has turned to its lower end
+function roundAbout(round: number, { from, to }: Ends) {
   const high = Math.abs(to.y - from.y);
   const out = round * high;
-  return (out + high + TURNED) / (2 * out + high + to.x - from.x);
+  const whole = 2 * out + high + to.x - from.x;
+  const turned = to.y < from.y ? out + high + TURNED : out - TURNED;
+  return { turned: turned / whole, middle: (out + high / 2) / whole };
 }
 
 // Along ranks in the bent part and half way of what is straight on each side of it, but not so near a node that lines
-// beside each other come together there
-function placesOn(edge: DrawnEdge, from: Place, to: Place): number[] {
-  if (edge.path === "round" && edge.run.isMain)
-    return [turned(edge.round!, from, to)];
-  return edge.path === "ranks" ? alongRanks(edge.ranks!) : SHARES;
+// beside each other come together there. On one that goes round boxes there is no place under these
+function placesOn(edge: DrawnEdge, ends: Ends): number[] {
+  if (edge.path === "ranks") return alongRanks(edge.ranks!);
+  if (edge.path !== "round" || !ends.isBox) return SHARES;
+  const { turned, middle } = roundAbout(edge.round!, ends);
+  return [edge.run.isMain ? turned : middle];
 }
 
 function alongRanks(ranks: Ranks): number[] {
@@ -146,6 +156,11 @@ const endsOf = (graph: DrawnGraph, key: string) =>
     .extremities(key)
     .map((node) => ({ key: node, at: graph.getNodeAttributes(node) }));
 
+function drawnEnds(graph: DrawnGraph, key: string): Ends {
+  const [from, to] = endsOf(graph, key).map(({ at }) => at);
+  return { from, to, isBox: Boolean(from.box ?? to.box) };
+}
+
 type Choice = readonly [key: string, at: StruckAt | undefined];
 
 // Undefined where others join it at both ends
@@ -170,9 +185,9 @@ function finding(graph: DrawnGraph): (key: string) => number {
   );
   return (key) => {
     const edge = graph.getEdgeAttributes(key);
-    const [from, to] = endsOf(graph, key);
-    const all = placesOn(edge, from.at, to.at).map((share) => {
-      const place = placeOn(edge, from.at, to.at, share);
+    const ends = drawnEnds(graph, key);
+    const all = placesOn(edge, ends).map((share) => {
+      const place = placeOn(edge, ends.from, ends.to, share);
       return { share, away: nearest(place, lines, key) };
     });
     return all.reduce((best, one) => (one.away > best.away ? one : best)).share;
@@ -183,10 +198,8 @@ function chosenIn(graph: DrawnGraph): Map<string, StruckAt> {
   const struck = graph.filterEdges((_, { mark }) => mark !== undefined);
   const all = byItself(graph, struck);
   const joined = all.filter(([, at]) => at === undefined).length;
-  const halfWay = (key: string) => {
-    const [from, to] = endsOf(graph, key);
-    return placesOn(graph.getEdgeAttributes(key), from.at, to.at)[0];
-  };
+  const halfWay = (key: string) =>
+    placesOn(graph.getEdgeAttributes(key), drawnEnds(graph, key))[0];
   const find =
     joined === 0 || joined * graph.size > MOST ? halfWay : finding(graph);
   return new Map(all.map(([key, at]) => [key, at ?? find(key)]));

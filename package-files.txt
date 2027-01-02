@@ -196,6 +196,8 @@ package/dist/layout/radial-steady.d.ts
 package/dist/layout/radial-steady.js
 package/dist/layout/radial.d.ts
 package/dist/layout/radial.js
+package/dist/layout/ranks/beside.d.ts
+package/dist/layout/ranks/beside.js
 package/dist/layout/ranks/boxed-rows.d.ts
 package/dist/layout/ranks/boxed-rows.js
 package/dist/layout/ranks/boxed.d.ts

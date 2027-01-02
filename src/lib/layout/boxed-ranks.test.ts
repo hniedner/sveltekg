@@ -201,6 +201,98 @@ test.each([WIDE, PHONE])(
   },
 );
 
+const wordy = (ids: string) =>
+  ids.split(" ").map((id, i) => ({
+    ...{ id, label: named(12 + 9 * i, i), type: "other" },
+  }));
+// Each "a b:type" is an edge from a to b
+const joined = (edges: string) =>
+  edges.split(", ").map((edge) => {
+    const [source, target, type = "is"] = edge.split(/[ :]/);
+    return { source, target, type };
+  });
+const small = (
+  ids: string,
+  edges: string,
+  direction: "LR" | "RL" | "TB" | "BT",
+): Scene => ({
+  ...scene("one of 11 relations", "LR RL".includes(direction) ? WIDE : PHONE),
+  data: { nodes: wordy(ids), edges: joined(edges) },
+  options: { direction, hierarchyTypes: ["is"] },
+});
+const back = (edges: string) => edges.replace(/(\w+) (\w+)/g, "$2 $1");
+
+test.each(["LR", "RL", "TB", "BT"] as const)(
+  "a line between two of one rank runs beside the others, also in the first rank, with %s",
+  (direction) => {
+    const tree = "m a, m b, m c, m d, n d";
+    const isBack = direction === "RL" || direction === "BT";
+    const edges = `${isBack ? back(tree) : tree}, a b:rel, a d:rel, c d:rel, m n:rel`;
+    const drawn = laid(small("m n a b c d", edges, direction));
+    expect(behind(drawn)).toEqual([]);
+    expect(near(drawn, 6)).toEqual([]);
+    const isBeside = drawn.lines.map(({ edge }) => edge.edge.type === "rel");
+    const beside = sides(drawn).filter((_, i) => isBeside[i]);
+    expect(beside).toHaveLength(4);
+    expect(all(beside)).toEqual(["left > left"]);
+    // Within what the whole view keeps free
+    const first = Math.min(...[...drawn.boxes.values()].map((box) => box.left));
+    const least = drawn.lines.flatMap(({ through }) =>
+      through.map((at) => at.x),
+    );
+    expect(first - Math.min(...least)).toBeLessThan(30);
+  },
+);
+
+test("the lines to a box under two others, and over two ranks, run behind none", () => {
+  const edges = "m a, m b, m c, a x, c x, b y, b z, m z, x q, m q";
+  for (const direction of ["LR", "RL"] as const) {
+    const given = direction === "RL" ? back(edges) : edges;
+    const drawn = laid(small("m a b c x y z q", given, direction));
+    expect(behind(drawn)).toEqual([]);
+    expect(all(sides(drawn))).toEqual([
+      direction === "RL" ? "left > right" : "right > left",
+    ]);
+  }
+});
+
+test.each(["RL", "BT"] as const)(
+  "with %s, nodes under the same one stand in the order of the data",
+  (direction) => {
+    const shown = small(
+      "m a b b1 b2 c",
+      back("m a, m b, m c, b b1, b b2"),
+      direction,
+    );
+    expect(outOfOrder(laid(shown), shown.data)).toEqual([]);
+  },
+);
+
+// Of three lines beside one column, the second does not hold
+test.each([
+  ["TB", "m a, m b:no, m c, b b1"],
+  ["BT", "a m, b m:no, c m, b1 b"],
+] as const)(
+  "with %s the strokes of a line beside one column stand on what it has for itself",
+  (direction, edges) => {
+    const shown = small("m a b b1 c", edges, direction);
+    const { lines, places, boxes } = laid({
+      ...shown,
+      options: { direction },
+      graphStyle: {
+        ...shown.graphStyle,
+        edgeTypes: { no: { mark: "struck" } },
+      },
+    });
+    const { edge, from, to } = lines.find(({ edge }) => edge.mark)!;
+    const ends = [places.get(from)!, places.get(to)!] as const;
+    const { x, y } = placeOn(edge, ...ends, Number(edge.struckAt));
+    expect(y).toBeCloseTo(places.get("b")!.y);
+    expect(boxes.get("b")!.left - x).toBeGreaterThan(20);
+    expect(boxes.get("b")!.left - x).toBeLessThan(42);
+  },
+);
+
 // Seen where it turns in, a line has its own colour up to there, and its strokes are on no other one
 test("of the lines that run down one column together the longest is drawn first, and strokes stand after the turn", () => {
   const shown = scene("one of 11 relations", PHONE);
