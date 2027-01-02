@@ -38,8 +38,8 @@ interface Hears {
   press(node: GraphNode | undefined): void;
   /** What tells the application that a menu is asked for there, if it listens to that */
   menu(under: Under): Tell;
-  /** Whether a line is dashed or dotted by now: the drawing begins with what these need */
-  dashed(): boolean;
+  /** Whether a line is dashed, dotted or shared in part by now: the drawing begins with what these need */
+  parts(): boolean;
   /** Whether nothing is to glide, by now */
   still(): boolean;
   /** The browser has taken the drawing away, or given it back */
@@ -202,7 +202,7 @@ export function start(
           // Boxes are measured in the letters
           onLetters: () => positions.requests.hasBoxes && hears.answered(),
         },
-        hears.dashed(),
+        hears.parts(),
         sigma,
       );
       const drew = () => size.drew() && positions.awaited !== "anew";
