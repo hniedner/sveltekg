@@ -16,6 +16,7 @@ import {
   type Screen,
   WIDE,
 } from "../../../test/radial-size-data.ts";
+import { arrange } from "./layout.ts";
 import { Positions } from "./positions.ts";
 import { RADIUS } from "./seen.ts";
 import { apartDots, runThrough } from "../../../test/picture-checks.ts";
@@ -77,15 +78,10 @@ test("an edge of a type that does not rank puts neither of two parents over the 
     [],
     [{ source: "parent0", target: "parent1", type: "near" }],
   );
-  const { places } = drawn(data);
-  const ranked = new Positions();
-  ranked.update(data, "radial", {
-    center: ["middle"],
-    hierarchyTypes: ["is_a"],
-  });
-  const at = ranked.follow()!;
-  expect(at.get("parent0")!.y).toBe(at.get("parent1")!.y);
+  const { places: ranked } = drawn(data);
+  expect(ranked.get("parent0")!.y).toBe(ranked.get("parent1")!.y);
   // With all types ranking it does
+  const { places } = arrange(data, "radial", { center: ["middle"] });
   expect(places.get("parent0")!.y).not.toBe(places.get("parent1")!.y);
 });
 

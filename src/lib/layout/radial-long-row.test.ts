@@ -15,6 +15,12 @@ const seenIn = (width: number, height: number): Seen => ({
   view: { width, height },
 });
 const [WIDE, PHONE] = [seenIn(1200, 384), seenIn(390, 600)];
+// As where a graph is drawn a little smaller: four parents push the columns so far out that names have no room there
+const TIGHT: Seen = {
+  ...{ ...seenIn(1000, 500), line: 16.8, letters: 0.85 },
+  width: (text) => 7.7 * text.length,
+};
+
 const VIEWS: [string, Seen][] = [
   ["a wide view", WIDE],
   ["a phone's view", PHONE],
@@ -110,39 +116,48 @@ test.each(VIEWS)(
   },
 );
 
-/** The same graph with one number of nodes after another, and where they stand each time */
+/** The same graph with one number of nodes after another: where they stand each time, and whether it is shown whole */
 function changed(counts: readonly number[], seen: Seen, under = 0) {
   const positions = new Positions();
   positions.seen = () => seen;
-  return counts.map(
-    (count) =>
-      new Map(
-        positions.update(star(count, under), "radial", { center: ["m"] })
-          .positions,
-      ),
-  );
+  return counts.map((count) => {
+    const { positions: places, fit } = positions.update(
+      star(count, under),
+      "radial",
+      { center: ["m"] },
+    );
+    return { places: new Map(places), fit };
+  });
 }
 
-// With and without children, so that a phone has the row first and the one column from the start
-test.each(
-  VIEWS.flatMap(([name, seen]) => [0, 6].map((n) => [name, n, seen] as const)),
-)(
-  "in %s with %i children the picture turns once as the graph grows by one and one, and back only with far fewer nodes",
-  (_, under, seen) => {
+// On a phone a row first becomes steps in one column, and more of them go below the middle
+test.each([
+  ["a wide view", 0, WIDE, 1],
+  ["a wide view", 6, WIDE, 1],
+  ["a view with room for one column", 6, TIGHT, 1],
+  ["a phone's view", 0, PHONE, 2],
+  ["a phone's view", 6, PHONE, 1],
+])(
+  "in %s with %i children the picture changes its form as the graph grows by one and one, and not back as it shrinks",
+  (_, under, seen, turns) => {
     const up = Array.from({ length: 29 }, (_, i) => i + 2);
-    const counts = [...up, ...[...up].reverse().slice(1)];
-    const over = changed(counts, seen, under).map(isOver);
-    const turns = counts.filter((_, i) => i > 0 && over[i] !== over[i - 1]);
-    expect(turns).toHaveLength(2);
-    expect(turns[0] - turns[1]).toBeGreaterThanOrEqual(3);
+    const grown = changed([...up, ...[...up].reverse()], seen, under);
+    const fits = grown.map(({ fit }) => fit).slice(1);
+    expect(fits.slice(0, up.length - 1).filter(Boolean)).toHaveLength(turns);
+    expect(fits.slice(up.length - 1)).not.toContain(true);
+    expect(isOver(grown[up.length].places)).toBe(false);
   },
 );
 
-test.each(VIEWS)(
-  "in %s a graph that grows from 3 nodes to 20 looks as if it was laid out with 20",
-  (_, seen) => {
-    const grown = changed([3, 20], seen)[1];
-    const anew = placesOf(star(20), seen);
+test.each([
+  ["a wide view", 3, 20, 0, WIDE],
+  ["a phone's view", 3, 20, 0, PHONE],
+  ["a view that had room for one column", 4, 12, 18, TIGHT],
+])(
+  "in %s a graph whose middle leads to %i nodes and then to %i looks as if it was laid out anew",
+  (_, few, many, under, seen) => {
+    const grown = changed([few, many], seen, under)[1].places;
+    const anew = placesOf(star(many, under), seen);
     const from = (places: Places) => {
       const { x, y } = places.get("m")!;
       return [...places].map(([id, place]) => [
@@ -152,3 +167,53 @@ test.each(VIEWS)(
     expect(from(grown)).toEqual(from(anew));
   },
 );
+
+const HIGH = seenIn(1200, 600);
+
+test.each([
+  [9, 40, HIGH],
+  [9, 20, WIDE],
+  [10, 60, seenIn(1440, 700)],
+])(
+  "%i over %i others stand in two columns where these have room only without the row",
+  (over, under, seen) => {
+    const places = placesOf(star(over, under), seen);
+    expect([...places]).toEqual([
+      ...placesOf(star(over, under), seen, { hierarchyTypes: [] }),
+    ]);
+    expect([...places.values()].some(({ x }) => x < 0)).toBe(true);
+  },
+);
+
+test("a row that has grown between two columns until its names have no room stands in these", () => {
+  const [before, after] = changed([2, 11], HIGH, 6).map(({ places }) => places);
+  expect(isOver(before)).toBe(true);
+  expect(isOver(after)).toBe(false);
+});
+
+test("as the row goes into the columns, what stood there keeps its side and its order, and the graph is shown whole", () => {
+  const all = changed([3, 4, 20, 21], HIGH, 30);
+  expect(all.slice(1).map(({ fit }) => fit)).toEqual([false, true, false]);
+  const sides = all.map(({ places }) =>
+    [-1, 1].map((side) =>
+      ids("under", 30)
+        .filter(
+          (id) => Math.sign(places.get(id)!.x - places.get("m")!.x) === side,
+        )
+        .sort((a, b) => places.get(b)!.y - places.get(a)!.y),
+    ),
+  );
+  expect(isOver(all[1].places)).toBe(true);
+  expect(isOver(all[2].places)).toBe(false);
+  expect(sides[2]).toEqual(sides[0]);
+});
+
+test("a few parents that leave no room for two columns stay above the middle in one, as long as that is no higher than the view", () => {
+  const places = placesOf(star(4, 3), TIGHT);
+  expect(isOver(places)).toBe(true);
+  expect(new Set(heights(places, "over")).size).toBe(4);
+  const high = [star(5, 40), { ...TIGHT, view: HIGH.view }] as const;
+  expect([...placesOf(...high)]).toEqual([
+    ...placesOf(...high, { hierarchyTypes: [] }),
+  ]);
+});

@@ -4,8 +4,8 @@ import type { LayoutOptions } from "../types.ts";
 import { columnsOf, type Columns, type Slot } from "./columns.js";
 import { crownOf, descentTo, type Crown, type Lead } from "./crown.js";
 import type { Drawn, NameRoom } from "./drawn.ts";
-import { crowned } from "./crown-rows.js";
-import { familyOf, parentsOf, ranksBy, type Family } from "./kin.js";
+import { crowned, hasLength } from "./crown-rows.js";
+import { familyOf, parentsOf, ranksBy, type Family, type Kin } from "./kin.js";
 import { inRows, neighbours, type Place, type Places } from "./place.js";
 import { WIDEST } from "./polish.js";
 import {
@@ -21,14 +21,13 @@ import {
   asideOf,
   BESIDE,
   fits,
-  isLong,
   LEAST_NAME,
   sizesOf,
   type Sizes,
 } from "./radial-size.js";
 import { offsOf } from "./radial-steady.js";
 import { centre } from "./rings.js";
-import { UNSEEN, type Seen } from "./seen.js";
+import { UNSEEN, viewOf, type Seen } from "./seen.js";
 
 /** What was drawn of a graph that has grown or shrunk since */
 export interface Before {
@@ -51,6 +50,8 @@ const GRANTED = 1.6;
 const WIDEST_DOT = 0.9;
 // In a single column names pass over and under the nodes of the next rows, too
 const LITTLE = 1.2;
+// In a single column so many that the middle leads to may stand above it where no types are named
+const FEW = 8;
 const MIDDLE: NameRoom = { side: "below", lines: 2, width: WIDEST };
 
 /** What the picture is drawn of */
@@ -125,8 +126,6 @@ interface Plan {
   readonly crown: Crown;
   readonly columns: Columns;
   readonly sizes: Sizes;
-  /** What the middle leads to had a place above it, and is too much for that by now */
-  readonly isTurned: boolean;
 }
 
 /** The nodes in the middle with what stands beside it, and what stands above */
@@ -148,64 +147,96 @@ function aroundOf(
   return { family, crown, middle };
 }
 
-function kinOf(
-  scene: Scene,
-  isOne: boolean,
-  last: Sizes | undefined,
-): Around & Pick<Plan, "isTurned"> {
-  // What stands above the middle does so again in a graph that has grown, however crowded it is there
-  const wasUp = last?.isUp || undefined;
-  const around = aroundOf(scene, isOne, wasUp);
-  const { family, crown } = around;
-  // Without the types every edge ranks, so nothing tells parents from other neighbours: a long row of them is no rank
-  const isTooLong =
-    !scene.options.hierarchyTypes &&
-    isLong(family, crown, isOne, scene.seen, last);
-  return isTooLong
-    ? { ...aroundOf(scene, isOne, false), isTurned: wasUp === true }
-    : { ...around, isTurned: false };
+// In a single column, where the rows have the height for all names
+function inOne(
+  { center, seen }: Scene,
+  columns: Columns,
+  { family, crown, middle }: Around,
+  leads: readonly Lead[],
+  full: (id: string) => number,
+): Sizes {
+  const names = [
+    ...descentTo(center, family.above, leads, crown).rows,
+    ...center.map((id) => ({ id, step: 0 })),
+    ...columns.slots.map(({ kin: { id }, step }) => ({ id, step })),
+  ];
+  const isLow = isUnderButtons(names, full, seen);
+  const rows = columns.rows + middle.length - 1;
+  return foldedSizes(rows, crown.size, isLow, seen);
 }
 
-// As it was `last`, or else in two columns if a view has room for these
-function planOf(scene: Scene, last: Sizes | undefined): Plan {
-  const { center, seen, before } = scene;
+// In one column or in two; `isUp` as above
+function planAs(scene: Scene, isOne: boolean, isUp?: boolean): Plan {
   const { full } = widthsOf(scene);
-  const inOne = (
-    columns: Columns,
-    { family, crown, middle }: Around,
-  ): Sizes => {
-    const names = [
-      ...descentTo(center, family.above, leadsOf(scene), crown).rows,
-      ...center.map((id) => ({ id, step: 0 })),
-      ...columns.slots.map(({ kin: { id }, step }) => ({ id, step })),
-    ];
-    const isLow = isUnderButtons(names, full, seen);
-    const rows = columns.rows + middle.length - 1;
-    return foldedSizes(rows, crown.size, isLow, seen);
-  };
-  const as = (isOne: boolean): Plan => {
-    const kin = kinOf(scene, isOne, last);
-    const { family, crown, middle, isTurned } = kin;
-    const columns = columnsOf(middle, isOne, before?.places);
-    const sizes = isOne
-      ? inOne(columns, kin)
-      : sizesOf(columns, crown, full, seen);
-    return { family, crown, columns, sizes, isTurned };
-  };
-  if (last) {
-    const { first, step, end, isOne } = last;
-    const plan = as(isOne);
-    return { ...plan, sizes: { ...plan.sizes, first, step, end } };
-  }
-  const wide = as(false);
-  return fits(wide.columns, wide.sizes, full, seen) ? wide : as(true);
+  const around = aroundOf(scene, isOne, isUp);
+  const { family, crown, middle } = around;
+  const columns = columnsOf(middle, isOne, scene.before?.places);
+  const sizes = isOne
+    ? inOne(scene, columns, around, leadsOf(scene), full)
+    : sizesOf(columns, crown, full, scene.seen);
+  return { family, crown, columns, sizes };
 }
 
-// Beside the middle in two columns
-function placesBeside(
-  { family: { middle }, columns, sizes, crown }: Plan,
-  scene: Scene,
-): Map<string, Place> {
+const isFit = ({ columns, sizes }: Plan, scene: Scene) =>
+  fits(columns, sizes, widthsOf(scene).full, scene.seen);
+
+// Whether the rows above the middle have no room for their names, or in a single column more than a few stand there
+function isCramped(scene: Scene, plan: Plan): boolean {
+  const { family, crown, sizes } = plan;
+  if (sizes.isOne) {
+    const isNear = ({ parent }: Kin) => scene.center.includes(parent!.id);
+    return family.above.filter(isNear).length > FEW;
+  }
+  const { room } = besideOf(plan, scene);
+  const half = (sizes.scale * viewOf(scene.seen).width) / 2 - BESIDE;
+  return !hasLength(crown, { ...room, wide: Math.min(room.wide, half) });
+}
+
+// Without the types every edge ranks, so nothing tells parents from other neighbours: what has no room above the middle
+// may as well stand beside it
+const mayLower = ({ options }: Scene, { crown }: Plan) =>
+  !options.hierarchyTypes && crown.size > 0;
+
+const lowered = (plan: Plan): Plan => ({
+  ...plan,
+  sizes: { ...plan.sizes, isLowered: true },
+});
+
+// Without the row above the middle, or in a single column with a few of it there
+function planLowered(scene: Scene): Plan {
+  const flat = planAs(scene, false, false);
+  if (isFit(flat, scene)) return lowered(flat);
+  const one = planAs(scene, true);
+  return isCramped(scene, one) ? lowered(planAs(scene, true, false)) : one;
+}
+
+// Whether a single column does with a few above the middle: each row is seen as high as a line. A row that has grown goes
+// into two columns at once: one would be but a step on the way
+const isEnough = (one: Plan, scene: Scene) =>
+  !scene.before &&
+  one.sizes.row >= one.sizes.scale * scene.seen.line &&
+  !isCramped(scene, one);
+
+// In two columns if the view has room for these, or else in one; what stands above the middle is lowered where that has
+// no room in either
+function planAnew(scene: Scene): Plan {
+  const wide = planAs(scene, false);
+  const plan = isFit(wide, scene) ? wide : planAs(scene, true);
+  const hasRoom = plan.sizes.isOne
+    ? isEnough(plan, scene)
+    : !isCramped(scene, plan);
+  return mayLower(scene, wide) && !hasRoom ? planLowered(scene) : plan;
+}
+
+// As it was `last`. What stood above the middle does so again, however crowded it is there
+function planAgain(scene: Scene, last: Sizes): Plan {
+  const { first, step, end, isOne, isUp, isLowered } = last;
+  const plan = planAs(scene, isOne, isLowered ? false : isUp || undefined);
+  return { ...plan, sizes: { ...plan.sizes, first, step, end, isLowered } };
+}
+
+// The middle and the two columns beside it, and the room that they leave above it
+function besideOf({ family: { middle }, columns, sizes }: Plan, scene: Scene) {
   const before = scene.before?.places;
   const aside = ((middle.length - 1) * PAIR) / 2;
   const { first, step, up, row } = sizes;
@@ -229,13 +260,13 @@ function placesBeside(
     // Beyond that there is room for no name
     wide: Math.min(...Object.values(sizes.end)) - LEAST_NAME * sizes.scale,
   };
-  crowned(crown, room).forEach((place, id) => places.set(id, place));
-  return places;
+  return { places, room };
 }
 
 function drawWide(scene: Scene, plan: Plan): Drawn {
   const { family, columns, sizes } = plan;
-  const places = placesBeside(plan, scene);
+  const { places, room } = besideOf(plan, scene);
+  crowned(plan.crown, room).forEach((place, id) => places.set(id, place));
   addRest(places, family);
   const parents = parentsOf(family);
   const beside = new Map(columns.slots.map((slot) => [slot.kin.id, slot]));
@@ -269,10 +300,28 @@ function drawFolded(
   };
 }
 
-function drawColumns(scene: Scene): Drawn {
-  const plan = planOf(scene, scene.before?.sizes);
-  // Nothing of a row is of use in columns: they are laid out as if there had been none
-  if (plan.isTurned) return drawColumns({ ...scene, before: undefined });
+// What stands in two columns keeps its side and order there; a single one says nothing of sides, nor does a row above the
+// middle of those that stood in it
+const withoutRow = (
+  { places, sizes }: Before,
+  crown: Crown,
+): Before | undefined =>
+  sizes?.isOne
+    ? undefined
+    : { places: new Map([...places].filter(([id]) => !crown.has(id))) };
+
+function planOf(scene: Scene): readonly [Scene, Plan] {
+  const { before } = scene;
+  if (!before?.sizes) return [scene, planAnew(scene)];
+  const again = planAgain(scene, before.sizes);
+  if (!mayLower(scene, again) || !isCramped(scene, again))
+    return [scene, again];
+  const anew = { ...scene, before: withoutRow(before, again.crown) };
+  return [anew, planAnew(anew)];
+}
+
+function drawColumns(asked: Scene): Drawn {
+  const [scene, plan] = planOf(asked);
   return plan.sizes.isOne ? drawFolded(scene, plan) : drawWide(scene, plan);
 }
 
