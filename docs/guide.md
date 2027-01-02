@@ -27,6 +27,8 @@ for `graphStyle` and the functions that answer for a node or an edge.
 
 `ondataissue` hears of what is not drawn as given: a record without an id that is a text or a number, or with a field of which no text can be made, one whose `id`, `type` or, of an edge, `label` has 16,384 letters or more, a
 repeated id of a node or of an edge, the `id` of an edge that cannot be used, an edge without both its nodes, a style value that cannot be used, a style function or a layout that failed. Without it a development build warns in the console.
+Where an edge has `"1"` and the node has 1, or the other way round, the warning says so: write the id the same way in both.
+The `field` of an `unusable-style` names its place in the style of a type, as `nodeTypes.organ.color` or `edgeTypes.part_of.width`.
 
 Where others decide how much data there is, limit the nodes and edges before you hand them over. The package draws all it is
 given, and the page stands still while it does: with 4,000 nodes and 79,000 edges one to two seconds on a fast Mac, in

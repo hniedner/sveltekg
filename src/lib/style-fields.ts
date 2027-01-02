@@ -123,10 +123,14 @@ export function keptOr<Kept>(
   return undefined;
 }
 
-/** A style's layers from the lowest to the highest, each with the node or edge whose callback gave it */
+/**
+ * A style's layers from the lowest to the highest, each with the node or edge whose callback gave it, or with what tells
+ * of its faults in place of the usual, as with the type whose style it is
+ */
 export type Layers<Style> = readonly (readonly [
   SomeOf<Style> | undefined,
-  (GraphNode | GraphEdge)?,
+  (GraphNode | GraphEdge | undefined)?,
+  Report?,
 ])[];
 
 /**
@@ -149,9 +153,10 @@ export function read<Of extends object, Field extends keyof Of & string>(
 /** The fields of a layer that can be used; the others are reported */
 export function usable<Style extends object>(
   fields: readonly (keyof Style & string)[],
-  [layer, of]: Layers<Style>[number],
-  report: Report,
+  [layer, of, ownReport]: Layers<Style>[number],
+  usualReport: Report,
 ): Partial<Style> {
+  const report = ownReport ?? usualReport;
   const found: Partial<Style> = {};
   for (const field of fields) {
     const value: unknown = read(layer, field, report);

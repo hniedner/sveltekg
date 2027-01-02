@@ -706,7 +706,7 @@ test("an unreadable colour of a callback or of the graph's style is heard with w
     expect.arrayContaining([
       {
         kind: "unusable-style",
-        field: "color",
+        field: "edgeTypes.part_of.color",
         value: "black",
       },
       {
