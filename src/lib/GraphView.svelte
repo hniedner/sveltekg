@@ -21,7 +21,7 @@
   import { forOwn, own } from "./own.js";
   import { PicturesAsked } from "./pictures-asked.svelte.js";
   import { handlersOf, Pointer } from "./pointer.js";
-  import { isOne, laidBy, type Shown } from "./present.js";
+  import { isOne, laidBy, type Shown, type Wish } from "./present.js";
   import { optionsOf, start, untracked, type Stage } from "./stage.js";
   import { hasDashes } from "./style.js";
   import { areTyped, typeLabelsOf, viewWords } from "./type-labels.js";
@@ -31,7 +31,7 @@
   import { Turns } from "./turns.js";
   import { Missing, Waiting } from "./waiting.svelte.js";
   import { webGL2 } from "./webgl.js";
-  import { Wishes, type Ask } from "./wishes.js";
+  import { Wishes } from "./wishes.js";
 
   // Defaults are given where a value is read: given here, all props go through a part of Svelte that nothing else needs
   const {
@@ -132,7 +132,7 @@
   const turns = new Turns(waiting, wishes, missing);
 
   // Untracked: an application may call the methods from an effect of its own
-  function ask(more: Ask): void {
+  function ask(more: Partial<Wish>): void {
     wishes.ask(more);
     wake();
   }

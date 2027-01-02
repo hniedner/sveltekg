@@ -1,7 +1,7 @@
 // What is asked for while a picture is there that is replaced before anybody has looked at it.
 import { expect, test } from "vitest";
-import { NO_WISH } from "./present.ts";
-import { Wishes, type Ask } from "./wishes.ts";
+import { NO_WISH, type Wish } from "./present.ts";
+import { Wishes } from "./wishes.ts";
 
 const graphOf = (...ids: string[]) => ({
   nodes: ids.map((id) => ({ id, label: id })),
@@ -144,7 +144,7 @@ test.each([
     [{ to: "a" }, { anew: true }, { zoom: 1 }, { whole: true }],
     { ...NO_WISH, anew: true, whole: true },
   ],
-] satisfies [string, Ask[], object][])(
+] satisfies [string, Partial<Wish>[], object][])(
   "asked for one after the other, what comes of it is %s",
   (_, asks, outcome) => {
     const wishes = new Wishes(visible);
@@ -173,13 +173,15 @@ test("out of sight, calls for nodes that never come take nothing back, however m
   expect(lookAgain()).toMatchObject({ to: "x99", zoom: 100 });
 });
 
-test("sent to a node that is gone when the graph is seen, the view goes to the one before", () => {
+test("sent to a node that is gone when the graph is seen, the view is kept", () => {
   let graph = visible();
   const wishes = new Wishes(() => graph);
-  wishes.ask({ to: "a" });
+  wishes.ask({ to: "b" });
+  done(wishes, 1);
+  done(wishes, 1, true);
   wishes.ask({ to: "b" });
   done(wishes, 1);
   graph = graphOf("a");
   wishes.seen(true);
-  expect(wishes.take()).toMatchObject({ whole: true, to: "a" });
+  expect(wishes.take()).toEqual(NO_WISH);
 });

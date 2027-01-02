@@ -1,8 +1,7 @@
-// What the application asks of the view, in the order asked. Where the view goes is decided when it is done, by the nodes
-// that are there then: until then they may come or go. Only where very many calls wait, the older ones are summed up
-// before, by the nodes of that moment. Some of it is done where nobody can look at it: in a view without a size, or one
-// that is on its way to it, or on what stands for a layout that has yet to answer. That is owed, and done once more when
-// there is a picture to look at.
+// What the application asks of the view, in the order asked. A call to go to nodes that are there takes the place of the
+// calls before it. One to nodes that are not there waits beside it, as they may come before it is done. Some of it is done
+// where nobody can look at it: in a view without a size, or one that is on its way to it, or on what stands for a layout
+// that has yet to answer. That is owed, and done once more when there is a picture to look at.
 import type { GraphData } from "./data.ts";
 import type { Drawing } from "./drawing-types.ts";
 import type { Positions } from "./layout/positions.ts";
@@ -18,62 +17,49 @@ import {
 
 type Asked = Omit<Wish, "still">;
 
-/** One thing that is asked for, each as in {@link Wish} */
-export type Ask =
-  | Readonly<{ anew: true }>
-  | Readonly<{ whole: true; isAgain?: boolean }>
-  | Readonly<{ zoom: number }>
-  | Readonly<{ to: Wish["to"] }>;
-type Asks = readonly Ask[];
+/** A call to go to nodes that are not there, and the steps that were asked for before it */
+type Late = Readonly<Required<Pick<Wish, "to" | "zoom">>>;
 
-// So many calls to go somewhere wait as they are: an application may ask for nodes that never come again and again
+/** What is asked for by now, and after it the calls to nodes that may yet come */
+interface Asks extends Asked {
+  readonly late: readonly Late[];
+}
+const NOTHING: Asks = { ...NO_WISH, late: [] };
+
+// So many of them wait: an application may ask for nodes that never come again and again
 const MOST = 10;
 
-function addSteps(asks: Asks, zoom: number): Asks {
-  const last = asks.at(-1);
-  if (!last || !("zoom" in last)) return [...asks, { zoom }];
-  return [...asks.slice(0, -1), { zoom: last.zoom + zoom }];
-}
+const moved = (late: readonly Late[], by: number) =>
+  late.map(({ to, zoom }) => ({ to, zoom: zoom + by }));
 
-// The whole graph takes the place of all that was asked for before, but for another layout
-function add(asks: Asks, more: Ask): Asks {
-  if ("anew" in more) return [more];
-  if ("whole" in more) return [...asks.filter((ask) => "anew" in ask), more];
-  return "zoom" in more ? addSteps(asks, more.zoom) : [...asks, more];
-}
+// Some nodes are shown as close as they fit, whatever steps were asked for before
+const stepsTo = (to: Wish["to"], zoom: number) =>
+  to === undefined || isOne(to) ? zoom : 0;
 
-// What comes of it in this graph. The view goes to the last nodes that are there, and to others not at all
-const inGraph = (asks: Asks, visible: GraphData): Asked =>
-  asks.reduce<Asked>((now, ask) => {
-    if ("zoom" in ask) return { ...now, zoom: now.zoom + ask.zoom };
-    if (!("to" in ask)) return { ...now, ...ask };
-    const { to } = ask;
-    if (!leadsIn(visible, to)) return now;
-    // Some nodes are shown as close as they fit, whatever steps were asked for before
-    return { ...now, to, zoom: isOne(to) ? now.zoom : 0 };
-  }, NO_WISH);
+const isOfAll = ({ whole, anew }: Asked) => whole || anew;
 
-const isOfAll = (ask: Ask) => "anew" in ask || "whole" in ask;
-
-// Up to the last call to nodes that are there, as what it comes to, and what was asked for after that
-function split(asks: Asks, visible: GraphData): { before: Asks; since: Asks } {
-  const end =
-    1 + asks.findLastIndex((ask) => "to" in ask && leadsIn(visible, ask.to));
-  const { to, zoom } = inGraph(asks.slice(0, end), visible);
-  const flight = to === undefined ? [] : [{ to }];
+/** What is asked for by `before`, and then by `now`. The whole takes the place of all before but another layout */
+function after(before: Asks, now: Asks): Asks {
+  if (isOfAll(now)) return { ...now, anew: now.anew || before.anew };
+  const steps = stepsTo(now.to, before.zoom);
+  const late = now.to === undefined ? before.late : [];
   return {
-    before: [...asks.filter(isOfAll), { zoom }, ...flight],
-    since: asks.slice(end).filter((ask) => !isOfAll(ask)),
+    ...before,
+    to: now.to ?? before.to,
+    zoom: steps + now.zoom,
+    late: [...late, ...moved(now.late, steps)].slice(-MOST),
   };
 }
 
-// Where too many calls to go somewhere wait: of those to nodes that are not there, only the latest may still be done
-function shortened(asks: Asks, visible: () => GraphData): Asks {
-  if (asks.filter((ask) => "to" in ask).length <= MOST) return asks;
-  const { before, since } = split(asks, visible());
-  const latest = new Set<Ask>(since.filter((ask) => "to" in ask).slice(-MOST));
-  const kept = since.filter((ask) => "zoom" in ask || latest.has(ask));
-  return [...before, ...kept].reduce(add, []);
+// In this graph: the last call to nodes that have come takes the place of those before it
+function inGraph(asks: Asks, visible: GraphData): Asks {
+  const at = asks.late.findLastIndex(({ to }) => leadsIn(visible, to));
+  const come = asks.late[at];
+  if (!come)
+    return leadsIn(visible, asks.to) ? asks : { ...asks, to: undefined };
+  const over = stepsTo(come.to, come.zoom) - come.zoom;
+  const late = moved(asks.late.slice(at + 1), over);
+  return { ...asks, to: come.to, zoom: asks.zoom + over, late };
 }
 
 /** What of the stage it reads */
@@ -88,16 +74,15 @@ const numberOf = ({ awaited, layout }: Shows["positions"]) =>
   awaited === "anew" ? undefined : layout;
 
 const isNone = ({ to, zoom }: Asked) => to === undefined && zoom === 0;
-const isOver = ({ to, whole, anew }: Asked) =>
-  to !== undefined || whole || anew;
+const isOver = (asked: Asked) => asked.to !== undefined || isOfAll(asked);
 
 export class Wishes {
   readonly #visible: () => GraphData;
-  #now: Asks = [];
+  #now = NOTHING;
   // Taken, and not yet said to be done
-  #taken: Asks = [];
+  #taken = NOTHING;
   // Done where nobody has seen it, since the graph was last shown whole
-  #owed: Asks = [];
+  #owed = NOTHING;
   // The picture was shown whole there too
   #isNew = false;
   #picture: number | undefined;
@@ -111,31 +96,26 @@ export class Wishes {
 
   /** The steps that are asked for */
   get zoom(): number {
-    return this.#inGraph(this.#now).zoom;
+    return this.#now.zoom;
   }
 
   /** Another layout is asked for */
   get isAnew(): boolean {
-    return this.#now.some((ask) => "anew" in ask);
+    return this.#now.anew;
   }
 
-  ask(more: Ask): void {
-    this.#now = this.#joined(this.#now, [more]);
+  ask({ to, ...more }: Partial<Asked>): void {
+    const late = to === undefined ? [] : [{ to, zoom: 0 }];
+    const now = after(this.#now, { ...NOTHING, ...more, late });
+    this.#now = inGraph(now, this.#visible());
   }
 
   /** What is asked for is for whoever takes it, and what is asked for from then on for the next time */
   take(): Asked {
-    this.#taken = this.#now;
-    this.#now = [];
-    return this.#inGraph(this.#taken);
-  }
-
-  #inGraph(asks: Asks): Asked {
-    return inGraph(asks, this.#visible());
-  }
-
-  #joined(asks: Asks, more: Asks): Asks {
-    return shortened(more.reduce(add, asks), this.#visible);
+    this.#taken = inGraph(this.#now, this.#visible());
+    this.#now = NOTHING;
+    const { to, whole, anew, zoom, isAgain } = this.#taken;
+    return { to, whole, anew, zoom, isAgain };
   }
 
   /**
@@ -150,7 +130,7 @@ export class Wishes {
     const done = this.#zoomOrWait(drawing, wish, { isMoving, isSeen });
     if (isSeen) this.#forget();
     else this.#owe(shown, done, isNext);
-    this.#taken = [];
+    this.#taken = NOTHING;
     return false;
   }
 
@@ -164,31 +144,26 @@ export class Wishes {
   // What is owed comes before the steps that were taken now, which so wait for it. Not where the view has just gone
   // elsewhere
   #isAskedAgain(wish: Wish): boolean {
-    if (isOver(wish) || isNone(this.#inGraph(this.#owed))) return false;
-    const before = this.#joined(this.#owed, this.#taken);
-    this.#now = this.#joined(before, this.#now);
-    this.#taken = [];
+    if (isOver(wish) || isNone(inGraph(this.#owed, this.#visible())))
+      return false;
+    this.#now = after(after(this.#owed, this.#taken), this.#now);
+    this.#taken = NOTHING;
     this.#forget();
     return true;
   }
 
   // The whole graph is not owed: it is there, or is shown before what is
   #owe(shown: Shown, done: Asked, isNext: boolean): void {
-    this.#owed = this.#joined(this.#owed, this.#taken).filter(
-      (ask) => "to" in ask || "zoom" in ask,
-    );
-    this.#there = this.#thereIn(shown, done);
+    const { to, zoom, late } = after(this.#owed, this.#taken);
+    this.#owed = { ...NOTHING, to, zoom, late };
+    // Nowhere in what stands for a layout that has yet to answer, which is behind a notice
+    const isThere = !isNone(done) || isShown(this.#there, shown);
+    this.#there = this.#picture !== undefined && isThere ? shown : undefined;
     this.#isNew ||= isNext;
   }
 
-  // Nowhere in what stands for a layout that has yet to answer, which is behind a notice
-  #thereIn(now: Shown, done: Asked): Shown | undefined {
-    if (this.#picture === undefined) return undefined;
-    return isNone(done) && !isShown(this.#there, now) ? undefined : now;
-  }
-
-  // Answers with what was done. Where nodes move without being shown, a zoom waits for the end, and counts from what the
-  // view shows then
+  // Where nodes move without being shown, a zoom waits for the end, and counts from what the view shows then. Where nobody
+  // looks, calls to nodes that may yet come wait with it, in their order. Answers with what was done
   #zoomOrWait(
     drawing: Shows["drawing"],
     wish: Wish,
@@ -197,20 +172,13 @@ export class Wishes {
     const { zoom, still } = wish;
     if (zoom === 0) return wish;
     if (still && isMoving) {
-      this.#wait(zoom, isSeen);
+      const late = isSeen ? [] : this.#taken.late;
+      this.#now = after({ ...NOTHING, zoom, late }, this.#now);
+      this.#taken = { ...this.#taken, zoom: 0, late: [] };
       return { ...wish, zoom: 0 };
     }
     drawing.zoom(zoom, isJump(wish));
     return wish;
-  }
-
-  // Unless the graph is seen, calls to nodes that may yet come wait with the zoom, in their order
-  #wait(zoom: number, isSeen: boolean): void {
-    const { before, since } = split(this.#taken, this.#visible());
-    const steps = before.filter((ask) => "zoom" in ask);
-    const waiting = isSeen ? [{ zoom }] : [...steps, ...since];
-    this.#taken = before.filter((ask) => !("zoom" in ask));
-    this.#now = this.#joined(waiting, this.#now);
   }
 
   /**
@@ -218,7 +186,8 @@ export class Wishes {
    * drawn, and then what is owed is asked for again, after the whole. Answers whether there is something to do
    */
   seen(isOther: boolean): boolean {
-    const isDue = isOther || this.#owed.length > 0;
+    const { late } = this.#owed;
+    const isDue = isOther || !isNone(this.#owed) || late.length > 0;
     if (isOther) this.#again();
     if (!isDue) this.#forget();
     return isDue;
@@ -227,26 +196,27 @@ export class Wishes {
   // Where no node is there to go to, it stays owed until somebody can look: the nodes may yet come. Steps closer alone
   // are asked for again only in a picture that nobody has seen: in another one they are there as they are
   #again(): void {
-    const { to, zoom } = this.#inGraph(this.#owed);
+    const { to, zoom } = inGraph(this.#owed, this.#visible());
     const isWorth = to !== undefined || (this.#isNew && zoom !== 0);
     if (isWorth) {
       const isAgain = this.#there !== undefined;
-      const all = [{ whole: true, isAgain } as const, ...this.#owed];
-      this.#now = this.#joined(all, this.#now);
+      const whole = { ...NOTHING, whole: true, isAgain };
+      this.#now = after(after(whole, this.#owed), this.#now);
       this.#forget();
     }
   }
 
   #forget(): void {
-    this.#owed = [];
+    this.#owed = NOTHING;
     this.#there = undefined;
     this.#isNew = false;
   }
 
   /** There is another drawing. Zooms were asked for while there was nothing to see */
   begin(): void {
-    this.#now = this.#now.filter((ask) => !("zoom" in ask));
-    this.#taken = [];
+    const late = this.#now.late.map(({ to }) => ({ to, zoom: 0 }));
+    this.#now = { ...this.#now, zoom: 0, late };
+    this.#taken = NOTHING;
     this.#picture = undefined;
     this.#forget();
   }
