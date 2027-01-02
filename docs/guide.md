@@ -464,7 +464,7 @@ name no `hierarchyTypes` and the row above the middle has no room for its names,
 single one would be too high for the view: nothing tells parents from other neighbours then. In a graph that changes they stay
 in the columns until it is laid out anew. Where the view would cut more than seven of ten names in two columns, the same stands in one, and what ranks above the middle in
 steps that lead down to it; without `hierarchyTypes` that is so for up to eight nodes that the middle leads to, and more of
-them stand below it with the others. With more than 100 in all that can be reached from the middle, they stand on rings around it, and
+them stand below it with the others, if names have room there. With more than 100 in all that can be reached from the middle, they stand on rings around it, and
 the whole view is an overview. The larger a branch is, the more of the circle it has, and the rings are as large as it takes
 for no two lines of a tree to cross. There are two exceptions. Where a node has several parents, the lines to those that do
 not lead to the middle first may cross others. And where a node far out has a very large family, so that the rings would have

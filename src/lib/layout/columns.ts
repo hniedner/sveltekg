@@ -110,27 +110,36 @@ const total = (groups: readonly Group[], weigh: Weigh) =>
 
 type Sides = Readonly<Record<Side, Group[]>>;
 
-function halved(group: Group, weigh: Weigh): [Group, Group] {
+// So much of it goes to the left, `least` members at least
+function halved(
+  group: Group,
+  weigh: Weigh,
+  most: number,
+  least: number,
+): Group[] {
   const { members } = group;
-  const most = weigh(group) / 2;
   let sum = HEADED;
   const fits = (kin: Kin) =>
     (sum += weigh({ members: [kin] }) - HEADED) <= most;
-  const count = Math.max(1, members.filter(fits).length);
+  const count = Math.max(least, members.filter(fits).length);
   const whole = { ...group, isHalf: true };
   return [
-    { ...whole, members: members.slice(0, count), side: -1 },
-    { ...whole, members: members.slice(count), side: 1 },
-  ];
+    { ...whole, members: members.slice(0, count), side: -1 as const },
+    { ...whole, members: members.slice(count), side: 1 as const },
+  ].filter((half) => half.members.length > 0);
 }
 
 // Those below the middle at the left, if there are others; then the largest first, each to the side that is shorter by then. One that is
-// larger than all others is shared
-function shared(groups: readonly Group[], weigh: Weigh): Sides {
+// larger than all others is shared, and with `isEven` each that has no side yet, so that both sides are about as long
+function shared(
+  groups: readonly Group[],
+  weigh: Weigh,
+  isEven: boolean,
+): Sides {
   const sides: Sides = { "-1": [], "1": [] };
   const all = total(groups, weigh);
   const isShared = ({ side, members }: Group) =>
-    !side && members.length > 1 && weigh({ members }) > HALF * all;
+    !side && members.length > 1 && (isEven || weigh({ members }) > HALF * all);
   const isMixed = groups.some(({ isBelow }) => !isBelow);
   const settled = ({ side, isBelow }: Group): Side | undefined =>
     side ?? (isBelow && isMixed ? -1 : undefined);
@@ -140,8 +149,12 @@ function shared(groups: readonly Group[], weigh: Weigh): Sides {
     if (side) return side;
     return total(sides[1], weigh) > total(sides[-1], weigh) ? -1 : 1;
   };
+  const halvesOf = (group: Group) =>
+    isEven
+      ? halved(group, weigh, all / 2 - total(sides[-1], weigh), 0)
+      : halved(group, weigh, weigh(group) / 2, 1);
   for (const group of [...groups].sort((a, b) => rank(b) - rank(a)))
-    for (const part of isShared(group) ? halved(group, weigh) : [group])
+    for (const part of isShared(group) ? halvesOf(group) : [group])
       sides[sideFor(part)].push(part);
   return sides;
 }
@@ -195,11 +208,15 @@ function stand(
   return { slots, rows: next };
 }
 
-/** `isOne`: in a single column, first the left one; `before`: where the nodes stood, from the middle */
+/**
+ * `isOne`: in a single column, first the left one; `before`: where the nodes stood, from the middle; `isEven`: those that
+ * stood nowhere are shared between both sides
+ */
 export function columnsOf(
   middle: readonly Kin[],
   isOne: boolean,
   before: Places | undefined,
+  isEven = false,
 ): Columns {
   const groups = groupsOf(middle).flatMap((group) =>
     before ? asBefore(group, before) : [group],
@@ -212,7 +229,7 @@ export function columnsOf(
   const blockOf = (kin: Kin) => blocks.get(kin)!;
   const weigh: Weigh = ({ members }) =>
     members.reduce((sum, kin) => sum + blockOf(kin).length, HEADED);
-  const sides = shared(groups, weigh);
+  const sides = shared(groups, weigh, isEven);
   const left = downwards(sides[-1], weigh);
   const right = downwards(sides[1], weigh);
   if (isOne) return stand([...left, ...right], 1, blockOf, true);

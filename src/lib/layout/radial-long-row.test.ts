@@ -2,6 +2,7 @@
 // room for stand in the columns, as they do with their edges turned round.
 import { expect, test } from "vitest";
 import { ids } from "../../../test/radial-draws.ts";
+import { wholeView } from "../../../test/whole-view.ts";
 import type { GraphData } from "../data.ts";
 import type { LayoutOptions } from "../types.ts";
 import { arrange } from "./layout.ts";
@@ -49,7 +50,7 @@ const isOver = (places: Places) =>
 
 test.each(
   VIEWS.flatMap(([name, seen]) =>
-    [12, 20, 40].map((count) => [count, name, seen] as const),
+    [12, 20, 24].map((count) => [count, name, seen] as const),
   ),
 )(
   "%i nodes that the middle leads to stand in the columns in %s, as where no type ranks",
@@ -217,3 +218,61 @@ test("a few parents that leave no room for two columns stay above the middle in 
     ...placesOf(...high, { hierarchyTypes: [] }),
   ]);
 });
+
+const namesOnPhone = (data: GraphData, options: LayoutOptions = {}) =>
+  wholeView(data, {
+    view: PHONE.view,
+    layout: "radial",
+    options: { center: ["m"], ...options },
+  }).names();
+
+test.each<[string, LayoutOptions]>([
+  ["no type is named", {}],
+  ["no type ranks", { hierarchyTypes: [] }],
+  ["one of both types ranks", { hierarchyTypes: ["b"] }],
+])(
+  "on a phone neighbours joined both ways with the middle all show their names where %s",
+  (_, options) => {
+    const { nodes, edges } = star(12);
+    const back = edges.map(({ source, target }) => ({
+      ...{ source: target, target: source, type: "b" },
+    }));
+    const data = { nodes, edges: [...edges, ...back] };
+    expect(namesOnPhone(data, options)).toHaveLength(13);
+  },
+);
+
+test("what goes into the columns as a graph grows makes both sides even, and the others keep theirs", () => {
+  const [before, after] = changed([3, 16], WIDE, 20);
+  const sideOf = ({ places }: typeof before, id: string) =>
+    Math.sign(places.get(id)!.x - places.get("m")!.x);
+  const sides = [...ids("over", 16), ...ids("under", 20)].map((id) =>
+    sideOf(after, id),
+  );
+  const more = sides.reduce((sum, side) => sum + side, 0);
+  expect(Math.abs(more)).toBeLessThanOrEqual(2);
+  for (const id of ids("under", 20))
+    expect(sideOf(after, id)).toBe(sideOf(before, id));
+});
+
+test("on a phone what the middle leads to stays above it where all would be drawn smaller below it", () => {
+  expect(namesOnPhone(star(11, 30))).toHaveLength(42);
+});
+
+test.each([
+  [3, 16, 20, WIDE],
+  [3, 20, 30, { ...WIDE, view: { width: 1200, height: 450 } }],
+])(
+  "the columns are no higher where %i nodes above the middle have grown to %i over %i others than laid out anew",
+  (few, many, under, seen) => {
+    const high = (places: Places) => {
+      const all = [...places.values()].map(({ y }) => y);
+      return Math.max(...all) - Math.min(...all);
+    };
+    const grown = changed([few, many], seen, under)[1].places;
+    const row = 36;
+    expect(high(grown)).toBeLessThan(
+      high(placesOf(star(many, under), seen)) + row,
+    );
+  },
+);

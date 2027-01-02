@@ -156,6 +156,14 @@ export function sizesOf(
   };
 }
 
+/** Whether each row is seen as high as a line */
+export const isHigh = ({ row, scale }: Sizes, { line }: Seen): boolean =>
+  row >= scale * line;
+
+/** Whether names have less room between the rows than with the `other` sizes, and too little to be written in all */
+export const isDenser = (own: Sizes, other: Sizes, seen: Seen): boolean =>
+  own.scale > other.scale && !isHigh(own, seen);
+
 /** Whether two columns cut few enough of their names, where nothing is drawn smaller for them */
 export function fits(
   { slots }: Columns,

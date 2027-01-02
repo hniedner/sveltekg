@@ -131,9 +131,11 @@ export function foldedLines(
   const along = (ends: Ends, isUp: boolean): Line => {
     const high = ends[1].y - ends[0].y;
     const [from, to] = over(ends).map((at) => Math.min(1, at / high));
+    // At the right of the nodes are their names
+    const line = { along: "y", isLeft: true } as const;
     return isUp
-      ? { along: "y", from, to }
-      : { along: "y", from: 1 - to, to: 1 - from };
+      ? { ...line, from, to }
+      : { ...line, from: 1 - to, to: 1 - from };
   };
   const round = new Map<number, Ends>();
   const lines = edges.map(({ source, target }, edge): Line => {

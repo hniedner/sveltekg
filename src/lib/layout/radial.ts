@@ -21,11 +21,13 @@ import {
   asideOf,
   BESIDE,
   fits,
+  isDenser,
+  isHigh,
   LEAST_NAME,
   sizesOf,
   type Sizes,
 } from "./radial-size.js";
-import { offsOf } from "./radial-steady.js";
+import { offsOf, withoutRow } from "./radial-steady.js";
 import { centre } from "./rings.js";
 import { UNSEEN, viewOf, type Seen } from "./seen.js";
 
@@ -61,6 +63,8 @@ interface Scene {
   readonly options: LayoutOptions;
   readonly seen: Seen;
   readonly before: Before | undefined;
+  /** The graph has just outgrown the row above its middle, whose nodes go into the columns now */
+  readonly isOutgrown?: boolean;
 }
 
 function widthsOf({ data: { nodes }, seen }: Scene) {
@@ -170,7 +174,13 @@ function planAs(scene: Scene, isOne: boolean, isUp?: boolean): Plan {
   const { full } = widthsOf(scene);
   const around = aroundOf(scene, isOne, isUp);
   const { family, crown, middle } = around;
-  const columns = columnsOf(middle, isOne, scene.before?.places);
+  const { before, isOutgrown } = scene;
+  const columns = columnsOf(
+    middle,
+    isOne,
+    before?.places,
+    before && isOutgrown,
+  );
   const sizes = isOne
     ? inOne(scene, columns, around, leadsOf(scene), full)
     : sizesOf(columns, crown, full, scene.seen);
@@ -202,30 +212,27 @@ const lowered = (plan: Plan): Plan => ({
   sizes: { ...plan.sizes, isLowered: true },
 });
 
-// Without the row above the middle, or in a single column with a few of it there
-function planLowered(scene: Scene): Plan {
+// What stands above the middle gives way: it goes into two columns, or where there is room for one only a few stay above
+function planGivingWay(scene: Scene): Plan {
   const flat = planAs(scene, false, false);
   if (isFit(flat, scene)) return lowered(flat);
   const one = planAs(scene, true);
   return isCramped(scene, one) ? lowered(planAs(scene, true, false)) : one;
 }
 
-// Whether a single column does with a few above the middle: each row is seen as high as a line. A row that has grown goes
-// into two columns at once: one would be but a step on the way
-const isEnough = (one: Plan, scene: Scene) =>
-  !scene.before &&
-  one.sizes.row >= one.sizes.scale * scene.seen.line &&
-  !isCramped(scene, one);
+// What has just outgrown its row goes into two columns at once: one would be but a step on the way
+const hasRoom = (plan: Plan, scene: Scene) =>
+  !isCramped(scene, plan) &&
+  (!plan.sizes.isOne || (!scene.isOutgrown && isHigh(plan.sizes, scene.seen)));
 
-// In two columns if the view has room for these, or else in one; what stands above the middle is lowered where that has
-// no room in either
+// In two columns if the view has room for these, or else in one. What stands above the middle gives way where it has no
+// room, unless all would be drawn smaller then
 function planAnew(scene: Scene): Plan {
   const wide = planAs(scene, false);
   const plan = isFit(wide, scene) ? wide : planAs(scene, true);
-  const hasRoom = plan.sizes.isOne
-    ? isEnough(plan, scene)
-    : !isCramped(scene, plan);
-  return mayLower(scene, wide) && !hasRoom ? planLowered(scene) : plan;
+  if (!mayLower(scene, wide) || hasRoom(plan, scene)) return plan;
+  const next = planGivingWay(scene);
+  return isDenser(next.sizes, plan.sizes, scene.seen) ? plan : next;
 }
 
 // As it was `last`. What stood above the middle does so again, however crowded it is there
@@ -246,7 +253,9 @@ function besideOf({ family: { middle }, columns, sizes }: Plan, scene: Scene) {
       (aside + first + (slot.step - 1) * step - asideOf(slot.row, sizes)),
     y: up - row * (slot.row + 0.5),
   });
-  const offs = offsOf(columns.slots, placeOf, sizes, before);
+  // What has outgrown its row is shown whole anew: there is no place to hold, and the columns stand about the middle
+  const held = scene.isOutgrown ? undefined : before;
+  const offs = offsOf(columns.slots, placeOf, sizes, held);
   const places = new Map([
     ...middle.map(({ id }, i) => [id, { x: i * PAIR - aside, y: 0 }] as const),
     ...columns.slots.map((slot) => {
@@ -300,23 +309,17 @@ function drawFolded(
   };
 }
 
-// What stands in two columns keeps its side and order there; a single one says nothing of sides, nor does a row above the
-// middle of those that stood in it
-const withoutRow = (
-  { places, sizes }: Before,
-  crown: Crown,
-): Before | undefined =>
-  sizes?.isOne
-    ? undefined
-    : { places: new Map([...places].filter(([id]) => !crown.has(id))) };
-
 function planOf(scene: Scene): readonly [Scene, Plan] {
   const { before } = scene;
   if (!before?.sizes) return [scene, planAnew(scene)];
   const again = planAgain(scene, before.sizes);
   if (!mayLower(scene, again) || !isCramped(scene, again))
     return [scene, again];
-  const anew = { ...scene, before: withoutRow(before, again.crown) };
+  const anew = {
+    ...scene,
+    before: withoutRow(before, again.crown),
+    isOutgrown: true,
+  };
   return [anew, planAnew(anew)];
 }
 
