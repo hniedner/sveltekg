@@ -229,7 +229,9 @@ export function stays(
   if (last.wanted !== wanted) return false;
   if (isComputed) return sameShape(last.data, data, readsTypes(last.active!));
   const kept = data.nodes.filter(({ id }) => last.positions.has(id)).length;
-  return kept > 1 || kept === data.nodes.length;
+  // The same single node, or none
+  const isAll = kept === data.nodes.length && last.positions.size <= 1;
+  return kept > 1 || isAll;
 }
 
 /** The same for a layout by its name, where that of `last` is in force */

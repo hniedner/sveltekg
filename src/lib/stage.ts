@@ -100,8 +100,11 @@ function pressing(
   const menu = (): Tell => pointer.pressed && hears.menu(pointer.pressed);
   // Of the last event, by which the library drags: that of a pen's finger, which the pointer takes for the pen's own again
   let isBeside = false;
+  // Two fingers move and zoom the view, also where the first came down on a dot
+  let areTwo = false;
   return {
     onPress(under, event, waits) {
+      areTwo = false;
       isBeside = under.isBeside === true;
       pointer.press(pointOf(event), under);
       // Asked for again as it opens: what was pressed may have gone by then
@@ -112,8 +115,8 @@ function pressing(
     },
     onAgain: () => pointer.again(),
     onFingers(event, keep, stay) {
-      if (event.touches.length > 1 || pointer.hasMoved(pointOf(event)))
-        press.end();
+      areTwo = event.touches.length > 1;
+      if (areTwo || pointer.hasMoved(pointOf(event))) press.end();
       if (press.isStill) keep();
       if (press.isMenu) stay();
     },
@@ -129,7 +132,7 @@ function pressing(
     },
     onDragStart(node, at, cancel) {
       // A finger that came down beside a dot moves the view
-      const isNone = press.isOther || isBeside;
+      const isNone = press.isOther || isBeside || areTwo;
       drags.onDragStart(isNone ? undefined : node, at, cancel);
     },
     onDrag(...what) {

@@ -391,6 +391,12 @@ test.each<[string, [number, number]]>([
   },
 );
 
+test("the label of a large loop that the upper edge of the view pushes onto its node stands beside the node", () => {
+  const a: [number, number] = [400, 30];
+  const [ground] = grounds({ a }, "a>a:regulates", { share: 1 });
+  expect(ground.from(a)).toBeGreaterThanOrEqual(10);
+});
+
 test("a small loop in the upper right corner of the view, with no room beyond its tip, has its label all the same", () => {
   expect(texts({ a: [785, 16] }, "a>a:part of")).toEqual(["part of"]);
 });

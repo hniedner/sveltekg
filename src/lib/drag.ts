@@ -32,6 +32,9 @@ export class Drag {
   }
 }
 
+// So many pixels a hand slips in a click
+const SLIP = 3;
+
 /**
  * What the pointer holds in the drawing library. Sigma (4.1.2) ends a drag when the node leaves the graph that it shows,
  * but not when it is given a graph without it: it would hover the node still, and throw when it draws that
@@ -40,9 +43,23 @@ export class Held {
   #key: string | undefined;
   // The node is gone, and without it the view would go along with the pointer
   #isEmpty = false;
+  #from: Place | undefined;
 
-  take(key: string): void {
+  /** `at` is on the screen */
+  take(key: string, { x, y }: Place): void {
     this.#key = key;
+    this.#from = { x, y };
+  }
+
+  /**
+   * `move` is done once the pointer has been further from where it took the node than in a click: a node that is only
+   * clicked would otherwise be held to its place as the graph grows
+   */
+  drag({ x, y }: Place, move: () => void): void {
+    const from = this.#from;
+    if (from && Math.hypot(x - from.x, y - from.y) <= SLIP) return;
+    this.#from = undefined;
+    move();
   }
 
   lift(): void {

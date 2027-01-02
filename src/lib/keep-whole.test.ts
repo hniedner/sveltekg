@@ -268,3 +268,31 @@ test("what changed while the drawing was taken away is shown whole when it is ba
   it.restore();
   expect(offWhole(it)).toEqual([]);
 });
+
+test.each<[string, (it: Real) => void]>([
+  ["the view went to another node", (it) => it.act(() => it.graph.flyTo("b"))],
+  [
+    "the user came closer elsewhere",
+    (it) => (it.wheel(0.3), it.drag(300, 200)),
+  ],
+])(
+  "a graph that shrinks to one node after %s has it in the middle",
+  async (_, look) => {
+    const it = await realGraph(SQUARE, { layout: "grid" });
+    look(it);
+    await it.change({ c: SQUARE.c });
+    expect(it.spots().c.x).toBeCloseTo(VIEW.width / 2, 0);
+    expect(it.spots().c.y).toBeCloseTo(VIEW.height / 2, 0);
+  },
+);
+
+test("a click of a hand that is not quite still leaves its node where it is", async () => {
+  const it = await realGraph(SQUARE);
+  const before = it.spots();
+  const held = it.hold("b");
+  held.move(1, 0);
+  held.move(3, 1);
+  held.up();
+  it.settle();
+  expect(it.spots()).toEqual(before);
+});

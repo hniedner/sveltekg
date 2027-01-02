@@ -79,7 +79,9 @@ function heights(rows: number, ranks: number, free: number, line: number) {
     MOST_RANK,
   );
   const crown = ranks === 0 ? 0 : FIRST + rank * (ranks - 1) + line;
-  const scale = Math.max(1, (Math.max(up, crown) + all - up) / free);
+  // A view that has no room beside the margins is not seen whole at any scale
+  const needed = free > 0 ? (Math.max(up, crown) + all - up) / free : 1;
+  const scale = Math.max(1, needed);
   return { row, up, down: all - up, rank, scale };
 }
 
