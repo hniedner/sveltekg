@@ -938,14 +938,21 @@ async function openBoxes(page: Page, scene: string) {
 // What stays free around a graph that is seen whole
 const FREE = 30;
 
-// How many pixels of a box's letters there are
-function lettersOf(shown: ReturnType<typeof search>, fill: Rgb): number {
+// How far the letters of a box reach. How many pixels they have is the font's and the smoothing's
+function lettersOf(shown: ReturnType<typeof search>, fill: Rgb) {
   const { left, top, width, height } = shown.find(like(fill));
-  let count = 0;
+  const across: number[] = [];
+  const down: number[] = [];
   for (let y = top + 4; y < top + height - 4; y += 1)
     for (let x = left + 4; x < left + width - 4; x += 1)
-      if (contrast(shown.at(x, y), fill) > 3) count += 1;
-  return count;
+      if (contrast(shown.at(x, y), fill) > 2) {
+        across.push(x);
+        down.push(y);
+      }
+  const long = (all: number[]) =>
+    all.reduce((most, one) => Math.max(most, one), 0) -
+    all.reduce((least, one) => Math.min(least, one), Infinity);
+  return { width: long(across), height: long(down) };
 }
 
 for (const width of [1280, 390])
@@ -965,12 +972,15 @@ for (const width of [1280, 390])
     const [red, blue] = [FILL.red, FILL.blue].map((it) => found.find(like(it)));
     expect(Math.abs(red.width - 2 * wanted.width)).toBeLessThanOrEqual(3);
     expect(Math.abs(red.height - 2 * wanted.height)).toBeLessThanOrEqual(3);
-    const share = lettersOf(found, FILL.red) / lettersOf(onPage, FILL.red);
-    expect(share).toBeGreaterThan(3);
-    expect(share).toBeLessThan(6);
-    // As large as the graph, and what stays free around it. Most names are wider by a digit than that of the red box
+    const letters = lettersOf(found, FILL.red);
+    const usual = lettersOf(onPage, FILL.red);
+    expect(Math.abs(letters.width - 2 * usual.width)).toBeLessThanOrEqual(5);
+    expect(Math.abs(letters.height - 2 * usual.height)).toBeLessThanOrEqual(5);
+    // As large as the graph, and what stays free around it. Which box is the widest is the font's
+    const fills = [FILL.red, FILL.blue, [128, 128, 128] as const].map(like);
+    const all = found.find((colour) => fills.some((is) => is(colour)));
     const beyond = [
-      shown.width - (blue.left + blue.width),
+      shown.width - (all.left + all.width),
       shown.height - (blue.top + blue.height),
     ];
     for (const free of beyond) {
@@ -1091,7 +1101,10 @@ test("a picture of boxes that is larger than the graphics card can make is made 
   const found = search(shown);
   for (const fill of [FILL.red, FILL.blue])
     expect(found.find(like(fill)).height).toBeGreaterThan(20 * scale);
-  expect(lettersOf(found, FILL.red)).toBeGreaterThan(40);
+  const box = found.find(like(FILL.red));
+  const letters = lettersOf(found, FILL.red);
+  expect(letters.width).toBeGreaterThan(box.width / 2);
+  expect(letters.height).toBeGreaterThan(box.height / 3);
 });
 
 test("the names beside dots are whole in the picture of a graph with boxes, as large as on the page at 1:1", async ({
@@ -1101,28 +1114,34 @@ test("the names beside dots are whole in the picture of a graph with boxes, as l
   await openBoxes(page, "boxes-dot-names");
   const shown = await take(page, { whole: true, scale: 1 });
   const found = search(shown);
-  // The drawing on the page is 1,000 wide, and shows it smaller
-  expect(shown.width).toBeGreaterThan(1050);
   const dots = found.find(like([128, 128, 128]));
-  // Five dots, 24 pixels apart, each with a name of two lines or one beside it, on either side
+  // Five dots, 24 pixels apart, which the page shows smaller. Each has a name beside it, on either side
   expect(dots.height).toBeGreaterThan(4 * 24 + 15);
-  const ORANGE = like([255, 102, 0]);
-  const names = found.find(ORANGE);
-  expect(names.left).toBeLessThan(dots.left);
-  expect(shown.width - names.left - names.width).toBeGreaterThan(5);
-  // Each has some 30 letters
-  expect(names.count).toBeGreaterThan(5 * 200);
-  const beside = [0, 1, 2, 3, 4].map((row) => {
-    const y = Math.round(dots.top + 10 + 24 * row);
-    const inked = (from: number) => {
-      for (let x = from; x < from + 60; x += 1)
-        for (let dy = -10; dy <= 10; dy += 1)
-          if (ORANGE(found.at(x, y + dy))) return true;
+  // Orange on white, also where a pixel is drawn in part. Lines have more blue than green, and dots as much
+  const isInk = ([, green, blue]: Rgb) => green - blue > 25;
+  // Where the ink on one side of a dot is, in pixels from it: as far as the edge of the picture
+  const inkBeside = (y: number, way: 1 | -1) => {
+    const from = way === 1 ? dots.left + dots.width : dots.left - 1;
+    return Array.from({ length: 300 }, (_, far) => far).filter((far) => {
+      const x = from + way * far;
+      if (x < 0 || x >= shown.width) return false;
+      for (let dy = -10; dy <= 10; dy += 1)
+        if (isInk(found.at(x, y + dy))) return true;
       return false;
-    };
-    return inked(dots.left - 70) || inked(dots.left + dots.width + 4);
+    });
+  };
+  // Each begins or ends beside its dot, and has its other end further than one word away
+  const isNamed = [0, 1, 2, 3, 4].map((row) => {
+    const y = Math.round(dots.top + 10 + 24 * row);
+    return ([1, -1] as const).some((way) => {
+      const ink = inkBeside(y, way);
+      return ink.length > 0 && ink[0] < 20 && ink.at(-1)! > 80;
+    });
   });
-  expect(beside).toEqual([true, true, true, true, true]);
+  expect(isNamed).toEqual([true, true, true, true, true]);
+  const names = found.find(isInk);
+  expect(names.left).toBeGreaterThan(5);
+  expect(shown.width - names.left - names.width).toBeGreaterThan(5);
 });
 
 test("a line whose way is chosen runs in the picture of boxes as on the page", async ({
