@@ -48,7 +48,7 @@ export interface Wish {
    * It was done before the graph was seen, and the view is there by now: a glide from the whole graph would leave that
    * and come back
    */
-  readonly isAgain?: boolean;
+  readonly isAgain?: boolean | undefined;
 }
 
 export const NO_WISH: Omit<Wish, "still"> = {
