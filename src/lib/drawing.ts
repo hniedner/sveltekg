@@ -64,7 +64,7 @@ function make(
     (whole, again) => written().ends(whole, again !== undefined),
     (...asked) => written().reach(...asked),
     buttons,
-    (look) => content.first(look),
+    (held) => content.first(held),
   );
   const content = contentHeight(sigma, container, seen, buttons);
   share = seen.share;

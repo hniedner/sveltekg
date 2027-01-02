@@ -1319,8 +1319,8 @@ its width allows:
 - On a phone keep the limit well under the height of the screen, so that there is page beside the drawing to scroll by. With
   `gestures="shared"` one finger scrolls the page, also from the drawing, and two fingers move the view.
 - The height follows the graph: names that get longer, nodes that come and go. The page below moves with it, once for each change.
-- **What the reader looks at stays** as the graph changes, whether they have moved the view or not, and at the same zoom. When the rest of a long list comes, the
-  rows that were there stay where they are on the screen and the new ones follow below. When a group comes back above the others, the node it hangs by stays, if that is in view. A view that nobody has moved shows nothing beyond the graph, and the
+- **What the reader looks at stays** where nodes come or go, whether they have moved the view or not. Where only names change, the middle of the graph stays. When the rest of a long list comes, the
+  rows that were there stay where they are on the screen and the new ones follow below. When a group comes back above the others, the node it hangs by stays, if that is in view. A view that the user has moved keeps its zoom. One that nobody has moved has all of the width in it, so its letters get smaller when wide ranks come; it shows nothing beyond the graph, and the
   whole again where there is room for it. After `fit()` it shows the whole at each change. To show new nodes call `fitNodes` or `flyTo`, and for the beginning `relayout()`.
 - A printed page shows the part of the graph that is in view: for all of it print a picture of `toPng({ whole: true })`.
 - Nodes that are hidden count for the height, since they keep their places.

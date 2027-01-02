@@ -76,6 +76,13 @@ test.each(
           "p6",
         ],
         ["the parent, of no child in view", FEW, ALL, ["root", "list"], "list"],
+        [
+          "the parent, before a row of another one",
+          FEW,
+          ALL,
+          ["list", "z0", "z1"],
+          "list",
+        ],
         ["another row, of neither", FEW, ALL, ["z0", "z1"], "z1"],
         ["the parent, with nothing in view", FEW, ALL, [], "list"],
         ["a child that is left", ALL, FEW, ["p5", "p6", "p7", "p8"], "p7"],

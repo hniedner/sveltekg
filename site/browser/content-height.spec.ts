@@ -7,7 +7,9 @@ import {
   rectOf,
   textsIn,
   written,
+  type Name,
   type Rect,
+  type Written,
 } from "./boxes.ts";
 import { atRest, settle, watch } from "./page.ts";
 
@@ -42,7 +44,7 @@ async function open(page: Page, scene: string) {
   });
   await expect(drawing).toHaveAttribute("aria-busy", "false");
   await settle(page);
-  const at = (name: "red" | "blue" | "green") => rectOf(drawing, FILL[name]);
+  const at = (name: Name) => rectOf(drawing, FILL[name]);
   const high = async () => (await drawing.boundingBox())?.height;
   /** How large the letters of the red box are; 14 or 16 px at 1:1, as the page's are */
   const letters = async () => {
@@ -323,9 +325,9 @@ for (const limit of ["none", "50%", "0px", "wide"])
 
 // Where the red box is, the last of the list that is there before the others come, or the blue one over it
 const stays = async (
-  at: (name: "red" | "blue" | "green") => Promise<Rect>,
+  at: (name: Name) => Promise<Rect>,
   { top, left, height }: Rect,
-  name: "red" | "blue" | "green",
+  name: Name,
 ) => {
   const now = await at(name);
   // By a pixel more or less at each side, as it stands between two
@@ -395,21 +397,59 @@ test("a list that is closed while the reader is far down in it leaves its parent
   expect((await at("blue")).width).toBeGreaterThan(0);
 });
 
-test("rows that are held stay as the window gets lower, and a graph that was hidden begins at its root", async ({
+test("ranks that come are in view in a view that nobody has moved, and as they go it is as large as before", async ({
+  page,
+}) => {
+  const { at, high } = await open(page, "list");
+  await expect.poll(high).toBe(MOST);
+  const before = await at("green");
+  await press(page, "Deep");
+  const last = await at("teal");
+  expect(last.width).toBeGreaterThan(50);
+  expect(last.left + last.width).toBeLessThan(1000 - FREE + 3);
+  expect((await at("green")).left).toBeGreaterThan(FREE - 3);
+  await press(page, "Deep");
+  const { height } = await at("green");
+  expect(Math.abs(height - before.height)).toBeLessThan(3);
+});
+
+test("rows that are held stay in the middle as the window gets lower", async ({
+  page,
+}) => {
+  const { at, high } = await open(page, "list");
+  await press(page, "Open");
+  const off = (await at("red")).top - MOST / 2;
+  await page.setViewportSize({ width: 1280, height: 760 });
+  await expect.poll(high).toBe(0.8 * 760);
+  // Until the size is at rest, for which the view is then fitted
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 600)));
+  await settle(page);
+  const { top } = await at("red");
+  expect(Math.abs(top - 0.4 * 760 - off)).toBeLessThan(2);
+});
+
+test("a graph that was hidden has its root in the middle at 1:1 from the first picture on", async ({
   page,
 }) => {
   const { at, high } = await open(page, "list-hidden");
-  await press(page, "Show");
-  await expect.poll(high).toBe(MOST);
-  await expect
-    .poll(async () => {
-      const { top, height } = await at("green");
-      return top + height / 2;
-    })
-    .toBeCloseTo(MOST / 2, -0.5);
-  await press(page, "Open");
-  await page.setViewportSize({ width: 1280, height: 760 });
-  await expect.poll(high).toBe(0.8 * 760);
-  await atRest(page, () => at("red"));
-  expect((await at("red")).width).toBeGreaterThan(0);
+  // The sizes of the letters in each of the first frames
+  const sizes = await page.evaluate(async () => {
+    const all = new Set<number>();
+    const { written } = window as unknown as { written(): Written[] };
+    const show = [...document.querySelectorAll("button")].find(
+      ({ textContent }) => textContent === "Show",
+    )!;
+    show.click();
+    const frame = () => new Promise((next) => requestAnimationFrame(next));
+    await frame();
+    for (let i = 0; i < 30; i += 1) {
+      await frame();
+      written().forEach(({ font }) => all.add(Math.round(font)));
+    }
+    return [...all];
+  });
+  expect(sizes).toEqual([16]);
+  expect(await high()).toBe(MOST);
+  const { top, height } = await at("green");
+  expect(top + height / 2).toBeCloseTo(MOST / 2, -0.5);
 });

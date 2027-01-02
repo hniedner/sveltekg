@@ -2,10 +2,10 @@
 import type { CameraState } from "sigma/types";
 import { fitter, unitOf, type Reach } from "./fit-some.js";
 import type { Keys } from "./graph.ts";
-import type { Places } from "./layout/place.ts";
+import type { Place, Places } from "./layout/place.ts";
 import { WHOLE } from "./measure.js";
 import type { Mover } from "./mover.ts";
-import { keeper, lookOf, type Aim, type Begins, type Look } from "./keep.js";
+import { keeper, lookOf, type Begins, type Look } from "./keep.js";
 import { middleOf, zoomOf } from "./room.js";
 import type { Scaled, Seen } from "./view.ts";
 
@@ -15,20 +15,18 @@ const SHORT = 15;
 // Where the view begins may be another place than the whole, of a graph that is higher than it
 function homeOf(first: Begins, limit: Scaled["limit"]) {
   let isFirst = false;
-  // What it showed when the graph changed, where it stays
-  let look: Aim | undefined;
+  // What was in its middle when the graph changed: there it stays
+  let held: Place | undefined;
   return {
     begin(this: void, isNew: boolean) {
       isFirst = isNew;
-      look = undefined;
+      held = undefined;
     },
-    hold: (now: Look) => (look = now),
-    /** In another size of the view it is as large as that has room for */
-    loosen(this: void) {
-      look &&= { middle: look.middle };
+    hold(this: void, { middle }: Look) {
+      held = middle;
     },
     home(this: void) {
-      const to = isFirst ? first(look) : WHOLE;
+      const to = isFirst ? first(held) : WHOLE;
       // The limit may be that of the graph before
       if (to !== WHOLE) limit(to.ratio);
       return to;
@@ -56,7 +54,7 @@ function follower(
   sigma: Seen,
   { jump, glide }: Mover,
   measured: Scaled,
-  { begin, hold, loosen, home }: ReturnType<typeof homeOf>,
+  { begin, hold, home }: ReturnType<typeof homeOf>,
 ) {
   let shown: Places = new Map();
   // Since the graph was first shown whole
@@ -76,7 +74,8 @@ function follower(
     whole,
     /** Shows it whole again, on a glide from what is seen of it now unless it is to be still */
     back(this: void, places: Places, still?: boolean) {
-      const look = hold(lookOf(sigma, sigma.getCamera().getState()));
+      const look = lookOf(sigma, sigma.getCamera().getState());
+      hold(look);
       whole(places);
       if (still) measured.limit();
       else glideFrom(look);
@@ -99,7 +98,7 @@ function follower(
       const zoom = zoomOf(plain, sigma.getDimensions());
       glideFrom({ middle: middleOf(plain)!, zoom });
     },
-    wholeAgain: () => (loosen(), whole(shown)),
+    wholeAgain: () => whole(shown),
     /** The places that it showed whole last */
     shown: () => shown,
     /** `go` is called once the graph is drawn with the nodes at these places */

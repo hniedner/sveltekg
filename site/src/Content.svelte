@@ -52,6 +52,13 @@
         ...(hasFirst ? under("come first", 2) : []),
         ...under("are in the list", isOpen ? 60 : 8, "blue"),
       ],
+      // Two further ranks, the last one teal
+      ...(isDeep
+        ? [
+            { id: "d1", label: NAME, type: "term", over: "are in the list0" },
+            { id: "d2", label: NAME, type: "teal", over: "d1" },
+          ]
+        : []),
       ...[...(isOpen ? [] : [rest]), ...under("come last", isLonger ? 20 : 12)],
     ];
     return [
@@ -66,6 +73,7 @@
   let isOpen = $state(has("opened"));
   let isLonger = $state(false);
   let hasFirst = $state(true);
+  let isDeep = $state(false);
   let isContent = $state(!has("plain"));
   let isHidden = $state(has("hidden"));
   let isNarrow = $state(has("narrow"));
@@ -108,6 +116,7 @@
     ["Few", () => (count = 4)],
     ["Open", () => (isOpen = true)],
     ["Close", () => (isOpen = false)],
+    ["Deep", () => (isDeep = !isDeep)],
     ["First", () => (hasFirst = !hasFirst)],
     ["Last", () => (isLonger = true)],
     ["Longer", () => (isLong = true)],
@@ -139,6 +148,7 @@
       nodeTypes: {
         term: { color: "#808080", ...(box && { box }) },
         red: { color: "#d00000", ...(box && { box }) },
+        teal: { color: "#00a0a0", ...(box && { box }) },
         green: { color: "#00a000", ...(box && { box }) },
         blue: { color: "#0000d0", ...(box && { box }) },
       },
