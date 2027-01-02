@@ -61,7 +61,7 @@ test.each([
       await graph.turn(ground);
       expect(graph.nodes("color").a).toBe(UNDER);
     }
-    expect(issues()).toStrictEqual([issue("color", color)]);
+    expect(issues()).toStrictEqual([issue("nodeTypes.organ.color", color)]);
   },
 );
 
@@ -86,7 +86,7 @@ test.each(["light", "dark"] as const)(
     const { graph, issues } = await told(typed(throwing(side)));
     await graph.turn(DARK);
     expect(graph.nodes("color").a).toBe(UNDER);
-    expect(named(issues())).toEqual([["color", "the error"]]);
+    expect(named(issues())).toEqual([["nodeTypes.organ.color", "the error"]]);
   },
 );
 
@@ -99,7 +99,7 @@ test("under a pair that cannot be used the pair below it counts, on each ground"
   expect(graph.nodes("color").a).toBe(PAIR.light);
   await graph.turn(DARK);
   expect(graph.nodes("color").a).toBe(PAIR.dark);
-  expect(issues()).toStrictEqual([issue("color", half)]);
+  expect(issues()).toStrictEqual([issue("nodeTypes.organ.color", half)]);
 });
 
 test("a pair with more fields is one, and nothing is told of them", async () => {
@@ -178,16 +178,16 @@ test("each of several pairs that cannot be used is told, and a developer reads w
   expect(issues()).toHaveLength(3);
   expect(issues()).toEqual(
     expect.arrayContaining([
-      issue("color", one),
-      issue("borderColor", dark),
+      issue("nodeTypes.organ.color", one),
+      issue("nodeTypes.organ.borderColor", dark),
       issue("color", other),
     ]),
   );
   await told(graphStyle, { ondataissue: undefined });
   expect(warned.mock.calls.map(([text]) => text as string).sort()).toEqual([
-    'SvelteKG: the style\'s borderColor cannot be the pair of light nothing and dark "#eeeeee".',
-    'SvelteKG: the style\'s color cannot be the pair of light "#111111" and dark nothing.',
     'SvelteKG: the style\'s color cannot be the pair of light "red" and dark "red".',
+    'SvelteKG: the style\'s nodeTypes.organ.borderColor cannot be the pair of light nothing and dark "#eeeeee".',
+    'SvelteKG: the style\'s nodeTypes.organ.color cannot be the pair of light "#111111" and dark nothing.',
   ]);
 });
 

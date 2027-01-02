@@ -139,8 +139,63 @@ test.each<[number, string]>([...NUMBERS, [-0, "0"]])(
     });
     await waitFor(() => expect(warn).toHaveBeenCalledTimes(2));
     const words = warn.mock.calls.map(([one]) => String(one));
-    expect(words[0]).toContain(`the node id "${as}" is taken`);
-    expect(words[1]).toContain(`the edge from "${as}" to "-3" lacks a node`);
+    expect(words[0]).toContain(`the node id ${as} is taken`);
+    expect(words[1]).toContain(`the edge from ${as} to -3 lacks a node.`);
+  },
+);
+
+/** What a development build warns of, without the objects beside it */
+async function warned(nodes: GraphNode[], edges: GraphEdge[]) {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  await written(nodes, edges, { ondataissue: undefined });
+  return warn.mock.calls.map(([words]) => String(words));
+}
+const TWO_IDS =
+  "a number and a text are two different ids, so write it the same way in the nodes and the edges.";
+
+test.each<[string, Id[], Id, Id, string]>([
+  [
+    "nodes with numbers",
+    [1, 2],
+    ...(["1", "2"] as const),
+    `the edge from "1" to "2" lacks a node. There is a node with the id 1, not "1": ${TWO_IDS}`,
+  ],
+  [
+    "nodes with texts",
+    ["1", "2"],
+    ...([1, 2] as const),
+    `the edge from 1 to 2 lacks a node. There is a node with the id "1", not 1: ${TWO_IDS}`,
+  ],
+  [
+    "one node with a number, where the other end is right",
+    ["a", 2],
+    ...(["a", "2"] as const),
+    `the edge from "a" to "2" lacks a node. There is a node with the id 2, not "2": ${TWO_IDS}`,
+  ],
+])(
+  "an edge that lacks %s, for it has the other form of the id, is warned of with what to do",
+  async (_, all, source, target, words) => {
+    const said = await warned(
+      all.map((id) => node(id)),
+      [edge(source, target)],
+    );
+    expect(said).toEqual([`SvelteKG: ${words}`]);
+  },
+);
+
+test.each<[string, Id[], Id, string]>([
+  ["no node has in any form", [1], 3, "from 1 to 3"],
+  ["only looks like a number", [1], "01", 'from 1 to "01"'],
+  ["is missing beside both forms of the other", [1, "1"], "x", 'from 1 to "x"'],
+  ["is missing beside a node without a number", [1, NaN], "x", 'from 1 to "x"'],
+])(
+  "of an edge with an end that %s no other form of the id is told",
+  async (_, all, target, words) => {
+    const said = await warned(
+      all.map((id) => node(id)),
+      [edge(1, target)],
+    );
+    expect(said).toEqual([`SvelteKG: the edge ${words} lacks a node.`]);
   },
 );
 

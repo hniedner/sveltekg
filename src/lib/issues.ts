@@ -1,6 +1,6 @@
 import { DEV } from "esm-env";
 import { untrack } from "svelte";
-import { givenOf, quiet } from "./data.js";
+import { givenOf, keyOf, quiet, type GraphData } from "./data.js";
 import { written } from "./label-text.js";
 import { own } from "./own.js";
 import type { DataIssue } from "./types.ts";
@@ -12,11 +12,12 @@ const FAILURE = {};
 
 const isWord = (value: unknown) =>
   typeof value === "string" || typeof value === "number";
-// An object from unchecked data may have no text form
-const inWords = (value: unknown) =>
-  isWord(value)
-    ? `"${written(value as string)}"`
-    : `of the type ${typeof value}`;
+// A text stands in quotes and a number does not: 1 and "1" are two ids. An object from unchecked data may have no text form
+const inWords = (value: unknown) => {
+  if (!isWord(value)) return `of the type ${typeof value}`;
+  const text = written(value as string);
+  return typeof value === "string" ? `"${text}"` : text;
+};
 
 // Its sides tell one pair of colours from another
 const sideIn = (side: unknown) =>
@@ -123,9 +124,50 @@ const forApplication = (issue: DataIssue): DataIssue =>
     Object.entries(issue).map(([field, value]) => [field, own(value)]),
   ) as unknown as DataIssue;
 
-/** What happens to an issue when the application does not listen */
-export function warn(issue: DataIssue): void {
-  if (DEV) console.warn(`SvelteKG: ${parts(issue)[1]}.`, forApplication(issue));
+type Nodes = GraphData["nodes"];
+type IdsByText = ReadonlyMap<string, string | undefined>;
+// Made once for the same nodes: thousands of edges may lack one
+const BY_TEXT = new WeakMap<Nodes, IdsByText>();
+
+// The ids of the nodes by their texts. Where both 1 and "1" are there, no edge lacks either
+function byText(nodes: Nodes): IdsByText {
+  const known = BY_TEXT.get(nodes);
+  if (known) return known;
+  const ids = new Map<string, string | undefined>();
+  for (const { id } of nodes) {
+    const text = keyOf(String(givenOf(id)));
+    if (text !== undefined) ids.set(text, ids.has(text) ? undefined : id);
+  }
+  BY_TEXT.set(nodes, ids);
+  return ids;
+}
+
+// The number for a text, or the text for a number, where a node has that and none has the id itself
+function otherForm(id: string, nodes: Nodes): string | undefined {
+  const given = givenOf(id);
+  const text = isWord(given) ? keyOf(String(given)) : undefined;
+  const found = text === undefined ? undefined : byText(nodes).get(text);
+  return found === id ? undefined : found;
+}
+
+// An edge whose ends seem to be there. One end is enough to see what is wrong
+function hintOf(issue: DataIssue, nodes: Nodes): string {
+  if (issue.kind !== "dangling-edge") return "";
+  for (const id of [issue.edge.source, issue.edge.target]) {
+    const other = otherForm(id, nodes);
+    if (other !== undefined)
+      return ` There is a node with the id ${idOf(other)}, not ${idOf(id)}: a number and a text are two different ids, so write it the same way in the nodes and the edges.`;
+  }
+  return "";
+}
+
+/** What happens to an issue when the application does not listen. `nodes` are those of the data */
+export function warn(issue: DataIssue, nodes: Nodes = []): void {
+  if (DEV)
+    console.warn(
+      `SvelteKG: ${parts(issue)[1]}.${hintOf(issue, nodes)}`,
+      forApplication(issue),
+    );
 }
 
 /** Answers with the issues it has not been told of yet for the same data */
@@ -149,14 +191,14 @@ export function listener(): (
  */
 export function teller(
   to: () => ((issue: DataIssue) => void) | undefined,
-): (data: object, now: readonly DataIssue[]) => void {
+): (data: GraphData, now: readonly DataIssue[]) => void {
   const fresh = listener();
   return (data, now) =>
     untrack(() => {
       for (const issue of fresh(data, now)) {
         const hear = to();
         if (hear) hear(forApplication(issue));
-        else warn(issue);
+        else warn(issue, data.nodes);
       }
     });
 }
