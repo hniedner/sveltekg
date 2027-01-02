@@ -1125,14 +1125,18 @@ select too. `+`, `-` and
 which that is. Where that node goes, the one nearest to it has the focus: Space, Enter and the keys for a menu then do nothing
 for half a second, as they may have been meant for the one that is gone, or until the next arrow key or a press on a node.
 
-"Graph as text" under the drawing lists every node with its [type](#types-in-words) and the edges that leave it and those that arrive, by relation. The node at
-the other end is a button that goes to its entry. It is called by that node alone, in a group that is called by the relation. Each
+"Graph as text" under the drawing lists every node with its [type](#types-in-words) and the edges that leave it and those that arrive, by relation. What has a frame chooses
+in the drawing: the name of a node, and the arrow → of an edge. What is blue and underlined goes to another entry of the text and chooses nothing. A
+small arrow after it says where that entry stands: ↓ further down, ↑ further up. Safari before 17.4 does not show these small arrows, and a
+screen reader does not read them.
+
+The node at the other end of an edge is such a blue button. It is called by that node alone, in a group that is called by the relation. Each
 of these buttons is a Tab stop, so a text with more than 20 has one before it that leads past them all, and one after it that
 leads back to the summary, which opens and closes the text. Where the entry that has the focus goes, the entry in its place
 has it, and no button there: Enter and Space do nothing until the user goes on with Tab. A type, the label of an edge and a name at the other end of one are
-written with their first 200 letters, a name in its own entry with its first 1,000. With `onnodeclick` a node's name is a button too; without it the entry of a
-node that is `selected` says so in words. With `onedgeclick` each edge has a button after the name of its target, in the
-entry of its source. The button is called by the whole statement, as "Heart, part of, Chest", which the message `edge`
+written with their first 200 letters, a name in its own entry with its first 1,000. With `onnodeclick` a node's name is a button with a frame; without it the entry of a
+node that is `selected` says so in words. With `onedgeclick` each edge has its framed arrow after the name of its target, in the
+entry of its source. The two stay together where a line breaks. The arrow is called by the whole statement, as "Heart, part of, Chest", which the message `edge`
 words, and with `selectedEdges` it says whether the edge is chosen. Without `onedgeclick` a chosen edge says so in words,
 by the message `selected` with the name of its target. A double click has no
 counterpart there, so offer what it does in another way as well, as in the menu.
