@@ -15,7 +15,11 @@ const rows = (group: string, count: number) =>
 const FEW = [...rows("p", 8), "more"];
 const ALL = rows("p", 60);
 
-function scene(list: readonly string[], direction: Direction): Scene {
+function scene(
+  list: readonly string[],
+  direction: Direction,
+  type = "term",
+): Scene {
   const under = [
     ...["a", "list", "z"].map((id) => ({ id, over: "root" })),
     ...list.map((id) => ({ id, over: "list" })),
@@ -24,7 +28,7 @@ function scene(list: readonly string[], direction: Direction): Scene {
   const ids = ["root", ...under.map(({ id }) => id)];
   return {
     data: {
-      nodes: ids.map((id) => ({ id, type: "term", label: `Name of ${id}` })),
+      nodes: ids.map((id) => ({ id, type, label: `Name of ${id}` })),
       edges: under.map(({ id, over }) => ({ source: over, target: id })),
     },
     graphStyle: { nodeTypes: { term: { box: {} } } },
@@ -39,12 +43,12 @@ function gone(
   after: readonly string[],
   seen: readonly string[],
   direction: Direction,
-  drag?: string,
+  { drag, type }: { drag?: string; type?: string } = {},
 ) {
   const positions = new Positions();
-  const first = laid(scene(before, direction), positions).places;
+  const first = laid(scene(before, direction, type), positions).places;
   if (drag) positions.move(drag, { x: 5000, y: 5000 });
-  const next = scene(after, direction);
+  const next = scene(after, direction, type);
   // `laid` gives it all but what is in view
   let given = positions.seen;
   Object.defineProperty(positions, "seen", {
@@ -107,7 +111,7 @@ test.each(
           "come above, without the parent, a row",
           LATE,
           ALL,
-          ["p20", "p21"],
+          ["p20", "p21", "z0"],
           "p21",
         ],
         [
@@ -136,5 +140,13 @@ test("the parent comes to the rows that were in view, where none of them is left
 });
 
 test("a child that was dragged away holds nothing", () => {
-  expect(gone(FEW, ALL, ["p1", "p6"], "LR", "p6")("p1")).toEqual(STAYS);
+  expect(gone(FEW, ALL, ["p1", "p6"], "LR", { drag: "p6" })("p1")).toEqual(
+    STAYS,
+  );
+});
+
+test("in a graph without boxes the parent stays, whatever is in view", () => {
+  const way = gone(FEW, ALL, ["p1", "p6"], "LR", { type: "dot" });
+  expect(way("list")).toEqual(STAYS);
+  expect(way("p6")).not.toEqual(STAYS);
 });
