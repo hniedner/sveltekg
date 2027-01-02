@@ -4,8 +4,8 @@
 import type { Rgb } from "./colours.ts";
 import { AGAIN } from "./edge-look.js";
 import { cornersOf } from "./layout/line.js";
-import { pointsOf } from "./edge-line.js";
-import type { DrawnEdge, DrawnGraph } from "./graph.ts";
+import { isAside, pointsOf } from "./edge-line.js";
+import type { DrawnEdge, DrawnGraph, Ranks } from "./graph.ts";
 import type { Place } from "./layout/place.ts";
 
 /** How much of a line is in common with others, as shares of its length from each of its ends */
@@ -29,15 +29,16 @@ interface Stem extends Piece {
 }
 
 const ofRanks = (
-  { along, from, to, aside }: NonNullable<DrawnEdge["ranks"]>,
+  ranks: Ranks,
   end: End,
   at: Place,
   other: Place,
 ): Stem | undefined => {
+  const { along, from, to, lean } = ranks;
   const run = other[along] - at[along];
   const part = end === "source" ? from : 1 - to;
-  // One beside others with both its ends is a line of its own
-  if (aside !== 0 || part <= 0) return undefined;
+  // One beside others with both its ends is a line of its own, and one that leans is straight nowhere
+  if (isAside(ranks) || lean || part <= 0) return undefined;
   return { way: `${along} ${Math.sign(run)}`, long: part * Math.abs(run) };
 };
 

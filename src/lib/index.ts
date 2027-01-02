@@ -40,6 +40,7 @@ export type {
   NodeBox,
   NodeRule,
   LineKind,
+  LinePath,
   NodeShape,
   NodeStyle,
   ResolvedLayout,

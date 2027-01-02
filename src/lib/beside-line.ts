@@ -1,6 +1,6 @@
 // Where a name leaves its line to be seen, and the places beside the line for one that does not.
 import { middleOf, pointsOf } from "./edge-line.js";
-import type { DrawnEdge, DrawnGraph } from "./graph.ts";
+import type { DrawnEdge, DrawnGraph, Ranks } from "./graph.ts";
 import { boxAt, passes, sideOf, type Box as Bounds } from "./layout/boxes.js";
 import type { Place } from "./layout/place.ts";
 import type { Sides } from "./names/choice.ts";
@@ -159,8 +159,11 @@ const outOf = (
   Math.max(
     (Math.abs(curvature) / 2) * far(a, b),
     Math.abs(round * (a.y - b.y)),
-    Math.abs(ranks?.aside ?? 0) * far(a, b),
+    (ranks ? widthOf(ranks) : 0) * far(a, b),
   );
+
+const widthOf = ({ aside, beside = { along: 0, over: 0 } }: Ranks) =>
+  Math.max(Math.abs(aside), Math.hypot(beside.along, beside.over));
 
 function boundsOf(a: Place, b: Place, edge: DrawnEdge): Bounds {
   const out = outOf(a, b, edge);

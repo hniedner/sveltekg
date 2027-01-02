@@ -7,6 +7,7 @@ import type {
   GraphEdge,
   GraphNode,
   LineKind,
+  LinePath,
   NodeShape,
   NodeStyle,
   SomeOf,
@@ -29,6 +30,8 @@ export const NODE: NodeStyle = {
 export const EDGE: EdgeStyle = {
   color: "#6b7280",
   width: 2,
+  // As the layout has it
+  path: undefined,
   curved: false,
   line: "solid",
 };
@@ -54,6 +57,12 @@ const LINES: ReadonlySet<unknown> = new Set<LineKind>([
   "dashed",
   "dotted",
 ]);
+const PATHS: ReadonlySet<unknown> = new Set<LinePath>([
+  "straight",
+  "curved",
+  "horizontal",
+  "vertical",
+]);
 
 // An application may read a style from data it did not check, so a field's type is no proof of its value
 // No colour is as long as what somebody may have given for one
@@ -78,6 +87,7 @@ const USABLE: Readonly<Record<string, (value: unknown) => boolean>> = {
   borderColor: isColor,
   borderWidth: isSize,
   width: isUpTo(WIDEST),
+  path: (value) => isShort(value) && PATHS.has(value),
   curved: (value) => typeof value === "boolean",
   line: (value) => isShort(value) && LINES.has(value),
   // Of a kind of edge alone, and so in no style with all its fields

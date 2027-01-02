@@ -27,11 +27,13 @@ import {
   paneExample,
   pictureExample,
   pointedTable,
+  styleExample,
 } from "../../test/doc-fragments.ts";
 import dagre from "../../test/doc-stand-ins/dagre.ts";
 import { ANNOUNCER_STYLE } from "../../test/doc-stand-ins/kit-vite.ts";
 import { drawings } from "../../test/drawn-graph.ts";
-import type { GraphEdge, GraphNode } from "./index.ts";
+import type { GraphEdge, GraphNode, GraphStyle } from "./index.ts";
+import { resolveStyles } from "./style.ts";
 import type { shortShaders } from "./vite.ts";
 
 const dir = folder("doc-examples");
@@ -198,6 +200,44 @@ const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
       const [plague] = await asText();
       expect(plague).toMatch(/Plague.*does not have the finding.*Rash/);
       expect(stage.styled().edges[0].mark).toBe("struck");
+    },
+  ],
+  [KEYS.ways]: [
+    "the products stand beside the mills, a line goes level to them, and one that replaces another is dashed and curved",
+    async (key) => {
+      const nodes = [
+        { id: "mill", label: "Mill", type: "mill" },
+        { id: "old", label: "Old mill", type: "mill" },
+        { id: "flour", label: "Flour", type: "product" },
+      ];
+      const edges = [
+        { source: "mill", target: "flour" },
+        { source: "mill", target: "old", type: "replaces" },
+      ];
+      const stage = await mounted(codeOf(key), { nodes, edges });
+      await vi.dynamicImportSettled();
+      flushSync();
+      const [old, flour] = [stage.spot("old")!, stage.spot("flour")!];
+      expect(flour.x).toBeGreaterThan(old.x + 80);
+      expect(stage.styled().edges).toMatchObject([
+        { path: "horizontal", line: "solid" },
+        { path: "curved", line: "dashed" },
+      ]);
+    },
+  ],
+  [KEYS.wayOfAll]: [
+    "`path` for all edges counts over `curved` of one type, and not over a `path` of one",
+    async () => {
+      const graphStyle = await load<GraphStyle>(styleExample(), "ts");
+      const edges = ["replaces", "follows", "other"].map((type) => ({
+        ...{ source: "a", target: "b", type },
+      }));
+      const styles = resolveStyles({ nodes: [], edges }, { graphStyle });
+      expect(styles.edges.map(({ path }) => path)).toEqual([
+        "horizontal",
+        "curved",
+        "horizontal",
+      ]);
     },
   ],
   [KEYS.boxes]: [
