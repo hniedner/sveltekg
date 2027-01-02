@@ -12,7 +12,7 @@ A node with many edges that lead away from it now shows far more of its neighbou
 - Now: Where the row has no room for its names, its nodes stand in the two columns beside the middle, as they did before when their edges led to the middle. A few of them stay above the middle nearly always. Where a view has room for a single column only, as on a phone, up to eight stay above the middle, and more than eight stand below it with the others. Where the columns would be very crowded, the former picture stays.
 - When a graph grows until its row is too long, the row goes into the columns once, shared between both sides. The other nodes keep their side, and the neighbours of the middle among them their order. The graph is shown whole. The nodes stay in the columns when the graph shrinks again, until it is laid out anew.
 - Who notices: Readers of a `radial` graph, also one that `auto` chose, whose middle leads to several nodes, and where the application names no `hierarchyTypes`.
-- What to do: Nothing as a rule. To keep what the middle leads to above it, name the types of those edges in `layoutOptions.hierarchyTypes`. This holds for up to 40 nodes above the middle, if no more than these hang on them. An edge without a type has the empty text as its type.
+- What to do: If you draw a hierarchy with `radial`, name the types of its edges in `layoutOptions.hierarchyTypes`, for example `["is_a"]`: parents then stay above the middle as before, also where many of their names have no room. Otherwise nothing. This holds for up to 40 nodes above the middle, if no more than these hang on them. An edge without a type has the empty text as its type.
 
 **Names of neighbours that are joined both ways**
 
@@ -54,7 +54,7 @@ A node with many edges that lead away from it now shows far more of its neighbou
 
 - Those of 0.6.0 still hold.
 - Once the long row of a growing graph has gone into the columns, new nodes all join the same side. In a low view, or from about 35 neighbours on, one more node can then leave many names without room, also more than with the row. They come back when the graph is laid out anew, for example with `relayout()`, or with more height.
-- With about 30 to 40 neighbours that the middle leads to, the long row can stay although the columns would show more names, most often on a phone or in a low view. Two examples: with 40 neighbours in a view 800 by 384 pixels, 18 of 41 names are shown and not all, and with 36 on a phone, 9 of 37 and not all. `hierarchyTypes: []` in `layoutOptions` puts them into the columns all the same.
+- With about 30 to 40 neighbours that the middle leads to, and in a very low view with fewer, the long row can stay although the columns would show more names. Neighbours that lead to the middle do not count here. Two examples: with 40 neighbours in a view 800 by 384 pixels, 18 of 41 names are shown and not all, and with 36 on a phone, 9 of 37 and not all. `hierarchyTypes: []` in `layoutOptions` puts them into the columns all the same.
 - If a graph is hidden while you call `flyTo` or `fitNodes`, and those nodes leave it before it is shown, the view can stand at their empty place. "Show the whole graph" or `fit()` brings the others back.
 - New nodes that come between those of a row can stand close together there, with some names left out, until the graph is laid out anew.
 
