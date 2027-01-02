@@ -8,7 +8,6 @@
 // here, or another one to take at the end, and never a second path, an `if`, a loop or an early `return`.
 import type { EdgePath } from "sigma/rendering";
 import type { DrawnEdge } from "./graph.ts";
-import { PARTS, SLOWEST } from "./head-room.js";
 
 // Of t, that a corner of a line that goes round takes: three of them
 const STEP = 1 / 24;
@@ -98,11 +97,11 @@ float one_ranks_along(float t, vec2 way) {
   float run = one_level(way);
   vec3 parts = one_ranks_parts(way);
   float whole = parts.x + parts.y + parts.z;
-  float start = parts.x > 0.0 ? ${PARTS.start} : 0.0;
+  float start = parts.x > 0.0 ? 0.04 : 0.0;
   float part = parts.z / whole;
-  float even = min(part, max(${PARTS.even}, v_rankEven));
+  float even = min(part, max(0.4, v_rankEven));
   ${/* No more of t than there is of the line: with a little of it on none at all the line would have a gap there */ ""}
-  float end = even + min(${PARTS.change}, part - even);
+  float end = even + min(0.04, part - even);
   ${/* In the first part, in the last, evenly at its end, and in the bent one */ ""}
   float first = v_rankFrom * t / max(start, 0.000001);
   float left = 1.0 - t;
@@ -113,8 +112,8 @@ float one_ranks_along(float t, vec2 way) {
   float p = (t - start) / share;
   float q = p * (1.0 - p);
   ${/* The steeper it is, the more it turns at its ends */ ""}
-  float slow = clamp(run * bent / parts.y, ${SLOWEST}, 1.0);
-  float fast = v_rankHurried > 0.0 ? v_rankHurried : parts.z > 0.0 ? slow : clamp(whole * share / (run * bent), 0.1, 1000.0);
+  float slow = clamp(run * bent / parts.y, 0.2, 1.0);
+  float fast = parts.z > 0.0 ? slow : clamp(whole * share / (run * bent), 0.1, 1000.0);
   float between = v_rankFrom + bent * (p * p + slow * q) / (1.0 + (slow + fast - 2.0) * q);
   return t < start ? first : left < end ? last : between;
 }
@@ -195,7 +194,6 @@ export const ONE = {
   rankTo: ({ ranks }: DrawnEdge) => ranks?.to ?? 1,
   rankEven: ({ ranks }: DrawnEdge) => ranks?.even ?? 0,
   rankLean: ({ ranks }: DrawnEdge) => ranks?.lean ?? 0,
-  rankHurried: ({ ranks }: DrawnEdge) => ranks?.hurried ?? 0,
   besideAlong: ({ ranks }: DrawnEdge) => ranks?.beside?.along ?? 0,
   besideOver: ({ ranks }: DrawnEdge) => ranks?.beside?.over ?? 0,
   rankAside: ({ ranks }: DrawnEdge) => ranks?.aside ?? 0,

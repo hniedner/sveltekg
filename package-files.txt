@@ -108,8 +108,6 @@ package/dist/ground.d.ts
 package/dist/ground.js
 package/dist/hand.d.ts
 package/dist/hand.js
-package/dist/head-room.d.ts
-package/dist/head-room.js
 package/dist/in-view.d.ts
 package/dist/in-view.js
 package/dist/index.d.ts

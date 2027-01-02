@@ -101,7 +101,7 @@ float dashes_even() {
   float passed = v_zoneT * ${SEGMENTS}.0;
   float each = v_t / max(passed, 0.0001);
   float from = floor(passed);
-  bool isStretched = v_kind > 1.5 || v_rankHurried > 0.0 || from < 2.0 || abs((from + 0.5) * each - 0.98 + max(0.4, v_rankEven)) < 0.04;
+  bool isStretched = v_kind > 1.5 || from < 2.0 || abs((from + 0.5) * each - 0.98 + max(0.4, v_rankEven)) < 0.04;
   if (v_kind < 0.5 || !isStretched) return dashes_far(v_t, v_source, v_target);
   return mix(
     dashes_far(from * each, v_source, v_target),

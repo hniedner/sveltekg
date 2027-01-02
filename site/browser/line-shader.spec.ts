@@ -250,7 +250,8 @@ for (const [what, { edge, line }] of Object.entries(LINES))
     }
   });
 
-// Of a box 36 high that the line comes to: how long the head is that the library draws from its side on
+// Of a box 36 high that the line comes to: how long the head is that the library draws from its side on, and how far the
+// line at its base leads past its tip
 function headAt(
   { places, long }: Awaited<ReturnType<typeof drawn>>,
   [x, y]: Spot,
@@ -267,7 +268,12 @@ function headAt(
     return [a[0] + share * (b[0] - a[0]), a[1] + share * (b[1] - a[1])];
   };
   const tip = last + before / (before - after);
-  return between(at(tip), at(tip - (STEPS * head) / long));
+  const base = tip - (STEPS * head) / long;
+  const turned = (from: Spot, to: Spot) =>
+    Math.atan2(to[1] - from[1], to[0] - from[0]);
+  const off =
+    turned(at(base - 0.5), at(base + 0.5)) - turned(at(base), at(tip));
+  return { length: between(at(base), at(tip)), bend: 1 - Math.cos(off) };
 }
 
 const boxed = (x: number, y: number, w: number) => ({
@@ -292,10 +298,12 @@ for (const [one, other] of [
           ...([0, HEAD] as const),
         );
         const line = await drawn(page, { path: "ranks", ranks }, [[0, 0], to]);
-        const length = headAt(line, to, other / 2, HEAD);
+        const { length, bend } = headAt(line, to, other / 2, HEAD);
         const at = `gap ${gap}, height ${high}`;
         expect.soft(length, at).toBeGreaterThan(8);
         expect.soft(length, at).toBeLessThan(12);
+        // From here on the library draws the line anew, towards a straight one from node to node
+        expect.soft(bend, at).toBeLessThan(0.035);
       }
   });
 
