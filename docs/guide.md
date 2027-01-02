@@ -553,7 +553,7 @@ told to `ondataissue`. The package does not test or maintain other layouts.
 ## State and events
 
 The application owns the state and passes it in: `selected` (ids; a node that is out of sight stays so, and `fitNodes` or `flyTo` brings it into view), `spotlight` (the id of a node: all but it and its
-neighbours is muted), `pointedNode` (the id of a node that looks as if the pointer were over it), `showNode` and `showEdge` (what they hide keeps its place; they answer true or false at once, and protect nothing, since the page has all the data). It hears of `onnodeclick`,
+neighbours is muted; or a list of ids: all but these nodes and the lines among them is muted), `pointedNode` (the id of a node that looks as if the pointer were over it), `showNode` and `showEdge` (what they hide keeps its place; they answer true or false at once, and protect nothing, since the page has all the data). It hears of `onnodeclick`,
 `onnodedblclick` and `onbackgroundclick`. The second argument of a click on a node says whether it is `additive`, with Ctrl, Cmd or Shift: for a selection of several. On a Mac a click with Ctrl is the secondary one, which asks for a menu: there it is Cmd or Shift. A node can be dragged and stays there until the next layout, unless `draggable={false}`. `controls={false}` takes the buttons to zoom away,
 and `controls="below"` puts them in a line under the drawing, where they cover nothing.
 
@@ -658,7 +658,8 @@ There are exceptions, where the picture takes another form and the graph is show
 | In view               | call `fitNodes(ids)` with the change                    | happens by itself, or `fit()` if the view has been moved                                                       |
 | On the way back       | the picture is as before; call `fit()` to see all of it | the graph has grown, and its picture is another one than before; `relayout()` makes it as if it were the first |
 
-To point the neighbours out and leave the rest there, `spotlight` is enough.
+To point the neighbours out and leave the rest there, `spotlight` is enough. To keep a whole way in sight, as from a node up to
+the top of a `hierarchy`, give it the ids of all nodes on that way.
 
 **Another data set.** When two or more nodes are in both, as in another extract of the same terminology, the graph takes it for
 one that has grown or shrunk, and keeps its picture and the layout that `auto` has chosen. Call `relayout()` in the same step as

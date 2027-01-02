@@ -1627,9 +1627,10 @@ nothing: the page has all the data, and `GraphSearch` finds what is in its own `
 
 ##### spotlight?
 
-> `optional` **spotlight?**: `string`
+> `optional` **spotlight?**: `string` \| readonly `string`[]
 
-The id of a node: all but it, its neighbours and the edges among them is muted
+The id of a node: all but it, its neighbours and the edges among them is muted. Or a list of ids: all but these nodes
+and the edges among them is muted, as for the way from one node to another
 
 ##### typeLabels?
 

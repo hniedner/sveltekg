@@ -48,6 +48,23 @@ test.each([
   },
 );
 
+test.each([
+  [["d", "c", "a"], "b e", [true, true, false, false, true]],
+  [["b"], "a c d e", [true, true, true, true, true]],
+  [["b", "nobody"], "a c d e", [true, true, true, true, true]],
+  [["nobody"], "", [false, false, false, false, false]],
+  [[], "", [false, false, false, false, false]],
+])(
+  "a spotlight on the list %j keeps these nodes and the edges among them, and no neighbours",
+  (spotlight, muted, edges) => {
+    const states = nodeStates(data, { spotlight });
+    expect(which(states, "muted")).toBe(muted);
+    const there = data.nodes.filter(({ id }) => spotlight.includes(id));
+    expect(which(states, "spotlit")).toBe(there.map(({ id }) => id).join(" "));
+    expect(edgeMuted(data, spotlight)).toEqual(edges);
+  },
+);
+
 test("told from a crowd are the selected nodes and the one in the spotlight, and no other", () => {
   const told = (marks: Parameters<typeof nodeStates>[1]) =>
     singlesOf(nodeStates(data, marks));

@@ -83,8 +83,11 @@ export interface GraphViewProps<
   ondataissue?: ((issue: DataIssue<Node, Edge>) => void) | undefined;
   /** The ids of the nodes drawn as selected. The application owns the selection: a click changes nothing by itself */
   selected?: readonly string[] | undefined;
-  /** The id of a node: all but it, its neighbours and the edges among them is muted */
-  spotlight?: string | undefined;
+  /**
+   * The id of a node: all but it, its neighbours and the edges among them is muted. Or a list of ids: all but these nodes
+   * and the edges among them is muted, as for the way from one node to another
+   */
+  spotlight?: string | readonly string[] | undefined;
   /**
    * The id of a node that looks as if the pointer were over it, for one that is pointed at in another view. It mutes
    * nothing, moves no view and is not told to `onnodepoint`. An id that is unknown or hidden shows nothing
