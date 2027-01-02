@@ -146,17 +146,28 @@ How an edge is drawn
 
 The colour of its line and arrow
 
-##### curved
+##### ~~curved?~~
 
-> `readonly` **curved**: `boolean`
+> `readonly` `optional` **curved?**: `boolean`
 
-Parallel edges are always curved apart
+Whether it is bent to one side. `path` goes before it
+
+###### Deprecated
+
+Say `path: "curved"`
 
 ##### line
 
 > `readonly` **line**: [`LineKind`](#linekind)
 
 The head of its arrow is whole in each, and a loop is always solid
+
+##### path?
+
+> `readonly` `optional` **path?**: [`LinePath`](#linepath)
+
+The way of its line, which goes before that of the layout. Without it an edge runs as its layout has it. A chosen way
+goes round no node
 
 ##### width
 
@@ -2305,6 +2316,16 @@ readonly `Node`[]
 > **LineKind** = `"solid"` \| `"dashed"` \| `"dotted"`
 
 The kind of an edge's line
+
+***
+
+### LinePath
+
+> **LinePath** = `"straight"` \| `"curved"` \| `"horizontal"` \| `"vertical"`
+
+The way of an edge's line. `"straight"` is straight, and bends round nothing. `"curved"` is bent to one side. `"horizontal"`
+leaves a node level at the side that faces the other one and comes to that level, and `"vertical"` does so from above to
+below or the other way. Where the two nodes leave no room for that between them, these two go over into a straight line
 
 ***
 

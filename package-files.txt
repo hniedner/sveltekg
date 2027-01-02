@@ -86,6 +86,8 @@ package/dist/edge-line.d.ts
 package/dist/edge-line.js
 package/dist/edge-look.d.ts
 package/dist/edge-look.js
+package/dist/facing.d.ts
+package/dist/facing.js
 package/dist/find-edges.d.ts
 package/dist/find-edges.js
 package/dist/find.d.ts

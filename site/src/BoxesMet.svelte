@@ -216,6 +216,42 @@
       },
       { pointedEdge: "c" },
     ],
+    // Two boxes that the application has placed, and a line that it has chosen the way of
+    way: () => [
+      {
+        nodes: [
+          box("Organ", [0, 0]),
+          { ...box("Part", [400, 160]), id: "blue", type: "pale" },
+        ],
+        edges: [{ id: "e", source: "red", target: "blue" }],
+        graphStyle: {
+          nodeTypes: {
+            red: { color: "#d00000", borderWidth: 0, box: {} },
+            pale: { color: "#0000d0", borderWidth: 0, box: {} },
+          },
+          edge: { color: "#00a000", width: 4, path: "horizontal" },
+        },
+        onedgeclick: ({ id }) => (document.title = `Clicked ${id}`),
+      },
+    ],
+    // A line from a node to itself, whose way is chosen, and then is not
+    loop: () => {
+      const looped = (path?: "horizontal"): Given => ({
+        graphStyle: {
+          nodeTypes: { blue: { color: "#0000d0", size: 20 } },
+          edge: { color: "#00a000", width: 4, path },
+        },
+      });
+      return [
+        {
+          nodes: [dot("blue", [0, 0]), ...ENDS],
+          edges: [{ id: "e", source: "blue", target: "blue" }],
+          ...looped("horizontal"),
+          onedgeclick: ({ id }) => (document.title = `Clicked ${id}`),
+        },
+        looped(),
+      ];
+    },
     // The first arrow key goes to the box
     keys: () => [
       {
