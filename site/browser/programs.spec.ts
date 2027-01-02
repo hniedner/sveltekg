@@ -84,11 +84,11 @@ test("the programs that a drawing is given with its first dashed line are made s
   await expect.poll(async () => (await counted()).begun).toBeGreaterThan(1);
   const late = await counted();
   expect(late.atFirstWait).toBe(late.begun);
-  // What stood in for the browser's own ways of making programs has gone again
+  // What stood in for the browser's own ways of making programs has gone again, but for how exactly they read
   const left = await page.evaluate(() =>
     Object.keys(document.querySelector("canvas")!.getContext("webgl2")!),
   );
-  expect(left).toEqual([]);
+  expect(left).toEqual(["shaderSource"]);
 });
 
 // Run in the page before it opens
@@ -124,4 +124,20 @@ test("the lines of edges are one path in all programs, none of which is so long 
   expect(Math.max(...sources.map(({ length }) => length))).toBeLessThan(
     LONGEST,
   );
+});
+
+test("where nodes stand is read as it was written: no program leaves that to the browser, which may round it to some pixels", async ({
+  page,
+}) => {
+  await page.addInitScript(keepSources);
+  await page.goto("/");
+  const drawing = page.getByRole("img", { name: /^Anatomy sample: / });
+  await expect.poll(() => look(drawing)).toMatchObject({ anywhere: true });
+  const sources = await page.evaluate(
+    () => (window as unknown as { sources: string[] }).sources,
+  );
+  const reading = sources.filter((source) => source.includes("sampler2D"));
+  expect(reading.length).toBeGreaterThan(0);
+  const firsts = reading.map((source) => /.*sampler2D.*/.exec(source)![0]);
+  expect(new Set(firsts)).toEqual(new Set(["precision highp sampler2D;"]));
 });

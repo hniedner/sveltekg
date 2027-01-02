@@ -15,6 +15,12 @@ export interface Look {
   readonly zoom: number;
 }
 
+/**
+ * Where the view is to begin in a graph that is higher than it, or as near to `held` as it may go on, which was the place in
+ * its middle. Of one that is not it has the whole
+ */
+export type Begins = (held?: Place) => Partial<CameraState>;
+
 /** As if the camera were there */
 export function lookOf(sigma: Seen, cameraState: CameraState): Look {
   const seen = { cameraState };

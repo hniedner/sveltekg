@@ -31,14 +31,53 @@
     ];
   };
   const first = has("low") ? 4 : 40;
+  // Groups under one root, of which the second, blue, shows 8 of its 60 and a node that stands for the others. Its eighth
+  // is red and the root green
+  const grouped = (isOpen: boolean): [GraphNode[], GraphEdge[]] => {
+    const under = (group: string, size: number, type = "term") => [
+      { id: group, label: `Concepts that ${group}`, type, over: "root" },
+      ...Array.from({ length: size }, (_, i) => ({
+        ...{ id: `${group}${i}`, label: `${NAME} ${i}`, over: group },
+        type: type === "blue" && i === 7 ? "red" : "term",
+      })),
+    ];
+    const rest = {
+      id: "more",
+      label: "52 more",
+      type: "term",
+      over: "are in the list",
+    };
+    const below = [
+      ...[
+        ...(hasFirst ? under("come first", 2) : []),
+        ...under("are in the list", isOpen ? 60 : 8, "blue"),
+      ],
+      // Two further ranks, the last one teal
+      ...(isDeep
+        ? [
+            { id: "d1", label: NAME, type: "term", over: "are in the list0" },
+            { id: "d2", label: NAME, type: "teal", over: "d1" },
+          ]
+        : []),
+      ...[...(isOpen ? [] : [rest]), ...under("come last", isLonger ? 20 : 12)],
+    ];
+    return [
+      [{ id: "root", label: "All of them", type: "green" }, ...below],
+      below.map(({ id, over }) => ({ source: over, target: id })),
+    ];
+  };
 
   let count = $state(first);
   let of = $state("");
   let isLong = $state(false);
+  let isOpen = $state(has("opened"));
+  let isLonger = $state(false);
+  let hasFirst = $state(true);
+  let isDeep = $state(false);
   let isContent = $state(!has("plain"));
   let isHidden = $state(has("hidden"));
   let isNarrow = $state(has("narrow"));
-  const made = $derived(tree(count, of));
+  const made = $derived(has("list") ? grouped(isOpen) : tree(count, of));
   const parts = $derived(has("parts") ? tree(6, "other ") : [[], []]);
   const nodes = $derived(
     [...made[0], ...parts[0]].map((node) =>
@@ -75,6 +114,11 @@
   const buttons: [string, () => void][] = [
     ["More", () => (count += 1)],
     ["Few", () => (count = 4)],
+    ["Open", () => (isOpen = true)],
+    ["Close", () => (isOpen = false)],
+    ["Deep", () => (isDeep = !isDeep)],
+    ["First", () => (hasFirst = !hasFirst)],
+    ["Last", () => (isLonger = true)],
     ["Longer", () => (isLong = true)],
     ["Other", () => ((of = "second "), (count = 50))],
     ["Narrow", () => (isNarrow = true)],
@@ -104,6 +148,8 @@
       nodeTypes: {
         term: { color: "#808080", ...(box && { box }) },
         red: { color: "#d00000", ...(box && { box }) },
+        teal: { color: "#00a0a0", ...(box && { box }) },
+        green: { color: "#00a000", ...(box && { box }) },
         blue: { color: "#0000d0", ...(box && { box }) },
       },
     }}

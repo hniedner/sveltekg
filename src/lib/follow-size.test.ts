@@ -98,3 +98,28 @@ test("once a size is at rest the names are told, and it is they who have the gra
   await vi.waitFor(() => expect(done).toEqual(["names", "fitted"]));
   end();
 });
+
+test("the first size of an element that had none has the graph fitted into it at once, before the picture, and the next ones at rest", () => {
+  const { resize } = screen();
+  const done: string[] = [];
+  const element = document.createElement("div");
+  let side = 0;
+  for (const name of ["clientWidth", "clientHeight"])
+    Object.defineProperty(element, name, { get: () => side });
+  const end = followSize(
+    { resize: () => undefined, refresh: () => done.push("picture") },
+    { resized: () => done.push("fitted") },
+    { sight: () => undefined } as never,
+    element,
+    { sample: document.createElement("span"), rest: () => undefined },
+  );
+  resize();
+  expect(done).toEqual([]);
+  side = 100;
+  resize();
+  expect(done.splice(0)).toEqual(["fitted", "picture"]);
+  side = 200;
+  resize();
+  expect(done).toEqual(["picture"]);
+  end();
+});

@@ -598,7 +598,8 @@ the ranks side by side, all nodes stand in one column, each some steps in under 
 another of its parents may stand further down there.
 
 A graph that grows or shrinks keeps its picture, also where its nodes and edges come in another order, as long as at least two of its nodes stay: else it is another graph, which is laid out from the start. `hierarchy` and `radial` are laid out again around the node that got the most
-new neighbours, or else lost the most: it stays where it is, and the others glide to their places. `force` settles from
+new neighbours, or else lost the most: it stays where it is, and the others glide to their places. In a `hierarchy` of boxes the rows in view stay instead:
+the last one under that node that stands before all that came or went, so that new rows follow below. If none of those is in view, as where a group comes back above the others, the node itself stays, or else another row in view. Of a list that is closed with nothing left in view its parent comes there. `force` settles from
 where the nodes are. In `radial` what ranks above the middle stays in its rows when the graph grows, however many come: where a
 parent is opened and its children crowd one row, call `relayout()`, or make that parent the `center`. Under `concentric` and `grid` the nodes stay, and new ones go near their neighbours. `relayout()` lays
 all out from the start. While `force` settles for the first time, nodes that are added start it again, so pass a graph that
@@ -1404,12 +1405,15 @@ the drawing has the height that all of it needs at 1:1, so you reckon nothing. A
 its width allows:
 
 - **The limit** is `--skg-max-height`, a length as `600px` or `70vh`, and 80 % of the window by default, also where you set what is no length, as `none` or a percentage. For no limit set a large length. A graph that needs more begins
-  at its top, at 1:1 or as large as its width allows, and the user moves the view. The button that shows the whole graph, and `fit()`, show all of it smaller.
+  at 1:1 or as large as its width allows, with its root at the middle of the height, or as near to that as the graph reaches: with `TB` that is its top. Where no node, or more than one, stands
+  under no other, it begins at its top. The user moves the view. The button that shows the whole graph, and `fit()`, show all of it smaller.
 - On a phone keep the limit well under the height of the screen, so that there is page beside the drawing to scroll by. With
   `gestures="shared"` one finger scrolls the page, also from the drawing, and two fingers move the view.
-- The height follows the graph: names that get longer, nodes that come and go. The page below moves with it, once for each change. A view that
-  nobody has moved goes back to the whole or to the top then. One that the user has moved keeps its zoom: where nodes come or go, the node whose
-  neighbours changed stays in its place, and where the height alone changes, what is at the upper edge. To show new nodes call `fitNodes` or `flyTo`.
+- The height follows the graph: names that get longer, nodes that come and go. The page below moves with it, once for each change.
+- **What the reader looks at stays** where nodes come or go, whether they have moved the view or not. Where only names change, the middle of the graph stays. When the rest of a long list comes, the
+  rows that were there stay where they are on the screen and the new ones follow below. When a group comes back above the others, the node it hangs by stays, if that is in view. A view that the user has moved keeps its zoom. One that nobody has moved has all of the width in it, so its letters get smaller when wide ranks come; it shows nothing beyond the graph, and the
+  whole again where there is room for it. After `fit()` it shows the whole at each change. To show new nodes call `fitNodes` or `flyTo`, and for the beginning `relayout()`.
+- A printed page shows the part of the graph that is in view: for all of it print a picture of `toPng({ whole: true })`.
 - Nodes that are hidden count for the height, since they keep their places.
 - Until the graph is laid out, and on a server's page, the height is `--skg-height`. Set that near to what you expect, and the page moves less
   when the graph comes.

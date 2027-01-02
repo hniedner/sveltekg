@@ -20,10 +20,15 @@ export const followSize = (
   element: HTMLElement,
   { sample, rest }: Pick<ReturnType<typeof labels>, "sample" | "rest">,
 ) => {
+  // Hidden until now: nobody is to see the graph as it was for no size
+  const isNone = () => element.clientWidth * element.clientHeight === 0;
+  let isNew = isNone();
   const each = () => {
     // By itself it leaves the canvases as they are where only the pixels of the screen have changed (4.1.2)
     sigma.resize(true);
     sight();
+    if (isNew && !isNone()) resized();
+    isNew &&= isNone();
     sigma.refresh();
   };
   const calm = () => rest(resized);

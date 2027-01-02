@@ -2,10 +2,10 @@
 import type { CameraState } from "sigma/types";
 import { fitter, unitOf, type Reach } from "./fit-some.js";
 import type { Keys } from "./graph.ts";
-import type { Places } from "./layout/place.ts";
+import type { Place, Places } from "./layout/place.ts";
 import { WHOLE } from "./measure.js";
 import type { Mover } from "./mover.ts";
-import { keeper, lookOf, type Look } from "./keep.js";
+import { keeper, lookOf, type Begins, type Look } from "./keep.js";
 import { middleOf, zoomOf } from "./room.js";
 import type { Scaled, Seen } from "./view.ts";
 
@@ -13,14 +13,20 @@ import type { Scaled, Seen } from "./view.ts";
 const SHORT = 15;
 
 // Where the view begins may be another place than the whole, of a graph that is higher than it
-function homeOf(first: () => Partial<CameraState>, limit: Scaled["limit"]) {
+function homeOf(first: Begins, limit: Scaled["limit"]) {
   let isFirst = false;
+  // What was in its middle when the graph changed: there it stays
+  let held: Place | undefined;
   return {
     begin(this: void, isNew: boolean) {
       isFirst = isNew;
+      held = undefined;
+    },
+    hold(this: void, { middle }: Look) {
+      held = middle;
     },
     home(this: void) {
-      const to = isFirst ? first() : WHOLE;
+      const to = isFirst ? first(held) : WHOLE;
       // The limit may be that of the graph before
       if (to !== WHOLE) limit(to.ratio);
       return to;
@@ -48,7 +54,7 @@ function follower(
   sigma: Seen,
   { jump, glide }: Mover,
   measured: Scaled,
-  { begin, home }: ReturnType<typeof homeOf>,
+  { begin, hold, home }: ReturnType<typeof homeOf>,
 ) {
   let shown: Places = new Map();
   // Since the graph was first shown whole
@@ -69,6 +75,7 @@ function follower(
     /** Shows it whole again, on a glide from what is seen of it now unless it is to be still */
     back(this: void, places: Places, still?: boolean) {
       const look = lookOf(sigma, sigma.getCamera().getState());
+      hold(look);
       whole(places);
       if (still) measured.limit();
       else glideFrom(look);
@@ -289,7 +296,7 @@ export function sender(
   moves: Mover,
   measured: Scaled,
   reach: Reach,
-  first: () => Partial<CameraState> = () => WHOLE,
+  first: Begins = () => WHOLE,
 ) {
   const { jump, glide } = moves;
   const goes = follower(sigma, moves, measured, homeOf(first, measured.limit));

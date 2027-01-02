@@ -8,6 +8,7 @@ import { bulgeOf } from "./edge-line.js";
 import { boxOf, type Place, type Places } from "./layout/place.js";
 import { underButtons, withBoxes } from "./box/bounds.js";
 import { measurer, WHOLE, type Ends, type Measured } from "./measure.js";
+import type { Begins } from "./keep.ts";
 import { mover, type Camera } from "./mover.js";
 import { undoable } from "./picture-size.js";
 import { middleOf, withSides } from "./room.js";
@@ -248,7 +249,7 @@ export function view(
   ends: Ends = () => [],
   reach: Reach = () => [],
   buttons: () => Cover | undefined = () => undefined,
-  first?: () => Partial<CameraState>,
+  first?: Begins,
 ): View {
   const camera = sigma.getCamera();
   const measured = scaler(sigma, measurer(sigma), ends, buttons);

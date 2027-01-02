@@ -332,8 +332,9 @@ export class Positions {
     last: State,
     before: GraphData,
     drawn: Arranged,
+    seen?: Seen,
   ): Map<string, Place> {
-    const { glide, state } = glideOf(last, before, drawn, this.#dragged);
+    const { glide, state } = glideOf(last, before, drawn, this.#dragged, seen);
     [this.#glide, this.#state, this.#arrived] = [glide, state, true];
     return state.positions;
   }
@@ -352,9 +353,8 @@ export class Positions {
     const center = middle(active, data, options.center, last.center);
     const next = { ...last, data, center };
     if (RANKED.has(active)) {
-      const dragged = this.#dragged;
-      const drawn = rankedAgain(next, active, options, seen, dragged);
-      return this.#glideFrom(next, last.data, drawn);
+      const drawn = rankedAgain(next, active, options, seen, this.#dragged);
+      return this.#glideFrom(next, last.data, drawn, seen);
     }
     const { state, run } = movedOn(last, next, seen, this.#dragged);
     this.#state = state;
