@@ -5,13 +5,21 @@ import { wholeView } from "../../../test/whole-view.ts";
 const under = (id: string, count: number, first: string) =>
   Array.from({ length: count }, (_, i) => ({ id: `${first}${i}`, over: id }));
 
-test.each(["lead to the middle", "lead away from it"])(
-  "on a phone, where edges %s, the neighbours that many others hang on have their names",
-  (how) => {
+const WAYS = ["lead to the middle", "lead away from it"];
+
+// Rows a little lower than a line of text, and hardly higher than half of one
+test.each(
+  [
+    [9, 12],
+    [20, 20],
+  ].flatMap((many) => WAYS.map((how) => ({ many, how }))),
+)(
+  "on a phone, where edges $how, neighbours that $many others hang on have their names",
+  ({ many: [some, others], how }) => {
     const hung = [
       ...under("m", 10, "n"),
-      ...under("n3", 9, "a"),
-      ...under("n7", 12, "b"),
+      ...under("n3", some, "a"),
+      ...under("n7", others, "b"),
     ];
     const edges = hung.map(({ id, over }) =>
       how === "lead to the middle"
