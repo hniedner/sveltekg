@@ -14,6 +14,10 @@ export const boxFields = ({
     typeof value === "number" && value >= 40 && value <= 400
       ? value
       : undefined,
+  maxLines: (value) =>
+    Number.isInteger(value) && Number(value) >= 1 && Number(value) <= 50
+      ? value
+      : undefined,
   noteBy: (value) =>
     typeof value === "string" && value !== "" ? value : undefined,
   textColor: (value) => kept("color", value),

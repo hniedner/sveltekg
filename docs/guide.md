@@ -200,11 +200,13 @@ and `color`, `borderColor` and `borderWidth` hold as for any node:
 | Field of `box` | What it does                                                                                             |
 | -------------- | -------------------------------------------------------------------------------------------------------- |
 | `maxWidth`     | The widest a box is, in pixels at 1:1 with its padding: 40 to 400, 180 by default                        |
+| `maxLines`     | The most lines that the name may have, 1 to 50; by default as many as it needs, so that it stands whole  |
 | `noteBy`       | A column whose text or number stands on a line of its own under the name, not cut up to 1,000 characters |
 | `textColor`    | The colour of the text, also a pair; by default black or white, whichever stands out more on `color`     |
 
-- The name is broken at white space onto at most 3 lines, and what is over is cut with "…", also a single word that is
-  too wide. The whole of a cut name, up to 1,000 characters, is shown off the box while its node is hovered, selected or current. Where 200 characters follow each other without a space or a slash, only the beginning is shown there too. The graph as text
+- The name is broken at white space. A word that is wider than a line begins on a line of its own and goes on on the next ones, after
+  a "/" or "-" where it has one there. The box gets as high as that needs, for names of up to 1,000 characters. With `maxLines`, what is over is cut with "…" on the last line;
+  a number that must never be cut belongs into `noteBy`. The whole of a cut name, up to 1,000 characters, is shown off the box while its node is hovered, selected or current. Where 200 characters follow each other without a space or a slash, only the beginning is shown there too. The graph as text
   and the button of the keyboard say the whole name, with the note after it; the search goes by the name.
 - A box is as large as its text: `shape` and `size` do nothing for it. A box belongs to a type: `node`, a rule, `states`
   and `nodeStyle` have none. States change its colours and border, never its size.

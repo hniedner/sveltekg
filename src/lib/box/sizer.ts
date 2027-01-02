@@ -30,7 +30,7 @@ function measured(
     const style = checked.of(node);
     if (!style) continue;
     const most = (style.maxWidth ?? WIDTH) - 2 * ACROSS;
-    const name = broken(node.label, width, cut, most);
+    const name = broken(node.label, width, cut, most, style.maxLines);
     const note = style.noteBy === undefined ? undefined : boxes.note(node);
     found.set(node.id, new Box(tools, name, note, width, height));
   }
