@@ -1041,6 +1041,13 @@ test("a view of boxes that glides under a pointer glides on after a picture of t
     const { left, top } = await red();
     const { x, y } = (await drawing.boundingBox())!;
     await page.mouse.move(x + left + 20, y + top + 20);
+    // The graphics card answers what is there in its own time, which the page's clock does not hold
+    await expect
+      .poll(async () => {
+        await page.clock.runFor(100);
+        return events.textContent();
+      })
+      .toContain("point red");
     await page.clock.runFor(1000);
     await page.evaluate(() => (window as unknown as InPage).graph.zoomIn());
     await page.clock.runFor(100);
@@ -1057,7 +1064,6 @@ test("a view of boxes that glides under a pointer glides on after a picture of t
   const taken = await zoomed(true);
   expect(taken.end).toEqual(plain.end);
   expect(taken.end.width).toBeGreaterThan(taken.midway.width);
-  expect(plain.told).toContain("point red");
   expect(taken.told).toBe(plain.told);
 });
 
@@ -1117,4 +1123,26 @@ test("the names beside dots are whole in the picture of a graph with boxes, as l
     return inked(dots.left - 70) || inked(dots.left + dots.width + 4);
   });
   expect(beside).toEqual([true, true, true, true, true]);
+});
+
+test("a line whose way is chosen runs in the picture of boxes as on the page", async ({
+  page,
+}) => {
+  await still(page);
+  await openBoxes(page, "met-way");
+  const found = search(await take(page, { whole: true }));
+  const [red, blue] = [FILL.red, FILL.blue].map((it) => found.find(like(it)));
+  const from = { x: red.left + red.width + 24, y: red.top + red.height / 2 };
+  const to = { x: blue.left - 24, y: blue.top + blue.height / 2 };
+  // At a share of the way from one to the other, as the crow flies
+  const isLine = (share: number) =>
+    like(FILL.green)(
+      found.at(
+        from.x + share * (to.x - from.x),
+        from.y + share * (to.y - from.y),
+      ),
+    );
+  expect([0, 1].map(isLine)).toEqual([true, true]);
+  // It leaves and comes level, and so is no straight one
+  expect([1 / 6, 5 / 6].map(isLine)).toEqual([false, false]);
 });
