@@ -128,12 +128,19 @@ const parted = (graph: Locator) =>
           after.bottom > name.bottom - 24 &&
           (after.left >= name.right - 1 || after.right <= name.left + 1);
         // Words, not a button, may be right under it, where a line has no room for both
-        const line = link.closest("li")!.clientWidth;
+        const item = link.closest("li")!;
+        const { paddingLeft, paddingRight } = getComputedStyle(item);
+        const room =
+          item.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+        // The space after the words is part of what has to fit
+        const gap = parseFloat(
+          getComputedStyle(link.parentElement!).marginInlineEnd,
+        );
         const under =
           after &&
-          next!.matches("bdi") &&
+          next.matches("bdi") &&
           Math.abs(after.top - name.bottom) <= 1 &&
-          name.width + after.width > line - 1;
+          name.width + after.width + gap > room - 1;
         return beside || under ? [] : [link.textContent.trim()];
       }),
     );
