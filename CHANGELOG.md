@@ -10,9 +10,9 @@ A node with many edges that lead away from it now shows far more of its neighbou
 
 - Before: Without `hierarchyTypes`, the `radial` layout, which `auto` chooses for one node and its surroundings, put up to 40 nodes that the middle leads to in one long row above it. Most views have no room for the names of such a row, and many were left out.
 - Now: Where the row has no room for its names, its nodes stand in the two columns beside the middle, as they did before when their edges led to the middle. A few of them stay above the middle nearly always. Where a view has room for a single column only, as on a phone, up to eight stay above the middle, and more than eight stand below it with the others. Where the columns would be so crowded that they show fewer names, the former picture stays.
-- When a graph grows until its row is too long, the row goes into the columns once, shared between both sides. The other nodes keep their side and order, and the graph is shown whole. The nodes stay in the columns when the graph shrinks again, until it is laid out anew.
+- When a graph grows until its row is too long, the row goes into the columns once, shared between both sides. The other nodes keep their side, and the neighbours of the middle among them their order. The graph is shown whole. The nodes stay in the columns when the graph shrinks again, until it is laid out anew.
 - Who notices: Readers of a `radial` graph, also one that `auto` chose, whose middle leads to several nodes, and where the application names no `hierarchyTypes`.
-- What to do: Nothing as a rule. To keep what the middle leads to above it, name the types of those edges in `layoutOptions.hierarchyTypes`. An edge without a type has the empty text as its type.
+- What to do: Nothing as a rule. To keep what the middle leads to above it, name the types of those edges in `layoutOptions.hierarchyTypes`. This holds for up to 40 nodes above the middle, if no more than these hang on them. An edge without a type has the empty text as its type.
 
 **Names of neighbours that are joined both ways**
 
@@ -41,7 +41,14 @@ A node with many edges that lead away from it now shows far more of its neighbou
 - For users who prefer reduced motion, and where a browser says that it draws without a graphics card (Firefox does not say so), the view stands still when a drag is let go, and a double click or double tap zooms at once. Before, the view glided on for a moment. Only the wheel still makes it glide for up to a quarter of a second. For all others nothing changes.
 - The name of a chosen loop, or of the one that the pointer is over, no longer covers its node where the loop is small: it stands just beyond the tip of the loop, or else to the right of the node or above it. It covers the node only if none of these places is free within the view, or in graphs of more than 5,000 edges. The name of a line between two nodes on the same point keeps off them too.
 - With numbers as ids in the nodes, as `1`, and texts in the edges, as `"1"`, no edge is drawn, for these are two different ids. The warning of a development build now says so, and what to do: write the ids the same way in both, for example with `String(id)`. Before, it said only that the edge lacks a node.
+- Where new data leave only one node of the graph, that node stands in the middle of the view. Before, the view could stay where it was after zooming or `flyTo`, and show nothing.
+- A node that is only clicked is no longer held to its place when the mouse moves by up to 3 pixels during the click. Before, it kept that place as the graph grew, and a new node could lie on it.
+- Two fingers zoom the view, also where the first of them stands on a node, as long as it has not moved before the second comes down. Before, they dragged the node.
+- The name of a loop whose node stands at the upper or right edge of the view keeps off the node where there is room to its right or above it.
+- In the graph as text, the words that say that an edge is selected no longer squeeze a neighbour's name on a narrow screen. This was so only with `selectedEdges` and without `onedgeclick`.
+- In a drawing that is exactly 80 pixels high, `radial` no longer spoils the places of the nodes.
 - The README and the description of `size` say when nodes are drawn smaller than their size, when a server's page has no text of a large graph, and how to load about 15 kB less.
+- The guide says that `labels="off"` leaves the text in boxes, and that more than 40 nodes that rank above the middle of a `radial` graph stand beside it.
 
 ### Known limits
 
