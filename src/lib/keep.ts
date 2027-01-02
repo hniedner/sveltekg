@@ -15,6 +15,18 @@ export interface Look {
   readonly zoom: number;
 }
 
+/**
+ * Where the view is to begin in a graph that is higher than it, or to go on from a look at it, as far as that is known.
+ * Of one that is not it has the whole
+ */
+export type Begins = (look?: Aim) => Partial<CameraState>;
+
+/** What is known of a look: in the height that it may have, and as large as there is room for, where nothing is said */
+export interface Aim {
+  readonly middle?: Place | undefined;
+  readonly zoom?: number | undefined;
+}
+
 /** As if the camera were there */
 export function lookOf(sigma: Seen, cameraState: CameraState): Look {
   const seen = { cameraState };

@@ -195,16 +195,23 @@ export function ended(
   };
 }
 
-/** The way from where the nodes of `last` are to where they are drawn, around the node that was changed since `before` */
+/**
+ * The way from where the nodes of `last` are to where they are drawn, around the node that was changed since `before`, or
+ * of a graph with boxes around what of it was seen
+ */
 export function glideOf(
   last: State,
   before: GraphData,
   drawn: Arranged,
   dragged: Places,
+  { isSeen }: Pick<Seen, "isSeen"> = {},
 ): { readonly glide: Glide; readonly state: State } {
   const { data, positions, center } = last;
   const { places } = drawn;
-  const to = around(places, { data: before, positions }, data, dragged, center);
+  const { boxes, parents } = drawn;
+  const looked = boxes && parents && isSeen ? { parents, isSeen } : undefined;
+  const stood = { data: before, positions };
+  const to = around(places, stood, data, dragged, center, looked);
   return {
     glide: { from: startsOf(data, positions, to), to },
     state: {

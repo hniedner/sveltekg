@@ -4,7 +4,6 @@ import { quiet, textIn, typeKeyOf, type GraphData } from "./data.js";
 import { dragging } from "./drag.js";
 import type { Drawing, DrawingEvents, Under } from "./drawing-types.ts";
 import type { Positions } from "./layout/positions.ts";
-import type { Ruler } from "./label-pen.ts";
 import { sidesOf, type Seen } from "./layout/seen.js";
 import type { Clock } from "./layout/settle.ts";
 import { lettersOf } from "./legible.js";
@@ -64,17 +63,19 @@ interface Hears {
 // The names as the drawing writes them, and the size of the view
 const seenIn =
   (
-    ruler: () => Ruler,
+    drawing: () => Drawing,
     size: ReturnType<typeof sizing>,
     { requests }: Pick<Positions, "requests">,
   ) =>
   ({ nodes }: GraphData, isGrown: boolean): Seen => {
-    const pen = ruler();
+    const now = drawing();
+    const pen = now.ruler();
     const view = isGrown ? size.grown() : size.anew();
     const letters = lettersOf(nodes.length, view, pen.font);
     const { width, height: line } = pen;
     const { boxes } = requests.room;
-    return { width, line, view, letters, boxes };
+    const isSeen = (id: string) => now.isSeen(id);
+    return { width, line, view, letters, boxes, isSeen };
   };
 
 type Presses = Omit<DrawingEvents, "onLost" | "onRestored" | "isStill">;
@@ -234,7 +235,7 @@ export function start(
       // Before the drawing, which so has the new places when it fits them into the size
       const { size, settingFor, sides } = sizesOf(element, positions, hears);
       leaveSize = size.end;
-      positions.seen = seenIn(() => own!.ruler(), size, positions);
+      positions.seen = seenIn(() => own!, size, positions);
       own = createDrawing(
         element,
         {

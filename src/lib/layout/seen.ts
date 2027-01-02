@@ -10,6 +10,8 @@ export interface Seen {
   readonly letters?: number;
   /** Of a graph that has any */
   readonly boxes?: Boxes | undefined;
+  /** Whether a node is in view by now, before the graph changes */
+  readonly isSeen?: ((id: string) => boolean) | undefined;
 }
 
 export interface Boxes {

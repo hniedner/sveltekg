@@ -34,14 +34,14 @@ const middleOf = (places: readonly Place[]): Place => ({
   y: places.reduce((sum, { y }) => sum + y, 0) / places.length,
 });
 
-// The places moved as a whole, so that the nodes `ids` have their middle where it was
+// The places moved as a whole, so that the nodes `ids` have their middle where it was, or there
 function shifted(
   places: Places,
   before: Places,
   ids: readonly string[],
+  to = middleOf(ids.map((id) => before.get(id)!)),
 ): Map<string, Place> {
   const from = middleOf(ids.map((id) => places.get(id)!));
-  const to = middleOf(ids.map((id) => before.get(id)!));
   return new Map(
     [...places].map(([id, { x, y }]) => [
       id,
@@ -81,9 +81,44 @@ export function originOf(
   return { x: to.x - from.x, y: to.y - from.y };
 }
 
+/** What a reader looks at, in a graph of boxes: rows of text, which are to stay where they are read */
+export interface Looked {
+  /** By id, the one node that a node stands under */
+  readonly parents: ReadonlyMap<string, string>;
+  /** Whether a node was in view before the change */
+  readonly isSeen: (id: string) => boolean;
+}
+
+// Where the parent goes when nothing of what was in view is left: beside the rows that were, or over them
+function toSeen(parent: Place, gone: Place): Place {
+  const isBelow = Math.abs(gone.y - parent.y) > Math.abs(gone.x - parent.x);
+  return isBelow ? { x: parent.x, y: gone.y } : { x: gone.x, y: parent.y };
+}
+
+// The node that stays, and where, as `parent` got or lost some: the last one under it that the reader sees and that is
+// there before and after, or the parent, or else the last of the others
+function steadyOf(
+  parent: string,
+  before: Before,
+  { nodes }: GraphData,
+  { parents, isSeen }: Looked,
+  dragged: Places,
+): readonly [id: string, at: Place] {
+  const { positions } = before;
+  const isOld = ({ id }: { readonly id: string }) =>
+    positions.has(id) && !dragged.has(id) && isSeen(id);
+  const seen = nodes.filter(isOld).map(({ id }) => id);
+  const under = seen.filter((id) => parents.get(id) === parent);
+  const id = [...seen, ...seen.filter((id) => id === parent), ...under].at(-1);
+  if (id !== undefined) return [id, positions.get(id)!];
+  const at = positions.get(parent)!;
+  const gone = before.data.nodes.find(isOld);
+  return [parent, gone ? toSeen(at, positions.get(gone.id)!) : at];
+}
+
 /**
  * The places of a new layout, moved so that the node that was expanded or collapsed stays, or else the nodes `center`, or
- * else the middle of the nodes that were there. Dragged nodes stay in any case, and count for the middle only where there is no other.
+ * else the middle of the nodes that were there. With `looked` the rows that were in view stay in place of the node that was expanded. Dragged nodes stay in any case, and count for the middle only where there is no other.
  */
 export function around(
   places: Places,
@@ -91,6 +126,7 @@ export function around(
   data: GraphData,
   dragged: Places,
   center: readonly string[],
+  looked?: Looked,
 ): Map<string, Place> {
   const anchor = anchorOf(before.data, data);
   const stood = [...places.keys()].filter((id) => before.positions.has(id));
@@ -101,11 +137,12 @@ export function around(
   const free = kept.filter((id) => !dragged.has(id));
   const steady = center.filter((id) => free.includes(id));
   const middle = [steady, free, kept].find(({ length }) => length > 0)!;
-  const moved = shifted(
-    places,
-    before.positions,
-    anchor === undefined ? middle : [anchor],
-  );
+  const [id, at] =
+    anchor !== undefined && looked
+      ? steadyOf(anchor, before, data, looked, dragged)
+      : [anchor];
+  const ids = id === undefined ? middle : [id];
+  const moved = shifted(places, before.positions, ids, at);
   dragged.forEach((place, id) => moved.set(id, place));
   return moved;
 }

@@ -4,8 +4,9 @@ import type { CameraState } from "sigma/types";
 import type { DrawnGraph } from "./graph.ts";
 import { underButtons } from "./box/bounds.js";
 import { unitOf } from "./fit-some.js";
-import { lookOf } from "./keep.js";
-import type { boxOf, Places } from "./layout/place.ts";
+import { lookOf, type Aim, type Begins } from "./keep.js";
+import type { Naming } from "./layout/naming.ts";
+import type { boxOf, Place, Places } from "./layout/place.ts";
 import { WHOLE } from "./measure.js";
 import type { Cover, Movement } from "./names/choice.ts";
 import { middleOf, PADDING } from "./room.js";
@@ -47,21 +48,38 @@ function neededBy(
   return { box, above: PADDING + more, high: high + more };
 }
 
-// Where the camera is for a graph that is higher than the view: as large as at 1:1, or as its width has room
-function atTop(
+// As large as at 1:1, or as its width has room, with all of that in view: where the aim says no other zoom
+function across({ x }: Needed["box"], width: number, { middle, zoom }: Aim) {
+  if (middle && zoom !== undefined) return { x: middle.x, zoom };
+  const room = (width - 2 * PADDING) / lengthOf(x);
+  return { x: (x[0] + x[1]) / 2, zoom: Math.min(1, room) };
+}
+
+// Where the camera is for a graph that is higher than the view: as near to the middle of the aim as shows nothing beyond the
+// graph. Without one it is at the top
+function within(
   sigma: Seen,
   { box, above }: Needed,
+  aim: Aim,
 ): Partial<CameraState> | undefined {
   const { width, height } = sigma.getDimensions();
-  const zoom = Math.min(1, (width - 2 * PADDING) / lengthOf(box.x));
+  const { x, zoom } = across(box, width, aim);
   const isHigher = lengthOf(box.y) * zoom + above + PADDING > height + 1;
   if (zoom <= 0 || !isHigher) return undefined;
-  const y = box.y[1] + (above - height / 2) / zoom;
+  const top = box.y[1] + (above - height / 2) / zoom;
+  const bottom = box.y[0] + (height / 2 - PADDING) / zoom;
+  const y = Math.min(top, Math.max(bottom, aim.middle?.y ?? top));
   return {
-    ...sigma.graphToFramedGraph({ x: middleOf(box)!.x, y }),
+    ...sigma.graphToFramedGraph({ x, y }),
     ratio: unitOf(sigma, { cameraState: WHOLE }) / zoom,
     angle: 0,
   };
+}
+
+// The one node that stands under no other
+function rootOf({ order, parents }: Naming): string | undefined {
+  const all = order.filter((id) => !parents.has(id));
+  return all.length === 1 ? all[0] : undefined;
 }
 
 type Library = Seen & { resize(force: boolean): unknown };
@@ -93,6 +111,9 @@ export function contentHeight(
   // Something else stands for a layout that has yet to answer
   let isStandIn = false;
   let needed: Needed | undefined;
+  let root: string | undefined;
+  // Where the root stands, if there is one
+  let middle: Place | undefined;
   const resize = resizer(sigma, drawing, limit);
   const measure = (places: Places) =>
     neededBy(
@@ -105,6 +126,7 @@ export function contentHeight(
   const { style } = drawing;
   const change = (places: Places) => {
     const before = needed;
+    middle = places.get(root!);
     needed = isOn() ? measure(places) : undefined;
     if (needed) style.setProperty(HIGH, `${Math.ceil(needed.high)}px`);
     else style.removeProperty(HIGH);
@@ -124,14 +146,15 @@ export function contentHeight(
     shown(
       this: void,
       places: Places,
-      movement: Pick<Movement, "arrived" | "isStandIn">,
+      movement: Pick<Movement, "arrived" | "isStandIn" | "naming">,
     ) {
       isStandIn = movement.isStandIn === true;
+      root = movement.naming && rootOf(movement.naming);
       place(places, movement.arrived);
     },
-    /** Where the view begins: the whole, or the top of a graph that is higher than it */
-    first: (): Partial<CameraState> =>
-      (needed && atTop(sigma, needed)) ?? WHOLE,
+    /** Where the view begins, without a look at the root of the graph, or at its top if there are several */
+    first: ((look = { middle }) =>
+      (needed && within(sigma, needed, look)) ?? WHOLE) satisfies Begins,
   };
 }
 export type ContentHeight = ReturnType<typeof contentHeight>;
