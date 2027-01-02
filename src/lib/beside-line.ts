@@ -57,6 +57,13 @@ export function leaves(
 const isAbove = ({ x, y }: Place): boolean =>
   Math.abs(y) < 0.01 ? x > 0 : y < 0;
 
+// Square to the way from a to b, one pixel long. Between nodes on one point there is no way: the name stands above them
+function asideOf(a: Place, b: Place): Place {
+  const long = far(a, b);
+  if (long === 0) return { x: 0, y: -1 };
+  return { x: (b.y - a.y) / long, y: (a.x - b.x) / long };
+}
+
 /** A place beside a line, and the one on the line that it is beside */
 export type Beside = Place & { readonly onLine: Place };
 
@@ -77,8 +84,7 @@ export function besides(
   };
   const places = BESIDE.map((share) => {
     const [a, b] = [line(share - 0.05), line(share + 0.05)];
-    const long = far(a, b) || 1;
-    const aside = { x: (b.y - a.y) / long, y: (a.x - b.x) / long };
+    const aside = asideOf(a, b);
     const turn = bend.x * aside.x + bend.y * aside.y;
     const isOut = Math.abs(turn) > 1 ? turn > 0 : isAbove(aside);
     return { at: line(share), aside, way: isOut ? 1 : -1 };
@@ -95,6 +101,37 @@ export function besides(
     );
   const distances = radius > head ? [head, radius] : [head];
   return distances.flatMap(placesAt);
+}
+
+// From the tip of a loop to where its name is off the node in any case: in so many steps
+const STEPS_OUT = 4;
+
+/**
+ * The places beyond the tip of a loop for a name of this size: from the tip away from the node, the nearest first, and
+ * then to the right of the node and above it, for a tip at the edge of the view. None where a name on the tip is beside
+ * the sides of the node or above them. Near a corner of these a round node may be clear of it too, and places follow
+ */
+export function beyondTip(
+  tip: Place,
+  node: Box,
+  { width, height }: Sides,
+): Place[] {
+  // So far from the middle of the node a name is beside it, or above it
+  const beside = (node.width + width) / 2 + GAP;
+  const above = (node.height + height) / 2 + GAP;
+  // The tip is as far to the right of the node as it is above it
+  const tipAway = tip.x - node.x;
+  const missing = Math.min(beside, above) - tipAway;
+  if (missing <= 0) return [];
+  const outwards = Array.from({ length: STEPS_OUT }, (_, i) => {
+    const away = tipAway + (missing * (i + 1)) / STEPS_OUT;
+    return { x: node.x + away, y: node.y - away };
+  });
+  return [
+    ...outwards,
+    { x: node.x + beside, y: tip.y },
+    { x: tip.x, y: node.y - above },
+  ];
 }
 
 interface Draws {

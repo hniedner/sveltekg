@@ -57,9 +57,10 @@ answer for a single one, [rules](#by-the-columns-of-your-data) make a look of a 
   `{ light: "#1d4ed8", dark: "#93c5fd" }`, is one [for a light and one for a dark ground](#a-colour-for-light-and-one-for-dark).
 - Sizes are pixels where there is room. In a crowd all things are drawn smaller together, down to dots, and grow to
   their size as the view comes closer. Hovered, selected and spotlit nodes stay large.
-- A graph of middling size and without [boxes](#boxes-with-their-names-inside) is drawn smaller while it is seen whole, so that more names have room: nodes and lines at about 60 %, names
-  at 85 %. Middling is from 14 nodes in a drawing of 800 by 384 pixels, or from 41 in one of 1280 by 720, up to 150. Zoomed in 1.7 times,
-  it has its full sizes where there is room. If its nodes look too small, give them a larger `size`.
+- A graph with more than a few and up to 150 nodes is drawn smaller while it is seen whole, so that more names have room: nodes and lines at about 60 %, names
+  at 85 %. This begins with 14 nodes in a drawing of 800 by 384 pixels, and with 41 in one of 1280 by 720. Zoomed in 1.7 times,
+  the graph has its full sizes where there is room. If its nodes look too small and there is room between them, give them a larger `size`.
+  A graph with [boxes](#boxes-with-their-names-inside) is not drawn smaller for this reason.
 - What a colour says must also be in the data as text. A style reaches neither the graph as text nor a reader who cannot
   tell the colours apart. A `type` does: see below.
 
@@ -538,7 +539,7 @@ arrives in parts in few steps. While the graph is hidden, as by `display: none`,
 In TypeScript the function's type is `LayoutFunction`. The function is given the nodes and edges, hidden ones too, `layoutOptions`, and as a third argument the [room](#boxes-with-their-names-inside): the size of each node and of the view. It answers a `Map` from node id to
 `{ x, y }`, or a promise of one, from a worker or a server for example. It is asked again when the graph, the
 function or one of the three `layoutOptions` (`hierarchyTypes`, `direction`, `center`) changes, and by `relayout()`; so keep one function while the layout stays. The graph changes with its nodes, its edges and
-their ends and types: when only other fields of yours have changed, such as places from a server, call `relayout()`. Do the same for options of your own or another order of the nodes. Only the latest answer counts. While a
+their ends and types: when only other fields of yours have changed, such as places from a server, call `relayout()`. Call it too when options of your own or the order of the nodes have changed. Only the latest answer counts. While a
 first answer is awaited, a notice stands in place of the graph; while one for a graph that has grown is, the picture
 stays. A node without a usable place, two numbers of at most a thousand million, goes near its neighbours, and where the function fails, `force` stands in, or the last picture where that cannot be loaded: both are
 told to `ondataissue`. The package does not test or maintain other layouts.
@@ -1138,7 +1139,7 @@ The open text is as long as it takes, so that the page's own search and scrollin
 there is a drawing. Where that makes a page too long, `--skg-text-height`, such as `24rem`, is the largest height of its list,
 which then scrolls in itself. On paper it is whole, but in a pane that the graph fills.
 
-With `prefers-reduced-motion` only the wheel still makes the view glide, for up to a quarter of a second. All else takes effect at once. A notice stands until a `force` layout is at its end.
+With `prefers-reduced-motion` nodes do not glide to their places: a notice stands until a `force` layout is at its end. All that moves the view does so at once, but for the wheel, with which it still glides for up to a quarter of a second.
 
 ## What it costs
 
@@ -1207,7 +1208,7 @@ a build of 22 December 2026, and not with NVDA or JAWS; and in Safari on a Mac a
 ## Where a browser draws slowly or not at all
 
 Without a graphics card some browsers draw WebGL2 in software. Where they tell of it, as Chrome and Edge do and Firefox does not,
-the graph is drawn without animation, but for the wheel's short glide, as with [reduced motion](#keyboard-and-text), and a sentence says so.
+the graph is drawn without animation, as with [reduced motion](#keyboard-and-text), and a sentence says so. Only the wheel's short glide remains.
 A headless Chromium that a test tool starts may draw in software too and not tell.
 Where there is no WebGL2 there is no drawing. The text is then open from the start, up to 10,000 nodes and edges together, and
 the search and the legend work with it.
