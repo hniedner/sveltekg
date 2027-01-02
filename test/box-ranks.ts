@@ -63,7 +63,7 @@ export function laid(scene: Scene, positions = new Positions()) {
     }));
     return { edge, from: from.node.id, to: to.node.id, through };
   });
-  return { positions, places, boxes, lines, fit, graph };
+  return { positions, places, boxes, lines, fit, graph, sized };
 }
 
 export type Laid = ReturnType<typeof laid>;

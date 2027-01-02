@@ -2,8 +2,9 @@
 import { beforeAll, expect, test } from "vitest";
 import { laid, type Scene } from "../../test/box-ranks.ts";
 import { DASHED } from "./dashes.ts";
-import { putNode } from "./graph.ts";
+import { putNode, putNodes, restyle } from "./graph.ts";
 import { fetched } from "./layout/loaded.ts";
+import { resolveStyles } from "./style.ts";
 import type { EdgeStyle, GraphEdge, GraphStyle } from "./types.ts";
 
 beforeAll(() => fetched("hierarchy"));
@@ -13,6 +14,9 @@ const TYPES = {
   has: { color: "#0000d0" },
   may: { color: "#0000d0", line: "dashed" },
   not: { color: "#d00000" },
+  // As "has" and as "not", written in other words
+  same: { color: "rgb(0, 0, 208)" },
+  also: { color: "#D00000" },
 } as const;
 
 // Each "a b:type" is an edge from a to b
@@ -84,14 +88,73 @@ test("side by side lines of other looks are plain up to where they part, and eac
   }
 });
 
-test("in one column lines of other looks are plain down to where each turns in", () => {
+const DOWN = ["TB", "BT"] as const;
+
+test("in one column a line is plain down to where the last one of another look has left it", () => {
   const all = drawn(MIXED, "TB");
   const found = pieces(all);
-  for (const { from, to, through } of all.lines)
-    expect(found[`${from} ${to}`][0]).toBeCloseTo(
-      lengthOf(through.slice(0, 3)),
+  const turnOf = (target: string) => {
+    const { through } = all.lines.find(({ to }) => to === target)!;
+    return lengthOf(through.slice(0, 3));
+  };
+  expect(found["m a"][0]).toBeCloseTo(turnOf("a"), 0);
+  expect(found["m b"][0]).toBeCloseTo(turnOf("b"), 0);
+  // The red one goes on alone
+  expect(found["m c"][0]).toBeCloseTo(turnOf("b"), 0);
+  expect(turnOf("c")).toBeGreaterThan(turnOf("b") + 20);
+});
+
+// Each has a lane of its own there, and all leave the box at the middle of its side
+const levelOf = ({ through }: ReturnType<typeof drawn>["lines"][number]) =>
+  Math.abs(through[1].x - through[0].x);
+
+test("in one column lines to lanes of their own are plain up to where they part from the next", () => {
+  const all = drawn(MIXED, "BT");
+  const levels = all.lines.map(levelOf);
+  expect(new Set(levels.map(Math.round)).size).toBe(3);
+  const found = pieces(all);
+  const [, middle] = levels.toSorted((a, b) => b - a);
+  for (const line of all.lines)
+    expect(found[`${line.from} ${line.to}`][0]).toBeCloseTo(
+      Math.min(levelOf(line), middle),
       0,
     );
+});
+
+test.each(DOWN)(
+  "%s: a box that is dragged a little leaves the lines of the others plain where they leave together",
+  (direction) => {
+    const all = drawn(MIXED, direction);
+    for (const [id, by] of [
+      ["b", -10],
+      ["m", 20],
+    ] as const) {
+      const key = all.graph.findNode((_, { node }) => node.id === id)!;
+      const { x, y } = all.graph.getNodeAttributes(key);
+      putNode(all.graph, key, { x, y: y + by });
+      all.graph.forEachEdge((_, edge) =>
+        expect(edge.shared!.source).toBeGreaterThan(0.1),
+      );
+    }
+  },
+);
+
+test("lines of which all but one look alike have their own look from where that one leaves", () => {
+  const found = pieces(drawn("m a:has, m b:not, m c:has, m d:has", "TB"));
+  expect(found["m c"][0]).toBeCloseTo(found["m b"][0], 0);
+  expect(found["m d"][0]).toBeCloseTo(found["m b"][0], 0);
+});
+
+test("two boxes on one place have a line without a length", () => {
+  const { graph } = drawn(MIXED, "TB");
+  const [to] = graph.filterNodes((_, { node }) => node.id === "b");
+  const [from] = graph.filterNodes((_, { node }) => node.id === "m");
+  const { x, y } = graph.getNodeAttributes(from);
+  putNode(graph, to, { x, y });
+  graph.forEachEdge((_, { shared, struckAt }) => {
+    expect(Object.values(shared ?? {}).flat()).not.toContain(NaN);
+    expect(struckAt).not.toBe(NaN);
+  });
 });
 
 test("lines that come to one box together are so at their ends", () => {
@@ -107,7 +170,12 @@ test("lines that come to one box together are so at their ends", () => {
   }
 });
 
-test.each(["m a:has, m b:has", "m a:has", "m a:has, a b:not"])(
+test.each([
+  "m a:has, m b:has",
+  "m a:has",
+  "m a:has, m b:same",
+  "m a:not, m b:also",
+])(
   "lines that look alike, or leave a box alone, keep their look: %s",
   (edges) => {
     for (const direction of ["LR", "TB"] as const)
@@ -115,6 +183,17 @@ test.each(["m a:has, m b:has", "m a:has", "m a:has, a b:not"])(
         expect(edge.shared).toBeUndefined();
   },
 );
+
+test("a line that comes to a box and one that leaves it share what both run on, and that is nothing side by side", () => {
+  const [into, out] = drawn("m a:has, a b:not", "TB").lines;
+  const level = levelOf(out);
+  const found = pieces(drawn("m a:has, a b:not", "TB"));
+  expect(found["m a"]).toEqual([0, expect.closeTo(level, 0)]);
+  expect(found["a b"]).toEqual([expect.closeTo(level, 0), 0]);
+  expect(lengthOf(into.through)).toBeGreaterThan(2 * level);
+  for (const { edge } of drawn("m a:has, a b:not", "LR").lines)
+    expect(edge.shared).toBeUndefined();
+});
 
 test("a graph without boxes has none", () => {
   for (const { edge } of drawn(MIXED, "LR", { type: "dot" }).lines)
@@ -124,6 +203,12 @@ test("a graph without boxes has none", () => {
 test("the plain look is that of the edges without a type", () => {
   const [{ edge }] = drawn(MIXED, "LR", { edge: { color: "#00a000" } }).lines;
   expect(edge.shared!.color).toEqual([0, 160, 0]);
+});
+
+test("lines have their own look all along where the plain one is not seen", () => {
+  const clear = { color: "#00000000" };
+  for (const { edge } of drawn(MIXED, "LR", { edge: clear }).lines)
+    expect(edge.shared).toBeUndefined();
 });
 
 test("a line that is singled out or muted has its own look, or that of the muted, from end to end", () => {
@@ -147,4 +232,34 @@ test("when a box is dragged its line shares no more than the others still have",
   putNode(graph, key, { x: x + 400, y });
   expect(shareOf("c")).toBeGreaterThan(0);
   expect(shareOf("c")).toBeLessThan(before / 1.5);
+});
+
+test("when the styles change the lines share while they look different, and on a dark ground in its plain colour", () => {
+  const { graph, sized } = drawn("m a:has, m b:not", "LR");
+  const edges = graph.mapEdges((_, { edge }) => edge);
+  const nodes = graph.mapNodes((_, { node }) => node);
+  const seen = (edgeTypes: GraphStyle["edgeTypes"]) => {
+    const graphStyle = { nodeTypes, edgeTypes };
+    const styles = {
+      ...resolveStyles({ nodes, edges }, { graphStyle }),
+      sized,
+    };
+    restyle(graph, styles, { ground: "dark", share: 1, surface: [0, 0, 0] });
+    return graph.mapEdges((_, { shared }) => shared?.color);
+  };
+  expect(seen({})).toEqual([undefined, undefined]);
+  expect(seen(TYPES)).toEqual([
+    [209, 213, 219],
+    [209, 213, 219],
+  ]);
+});
+
+test("when a layout puts all boxes elsewhere the pieces are reckoned anew", () => {
+  const { graph, places } = drawn(MIXED, "LR");
+  const wide = [...places].map(([id, { x, y }]) => [id, { x, y: 3 * y }]);
+  const before = graph.mapEdges((_, { shared }) => shared!.source);
+  putNodes(graph, new Map(wide as [string, { x: number; y: number }][]));
+  const after = graph.mapEdges((_, { shared }) => shared!.source);
+  expect(Math.min(...after)).toBeGreaterThan(0);
+  expect(after).not.toEqual(before);
 });

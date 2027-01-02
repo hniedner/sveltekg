@@ -207,7 +207,7 @@
           edge: { color: "#00a000", width: 4 },
           edgeTypes: {
             "to a": { color: "#0000d0" },
-            "to b": { color: "#00a0a0", line: "dashed" },
+            "to b": { color: "#00a0a0" },
             "to c": { color: "#d000d0" },
           },
           states: { edge: { hovered: { color: "#d000d0" } } },

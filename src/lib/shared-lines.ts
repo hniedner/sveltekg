@@ -17,12 +17,15 @@ export interface Shared {
 }
 type End = "source" | "target";
 
-/** What of a line leads away from one end before it turns to the other, and with which lines it may be the same */
-interface Stem {
+/** A straight piece of a line: lines of one way run on each other, as far as the shorter of them goes */
+interface Piece {
   readonly way: string;
   readonly long: number;
-  /** All of it is left to the others, also where the last one runs on alone */
-  readonly isTrunk: boolean;
+}
+
+/** What of a line leads away from one end: level out of its box, and for one that goes round also up or down its lane */
+interface Stem extends Piece {
+  readonly lane?: Piece;
 }
 
 const ofRanks = (
@@ -35,17 +38,17 @@ const ofRanks = (
   const part = end === "source" ? from : 1 - to;
   // One beside others with both its ends is a line of its own
   if (aside !== 0 || part <= 0) return undefined;
-  const way = `${along} ${Math.sign(run)}`;
-  return { way, long: part * Math.abs(run), isTrunk: false };
+  return { way: `${along} ${Math.sign(run)}`, long: part * Math.abs(run) };
 };
 
-// Out to its lane, and up or down that to where it turns in
 function ofRound(round: number, source: Place, target: Place, at: Place): Stem {
   const [, { x }] = cornersOf(round, source, target);
-  const other = at === source ? target : source;
-  const long = Math.abs(at.x - x) + Math.abs(other.y - at.y);
-  const way = `round ${Math.round(x)} ${Math.sign(other.y - at.y)}`;
-  return { way, long, isTrunk: true };
+  const up = (at === source ? target : source).y - at.y;
+  return {
+    way: `x ${Math.sign(x - at.x)}`,
+    long: Math.abs(at.x - x),
+    lane: { way: `${Math.round(x)} ${Math.sign(up)}`, long: Math.abs(up) },
+  };
 }
 
 function stemOf(
@@ -65,14 +68,19 @@ interface Member extends Stem {
   readonly look: string;
 }
 
+function sorted<Item>(all: readonly Item[], by: (item: Item) => string) {
+  const groups = new Map<string, Item[]>();
+  for (const item of all) {
+    const there = groups.get(by(item));
+    if (there) there.push(item);
+    else groups.set(by(item), [item]);
+  }
+  return groups.values();
+}
+
 // By box and way, the lines that leave there
 function groupsIn(graph: DrawnGraph): Iterable<Member[]> {
-  const groups = new Map<string, Member[]>();
-  const add = (group: string, member: Member) => {
-    const there = groups.get(group);
-    if (there) there.push(member);
-    else groups.set(group, [member]);
-  };
+  const all: (Member & { readonly id: string })[] = [];
   graph.forEachEdge((key, edge, from, to, source, target) => {
     const ends = [
       ["source", from, source],
@@ -80,23 +88,40 @@ function groupsIn(graph: DrawnGraph): Iterable<Member[]> {
     ] as const;
     for (const [end, id, node] of ends) {
       const stem = node.box && stemOf(edge, end, source, target);
-      if (stem)
-        add(`${id} ${stem.way}`, { ...stem, key, end, look: edge.look });
+      if (stem) all.push({ ...stem, id, key, end, look: edge.look });
     }
   });
-  return groups.values();
+  return sorted(all, ({ id, way }) => `${id} ${way}`);
 }
 
-const isMixed = (all: readonly Member[]) =>
-  all.some(({ look }) => look !== all[0].look);
+// Answers how far a line has one of another look on it: the longest of all, or where that looks the same, of the others
+function amongOthers(
+  all: readonly Member[],
+  longOf: (member: Member) => number,
+): (member: Member) => number {
+  const longest = (some: readonly Member[]) =>
+    some.reduce<Member | undefined>(
+      (most, one) => (most && longOf(most) >= longOf(one) ? most : one),
+      undefined,
+    );
+  const first = longest(all);
+  const second = longest(all.filter(({ look }) => look !== first?.look));
+  return (member) => {
+    const other = member.look === first?.look ? second : first;
+    return other ? Math.min(longOf(member), longOf(other)) : 0;
+  };
+}
 
-// Of a straight piece no more than others have too: one that leads on alone is its own
-function commonOf(
-  { long, isTrunk }: Member,
-  [first, second]: readonly number[],
-): number {
-  if (isTrunk) return long;
-  return Math.min(long, long === first ? second : first);
+// Of the lines that leave a box to one side, how much of each is in common with one that looks different
+function* commonIn(all: readonly Member[]): Iterable<[Member, number]> {
+  const level = amongOthers(all, ({ long }) => long);
+  for (const member of all) yield [member, level(member)];
+  const turning = all.filter(({ lane }) => lane);
+  for (const some of sorted(turning, ({ lane }) => lane!.way)) {
+    const along = amongOthers(some, ({ lane }) => lane!.long);
+    for (const member of some)
+      if (along(member) > 0) yield [member, member.long + along(member)];
+  }
 }
 
 const lengthOf = (edge: DrawnEdge, source: Place, target: Place): number => {
@@ -110,22 +135,22 @@ const lengthOf = (edge: DrawnEdge, source: Place, target: Place): number => {
   return long;
 };
 
+const shareOf = (graph: DrawnGraph, key: string, common: number) => {
+  const [source, target] = graph
+    .extremities(key)
+    .map((id) => graph.getNodeAttributes(id));
+  // Nothing where both ends are at one place
+  return common / (lengthOf(graph.getEdgeAttributes(key), source, target) || 1);
+};
+
 function foundIn(graph: DrawnGraph): Map<string, Omit<Shared, "color">> {
   const found = new Map<string, Record<End, number>>();
-  for (const all of groupsIn(graph)) {
-    if (!isMixed(all)) continue;
-    const longest = all.map(({ long }) => long).sort((a, b) => b - a);
-    for (const member of all) {
-      const { key, end } = member;
-      const ends = graph
-        .extremities(key)
-        .map((id) => graph.getNodeAttributes(id));
-      const whole = lengthOf(graph.getEdgeAttributes(key), ends[0], ends[1]);
+  for (const all of groupsIn(graph))
+    for (const [{ key, end }, common] of commonIn(all)) {
+      if (common === 0) continue;
       const before = found.get(key) ?? { source: 0, target: 0 };
-      const share = commonOf(member, longest) / whole;
-      found.set(key, { ...before, [end]: share });
+      found.set(key, { ...before, [end]: shareOf(graph, key, common) });
     }
-  }
   return found;
 }
 

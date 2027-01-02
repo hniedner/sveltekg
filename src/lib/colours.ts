@@ -9,7 +9,7 @@ export const BLACK: Rgb = [0, 0, 0];
 const NONE: number[] = [];
 
 // As a browser paints it: a colour in a wider notation, as oklch(), is computed to the same text
-function painted(color: string): number[] {
+function paint(color: string): number[] {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;
   const context = canvas.getContext("2d");
@@ -18,6 +18,19 @@ function painted(color: string): number[] {
   context.fillRect(0, 0, 1, 1);
   const [red, green, blue, alpha] = context.getImageData(0, 0, 1, 1).data;
   return [red, green, blue, alpha / 255];
+}
+
+// Asked for each of thousands of lines
+const MOST = 500;
+const known = new Map<string, number[]>();
+
+function painted(color: string): number[] {
+  const before = known.get(color);
+  if (before) return before;
+  const channels = paint(color);
+  if (known.size >= MOST) known.clear();
+  if (channels !== NONE) known.set(color, channels);
+  return channels;
 }
 
 const RGB = /^rgba?\((.*)\)$/is;
