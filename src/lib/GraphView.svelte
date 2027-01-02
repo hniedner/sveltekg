@@ -22,7 +22,7 @@
   import { handlersOf, Pointer } from "./pointer.js";
   import { isOne, laidBy, type Shown, type Wish } from "./present.js";
   import { optionsOf, start, untracked, type Stage } from "./stage.js";
-  import { hasDashes } from "./style.js";
+  import { hasParts } from "./parts.js";
   import { areTyped, typeLabelsOf, viewWords } from "./type-labels.js";
   import type { GraphViewProps } from "./props.ts";
   import type { GraphEdge, GraphNode, PictureOptions } from "./types.ts";
@@ -207,7 +207,7 @@
     const end = start(element, pointer, {
       press: (node) => keys?.press(node),
       menu: (under) => menuOf(under, menus),
-      ...{ dashed: () => hasDashes(looks.styles), still: isStill },
+      ...{ parts: () => hasParts(looks), still: isStill },
       lost: (now) => (lost = now),
       answered: wake,
       seen: (isOther) => wishes.seen(isOther) && wake(),
