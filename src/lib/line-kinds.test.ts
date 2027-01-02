@@ -95,7 +95,7 @@ test.each<unknown>([
     edge: { line: "dotted" },
     edgeTypes: { part_of: { line: value } },
   });
-  expect(told).toEqual([unusable("line", value)]);
+  expect(told).toEqual([unusable("edgeTypes.part_of.line", value)]);
   expect(kindsOf(styled)).toEqual(["dotted", "dotted", "dotted"]);
 });
 

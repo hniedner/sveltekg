@@ -323,7 +323,7 @@ export type DataIssue<
   /** A colour that cannot be read, a size of 0, under 0.01 or over 200, a width over 50, an unknown shape, or a field that threw, with its error as the value: the next lower style's value is used */
   | {
       readonly kind: "unusable-style";
-      /** Of a rule its place in the list, from 1 on, and the part of it: `nodeRules 2: domain`. `by` is a column that no node or edge has. It may hold names from the look: show it as text */
+      /** In the style of a type its place: `nodeTypes.organ.color`. Of a rule its place in the list, from 1 on, and the part of it: `nodeRules 2: domain`. `by` is a column that no node or edge has. It may hold names from the look: show it as text */
       readonly field: string;
       readonly value: unknown;
       /** The node or edge whose callback answered it; without one it is the graph's style */

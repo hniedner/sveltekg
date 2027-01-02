@@ -1,4 +1,5 @@
 import { expect, test, vi } from "vitest";
+import { unheard } from "./issues.ts";
 import { resolveNodeStyle, resolveStyles, type StyleRules } from "./style.ts";
 import type { EdgeStyle, GraphEdge, GraphStyle, NodeStyle } from "./types.ts";
 
@@ -212,9 +213,36 @@ test("an unreadable colour of the graph's style is reported without a node or ed
   expect(resolveNodeStyle(node, { graphStyle }, report).color).toBe("#111111");
   expect(edgeStyleOf(edge, { graphStyle }, report)?.color).toBe(EDGE.color);
   expect(report.mock.calls).toEqual([
-    ["color", "var(--organ)", undefined],
+    ["nodeTypes.organ.color", "var(--organ)", undefined],
     ["color", "gray", undefined],
   ]);
+});
+
+test("the same fault in the styles of several types is told of each type, once", () => {
+  const graphStyle = {
+    nodeTypes: { x: { color: "red" }, y: { color: "red" }, 1: { size: 0 } },
+    edgeTypes: { x: { color: "red", mark: "no" }, y: { width: -1 } },
+  } as unknown as GraphStyle;
+  const nodes = ["x", "x", "y", "1"].map((type, i) => ({
+    ...{ id: `n${i}`, label: "" },
+    type,
+  }));
+  const edges = ["x", "x", "y"].map((type) => ({ ...edge, type }));
+  const { issues } = resolveStyles({ nodes, edges }, { graphStyle });
+  const told = unheard([], issues).map((issue) =>
+    issue.kind === "unusable-style" ? [issue.field, issue.value, issue.of] : [],
+  );
+  expect(told).toHaveLength(6);
+  expect(told).toEqual(
+    expect.arrayContaining([
+      ["nodeTypes.x.color", "red", undefined],
+      ["nodeTypes.y.color", "red", undefined],
+      ["nodeTypes.1.size", 0, undefined],
+      ["edgeTypes.x.color", "red", undefined],
+      ["edgeTypes.x.mark", "no", undefined],
+      ["edgeTypes.y.width", -1, undefined],
+    ]),
+  );
 });
 
 test("with no readable colour on the way down, the default is used", () => {

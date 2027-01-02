@@ -1,5 +1,6 @@
 import type { Sized } from "./box/drawn.ts";
 import { givenOf, quiet, type GraphData } from "./data.js";
+import { written } from "./label-text.js";
 import { sideOf, type Ground, type Sided } from "./ground.js";
 import { rulesIn, type Ruled } from "./rules.js";
 import {
@@ -67,6 +68,27 @@ export const ofType = <Style>(
     : undefined;
 };
 
+type Places = Pick<GraphStyle, "nodeTypes" | "edgeTypes">;
+type StyleIn<Place extends keyof Places> = NonNullable<Places[Place]>[string];
+type StylesIn<Place extends keyof Places> =
+  Readonly<Record<string, StyleIn<Place>>> | undefined;
+
+// The style of a type, whose faults are told with the type
+const typeLayer = <Place extends keyof Places>(
+  graphStyle: GraphStyle | undefined,
+  place: Place,
+  type: string | undefined,
+  report: Report,
+) =>
+  [
+    ofType(read(graphStyle, place, report) as StylesIn<Place>, type, report),
+    undefined,
+    (field: string, value: unknown) => {
+      const name = written(String(givenOf(type ?? "")));
+      report(`${place}.${name}.${field}`, value, undefined);
+    },
+  ] as const;
+
 // The function threw for this node or edge
 type Failed = (of: GraphNode | GraphEdge, error: unknown) => void;
 const rethrow: Failed = (_, error) => {
@@ -105,7 +127,7 @@ export function resolveNodeStyle(
     NODE,
     [
       [read(graphStyle, "node", report)],
-      [ofType(read(graphStyle, "nodeTypes", report), node.type, report)],
+      typeLayer(graphStyle, "nodeTypes", node.type, report),
       [ruled(node)],
       [answerOf(nodeStyle, node, fieldsOf(NODE), failed), node],
     ],
@@ -125,14 +147,14 @@ const givenEdgeStyle = (
     fieldsOf(EDGE),
     [
       [read(graphStyle, "edge", report)],
-      [ofType(read(graphStyle, "edgeTypes", report), edge.type, report)],
+      typeLayer(graphStyle, "edgeTypes", edge.type, report),
       [ruled(edge)],
       [answerOf(edgeStyle, edge, fieldsOf(EDGE), failed), edge],
     ],
     report,
   );
 
-type KindStyle = NonNullable<GraphStyle["edgeTypes"]>[string];
+type KindStyle = StyleIn<"edgeTypes">;
 type Marked = Pick<KindStyle, "mark">;
 
 // Read from the style of its type alone: a mark says something of a kind, not of one edge
@@ -143,7 +165,7 @@ const markOf = (
 ): Marked =>
   usable<KindStyle>(
     ["mark"],
-    [ofType(read(graphStyle, "edgeTypes", report), type, report)],
+    typeLayer(graphStyle, "edgeTypes", type, report),
     report,
   );
 
