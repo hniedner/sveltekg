@@ -178,7 +178,7 @@ export interface EdgeStyle {
    * Whether it is bent to one side. `path` goes before it
    * @deprecated Say `path: "curved"`
    */
-  readonly curved: boolean;
+  readonly curved?: boolean | undefined;
   /** The head of its arrow is whole in each, and a loop is always solid */
   readonly line: LineKind;
 }

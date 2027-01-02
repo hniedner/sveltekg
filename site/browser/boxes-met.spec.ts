@@ -367,7 +367,12 @@ test("a line whose way is chosen leaves a box level at the middle of its facing 
       x: left + width / 2 + way * (i === 0 ? 1 : -1) * (width / 2 + 12),
       y: top + height / 2,
     }));
-    const half = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+    // The piece with the head of the arrow is a little longer than the other one, so it is a pixel or two off the middle
+    const x = Math.round((from.x + to.x) / 2);
+    const rows = [0, -1, 1, -2, 2, -3, 3, -4, 4].map(
+      (off) => Math.round((from.y + to.y) / 2) + off,
+    );
+    const half = { x, y: rows.find((y) => isLine(shown.at(x, y))) ?? -1 };
     const at = [from, to, half].map(({ x, y }) =>
       isLine(shown.at(Math.round(x), Math.round(y))),
     );

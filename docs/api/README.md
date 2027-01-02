@@ -146,9 +146,9 @@ How an edge is drawn
 
 The colour of its line and arrow
 
-##### ~~curved~~
+##### ~~curved?~~
 
-> `readonly` **curved**: `boolean`
+> `readonly` `optional` **curved?**: `boolean`
 
 Whether it is bent to one side. `path` goes before it
 
