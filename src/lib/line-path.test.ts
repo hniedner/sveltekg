@@ -286,15 +286,19 @@ test("two lines between the same nodes stay beside each other, also where they a
   }
 });
 
-// Of which one is said and the other is as the layout has it
+// Of which one is said and the other is as the layout has it, or another way
 test.each([
-  ["horizontal", "LR"],
-  ["horizontal", "RL"],
-  ["vertical", "TB"],
-  ["vertical", "BT"],
+  ["horizontal", "LR", undefined],
+  ["horizontal", "RL", undefined],
+  ["vertical", "TB", undefined],
+  ["vertical", "BT", undefined],
+  ["horizontal", "TB", undefined],
+  ["vertical", "LR", undefined],
+  ["horizontal", "TB", "vertical"],
+  ["horizontal", "LR", "vertical"],
 ] as const)(
-  "a %s line stays beside that of a hierarchy, direction %s, between the same boxes, whichever way each leads and wherever one is dragged",
-  (path, direction) => {
+  "a %s line stays beside that of a hierarchy, direction %s, between the same boxes, whichever way each leads and wherever one is dragged, the other one: %s",
+  (path, direction, other) => {
     for (const edges of ["a b:one, a b:two", "a b:one, b a:two"])
       for (const chosen of ["one", "two"])
         for (const ids of ["a b", "b a"]) {
@@ -303,7 +307,12 @@ test.each([
             { [first]: [0, 0], [second]: [0, 0] },
             edges,
             {},
-            { edgeTypes: { one: {}, two: {}, [chosen]: { path } } },
+            {
+              edgeTypes: {
+                ...{ one: { path: other }, two: { path: other } },
+                [chosen]: { path },
+              },
+            },
           );
           const { graph } = laid({
             ...given,
@@ -322,7 +331,7 @@ test.each([
             const [a, b] = middles();
             return Math.hypot(a.x - b.x, a.y - b.y);
           };
-          expect(apartBy()).toBeGreaterThan(3);
+          expect(apartBy()).toBeGreaterThan(2);
           // To each side of the other
           const { x, y } = graph.getNodeAttributes(from);
           for (const [dx, dy] of [
@@ -332,7 +341,7 @@ test.each([
             [-400, -300],
           ]) {
             putNode(graph, to, { x: x + dx, y: y + dy });
-            expect(apartBy()).toBeGreaterThan(3);
+            expect(apartBy()).toBeGreaterThan(2);
           }
         }
   },

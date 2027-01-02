@@ -68,7 +68,7 @@ const amongDots = (run: number, over: number) => ({
   lean: 1 - eased((run / (over || run || 1) - UPRIGHT) / (LEVEL - UPRIGHT)),
 });
 
-// To the side of it, as a share of its length: up from a level line that leads to the right, and square to one that leans
+// To the side of it, as a share of its length: over a level line that leads along its axis, and square to one that leans
 function besideOf(wx: number, wy: number, apart: number, lean: number) {
   const long = Math.hypot(wx, wy);
   // Two on almost one point have no way either
@@ -96,8 +96,10 @@ export function facing(
   const way = source.isScaled
     ? amongBoxes(along, source, target, run, head)
     : amongDots(Math.abs(wx), Math.abs(wy));
+  // Turned over, the left is the right
+  const left = along === "x" ? apart : -apart;
   return {
     ...{ along, ...way, aside: 0, apart },
-    beside: besideOf(wx, wy, apart, way.lean),
+    beside: besideOf(wx, wy, left, way.lean),
   };
 }

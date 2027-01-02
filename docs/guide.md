@@ -165,12 +165,12 @@ takes the relation to hold. Call it "does not have the finding".
 `path` in the style of edges says how a line runs from one node to the other. Say nothing, and the layout decides, which is best in
 most graphs. What you say goes before the layout, in each of them, and in one of your own, whose lines are straight otherwise:
 
-| `path`         | The line                                                                                                    | Elsewhere                                                                                                     |
-| -------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `"straight"`   | goes the shortest way                                                                                       | `straight` in React Flow and Cytoscape.js, `line` in Graphviz and G6                                          |
-| `"curved"`     | is bent to one side                                                                                         | `curved` in Graphviz, `curvedCW` in vis-network, `unbundled-bezier` in Cytoscape.js                           |
-| `"horizontal"` | leaves a node level at the side that faces the other one, and comes to that one level: for nodes in columns | the default edge of React Flow, `horizontal` in vis-network, `linkHorizontal` in D3, `cubic-horizontal` in G6 |
-| `"vertical"`   | does the same from above to below, or from below to above: for nodes in rows                                | the default edge of React Flow, `vertical` in vis-network, `linkVertical` in D3, `cubic-vertical` in G6       |
+| `path`         | The line                                                                                                    | In other libraries                                                                                                                   |
+| -------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `"straight"`   | goes the shortest way                                                                                       | `straight` in React Flow and Cytoscape.js, `line` in Graphviz and G6                                                                 |
+| `"curved"`     | is bent to one side                                                                                         | `curved` in Graphviz, `curvedCW` in vis-network, `unbundled-bezier` in Cytoscape.js                                                  |
+| `"horizontal"` | leaves a node level at the side that faces the other one, and comes to that one level: for nodes in columns | the default edge of React Flow, `cubicBezier` with `forceDirection` in vis-network, `linkHorizontal` in D3, `cubic-horizontal` in G6 |
+| `"vertical"`   | does the same from above to below, or from below to above: for nodes in rows                                | the default edge of React Flow, `cubicBezier` with `forceDirection` in vis-network, `linkVertical` in D3, `cubic-vertical` in G6     |
 
 If you know the default edge of React Flow and want that, take `"horizontal"` or `"vertical"`, not `"curved"`.
 
@@ -219,7 +219,8 @@ column and what they make in another one, placed by the application:
   as `unusable-style` and counts as none.
 - `"horizontal"` and `"vertical"` need room between the facing sides: 64 pixels among boxes are enough for a straight piece at both ends. With
   less the pieces get shorter, and where neither side faces the other, as for two boxes over each other and `"horizontal"`,
-  the line is straight. When a node is dragged its lines follow, without a leap.
+  the line is straight. When a node is dragged its lines follow, without a leap. Between dots leave about 60 pixels between columns, or between
+  rows for `"vertical"`, or the heads of arrows get small.
 - **A chosen way goes round no node.** Only `hierarchy` keeps its lines clear of other boxes, as long as you leave the way to it. In a layout of your
   own leave free lanes between the columns or rows. In `force` and `radial` a chosen way works, but is seldom good: their lines bend round what is in the
   way, and a chosen one does not.

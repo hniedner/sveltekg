@@ -197,7 +197,9 @@ const LEFT = 26;
 
 function besideIn(ranks: Ranks, source: Place, target: Place): Ranks {
   const way = target[ranks.along] - source[ranks.along];
-  const long = ranks.isTurning ? way : Math.abs(way);
+  // To the left of its own way, which is another side of an upright one than of a level one
+  const turned = ranks.along === "x" ? way : -way;
+  const long = ranks.isTurning ? turned : Math.abs(way);
   return { ...ranks, aside: long === 0 ? 0 : ranks.apart / long };
 }
 
