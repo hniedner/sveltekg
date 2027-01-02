@@ -187,6 +187,35 @@
         inRanks("Carcinoma of the skin with spread to the nearest lymph nodes"),
       ];
     },
+    // Three lines of other looks leave the red box together
+    shared: () => [
+      {
+        nodes: [
+          { ...box("Organ", [0, 0]), type: "red" },
+          ...["a", "b", "c"].map((id) => ({
+            ...{ ...box(`Part ${id}`, [0, 0]), id, type: "pale" },
+          })),
+        ],
+        edges: ["a", "b", "c"].map((target) => ({
+          ...{ id: target, source: "red", target, type: `to ${target}` },
+        })),
+        graphStyle: {
+          nodeTypes: {
+            red: { color: "#d00000", borderWidth: 0, box: {} },
+            pale: { color: "#eeeeee", borderWidth: 0, box: {} },
+          },
+          edge: { color: "#00a000", width: 4 },
+          edgeTypes: {
+            "to a": { color: "#0000d0" },
+            "to b": { color: "#00a0a0" },
+            "to c": { color: "#d000d0" },
+          },
+          states: { edge: { hovered: { color: "#d000d0" } } },
+        },
+        ...{ layout: "hierarchy", layoutOptions: { direction: "LR" } },
+      },
+      { pointedEdge: "c" },
+    ],
     // The first arrow key goes to the box
     keys: () => [
       {

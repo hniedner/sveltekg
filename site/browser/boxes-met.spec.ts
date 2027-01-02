@@ -9,7 +9,15 @@ import {
   type Rect,
   type Written,
 } from "./boxes.ts";
-import { drag, like, picture, settle, watch, type Rgb } from "./page.ts";
+import {
+  decode,
+  drag,
+  like,
+  picture,
+  settle,
+  watch,
+  type Rgb,
+} from "./page.ts";
 
 test.use({
   viewport: { width: 1280, height: 800 },
@@ -307,4 +315,36 @@ test("in ranks boxes keep clear of each other, also after the name of one has gr
     .poll(async () => (await rects())[1].height)
     .toBeGreaterThan(before * 1.5);
   await expect.poll(async () => Math.min(...(await gaps()))).toBeGreaterThan(3);
+});
+
+test("lines of other looks that leave a box together are plain up to where they part, also in a picture, and the one that is pointed at has one look all the way", async ({
+  page,
+}) => {
+  const { drawing, red, errors } = await open(page, "shared");
+  await expect.poll(async () => (await red()).width).toBeGreaterThan(40);
+  const box = await red();
+  const [x, y] = [
+    Math.round(box.left + box.width + 8),
+    Math.round(box.top + box.height / 2),
+  ];
+  const isAt = async (colour: Rgb) =>
+    like(colour)((await picture(drawing)).at(x, y));
+  await expect.poll(() => isAt(FILL.green)).toBe(true);
+  // Each has its own after that
+  const shown = await picture(drawing);
+  for (const name of ["blue", "teal", "violet"] as const)
+    expect(shown.find(like(FILL[name])).count, name).toBeGreaterThan(50);
+  const png = await page.evaluate(async () => {
+    const blob = await (window as unknown as InPage).graph.toPng();
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    return btoa(Array.from(bytes, (one) => String.fromCharCode(one)).join(""));
+  });
+  const { data } = await decode(page, png);
+  let green = 0;
+  for (let i = 0; i < data.length; i += 4)
+    if (like(FILL.green)([data[i], data[i + 1], data[i + 2]])) green += 1;
+  expect(green).toBeGreaterThan(20);
+  await change(page);
+  await expect.poll(() => isAt(FILL.violet)).toBe(true);
+  expect(errors).toEqual([]);
 });

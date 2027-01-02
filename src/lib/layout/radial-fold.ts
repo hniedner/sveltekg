@@ -23,8 +23,10 @@ const INDENT = 28;
 const STEPS = 0.3;
 // Between the middle and the first row above or below it, in rows
 const SET_OFF = 1.6;
-// A line goes down beside the rows, and over to its node in the last so many
-const TURN = 0.8;
+// A line goes down beside the rows, and over to its node in the last so many, or in fewer where rows are close
+const [TURN, LEAST_TURN] = [0.8, 0.35];
+// So much of that is behind where the name of the node that it comes from begins, which it is to pass below
+const PASSED = 0.3;
 // A line over fewer rows passes them where they are
 const NEXT = 2.5;
 // Between two lines that go round, and for all of them, in pixels
@@ -115,18 +117,30 @@ function aside(ends: ReadonlyMap<number, Ends>, scale: number) {
   );
 }
 
+// How high a line goes over to a node under the one that it comes from. To the first of them it has one row, of which the
+// upper node's name takes half a line; where rows are no higher than that none of the names has room
+function turnOf({ row, scale }: Sizes, line: number): number {
+  const below = (row - (line * scale) / 2) / (1 - PASSED);
+  return below <= 0
+    ? TURN * row
+    : Math.min(TURN * row, Math.max(LEAST_TURN * row, below));
+}
+
 /** By the edges' order: down from each node to those under it; all others round all rows, beside each other at the left */
 export function foldedLines(
   { edges }: GraphData,
   places: Places,
   parents: ReadonlyMap<string, string>,
-  { row, rank, scale }: Sizes,
+  sizes: Sizes,
+  seen: Pick<Seen, "line">,
 ): Line[] {
+  const { row, rank, scale } = sizes;
+  const turn = turnOf(sizes, seen.line);
   // From the lower end up. All that stands above the middle is `rank` over it at least, and else one row over the next
   const over = ([low, high]: Ends): readonly [number, number] => {
     // Back to the middle it goes above the name of that
     if (low.y <= 0 && high.y > 0) return [0.4 * rank, rank];
-    return [0, TURN * row];
+    return [0, high.y > 0 ? TURN * row : turn];
   };
   const along = (ends: Ends, isUp: boolean): Line => {
     const high = ends[1].y - ends[0].y;
