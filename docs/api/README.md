@@ -1835,8 +1835,9 @@ Its outline
 > `readonly` **size**: `number`
 
 The radius in pixels, from 0.01 to 200. Where neighbours usually stand closer than 2.5 times the graph's own node style is
-wide, all nodes, borders and edges are drawn smaller by one factor, down to dots of 2.5 pixels; nodes that are selected,
-hovered or in the spotlight stay near their size
+wide, all nodes, borders and edges are drawn smaller by one factor, down to dots of 2.5 pixels. A graph
+without boxes that has up to 150 nodes, but more than about 5 in a small or 40 in a large drawing, is drawn at about
+60 % while it is seen whole, and at full size a little closer. Nodes that are selected, hovered or in the spotlight stay near their size
 
 ***
 
@@ -2100,7 +2101,7 @@ A colour that cannot be read, a size of 0, under 0.01 or over 200, a width over 
 
 > `readonly` **field**: `string`
 
-Of a rule its place in the list, from 1 on, and the part of it: `nodeRules 2: domain`. `by` is a column that no node or edge has. It may hold names from the look: show it as text
+In the style of a type its place: `nodeTypes.organ.color`. Of a rule its place in the list, from 1 on, and the part of it: `nodeRules 2: domain`. `by` is a column that no node or edge has. It may hold names from the look: show it as text
 
 ###### kind
 

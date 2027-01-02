@@ -1,6 +1,7 @@
 // The labels of the hovered edge, the pointed one and the chosen ones. All of them would cover the graph.
 import {
   besides,
+  beyondTip,
   coursesOf,
   leaves,
   lineOf,
@@ -151,14 +152,14 @@ function waysOf(
 }
 
 // The ways to write it beside its line, and whether a name leaves enough of that to be seen. Undefined where its name has
-// its place in any case: on a loop, which is seen around it, on a line of which the view has only a part, and among very many
+// its place in any case: on a line of which the view has only a part, and among very many
 function besideOf(around: Around, key: string, label: string) {
   const { sigma, share } = around;
   const graph = sigma.getGraph();
+  if (graph.size > CROWD) return;
   const ends = graph.extremities(key).map((one) => dotOf(sigma, share, one));
   const view = sigma.getDimensions();
-  const hasItsPlace = graph.size > CROWD || graph.isSelfLoop(key);
-  if (hasItsPlace || !ends.every((end) => isIn(end, view))) return;
+  if (!ends.every((end) => isIn(end, view))) return;
   const edge = graph.getEdgeAttributes(key);
   const line = lineOf(ends[0], ends[1], edge);
   // The library draws lines twice as wide as it reckons
@@ -210,40 +211,85 @@ function boundsOf(ways: readonly Way[]): Box {
   return { x, y, width, height };
 }
 
-// On its edge in view or beside it, over no other edge's name. The best covers no dot and leaves its line to be seen. Of
-// the places beside the line those come first that cover no name of a node, and none is taken where it would be read as the
-// name of another line: it rather covers its own
-function wayOf(
+// Those that cover no dot. Of thousands only a few are near
+function freeOf({ dots }: Around, ways: readonly Way[]): Way[] {
+  if (ways.length === 0) return [];
+  const all = boundsOf(ways);
+  const near = dots.filter((dot) => covers(dot, all));
+  return ways.filter(({ box }) => !near.some((dot) => covers(dot, box)));
+}
+
+const isOffNames =
+  ({ names }: Around) =>
+  ({ box }: Way): boolean =>
+    !names.some((name) => lieOver(box, name));
+
+interface Asked {
+  readonly key: string;
+  readonly label: string;
+  /** Whether it is over no other edge's name */
+  readonly hasRoom: (way: Way) => boolean;
+}
+
+// Beside its line, where it covers no dot: first the places that cover no name of a node either. None is taken where it
+// would be read as the name of another line
+function asideOf(
   around: Around,
-  key: string,
-  label: string,
-  places: Place[],
-  taken: readonly Box[],
+  { key, hasRoom }: Asked,
+  { ways, isSeen }: NonNullable<Sideways>,
 ): Way | undefined {
-  const hasRoom = ({ box }: Way) => !taken.some((other) => lieOver(box, other));
-  // Those that cover no dot. Of thousands only a few are near
-  const freeOf = (ways: readonly Way[]) => {
-    if (ways.length === 0) return [];
-    const all = boundsOf(ways);
-    const near = around.dots.filter((dot) => covers(dot, all));
-    return ways.filter(({ box }) => !near.some((dot) => covers(dot, box)));
+  const free = freeOf(around, ways().filter(hasRoom).filter(isSeen));
+  const isItsOwn = ({ box, onLine }: Way) => {
+    const isReadAs = readAsOf(box, onLine);
+    return !around.courses().some((one) => one.key !== key && isReadAs(one));
   };
-  const asideOf = ({ ways, isSeen }: NonNullable<Sideways>) => {
-    const free = freeOf(ways().filter(hasRoom).filter(isSeen));
-    const isItsOwn = ({ box, onLine }: Way) => {
-      const isReadAs = readAsOf(box, onLine);
-      return !around.courses().some((one) => one.key !== key && isReadAs(one));
-    };
-    const isOffNames = ({ box }: Way) =>
-      !around.names.some((name) => lieOver(box, name));
-    const best = free.find((way) => isOffNames(way) && isItsOwn(way));
-    return best ?? free.find(isItsOwn);
-  };
-  const open = waysOf(around, label, () => places).filter(hasRoom);
-  const beside = besideOf(around, key, label);
+  const isOff = isOffNames(around);
+  const best = free.find((way) => isOff(way) && isItsOwn(way));
+  return best ?? free.find(isItsOwn);
+}
+
+// Beyond the tip of its loop
+function beyondOf(around: Around, { key, label, hasRoom }: Asked): Way[] {
+  const { sigma, share } = around;
+  const graph = sigma.getGraph();
+  if (graph.size > CROWD) return [];
+  const node = dotOf(sigma, share, graph.source(key));
+  const { sides = { width: 2 * node.r, height: 2 * node.r } } = node;
+  const tip = middleIn(around, key);
+  const placesFor = (tag: Sides) => beyondTip(tip, { ...node, ...sides }, tag);
+  return waysOf(around, label, placesFor).filter(hasRoom);
+}
+
+// On the tip of a loop if it covers no dot there, else beyond it, if it covers none there. Lines of other edges do not
+// count: at a node with many neighbours they are everywhere, also on the tip
+function onLoop(
+  around: Around,
+  asked: Asked,
+  onTip: readonly Way[],
+): Way | undefined {
+  // All at once, as each look goes through all nodes
+  const free = freeOf(around, [...onTip, ...beyondOf(around, asked)]);
+  return (
+    free.find((way) => onTip.includes(way)) ??
+    free.find(isOffNames(around)) ??
+    free[0] ??
+    onTip[0]
+  );
+}
+
+// On its line in view or beside it. The best covers no dot and leaves its line to be seen. Where there is none, it rather
+// covers its own line, and then a dot
+function onLine(
+  around: Around,
+  asked: Asked,
+  open: readonly Way[],
+): Way | undefined {
+  const beside = besideOf(around, asked.key, asked.label);
   const best =
-    beside && (freeOf(open.filter(beside.isSeen))[0] ?? asideOf(beside));
-  return best ?? freeOf(open)[0] ?? open[0];
+    beside &&
+    (freeOf(around, open.filter(beside.isSeen))[0] ??
+      asideOf(around, asked, beside));
+  return best ?? freeOf(around, open)[0] ?? open[0];
 }
 
 function writeEdge(
@@ -256,7 +302,10 @@ function writeEdge(
   if (!label) return;
   const places = placesFor(around, key, isHovered);
   if (places.length === 0) return;
-  const way = wayOf(around, key, label, places, taken);
+  const hasRoom = ({ box }: Way) => !taken.some((other) => lieOver(box, other));
+  const open = waysOf(around, label, () => places).filter(hasRoom);
+  const find = around.sigma.getGraph().isSelfLoop(key) ? onLoop : onLine;
+  const way = find(around, { key, label, hasRoom }, open);
   if (!way) return;
   around.pen.tag(way.lines, way.at);
   taken.push(way.box);

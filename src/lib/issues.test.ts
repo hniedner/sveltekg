@@ -117,7 +117,7 @@ test.each<[string, DataIssue, string[]]>([
   ["a repeated node", { kind: "duplicate-node", node }, ['"a"']],
   ["a dangling edge", { kind: "dangling-edge", edge }, ['"a"', '"nowhere"']],
   ["a style of a text", issue("red"), ["color", '"red"']],
-  ["a style of a number", issue(-1), ["color", '"-1"']],
+  ["a style of a number", issue(-1), ["color", "be -1"]],
   ["a style without a text form", issue(circular), ["color", "object"]],
   [
     "a style function that failed",
@@ -131,6 +131,16 @@ test.each<[string, DataIssue, string[]]>([
   warn(one);
   expect(warned).toHaveBeenCalledOnce();
   for (const word of words) expect(warned.mock.calls[0][0]).toContain(word);
+});
+
+test("for the warnings of many edges the ids of the nodes are read once", () => {
+  const warned = vi.spyOn(console, "warn").mockReturnValue();
+  const read = vi.fn(() => "a");
+  const nodes = [Object.defineProperty({ ...node }, "id", { get: read })];
+  for (let i = 0; i < 50; i += 1)
+    warn({ kind: "dangling-edge", edge: { ...edge } }, nodes);
+  expect(warned).toHaveBeenCalledTimes(50);
+  expect(read).toHaveBeenCalledTimes(1);
 });
 
 test("a filter that fails is told with what it says, once for the same data", () => {

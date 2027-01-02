@@ -105,7 +105,7 @@ test.each([
 );
 
 const unusable = (value: unknown) => ({
-  ...{ kind: "unusable-style", field: "mark", value },
+  ...{ kind: "unusable-style", field: "edgeTypes.excludes.mark", value },
 });
 
 // Of two edges of the kind

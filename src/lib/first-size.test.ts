@@ -475,6 +475,184 @@ test.each(["named", "own"])(
   },
 );
 
+const fly = (id: string) => (graph: Graph["graph"]) => graph.flyTo(id);
+const closer = (graph: Graph["graph"]) => graph.zoomIn();
+test.each([
+  ["alone", [fly("z")], ["glide to z"]],
+  ["after one to a node that is there", [fly("d"), fly("z")], ["glide to z"]],
+  ["with a step closer", [fly("z"), closer], ["glide to z", "zoom 1"]],
+])(
+  "a flight to a node that comes only after the layout has answered out of sight is made once the graph is seen: %s",
+  async (_, asks, flight) => {
+    const { layout, answer } = layoutOf("awaited");
+    const it = await hidden(HIDDEN, { ...HIERARCHY, layout });
+    it.after(() => inTurn(...asks)(it.graph));
+    await answer();
+    await it.change({ nodes: [...nodes, LATE] });
+    await answer();
+    it.since();
+    const heard = [...it.open([[300, 480]]), ...it.wait()];
+    expect(heard.filter((what) => !what.startsWith("place"))).toEqual([
+      "fit",
+      ...flight,
+    ]);
+  },
+);
+
+// In one step, as from one handler
+const atOnce =
+  (...asks: ((graph: Graph["graph"]) => void)[]) =>
+  (graph: Graph["graph"]) =>
+    asks.forEach((ask) => ask(graph));
+const fitSome =
+  (...ids: string[]) =>
+  (graph: Graph["graph"]) =>
+    graph.fitNodes(ids);
+
+test.each([
+  ["a node", fly("d"), fitSome("x"), "jump to d"],
+  ["nodes", fitSome("a", "b"), fly("x"), "fit a b at once"],
+])(
+  "asked for %s and at once for what is not there, while it is hidden, the view goes to the first when it is seen",
+  async (_, first, unknown, move) => {
+    expect(await seenAgain(atOnce(first, unknown))).toEqual(["fit", move]);
+  },
+);
+
+// Seen and hidden. Asks, then a node arrives, then asks again. Answers with what is done once it is seen
+async function askedAround(
+  before: (graph: Graph["graph"]) => void,
+  since: (graph: Graph["graph"]) => void,
+) {
+  const it = await hidden(FIRST);
+  it.open([[1280, 720]]);
+  it.wait();
+  it.open([[0, 0]]);
+  it.wait();
+  it.after(() => before(it.graph));
+  await it.change({ nodes: [...nodes, LATE], edges });
+  it.after(() => since(it.graph));
+  it.since();
+  const heard = [...it.open([[1280, 720]]), ...it.wait()];
+  // The nodes go on to their places meanwhile
+  return heard.filter((what) => !what.startsWith("place"));
+}
+
+test("a node that came while the graph is hidden is still where the view goes after a call for one that is not there", async () => {
+  expect(await askedAround(fly("z"), fly("x"))).toEqual(["fit", "glide to z"]);
+});
+
+test("of two flights asked at once while it is hidden, the later one wins once its node has come", async () => {
+  expect(
+    await askedAround(atOnce(fly("d"), fly("z")), () => undefined),
+  ).toEqual(["fit", "glide to z"]);
+});
+
+const unknown = Array.from({ length: 10 }, (_, i) => fly(`x${i}`));
+const toNone = Array.from({ length: 10 }, () => fitSome());
+test.each([
+  ["flights to nodes that are not there", fly("z"), inTurn(...unknown)],
+  ["calls without a node", atOnce(fly("z"), ...toNone), () => undefined],
+])(
+  "a node that came while the graph is hidden is still where the view goes after many %s",
+  async (_, before, since) => {
+    expect(await askedAround(before, since)).toEqual(["fit", "glide to z"]);
+  },
+);
+
+test("a step closer is over with a fit to some nodes, also where a flight is asked for in the same step as that", async () => {
+  const heard = await seenAgain(
+    inTurn(closer, atOnce(fitSome("a", "b"), fly("d"))),
+  );
+  expect(heard).toEqual(["fit", "jump to d"]);
+});
+
+// On what stands for a layout that has yet to answer; then, in one step, another layout and what `since` asks
+async function layoutChanged(
+  before: (graph: Graph["graph"]) => void,
+  since: (graph: Graph["graph"]) => void,
+) {
+  const it = await hidden(FIRST, {
+    ...HIERARCHY,
+    layout: layoutOf("awaited").layout,
+  });
+  it.open([[1280, 720]]);
+  it.wait();
+  it.after(() => before(it.graph));
+  return it.after(() => {
+    it.set({ layout: layoutOf("own").layout });
+    since(it.graph);
+  });
+}
+
+test.each([
+  ["nodes", fitSome("x")],
+  ["a node", fly("x")],
+])(
+  "another layout in place of one that has not answered, with a call for %s not there: the flight asked before is made on it",
+  async (_, unknown) => {
+    expect(await layoutChanged(fly("d"), unknown)).toEqual([
+      ...LAID_OUT,
+      "glide to d",
+    ]);
+  },
+);
+
+test("another layout in place of one that has not answered, with nodes that are there: they take the place of the flight asked before", async () => {
+  expect(await layoutChanged(fly("d"), fitSome("a", "b"))).toEqual([
+    ...LAID_OUT,
+    "fit a b",
+  ]);
+});
+
+test("another layout in place of one that has not answered, with a step closer: it is done after the fit asked before", async () => {
+  expect(await layoutChanged(fitSome("a", "b"), closer)).toEqual([
+    ...LAID_OUT,
+    "fit a b",
+    "zoom 1",
+  ]);
+});
+
+// More calls than are kept
+const often = Array.from({ length: 12 }, (_, i) => fly(i % 2 ? "c" : "d"));
+
+test("a step that a fit to some nodes has cancelled does not come back after many flights, out of sight", async () => {
+  expect(await seenAgain(atOnce(closer, fitSome("a", "b"), ...often))).toEqual([
+    "fit",
+    "jump to c",
+  ]);
+});
+
+test("a step that a fit to some nodes has cancelled does not come back after many flights in one step, in sight", async () => {
+  const it = await hidden(FIRST);
+  it.open([[1280, 720]]);
+  it.wait();
+  const ask = atOnce(closer, fitSome("a", "b"), ...often);
+  expect(it.after(() => ask(it.graph))).toEqual(["glide to c"]);
+});
+
+test.each([
+  ["before a fit to it is over with that", [closer, fitSome("z")], []],
+  ["after a fit to it is done after that", [fitSome("z"), closer], [1]],
+])(
+  "while nodes settle out of sight without being shown, a node comes: a step closer that was asked for %s",
+  async (_, asks, steps) => {
+    const it = await hidden(HIDDEN, { ...HIERARCHY, layout: "force" }, true);
+    it.after(() => inTurn(...asks)(it.graph));
+    await it.change({ nodes: [...nodes, LATE] });
+    it.since();
+    const heard = [...it.open([[300, 480]]), ...it.wait()];
+    while (it.waiting()) it.frame();
+    heard.push(...it.since());
+    // In the picture for the size that stays
+    const last = heard.slice(heard.lastIndexOf("show a b c d z"));
+    expect(last.filter((what) => /^(fit .|zoom)/.test(what))).toEqual([
+      expect.stringMatching(/^fit z/),
+      ...steps.map((step) => `zoom ${step} at once`),
+    ]);
+  },
+);
+
 test("a graph that is taken away before its size is at rest is not laid out again", async () => {
   const it = await hidden();
   it.open([[300, 480]]);

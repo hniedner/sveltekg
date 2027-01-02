@@ -27,6 +27,8 @@ for `graphStyle` and the functions that answer for a node or an edge.
 
 `ondataissue` hears of what is not drawn as given: a record without an id that is a text or a number, or with a field of which no text can be made, one whose `id`, `type` or, of an edge, `label` has 16,384 letters or more, a
 repeated id of a node or of an edge, the `id` of an edge that cannot be used, an edge without both its nodes, a style value that cannot be used, a style function or a layout that failed. Without it a development build warns in the console.
+Where an edge has `"1"` and the node has 1, or the other way round, the warning says so: write the id the same way in both.
+The `field` of an `unusable-style` names its place in the style of a type, as `nodeTypes.organ.color` or `edgeTypes.part_of.width`.
 
 Where others decide how much data there is, limit the nodes and edges before you hand them over. The package draws all it is
 given, and the page stands still while it does: with 4,000 nodes and 79,000 edges one to two seconds on a fast Mac, in
@@ -55,8 +57,12 @@ answer for a single one, [rules](#by-the-columns-of-your-data) make a look of a 
 - A type of edge can also have a `mark`, for [a relation that does not hold](#a-relation-that-does-not-hold).
 - Colours are hex, or `rgb()` with commas: the drawing is no HTML and knows no CSS variable. A pair of them, as
   `{ light: "#1d4ed8", dark: "#93c5fd" }`, is one [for a light and one for a dark ground](#a-colour-for-light-and-one-for-dark).
-- Sizes are pixels wherever there is room. In a crowd all things are drawn smaller together, down to dots, and grow to
+- Sizes are pixels where there is room. In a crowd all things are drawn smaller together, down to dots, and grow to
   their size as the view comes closer. Hovered, selected and spotlit nodes stay large.
+- A graph with more than a few and up to 150 nodes is drawn smaller while it is seen whole, so that more names have room: nodes and lines at about 60 %, names
+  at 85 %. This begins with 14 nodes in a drawing of 800 by 384 pixels, and with 41 in one of 1280 by 720. Zoomed in 1.7 times,
+  the graph has its full sizes where there is room. If its nodes look too small and there is room between them, give them a larger `size`.
+  A graph with [boxes](#boxes-with-their-names-inside) is not drawn smaller for this reason.
 - What a colour says must also be in the data as text. A style reaches neither the graph as text nor a reader who cannot
   tell the colours apart. A `type` does: see below.
 
@@ -537,9 +543,9 @@ arrives in parts in few steps. While the graph is hidden, as by `display: none`,
 ```
 
 In TypeScript the function's type is `LayoutFunction`. The function is given the nodes and edges, hidden ones too, `layoutOptions`, and as a third argument the [room](#boxes-with-their-names-inside): the size of each node and of the view. It answers a `Map` from node id to
-`{ x, y }`, or a promise of one, from a worker or a server for example. It is asked again when the graph, the options or the
-function change, and by `relayout()`; so keep one function while the layout stays. The graph changes with its nodes, its edges and
-their ends and types: when only other fields of yours have changed, such as places from a server, call `relayout()`. Only the latest answer counts. While a
+`{ x, y }`, or a promise of one, from a worker or a server for example. It is asked again when the graph, the
+function or one of the three `layoutOptions` (`hierarchyTypes`, `direction`, `center`) changes, and by `relayout()`; so keep one function while the layout stays. The graph changes with its nodes, its edges and
+their ends and types: when only other fields of yours have changed, such as places from a server, call `relayout()`. Call it too when options of your own or the order of the nodes have changed. Only the latest answer counts. While a
 first answer is awaited, a notice stands in place of the graph; while one for a graph that has grown is, the picture
 stays. A node without a usable place, two numbers of at most a thousand million, goes near its neighbours, and where the function fails, `force` stands in, or the last picture where that cannot be loaded: both are
 told to `ondataissue`. The package does not test or maintain other layouts.
@@ -1139,7 +1145,7 @@ The open text is as long as it takes, so that the page's own search and scrollin
 there is a drawing. Where that makes a page too long, `--skg-text-height`, such as `24rem`, is the largest height of its list,
 which then scrolls in itself. On paper it is whole, but in a pane that the graph fills.
 
-With `prefers-reduced-motion` nothing glides, and a notice stands until a `force` layout is at its end.
+With `prefers-reduced-motion` nodes do not glide to their places: a notice stands until a `force` layout is at its end. Buttons, keys and methods move the view at once. With the wheel, a double click or tap, and at the end of a drag, it still glides for up to a quarter of a second.
 
 ## What it costs
 
@@ -1208,7 +1214,7 @@ a build of 22 December 2026, and not with NVDA or JAWS; and in Safari on a Mac a
 ## Where a browser draws slowly or not at all
 
 Without a graphics card some browsers draw WebGL2 in software. Where they tell of it, as Chrome and Edge do and Firefox does not,
-the graph is drawn without animation, and a sentence says so.
+the graph is drawn without animation, as with [reduced motion](#keyboard-and-text), and a sentence says so. Only the short glides named there remain.
 A headless Chromium that a test tool starts may draw in software too and not tell.
 Where there is no WebGL2 there is no drawing. The text is then open from the start, up to 10,000 nodes and edges together, and
 the search and the legend work with it.
