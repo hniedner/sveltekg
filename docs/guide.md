@@ -648,7 +648,7 @@ that is still loading.
 
 As long as the view shows the whole graph it goes on doing so by itself. Once the user has moved it, or a node in it, or `flyTo` or
 `fitNodes` has moved it, it stays where it is when the graph changes, and what is new may be out of sight: that is what `fitNodes` is for.
-Only where a growing graph under `radial` has a long row above the middle that goes into the columns beside it, the graph is shown whole once more.
+There are exceptions, where the picture takes another form and the graph is shown whole once more: for example where a long row above the middle of a growing `radial` graph goes into the columns beside it, where such columns become rings or rings become columns, or where only one node of the graph is left.
 
 **Only a node and its neighbours.** There are two ways, and they keep different things:
 

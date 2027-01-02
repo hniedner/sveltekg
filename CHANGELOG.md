@@ -53,10 +53,10 @@ A node with many edges that lead away from it now shows far more of its neighbou
 ### Known limits
 
 - Those of 0.6.0 still hold.
-- A page with a graph loads about 1.5 kB more than with 0.6.0, compressed.
+- A page with a graph loads 1 to 1.5 kB more than with 0.6.0, compressed.
 - Once the long row of a growing graph has gone into the columns, new neighbours with the same type of edge all join the same side. In a low view, or from about 35 neighbours on, one more node can then leave many names without room, also more than with the row. They come back when the graph is laid out anew, for example with `relayout()`, or with more height.
 - The long row, of up to 40 nodes, can still stay where the columns would show more names. On a phone this begins with about 24 nodes in the row if the drawing has its usual height of 384 pixels. In a wide view it begins with about 40, or with fewer if other neighbours lead to the middle. The graph then shows as many names as in 0.6.0. Two examples with short names in letters of 16 pixels: in a drawing of 800 by 384 pixels, a row of 40 shows 18 of 41 names, the middle's among them, where the columns would show all. In one of 390 by 384 pixels, a row of 24 shows 9 of 25, where the column would show 13. `hierarchyTypes: []` in `layoutOptions` always puts the row into the columns. Use it where you see this, as it also does so with a short row and can show fewer names elsewhere. On a phone more height helps too.
-- A node that the user has dragged stays where it is when the long row goes into the columns, and can stand close to another node there, without a name. `relayout()` lays it out anew with the others.
+- A node that the user has dragged stays where it is when the long row goes into the columns, and can stand so close to another node that one of them has no name. `relayout()` lays it out anew with the others.
 - On a phone, in `radial`, neighbours on which many other nodes hang can be the only ones without a name, for example where 9 and 12 nodes hang on two of ten neighbours. They are named when the view comes closer. This was so in 0.6.0 too where edges lead to the middle.
 - If a graph is hidden while you call `flyTo` or `fitNodes`, and those nodes leave it before it is shown, the view can stand at their empty place. "Show the whole graph" or `fit()` brings the others back.
 - New nodes that come between those of a row can stand close together there, with some names left out, until the graph is laid out anew.
