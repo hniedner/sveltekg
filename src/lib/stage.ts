@@ -207,6 +207,8 @@ function sizesOf(element: HTMLElement, positions: Positions, hears: Hears) {
     (asked) => {
       if (!height.set(asked)) return false;
       drawing.takeContent?.(height.isContent());
+      // Without a box the height is none of the content's, nor where it is a share of the place around the graph
+      if (!positions.requests.hasBoxes || !hasOwnHeight(element)) return false;
       positions.outdate();
       return positions.layout > 0;
     };

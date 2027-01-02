@@ -1278,7 +1278,7 @@ an edge too
 > `optional` **height?**: `"content"`
 
 `content`: the drawing of a graph with a box is as high as all of it needs at 1:1, and at most `--skg-max-height`, 80 %
-of the window by default. A graph that needs more begins at its top, at 1:1, and the user moves the view or has the
+of the window by default. A graph that needs more begins at its top, at 1:1 or as large as its width allows, and the user moves the view or has the
 button show the whole. Until the graph is laid out, without a box, and by default the height is `--skg-height`; where
 that is a percentage it always is
 

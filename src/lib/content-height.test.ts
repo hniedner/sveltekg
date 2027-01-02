@@ -74,3 +74,18 @@ test("a word that is none counts as none", async () => {
   const heard = await resized({ height, graphStyle: boxed }, [1000, 640]);
   expect(heard).toEqual(["show a b c", "fit"]);
 });
+
+test.each<[string, Partial<GraphViewProps>, string[]]>([
+  ["of a graph without a box does nothing", {}, []],
+  [
+    "of a graph with boxes lays it out for that",
+    { graphStyle: boxed },
+    ["show a b c", "fit"],
+  ],
+])("the prop switched on and off %s", async (_, props, heard) => {
+  const all = { nodes, edges, layout: "hierarchy", ...props } as const;
+  const it = await drawnGraph(all);
+  await waitFor(() => expect(it.shown()).toHaveLength(3));
+  expect(it.after(() => it.set({ height: "content" }))).toEqual(heard);
+  expect(it.after(() => it.set({ height: undefined }))).toEqual(heard);
+});

@@ -122,15 +122,24 @@ test("the height follows a name that grows, nodes that come and another graph", 
 test("a view that the user has moved stays as it is where the height changes", async ({
   page,
 }) => {
-  const { high } = await open(page, "low");
+  // Another node at the end of the column, which leaves the others where they are
+  const { at, high } = await open(page, "low-own");
   const letters = async () => (await written(page))[0].font;
   await call(page, "zoomIn");
   const size = await letters();
   const first = (await high())!;
-  await press(page, "Longer");
+  // Down, until the red box is whole in view
+  await page.mouse.move(100, 100);
+  await page.mouse.down();
+  await page.mouse.move(100, 180, { steps: 4 });
+  await page.mouse.up();
+  const { top } = await atRest(page, () => at("red"));
+  await press(page, "More");
   await expect.poll(high).toBeGreaterThan(first + 30);
   expect(size).toBeCloseTo(24, 1);
   expect(await letters()).toBeCloseTo(size, 1);
+  expect(top).toBeGreaterThan(20);
+  expect(Math.abs((await at("red")).top - top)).toBeLessThan(2);
 });
 
 test("a view at the top stays there as the graph grows, and goes back to the whole where there is room again", async ({
@@ -272,3 +281,15 @@ test.describe("with motion", () => {
     expect((await heights(page)).length).toBeLessThanOrEqual(4);
   });
 });
+
+for (const limit of ["none", "50%", "0px", "wide"])
+  test(`a limit of ${limit}, which is none, counts as not set`, async ({
+    page,
+  }) => {
+    const { drawing, high } = await open(page, "high");
+    await drawing.evaluate((element, limit) => {
+      element.parentElement!.style.setProperty("--skg-max-height", limit);
+    }, limit);
+    await settle(page);
+    expect(await high()).toBe(MOST);
+  });
