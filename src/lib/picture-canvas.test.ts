@@ -240,7 +240,8 @@ test.each<[string, Faults, number, [number, number]]>([
   ["the card's longest side", { card: 4590 }, 2, [390, 4590]],
   // The picture of 260 by 3060 at 2 has 3.2 million
   ["what the card draws", { most: [Infinity, 4590] }, 2, [390, 4590]],
-  ["a scale of a half", { area: 300_000 }, 2, [130, 1530]],
+  ["a size that no browser is known for", { area: 300_000 }, 2, [130, 1530]],
+  ["a card that draws little", { card: 306 }, 2, [26, 306]],
 ])(
   "where the whole is more than can be made it is made smaller, by %s, and that is said once",
   async (_, limits, scale, [width, height]) => {
@@ -252,7 +253,11 @@ test.each<[string, Faults, number, [number, number]]>([
         ...{ width, height },
       });
     expect(warn.mock.calls).toEqual([
-      [expect.stringMatching(/^SvelteKG: .*scale 2.*scale (1\.5|0\.5)/)],
+      [
+        expect.stringMatching(
+          /^SvelteKG: .*scale 2.*scale (1\.5|0\.5|0\.1)\.$/,
+        ),
+      ],
     ]);
     expect(now()).toEqual(before);
   },
@@ -268,21 +273,16 @@ test("of a canvas that takes as much as an iPhone's the picture fills nearly all
   expect(pixels).toBeGreaterThan(0.99 * 2 ** 24);
 });
 
-test.each<[string, Faults, number]>([
-  ["the card", { card: 1500 }, 2],
-  ["the canvas", { area: 100_000 }, 2],
-  ["what the card draws", { most: [100, 100] }, 2],
-  // No larger than it was asked for
-  ["the canvas, at a smaller scale", { area: 1000 }, 0.25],
+test.each<[string, Faults]>([
+  ["the canvas", { area: 0 }],
+  ["the card", { most: [0, 0] }],
 ])(
-  "where not even a half of the whole can be made, by %s, it is refused, and all is as before",
-  async (_, limits, scale) => {
+  "where %s can make no picture at any scale it is refused, and all is as before",
+  async (_, limits) => {
     const warn = vi.spyOn(console, "warn").mockReturnValue();
     const { take, now } = library({ box: TALL, ...limits });
     const before = now();
-    await expect(take(PLACES, { whole: true, scale })).rejects.toThrow(
-      /too large/,
-    );
+    await expect(take(PLACES, { whole: true })).rejects.toThrow(/too large/);
     expect(now()).toEqual(before);
     expect(warn).not.toHaveBeenCalled();
   },

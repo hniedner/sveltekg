@@ -519,8 +519,8 @@ export interface PictureOptions {
    */
   readonly whole?: boolean | undefined;
   /**
-   * The picture's pixels to one of the page; 2 if it is not given. The whole of a graph with a box gets fewer, but at least
-   * 0.5, where the browser or the graphics card cannot make so many
+   * The picture's pixels to one of the page; 2 if it is not given. The whole of a graph with a box gets fewer where
+   * the browser or the graphics card cannot make so many
    */
   readonly scale?: number | undefined;
   /** On the drawing's surface, or with `false` on nothing */

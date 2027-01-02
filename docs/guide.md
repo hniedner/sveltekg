@@ -1140,10 +1140,7 @@ URL.revokeObjectURL(link.href);
   needs them. Nodes that are hidden keep their places, so there is room for them too.
 - Browsers and graphics cards limit how large a picture can be, often to 8,192 or 16,384 pixels a side, and Safari on an
   iPhone to about 16.7 million pixels in all. Where the graph needs more at the `scale` you ask for, the picture gets the
-  largest scale that can be made, and a development build says so once in the console.
-- Where not even a scale of 0.5 can be made the picture is refused with an `Error`: with 8,192 pixels a side that is for a graph
-  more than 16,384 pixels high or wide. Its names could not be read in a smaller picture. If you want one all the same,
-  ask for a smaller scale, as with `toPng({ whole: true, scale: 0.2 })`.
+  largest scale that can be made, and a development build says so once in the console. The names of a very large graph may then be too small to read.
 
 The view goes with the graph while it settles, until the user presses the drawing or the overview map, or zooms, and again
 after `fit()`. When it has settled, or has grown or shrunk, a view that showed all of it and in which nobody has moved anything since glides to

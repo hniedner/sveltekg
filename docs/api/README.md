@@ -1869,8 +1869,8 @@ What `toPng` is asked for
 
 > `readonly` `optional` **scale?**: `number`
 
-The picture's pixels to one of the page; 2 if it is not given. The whole of a graph with a box gets fewer, but at least
-0.5, where the browser or the graphics card cannot make so many
+The picture's pixels to one of the page; 2 if it is not given. The whole of a graph with a box gets fewer where
+the browser or the graphics card cannot make so many
 
 ##### surface?
 
