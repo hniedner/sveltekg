@@ -127,7 +127,21 @@ const parted = (graph: Locator) =>
           after.top < name.bottom &&
           after.bottom > name.bottom - 24 &&
           (after.left >= name.right - 1 || after.right <= name.left + 1);
-        return beside ? [] : [link.textContent.trim()];
+        // Words, not a button, may be right under it, where a line has no room for both
+        const item = link.closest("li")!;
+        const { paddingLeft, paddingRight } = getComputedStyle(item);
+        const room =
+          item.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+        // The space after the words is part of what has to fit
+        const gap = parseFloat(
+          getComputedStyle(link.parentElement!).marginInlineEnd,
+        );
+        const under =
+          after &&
+          next.matches("bdi") &&
+          Math.abs(after.top - name.bottom) <= 1 &&
+          name.width + after.width + gap > room - 1;
+        return beside || under ? [] : [link.textContent.trim()];
       }),
     );
 
@@ -160,6 +174,28 @@ for (const [query, pairs, follows] of [
     await expect.poll(() => parted(graph)).toEqual([]);
   });
 }
+
+test("at 390 pixels the words that say that an edge is chosen stand under a long name, which has the width of the line", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const graph = await open(page, "text-signs-chosen-long");
+  const pair = graph
+    .locator(".skg-item")
+    .first()
+    .locator(".skg-pair", { hasText: "a long name of many words" });
+  const [name, words] = [pair.locator(".skg-link"), pair.locator("bdi")];
+  await expect
+    .poll(async () => {
+      const [over, under] = [
+        (await name.boundingBox())!,
+        (await words.boundingBox())!,
+      ];
+      return under.y >= over.y + over.height - 1 && over.width > 200;
+    })
+    .toBe(true);
+  await expect.poll(() => outside(graph)).toEqual([]);
+});
 
 test("at 390 pixels long names break within themselves, nothing runs out of the pane and every button is 24 pixels high", async ({
   page,

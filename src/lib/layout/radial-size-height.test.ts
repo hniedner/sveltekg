@@ -264,3 +264,10 @@ test.each([
     expect(highOf(picture)).toBeGreaterThan(0.7 * height);
   },
 );
+
+// Nothing is left of it beside the margins
+test("in a view that is 80 high all nodes have a place, as in one a little lower", () => {
+  const places = beside(inView(3, 80));
+  expect(places).toHaveLength(6);
+  expect(places).toEqual(beside(inView(3, 79)));
+});

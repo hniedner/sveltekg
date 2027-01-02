@@ -310,6 +310,20 @@ test("a finger that moves drags the node, not before it has moved further than i
   expect(on.onnodecontextmenu).not.toHaveBeenCalled();
 });
 
+test("two fingers, the first of them on a node, drag no node: they move and zoom the view", async () => {
+  const { press, drag, events } = await pressed();
+  press(finger());
+  const { touches } = finger();
+  const both = { touches: [touches[0], touches[0]] };
+  events.onFingers(both as unknown as TouchEvent, vi.fn(), vi.fn());
+  const cancel = vi.fn();
+  expect(drag(cancel)).toEqual([]);
+  expect(cancel).toHaveBeenCalledOnce();
+  // One of them alone, or a mouse, drags again
+  press();
+  expect(drag()).toHaveLength(1);
+});
+
 type Drawn = Awaited<ReturnType<typeof pressed>>;
 test.each<[string, (drawn: Drawn) => void]>([
   ["that is lifted", ({ events }) => events.onLift(finger(), vi.fn())],

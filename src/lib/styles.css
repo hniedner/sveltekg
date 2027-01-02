@@ -630,6 +630,11 @@
   overflow-wrap: anywhere;
 }
 
+/* Words that say that the edge is selected go under a name that leaves them no room beside it */
+.skg-wraps {
+  flex-wrap: wrap;
+}
+
 /* A node's menu, in the text */
 .skg-actions {
   min-width: 1.5rem;

@@ -397,11 +397,11 @@ A look is plain data: the style, the layout, what is hidden, the words for types
 Labels have the font of the element around the graph and the colour of `--skg-label`. `labels` says how the names of the nodes
 are written:
 
-| `labels` | What is written                                                                                                        |
-| -------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `plain`  | the default: a name stands where nothing else is, beside, over or under its node, or else on a ground over a few lines |
-| `pills`  | each name on a tint of its node's colour, which may cover up to eight lines of other nodes where nothing free is left  |
-| `off`    | the shape of the graph alone; only nodes that are hovered, selected, spotlit or current have their name                |
+| `labels` | What is written                                                                                                                      |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `plain`  | the default: a name stands where nothing else is, beside, over or under its node, or else on a ground over a few lines               |
+| `pills`  | each name on a tint of its node's colour, which may cover up to eight lines of other nodes where nothing free is left                |
+| `off`    | the shape of the graph alone; only nodes that are hovered, selected, spotlit or current have their name. Boxes keep the text in them |
 
 - In `radial`, a node with three or more under it is read by all that hangs on it. Where nothing else is free its name covers
   a part of any number of lines, on a ground, those of other nodes too. The same holds in every layout for the root and for
@@ -459,7 +459,7 @@ One that grows or shrinks keeps the layout that `auto` chose at first, or each n
 
 `radial` is for one node and its surroundings, and at its best up to about 100 nodes. Up to 100 nodes, the middle
 among them, each neighbour has a row of its own in a column at the left or at the right, with what ranks above the middle over it, unless
-more nodes hang on those alone than there are of them, as with siblings of the middle: then these stand in the columns too. They also do where you
+more nodes hang on those alone than there are of them, as with siblings of the middle, or more than 40 rank above it: then these stand in the columns too. They also do where you
 name no `hierarchyTypes` and the row above the middle has no room for its names, or leaves too little for two columns and a
 single one would be too high for the view: nothing tells parents from other neighbours then. In a graph that changes they stay
 in the columns until it is laid out anew. Where the view would cut more than seven of ten names in two columns, the same stands in one, and what ranks above the middle in

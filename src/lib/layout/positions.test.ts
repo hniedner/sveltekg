@@ -72,6 +72,7 @@ test("another graph is laid out and shown whole", () => {
 test.each([
   ["a single node that grows", graph("a"), graph("a b c", "b>a c>a")],
   ["a step to a graph that shares one node", data, graph("a x y", "x>a y>a")],
+  ["one node that is left of several", data, graph("c")],
 ])("%s is another graph: one node is no arrangement to keep", (_, was, is) => {
   const { positions } = shown(was, "force");
   expect(update(positions, is, "force", {})).toEqual(full(is, "force"));
