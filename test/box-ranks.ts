@@ -11,7 +11,14 @@ import { boxAt, passes, type Box } from "../src/lib/layout/boxes.ts";
 import type { Place } from "../src/lib/layout/place.ts";
 import { Positions } from "../src/lib/layout/positions.ts";
 import { resolveStyles } from "../src/lib/style.ts";
-import type { GraphStyle, LayoutOptions } from "../src/lib/types.ts";
+import type {
+  EdgeStyle,
+  GraphEdge,
+  GraphStyle,
+  LayoutFunction,
+  LayoutOptions,
+  SomeOf,
+} from "../src/lib/types.ts";
 
 // The letters of an ordinary font, on the average
 const FONT = 14;
@@ -21,7 +28,10 @@ const width = (text: string) => 0.55 * FONT * text.length;
 export interface Scene {
   readonly data: GraphData;
   readonly graphStyle: GraphStyle;
+  readonly edgeStyle?: ((edge: GraphEdge) => SomeOf<EdgeStyle>) | undefined;
   readonly options: LayoutOptions;
+  /** `hierarchy` where nothing is said */
+  readonly layout?: LayoutFunction | "hierarchy" | "force" | "radial" | "grid";
   readonly view: { readonly width: number; readonly height: number };
 }
 
@@ -34,17 +44,17 @@ const measured = ({ data, graphStyle, view }: Scene) => {
 
 /** What the component does at each change; `positions` are those of before, for a graph that changes */
 export function laid(scene: Scene, positions = new Positions()) {
-  const { data, graphStyle, options, view } = scene;
+  const { data, graphStyle, edgeStyle, options, view } = scene;
   const { sized, room } = measured(scene);
   positions.seen = () => ({
     ...{ width, line: LINE, view },
     boxes: room.boxes,
   });
   positions.requests.room = room;
-  const { fit } = positions.update(data, "hierarchy", options);
+  const { fit } = positions.update(data, scene.layout ?? "hierarchy", options);
   positions.settle(true);
   const places = new Map(positions.follow());
-  const styles = { ...resolveStyles(data, { graphStyle }), sized };
+  const styles = { ...resolveStyles(data, { graphStyle, edgeStyle }), sized };
   const graph = toGraph(data, styles, places, undefined, {
     runOf: positions.runOf,
     sight: { ground: "light", share: 1 },

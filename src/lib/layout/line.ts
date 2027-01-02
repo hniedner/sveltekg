@@ -15,6 +15,8 @@ export type Line =
       readonly isLeft?: boolean;
       /** So much of the way at its end goes straight into a wide box, under the head of its arrow too */
       readonly even?: number;
+      /** From 0 to 1, how far it has gone over into the straight line between its ends */
+      readonly lean?: number;
     }
   | { readonly bend: number }
   | { readonly round: number };
@@ -55,7 +57,8 @@ export function pointOn(line: Line, a: Place, b: Place, share: number): Place {
     const aside = 4 * share * (1 - share) * line.bend;
     return { x: x + (b.y - a.y) * aside, y: y - (b.x - a.x) * aside };
   }
-  const over = eased((share - line.from) / (line.to - line.from));
+  const { from, to, lean = 0 } = line;
+  const over = mix(eased((share - from) / (to - from)), share, lean);
   return line.along === "x"
     ? { x, y: mix(a.y, b.y, over) }
     : { x: mix(a.x, b.x, over), y };

@@ -10,6 +10,8 @@ export const KEYS = {
   pairs: "docs/guide.md / A colour for light and one for dark / svelte 1",
   words: "docs/guide.md / Types in words / svelte 1",
   notHolding: "docs/guide.md / A relation that does not hold / svelte 1",
+  ways: "docs/guide.md / The way of a line / svelte 1",
+  wayOfAll: "docs/guide.md / The way of a line / ts 1",
   boxes: "docs/guide.md / Boxes with their names inside / svelte 1",
   look: "docs/guide.md / Saving a look / svelte 1",
   rules: "docs/guide.md / By the columns of your data / svelte 1",
@@ -49,6 +51,13 @@ export const paneExample = (): string => `<script lang="ts">
 </script>
 
 ${codeOf(KEYS.pane)}`;
+
+/** A style by itself */
+export const styleExample =
+  (): string => `import type { GraphStyle } from "@coding_doc/sveltekg";
+${codeOf(KEYS.wayOfAll)}
+export default graphStyle satisfies GraphStyle;
+`;
 
 const METHODS = `import type { GraphEdge, GraphView } from "@coding_doc/sveltekg";`;
 

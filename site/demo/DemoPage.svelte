@@ -5,6 +5,7 @@
   import Explorer from "./Explorer.svelte";
   import explorerCode from "./Explorer.svelte?highlight";
   import { large } from "./large.ts";
+  import LineWays from "./LineWays.svelte";
   import lookCode from "./look.ts?highlight";
   import { applyScheme, storedScheme, type Scheme } from "./scheme.ts";
   import TableExample from "./TableExample.svelte";
@@ -178,6 +179,18 @@
       <a href="{doc('docs/guide.md')}#beside-a-table">how to link a table</a>.
     </p>
     <TableExample />
+  </section>
+
+  <section aria-labelledby="lines">
+    <h2 id="lines">Choose how lines connect</h2>
+    <p>
+      Set one style field to choose the shape of a line: for all lines, for one
+      type, or for a single line. Drag a box and its lines follow.
+      <a href="{doc('docs/guide.md')}#the-way-of-a-line">
+        Line shapes in the guide
+      </a>.
+    </p>
+    <LineWays />
   </section>
 
   <section aria-labelledby="else">
