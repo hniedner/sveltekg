@@ -17,6 +17,7 @@ import type { StateStyles, Styles } from "./style.ts";
 import { lookIn } from "./parts.js";
 import { EDGE } from "./style-fields.js";
 import type { EdgeStyle, LinePath } from "./types.ts";
+import { coveredBy } from "./edge-line.js";
 import { facing } from "./facing.js";
 
 type Look = Sided<Pick<EdgeStyle, "color" | "width">>;
@@ -249,15 +250,26 @@ function shares(
 const isShare = ({ ranks, round, facing: along }: DrawnEdge) =>
   along !== undefined || round !== undefined || Boolean(ranks?.apart);
 
+const isTold = (edge: DrawnEdge, source: DrawnNode, target: DrawnNode) =>
+  isShare(edge) ||
+  edge.covered !== undefined ||
+  coveredBy(edge, source, target) !== undefined;
+
+function kept(edge: DrawnEdge, source: DrawnNode, target: DrawnNode) {
+  const now = { ...edge, ...shares(edge, source, target) };
+  return { ...now, covered: coveredBy(now, source, target) };
+}
+
 /**
  * To be called when nodes stand elsewhere: edges with the same ends stay as far apart as they were, and one that goes
- * round comes to its target from the left
+ * round comes to its target from the left. How much of one is in the box at its end is told anew
  */
 export function keepLines(graph: DrawnGraph): void {
-  if (!graph.someEdge((_, edge) => isShare(edge))) return;
+  if (!graph.someEdge((_, edge, _s, _t, from, to) => isTold(edge, from, to)))
+    return;
   graph.updateEachEdgeAttributes(
     (_key, edge, _source, _target, from, to) =>
-      isShare(edge) ? { ...edge, ...shares(edge, from, to) } : edge,
+      isTold(edge, from, to) ? kept(edge, from, to) : edge,
     AGAIN,
   );
 }

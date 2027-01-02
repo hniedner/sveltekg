@@ -1,4 +1,4 @@
-import type { DrawnEdge, Ranks } from "./graph.ts";
+import type { DrawnEdge, DrawnNode, Ranks } from "./graph.ts";
 import { cornersOf, pointOn, type Line } from "./layout/line.js";
 import type { Place } from "./layout/place.ts";
 
@@ -60,6 +60,35 @@ export function placeOn(
   return along === "x"
     ? { x: x + at * by.along, y: y + at * by.over }
     : { x: x + at * by.over, y: y + at * by.along };
+}
+
+// Up to the first share the library finds the side of a box by itself (path-one.ts); beyond the last there is no head to see
+const SHARES = Array.from({ length: 26 }, (_, i) => (45 + 2 * i) / 100);
+
+type End = Place & Pick<DrawnNode, "box">;
+
+const isSame = (a: Place, b: Place) => a.x === b.x && a.y === b.y;
+
+const isInBox = ({ x, y }: Place, { box, ...middle }: End): boolean =>
+  box !== undefined &&
+  Math.abs(x - middle.x) < box.w / 2 &&
+  Math.abs(y - middle.y) < box.h / 2;
+
+/**
+ * How much of a line is in the box at its end, as a share of its way: no less than it is and hardly more, and only where
+ * that is nearly half or more
+ */
+export function coveredBy(
+  drawn: Drawn,
+  from: Place,
+  to: End,
+): number | undefined {
+  const first = SHARES.find(
+    (share) => !isInBox(placeOn(drawn, from, to, 1 - share), to),
+  );
+  return isSame(from, to) || drawn.path === "round" || first === SHARES[0]
+    ? undefined
+    : (first ?? SHARES.at(-1));
 }
 
 const flipped = ({ x, y }: Place): Place => ({ x, y: -y });
