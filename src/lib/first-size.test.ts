@@ -548,6 +548,25 @@ test("of two flights asked at once while it is hidden, the later one wins once i
   ).toEqual(["fit", "glide to z"]);
 });
 
+const unknown = Array.from({ length: 10 }, (_, i) => fly(`x${i}`));
+const toNone = Array.from({ length: 10 }, () => fitSome());
+test.each([
+  ["flights to nodes that are not there", fly("z"), inTurn(...unknown)],
+  ["calls without a node", atOnce(fly("z"), ...toNone), () => undefined],
+])(
+  "a node that came while the graph is hidden is still where the view goes after many %s",
+  async (_, before, since) => {
+    expect(await askedAround(before, since)).toEqual(["fit", "glide to z"]);
+  },
+);
+
+test("a step closer is over with a fit to some nodes, also where a flight is asked for in the same step as that", async () => {
+  const heard = await seenAgain(
+    inTurn(closer, atOnce(fitSome("a", "b"), fly("d"))),
+  );
+  expect(heard).toEqual(["fit", "jump to d"]);
+});
+
 // On what stands for a layout that has yet to answer; then, in one step, another layout and what `since` asks
 async function layoutChanged(
   before: (graph: Graph["graph"]) => void,

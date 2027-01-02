@@ -1,5 +1,6 @@
 // What is asked for while a picture is there that is replaced before anybody has looked at it.
 import { expect, test } from "vitest";
+import { random } from "../../test/graphs.ts";
 import { NO_WISH, type Wish } from "./present.ts";
 import { Wishes } from "./wishes.ts";
 
@@ -184,4 +185,90 @@ test("sent to a node that is gone when the graph is seen, the view is kept", () 
   graph = graphOf("a");
   wishes.seen(true);
   expect(wishes.take()).toEqual(NO_WISH);
+});
+
+test("sent to a node of data that are gone for a moment, the view goes there when they are back, also if more is asked for meanwhile", () => {
+  let graph = visible();
+  const wishes = new Wishes(() => graph);
+  wishes.ask({ to: "a" });
+  graph = graphOf();
+  wishes.ask({ zoom: 1 });
+  graph = visible();
+  expect(wishes.take()).toEqual({ ...NO_WISH, to: "a", zoom: 1 });
+});
+
+test("a node comes for which a fit and then a flight waited: the steps from before the fit are over", () => {
+  let graph = visible();
+  const wishes = new Wishes(() => graph);
+  wishes.ask({ zoom: 1 });
+  wishes.ask({ to: ["z"] });
+  wishes.ask({ to: "z" });
+  graph = graphOf("z");
+  expect(wishes.take()).toEqual({ ...NO_WISH, to: "z" });
+});
+
+// What is asked for of a hidden graph, in which "z" arrives. "x" never does
+type Step = Partial<Wish> | "arrives" | "flush";
+const STEPS: readonly Step[] = [
+  ...[{ zoom: 1 }, { zoom: -1 }, { to: "a" }, { to: "b" }, { to: "z" }],
+  ...[{ to: "x" }, { to: ["a", "b"] }, { to: ["z", "x"] }, { to: ["x"] }],
+  ...[{ to: [] }, { whole: true }, "flush" as const, "flush" as const],
+];
+
+const isThere = (to: Wish["to"], there: readonly string[]) =>
+  [to ?? []].flat().some((id) => there.includes(id));
+
+// By the plain rule: all in the order asked, by the graph in which it is seen. Only a call to nodes that are there takes
+// back those that wait for others
+function byRule(steps: readonly Step[]) {
+  const there = ["a", "b"];
+  let asked: Partial<Wish>[] = [];
+  for (const step of steps) {
+    if (step === "arrives") there.push("z");
+    if (typeof step === "string") continue;
+    if (isThere(step.to, there))
+      asked = asked.filter(({ to }) => !to || isThere(to, there));
+    asked.push(step);
+  }
+  let now: Pick<Wish, "to" | "zoom"> = { to: undefined, zoom: 0 };
+  for (const { to, zoom = 0, whole } of asked) {
+    now = whole
+      ? { to: undefined, zoom: 0 }
+      : { ...now, zoom: now.zoom + zoom };
+    if (isThere(to, there))
+      now = { to, zoom: Array.isArray(to) ? 0 : now.zoom };
+  }
+  return now;
+}
+
+function byWishes(steps: readonly Step[]) {
+  let graph = visible();
+  const wishes = new Wishes(() => graph);
+  done(wishes, 1);
+  for (const step of steps) {
+    if (typeof step !== "string") wishes.ask(step);
+    else {
+      // The graph is drawn with what was asked before, and again once it is another one
+      done(wishes, 1);
+      if (step === "flush") continue;
+      graph = graphOf("a", "b", "z");
+      done(wishes, 1);
+    }
+  }
+  wishes.seen(true);
+  const { to, zoom } = wishes.take();
+  return { to, zoom };
+}
+
+test("whatever is asked of a hidden graph, in any order, is done by the plain rule once it is seen", () => {
+  const next = random(1);
+  const below = (end: number) => Math.floor(next() * end);
+  const wrong = Array.from({ length: 500 }, () => {
+    const steps = Array.from({ length: 30 }, () => STEPS[below(STEPS.length)]);
+    // Before more calls wait for nodes than are kept
+    steps.splice(below(10), 0, "arrives");
+    const asked = steps.slice(0, 11 + below(20));
+    return { asked, by: byWishes(asked), rule: byRule(asked) };
+  }).filter(({ by, rule }) => by.to !== rule.to || by.zoom !== rule.zoom);
+  expect(wrong.map((one) => JSON.stringify(one))).toEqual([]);
 });
