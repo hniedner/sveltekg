@@ -36,6 +36,8 @@ export interface Movement {
   readonly apart?: number | null;
   /** One unit of the places is a pixel, as in the package's own layouts, and not only in the application's own terms */
   readonly inPixels?: boolean;
+  /** It stands for a layout that has yet to answer */
+  readonly isStandIn?: boolean;
   /** What the layout tells of the names; as before without it */
   readonly naming?: Naming;
 }

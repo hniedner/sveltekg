@@ -65,8 +65,10 @@
    are forced: what is drawn on it does not change with them */
 .skg-drawing {
   --skg-own-length: var(--skg-height, 24rem);
+  /* Set by script for height="content". Without it this is no value, and the length counts */
+  --skg-own-high: min(var(--skg-content), var(--skg-max-height, 80vh));
   position: relative;
-  height: var(--skg-own-length);
+  height: var(--skg-own-high, var(--skg-own-length));
   min-height: calc(100% + 0 * var(--skg-own-share));
   max-height: calc(100% + 0 * var(--skg-own-share));
   overflow: hidden;

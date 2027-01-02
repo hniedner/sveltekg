@@ -1273,6 +1273,15 @@ The look of the graph, for all nodes and edges and by type. As with `nodes`, ano
 look, which costs work: keep one while it says the same. This holds for the callbacks that answer for a node or
 an edge too
 
+##### height?
+
+> `optional` **height?**: `"content"`
+
+`content`: the drawing of a graph with a box is as high as all of it needs at 1:1, and at most `--skg-max-height`, 80 %
+of the window by default. A graph that needs more begins at its top, at 1:1, and the user moves the view or has the
+button show the whole. Until the graph is laid out, without a box, and by default the height is `--skg-height`; where
+that is a percentage it always is
+
 ##### hidden?
 
 > `optional` **hidden?**: [`GraphHiddenTypes`](#graphhiddentypes)

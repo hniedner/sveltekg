@@ -12,8 +12,44 @@ import type { Scaled, Seen } from "./view.ts";
 // In frames, a quarter of a second: nobody has yet looked at a picture that moved for less
 const SHORT = 15;
 
+// Where the view begins may be another place than the whole, of a graph that is higher than it
+function homeOf(first: () => Partial<CameraState>, limit: Scaled["limit"]) {
+  let isFirst = false;
+  return {
+    begin(this: void, isNew: boolean) {
+      isFirst = isNew;
+    },
+    home(this: void) {
+      const to = isFirst ? first() : WHOLE;
+      // The limit may be that of the graph before
+      if (to !== WHOLE) limit(to.ratio);
+      return to;
+    },
+  };
+}
+
+// From a look at a graph that is shown where the view begins by now, and is seen so at the end
+const glider =
+  (
+    sigma: Seen,
+    { jump, glide }: Pick<Mover, "jump" | "glide">,
+    measured: Scaled,
+    home: () => Partial<CameraState>,
+  ) =>
+  ({ middle, zoom }: Look) => {
+    const ratio = unitOf(sigma, { cameraState: WHOLE }) / zoom;
+    measured.limit(ratio);
+    jump({ ...sigma.graphToFramedGraph(middle), ratio });
+    glide(home());
+  };
+
 // Has the view go along with the nodes, which stand at these places by now
-function follower(sigma: Seen, { jump, glide }: Mover, measured: Scaled) {
+function follower(
+  sigma: Seen,
+  { jump, glide }: Mover,
+  measured: Scaled,
+  { begin, home }: ReturnType<typeof homeOf>,
+) {
   let shown: Places = new Map();
   // Since the graph was first shown whole
   let frames = 0;
@@ -25,15 +61,9 @@ function follower(sigma: Seen, { jump, glide }: Mover, measured: Scaled) {
     frames += 1;
     shown = places;
     draw(places, true);
-    jump(WHOLE);
+    jump(home());
   };
-  // It is whole by now, and is seen so at the end
-  const glideFrom = ({ middle, zoom }: Look) => {
-    const ratio = unitOf(sigma) / zoom;
-    measured.limit(ratio);
-    jump({ ...sigma.graphToFramedGraph(middle), ratio });
-    glide(WHOLE);
-  };
+  const glideFrom = glider(sigma, { jump, glide }, measured, home);
   return {
     whole,
     /** Shows it whole again, on a glide from what is seen of it now unless it is to be still */
@@ -43,8 +73,9 @@ function follower(sigma: Seen, { jump, glide }: Mover, measured: Scaled) {
       if (still) measured.limit();
       else glideFrom(look);
     },
-    first(places: Places) {
+    first(places: Places, isNew: boolean) {
       frames = 0;
+      begin(isNew);
       whole(places);
     },
     /**
@@ -232,12 +263,12 @@ function wholes(
     },
     shown: {
       lift,
-      fit(this: void, places: Places) {
+      fit(this: void, places: Places, isNew = false) {
         isMidway = false;
         box.renew();
         drop();
         set(whole);
-        goes.first(places);
+        goes.first(places, isNew);
         measured.limit();
       },
       stay(this: void, isEarly?: boolean) {
@@ -258,9 +289,10 @@ export function sender(
   moves: Mover,
   measured: Scaled,
   reach: Reach,
+  first: () => Partial<CameraState> = () => WHOLE,
 ) {
   const { jump, glide } = moves;
-  const goes = follower(sigma, moves, measured);
+  const goes = follower(sigma, moves, measured, homeOf(first, measured.limit));
   const { close, fitted } = aimer(sigma, keys, moves, measured, reach);
   const goal = goals(sigma);
   const { now, set, resized, box } = goal;

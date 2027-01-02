@@ -223,8 +223,7 @@ and `color`, `borderColor` and `borderWidth` hold as for any node:
   between two boxes of one rank leaves and comes at their left, and runs before the rank. The nodes under the same one stand in
   the order of your data where no lines cross for it. In a view that is too narrow for two ranks beside each other, as on a phone,
   use `direction: "TB"`: all boxes then stand in one column, each under its parent and a step further in, with the lines beside them.
-  The drawing does not grow with the graph: one higher than the view is shown smaller, so set `--skg-height` by the number of
-  your nodes.
+  A graph that is higher than the drawing is shown smaller: with [`height="content"`](#size-tokens-and-classes) the drawing is as high as it needs.
 - **In the other cases the built-in layouts give boxes no room**: they may overlap. A [layout of your own](#a-layout-of-your-own)
   is told each size by `room.sizeOf(id)`, and `room.view`: what can be seen whole at 1:1. Its places are pixels at 1:1.
   It is asked again when the size of a box changes, as with another name, note or font, and when the view gets another
@@ -1288,6 +1287,7 @@ surface than the drawing's they may not be seen.
 | Token                              | What it colours                                | Default                           |
 | ---------------------------------- | ---------------------------------------------- | --------------------------------- |
 | `--skg-height`                     | nothing: the height of the drawing, or a share | `24rem`                           |
+| `--skg-max-height`                 | nothing: the limit of `height="content"`       | `80vh`                            |
 | `--skg-drawing`                    | the drawing's surface                          | `#ffffff`, dark on a dark page    |
 | `--skg-label`                      | the labels, and the frame of the overview map  | `#1f2937`, white on a dark page   |
 | `--skg-pill`                       | the ground of all names with `labels="pills"`  | a tint of each node's colour      |
@@ -1298,6 +1298,20 @@ surface than the drawing's they may not be seen.
 | `--skg-hover`                      | a button or an item under the pointer          | from the text and the surface     |
 | `--skg-link`                       | the buttons in the text                        | the page's (`LinkText`)           |
 | `--skg-focus`, `--skg-focus-inner` | the two lines of the focus ring in the drawing | `#000000`, `#ffffff`              |
+
+**As high as the graph.** A graph of boxes has a size of its own, which depends on its names. With `height="content"` on `GraphView`
+the drawing has the height that all of it needs at 1:1, so you reckon nothing:
+
+- **The limit** is `--skg-max-height`, a length as `600px` or `70vh`, and 80 % of the window by default. A graph that needs more begins
+  at its top at 1:1, and the user moves the view. The button that shows the whole graph, and `fit()`, show all of it smaller.
+- On a phone keep the limit well under the height of the screen, so that there is page beside the drawing to scroll by. With
+  `gestures="shared"` one finger scrolls the page, also from the drawing, and two fingers move the view.
+- The height follows the graph: names that get longer, nodes that come and go. The page below moves with it, once for each change. A view that
+  nobody has moved goes back to the whole or to the top then; one that the user has moved keeps its zoom and what is at its upper edge.
+- Until the graph is laid out, and on a server's page, the height is `--skg-height`. Set that near to what you expect, and the page moves less
+  when the graph comes.
+- **Only a graph with a box has such a height.** Without one the prop does nothing, nor where `--skg-height` is a percentage: there the graph fills the place around it.
+- The layouts do not hear of this height. A layout of your own is told a `room.view.height` of 660 pixels each time.
 
 **In a pane whose size the user sets**, as beside or above a table with a divider between them, give the graph all of the
 pane's height:

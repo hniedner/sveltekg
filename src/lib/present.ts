@@ -141,7 +141,7 @@ function draw(
   shown: Shown | undefined,
   now: Shown,
   view: View,
-  { run, moving, drawn, active, runOf }: Moving,
+  { run, moving, awaited, drawn, active, runOf }: Moving,
   anew: boolean,
 ): void {
   const { styles } = view;
@@ -156,6 +156,7 @@ function draw(
         settling: run !== undefined,
         ...{ anew, apart: apartOf(view, drawn) },
         inPixels: active !== undefined,
+        isStandIn: awaited === "anew",
         ...{ naming: namingOf(now.data, drawn) },
       },
       runOf,
@@ -178,11 +179,11 @@ function show(
   drawing: Pick<Drawing, "fit" | "place">,
   shown: Shown | undefined,
   now: Shown,
-  { whole, still }: Wish,
+  { whole, still, isNew }: Wish & { readonly isNew: boolean },
   there: { areThere: boolean; isMoving: boolean },
 ): void {
   const { positions } = now;
-  if (whole) drawing.fit(positions);
+  if (whole || isNew) drawing.fit(positions, !whole);
   else if (isToPlace(shown, now, there)) drawing.place(positions, true, still);
 }
 
@@ -225,7 +226,7 @@ export function present(
   const now = { data: visible, positions, sizes: view.styles.sized?.key };
   draw(drawing, shown, now, view, places, fit);
   const there = { areThere, isMoving: places.moving !== undefined };
-  show(drawing, shown, now, { ...wish, whole: fit || wish.whole }, there);
+  show(drawing, shown, now, { ...wish, isNew: fit }, there);
   move(drawing, view, positions, wish);
   return now;
 }

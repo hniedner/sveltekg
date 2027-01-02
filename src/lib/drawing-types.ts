@@ -37,8 +37,13 @@ export interface Drawing {
   onPointLine(listener: (edge: GraphEdge | undefined) => void): () => void;
   /** Lines have the cursor of what can be clicked */
   setClickableLines(are: boolean): void;
-  /** Shows the whole of these places, at once */
-  fit(places: Places): void;
+  /**
+   * Shows the whole of these places, at once. `isNew`: of a graph that is laid out anew, which begins at its top where the
+   * drawing has the height of its content and that is more than it may have
+   */
+  fit(places: Places, isNew?: boolean): void;
+  /** Whether it is to be as high as its content, which a graph with a box tells. From when nodes next have their places */
+  takeContent?(is: boolean): void;
   /** Moves the view to a node that is drawn, at once or in a glide */
   jumpTo(id: string): void;
   glideTo(id: string): void;
