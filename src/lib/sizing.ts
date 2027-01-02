@@ -7,8 +7,7 @@ type Size = Seen["view"];
 // For how long a size stays before anything is made for it, in milliseconds
 const CALM = 150;
 
-/** None while it is hidden */
-export function sizeOf(element: HTMLElement): Size | undefined {
+function sizeOf(element: HTMLElement): Size | undefined {
   const { clientWidth: width, clientHeight: height } = element;
   return width > 0 && height > 0 ? { width, height } : undefined;
 }

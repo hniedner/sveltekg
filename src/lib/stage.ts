@@ -11,7 +11,7 @@ import { lettersOf } from "./legible.js";
 import { MenuPress, pointOf, type Tell } from "./menu-press.js";
 import { ownedBy } from "./own.js";
 import type { Pointer } from "./pointer.ts";
-import { framesOf, sizeOf, sizing, type Rested } from "./sizing.js";
+import { framesOf, sizing, type Rested } from "./sizing.js";
 import type {
   GraphLayout,
   GraphNode,
@@ -46,9 +46,9 @@ interface Hears {
   answered(): void;
   /**
    * There is something to look at by now: the size of the view is at rest, or such a layout has answered. `isOther`: than
-   * what was drawn until then. `isHidden`: nobody can look yet, as the element has no size
+   * what was drawn until then
    */
-  seen(isOther: boolean, isHidden?: boolean): void;
+  seen(isOther: boolean): void;
 }
 
 // The names as the drawing writes them, and the size of the view
@@ -157,16 +157,6 @@ const rested =
     if (positions.requests.isOtherWidth(element.clientWidth)) hears.answered();
   };
 
-// A layout of the application's own has answered
-function answered(
-  element: HTMLElement,
-  { awaited }: Positions,
-  hears: Hears,
-): void {
-  if (awaited === "anew") hears.seen(true, !sizeOf(element));
-  else hears.answered();
-}
-
 /** Loads the drawing library and draws into the element; returns what ends both */
 export function start(
   element: HTMLElement,
@@ -180,8 +170,8 @@ export function start(
   Promise.all([import("./sigma-parts.js"), import("./library.js")])
     .then(([sigma, { createDrawing, Positions }]) => {
       if (ended) return;
-      const positions = new Positions((): void =>
-        answered(element, positions, hears),
+      const positions = new Positions(() =>
+        positions.awaited === "anew" ? hears.seen(true) : hears.answered(),
       );
       // Before the drawing, which so has the new places when it fits them into the size
       const size = sizing(element, rested(element, positions, hears));

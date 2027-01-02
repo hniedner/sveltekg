@@ -21,7 +21,7 @@
   import { forOwn, own } from "./own.js";
   import { PicturesAsked } from "./pictures-asked.svelte.js";
   import { handlersOf, Pointer } from "./pointer.js";
-  import { isOne, laidBy, type Shown, type Wish } from "./present.js";
+  import { isOne, laidBy, type Shown } from "./present.js";
   import { optionsOf, start, untracked, type Stage } from "./stage.js";
   import { hasDashes } from "./style.js";
   import { areTyped, typeLabelsOf, viewWords } from "./type-labels.js";
@@ -31,7 +31,7 @@
   import { Turns } from "./turns.js";
   import { Missing, Waiting } from "./waiting.svelte.js";
   import { webGL2 } from "./webgl.js";
-  import { Wishes } from "./wishes.js";
+  import { Wishes, type Ask } from "./wishes.js";
 
   // Defaults are given where a value is read: given here, all props go through a part of Svelte that nothing else needs
   const {
@@ -109,7 +109,7 @@
   // Another object each time and no count: at the end of an effect that would be read as it was before the step
   let asked = $state.raw({});
   const wake = () => untrack(() => (asked = {}));
-  const wishes = new Wishes();
+  const wishes = new Wishes(() => untrack(() => visible));
   // No drawing at all, or one the browser has taken away for now
   const missing = new Missing(() => [data, looks.boxes, sameLayout, options]);
   // The browser draws without a graphics card: each picture takes long
@@ -132,7 +132,7 @@
   const turns = new Turns(waiting, wishes, missing);
 
   // Untracked: an application may call the methods from an effect of its own
-  function ask(more: Partial<Wish>): void {
+  function ask(more: Ask): void {
     wishes.ask(more);
     wake();
   }
@@ -140,15 +140,15 @@
   /** Lays the graph out anew and shows it whole */
   export function relayout(): void {
     turns.forgive();
-    ask({ anew: true, zoom: 0, to: undefined });
+    ask({ anew: true });
   }
 
   /** Shows the whole graph */
   export function fit(): void {
-    ask({ whole: true, zoom: 0, to: undefined });
+    ask({ whole: true });
   }
 
-  const zoomBy = (steps: number) => ask({ zoom: wishes.zoom + steps });
+  const zoomBy = (steps: number) => ask({ zoom: steps });
 
   /** Moves the view one step closer, down to a twentieth of the graph, or in a large one until neighbours are far apart */
   export function zoomIn(): void {
@@ -175,7 +175,7 @@
    * nothing, nor where there is no drawing. All nodes are the whole graph
    */
   export function fitNodes(ids: readonly string[]): void {
-    ask({ to: keysIn(ids) ?? [], zoom: 0 });
+    ask({ to: keysIn(ids) ?? [] });
   }
 
   /**
@@ -212,7 +212,7 @@
       dashed: () => hasDashes(looks.styles),
       lost: (now) => (lost = now),
       answered: wake,
-      seen: (...how) => wishes.seen(() => visible, ...how) && wake(),
+      seen: (isOther) => wishes.seen(isOther) && wake(),
       ready: (now) => (stage = now),
       failed: () => missing.is("failed"),
     });
