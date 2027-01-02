@@ -142,9 +142,9 @@ export interface NodeStyle {
   readonly color: GraphColor;
   /**
    * The radius in pixels, from 0.01 to 200. Where neighbours usually stand closer than 2.5 times the graph's own node style is
-   * wide, all nodes, borders and edges are drawn smaller by one factor, down to dots of 2.5 pixels. A graph of
-   * middling size, up to 150 nodes, is drawn at about 60 % while it is seen whole, and at full size a little closer.
-   * Nodes that are selected, hovered or in the spotlight stay near their size
+   * wide, all nodes, borders and edges are drawn smaller by one factor, down to dots of 2.5 pixels. A graph
+   * without boxes that has up to 150 nodes, but more than about 5 in a small or 40 in a large drawing, is drawn at about
+   * 60 % while it is seen whole, and at full size a little closer. Nodes that are selected, hovered or in the spotlight stay near their size
    */
   readonly size: number;
   /** The colour of its border, seen where `borderWidth` is more than 0 */
