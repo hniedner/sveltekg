@@ -84,6 +84,8 @@ export interface DrawnEdge {
   readonly round?: number | undefined;
   /** How much further out it goes than the first one with the same ends, in units of the layout */
   readonly further?: number | undefined;
+  /** How much of it is in the box at its end, where that is nearly half or more (edge-line.ts) */
+  readonly covered?: number | undefined;
   /** What the layout says of it */
   readonly run: Run;
   /** Of a loop, in radii of its node. The drawing library takes it for the diameter */

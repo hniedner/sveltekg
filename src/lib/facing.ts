@@ -36,15 +36,11 @@ const eased = (share: number) => {
 const halfOf = ({ box, size }: End, along: Axis) =>
   box ? (along === "x" ? box.w : box.h) / 2 : size;
 
-// How far along its axis a line is in the box at its end: one that leans may come to it from above or below
-const inBox = (half: number, high: number, rise: number) =>
-  Math.min(half, high / Math.max(rise, LEAST_WAY));
-
 function amongBoxes(
   along: Axis,
   source: End,
   target: End,
-  [run, high]: readonly [number, number],
+  run: number,
   head: number,
 ) {
   const [half, other] = [halfOf(source, along), halfOf(target, along)];
@@ -58,15 +54,11 @@ function amongBoxes(
     Math.min((half + stem) / run, to - TURN / run),
     to - BENT,
   );
-  const over = halfOf(target, along === "x" ? "y" : "x");
   return {
     // Within the box at its beginning it may bend, the more it leans: all of a straight one is as one piece
     from: from * (1 - lean),
     to,
-    even: Math.min(
-      1 - to,
-      (inBox(other, over, (lean * high) / run) + held) / run,
-    ),
+    even: 1 - to,
     lean,
   };
 }
@@ -102,7 +94,7 @@ export function facing(
   const [wx, wy] = [target[along] - source[along], target[over] - source[over]];
   const run = Math.max(Math.abs(wx), LEAST_WAY);
   const way = source.isScaled
-    ? amongBoxes(along, source, target, [run, Math.abs(wy)], head)
+    ? amongBoxes(along, source, target, run, head)
     : amongDots(Math.abs(wx), Math.abs(wy));
   // Turned over, the left is the right
   const left = along === "x" ? apart : -apart;

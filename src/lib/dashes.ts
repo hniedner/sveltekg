@@ -51,7 +51,8 @@ const NAMES = Object.keys(DASHED);
  */
 export const FAR = `
 ${/* By Gauss's rule of five points */ ""}
-float dashes_bent(float t, vec2 way) {
+float dashes_bent(float passed, vec2 way) {
+  float t = one_passed(passed);
   vec4 at = t * vec4(0.0469100771, 0.2307653450, 0.7692346550, 0.9530899229);
   float middle = one_speed(0.5 * t, way);
   return t * (0.1184634425 * (one_speed(at.x, way) + one_speed(at.w, way))
@@ -95,14 +96,16 @@ float dashes_far(float t, vec2 source, vec2 target) {
 // The library tells a pixel its t, which runs evenly from one of the line's vertices to the next, as the pixels do. How far
 // along the line that is does not where t is stretched: there it is reckoned at both vertices, and is even between them.
 // Along ranks that is so in the first two parts and, before a long straight end, where that begins (path-one.ts): elsewhere
-// once is enough, which a computer without a graphics card needs. The head of the arrow is whole
+// once is enough, which a computer without a graphics card needs. A straight or a bent one is stretched at a wide box. The head of the arrow is whole
 const DASHES = `
 float dashes_even() {
   float passed = v_zoneT * ${SEGMENTS}.0;
   float each = v_t / max(passed, 0.0001);
   float from = floor(passed);
-  bool isStretched = v_kind > 1.5 || from < 2.0 || abs((from + 0.5) * each - 0.98 + one_held(max(0.4, v_rankEven))) < 0.04;
-  if (v_kind < 0.5 || !isStretched) return dashes_far(v_t, v_source, v_target);
+  vec2 way = one_turned(v_target - v_source);
+  float held = max(0.4, v_rankEven) - 0.9 * one_even(one_ranks_parts(way), way).y;
+  bool isStretched = v_kind > 1.5 || from < 2.0 || abs((from + 0.5) * each - 0.98 + held) < 0.04;
+  if (v_kind < 0.5 ? v_covered < 0.45 : !isStretched) return dashes_far(v_t, v_source, v_target);
   return mix(
     dashes_far(from * each, v_source, v_target),
     dashes_far((from + 1.0) * each, v_source, v_target),

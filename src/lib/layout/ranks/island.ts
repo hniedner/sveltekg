@@ -94,7 +94,7 @@ type Laid = Pick<Island, "isLying" | "along" | "parents"> & {
 };
 
 // Of a way so long, what goes straight into a box: up to its middle, where the line ends, and the head of the arrow
-const MOST_EVEN = 0.75;
+const MOST_EVEN = 0.95;
 const evenInto = (box: BoxSides | undefined, long: number) =>
   box && { even: Math.min(MOST_EVEN, (box.w / 2 + ARROW) / Math.abs(long)) };
 

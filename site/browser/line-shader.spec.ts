@@ -2,7 +2,7 @@
 // by which names keep clear of them and labels of edges lie on them. The shader of the lines is run by itself.
 import { expect, test, type Page } from "@playwright/test";
 import { FAR } from "../../src/lib/dashes.ts";
-import { placeOn } from "../../src/lib/edge-line.ts";
+import { coveredBy, placeOn } from "../../src/lib/edge-line.ts";
 import { facing } from "../../src/lib/facing.ts";
 import type { DrawnEdge, DrawnNode } from "../../src/lib/graph.ts";
 import { fetched } from "../../src/lib/layout/loaded.ts";
@@ -253,8 +253,8 @@ for (const [what, { edge, line }] of Object.entries(LINES))
     }
   });
 
-// Of a box, by half its sides, that the line comes to: how long the head is that the library draws from its side on, and how far the
-// line at its base leads past its tip
+// Of a box, by half its sides, that the line comes to: how long the head is that the library draws from its side on, and
+// how far the line at its base leads past its tip
 function headAt(
   { places, long }: Awaited<ReturnType<typeof drawn>>,
   [x, y]: Spot,
@@ -294,6 +294,18 @@ const boxed = (x: number, y: number, w: number) => ({
   box: { w, h: 36 } as DrawnNode["box"],
 });
 const HEAD = 10;
+// As the drawing is told of a line to a box, from its own two nodes
+const toBox = (
+  edge: Pick<DrawnEdge, "path" | "ranks" | "curvature">,
+  from: ReturnType<typeof boxed>,
+  to: ReturnType<typeof boxed>,
+) => ({ ...edge, covered: coveredBy(edge, from, to) });
+const levelTo = (
+  from: ReturnType<typeof boxed>,
+  to: ReturnType<typeof boxed>,
+  along: "x" | "y" = "x",
+) =>
+  toBox({ path: "ranks", ranks: facing(along, from, to, 0, HEAD) }, from, to);
 for (const [one, other] of [
   [300, 40],
   [40, 300],
@@ -306,11 +318,8 @@ for (const [one, other] of [
     for (const gap of [-20, 0, 12, 20, 24, 30, 40, 64])
       for (const high of [-130, 130, 300]) {
         const to: Spot = [(one + other) / 2 + gap, high];
-        const ranks = facing(
-          ...(["x", boxed(0, 0, one), boxed(...to, other)] as const),
-          ...([0, HEAD] as const),
-        );
-        const line = await drawn(page, { path: "ranks", ranks }, [[0, 0], to]);
+        const edge = levelTo(boxed(0, 0, one), boxed(...to, other));
+        const line = await drawn(page, edge, [[0, 0], to]);
         const { length, bend } = headAt(line, to, [other / 2, 18], HEAD);
         const at = `gap ${gap}, height ${high}`;
         expect.soft(length, at).toBeGreaterThan(8);
@@ -330,14 +339,8 @@ for (const way of ["LR", "RL"] as const)
         for (const high of [0, 44]) {
           const on = way === "LR" ? 1 : -1;
           const to: Spot = [on * (30 + wide / 2 + gap), high];
-          const ranks = facing(
-            ...(["x", boxed(0, 0, 60), boxed(...to, wide)] as const),
-            ...([0, HEAD] as const),
-          );
-          const line = await drawn(page, { path: "ranks", ranks }, [
-            [0, 0],
-            to,
-          ]);
+          const edge = levelTo(boxed(0, 0, 60), boxed(...to, wide));
+          const line = await drawn(page, edge, [[0, 0], to]);
           const { length, beneath } = headAt(line, to, [wide / 2, 18], HEAD);
           const at = `${wide} wide, gap ${gap}, height ${high}`;
           expect.soft(beneath, at).toBeLessThan(0.02);
@@ -346,12 +349,69 @@ for (const way of ["LR", "RL"] as const)
         }
   });
 
+for (const path of ["horizontal", "straight"] as const)
+  test(`the head of a ${path} line is whole between boxes that stand over each other`, async ({
+    page,
+  }) => {
+    for (const wide of [40, 120, 284, 400])
+      for (const dx of [0, 1, 5, 12, 20, 40])
+        for (const high of [60, -100, 160, 300]) {
+          const [from, to] = [boxed(0, 0, 120), boxed(dx, high, wide)];
+          const edge =
+            path === "straight"
+              ? toBox({ path: "line" }, from, to)
+              : levelTo(from, to);
+          const line = await drawn(page, edge, [
+            [0, 0],
+            [dx, high],
+          ]);
+          const { length, beneath } = headAt(
+            line,
+            [dx, high],
+            [wide / 2, 18],
+            HEAD,
+          );
+          const at = `${wide} wide, ${dx} aside, height ${high}`;
+          expect.soft(beneath, at).toBeLessThan(0.02);
+          expect.soft(length, at).toBeGreaterThan(8);
+          expect.soft(length, at).toBeLessThan(12);
+        }
+  });
+
+for (const curvature of [0, 0.25])
+  test(`the head of a line that is ${curvature ? "curved" : "straight"} ends at the side of a wide box, and its dashes are counted there too`, async ({
+    page,
+  }) => {
+    for (const wide of WIDE)
+      for (const gap of [30, 60, 200])
+        for (const high of [0, 44, -300]) {
+          const to: Spot = [30 + wide / 2 + gap, high];
+          const edge = toBox(
+            { path: curvature ? "curved" : "line", curvature },
+            boxed(0, 0, 60),
+            boxed(...to, wide),
+          );
+          const line = await drawn(page, edge, [[0, 0], to]);
+          const { length, beneath } = headAt(line, to, [wide / 2, 18], HEAD);
+          const at = `${wide} wide, gap ${gap}, height ${high}`;
+          expect.soft(beneath, at).toBeLessThan(0.02);
+          expect.soft(length, at).toBeGreaterThan(7);
+          expect.soft(length, at).toBeLessThan(13);
+          let gone = 0;
+          const off = line.places.map((place, i) => {
+            if (i > 0) gone += between(line.places[i - 1], place);
+            return Math.abs(line.far[i] - gone);
+          });
+          expect.soft(Math.max(...off), at).toBeLessThan(0.01 * line.long);
+        }
+  });
+
 for (const direction of ["LR", "RL"] as const)
   test(`in a hierarchy too the head of a line ends at the side of a wide box: ${direction}`, async ({
     page,
   }) => {
     await fetched("hierarchy");
-    for (const letters of [4, 12, 24, 34, 50, 70]) {
+    for (const letters of [4, 12, 24, 34, 50, 70, 100, 200, 380]) {
       // Which is not broken into lines, as a name is
       const data = { note: "m".repeat(letters) };
       const { lines, boxes } = laid({
@@ -367,7 +427,7 @@ for (const direction of ["LR", "RL"] as const)
           ],
         },
         graphStyle: {
-          nodeTypes: { box: { box: { maxWidth: 600, noteBy: "note" } } },
+          nodeTypes: { box: { box: { maxWidth: 3000, noteBy: "note" } } },
         },
         options: { direction },
         view: { width: 1140, height: 780 },
