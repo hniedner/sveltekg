@@ -594,6 +594,46 @@ test("another layout in place of one that has not answered, with a step closer: 
   ]);
 });
 
+// More calls than are kept
+const often = Array.from({ length: 12 }, (_, i) => fly(i % 2 ? "c" : "d"));
+
+test("a step that a fit to some nodes has cancelled does not come back after many flights, out of sight", async () => {
+  expect(await seenAgain(atOnce(closer, fitSome("a", "b"), ...often))).toEqual([
+    "fit",
+    "jump to c",
+  ]);
+});
+
+test("a step that a fit to some nodes has cancelled does not come back after many flights in one step, in sight", async () => {
+  const it = await hidden(FIRST);
+  it.open([[1280, 720]]);
+  it.wait();
+  const ask = atOnce(closer, fitSome("a", "b"), ...often);
+  expect(it.after(() => ask(it.graph))).toEqual(["glide to c"]);
+});
+
+test.each([
+  ["before a fit to it is over with that", [closer, fitSome("z")], []],
+  ["after a fit to it is done after that", [fitSome("z"), closer], [1]],
+])(
+  "while nodes settle out of sight without being shown, a node comes: a step closer that was asked for %s",
+  async (_, asks, steps) => {
+    const it = await hidden(HIDDEN, { ...HIERARCHY, layout: "force" }, true);
+    it.after(() => inTurn(...asks)(it.graph));
+    await it.change({ nodes: [...nodes, LATE] });
+    it.since();
+    const heard = [...it.open([[300, 480]]), ...it.wait()];
+    while (it.waiting()) it.frame();
+    heard.push(...it.since());
+    // In the picture for the size that stays
+    const last = heard.slice(heard.lastIndexOf("show a b c d z"));
+    expect(last.filter((what) => /^(fit .|zoom)/.test(what))).toEqual([
+      expect.stringMatching(/^fit z/),
+      ...steps.map((step) => `zoom ${step} at once`),
+    ]);
+  },
+);
+
 test("a graph that is taken away before its size is at rest is not laid out again", async () => {
   const it = await hidden();
   it.open([[300, 480]]);
