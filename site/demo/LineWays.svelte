@@ -10,7 +10,7 @@
     type LinePath,
   } from "@coding_doc/sveltekg";
 
-  const WAYS: LinePath[] = ["straight", "arc", "horizontal", "vertical"];
+  const WAYS: LinePath[] = ["straight", "curved", "horizontal", "vertical"];
   const MADE = ["Bread", "Flour", "Porridge"];
 
   const nodes: GraphNode[] = WAYS.flatMap((way) => [
@@ -48,7 +48,7 @@
 
   // Of one of the four, with its title
   const [WIDE, HIGH] = [255, 270];
-  // So far apart that an arc to one box keeps off the one beside it
+  // So far apart that a curved line to one box keeps off the one beside it
   const ROWS = [45, 115, 185];
   const ACROSS = [34, 112, 202];
 

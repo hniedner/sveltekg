@@ -182,12 +182,13 @@
   </section>
 
   <section aria-labelledby="lines">
-    <h2 id="lines">Lines that go the way you choose</h2>
+    <h2 id="lines">Choose how lines connect</h2>
     <p>
-      One field of a style says how a line runs, for all edges, by their type or
-      one by one. Here the application has placed the boxes. Drag one: its lines
-      follow, and leave it at the side that faces the other box. See
-      <a href="{doc('docs/guide.md')}#the-way-of-a-line">the way of a line</a>.
+      Set one style field to choose the shape of a line: for all lines, for one
+      type, or for a single line. Drag a box and its lines follow.
+      <a href="{doc('docs/guide.md')}#the-way-of-a-line">
+        Line shapes in the guide
+      </a>.
     </p>
     <LineWays />
   </section>

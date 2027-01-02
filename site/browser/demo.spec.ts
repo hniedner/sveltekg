@@ -108,7 +108,7 @@ test("the page has its landmarks, and its headings in the order of its parts", a
     "Why SvelteKG",
     "Get started",
     "A graph beside a table",
-    "Lines that go the way you choose",
+    "Choose how lines connect",
     "When to take something else",
     "Before you start",
     "The code of the big example",

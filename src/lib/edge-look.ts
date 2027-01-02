@@ -110,7 +110,7 @@ const facingAlong = (along: "x" | "y"): Way => ({
 });
 const CHOSEN: Record<LinePath, Way> = {
   straight: STRAIGHT,
-  arc: BENT,
+  curved: BENT,
   horizontal: facingAlong("x"),
   vertical: facingAlong("y"),
 };

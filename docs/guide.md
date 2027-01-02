@@ -165,12 +165,14 @@ takes the relation to hold. Call it "does not have the finding".
 `path` in the style of edges says how a line runs from one node to the other. Say nothing, and the layout decides, which is best in
 most graphs. What you say goes before the layout, in each of them, and in one of your own, whose lines are straight otherwise:
 
-| `path`         | The line                                                                                                    |
-| -------------- | ----------------------------------------------------------------------------------------------------------- |
-| `"straight"`   | goes the shortest way                                                                                       |
-| `"arc"`        | is bent to one side                                                                                         |
-| `"horizontal"` | leaves a node level at the side that faces the other one, and comes to that one level: for nodes in columns |
-| `"vertical"`   | does the same from above to below, or from below to above: for nodes in rows                                |
+| `path`         | The line                                                                                                    | Elsewhere                                                                                                     |
+| -------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `"straight"`   | goes the shortest way                                                                                       | `straight` in React Flow and Cytoscape.js, `line` in Graphviz and G6                                          |
+| `"curved"`     | is bent to one side                                                                                         | `curved` in Graphviz, `curvedCW` in vis-network, `unbundled-bezier` in Cytoscape.js                           |
+| `"horizontal"` | leaves a node level at the side that faces the other one, and comes to that one level: for nodes in columns | the default edge of React Flow, `horizontal` in vis-network, `linkHorizontal` in D3, `cubic-horizontal` in G6 |
+| `"vertical"`   | does the same from above to below, or from below to above: for nodes in rows                                | the default edge of React Flow, `vertical` in vis-network, `linkVertical` in D3, `cubic-vertical` in G6       |
+
+If you know the default edge of React Flow and want that, take `"horizontal"` or `"vertical"`, not `"curved"`.
 
 Lines of one node that go the same way run together for a short piece and then fan out, with room for each arrow head. Here the mills stand in a
 column and what they make in another one, placed by the application:
@@ -189,7 +191,7 @@ column and what they make in another one, placed by the application:
   const graphStyle = {
     nodeTypes: { mill: { box: {} }, product: { box: {} } },
     edge: { path: "horizontal" },
-    edgeTypes: { replaces: { path: "arc", line: "dashed" } },
+    edgeTypes: { replaces: { path: "curved", line: "dashed" } },
   } as const;
 
   // The mills in a column, and their products in another one, 80 pixels beside the widest of them
@@ -222,7 +224,8 @@ column and what they make in another one, placed by the application:
   own leave free lanes between the columns or rows. In `force` and `radial` a chosen way works, but is seldom good: their lines bend round what is in the
   way, and a chosen one does not.
 - A line from a node to itself stays a loop, and several lines between two nodes stay beside each other.
-- `curved: true` is the older word for `path: "arc"`. It still works, also in saved looks, and is to go in a later major version. Where both are said, `path` counts.
+- `curved: true` is the same as `path: "curved"`, and the older way to say it. It still works, also in saved looks, and is to go in a later major version.
+- Where both are said, `path` counts.
 
 ### Boxes with their names inside
 

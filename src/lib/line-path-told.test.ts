@@ -10,7 +10,7 @@ const told = (path: unknown) =>
     { graphStyle: { edgeTypes: { one: { path } } } as object },
   );
 
-test.each(["zigzag", "", 1, null, ["arc"], "x".repeat(9999)])(
+test.each(["zigzag", "arc", "", 1, null, ["curved"], "x".repeat(9999)])(
   "a way that there is none of is told and left out: %j",
   (path) => {
     const { issues, edges: looks } = told(path);
@@ -21,7 +21,7 @@ test.each(["zigzag", "", 1, null, ["arc"], "x".repeat(9999)])(
   },
 );
 
-test.each(["straight", "arc", "horizontal", "vertical"])(
+test.each(["straight", "curved", "horizontal", "vertical"])(
   "`%s` is a way, and a stored look keeps it",
   (path) => {
     expect(told(path).issues).toEqual([]);

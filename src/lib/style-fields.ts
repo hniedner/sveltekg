@@ -59,7 +59,7 @@ const LINES: ReadonlySet<unknown> = new Set<LineKind>([
 ]);
 const PATHS: ReadonlySet<unknown> = new Set<LinePath>([
   "straight",
-  "arc",
+  "curved",
   "horizontal",
   "vertical",
 ]);

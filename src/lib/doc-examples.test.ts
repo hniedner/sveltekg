@@ -201,7 +201,7 @@ const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
     },
   ],
   [KEYS.ways]: [
-    "the products stand beside the mills, a line goes level to them, and one that replaces another is a dashed arc",
+    "the products stand beside the mills, a line goes level to them, and one that replaces another is dashed and curved",
     async (key) => {
       const nodes = [
         { id: "mill", label: "Mill", type: "mill" },
@@ -219,7 +219,7 @@ const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
       expect(flour.x).toBeGreaterThan(old.x + 80);
       expect(stage.styled().edges).toMatchObject([
         { path: "horizontal", line: "solid" },
-        { path: "arc", line: "dashed" },
+        { path: "curved", line: "dashed" },
       ]);
     },
   ],

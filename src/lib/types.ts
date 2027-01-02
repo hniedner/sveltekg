@@ -157,11 +157,11 @@ export interface NodeStyle {
 export type LineKind = "solid" | "dashed" | "dotted";
 
 /**
- * The way of an edge's line. `"straight"` is straight, and bends round nothing. `"arc"` is bent to one side. `"horizontal"`
+ * The way of an edge's line. `"straight"` is straight, and bends round nothing. `"curved"` is bent to one side. `"horizontal"`
  * leaves a node level at the side that faces the other one and comes to that level, and `"vertical"` does so from above to
  * below or the other way. Where the two nodes leave no room for that between them, these two go over into a straight line
  */
-export type LinePath = "straight" | "arc" | "horizontal" | "vertical";
+export type LinePath = "straight" | "curved" | "horizontal" | "vertical";
 
 /** How an edge is drawn */
 export interface EdgeStyle {
@@ -175,8 +175,8 @@ export interface EdgeStyle {
    */
   readonly path?: LinePath | undefined;
   /**
-   * Whether it is an arc. `path` goes before it
-   * @deprecated Say `path: "arc"`
+   * Whether it is bent to one side. `path` goes before it
+   * @deprecated Say `path: "curved"`
    */
   readonly curved: boolean;
   /** The head of its arrow is whole in each, and a loop is always solid */

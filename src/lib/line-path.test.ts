@@ -176,19 +176,19 @@ test.each(["hierarchy", "force", "radial", "grid"] as const)(
           path === "ranks" ? `${path} ${ranks!.along}` : path,
       );
     expect(all(ways({ path: "straight" }))).toEqual(["line"]);
-    expect(all(ways({ path: "arc" }))).toEqual(["curved"]);
+    expect(all(ways({ path: "curved" }))).toEqual(["curved"]);
     expect(all(ways({ path: "horizontal" }))).toEqual(["ranks x"]);
     expect(all(ways({ path: "vertical" }))).toEqual(["ranks y"]);
     expect(ways({ path: undefined })).toEqual(ways({}));
   },
 );
 
-test("`curved` is the arc, and `path` counts where both are said", () => {
+test("`curved: true` is the same as `path` of that name, and `path` counts where both are said", () => {
   const pathOf = (edge: SomeOf<EdgeStyle>) =>
     laid(scene(PAIR, "a b", edge)).lines[0].edge.path;
   expect(pathOf({ curved: true })).toBe("curved");
   expect(pathOf({ curved: true, path: "straight" })).toBe("line");
-  expect(pathOf({ curved: false, path: "arc" })).toBe("curved");
+  expect(pathOf({ curved: false, path: "curved" })).toBe("curved");
 });
 
 // How far the lines of two pictures are apart where that is most
@@ -369,7 +369,7 @@ test("lines of other looks share a plain piece at the box that they leave, as in
 });
 
 test("a chosen way is found for an edge, its type, a value of a column and the function, each before the last", () => {
-  const given = scene(PAIR, "a b:one", { path: "arc" });
+  const given = scene(PAIR, "a b:one", { path: "curved" });
   const pathWith = (
     graphStyle: GraphStyle,
     edgeStyle?: Scene["edgeStyle"],

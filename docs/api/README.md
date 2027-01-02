@@ -150,11 +150,11 @@ The colour of its line and arrow
 
 > `readonly` **curved**: `boolean`
 
-Whether it is an arc. `path` goes before it
+Whether it is bent to one side. `path` goes before it
 
 ###### Deprecated
 
-Say `path: "arc"`
+Say `path: "curved"`
 
 ##### line
 
@@ -2308,9 +2308,9 @@ The kind of an edge's line
 
 ### LinePath
 
-> **LinePath** = `"straight"` \| `"arc"` \| `"horizontal"` \| `"vertical"`
+> **LinePath** = `"straight"` \| `"curved"` \| `"horizontal"` \| `"vertical"`
 
-The way of an edge's line. `"straight"` is straight, and bends round nothing. `"arc"` is bent to one side. `"horizontal"`
+The way of an edge's line. `"straight"` is straight, and bends round nothing. `"curved"` is bent to one side. `"horizontal"`
 leaves a node level at the side that faces the other one and comes to that level, and `"vertical"` does so from above to
 below or the other way. Where the two nodes leave no room for that between them, these two go over into a straight line
 
