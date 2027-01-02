@@ -137,7 +137,7 @@ test("the corners of a box are rounded by 6 px", async ({ page }) => {
   await expect.poll(() => filled(2)).toEqual([true, true, true, true]);
 });
 
-test("a long name is broken at white space into 3 lines and cut with an ellipsis, in a box of at most 180 px", async ({
+test("with a maxLines of 3 a long name is broken at white space into 3 lines and cut with an ellipsis, in a box of at most 180 px", async ({
   page,
 }) => {
   const { drawing } = await open(page, "texts");
@@ -161,15 +161,19 @@ test("a long name is broken at white space into 3 lines and cut with an ellipsis
     .toBeLessThanOrEqual(WIDEST + 1);
 });
 
-test("a word that is wider than the box is cut too, between two of its letters", async ({
+test("a word that is wider than the box stands whole on several lines, broken between two of its letters", async ({
   page,
 }) => {
   const { drawing } = await open(page, "texts");
   await box(drawing, "green");
   // Each letter is two units of a text: half of one would not match
   await expect
-    .poll(async () => (await linesIn(page, drawing, "green")).join("|"))
-    .toMatch(/^(𝔸){3,}…$/u);
+    .poll(async () => {
+      const lines = await linesIn(page, drawing, "green");
+      const areWhole = lines.every((line) => /^(𝔸)+$/u.test(line));
+      return lines.length > 1 && areWhole && lines.join("");
+    })
+    .toBe("𝔸".repeat(80));
   await expect
     .poll(() => widthOf(drawing, "green"))
     .toBeLessThanOrEqual(WIDEST + 1);

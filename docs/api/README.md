@@ -1765,6 +1765,13 @@ How the nodes of a type look as boxes with their names inside. `{}` is enough fo
 
 #### Properties
 
+##### maxLines?
+
+> `readonly` `optional` **maxLines?**: `number`
+
+The name stands on so many lines at most, from 1 to 50, and what is over is cut with "…". By default a name of up to
+1,000 characters stands whole, on as many lines as it needs. The note does not count
+
 ##### maxWidth?
 
 > `readonly` `optional` **maxWidth?**: `number`
