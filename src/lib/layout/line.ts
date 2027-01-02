@@ -13,6 +13,8 @@ export type Line =
       readonly from: number;
       readonly to: number;
       readonly isLeft?: boolean;
+      /** So much of the way at its end goes straight into a wide box, under the head of its arrow too */
+      readonly even?: number;
     }
   | { readonly bend: number }
   | { readonly round: number };

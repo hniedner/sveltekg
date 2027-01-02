@@ -76,14 +76,14 @@ float dashes_far(float t, vec2 source, vec2 target) {
 
 // The library tells a pixel its t, which runs evenly from one of the line's vertices to the next, as the pixels do. How far
 // along the line that is does not where t is stretched: there it is reckoned at both vertices, and is even between them.
-// Along ranks that is so in the first two parts and, before a long straight end, at three fifths (path-one.ts): elsewhere
+// Along ranks that is so in the first two parts and, before a long straight end, where that begins (path-one.ts): elsewhere
 // once is enough, which a computer without a graphics card needs. The head of the arrow is whole
 const DASHES = `
 float dashes_even() {
   float passed = v_zoneT * ${SEGMENTS}.0;
   float each = v_t / max(passed, 0.0001);
   float from = floor(passed);
-  bool isStretched = v_kind > 1.5 || from < 2.0 || abs((from + 0.5) * each - 0.58) < 0.04;
+  bool isStretched = v_kind > 1.5 || from < 2.0 || abs((from + 0.5) * each - 0.98 + max(0.4, v_rankEven)) < 0.04;
   if (v_kind < 0.5 || !isStretched) return dashes_far(v_t, v_source, v_target);
   return mix(
     dashes_far(from * each, v_source, v_target),

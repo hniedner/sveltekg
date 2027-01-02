@@ -2,6 +2,7 @@
 import type { DrawnNode } from "../graph.ts";
 import type { GraphData } from "../data.ts";
 import type { Sight } from "../edge-look.ts";
+import type { Boxes } from "../layout/seen.ts";
 import type { boxOf, Place } from "../layout/place.ts";
 import type { Cover } from "../names/choice.ts";
 import type { Spot, Text } from "../names/spots.ts";
@@ -72,6 +73,8 @@ export type Bounds = ReturnType<typeof boxOf>;
 /** A layout's room, with what tells when it is another one */
 export interface Room extends LayoutRoom {
   readonly key: string;
+  /** For the layouts of the package */
+  readonly boxes?: Boxes | undefined;
   /** To be told where the layout has put the nodes */
   readonly placed: (
     places: ReadonlyMap<string, { readonly x: number; readonly y: number }>,

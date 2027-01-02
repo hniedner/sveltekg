@@ -283,3 +283,28 @@ test("where boxes cannot be loaded for a graph that is shown, its picture goes, 
   await expect(failed).toHaveCount(0);
   await expect.poll(async () => (await red()).width).toBeGreaterThan(40);
 });
+
+test("in ranks boxes keep clear of each other, also after the name of one has grown", async ({
+  page,
+}) => {
+  const { drawing } = await open(page, "ranks");
+  const rects = () =>
+    Promise.all(
+      (["red", "blue", "violet"] as const).map((name) =>
+        rectOf(drawing, FILL[name]),
+      ),
+    );
+  // From one to the next down the rank, at whichever scale all is seen
+  const gaps = async () => {
+    const all = await rects();
+    return all.slice(1).map(({ top }, i) => top - all[i].top - all[i].height);
+  };
+  await expect.poll(async () => Math.min(...(await gaps()))).toBeGreaterThan(3);
+  const before = (await rects())[1].height;
+  await change(page);
+  await settle(page);
+  await expect
+    .poll(async () => (await rects())[1].height)
+    .toBeGreaterThan(before * 1.5);
+  await expect.poll(async () => Math.min(...(await gaps()))).toBeGreaterThan(3);
+});

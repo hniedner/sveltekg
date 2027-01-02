@@ -27,6 +27,8 @@ export interface Drawn {
   readonly names: ReadonlyMap<string, NameRoom>;
   /** How far apart nodes may be taken to stand when it is told how large they are drawn, if not by how far they do */
   readonly apart?: number;
+  /** For which boxes it has room (`Boxes` in seen.ts) */
+  readonly boxes?: string | undefined;
   /** What a graph that grows keeps of the radial layout */
   readonly sizes?: Sizes;
 }

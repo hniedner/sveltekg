@@ -59,6 +59,8 @@ branch in such a clone.
   pnpm exec playwright test <spec> --repeat-each 10 --retries=0
   ```
 
+- A pull request is a draft while its author still works on it, and ready once the author's own tests and review are done.
+  It is merged only when all checks are green, no review is running and no point is open.
 - One pull request, one review, merged with a merge commit when CI's `gate` and `dependency-review` checks
   are green. A finding that is wrong
   behaviour is fixed in the pull request, test first.

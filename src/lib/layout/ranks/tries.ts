@@ -10,6 +10,7 @@ import {
   type Reach,
   type Rungs,
 } from "./form.js";
+import { boxed } from "./boxed.js";
 import { lying } from "./lying.js";
 import type { Choice, Names } from "./names.ts";
 import { asideOf } from "./places.js";
@@ -146,6 +147,11 @@ interface Draft extends Way {
   full(this: void): Tried;
 }
 
+const formOf = ({ boxes }: Names, isLying: boolean) => {
+  if (!isLying) return upright;
+  return boxes ? boxed : lying;
+};
+
 /** The ranks in this order, with the names laid out like this */
 export function draft(
   ranked: Ranked,
@@ -154,7 +160,7 @@ export function draft(
   choice: Choice,
 ): Draft {
   const { seats, order } = ranked;
-  const form = (isLying ? lying : upright)(ranked, names, choice);
+  const form = formOf(names, isLying)(ranked, names, choice);
   // With all edges straight, and no rank wider than it must be
   const straight = order.map(() => form.straight);
   const none = new Float64Array(seats.length);

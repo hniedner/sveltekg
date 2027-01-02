@@ -13,7 +13,7 @@ import { lacking, loaded, type Part } from "./loaded.js";
 import { placeNew, usualGap } from "./place-new.js";
 import type { Place, Places } from "./place.ts";
 import type { Before } from "./radial.ts";
-import type { Seen } from "./seen.ts";
+import type { Boxes, Seen } from "./seen.ts";
 import { asked, middle, RANKED, readsTypes, sameShape } from "./wanted.js";
 
 export interface Arrangement {
@@ -246,6 +246,15 @@ export function keeps(
   if (!active) return false;
   return stays(last, data, asked(name, active, options), isComputed);
 }
+
+/** Whether the picture of `last` is one of the same graph, with room for its boxes where it has ranks, which go by them */
+export const isFor = (
+  { active, drawn, data }: State,
+  now: GraphData,
+  boxes: Pick<Boxes, "key"> | undefined,
+) =>
+  sameShape(data, now, readsTypes(active!)) &&
+  (active !== "hierarchy" || drawn?.boxes === boxes?.key);
 
 /** What is to be loaded before these can be drawn after `last`: a picture that stays keeps its layout, which is there */
 export function needed(

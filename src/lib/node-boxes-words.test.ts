@@ -151,6 +151,7 @@ test("the legend's sample of boxes that are text alone is a rectangle in the col
 
 const BOX = {
   maxWidth: 240,
+  maxLines: 2,
   noteBy: "code",
   textColor: { light: "#111111", dark: "#eeeeee" },
 };
@@ -168,6 +169,10 @@ test.each([BOX, {}])("a saved look keeps the box %j of a type", (box) => {
 test.each<[string, unknown]>([
   ["maxWidth", 39],
   ["maxWidth", 401],
+  ["maxLines", 0],
+  ["maxLines", 51],
+  ["maxLines", 2.5],
+  ["maxLines", "3"],
   ["noteBy", 5],
   ["textColor", "red"],
   ["padding", 3],
