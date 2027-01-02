@@ -67,6 +67,7 @@
     ],
     types: {
       ...BOXES,
+      blue: filled(FILL.blue, { maxLines: 3 }),
       violet: filled(FILL.violet, { noteBy: "code" }),
       // A shape and a size, which do nothing for a box
       teal: {
@@ -185,6 +186,7 @@
         // Its name has no room to the right of it but across the box
         { id: "dot", label: "Nodule of the thyroid gland", at: [240, 0] },
       ],
+      types: { ...BOXES, red: filled(FILL.red, { maxLines: 3 }) },
     }),
     // Names of about 35 letters, dots 24 px apart, free room to their right
     "dot-names": () => ({
