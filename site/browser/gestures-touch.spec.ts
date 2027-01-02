@@ -135,7 +135,8 @@ test("with no `gestures` given: two fingers zoom the view and drag no node, also
   await finger(drawing, "start", [home.e, other]);
   for (const far of [15, 30, 45, 60])
     await finger(drawing, "move", [home.e, by(other, far, far)]);
-  await finger(drawing, "end", [], home.e, 2);
+  await finger(drawing, "end", [home.e], by(other, 60, 60));
+  await finger(drawing, "end", [], home.e);
   await expect.poll(() => width(drawing, home)).toBeGreaterThan(1.5);
   // What is under a finger that stays, stays there with all around it
   const now = await atRest(page, () => spots(drawing));
