@@ -348,3 +348,52 @@ test("lines of other looks that leave a box together are plain up to where they 
   await expect.poll(() => isAt(FILL.violet)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test("a line whose way is chosen leaves a box level at the middle of its facing side, comes to the next one so, and is clicked where it is drawn", async ({
+  page,
+}) => {
+  const { drawing } = await open(page, "way");
+  const boxes = async () => ({
+    red: await rectOf(drawing, FILL.red),
+    blue: await rectOf(drawing, FILL.blue),
+  });
+  await expect.poll(async () => (await boxes()).blue.width).toBeGreaterThan(30);
+  const isLine = like(FILL.green);
+  // Beside the facing sides, as high as their middles, and half way
+  const seen = async (way: 1 | -1) => {
+    const { red, blue } = await boxes();
+    const shown = await picture(drawing);
+    const [from, to] = [red, blue].map(({ left, top, width, height }, i) => ({
+      x: left + width / 2 + way * (i === 0 ? 1 : -1) * (width / 2 + 12),
+      y: top + height / 2,
+    }));
+    const half = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+    const at = [from, to, half].map(({ x, y }) =>
+      isLine(shown.at(Math.round(x), Math.round(y))),
+    );
+    // A straight one would be there
+    const quarter = {
+      x: from.x + (to.x - from.x) / 6,
+      y: from.y + (to.y - from.y) / 6,
+    };
+    const isStraight = isLine(
+      shown.at(Math.round(quarter.x), Math.round(quarter.y)),
+    );
+    return { at, isStraight, half };
+  };
+  await expect.poll(async () => (await seen(1)).at).toEqual([true, true, true]);
+  const { isStraight, half } = await seen(1);
+  expect(isStraight).toBe(false);
+  await drawing.click({ position: half });
+  await expect(page).toHaveTitle("Clicked e");
+  // Dragged to the other side of the first, and the mouse away: a line has another colour under that
+  const { red, blue } = await boxes();
+  const middle = blue.left + blue.width / 2;
+  const y = blue.top + blue.height / 2;
+  const by = { x: red.left - 150 - middle, y: 20 };
+  await drag(page, drawing, by, { x: middle, y });
+  await page.mouse.move(2, 2);
+  await expect
+    .poll(async () => (await seen(-1)).at)
+    .toEqual([true, true, true]);
+});

@@ -289,6 +289,25 @@ select:focus-visible,
   align-items: start;
 }
 
+.lines {
+  --skg-height: 15rem;
+
+  /* By the width of the page, the four ways stand in one, two or four columns */
+  width: 100%;
+}
+
+@media (width < 70rem) {
+  .lines {
+    --skg-height: 28rem;
+  }
+}
+
+@media (width < 38rem) {
+  .lines {
+    --skg-height: 56rem;
+  }
+}
+
 .small {
   --skg-height: 22rem;
   min-width: 0;

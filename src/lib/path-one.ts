@@ -76,17 +76,24 @@ vec2 one_turned(vec2 way) {
   return v_rankAxis < 0.5 ? way : way.yx;
 }
 
+${/* As long as its straight parts would be all the way: one that leans is steeper there */ ""}
+float one_level(vec2 way) {
+  return length(vec2(max(abs(way.x), 0.000001), v_rankLean * way.y));
+}
+
 ${/* The lengths of the straight part before the bent one, of that, and of the straight part after it */ ""}
 vec3 one_ranks_parts(vec2 way) {
   float run = max(abs(way.x), 0.000001);
-  vec3 across = 6.0 * abs(way.y) * vec3(0.0447095, 0.1775127, 0.25);
-  float bent = run * (v_rankTo - v_rankFrom);
+  float share = v_rankTo - v_rankFrom;
+  vec3 across = abs(way.y) * mix(6.0 * vec3(0.0447095, 0.1775127, 0.25), vec3(share), v_rankLean);
+  float bent = run * share;
   vec3 at = sqrt(bent * bent + across * across);
-  return vec3(run * v_rankFrom, dot(at, vec3(0.2369269, 0.4786287, 0.2844444)), run * (1.0 - v_rankTo));
+  float level = one_level(way);
+  return vec3(level * v_rankFrom, dot(at, vec3(0.2369269, 0.4786287, 0.2844444)), level * (1.0 - v_rankTo));
 }
 
 vec2 one_ranks(float t, vec2 source, vec2 way) {
-  float run = max(abs(way.x), 0.000001);
+  float run = one_level(way);
   vec3 parts = one_ranks_parts(way);
   float whole = parts.x + parts.y + parts.z;
   float start = parts.x > 0.0 ? 0.04 : 0.0;
@@ -108,10 +115,11 @@ vec2 one_ranks(float t, vec2 source, vec2 way) {
   float fast = parts.z > 0.0 ? slow : clamp(whole * share / (run * bent), 0.1, 1000.0);
   float between = v_rankFrom + bent * (p * p + slow * q) / (1.0 + (slow + fast - 2.0) * q);
   float along = t < start ? first : left < end ? last : between;
-  float over = smoothstep(v_rankFrom, v_rankTo, along);
+  float over = mix(smoothstep(v_rankFrom, v_rankTo, along), along, v_rankLean);
   ${/* One of several between two nodes keeps a little beside the others */ ""}
   float apart = smoothstep(0.0, 0.08, along) * smoothstep(0.0, 0.08, 1.0 - along);
-  return source + one_turned(vec2(way.x * along, way.y * over + v_rankAside * abs(way.x) * apart));
+  vec2 beside = vec2(0.0, v_rankAside * abs(way.x)) + length(way) * vec2(v_besideAlong, v_besideOver);
+  return source + one_turned(vec2(way.x * along, way.y * over) + apart * beside);
 }
 `;
 
@@ -180,6 +188,9 @@ export const ONE = {
   rankFrom: ({ ranks }: DrawnEdge) => ranks?.from ?? 0,
   rankTo: ({ ranks }: DrawnEdge) => ranks?.to ?? 1,
   rankEven: ({ ranks }: DrawnEdge) => ranks?.even ?? 0,
+  rankLean: ({ ranks }: DrawnEdge) => ranks?.lean ?? 0,
+  besideAlong: ({ ranks }: DrawnEdge) => ranks?.beside?.along ?? 0,
+  besideOver: ({ ranks }: DrawnEdge) => ranks?.beside?.over ?? 0,
   rankAside: ({ ranks }: DrawnEdge) => ranks?.aside ?? 0,
   round: ({ round }: DrawnEdge) => round ?? 0,
   loopRadius: ({ loopRadius }: DrawnEdge) => loopRadius ?? 0,

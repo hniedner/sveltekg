@@ -156,13 +156,28 @@ export interface NodeStyle {
 /** The kind of an edge's line */
 export type LineKind = "solid" | "dashed" | "dotted";
 
+/**
+ * The way of an edge's line. `"straight"` is straight, and bends round nothing. `"arc"` is bent to one side. `"horizontal"`
+ * leaves a node level at the side that faces the other one and comes to that level, and `"vertical"` does so from above to
+ * below or the other way. Where the two nodes leave no room for that between them, these two go over into a straight line
+ */
+export type LinePath = "straight" | "arc" | "horizontal" | "vertical";
+
 /** How an edge is drawn */
 export interface EdgeStyle {
   /** The colour of its line and arrow */
   readonly color: GraphColor;
   /** In pixels from 0.01 to 50 or 0, where there is room, as the `size` of a node */
   readonly width: number;
-  /** Parallel edges are always curved apart */
+  /**
+   * The way of its line, which goes before that of the layout. Without it an edge runs as its layout has it. A chosen way
+   * goes round no node
+   */
+  readonly path?: LinePath | undefined;
+  /**
+   * Whether it is an arc. `path` goes before it
+   * @deprecated Say `path: "arc"`
+   */
   readonly curved: boolean;
   /** The head of its arrow is whole in each, and a loop is always solid */
   readonly line: LineKind;

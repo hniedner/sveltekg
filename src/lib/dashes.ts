@@ -61,7 +61,10 @@ float dashes_bent(float t, vec2 way) {
 ${/* From the end where the longer straight part is: edges share it, and so their dashes lie on each other */ ""}
 float dashes_ranks(vec2 gone, vec2 way) {
   float run = max(abs(way.x), 0.000001);
-  float along = clamp(abs(gone.x) / run, 0.0, 1.0);
+  float level = one_level(way);
+  ${/* One that is upright gets nowhere along x */ ""}
+  vec2 to = v_rankLean < 1.0 ? vec2(way.x, 0.0) : way;
+  float along = clamp(dot(gone, to) / max(dot(to, to), 0.000000000001), 0.0, 1.0);
   ${/* Equal parts are not quite so in each pixel */ ""}
   bool isBack = 1.0 - v_rankTo > v_rankFrom + 0.0001;
   float at = isBack ? 1.0 - along : along;
@@ -69,9 +72,9 @@ float dashes_ranks(vec2 gone, vec2 way) {
   float bent = max(v_rankTo - v_rankFrom, 0.000001);
   float p = clamp((at - before) / bent, 0.0, 1.0);
   vec3 q = p * vec3(0.1127017, 0.5, 0.8872983);
-  vec3 across = 6.0 * abs(way.y) * q * (1.0 - q);
+  vec3 across = abs(way.y) * mix(6.0 * q * (1.0 - q), vec3(bent), v_rankLean);
   float arc = p * dot(sqrt(vec3(run * run * bent * bent) + across * across), vec3(0.2777778, 0.4444444, 0.2777778));
-  return run * (min(at, before) + max(at - before - bent, 0.0)) + arc;
+  return level * (min(at, before) + max(at - before - bent, 0.0)) + arc;
 }
 
 float dashes_round(vec2 gone, vec2 way) {

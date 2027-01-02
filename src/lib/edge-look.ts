@@ -1,5 +1,5 @@
 // How the edges of the drawn graph look: their colour and width, and the way their lines run.
-import type { DrawnEdge, DrawnGraph, Ranks } from "./graph.ts";
+import type { DrawnEdge, DrawnGraph, DrawnNode, Ranks } from "./graph.ts";
 import type { Run } from "./layout/drawn.ts";
 import type { Line } from "./layout/line.ts";
 import type { Place } from "./layout/place.ts";
@@ -14,7 +14,8 @@ import {
 } from "./ground.js";
 import type { StateStyles, Styles } from "./style.ts";
 import { EDGE } from "./style-fields.js";
-import type { EdgeStyle } from "./types.ts";
+import type { EdgeStyle, LinePath } from "./types.ts";
+import { facing } from "./facing.js";
 
 type Look = Sided<Pick<EdgeStyle, "color" | "width">>;
 
@@ -82,7 +83,7 @@ const CURVED = 0.25;
 
 type Way = Pick<
   DrawnEdge,
-  "path" | "curvature" | "ranks" | "round" | "further"
+  "path" | "curvature" | "ranks" | "round" | "further" | "facing"
 >;
 
 const STRAIGHT: Way = { path: "line" };
@@ -98,6 +99,22 @@ function wayOf(line: Line | undefined): Way {
     ? STRAIGHT
     : { path: "curved", curvature: -2 * line.bend };
 }
+
+const facingAlong = (along: "x" | "y"): Way => ({
+  path: "ranks",
+  facing: along,
+  // Until it is told where its nodes stand (`keepLines`)
+  ranks: { along, from: 0, to: 1, aside: 0, apart: 0 },
+});
+const CHOSEN: Record<LinePath, Way> = {
+  straight: STRAIGHT,
+  arc: BENT,
+  horizontal: facingAlong("x"),
+  vertical: facingAlong("y"),
+};
+
+const chosenBy = ({ path, curved }: Partial<EdgeStyle>): Way | undefined =>
+  path ? CHOSEN[path] : curved ? BENT : undefined;
 
 // Dots a few pixels apart are smaller than the heads of such lines
 const WIDEST = 5;
@@ -141,7 +158,7 @@ export function lookOf(
     ...own,
   });
   const { color, width } = sideOf(lookAt(sight), sight.ground);
-  const way = own.curved ? BENT : wayOf(run.line);
+  const way = chosenBy(own) ?? wayOf(run.line);
   const { line } = edges[index];
   return {
     run,
@@ -157,6 +174,7 @@ export function lookOf(
     ranks: undefined,
     round: undefined,
     further: undefined,
+    facing: undefined,
     ...way,
     states: statesIn(styles, sight).edge,
   };
@@ -194,20 +212,30 @@ function roundIn(
   return (beside + Math.min(LEFT, NEAREST + more)) / high;
 }
 
+const ranksIn = (
+  ranks: Ranks,
+  along: DrawnEdge["facing"],
+  source: DrawnNode,
+  target: DrawnNode,
+): Ranks =>
+  along
+    ? facing(along, source, target, ranks.apart)
+    : besideIn(ranks, source, target);
+
 // What a line is told is a share of its length along an axis, which is another one where its nodes stand elsewhere
 function shares(
-  { ranks, further = 0, run: { line } }: DrawnEdge,
-  source: Place,
-  target: Place,
+  { ranks, facing: along, further = 0, run: { line } }: DrawnEdge,
+  source: DrawnNode,
+  target: DrawnNode,
 ): Partial<Way> {
-  if (ranks) return { ranks: besideIn(ranks, source, target) };
+  if (ranks) return { ranks: ranksIn(ranks, along, source, target) };
   return line && "round" in line
     ? { round: roundIn(line.round, further, source, target) }
     : {};
 }
 
-const isShare = ({ ranks, round }: DrawnEdge) =>
-  round !== undefined || Boolean(ranks?.apart);
+const isShare = ({ ranks, round, facing: along }: DrawnEdge) =>
+  along !== undefined || round !== undefined || Boolean(ranks?.apart);
 
 /**
  * To be called when nodes stand elsewhere: edges with the same ends stay as far apart as they were, and one that goes
@@ -245,6 +273,17 @@ function aside(
   return { path: "curved", curvature: curvature + more };
 }
 
+// By how many steps one along an axis is beside the line of one alone: one that faces its nodes to the left of its own way
+function sideOn(
+  { ranks, facing: along }: DrawnEdge,
+  index: number,
+  steps: number,
+  isBack: boolean,
+): number {
+  if (ranks?.isLeft) return -index;
+  return along && isBack ? -steps : steps;
+}
+
 /**
  * Puts the edges between the same two nodes beside each other, evenly about the line of one. The drawing library would do
  * so by itself, but the names must know where the lines run
@@ -272,11 +311,10 @@ export function spreadEdges(graph: DrawnGraph): void {
     const isStruck = keys.some((key) => graph.getEdgeAttribute(key, "mark"));
     keys.forEach((key, index) => {
       const steps = index - (keys.length - 1) / 2;
-      const { ranks } = graph.getEdgeAttributes(key);
+      const edge = graph.getEdgeAttributes(key);
+      const side = sideOn(edge, index, steps, isBack(key));
       const apart = {
-        beside:
-          (ranks?.isLeft ? -index : steps) *
-          (isStruck ? BESIDE_STRUCK : BESIDE),
+        beside: side * (isStruck ? BESIDE_STRUCK : BESIDE),
         further: isStruck ? index * BESIDE_STRUCK : 0,
       };
       const way = aside(graph, key, steps, isBack(key), apart);

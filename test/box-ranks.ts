@@ -11,7 +11,11 @@ import { boxAt, passes, type Box } from "../src/lib/layout/boxes.ts";
 import type { Place } from "../src/lib/layout/place.ts";
 import { Positions } from "../src/lib/layout/positions.ts";
 import { resolveStyles } from "../src/lib/style.ts";
-import type { GraphStyle, LayoutOptions } from "../src/lib/types.ts";
+import type {
+  GraphStyle,
+  LayoutFunction,
+  LayoutOptions,
+} from "../src/lib/types.ts";
 
 // The letters of an ordinary font, on the average
 const FONT = 14;
@@ -22,6 +26,8 @@ export interface Scene {
   readonly data: GraphData;
   readonly graphStyle: GraphStyle;
   readonly options: LayoutOptions;
+  /** `hierarchy` where nothing is said */
+  readonly layout?: LayoutFunction | "hierarchy" | "force" | "radial" | "grid";
   readonly view: { readonly width: number; readonly height: number };
 }
 
@@ -41,7 +47,7 @@ export function laid(scene: Scene, positions = new Positions()) {
     boxes: room.boxes,
   });
   positions.requests.room = room;
-  const { fit } = positions.update(data, "hierarchy", options);
+  const { fit } = positions.update(data, scene.layout ?? "hierarchy", options);
   positions.settle(true);
   const places = new Map(positions.follow());
   const styles = { ...resolveStyles(data, { graphStyle }), sized };

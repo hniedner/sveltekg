@@ -27,6 +27,23 @@ function besideAt(share: number): number {
   return at * at * (3 - 2 * at);
 }
 
+// How far it is beside the others between its ends, along its axis and across it
+function besideBy(
+  { along, aside, beside }: Ranks,
+  from: Place,
+  to: Place,
+): { readonly along: number; readonly over: number } {
+  const [x, y] = [to.x - from.x, to.y - from.y];
+  if (!beside)
+    return { along: 0, over: aside * Math.abs(along === "x" ? x : y) };
+  const long = Math.hypot(x, y);
+  return { along: beside.along * long, over: beside.over * long };
+}
+
+/** Whether it is beside others with the same ends */
+export const isAside = ({ aside, beside }: Ranks): boolean =>
+  aside !== 0 || beside !== undefined;
+
 /** The place on the line at a share of its way, in the graph */
 export function placeOn(
   drawn: Drawn,
@@ -38,10 +55,11 @@ export function placeOn(
   const { x, y } = pointOn(ranks ?? bendOf(drawn), from, to, share);
   if (!ranks) return { x, y };
   const { along } = ranks;
-  const aside = ranks.aside * besideAt(share);
+  const at = besideAt(share);
+  const by = besideBy(ranks, from, to);
   return along === "x"
-    ? { x, y: y + aside * Math.abs(to.x - from.x) }
-    : { x: x + aside * Math.abs(to.y - from.y), y };
+    ? { x: x + at * by.along, y: y + at * by.over }
+    : { x: x + at * by.over, y: y + at * by.along };
 }
 
 const flipped = ({ x, y }: Place): Place => ({ x, y: -y });
@@ -80,8 +98,8 @@ const evenly = (from: number, to: number): number[] =>
   );
 
 /** The shares of the way between which a line along the ranks is as good as straight, with those in its bent part */
-export function sharesAlong({ aside }: Ranks, bent: readonly number[]) {
-  const ends = aside === 0 ? [] : [CLOSE, 1 - CLOSE];
+export function sharesAlong(ranks: Ranks, bent: readonly number[]) {
+  const ends = isAside(ranks) ? [CLOSE, 1 - CLOSE] : [];
   return [...new Set([0, ...ends, ...bent, 1])].sort((a, b) => a - b);
 }
 

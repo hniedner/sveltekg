@@ -2,6 +2,8 @@
 // by which names keep clear of them and labels of edges lie on them. The shader of the lines is run by itself.
 import { expect, test, type Page } from "@playwright/test";
 import { FAR } from "../../src/lib/dashes.ts";
+import { placeOn } from "../../src/lib/edge-line.ts";
+import { facing } from "../../src/lib/facing.ts";
 import type { DrawnEdge } from "../../src/lib/graph.ts";
 import { cornersOf, pointOn, type Line } from "../../src/lib/layout/line.ts";
 import { ONE, pathOne } from "../../src/lib/path-one.ts";
@@ -141,6 +143,12 @@ const intoBox = (even: number) => {
   const { edge, line } = ranks("x", 0.2, 1 - even);
   return { edge: { ...edge, ranks: { ...edge.ranks, even } }, line };
 };
+// Gone over so far into the straight line, as a level one where its nodes leave it little room
+const leaning = (along: "x" | "y", lean: number) => {
+  const { edge, line } = ranks(along, 0.3, 0.7);
+  const drawn = { ...edge, ranks: { ...edge.ranks, lean } };
+  return { edge: drawn, line: { ...line, lean } };
+};
 const bent = (bend: number) => ({
   edge: { path: "curved", curvature: -2 * bend } as const,
   line: { bend } as const,
@@ -158,6 +166,9 @@ const LINES = {
   "a line along ranks that is bent to its end": ranks("x", 0.6, 1),
   "a line along ranks that is bent all the way": ranks("y", 0, 1),
   "a line along ranks into a wide box": intoBox(0.6),
+  "a level line that leans a little": leaning("x", 0.2),
+  "an upright line that leans much": leaning("y", 0.9),
+  "a level line that is straight by now": leaning("x", 1),
   "a line that goes round others": round(0.4),
   "a line that goes far round others": round(1.5),
 } satisfies Record<string, { edge: Partial<DrawnEdge>; line: Line }>;
@@ -238,6 +249,41 @@ for (const [what, { edge, line }] of Object.entries(LINES))
       expect.soft(Math.max(...stretches), way).toBeLessThan(1.15);
     }
   });
+
+test("a level line between two nodes that stand over each other is straight, also beside another one, and as long as it is told", async ({
+  page,
+}) => {
+  const from = { x: 20, y: 30, size: 10 };
+  for (const [x, apart] of [
+    [20, 0],
+    [20, 8],
+    [21, -8],
+  ]) {
+    const to = { x, y: 230, size: 10 };
+    const ranks = facing("x", from, to, apart);
+    const edge = { path: "ranks", ranks } as const;
+    const { places, far, long } = await drawn(page, edge, [
+      [from.x, from.y],
+      [to.x, to.y],
+    ]);
+    const told = Array.from({ length: 2001 }, (_, i): Spot => {
+      const at = placeOn(edge, from, to, i / 2000);
+      return [at.x, at.y];
+    });
+    const off = Math.max(...places.map((place) => away(place, told)));
+    expect.soft(off).toBeLessThan(NEAR);
+    // As far to the side as it is told, which is left of its way
+    const [atX, atY] = places[STEPS / 2];
+    const share = (atY - from.y) / (to.y - from.y);
+    const aside = atX - from.x - share * (x - from.x);
+    expect.soft(Math.abs(aside + apart)).toBeLessThan(NEAR);
+    expect.soft(long).toBeGreaterThan(199);
+    // From either end
+    const gone = Math.min(far[STEPS / 2], long - far[STEPS / 2]);
+    const way = Math.min(share, 1 - share) * long;
+    expect.soft(Math.abs(gone - way)).toBeLessThan(1);
+  }
+});
 
 // The numbers of an edge are not quite the same in each pixel of it, and its dashes are counted from one end in all of them
 test("a line whose straight parts are equally long has its dashes from one end, whichever is longer by a rounding", async ({

@@ -200,6 +200,29 @@ const STATEMENTS: Record<(typeof KEYS)[keyof typeof KEYS], Statement> = {
       expect(stage.styled().edges[0].mark).toBe("struck");
     },
   ],
+  [KEYS.ways]: [
+    "the products stand beside the mills, a line goes level to them, and one that replaces another is a dashed arc",
+    async (key) => {
+      const nodes = [
+        { id: "mill", label: "Mill", type: "mill" },
+        { id: "old", label: "Old mill", type: "mill" },
+        { id: "flour", label: "Flour", type: "product" },
+      ];
+      const edges = [
+        { source: "mill", target: "flour" },
+        { source: "mill", target: "old", type: "replaces" },
+      ];
+      const stage = await mounted(codeOf(key), { nodes, edges });
+      await vi.dynamicImportSettled();
+      flushSync();
+      const [old, flour] = [stage.spot("old")!, stage.spot("flour")!];
+      expect(flour.x).toBeGreaterThan(old.x + 80);
+      expect(stage.styled().edges).toMatchObject([
+        { path: "horizontal", line: "solid" },
+        { path: "arc", line: "dashed" },
+      ]);
+    },
+  ],
   [KEYS.boxes]: [
     "the boxes read with their notes, and the layout puts them in a row by their sizes",
     async (key) => {

@@ -48,6 +48,9 @@ export interface Ranks extends Extract<Line, { readonly along: unknown }> {
   readonly aside: number;
   /** The same in units of the layout, wherever they go */
   readonly apart: number;
+  /** In place of `aside` where it may lean (facing.ts): along its axis and across it, as shares of the length of its way */
+  readonly beside?:
+    { readonly along: number; readonly over: number } | undefined;
 }
 
 /** What the drawing reads from an edge */
@@ -73,6 +76,8 @@ export interface DrawnEdge {
   /** By what it is told from such; and how a plain one is seen there, among boxes */
   readonly look: string;
   readonly plain?: Rgb | undefined;
+  /** It faces its nodes along this axis, wherever they stand (facing.ts) */
+  readonly facing?: "x" | "y" | undefined;
   /** Of an edge that goes round others: how far to the left, in its heights (path-one.ts) */
   readonly round?: number | undefined;
   /** How much further out it goes than the first one with the same ends, in units of the layout */

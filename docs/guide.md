@@ -45,7 +45,7 @@ and both edges are drawn. An `id` changes nothing about where the nodes stand.
 ## Styles
 
 `graphStyle` sets the look of nodes (`shape`, `color`, `size`, `borderColor`, `borderWidth`) and edges (`color`, `width`,
-`curved`, `line`) for all (`node`, `edge`) and by type (`nodeTypes`, `edgeTypes`). `nodeStyle` and `edgeStyle` are functions that
+`path`, `line`) for all (`node`, `edge`) and by type (`nodeTypes`, `edgeTypes`). `nodeStyle` and `edgeStyle` are functions that
 answer for a single one, [rules](#by-the-columns-of-your-data) make a look of a column of your data, and `graphStyle.states` sets how muted, hovered and selected ones look. Field by field the later of these wins: for all, by type, the rules from first to last, the function's answer, then muted, hovered and selected. A chosen line (`states.edge.selected`, its `color` and `width`) is amber and 4 pixels wide unless you say otherwise.
 
 - Shapes are `circle`, `square`, `diamond`, `triangle`, `octagon` and `rectangle`.
@@ -54,6 +54,7 @@ answer for a single one, [rules](#by-the-columns-of-your-data) make a look of a 
   The wider the line, the longer its dashes, from a width of 1 pixel up to one of 4.
   On a page zoomed out to 50 % on an ordinary screen a thin solid line can look broken too, so tell the types apart by colour as well.
   What it [costs](#what-it-costs) counts only without a graphics card.
+- `path` is [the way of an edge's line](#the-way-of-a-line).
 - A type of edge can also have a `mark`, for [a relation that does not hold](#a-relation-that-does-not-hold).
 - Colours are hex, or `rgb()` with commas: the drawing is no HTML and knows no CSS variable. A pair of them, as
   `{ light: "#1d4ed8", dark: "#93c5fd" }`, is one [for a light and one for a dark ground](#a-colour-for-light-and-one-for-dark).
@@ -158,6 +159,70 @@ takes the relation to hold. Call it "does not have the finding".
   another line.
 - A mark is one of a type: `edge`, a rule, `states` and `edgeStyle` have none. Another value than `"struck"` is told to
   `ondataissue` as `unusable-style` and counts as none. `writeLook` and `readLook` keep it.
+
+### The way of a line
+
+`path` in the style of edges says how a line runs from one node to the other. Say nothing, and the layout decides, which is best in
+most graphs. What you say goes before the layout, in each of them, and in one of your own, whose lines are straight otherwise:
+
+| `path`         | The line                                                                                                    |
+| -------------- | ----------------------------------------------------------------------------------------------------------- |
+| `"straight"`   | goes the shortest way                                                                                       |
+| `"arc"`        | is bent to one side                                                                                         |
+| `"horizontal"` | leaves a node level at the side that faces the other one, and comes to that one level: for nodes in columns |
+| `"vertical"`   | does the same from above to below, or from below to above: for nodes in rows                                |
+
+Lines of one node that go the same way run together for a short piece and then fan out, with room for each arrow head. Here the mills stand in a
+column and what they make in another one, placed by the application:
+
+```svelte
+<script lang="ts">
+  import {
+    GraphView,
+    type GraphEdge,
+    type GraphNode,
+    type LayoutFunction,
+  } from "@coding_doc/sveltekg";
+
+  let { nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] } = $props();
+
+  const graphStyle = {
+    nodeTypes: { mill: { box: {} }, product: { box: {} } },
+    edge: { path: "horizontal" },
+    edgeTypes: { replaces: { path: "arc", line: "dashed" } },
+  } as const;
+
+  // The mills in a column, and their products in another one, 80 pixels beside the widest of them
+  const columns: LayoutFunction = ({ nodes }, _options, { sizeOf }) => {
+    const mills = nodes.filter(({ type }) => type === "mill");
+    const widest = Math.max(0, ...mills.map(({ id }) => sizeOf(id).width));
+    const ends = { mill: 0, product: 0 };
+    return new Map(
+      nodes.map(({ id, type }) => {
+        const column = type === "mill" ? "mill" : "product";
+        const { width, height } = sizeOf(id);
+        const left = column === "mill" ? 0 : widest + 80;
+        const y = ends[column] - height / 2;
+        ends[column] -= height + 16;
+        return [id, { x: left + width / 2, y }];
+      }),
+    );
+  };
+</script>
+
+<GraphView {nodes} {edges} label="Mills" {graphStyle} layout={columns} />
+```
+
+- It can be said for all edges, by type, by a [rule](#by-the-columns-of-your-data) and by `edgeStyle`. `writeLook` keeps it. Another word is told to `ondataissue`
+  as `unusable-style` and counts as none.
+- `"horizontal"` and `"vertical"` need room between the facing sides: 64 pixels among boxes are enough for a straight piece at both ends. With
+  less the pieces get shorter, and where neither side faces the other, as for two boxes over each other and `"horizontal"`,
+  the line is straight. When a node is dragged its lines follow, without a leap.
+- **A chosen way goes round no node.** Only `hierarchy` keeps its lines clear of other boxes, as long as you leave the way to it. In a layout of your
+  own leave free lanes between the columns or rows. In `force` and `radial` a chosen way works, but is seldom good: their lines bend round what is in the
+  way, and a chosen one does not.
+- A line from a node to itself stays a loop, and several lines between two nodes stay beside each other.
+- `curved: true` is the older word for `path: "arc"`. It still works, also in saved looks, and is to go in a later major version. Where both are said, `path` counts.
 
 ### Boxes with their names inside
 

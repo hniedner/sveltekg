@@ -69,7 +69,7 @@ for (const [name, viewport] of [
 const tooWide = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 
-test("at 320 px nothing is wider than the page, with the text of both graphs open", async ({
+test("at 320 px nothing is wider than the page, with the text of all graphs open", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 700 });
@@ -108,6 +108,7 @@ test("the page has its landmarks, and its headings in the order of its parts", a
     "Why SvelteKG",
     "Get started",
     "A graph beside a table",
+    "Lines that go the way you choose",
     "When to take something else",
     "Before you start",
     "The code of the big example",

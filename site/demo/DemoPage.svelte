@@ -5,6 +5,7 @@
   import Explorer from "./Explorer.svelte";
   import explorerCode from "./Explorer.svelte?highlight";
   import { large } from "./large.ts";
+  import LineWays from "./LineWays.svelte";
   import lookCode from "./look.ts?highlight";
   import { applyScheme, storedScheme, type Scheme } from "./scheme.ts";
   import TableExample from "./TableExample.svelte";
@@ -178,6 +179,17 @@
       <a href="{doc('docs/guide.md')}#beside-a-table">how to link a table</a>.
     </p>
     <TableExample />
+  </section>
+
+  <section aria-labelledby="lines">
+    <h2 id="lines">Lines that go the way you choose</h2>
+    <p>
+      One field of a style says how a line runs, for all edges, by their type or
+      one by one. Here the application has placed the boxes. Drag one: its lines
+      follow, and leave it at the side that faces the other box. See
+      <a href="{doc('docs/guide.md')}#the-way-of-a-line">the way of a line</a>.
+    </p>
+    <LineWays />
   </section>
 
   <section aria-labelledby="else">
