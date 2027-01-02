@@ -163,6 +163,51 @@ test.each<[string, string, string, string, number]>([
   },
 );
 
+// Each of them comes from the middle of its node, and is beside the other soon after (path-one.ts)
+test("in a crowded hierarchy the strokes of lines beside others between the same nodes are on no other line", () => {
+  const near: string[] = [];
+  for (const seed of Array.from({ length: 80 }, (_, i) => i + 1)) {
+    let at = seed * 7919;
+    const next = () => (at = (at * 16807) % 2147483647) / 2147483647;
+    const count = 4 + Math.floor(next() * 12);
+    const ids = Array.from({ length: count }, (_, i) => `n${i}`);
+    const pairs = ids.slice(1).flatMap((id, i) => {
+      const from = [0, 1].map(() => ids[Math.floor(next() * (i + 1))]);
+      return [...new Set(from)].map((source) => ({ source, target: id }));
+    });
+    const twins = pairs.filter(() => next() < 0.5);
+    const typed = (type: string) => (edge: (typeof pairs)[number]) => ({
+      ...edge,
+      type,
+    });
+    const data: GraphData = {
+      nodes: ids.map((id) => ({ id, label: id })),
+      edges: [...pairs.map(typed("has")), ...twins.map(typed("excludes"))],
+    };
+    const laid = arrange(data, "hierarchy", {});
+    const shown = graphOf(data, laid.places, graphStyle, runsOf(data, laid));
+    const lines = shown.mapEdges((key, edge, _s, _t, source, target) => ({
+      ...{ key, isStruck: edge.edge.type === "excludes" },
+      points: Array.from({ length: 401 }, (_, i) =>
+        middleOf(onScreen(source), onScreen(target), edge, i / 400),
+      ),
+    }));
+    const { ends } = drawn(shown, data);
+    lines
+      .filter(({ isStruck }) => isStruck)
+      .forEach(({ key }, i) => {
+        const { x, y } = middle(ends.slice(4 * i, 4 * i + 4));
+        const far = lines
+          .filter((line) => line.key !== key)
+          .flatMap(({ points }) =>
+            points.map((place) => Math.hypot(place.x - x, place.y - y)),
+          );
+        if (Math.min(...far) < 1) near.push(`${seed}: ${Math.min(...far)}`);
+      });
+  }
+  expect(near).toEqual([]);
+});
+
 // Between a and b, which have other lines too, one that does not hold
 const JOINED = "a>b a>c d>b";
 const at = (x: number, y: number) => ({ x, y });
