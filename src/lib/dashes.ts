@@ -59,12 +59,11 @@ float dashes_bent(float t, vec2 way) {
 }
 
 ${/* From the end where the longer straight part is: edges share it, and so their dashes lie on each other */ ""}
-float dashes_ranks(vec2 gone, vec2 way) {
+float dashes_ranks(float t, vec2 way) {
   float run = max(abs(way.x), 0.000001);
   float level = one_level(way);
-  ${/* One that is upright gets nowhere along x */ ""}
-  vec2 to = v_rankLean < 1.0 ? vec2(way.x, 0.0) : way;
-  float along = clamp(dot(gone, to) / max(dot(to, to), 0.000000000001), 0.0, 1.0);
+  ${/* Not by where that is: one of several is beside its way */ ""}
+  float along = clamp(one_ranks_along(t, way), 0.0, 1.0);
   ${/* Equal parts are not quite so in each pixel */ ""}
   bool isBack = 1.0 - v_rankTo > v_rankFrom + 0.0001;
   float at = isBack ? 1.0 - along : along;
@@ -87,10 +86,7 @@ float dashes_round(vec2 gone, vec2 way) {
 float dashes_far(float t, vec2 source, vec2 target) {
   vec2 way = target - source;
   if (v_kind < 0.5) return dashes_bent(t, way);
-  if (v_kind < 1.5) {
-    vec2 turned = one_turned(way);
-    return dashes_ranks(one_turned(one_ranks(t, vec2(0.0), turned)), turned);
-  }
+  if (v_kind < 1.5) return dashes_ranks(t, one_turned(way));
   return dashes_round(one_round(t, vec2(0.0), way), way);
 }
 
@@ -105,7 +101,7 @@ float dashes_even() {
   float passed = v_zoneT * ${SEGMENTS}.0;
   float each = v_t / max(passed, 0.0001);
   float from = floor(passed);
-  bool isStretched = v_kind > 1.5 || from < 2.0 || abs((from + 0.5) * each - 0.98 + max(0.4, v_rankEven)) < 0.04;
+  bool isStretched = v_kind > 1.5 || v_rankHurried > 0.0 || from < 2.0 || abs((from + 0.5) * each - 0.98 + max(0.4, v_rankEven)) < 0.04;
   if (v_kind < 0.5 || !isStretched) return dashes_far(v_t, v_source, v_target);
   return mix(
     dashes_far(from * each, v_source, v_target),

@@ -51,6 +51,10 @@ export interface Ranks extends Extract<Line, { readonly along: unknown }> {
   /** In place of `aside` where it may lean (facing.ts): along its axis and across it, as shares of the length of its way */
   readonly beside?:
     { readonly along: number; readonly over: number } | undefined;
+  /** How fast its bent piece ends, where that is to make room for the head of its arrow (head-room.ts) */
+  readonly hurried?: number;
+  /** Beside one that faces its nodes: `apart` is to the left of its own way, as it is for that */
+  readonly isTurning?: boolean;
 }
 
 /** What the drawing reads from an edge */

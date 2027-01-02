@@ -196,7 +196,8 @@ const NEAREST = 10;
 const LEFT = 26;
 
 function besideIn(ranks: Ranks, source: Place, target: Place): Ranks {
-  const long = Math.abs(target[ranks.along] - source[ranks.along]);
+  const way = target[ranks.along] - source[ranks.along];
+  const long = ranks.isTurning ? way : Math.abs(way);
   return { ...ranks, aside: long === 0 ? 0 : ranks.apart / long };
 }
 
@@ -216,23 +217,28 @@ function roundIn(
   return (beside + Math.min(LEFT, NEAREST + more)) / high;
 }
 
+// The head of an arrow, in widths of its line
+const HEAD = 5;
+
 const ranksIn = (
   ranks: Ranks,
-  along: DrawnEdge["facing"],
+  { facing: along, full }: DrawnEdge,
   source: DrawnNode,
   target: DrawnNode,
 ): Ranks =>
   along
-    ? facing(along, source, target, ranks.apart)
+    ? facing(along, source, target, ranks.apart, HEAD * full)
     : besideIn(ranks, source, target);
 
 // What a line is told is a share of its length along an axis, which is another one where its nodes stand elsewhere
 function shares(
-  { ranks, facing: along, further = 0, run: { line } }: DrawnEdge,
+  edge: DrawnEdge,
   source: DrawnNode,
   target: DrawnNode,
 ): Partial<Way> {
-  if (ranks) return { ranks: ranksIn(ranks, along, source, target) };
+  const { ranks, further = 0, run } = edge;
+  const { line } = run;
+  if (ranks) return { ranks: ranksIn(ranks, edge, source, target) };
   return line && "round" in line
     ? { round: roundIn(line.round, further, source, target) }
     : {};
@@ -258,6 +264,8 @@ export function keepLines(graph: DrawnGraph): void {
 interface Apart {
   readonly beside: number;
   readonly further: number;
+  /** Whether that is to the left of its own way */
+  readonly isTurning: boolean;
 }
 
 // Beside the others, by so many steps
@@ -266,26 +274,28 @@ function aside(
   key: string,
   steps: number,
   isBack: boolean,
-  { beside, further }: Apart,
+  { beside, further, isTurning }: Apart,
 ): Way {
   const { path, ranks, round, curvature = 0 } = graph.getEdgeAttributes(key);
   // Already beside all else: one line for all of them, unless its strokes would be taken for those of each
   if (round !== undefined) return { path, further };
-  if (ranks) return { path, ranks: { ...ranks, apart: beside } };
+  if (ranks) return { path, ranks: { ...ranks, apart: beside, isTurning } };
   // Each to the left of its own way
   const more = (isBack ? -steps : steps) * SPREAD;
   return { path: "curved", curvature: curvature + more };
 }
 
-// By how many steps one along an axis is beside the line of one alone: one that faces its nodes to the left of its own way
+// By how many steps one along an axis is beside the line of one alone. Lines of a layout are at fixed sides of it, as all
+// its ranks follow one direction. One that faces its nodes may be dragged round them, and is to the left of its own way:
+// with such a one among them all are, or two would lie on each other
 function sideOn(
-  { ranks, facing: along }: DrawnEdge,
+  { ranks }: DrawnEdge,
   index: number,
   steps: number,
-  isBack: boolean,
+  { isBack, isTurning }: { isBack: boolean; isTurning: boolean },
 ): number {
-  if (ranks?.isLeft) return -index;
-  return along && isBack ? -steps : steps;
+  if (isTurning) return isBack ? -steps : steps;
+  return ranks?.isLeft ? -index : steps;
 }
 
 /**
@@ -313,13 +323,18 @@ export function spreadEdges(graph: DrawnGraph): void {
     };
     keys.sort((a, b) => bent(a) - bent(b));
     const isStruck = keys.some((key) => graph.getEdgeAttribute(key, "mark"));
+    const isTurning = keys.some((key) => graph.getEdgeAttribute(key, "facing"));
     keys.forEach((key, index) => {
       const steps = index - (keys.length - 1) / 2;
       const edge = graph.getEdgeAttributes(key);
-      const side = sideOn(edge, index, steps, isBack(key));
+      const side = sideOn(edge, index, steps, {
+        isBack: isBack(key),
+        isTurning,
+      });
       const apart = {
         beside: side * (isStruck ? BESIDE_STRUCK : BESIDE),
         further: isStruck ? index * BESIDE_STRUCK : 0,
+        isTurning,
       };
       const way = aside(graph, key, steps, isBack(key), apart);
       graph.mergeEdgeAttributes(key, way);

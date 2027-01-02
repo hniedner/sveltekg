@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { FAR } from "../../src/lib/dashes.ts";
 import { placeOn } from "../../src/lib/edge-line.ts";
 import { facing } from "../../src/lib/facing.ts";
-import type { DrawnEdge } from "../../src/lib/graph.ts";
+import type { DrawnEdge, DrawnNode } from "../../src/lib/graph.ts";
 import { cornersOf, pointOn, type Line } from "../../src/lib/layout/line.ts";
 import { ONE, pathOne } from "../../src/lib/path-one.ts";
 
@@ -250,6 +250,55 @@ for (const [what, { edge, line }] of Object.entries(LINES))
     }
   });
 
+// Of a box 36 high that the line comes to: how long the head is that the library draws from its side on
+function headAt(
+  { places, long }: Awaited<ReturnType<typeof drawn>>,
+  [x, y]: Spot,
+  half: number,
+  head: number,
+) {
+  const outside = ([atX, atY]: Spot) =>
+    Math.max(Math.abs(atX - x) / half, Math.abs(atY - y) / 18) - 1;
+  const last = places.findLastIndex((place) => outside(place) >= 0);
+  const [before, after] = [places[last], places[last + 1]].map(outside);
+  const at = (step: number): Spot => {
+    const [a, b] = [places[Math.floor(step)], places[Math.floor(step) + 1]];
+    const share = step % 1;
+    return [a[0] + share * (b[0] - a[0]), a[1] + share * (b[1] - a[1])];
+  };
+  const tip = last + before / (before - after);
+  return between(at(tip), at(tip - (STEPS * head) / long));
+}
+
+const boxed = (x: number, y: number, w: number) => ({
+  ...{ x, y, size: w / 2, isScaled: true },
+  box: { w, h: 36 } as DrawnNode["box"],
+});
+const HEAD = 10;
+for (const [one, other] of [
+  [300, 40],
+  [40, 300],
+  [120, 120],
+  [300, 300],
+])
+  test(`the head of a level line from a box ${one} wide to one ${other} wide is whole at every gap between them, and where they stand over each other`, async ({
+    page,
+  }) => {
+    for (const gap of [-20, 0, 12, 20, 24, 30, 40, 64])
+      for (const high of [-130, 130, 300]) {
+        const to: Spot = [(one + other) / 2 + gap, high];
+        const ranks = facing(
+          ...(["x", boxed(0, 0, one), boxed(...to, other)] as const),
+          ...([0, HEAD] as const),
+        );
+        const line = await drawn(page, { path: "ranks", ranks }, [[0, 0], to]);
+        const length = headAt(line, to, other / 2, HEAD);
+        const at = `gap ${gap}, height ${high}`;
+        expect.soft(length, at).toBeGreaterThan(8);
+        expect.soft(length, at).toBeLessThan(12);
+      }
+  });
+
 test("a level line between two nodes that stand over each other is straight, also beside another one, and as long as it is told", async ({
   page,
 }) => {
@@ -283,6 +332,33 @@ test("a level line between two nodes that stand over each other is straight, als
     const way = Math.min(share, 1 - share) * long;
     expect.soft(Math.abs(gone - way)).toBeLessThan(1);
   }
+});
+
+test("of several lines between two dots almost over each other each tells how far along it a place is, for dashes", async ({
+  page,
+}) => {
+  const from = { x: 20, y: 30, size: 10 };
+  for (const wide of [-5, 3, 4, 5, 6, 8, 12])
+    for (const apart of [-5, 5]) {
+      const to = { x: from.x + wide, y: 230, size: 10 };
+      const ranks = facing("x", from, to, apart);
+      const { places, far, long } = await drawn(
+        page,
+        { path: "ranks", ranks },
+        [
+          [from.x, from.y],
+          [to.x, to.y],
+        ],
+      );
+      const isBack = far[0] > far[STEPS];
+      let gone = 0;
+      const off = places.map((place, i) => {
+        if (i > 0) gone += between(places[i - 1], place);
+        return Math.abs((isBack ? long - far[i] : far[i]) - gone);
+      });
+      // But for the way to the side and back, which is not counted
+      expect.soft(Math.max(...off), `${wide} wide`).toBeLessThan(10);
+    }
 });
 
 // The numbers of an edge are not quite the same in each pixel of it, and its dashes are counted from one end in all of them

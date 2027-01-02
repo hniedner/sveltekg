@@ -8,7 +8,7 @@ import {
   sides,
   type Scene,
 } from "../../test/box-ranks.ts";
-import { pointsOf } from "./edge-line.ts";
+import { placeOn, pointsOf } from "./edge-line.ts";
 import { facing } from "./facing.ts";
 import { putNode } from "./graph.ts";
 import { fetched } from "./layout/loaded.ts";
@@ -286,6 +286,58 @@ test("two lines between the same nodes stay beside each other, also where they a
   }
 });
 
+// Of which one is said and the other is as the layout has it
+test.each([
+  ["horizontal", "LR"],
+  ["horizontal", "RL"],
+  ["vertical", "TB"],
+  ["vertical", "BT"],
+] as const)(
+  "a %s line stays beside that of a hierarchy, direction %s, between the same boxes, whichever way each leads and wherever one is dragged",
+  (path, direction) => {
+    for (const edges of ["a b:one, a b:two", "a b:one, b a:two"])
+      for (const chosen of ["one", "two"])
+        for (const ids of ["a b", "b a"]) {
+          const [first, second] = ids.split(" ");
+          const given = scene(
+            { [first]: [0, 0], [second]: [0, 0] },
+            edges,
+            {},
+            { edgeTypes: { one: {}, two: {}, [chosen]: { path } } },
+          );
+          const { graph } = laid({
+            ...given,
+            layout: "hierarchy",
+            options: { direction },
+          });
+          const [from, to] = graph.nodes();
+          const middles = () =>
+            graph.edges().map((key) => {
+              const [a, b] = graph
+                .extremities(key)
+                .map((id) => graph.getNodeAttributes(id));
+              return placeOn(graph.getEdgeAttributes(key), a, b, 0.5);
+            });
+          const apartBy = () => {
+            const [a, b] = middles();
+            return Math.hypot(a.x - b.x, a.y - b.y);
+          };
+          expect(apartBy()).toBeGreaterThan(3);
+          // To each side of the other
+          const { x, y } = graph.getNodeAttributes(from);
+          for (const [dx, dy] of [
+            [400, 300],
+            [-400, 300],
+            [400, -300],
+            [-400, -300],
+          ]) {
+            putNode(graph, to, { x: x + dx, y: y + dy });
+            expect(apartBy()).toBeGreaterThan(3);
+          }
+        }
+  },
+);
+
 test("a line from a node to itself stays a loop", () => {
   const loopWith = (edge: SomeOf<EdgeStyle>) => {
     const { graph } = laid(scene(PAIR, "a a", edge));
@@ -318,9 +370,15 @@ test("lines of other looks share a plain piece at the box that they leave, as in
 
 test("a chosen way is found for an edge, its type, a value of a column and the function, each before the last", () => {
   const given = scene(PAIR, "a b:one", { path: "arc" });
-  const pathWith = (graphStyle: GraphStyle) =>
-    laid({ ...given, graphStyle: { ...given.graphStyle, ...graphStyle } })
-      .lines[0].edge.path;
+  const pathWith = (
+    graphStyle: GraphStyle,
+    edgeStyle?: Scene["edgeStyle"],
+  ): string =>
+    laid({
+      ...given,
+      graphStyle: { ...given.graphStyle, ...graphStyle },
+      edgeStyle,
+    }).lines[0].edge.path;
   expect(pathWith({})).toBe("curved");
   expect(pathWith({ edgeTypes: { one: { path: "straight" } } })).toBe("line");
   expect(
@@ -329,6 +387,22 @@ test("a chosen way is found for an edge, its type, a value of a column and the f
       edgeRules: [{ by: "type", values: { one: { path: "vertical" } } }],
     }),
   ).toBe("ranks");
+  expect(
+    pathWith(
+      { edgeRules: [{ by: "type", values: { one: { path: "vertical" } } }] },
+      () => ({ path: "straight" }),
+    ),
+  ).toBe("line");
+});
+
+test("`path` for all edges counts also where a type says `curved`", () => {
+  const given = scene(
+    PAIR,
+    "a b:one",
+    { path: "straight" },
+    { edgeTypes: { one: { curved: true } } },
+  );
+  expect(laid(given).lines[0].edge.path).toBe("line");
 });
 
 test("what a line between two dots on almost one point is told is a number", () => {
@@ -348,6 +422,7 @@ test("what a line between two dots on almost one point is told is a number", () 
             { x: 0, y: 0, ...node },
             { x, y, ...node },
             5,
+            10,
           );
           if (!isNumber(told)) wrong.push({ along, isScaled, x, y });
         }

@@ -3,6 +3,7 @@
 // and without a leap: as the room between the two sides goes, the straight pieces at its ends do, and then it leans over
 // into the straight line that it is where neither side faces the other.
 import type { DrawnNode, Ranks } from "./graph.ts";
+import { hurried } from "./head-room.js";
 
 type Axis = Ranks["along"];
 type End = Pick<DrawnNode, "x" | "y" | "size" | "box" | "isScaled">;
@@ -70,12 +71,16 @@ function besideOf(wx: number, wy: number, apart: number, lean: number) {
   return { along: x * by, over: y * by };
 }
 
-/** `apart`: how far to its left it is beside others between the same two nodes, in units of the layout */
+/**
+ * `apart`: how far to its left it is beside others between the same two nodes, and `head`: how long the head of its arrow
+ * is, both in units of the layout. Dots stay as large as they are at every scale, so for them nothing is known of the head
+ */
 export function facing(
   along: Axis,
   source: End,
   target: End,
   apart: number,
+  head = 0,
 ): Ranks {
   const over = along === "x" ? "y" : "x";
   const [wx, wy] = [target[along] - source[along], target[over] - source[over]];
@@ -83,8 +88,15 @@ export function facing(
   const way = source.isScaled
     ? amongBoxes(along, source, target, run)
     : amongDots(Math.abs(wx), Math.abs(wy));
+  const half = [halfOf(target, along), halfOf(target, over)] as const;
+  const headed = {
+    way: [wx, wy],
+    half,
+    head: source.isScaled ? head : 0,
+  } as const;
   return {
     ...{ along, ...way, aside: 0, apart },
     beside: besideOf(wx, wy, apart, way.lean),
+    hurried: hurried(way, headed),
   };
 }
