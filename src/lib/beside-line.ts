@@ -57,6 +57,13 @@ export function leaves(
 const isAbove = ({ x, y }: Place): boolean =>
   Math.abs(y) < 0.01 ? x > 0 : y < 0;
 
+// Square to the way from a to b, one pixel long. Between nodes on one point there is no way: the name stands above them
+function asideOf(a: Place, b: Place): Place {
+  const long = far(a, b);
+  if (long === 0) return { x: 0, y: -1 };
+  return { x: (b.y - a.y) / long, y: (a.x - b.x) / long };
+}
+
 /** A place beside a line, and the one on the line that it is beside */
 export type Beside = Place & { readonly onLine: Place };
 
@@ -77,8 +84,7 @@ export function besides(
   };
   const places = BESIDE.map((share) => {
     const [a, b] = [line(share - 0.05), line(share + 0.05)];
-    const long = far(a, b) || 1;
-    const aside = { x: (b.y - a.y) / long, y: (a.x - b.x) / long };
+    const aside = asideOf(a, b);
     const turn = bend.x * aside.x + bend.y * aside.y;
     const isOut = Math.abs(turn) > 1 ? turn > 0 : isAbove(aside);
     return { at: line(share), aside, way: isOut ? 1 : -1 };
@@ -95,6 +101,38 @@ export function besides(
     );
   const distances = radius > head ? [head, radius] : [head];
   return distances.flatMap(placesAt);
+}
+
+// From the tip of a loop to where its name is beyond the node in any case: in so many steps
+const SLIDE = 8;
+
+/**
+ * The places for a name of this size that would cover the node at the tip of its loop: from the tip away from the node,
+ * the nearest first, and then to the right of the node and above it, for a tip at the edge of the view. None where the
+ * tip is far enough from the node
+ */
+export function beyondTip(
+  tip: Place,
+  node: Box,
+  { width, height }: Sides,
+): Beside[] {
+  const [x, y] = [
+    (node.width + width) / 2 + GAP,
+    (node.height + height) / 2 + GAP,
+  ];
+  const from = tip.x - node.x;
+  const way = Math.min(x, y) - from;
+  if (way <= 0) return [];
+  const slid = Array.from({ length: SLIDE }, (_, i) => {
+    const by = from + (way * (i + 1)) / SLIDE;
+    return { x: node.x + by, y: node.y - by };
+  });
+  const places = [
+    ...slid,
+    { x: node.x + x, y: tip.y },
+    { x: tip.x, y: node.y - y },
+  ];
+  return places.map((at) => ({ ...at, onLine: tip }));
 }
 
 interface Draws {

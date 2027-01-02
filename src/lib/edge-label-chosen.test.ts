@@ -326,3 +326,82 @@ test("200 chosen lines among 5,000 nodes are read a few times each, not once for
   expect(spy.mock.calls.length).toBeLessThan(3 * 200 * 5000);
   spy.mockRestore();
 });
+
+const AT: [number, number] = [400, 300];
+
+// So large the nodes are drawn: a radius of 10 pixels at 1
+test.each([0.3, 0.5, 0.6])(
+  "the label of a small loop lies close beyond its tip and covers nothing of its node, at a zoom of %d",
+  (share) => {
+    const spots: Spots = { a: AT };
+    const [ground] = grounds(spots, "a>a:part of", { share });
+    const [label] = written(spots, "a>a:part of", { share });
+    expect(ground.from(AT)).toBeGreaterThanOrEqual(10 * share);
+    expect(ground.from(AT)).toBeLessThan(10 * share + 8);
+    expect(label.x - AT[0]).toBeGreaterThan(0);
+    expect(label.x - AT[0]).toBeCloseTo(AT[1] - label.y, 0);
+  },
+);
+
+test.each([1, 2])(
+  "the label of a loop that is large enough stands on its tip, at a zoom of %d",
+  (share) => {
+    const [label] = written({ a: AT }, "a>a:part of", { share });
+    // Four radii from the middle of its node, up and to the right
+    const tip = 40 * share * Math.SQRT1_2;
+    expect(label.x - AT[0]).toBeCloseTo(tip, 0);
+    expect(AT[1] - label.y).toBeCloseTo(tip, 0);
+  },
+);
+
+test.each<[string, [number, number]]>([
+  ["upper", [400, 16]],
+  ["right", [785, 300]],
+])(
+  "the label of a small loop at the %s edge of the view is all in view and off its node",
+  (_, a) => {
+    const [ground] = grounds({ a }, "a>a:part of");
+    expect(ground.from(a)).toBeGreaterThanOrEqual(5);
+    expect(ground.from(a)).toBeLessThan(13);
+    const [label] = written({ a }, "a>a:part of");
+    expect(label.x).toBeLessThan(800 - 66 / 2);
+    expect(label.y).toBeGreaterThan(8);
+  },
+);
+
+test("a small loop in the upper right corner of the view, with no room beyond its tip, has its label all the same", () => {
+  expect(texts({ a: [785, 16] }, "a>a:part of")).toEqual(["part of"]);
+});
+
+test("the label of a small loop stands beside its node where another one is in the way above it", () => {
+  const spots: Spots = { a: AT, b: [382, 282] };
+  const [ground] = grounds(spots, "a>a:part of");
+  expect(ground.from(AT)).toBeGreaterThanOrEqual(5);
+  expect(ground.from(spots.b)).toBeGreaterThanOrEqual(5);
+});
+
+test("among very many edges the label of a small loop stands on its tip", () => {
+  const spots: Spots = { a: AT, far: [700, 500], off: [760, 500] };
+  const more = Array.from({ length: 5000 }, (_, i) => `, far>off:${i}`);
+  const edges = `a>a:part of${more.join("")}`;
+  const [label] = written(spots, edges, { chosen: ["0"] });
+  expect(label.x - AT[0]).toBeCloseTo(20 * Math.SQRT1_2, 0);
+});
+
+test("the label of a loop covers nothing of its box", () => {
+  const given = { box: "a", share: 1 };
+  const [ground] = grounds({ a: AT }, "a>a:part of", given);
+  for (const at of along([300, 281], [500, 281]))
+    expect(ground.from(at)).toBeGreaterThan(0);
+});
+
+test.each([0, 0.01, 1, 5])(
+  "the label of a line between two nodes %d pixels apart covers neither",
+  (apart) => {
+    const b: [number, number] = [AT[0] + apart, AT[1]];
+    const [ground] = grounds({ a: AT, b }, "a>b:part of", { share: 1 });
+    const far = Math.min(ground.from(AT), ground.from(b));
+    expect(far).toBeGreaterThanOrEqual(10);
+    expect(far).toBeLessThan(18);
+  },
+);

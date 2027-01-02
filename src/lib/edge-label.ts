@@ -1,6 +1,7 @@
 // The labels of the hovered edge, the pointed one and the chosen ones. All of them would cover the graph.
 import {
   besides,
+  beyondTip,
   coursesOf,
   leaves,
   lineOf,
@@ -150,15 +151,31 @@ function waysOf(
   });
 }
 
+// The ways to write it beyond the tip of its loop, which is seen around a name that is on it
+function beyondOf(around: Around, key: string, label: string) {
+  const { sigma, share } = around;
+  const node = dotOf(sigma, share, sigma.getGraph().source(key));
+  const { sides = { width: 2 * node.r, height: 2 * node.r } } = node;
+  const tip = middleIn(around, key);
+  return {
+    isSeen: () => true,
+    ways: () =>
+      waysOf(around, label, (tag) =>
+        beyondTip(tip, { ...node, ...sides }, tag),
+      ),
+  };
+}
+
 // The ways to write it beside its line, and whether a name leaves enough of that to be seen. Undefined where its name has
-// its place in any case: on a loop, which is seen around it, on a line of which the view has only a part, and among very many
+// its place in any case: on a line of which the view has only a part, and among very many
 function besideOf(around: Around, key: string, label: string) {
   const { sigma, share } = around;
   const graph = sigma.getGraph();
+  if (graph.size > CROWD) return;
+  if (graph.isSelfLoop(key)) return beyondOf(around, key, label);
   const ends = graph.extremities(key).map((one) => dotOf(sigma, share, one));
   const view = sigma.getDimensions();
-  const hasItsPlace = graph.size > CROWD || graph.isSelfLoop(key);
-  if (hasItsPlace || !ends.every((end) => isIn(end, view))) return;
+  if (!ends.every((end) => isIn(end, view))) return;
   const edge = graph.getEdgeAttributes(key);
   const line = lineOf(ends[0], ends[1], edge);
   // The library draws lines twice as wide as it reckons
