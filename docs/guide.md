@@ -218,6 +218,7 @@ and `color`, `borderColor` and `borderWidth` hold as for any node:
   edge.
 - Where lines of different colours or dashes leave a box at the same place, or come to it there, the piece that they have in common is solid
   and has the plain colour of edges, that of `graphStyle.edge`. Each has its own look from where it parts from those that look different.
+  A short line in one column may have it only at the head of its arrow.
 - **`hierarchy` gives boxes their room with `direction: "LR"` or `"RL"`**: no two overlap, every line leaves a box at the
   middle of its side and comes to the next box there, none runs behind another box. A line
   between two boxes of one rank leaves and comes at their left, and runs before the rank. The nodes under the same one stand in
